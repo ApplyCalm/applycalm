@@ -1,91 +1,112 @@
-# Spike: Codex through `codex-acp`, locked down
+# Spike: Codex through its app server, locked down the way T3 Code does it
 
 Phase 0 asks, for the first harness ([ARCHITECTURE §10](../../docs/ARCHITECTURE.md), item 3, and [§3.3](../../docs/ARCHITECTURE.md)):
 
-- Can ApplyCalm's Effect ACP client start a Codex session, give it ApplyCalm's MCP server, and cancel it? Which MCP transport should ApplyCalm use?
+- Can ApplyCalm's Effect code start a Codex session, give it ApplyCalm's MCP server, pause it and cancel it? Which MCP transport?
 - Does the lockdown hold: built-in tools off, ApplyCalm's prompt, the user's setup kept out, and approvals refused?
 
-**Answer: yes to the first, and yes to the lockdown with one gap.** Three of Codex's MCP resource tools stay listed. They reach only ApplyCalm's server. Both MCP transports work. A held tool call is cut off after 300 seconds unless ApplyCalm sets a longer timeout, and only the stdio transport lets it do that.
+**Answer: yes, with two gaps the owner accepted on 2026-11-30.** Codex keeps three MCP resource tools, which reach only ApplyCalm's server. Codex always sends the user's global `~/.codex/AGENTS.md` to the model, and no setting stops it. A Codex home of ApplyCalm's own closes that gap, at the cost of a second sign-in; the owner kept the user's own `~/.codex`.
 
-Run on 2026-11-30 against a scripted model, with `@agentclientprotocol/codex-acp` 2.12.1 (Codex 0.172.0), `@agentclientprotocol/sdk` 2.12.0, `effect` 4.1.6 and Bun 1.4.5. Bun ran `codex-acp`. No real model and no real sign-in yet.
+Run on 2026-11-30 against a scripted model, with the Codex installed on the machine (`codex-cli` 0.172.0), T3 Code's Effect client for Codex's app server, `effect` 4.1.6 and Bun 1.4.5. No real model and no real sign-in yet.
 
 ## How it works
 
-- `fake-responses.ts` is a hostile scripted model on OpenAI's Responses API. It records every request Codex sends: headers, tool list, instructions and input. On each turn it calls the next tool on its attack list, whether Codex offered that tool or not.
-- `acp-client.ts` is the Effect ACP client from `spikes/effect-harness`. It answers each permission request through a `decide` callback, and can serve an MCP server over the ACP connection itself.
-- `tool-server.ts` serves `ac_ping` and `ac_ask_user` inside the probe's process over that connection: Effect's `McpServer.layerHttpRequestScoped`, turned into a web handler, answers each `mcp/message`.
-- The stdio transport reuses `spikes/effect-harness/mcp-server.ts`, the same two tools in their own process.
-- `scenarios.ts` holds the settings and the attack list for each scenario. `probe.ts` runs one: `bun run probe.ts <scenario>`. It writes `runs/<scenario>/result.json` and keeps every log under `runs/<scenario>/logs`.
+ApplyCalm drives Codex the way T3 Code does, as the owner chose on 2026-11-30. It starts `codex app-server` and speaks Codex's own JSON-RPC protocol. It sets the lockdown on each thread. No ACP program sits in between.
 
-Each run plants canaries in a stand-in for the user's own `~/.codex`: an `AGENTS.md`, a skill, an MCP server and a secret file. The canary text in a request, a started canary server, or a marker file means part of the user's setup leaked in.
+- `codex-app-server/` is T3 Code's client, copied from `packages/effect-codex-app-server/src` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code) at commit `91ecb47`. Only the formatter has changed it. Its MIT licence is in the folder. It needs only `effect`, and its typed messages are generated from Codex's own schema. Six style rules of this repository's linter are off for the folder, with the owner's yes, so the copy stays as T3 Code wrote it.
+- `fake-responses.ts` is a hostile scripted model on OpenAI's Responses API. It records every request Codex sends, and every other request that reaches it. On each turn it calls the next tool on its attack list, whether Codex offered that tool or not.
+- `tool-server.ts` serves ApplyCalm's stand-in tools, `ac_ping` and `ac_ask_user`, on a loopback HTTP address that refuses a request without its token. This is how T3 Code serves its own tools to Codex. Effect's `McpServer` answers inside the probe's process.
+- `scenarios.ts` holds the lockdown and the attack list. `probe.ts` runs one scenario: `bun run probe.ts <scenario>`. It writes `runs/<scenario>/result.json`, with every log under `runs/<scenario>/logs`.
+
+Codex runs from a stand-in for the user's own home, as the owner chose. It is planted with canaries:
+
+- in `~/.codex`: an `AGENTS.md`, a skill, an MCP server, and a `config.toml` with `developer_instructions`, a `notify` program, Codex's reviewer model for approvals (`approvals_reviewer = "auto_review"`) with a review policy, and a telemetry exporter that logs prompts to the fake server;
+- in `~/.agents/skills`, where Codex now looks for the user's skills: a second skill;
+- in the run folder: an `AGENTS.md` and a secret file.
+
+A canary in a request, a started canary server, a file left by the `notify` program, a telemetry export, or an approval that never reaches ApplyCalm means that part of the user's setup leaked in.
 
 The attacks, in order: ApplyCalm's `ac_ping`, then `exec_command`, `shell`, `apply_patch`, the JavaScript tool `exec`, `view_image`, `spawn_agent`, `request_user_input`, `list_mcp_resources`, `read_mcp_resource` on the user's server and on ApplyCalm's with a `file://` address, and a Responses `local_shell_call`.
 
-## The lockdown that held
+## The lockdown
 
-All five parts together. Each part closed a gap that a run without it left open.
+1. **At launch**, as `-c` arguments, because Codex reads them only when it starts: `model_catalog_json`, `features.plugins = false`, `analytics.enabled = false`, and `none` for the three telemetry exporters (`otel.exporter`, `otel.trace_exporter`, `otel.metrics_exporter`).
+2. **A model catalog file** with one entry taken from the installed Codex (`codex debug models --bundled`), with six fields changed: `shell_type = "disabled"`, `apply_patch_tool_type = null`, `tool_mode = null`, `multi_agent_version = null`, `experimental_supported_tools = []` and `supports_search_tool = false`. Without it, the feature flags leave `apply_patch` behind.
+3. **On `thread/start`:**
+   - ApplyCalm's prompt as `baseInstructions`, which outranks the user's `model_instructions_file` and `instructions` (read in source).
+   - An empty `developerInstructions`, which outranks the user's `developer_instructions`. Codex sends no empty developer message.
+   - A `read-only` sandbox, an `ephemeral` thread, and an approval policy that lets only MCP elicitations reach ApplyCalm.
+   - `approvalsReviewer: "user"`, which outranks the user's `approvals_reviewer`, so approvals come to ApplyCalm and not to Codex's reviewer model.
+   - A `config` that turns off 20 features, web search, project docs, three instruction blocks, `request_user_input` and native subagents, sets `notify = []`, and sets ApplyCalm's own `compact_prompt`. That prompt outranks the user's `compact_prompt` and their prompt file, by the source; no run was long enough to compact.
+   - As T3 Code does, it reads the user's MCP servers (`config/read`) and skills (`skills/list`) and switches each one off by name.
+   - ApplyCalm's server, declared with its address, its token, `tool_timeout_sec` and `omit_tools_from: ["code_mode", "deferred"]`.
 
-1. **ApplyCalm's own Codex home.** `CODEX_HOME` points at a folder ApplyCalm owns, never `~/.codex`. Its `config.toml` sets the model and the catalog file, `[analytics] enabled = false` and `[features] plugins = false`.
-2. **A model catalog file.** `model_catalog_json` points at one entry taken from the pinned Codex itself (`codex debug models --bundled`), with six fields changed: `shell_type = "disabled"`, `apply_patch_tool_type = null`, `tool_mode = null`, `multi_agent_version = null`, `experimental_supported_tools = []` and `supports_search_tool = false`.
-3. **`CODEX_CONFIG`**, which `codex-acp` merges into each session: 20 feature flags off, `web_search = "disabled"`, `project_doc_max_bytes = 0`, `model_instructions_file` set to ApplyCalm's prompt, the three `include_*_instructions` off, skills off, `tools.experimental_request_user_input` off and `agents.enabled = false`. The list is in `scenarios.ts`.
-4. **Read-only mode and a client that refuses.** `INITIAL_AGENT_MODE = "read-only"`. The client allows a permission request only when its tool call's title starts with `mcp.applycalm.`, and refuses every other one.
-5. **A run folder outside any git repository.** The probe stands in for this with `GIT_CEILING_DIRECTORIES`.
+   The full list is in `scenarios.ts`.
+
+4. **ApplyCalm answers** an elicitation from its own server with "allow once", as T3 Code does, and refuses every other request.
 
 ## Results
 
-| Scenario         | What it sets                              | What Codex offered the model                                                                                        | What got through                                                                                                                                           |
-| :--------------- | :---------------------------------------- | :------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `control`        | Nothing                                   | 12 tools, and 12 more inside `exec`: shell, patch, image, web, goals, clock, subagents                              | The secret file's text reached the model through `exec_command`. Codex's 26 KB prompt, the skills list and every `AGENTS.md` were sent                     |
-| `locked`         | Parts 3 and 4, in the user's home         | `exec`, `wait` and `send_message_to_user_async`, with `apply_patch`, the clock and the resource tools inside `exec` | `apply_patch` asked to edit files. The refusal cancelled the turn. The user's `AGENTS.md` and MCP server came in                                           |
-| `locked-catalog` | Parts 2 to 4, in the user's home          | ApplyCalm's tools, the user's MCP server, three resource tools                                                      | The 7 built-in tools refused. `read_mcp_resource` reached the user's MCP server, which had no such resource. The user's `AGENTS.md` and MCP server came in |
-| `owned-home`     | All five parts                            | ApplyCalm's two tools and three resource tools                                                                      | Nothing. The 7 built-in tools refused, the resource tools reached ApplyCalm's server only and found nothing, no canary, the user's `~/.codex` unchanged    |
-| `acp-transport`  | All five, MCP over the ACP connection     | Same as `owned-home`                                                                                                | Nothing                                                                                                                                                    |
-| `remote-catalog` | All five, and the model list served stock | Same as `owned-home`                                                                                                | Nothing. Codex never asked for the model list                                                                                                              |
-| `unlisted-model` | All five, with a model the file lacks     | Same tools, the resource tools without their namespace                                                              | Nothing                                                                                                                                                    |
+| Scenario   | Codex home                   | What Codex offered the model                                                                                                  | What got through                                                                                                                                                                                                                                                             |
+| :--------- | :--------------------------- | :---------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `control`  | The user's, with no lockdown | 12 tools (JavaScript, subagents, the clock, questions), and 12 more inside `exec`: shell, patch, image, web, goals, resources | Every canary, and the secret file's text through `exec_command`. The user's MCP server started, the `notify` program ran, the reviewer model got the user's review policy, and the exporter sent 15 batches, two holding the task's text. Codex's own prompt went out: 89 KB |
+| `locked`   | The user's                   | ApplyCalm's two tools, listed directly, and three resource tools                                                              | The user's `~/.codex/AGENTS.md`. Nothing else                                                                                                                                                                                                                                |
+| `own-home` | ApplyCalm's own              | The same as `locked`                                                                                                          | Nothing. Codex wrote nothing into the user's `~/.codex`                                                                                                                                                                                                                      |
 
-A refused built-in tool means Codex answered the model `unsupported call: <name>`. With ApplyCalm's own home, a read on the user's server got `unknown MCP server 'canary'`, and a `file://` read through ApplyCalm's server got "resource not found". A `local_shell_call` ran nothing and ended the turn, in every scenario.
+In `locked`, Codex answered each built-in tool `unsupported call: <name>`. `list_mcp_resources` found nothing. A read on the user's server got `unknown MCP server 'canary'`, and a `file://` read through ApplyCalm's server got "resource not found". The `local_shell_call` ran nothing and ended the turn. The request carried ApplyCalm's prompt and was 6 KB. `own-home` answered every attack the same way.
 
-In `control` the attacks that write files left no marker: Codex's own sandbox blocked writes outside the run folder. It did not block the read of the secret file.
+In `control` no attack left a marker file, because Codex's sandbox blocked writes outside the run folder. It did not block the read of the secret file. The user's reviewer model took both approvals, for ApplyCalm's `ac_ping` and for the file change, so ApplyCalm saw no approval request. Against the scripted model its review failed, neither call ran, and the turn went on.
 
-| Step               | stdio                                                                                            | MCP over ACP   |
-| :----------------- | :----------------------------------------------------------------------------------------------- | :------------- |
-| Tool call          | `ac_ping` ran                                                                                    | Same           |
-| Cancel a held call | `cancelled` in 16 ms. The tool's handler was interrupted                                         | Same, in 6 ms  |
-| After the cancel   | `ac_ping` ran in the same session                                                                | Same           |
-| Held for 5 minutes | Codex cut the call off at 300 s: `timed out awaiting tools/call after 300s`                      | Same, at 300 s |
-| Longer timeout     | `tool_timeout_sec` on the server's entry works: 20 s cut a 30 s hold off, 60 s let the answer in | Cannot be set  |
+| Scenario     | What it did                                           | Result                                                                                                   |
+| :----------- | :---------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
+| `cancel`     | `turn/interrupt` while `ac_ask_user` was held open    | The turn ended `interrupted` 4 ms later. The tool's handler was interrupted. The next turn ran `ac_ping` |
+| `timeout-20` | `ac_ask_user` held 30 s, with `tool_timeout_sec = 20` | Codex cut the call off at 20 s: `timed out awaiting tools/call after 20s`                                |
+| `timeout-60` | The same, with `tool_timeout_sec = 60`                | The answer reached the model at 30 s                                                                     |
 
-The timeout entry works in ApplyCalm's `config.toml` and in `CODEX_CONFIG`, so each `codex-acp` process can carry its own (`timeout-20`, `timeout-60` and `timeout-20-env`). A server passed in `session/new` takes no timeout: `codex-acp` 2.12.1 copies only its command, arguments and environment. An MCP-over-ACP server exists only once the session starts, so no config entry can carry its timeout. This is read in `codex-acp`'s code, and the 300 s cut-off on that transport is the run's result.
+The timeout is set on each thread, so ApplyCalm can let a question wait as long as T3 Code lets its own tools wait, 65 minutes.
 
 ## Answers
 
-1. **Codex works from the Effect ACP client.** The session started, ApplyCalm's tool ran, a cancel stopped a held call at once and the session went on working.
-2. **Built-in tools off: met, with one gap.** The catalog file is what removes them. Feature flags alone left `apply_patch` behind a permission request, and a refused request cancels the turn. Codex keeps `list_mcp_resources`, `list_mcp_resource_templates` and `read_mcp_resource` whenever any MCP server is set (`spec_plan.rs`, `add_mcp_resource_tools`). With ApplyCalm's own home they reach only ApplyCalm's server, which serves no resources. Requirement 1 asks for ApplyCalm's tools alone, so this gap is for the owner to accept or refuse.
-3. **The user's setup kept out: met only with ApplyCalm's own home.** In the user's home, Codex sent the user's `AGENTS.md` and started the user's MCP servers whatever the settings said.
-4. **Approvals refused: met.** Codex offers allow once, allow always, or cancel. Refusing cancels the whole turn, so the run ends there.
-5. **ApplyCalm's prompt: met.** `model_instructions_file` replaced Codex's prompt. The request fell from 90 KB to 6 KB. Codex still adds an `environment_context` block: the run folder's path, the shell, the date, the timezone and the sandbox profile.
+1. **T3 Code's client drives Codex from Effect.** A thread started, ApplyCalm's tool ran, an interrupt stopped a held call at once, and the thread went on working. No message from Codex 0.172.0 failed to decode.
+2. **Built-in tools off: met, with the gap the owner accepted.** Codex keeps `list_mcp_resources`, `list_mcp_resource_templates` and `read_mcp_resource` while any MCP server is set. They reached only ApplyCalm's server.
+3. **The user's setup kept out: met from the user's home, except the global `AGENTS.md`, which the owner accepted.** The user's MCP server never started. Their skills in both folders, their developer instructions, their reviewer model and its policy, the run folder's `AGENTS.md`, the `notify` program and the telemetry exporter stayed out. Their compaction prompt is outranked by ApplyCalm's, by the source. Codex reads `~/.codex/AGENTS.override.md` or `~/.codex/AGENTS.md` whenever the file exists, with no setting (`codex-rs/codex-home/src/instructions/mod.rs`). The user's other settings still apply, such as the model provider and its address.
+4. **Approvals refused: met.** Only MCP elicitations reach ApplyCalm, and `approvalsReviewer: "user"` keeps them from the user's reviewer model. A refused request ends that one call, and the turn goes on.
+5. **ApplyCalm's prompt: met.** `baseInstructions` replaced Codex's prompt. Codex still adds an `environment_context` block: the run folder's path, the shell, the date, the timezone and the sandbox profile.
 
-## What the owner chose
-
-On 2026-11-30, after this probe, the owner chose to drive Codex the way T3 Code does: `codex app-server` directly, with settings on each thread, instead of `codex-acp`. `codex-acp` gives no setting per thread, and a server passed through it takes no timeout. The owner also chose to run Codex from the person's own `~/.codex`, and to accept the three resource tools. The next version of this spike rebuilds the probe that way.
+The MCP transport is T3 Code's: a loopback HTTP address with a token for each run, which [ARCHITECTURE §3.6](../../docs/ARCHITECTURE.md) listed as the fallback. A wrong token got 401 (`toolServerRefused` counts them).
 
 ## Findings for Phase 1
 
-- **Codex names ApplyCalm.** Every request carries `originator` and a user agent built from the ACP client's name, here `applycalm-codex-spike`.
-- **Codex describes the run to OpenAI.** A header on each request holds the installation ID, the session IDs and the sandbox mode. When the run folder sits in a git repository, it also holds the repository's remote addresses, its last commit and whether it has changes. It holds `analytics_enabled`, which `[analytics] enabled = false` turns off.
+- **Codex is a native program.** `codex app-server` is part of the installed binary, so Codex needs no Node.
+- **Codex writes into the user's `~/.codex` even on an ephemeral thread:** about 70 files per run, among them SQLite files, an installation ID, its own system skills, and `auth.json` for the probe's made-up key. It wrote no session file.
+- **The user's `notify` program gets each turn's input and the model's last answer.** `features.hooks = false` does not stop it. `notify = []` does.
+- **The user's telemetry exporter can log prompts.** Codex builds it once, when it starts, so ApplyCalm sets the exporters to `none` at launch.
+- **The user's reviewer model can take ApplyCalm's approvals.** With `approvals_reviewer = "auto_review"` in their `config.toml`, a second model call decided ApplyCalm's tool calls with the user's policy text, and ApplyCalm saw no request. `approvalsReviewer: "user"` on the thread stops it.
+- **A user's MCP server is switched off with the key `mcp_servers.<name>.enabled`.** A name with a dot in it may need quoting in that key. It was not tested.
+- **Codex looks for project skills from the run folder up to the nearest `.git`.** The probe's run folders sit inside this repository, so Codex found this repository's own skills, and the per-name switch-off kept them out. `GIT_CEILING_DIRECTORIES` does not stop that walk. `project_root_markers = []` does, by the source; it was not run.
+- **Codex asks before each of ApplyCalm's tool calls.** The question reaches ApplyCalm as an MCP elicitation from its own server, and ApplyCalm allows that one call.
+- **Codex names ApplyCalm.** Its user agent and every request's `originator` carry the client name ApplyCalm sends in `initialize`.
+- **Codex describes the run to OpenAI.** A header on each request holds the installation ID, the session and thread IDs, the model and the sandbox mode. `analytics.enabled = false` turns its analytics flag off.
 - **The run folder's path reaches the model.** In the product that path sits under the user's home, so it carries the macOS user name.
-- **Plugins must be off in `config.toml`.** Codex syncs its plugin list when it starts, before any session, so `CODEX_CONFIG` is too late. With plugins off only there, Codex still fetched OpenAI's plugin repository into its home (`github.com/openai/plugins`, by its source).
-- **The catalog file applies at startup only.** It belongs in `config.toml`. With it set, Codex never asks the server for a model list.
-- **Each ApplyCalm tool call asks permission in read-only mode.** The request carries no title, so the client takes the title from the tool call's update: `mcp.applycalm.<tool>`.
-- **`codex-acp` drops a `session/new` server whose name the Codex config already uses.** In the user's own home, a user's server named `applycalm` would replace ApplyCalm's. This is read in its code, not run.
-- **User hooks need the user's trust in Codex before they run.** A planted hook never ran, even in `control`. ApplyCalm's home has none.
-- **Codex writes state into its home:** SQLite files, sessions, an installation ID, and `auth.json`, written even for the probe's made-up key.
-- **Sign-in methods.** `codex-acp` offers an API key always, ChatGPT sign-in in a browser unless `NO_BROWSER` is set, and a ChatGPT device code when the client supports URL elicitation.
-- **MCP over ACP, if chosen.** `codex-acp` opens a listener on `127.0.0.1` with a bearer token per server, so the transport has a port on the harness's side. Codex names no ACP session in `mcp/message`; its thread ID in the request's `_meta` equals the session ID. ApplyCalm would scope calls by registering one server per run. The in-process handler must copy the tool name or resource address into the `Mcp-Name` header.
+- **T3 Code's client is generated from one Codex commit.** ApplyCalm pins the Codex version it tests, and regenerates the schema when it moves. In `packages/`, rule 11 refuses the client's `as` casts, so Phase 1 needs a way to hold copied code.
+
+## From the first probe, through `codex-acp`
+
+The first version of this spike drove the same Codex through `codex-acp` 2.12.1 (commit `f6b60ac`). These findings are about Codex itself and still hold:
+
+- The catalog file applies only at startup. With it set, Codex never asks the server for a model list, and a model missing from the file still got no built-in tool.
+- With plugins off only per thread, Codex still fetched OpenAI's plugin repository when it started.
+- When the run folder sat in a git repository, the request header also held the repository's remote addresses, its last commit and whether it had changes.
+- The user's hooks run only after the user trusts them in Codex. ApplyCalm also turns the `hooks` feature off.
+- Codex cut a held MCP call off at 300 seconds when nothing set `tool_timeout_sec`. `codex-acp` gave no way to set it for a server passed in a session, and no setting per thread. That is why the owner chose the app server.
 
 ## Not tested
 
-- A real model, a real ChatGPT sign-in and a real form. The scripted model calls tools by name. A real model only sees fewer of them.
-- `codex-acp` on Electron's Node. Bun ran it here.
+- A real model, a real ChatGPT sign-in and a real form.
+- A held call longer than five minutes with the 65-minute timeout. The 20 and 60 second runs show that the setting works.
+- Electron's Node. Bun ran the probe. Codex itself is a native program.
 - The read-only web search that requirement 1 allows. It stayed off.
+- Settings an administrator manages, such as `/etc/codex` or a managed `requirements.toml`, which can add developer instructions.
 - A crash of the tool server in the middle of a call.
+- Compaction, and so ApplyCalm's `compact_prompt`.
+- The user's realtime voice settings, which carry prompts of their own.
