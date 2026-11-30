@@ -35,7 +35,8 @@ export class AcpConnection {
       this.stderr += chunk;
     });
     this.proc.on("exit", (code, signal) => {
-      for (const p of this.pending.values()) p.reject(new Error(`agent exited (${code ?? signal})`));
+      for (const p of this.pending.values())
+        p.reject(new Error(`agent exited (${code ?? signal})`));
       this.pending.clear();
     });
   }
@@ -64,7 +65,7 @@ export class AcpConnection {
         continue;
       }
       this.log("in", msg);
-      this.dispatch(msg);
+      void this.dispatch(msg);
     }
   }
 
@@ -73,7 +74,12 @@ export class AcpConnection {
       const p = this.pending.get(msg.id);
       if (!p) return;
       this.pending.delete(msg.id);
-      if (msg.error) p.reject(new Error(`${msg.error.code}: ${msg.error.message} ${JSON.stringify(msg.error.data ?? "")}`));
+      if (msg.error)
+        p.reject(
+          new Error(
+            `${msg.error.code}: ${msg.error.message} ${JSON.stringify(msg.error.data ?? "")}`,
+          ),
+        );
       else p.resolve(msg.result);
       return;
     }
@@ -82,7 +88,11 @@ export class AcpConnection {
         const result = await this.opts.onRequest(msg.method, msg.params);
         this.send({ jsonrpc: "2.0", id: msg.id, result });
       } catch (e: any) {
-        this.send({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: String(e?.message ?? e) } });
+        this.send({
+          jsonrpc: "2.0",
+          id: msg.id,
+          error: { code: -32603, message: String(e?.message ?? e) },
+        });
       }
       return;
     }

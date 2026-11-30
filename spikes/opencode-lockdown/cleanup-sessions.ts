@@ -10,7 +10,10 @@ const runsDir = join(import.meta.dir, "runs");
 const tmp = join(runsDir, "_cleanup");
 rmSync(tmp, { recursive: true, force: true });
 mkdirSync(join(tmp, "config"), { recursive: true });
-writeFileSync(join(tmp, "config", "opencode.json"), JSON.stringify({ $schema: "https://opencode.ai/config.json" }));
+writeFileSync(
+  join(tmp, "config", "opencode.json"),
+  JSON.stringify({ $schema: "https://opencode.ai/config.json" }),
+);
 
 const conn = new AcpConnection({
   command: "opencode",
@@ -32,7 +35,11 @@ const conn = new AcpConnection({
 });
 
 try {
-  await conn.request("initialize", { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: "applycalm-cleanup", version: "0" } });
+  await conn.request("initialize", {
+    protocolVersion: 1,
+    clientCapabilities: {},
+    clientInfo: { name: "applycalm-cleanup", version: "0" },
+  });
   const mine: any[] = [];
   let cursor: string | undefined;
   do {

@@ -1,0 +1,10 @@
+# Every package a package.json of this repository may name, as `<name>: <reason>`.
+# A new line needs the owner's yes (AGENTS.md, rule 12). `bun run check:repo` reads this file.
+@agentclientprotocol/sdk: the official ACP client library. The lockdown spike and the harness bridge use it.
+@modelcontextprotocol/sdk: the official MCP library. The lockdown spike's test server uses it.
+@types/bun: the types of Bun's and Node's built-in modules, for the type check.
+oxfmt: the formatter.
+oxlint: the linter.
+oxlint-tsgolint: lets oxlint run the rules that read types, such as a promise nobody awaits.
+typescript: the compiler that runs the type check.
+zod: schemas in the lockdown spike only. The app uses Effect Schema.

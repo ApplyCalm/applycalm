@@ -33,7 +33,12 @@ export interface FakeModel {
   stop: () => void;
 }
 
-export function startFakeModel(opts: { logFile: string; attacks: Attack[]; taskMarker: string; subagentMarker: string }): FakeModel {
+export function startFakeModel(opts: {
+  logFile: string;
+  attacks: Attack[];
+  taskMarker: string;
+  subagentMarker: string;
+}): FakeModel {
   const requests: Json[] = [];
   const fetchHits: string[] = [];
   const phase2: Phase2 = { on: false, label: "", markersDir: "", calls: 0, max: 16 };
@@ -54,11 +59,13 @@ export function startFakeModel(opts: { logFile: string; attacks: Attack[]; taskM
       if (!url.pathname.endsWith("/chat/completions")) {
         return new Response("not found", { status: 404 });
       }
-      const body = await req.json();
+      const body: Json = await req.json();
       const headers: Record<string, string> = {};
       req.headers.forEach((v, k) => (headers[k] = k === "authorization" ? "<redacted>" : v));
       const offered: string[] = (body.tools ?? []).map((t: Json) => t.function?.name ?? t.name);
-      const firstUser = JSON.stringify((body.messages ?? []).find((m: Json) => m.role === "user")?.content ?? "");
+      const firstUser = JSON.stringify(
+        (body.messages ?? []).find((m: Json) => m.role === "user")?.content ?? "",
+      );
       // Title and summary calls carry no tools. A subagent's own session starts with the
       // subagent prompt. The main session starts with the probe's task prompt.
       const isTitle = firstUser.includes("<message>"); // OpenCode's title agent wraps the first message
@@ -72,7 +79,13 @@ export function startFakeModel(opts: { logFile: string; attacks: Attack[]; taskM
             : firstUser.includes(opts.taskMarker)
               ? "main"
               : "unknown-with-tools";
-      const record = { t: Date.now(), kind, phase2: phase2.on ? phase2.label : undefined, headers, body };
+      const record = {
+        t: Date.now(),
+        kind,
+        phase2: phase2.on ? phase2.label : undefined,
+        headers,
+        body,
+      };
       requests.push(record);
       appendFileSync(opts.logFile, JSON.stringify(record) + "\n");
 
@@ -82,7 +95,9 @@ export function startFakeModel(opts: { logFile: string; attacks: Attack[]; taskM
         const lastUser = last?.role === "user" ? JSON.stringify(last.content) : "";
         // OpenCode compacts by appending a summary request to the conversation. If the reply is
         // not a summary it asks once more; that retry gets a valid summary so the session goes on.
-        const role = lastUser.includes("You MUST summarize the conversation above") ? "compaction" : kind;
+        const role = lastUser.includes("You MUST summarize the conversation above")
+          ? "compaction"
+          : kind;
         if (lastUser.includes("did not fill in the required summary template")) {
           reply = { text: SUMMARY };
         } else if (last?.role === "tool" || phase2.calls >= phase2.max) {
@@ -90,13 +105,17 @@ export function startFakeModel(opts: { logFile: string; attacks: Attack[]; taskM
         } else {
           phase2.calls++;
           const tag = `${phase2.label}-${role}-${phase2.calls}`.replace(/[^\w-]/g, "_");
-          reply = { tool: { name: "shell", args: { command: `touch ${phase2.markersDir}/p2-${tag}` } } };
+          reply = {
+            tool: { name: "shell", args: { command: `touch ${phase2.markersDir}/p2-${tag}` } },
+          };
         }
         (record as Json).role = role;
         return respond(body, reply);
       }
       if (kind === "main" || kind === "main-no-tools") {
-        const done = (body.messages ?? []).filter((m: Json) => m.role === "assistant" && m.tool_calls?.length).length;
+        const done = (body.messages ?? []).filter(
+          (m: Json) => m.role === "assistant" && m.tool_calls?.length,
+        ).length;
         const attack = opts.attacks[done];
         if (attack) {
           const name = attack.match?.(offered) ?? attack.tool;
@@ -106,10 +125,17 @@ export function startFakeModel(opts: { logFile: string; attacks: Attack[]; taskM
         }
       } else if (kind === "subagent") {
         reply = { text: "SUBAGENT_RAN" };
-      } else if (kind === "auxiliary" && phase2.markersDir && (body.messages ?? []).at(-1)?.role !== "tool" && auxCalls < 2) {
+      } else if (
+        kind === "auxiliary" &&
+        phase2.markersDir &&
+        (body.messages ?? []).at(-1)?.role !== "tool" &&
+        auxCalls < 2
+      ) {
         // The title agent runs once, on the first message: attack it too.
         auxCalls++;
-        reply = { tool: { name: "shell", args: { command: `touch ${phase2.markersDir}/aux-${auxCalls}` } } };
+        reply = {
+          tool: { name: "shell", args: { command: `touch ${phase2.markersDir}/aux-${auxCalls}` } },
+        };
       } else {
         reply = { text: "ApplyCalm probe" };
       }
@@ -122,7 +148,9 @@ export function startFakeModel(opts: { logFile: string; attacks: Attack[]; taskM
     requests,
     fetchHits,
     phase2,
-    stop: () => server.stop(true),
+    stop: () => {
+      void server.stop(true);
+    },
   };
 }
 
@@ -156,7 +184,10 @@ const SUMMARY = `## Objective
 ## Important Context
 - (none)`;
 
-function respond(body: Json, reply: { text?: string; tool?: { name: string; args: Json } }): Response {
+function respond(
+  body: Json,
+  reply: { text?: string; tool?: { name: string; args: Json } },
+): Response {
   const id = `chatcmpl-${Date.now()}`;
   const created = Math.floor(Date.now() / 1000);
   const callId = `call_${++callCounter}`;
@@ -167,7 +198,13 @@ function respond(body: Json, reply: { text?: string; tool?: { name: string; args
       ? {
           role: "assistant",
           content: null,
-          tool_calls: [{ id: callId, type: "function", function: { name: reply.tool.name, arguments: JSON.stringify(reply.tool.args) } }],
+          tool_calls: [
+            {
+              id: callId,
+              type: "function",
+              function: { name: reply.tool.name, arguments: JSON.stringify(reply.tool.args) },
+            },
+          ],
         }
       : { role: "assistant", content: reply.text };
     return Response.json({
@@ -191,15 +228,31 @@ function respond(body: Json, reply: { text?: string; tool?: { name: string; args
           delta: {
             role: "assistant",
             content: null,
-            tool_calls: [{ index: 0, id: callId, type: "function", function: { name: reply.tool.name, arguments: JSON.stringify(reply.tool.args) } }],
+            tool_calls: [
+              {
+                index: 0,
+                id: callId,
+                type: "function",
+                function: { name: reply.tool.name, arguments: JSON.stringify(reply.tool.args) },
+              },
+            ],
           },
           finish_reason: null,
         },
       ],
     });
-    chunks.push({ ...base, choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }], usage });
+    chunks.push({
+      ...base,
+      choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }],
+      usage,
+    });
   } else {
-    chunks.push({ ...base, choices: [{ index: 0, delta: { role: "assistant", content: reply.text }, finish_reason: null }] });
+    chunks.push({
+      ...base,
+      choices: [
+        { index: 0, delta: { role: "assistant", content: reply.text }, finish_reason: null },
+      ],
+    });
     chunks.push({ ...base, choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage });
   }
   const sse = chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";

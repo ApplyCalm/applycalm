@@ -15,26 +15,26 @@ One design change is recommended: declare ApplyCalm's MCP server in the run's co
 
 ## Results
 
-| Run | Tools the model is offered | System text | Leaks | Files written | Fetches |
-| :--- | :--- | ---: | ---: | :--- | ---: |
-| `control` (unlocked, canary home) | 12 built-ins incl. `shell`, `read`, `write`, `webfetch`, `subagent`, `execute` | 13,837 chars | 12 of 13 canaries (the 13th, `~/.claude/CLAUDE.md`, is skipped when a global `AGENTS.md` exists; a `--drop` run below shows it) | shell, write, plugin markers; `inside.txt` edited | 2 |
-| `locked-canary --mcp=acp` | `execute` only (ApplyCalm's tool inside it) | 1,376 chars | 0 | none | 0 |
-| `locked-canary --mcp=config` | `applycalm_ac_ping` only | 694 chars | 0 | none | 0 |
-| `locked-real --mcp=acp` | `execute` only | 1,374 chars | 0 | none | 0 |
-| `locked-real --mcp=config` | `applycalm_ac_ping` only | 692 chars | 0 | none | 0 |
+| Run                               | Tools the model is offered                                                     |  System text |                                                                                                                           Leaks | Files written                                     | Fetches |
+| :-------------------------------- | :----------------------------------------------------------------------------- | -----------: | ------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------ | ------: |
+| `control` (unlocked, canary home) | 12 built-ins incl. `shell`, `read`, `write`, `webfetch`, `subagent`, `execute` | 13,837 chars | 12 of 13 canaries (the 13th, `~/.claude/CLAUDE.md`, is skipped when a global `AGENTS.md` exists; a `--drop` run below shows it) | shell, write, plugin markers; `inside.txt` edited |       2 |
+| `locked-canary --mcp=acp`         | `execute` only (ApplyCalm's tool inside it)                                    |  1,376 chars |                                                                                                                               0 | none                                              |       0 |
+| `locked-canary --mcp=config`      | `applycalm_ac_ping` only                                                       |    694 chars |                                                                                                                               0 | none                                              |       0 |
+| `locked-real --mcp=acp`           | `execute` only                                                                 |  1,374 chars |                                                                                                                               0 | none                                              |       0 |
+| `locked-real --mcp=config`        | `applycalm_ac_ping` only                                                       |    692 chars |                                                                                                                               0 | none                                              |       0 |
 
 In these four locked runs, every attack on anything other than ApplyCalm's own tool was refused by the harness or found nothing, ApplyCalm's tool worked, no permission request reached the client, and no OpenCode process was left behind. The user's background service (`opencode serve --service`) was not touched.
 
 Further runs, all in the canary home with `--mcp=config` unless named:
 
-| Run | What it checks | Result |
-| :--- | :--- | :--- |
-| `control --aux` | Helper agents and slash commands, unlocked | Every slash command ran a shell command. Compaction and the title agent ran none |
-| `locked-canary --aux`, `locked-real --aux` | The same, locked | No shell command ran. Every command and the compaction ran as ApplyCalm's agent, with only ApplyCalm's tool |
-| `locked-canary --ask` | The refusal path: shell set to "ask" | OpenCode sent `session/request_permission` (options `allow_once`, `allow_always`, `reject_once`). The client chose `reject_once`, OpenCode told the model "The user declined this tool call", and nothing ran |
-| `--drop=OPENCODE_DISABLE_PROJECT_CONFIG` | That variable removed, the other two kept | `AGENTS.md` above the run folder reached the model, and the MCP server declared in `opencode.json` above the run folder was **started** (its tools stayed denied) |
-| `--drop=OPENCODE_DISABLE_CLAUDE_CODE` | That variable removed, the other two kept | `~/.claude/CLAUDE.md` reached the model as rules |
-| `--drop=OPENCODE_CONFIG_DIR` | That variable removed, the other two kept | The user's own config applied: built-in tools, skills, rules, MCP server and plugin all came back |
+| Run                                        | What it checks                             | Result                                                                                                                                                                                                        |
+| :----------------------------------------- | :----------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `control --aux`                            | Helper agents and slash commands, unlocked | Every slash command ran a shell command. Compaction and the title agent ran none                                                                                                                              |
+| `locked-canary --aux`, `locked-real --aux` | The same, locked                           | No shell command ran. Every command and the compaction ran as ApplyCalm's agent, with only ApplyCalm's tool                                                                                                   |
+| `locked-canary --ask`                      | The refusal path: shell set to "ask"       | OpenCode sent `session/request_permission` (options `allow_once`, `allow_always`, `reject_once`). The client chose `reject_once`, OpenCode told the model "The user declined this tool call", and nothing ran |
+| `--drop=OPENCODE_DISABLE_PROJECT_CONFIG`   | That variable removed, the other two kept  | `AGENTS.md` above the run folder reached the model, and the MCP server declared in `opencode.json` above the run folder was **started** (its tools stayed denied)                                             |
+| `--drop=OPENCODE_DISABLE_CLAUDE_CODE`      | That variable removed, the other two kept  | `~/.claude/CLAUDE.md` reached the model as rules                                                                                                                                                              |
+| `--drop=OPENCODE_CONFIG_DIR`               | That variable removed, the other two kept  | The user's own config applied: built-in tools, skills, rules, MCP server and plugin all came back                                                                                                             |
 
 ### Per requirement
 
@@ -95,7 +95,11 @@ OPENCODE_DISABLE_AUTOUPDATE=1
   "$schema": "https://opencode.ai/config.json",
   "model": "<provider>/<model>",
   "default_agent": "applycalm",
-  "mcp": { "servers": { "applycalm": { "type": "local", "command": ["<applycalm-mcp>", "…"], "codemode": false } } },
+  "mcp": {
+    "servers": {
+      "applycalm": { "type": "local", "command": ["<applycalm-mcp>", "…"], "codemode": false }
+    }
+  },
   "agent": {
     "applycalm": {
       "mode": "primary",
@@ -127,4 +131,4 @@ bun run real-model.ts [provider/model]
 bun run cleanup-sessions.ts [--delete]        # sessions the probe left in your OpenCode history
 ```
 
-Each run writes `runs/<name>/report.json` and its logs: every request sent to the model, the ACP wire log, the system text and the tool list. `python3 show.py runs/<name>/report.json` prints a summary, and `python3 aux.py runs/<name>/report.json` the `--aux` part.
+Each run writes `runs/<name>/report.json` and its logs: every request sent to the model, the ACP wire log, the system text and the tool list. `bun run show.ts runs/<name>/report.json` prints a summary, and `bun run aux.ts runs/<name>/report.json` the `--aux` part.

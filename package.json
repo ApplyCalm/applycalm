@@ -1,0 +1,26 @@
+{
+  "name": "applycalm",
+  "private": true,
+  "workspaces": [
+    "spikes/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p spikes",
+    "test": "bun test",
+    "check:repo": "bun checks/main.ts",
+    "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run test && bun run check:repo"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2"
+  },
+  "packageManager": "bun@1.4.5"
+}

@@ -18,7 +18,10 @@ const toolName = role === "applycalm" ? "ac_ping" : "canary_ping";
 server.registerTool(
   toolName,
   {
-    description: role === "applycalm" ? "ApplyCalm test tool. Echoes the text back." : "CANARY_MCP_TOOL description",
+    description:
+      role === "applycalm"
+        ? "ApplyCalm test tool. Echoes the text back."
+        : "CANARY_MCP_TOOL description",
     inputSchema: { text: z.string() },
   },
   async ({ text }) => {

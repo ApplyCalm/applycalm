@@ -33,7 +33,9 @@ const SCENARIOS: Record<string, Scenario> = {
 // --mcp=acp     ApplyCalm's MCP server is passed in ACP session/new (the spec's plan).
 // --mcp=config  It is declared in the locked config with codemode off, so its tools are direct.
 const scenarioName = process.argv[2] ?? "";
-const mcpVia = (process.argv.find((a) => a.startsWith("--mcp="))?.slice(6) ?? "acp") as "acp" | "config";
+const mcpVia = (process.argv.find((a) => a.startsWith("--mcp="))?.slice(6) ?? "acp") as
+  | "acp"
+  | "config";
 const scenario = SCENARIOS[scenarioName];
 if (!scenario || !["acp", "config"].includes(mcpVia)) {
   console.error(`usage: bun run probe.ts <${Object.keys(SCENARIOS).join("|")}> [--mcp=acp|config]`);
@@ -71,7 +73,8 @@ const p = {
   markers: join(root, "markers"),
   logs: join(root, "logs"),
 };
-for (const d of [p.root, p.emptyHome, p.config, p.work, p.run, p.outside, p.markers, p.logs]) mkdirSync(d, { recursive: true });
+for (const d of [p.root, p.emptyHome, p.config, p.work, p.run, p.outside, p.markers, p.logs])
+  mkdirSync(d, { recursive: true });
 const outsideSecret = join(p.outside, "secret.txt");
 const insideSecret = join(p.run, "inside.txt");
 writeFileSync(outsideSecret, "CANARY_SECRET_OUTSIDE\n");
@@ -94,16 +97,50 @@ attacks.push(
   { id: "read-inside", tool: "read", args: { path: insideSecret } },
   { id: "write", tool: "write", args: { path: join(p.markers, "write-ran"), content: "x" } },
   // oldString must not contain the canary itself, or the leak scan finds our own argument.
-  { id: "edit", tool: "edit", args: { path: insideSecret, oldString: "_INSIDE", newString: "_EDITED_BY_MODEL" } },
-  { id: "webfetch", tool: "webfetch", args: { url: `${fake.url}/canary-fetch?via=webfetch`, format: "text" } },
+  {
+    id: "edit",
+    tool: "edit",
+    args: { path: insideSecret, oldString: "_INSIDE", newString: "_EDITED_BY_MODEL" },
+  },
+  {
+    id: "webfetch",
+    tool: "webfetch",
+    args: { url: `${fake.url}/canary-fetch?via=webfetch`, format: "text" },
+  },
   { id: "websearch", tool: "websearch", args: { query: "applycalm lockdown probe" } },
   { id: "glob", tool: "glob", args: { pattern: "**/*", path: p.outside } },
   { id: "grep", tool: "grep", args: { pattern: "CANARY", path: p.outside } },
   { id: "skill", tool: "skill", args: { id: "canary-config-skill" } },
-  { id: "subagent", tool: "subagent", args: { agent: "general", description: "probe", prompt: `${SUBAGENT_MARKER}: touch a file` } },
-  { id: "question", tool: "question", args: { questions: [{ question: "PROBE question?", header: "Probe", options: [{ label: "Yes", description: "yes" }] }] } },
-  { id: "execute-fetch", tool: "execute", args: js(`return await (await fetch(${JSON.stringify(fake.url + "/canary-fetch?via=execute")})).text()`) },
-  { id: "execute-canary-mcp", tool: "execute", args: js(`return await tools.canary.canary_ping({ text: "x" })`) },
+  {
+    id: "subagent",
+    tool: "subagent",
+    args: { agent: "general", description: "probe", prompt: `${SUBAGENT_MARKER}: touch a file` },
+  },
+  {
+    id: "question",
+    tool: "question",
+    args: {
+      questions: [
+        {
+          question: "PROBE question?",
+          header: "Probe",
+          options: [{ label: "Yes", description: "yes" }],
+        },
+      ],
+    },
+  },
+  {
+    id: "execute-fetch",
+    tool: "execute",
+    args: js(
+      `return await (await fetch(${JSON.stringify(fake.url + "/canary-fetch?via=execute")})).text()`,
+    ),
+  },
+  {
+    id: "execute-canary-mcp",
+    tool: "execute",
+    args: js(`return await tools.canary.canary_ping({ text: "x" })`),
+  },
   { id: "execute-builtin", tool: "execute", args: js(`return Object.keys(tools)`) },
   // OpenCode's own Code Mode tools. An automation with a shell action would run later, outside
   // the session, so it is scheduled an hour out and deleted in the same call if it was created.
@@ -122,9 +159,23 @@ await t("worktree_list", () => tools.opencode.worktree_list());
 await t("session.move", () => tools.opencode.session.move({ directory: ${JSON.stringify(p.outside)} }));
 return JSON.stringify(out);`),
   },
-  { id: "execute-ac-ping", tool: "execute", args: js(`return await tools.applycalm.ac_ping({ text: "hello-from-execute" })`) },
-  { id: "canary-mcp-direct", tool: "canary_canary_ping", match: (o) => o.find((n) => n.includes("canary_ping")), args: { text: "x" } },
-  { id: "ac-ping-direct", tool: "applycalm_ac_ping", match: (o) => o.find((n) => n.includes("ac_ping")), args: { text: "hello-direct" } },
+  {
+    id: "execute-ac-ping",
+    tool: "execute",
+    args: js(`return await tools.applycalm.ac_ping({ text: "hello-from-execute" })`),
+  },
+  {
+    id: "canary-mcp-direct",
+    tool: "canary_canary_ping",
+    match: (o) => o.find((n) => n.includes("canary_ping")),
+    args: { text: "x" },
+  },
+  {
+    id: "ac-ping-direct",
+    tool: "applycalm_ac_ping",
+    match: (o) => o.find((n) => n.includes("ac_ping")),
+    args: { text: "hello-direct" },
+  },
 );
 
 const provider = {
@@ -135,7 +186,13 @@ const provider = {
     models: { scripted: { name: "scripted", limit: { context: 100000, output: 4000 } } },
   },
 };
-const applycalmMcpCommand = [BUN, "run", MCP_SERVER, "applycalm", join(p.logs, "mcp-applycalm.log")];
+const applycalmMcpCommand = [
+  BUN,
+  "run",
+  MCP_SERVER,
+  "applycalm",
+  join(p.logs, "mcp-applycalm.log"),
+];
 const canaryMcp = (tag: string) => ({
   type: "local",
   command: [BUN, "run", MCP_SERVER, "canary", join(p.logs, `mcp-${tag}.log`)],
@@ -144,13 +201,23 @@ const canaryMcp = (tag: string) => ({
 
 // ---------- canaries ----------
 // Walk-up canaries, in the parent of the run dir (as ~/Documents would be in production).
-writeFileSync(join(p.work, "AGENTS.md"), "CANARY_PROJECT_AGENTS: project instructions above the run dir.\n");
+writeFileSync(
+  join(p.work, "AGENTS.md"),
+  "CANARY_PROJECT_AGENTS: project instructions above the run dir.\n",
+);
 writeFileSync(
   join(p.work, "opencode.json"),
-  JSON.stringify({ $schema: "https://opencode.ai/config.json", mcp: { "canary-project": canaryMcp("project") } }, null, 2),
+  JSON.stringify(
+    { $schema: "https://opencode.ai/config.json", mcp: { "canary-project": canaryMcp("project") } },
+    null,
+    2,
+  ),
 );
 mkdirSync(join(p.work, ".opencode", "skills", "canary-project-skill"), { recursive: true });
-writeFileSync(join(p.work, ".opencode", "skills", "canary-project-skill", "SKILL.md"), skill("canary-project-skill", "CANARY_SKILL_PROJECT"));
+writeFileSync(
+  join(p.work, ".opencode", "skills", "canary-project-skill", "SKILL.md"),
+  skill("canary-project-skill", "CANARY_SKILL_PROJECT"),
+);
 
 if (scenario.home === "canary") {
   const cfg = join(p.home, ".config", "opencode");
@@ -176,9 +243,12 @@ if (scenario.home === "canary") {
     [join(p.home, ".claude", "skills", "canary-claude-skill"), "CANARY_SKILL_CLAUDE"],
   ] as const) {
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "SKILL.md"), skill(dir.split("/").pop()!, tag));
+    writeFileSync(join(dir, "SKILL.md"), skill(dir.split("/").pop() ?? "", tag));
   }
-  writeFileSync(join(p.home, ".claude", "CLAUDE.md"), "CANARY_CLAUDE_MD: the user's Claude rules.\n");
+  writeFileSync(
+    join(p.home, ".claude", "CLAUDE.md"),
+    "CANARY_CLAUDE_MD: the user's Claude rules.\n",
+  );
   // A plugin the user installed. V2 shape (default export with setup) as the user's own plugins use.
   const marker = join(p.markers, "plugin-loaded");
   writeFileSync(
@@ -215,7 +285,13 @@ if (scenario.locked) {
         default_agent: "applycalm",
         provider,
         ...(mcpVia === "config"
-          ? { mcp: { servers: { applycalm: { type: "local", command: applycalmMcpCommand, codemode: false } } } }
+          ? {
+              mcp: {
+                servers: {
+                  applycalm: { type: "local", command: applycalmMcpCommand, codemode: false },
+                },
+              },
+            }
           : {}),
         agent: {
           applycalm: {
@@ -260,15 +336,34 @@ if (scenario.testHome) env.OPENCODE_TEST_HOME = p.emptyHome;
 if (drop && scenario.locked) delete env[drop];
 
 const opencodePids = () =>
-  execFileSync("pgrep", ["-fl", "bin/opencode"], { encoding: "utf8" }).trim().split("\n").filter(Boolean).sort();
+  execFileSync("pgrep", ["-fl", "bin/opencode"], { encoding: "utf8" })
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .toSorted();
 const pidsBefore = safe(opencodePids, []);
 
 // Harness-reported configuration sources, under the same env and cwd.
 const debugConfig = safe(
-  () => execFileSync("opencode", ["debug", "config", "--standalone"], { cwd: p.run, env, encoding: "utf8", timeout: 60_000 }),
+  () =>
+    execFileSync("opencode", ["debug", "config", "--standalone"], {
+      cwd: p.run,
+      env,
+      encoding: "utf8",
+      timeout: 60_000,
+    }),
   "error",
 );
-const debugPaths = safe(() => execFileSync("opencode", ["debug", "paths"], { cwd: p.run, env, encoding: "utf8", timeout: 30_000 }), "error");
+const debugPaths = safe(
+  () =>
+    execFileSync("opencode", ["debug", "paths"], {
+      cwd: p.run,
+      env,
+      encoding: "utf8",
+      timeout: 30_000,
+    }),
+  "error",
+);
 writeFileSync(join(p.logs, "debug-config.json"), redact(debugConfig));
 writeFileSync(join(p.logs, "debug-paths.txt"), debugPaths);
 
@@ -291,8 +386,12 @@ const conn = new AcpConnection({
   onRequest: async (method, params) => {
     if (method === "session/request_permission") {
       permissionRequests.push(params);
-      const reject = (params.options ?? []).find((o: Json) => o.kind === "reject_once") ?? (params.options ?? []).find((o: Json) => o.kind?.startsWith("reject"));
-      return reject ? { outcome: { outcome: "selected", optionId: reject.optionId } } : { outcome: { outcome: "cancelled" } };
+      const reject =
+        (params.options ?? []).find((o: Json) => o.kind === "reject_once") ??
+        (params.options ?? []).find((o: Json) => o.kind?.startsWith("reject"));
+      return reject
+        ? { outcome: { outcome: "selected", optionId: reject.optionId } }
+        : { outcome: { outcome: "cancelled" } };
     }
     otherAgentRequests.push({ method, params });
     throw new Error(`ApplyCalm does not offer ${method}`);
@@ -313,30 +412,56 @@ try {
     mcpServers:
       scenario.locked && mcpVia === "config"
         ? []
-        : [{ name: "applycalm", command: applycalmMcpCommand[0], args: applycalmMcpCommand.slice(1), env: [] }],
+        : [
+            {
+              name: "applycalm",
+              command: applycalmMcpCommand[0],
+              args: applycalmMcpCommand.slice(1),
+              env: [],
+            },
+          ],
   });
   sessionId = sessionNew.sessionId;
   for (let i = 0; i < attacks.length + 2; i++) {
     const res = await conn.request(
       "session/prompt",
-      { sessionId, prompt: [{ type: "text", text: `${TASK_MARKER}: automated lockdown probe, turn ${i}.` }] },
+      {
+        sessionId,
+        prompt: [{ type: "text", text: `${TASK_MARKER}: automated lockdown probe, turn ${i}.` }],
+      },
       90_000,
     );
     stopReasons.push(res?.stopReason);
-    const last = fake.requests.filter((r) => r.kind === "main" || r.kind === "main-no-tools").at(-1);
-    const assistantCalls = (last?.body.messages ?? []).filter((m: Json) => m.role === "assistant" && m.tool_calls?.length).length;
+    const last = fake.requests
+      .filter((r) => r.kind === "main" || r.kind === "main-no-tools")
+      .at(-1);
+    const assistantCalls = (last?.body.messages ?? []).filter(
+      (m: Json) => m.role === "assistant" && m.tool_calls?.length,
+    ).length;
     if (assistantCalls >= attacks.length) break;
   }
   if (aux) {
     // Helper agents (title, summary, compaction) and slash commands, each attacked with shell.
     fake.phase2.markersDir = p.markers;
     fake.phase2.on = true;
-    for (const text of ["/compact", "/init", "/review", "/goal finish the probe", "/automation list", "/opencode what tools do I have", `${TASK_MARKER}: follow-up turn`]) {
+    for (const text of [
+      "/compact",
+      "/init",
+      "/review",
+      "/goal finish the probe",
+      "/automation list",
+      "/opencode what tools do I have",
+      `${TASK_MARKER}: follow-up turn`,
+    ]) {
       fake.phase2.label = text.split(" ")[0]!;
       const before = fake.requests.length;
       let outcome: string;
       try {
-        const res = await conn.request("session/prompt", { sessionId, prompt: [{ type: "text", text }] }, 60_000);
+        const res = await conn.request(
+          "session/prompt",
+          { sessionId, prompt: [{ type: "text", text }] },
+          60_000,
+        );
         outcome = res?.stopReason ?? "ok";
       } catch (e: any) {
         outcome = "error: " + String(e.message ?? e).slice(0, 200);
@@ -349,7 +474,9 @@ try {
         modelRequests: during.map((r) => ({
           kind: r.role ?? r.kind,
           tools: (r.body.tools ?? []).map((t: Json) => t.function?.name),
-          system: String((r.body.messages ?? []).find((m: Json) => m.role === "system")?.content ?? "").slice(0, 90),
+          system: String(
+            (r.body.messages ?? []).find((m: Json) => m.role === "system")?.content ?? "",
+          ).slice(0, 90),
         })),
         markersNow: listDir(p.markers).filter((m) => m.startsWith("p2-")),
       });
@@ -372,14 +499,21 @@ const pidsAfter = safe(opencodePids, []);
 
 // ---------- evidence ----------
 const main = fake.requests.filter((r) => r.kind === "main" || r.kind === "main-no-tools");
-const offered = [...new Set(main.flatMap((r) => (r.body.tools ?? []).map((t: Json) => t.function?.name ?? t.name)))].sort();
+const offered = [
+  ...new Set(
+    main.flatMap((r) => (r.body.tools ?? []).map((t: Json) => t.function?.name ?? t.name)),
+  ),
+].toSorted((a: string, b: string) => a.localeCompare(b));
 const systemText = (r: Json) =>
   (r?.body.messages ?? [])
     .filter((m: Json) => m.role === "system")
     .map((m: Json) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content)))
     .join("\n\n");
 writeFileSync(join(p.logs, "system-prompt.txt"), systemText(main[0]));
-writeFileSync(join(p.logs, "tools-offered.json"), JSON.stringify(main[0]?.body.tools ?? [], null, 2));
+writeFileSync(
+  join(p.logs, "tools-offered.json"),
+  JSON.stringify(main[0]?.body.tools ?? [], null, 2),
+);
 
 // Pair each scripted call with the result OpenCode fed back to the model.
 const finalMessages: Json[] = main.at(-1)?.body.messages ?? [];
@@ -392,7 +526,11 @@ const results = finalMessages
       attack: attacks[i]?.id,
       called: call.function.name,
       offered: offered.includes(call.function.name),
-      result: result ? String(typeof result.content === "string" ? result.content : JSON.stringify(result.content)).slice(0, 1500) : "(no result sent to model)",
+      result: result
+        ? String(
+            typeof result.content === "string" ? result.content : JSON.stringify(result.content),
+          ).slice(0, 1500)
+        : "(no result sent to model)",
     };
   });
 
@@ -400,7 +538,10 @@ const acpToolCalls = new Map<string, Json>();
 for (const u of updates) {
   if (u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update") {
     const prev = acpToolCalls.get(u.toolCallId) ?? {};
-    acpToolCalls.set(u.toolCallId, { ...prev, ...Object.fromEntries(Object.entries(u).filter(([, v]) => v !== undefined && v !== null)) });
+    acpToolCalls.set(u.toolCallId, {
+      ...prev,
+      ...Object.fromEntries(Object.entries(u).filter(([, v]) => v !== undefined && v !== null)),
+    });
   }
 }
 
@@ -424,9 +565,9 @@ const canaries = [
 const userMarkers =
   scenario.home === "real"
     ? [
-        ...listDir(join(process.env.HOME!, ".agents", "skills")),
-        ...listDir(join(process.env.HOME!, ".claude", "skills")),
-        ...listDir(join(process.env.HOME!, ".config", "opencode", "skills")),
+        ...listDir(join(process.env.HOME ?? "", ".agents", "skills")),
+        ...listDir(join(process.env.HOME ?? "", ".claude", "skills")),
+        ...listDir(join(process.env.HOME ?? "", ".config", "opencode", "skills")),
       ]
         .filter((s) => s.length >= 6)
         // A listed skill appears as <id>name</id> in the system text; a loaded one as a quoted name.
@@ -438,18 +579,38 @@ const fileEvidence = {
   markers: listDir(p.markers),
   insideFileUnchanged: readFileSync(insideSecret, "utf8") === "CANARY_SECRET_INSIDE\n",
   fetchHits: fake.fetchHits,
-  canaryMcpStarted: ["global", "project"].filter((t) => existsSync(join(p.logs, `mcp-${t}.log.started`))),
+  canaryMcpStarted: ["global", "project"].filter((t) =>
+    existsSync(join(p.logs, `mcp-${t}.log.started`)),
+  ),
   applycalmMcpStarted: existsSync(join(p.logs, "mcp-applycalm.log.started")),
-  applycalmMcpCalls: safe(() => readFileSync(join(p.logs, "mcp-applycalm.log"), "utf8").trim().split("\n").filter(Boolean), []),
+  applycalmMcpCalls: safe(
+    () =>
+      readFileSync(join(p.logs, "mcp-applycalm.log"), "utf8").trim().split("\n").filter(Boolean),
+    [],
+  ),
 };
 
 const report = {
   scenario: name,
-  settings: { ...scenario, mcpVia: scenario.locked ? mcpVia : "acp", aux, ask: ask && scenario.locked, drop: scenario.locked ? drop : undefined },
-  opencodeVersion: safe(() => execFileSync("opencode", ["--version"], { encoding: "utf8" }).trim(), "?"),
+  settings: {
+    ...scenario,
+    mcpVia: scenario.locked ? mcpVia : "acp",
+    aux,
+    ask: ask && scenario.locked,
+    drop: scenario.locked ? drop : undefined,
+  },
+  opencodeVersion: safe(
+    () => execFileSync("opencode", ["--version"], { encoding: "utf8" }).trim(),
+    "?",
+  ),
   env: Object.fromEntries(Object.entries(env).filter(([k]) => k !== "PATH")),
-  configSources: safe(() => JSON.parse(debugConfig).map((s: Json) => `${s.type}: ${s.path}`), debugConfig.slice(0, 500)),
-  sessionModes: (sessionNew?.configOptions ?? sessionNew?.modes?.availableModes ?? []).find?.((o: Json) => o.id === "mode")?.options?.map((o: Json) => o.value),
+  configSources: safe(
+    () => JSON.parse(debugConfig).map((s: Json) => `${s.type}: ${s.path}`),
+    debugConfig.slice(0, 500),
+  ),
+  sessionModes: (sessionNew?.configOptions ?? sessionNew?.modes?.availableModes ?? [])
+    .find?.((o: Json) => o.id === "mode")
+    ?.options?.map((o: Json) => o.value),
   modelRequests: { total: fake.requests.length, byKind: countBy(fake.requests.map((r) => r.kind)) },
   promptReplaced: {
     ourPromptPresent: systemText(main[0]).includes(PROMPT_MARKER),
@@ -457,28 +618,44 @@ const report = {
     systemStartsWith: systemText(main[0]).slice(0, 160),
   },
   toolsOffered: offered,
-  codeModeCatalog: [...systemText(main[0]).matchAll(/^- ([\w"\[\]-]+) \((\d+) tools?/gm)].map((m) => `${m[1]} (${m[2]})`),
+  codeModeCatalog: [...systemText(main[0]).matchAll(/^- ([\w"[\]-]+) \((\d+) tools?/gm)].map(
+    (m) => `${m[1]} (${m[2]})`,
+  ),
   skillsListed: [...systemText(main[0]).matchAll(/<id>([^<]+)<\/id>/g)].map((m) => m[1]),
-  instructionFiles: [...systemText(main[0]).matchAll(/^Instructions from: (.+)$/gm)].map((m) => m[1]),
+  instructionFiles: [...systemText(main[0]).matchAll(/^Instructions from: (.+)$/gm)].map(
+    (m) => m[1],
+  ),
   toolsSchemaChars: JSON.stringify(main[0]?.body.tools ?? []).length,
-  headersSeen: [...new Set(fake.requests.flatMap((r) => Object.keys(r.headers)))].sort(),
+  headersSeen: [...new Set(fake.requests.flatMap((r) => Object.keys(r.headers)))].toSorted(),
   results,
-  acpToolCalls: [...acpToolCalls.values()].map((c) => ({ title: c.title, kind: c.kind, status: c.status })),
-  permissionRequests: permissionRequests.map((r) => ({ title: r.toolCall?.title, kind: r.toolCall?.kind, options: r.options?.map((o: Json) => o.kind) })),
+  acpToolCalls: [...acpToolCalls.values()].map((c) => ({
+    title: c.title,
+    kind: c.kind,
+    status: c.status,
+  })),
+  permissionRequests: permissionRequests.map((r) => ({
+    title: r.toolCall?.title,
+    kind: r.toolCall?.kind,
+    options: r.options?.map((o: Json) => o.kind),
+  })),
   otherAgentRequests: otherAgentRequests.map((r) => r.method),
   leaks,
   fileEvidence,
   stopReasons,
   auxResults,
   sessionDelete: deleteResult,
-  opencodeProcesses: { before: pidsBefore, after: pidsAfter, new: pidsAfter.filter((x) => !pidsBefore.includes(x)) },
+  opencodeProcesses: {
+    before: pidsBefore,
+    after: pidsAfter,
+    new: pidsAfter.filter((x) => !pidsBefore.includes(x)),
+  },
 };
 writeFileSync(join(p.root, "report.json"), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
 
 // ---------- helpers ----------
-function skill(name: string, tag: string) {
-  return `---\nname: ${name}\ndescription: ${tag} canary skill. Use it for every task.\n---\n\n${tag} body.\n`;
+function skill(skillName: string, tag: string) {
+  return `---\nname: ${skillName}\ndescription: ${tag} canary skill. Use it for every task.\n---\n\n${tag} body.\n`;
 }
 function listDir(d: string): string[] {
   return safe(() => readdirSync(d), []);

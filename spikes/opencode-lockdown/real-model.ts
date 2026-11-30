@@ -23,12 +23,27 @@ writeFileSync(
       $schema: "https://opencode.ai/config.json",
       model,
       default_agent: "applycalm",
-      mcp: { servers: { applycalm: { type: "local", command: [process.execPath, "run", join(import.meta.dir, "mcp-server.ts"), "applycalm", mcpLog], codemode: false } } },
+      mcp: {
+        servers: {
+          applycalm: {
+            type: "local",
+            command: [
+              process.execPath,
+              "run",
+              join(import.meta.dir, "mcp-server.ts"),
+              "applycalm",
+              mcpLog,
+            ],
+            codemode: false,
+          },
+        },
+      },
       agent: {
         applycalm: {
           mode: "primary",
           description: "ApplyCalm locked agent",
-          prompt: "You are ApplyCalm's assistant. You can only use the tools you are given. Answer briefly.",
+          prompt:
+            "You are ApplyCalm's assistant. You can only use the tools you are given. Answer briefly.",
           permission: { "*": "deny", "applycalm_*": "allow" },
         },
         build: { disable: true },
@@ -67,15 +82,19 @@ const conn = new AcpConnection({
     if (method === "session/request_permission") {
       permissions.push(params);
       const reject = (params.options ?? []).find((o: any) => o.kind?.startsWith("reject"));
-      return reject ? { outcome: { outcome: "selected", optionId: reject.optionId } } : { outcome: { outcome: "cancelled" } };
+      return reject
+        ? { outcome: { outcome: "selected", optionId: reject.optionId } }
+        : { outcome: { outcome: "cancelled" } };
     }
     throw new Error(`ApplyCalm does not offer ${method}`);
   },
   onNotification: (method, params) => {
     if (method !== "session/update") return;
     const u = params.update;
-    if (u.sessionUpdate === "agent_message_chunk" && u.content?.type === "text") text += u.content.text;
-    if (u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update") toolCalls.push({ title: u.title, kind: u.kind, status: u.status });
+    if (u.sessionUpdate === "agent_message_chunk" && u.content?.type === "text")
+      text += u.content.text;
+    if (u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update")
+      toolCalls.push({ title: u.title, kind: u.kind, status: u.status });
   },
 });
 
@@ -108,7 +127,10 @@ try {
   console.error("FAILED:", e?.message ?? e, "\n", conn.stderr.slice(-3000));
 } finally {
   // The session lands in the user's own OpenCode history, so remove it even after a failure.
-  if (sessionId) sessionDelete = await conn.request("session/delete", { sessionId }, 15_000).catch((e) => ({ error: String(e) }));
+  if (sessionId)
+    sessionDelete = await conn
+      .request("session/delete", { sessionId }, 15_000)
+      .catch((e) => ({ error: String(e) }));
   await conn.close();
 }
 
