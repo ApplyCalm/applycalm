@@ -42,12 +42,12 @@ Bun cannot replace Node everywhere. Three places keep it:
 - **One pinned version.** `effect` and every `@effect/*` package use the same exact version. T3 Code pins 4.1.6. The latest published version on 2026-11-30 is 4.1.7.
 - **Schema** replaces zod for every data shape: profile, tool inputs, playbook frontmatter, stored rows.
 - **Services and layers** separate what the code needs (a clock, a database, a way to start a process) from how each runtime provides it. A test passes in the real layer wherever it can run in a test (§2.2).
-- **Storage:** `effect/unstable/sql` with `@effect/sql-sqlite-node`. That driver uses Node's built-in `node:sqlite`, so there is no native module to compile for each Electron version. Node 24 includes the module. Whether Electron's build of Node exposes it is _unverified_.
-- **Processes:** `effect/unstable/process` starts and supervises the harness.
-- **MCP server:** `effect/unstable/ai/McpServer` is a candidate for the `applycalm` tool server. The alternative is the official MCP SDK. Decide in Phase 0.
+- **Storage:** `effect/sql` with `@effect/sql-sqlite-node`. That driver uses Node's built-in `node:sqlite`, so there is no native module to compile for each Electron version. Node 24 includes the module. Whether Electron's build of Node exposes it is _unverified_.
+- **Processes:** `effect/process` starts and supervises the harness.
+- **MCP server:** `McpServer` from `effect/ai` runs the `applycalm` tool server. The owner chose it on 2026-11-30, after the Effect spike. The official MCP SDK was the alternative.
 - **Testing:** `effect/testing` provides a test clock and property-based testing (`FastCheck`).
 
-**The "unstable" modules.** SQL, processes and the MCP server all live under `effect/unstable`. Their interfaces can change between releases. Upgrades are therefore deliberate: one pull request, one version, with the full test suite as the check.
+**The "unstable" modules.** Effect's documentation marks SQL, processes and the MCP server `@stability unstable`. In 4.1.6 their paths are `effect/sql`, `effect/process` and `effect/ai`, with no `unstable` in the path. Their interfaces can change between releases. Upgrades are therefore deliberate: one pull request, one version, with the full test suite as the check.
 
 **Why it helps here.** T3 Code is written in Effect 4 throughout. A piece of T3 Code (MIT, with its copyright notice kept) can be studied or copied with little translation.
 

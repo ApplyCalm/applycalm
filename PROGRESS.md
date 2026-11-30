@@ -4,7 +4,7 @@
 
 The project is in Phase 0 of the [roadmap](./docs/ROADMAP.md). Phase 0 is a set of small throwaway tests of the assumptions the design rests on.
 
-The Effect spike is done. Its write-up is [spikes/effect-harness](./spikes/effect-harness/README.md): the ACP client works as an Effect service, a tool built with Effect's `McpServer` works with OpenCode, ACP v1 is the version to speak, and a held tool call is the pause. The next action is the owner's: question 1 below.
+The Effect spike is done. Its write-up is [spikes/effect-harness](./spikes/effect-harness/README.md): the ACP client works as an Effect service, a tool built with Effect's `McpServer` works with OpenCode, ACP v1 is the version to speak, and a held tool call is the pause. The owner chose Effect's `McpServer` on 2026-11-30, and the specs now say so. The next action is the real-model check, item 1 under Next.
 
 ## Next
 
@@ -18,15 +18,15 @@ The Effect spike is done. Its write-up is [spikes/effect-harness](./spikes/effec
 
 Each one waits for the owner.
 
-1. The MCP server library. The Effect spike recommends Effect's `McpServer`: OpenCode called its tools, and a cancel interrupted the running handler. [ARCHITECTURE §11](./docs/ARCHITECTURE.md) says to decide in Phase 0, and it gives the import path as `effect/unstable/ai/McpServer`, which in Effect 4.1.6 is `effect/ai`. Choose the library, and may I correct the path and write ACP v1 into the same table?
-2. The repository is public and has no licence file, so nobody may reuse the code yet. The README says "MIT (planned)". Add the MIT licence now, and under which copyright name? It blocks outside contributions.
-3. `SECURITY.md` promises a first answer to a private report within seven days. Keep that number or change it.
-4. Copy the writing and design skills into `.agents/skills`, so Codex and Gemini read the same rules as Claude Code? It downloads them, so it needs a yes. `pstack:unslop` was missing from the skill list of the session that wrote this, and its rules were read from the plugin's file on disk.
-5. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The answer is needed before Phase 2.
-6. Register `applycalm.app` and `applycalm.dev`, and reserve `applycalm` on npm.
+1. The repository is public and has no licence file, so nobody may reuse the code yet. The README says "MIT (planned)". Add the MIT licence now, and under which copyright name? It blocks outside contributions.
+2. `SECURITY.md` promises a first answer to a private report within seven days. Keep that number or change it.
+3. Copy the writing and design skills into `.agents/skills`, so Codex and Gemini read the same rules as Claude Code? It downloads them, so it needs a yes. `pstack:unslop` was missing from the skill list of the session that wrote this, and its rules were read from the plugin's file on disk.
+4. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The answer is needed before Phase 2.
+5. Register `applycalm.app` and `applycalm.dev`, and reserve `applycalm` on npm.
 
 ## Log
 
+- 2026-11-30 The owner chose Effect's `McpServer` from `effect/ai` for the tool server, and ACP version 1. Corrected the Effect module paths in the specs to the ones 4.1.6 exports.
 - 2026-11-30 The Effect spike's run script exits with 1 when a step gives the wrong result, as CodeRabbit asked on pull request 2.
 - 2026-11-30 Ran the Effect spike under Bun and Node: OpenCode 2.4.3 driven by an Effect service, a tool built with Effect's `McpServer`, a held tool call as the pause, and cancel. See [spikes/effect-harness](./spikes/effect-harness/README.md).
 - 2026-11-30 The owner decided that the OpenCode profile declares ApplyCalm's MCP server in the run's config with `codemode: false`.
