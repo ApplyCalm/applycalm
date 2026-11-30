@@ -87,7 +87,7 @@ The snapshot from round 1:
 
 ## Not tested
 
-- A `<webview>` guest. Only `WebContentsView` was run. The choice between the two is an open decision in the [roadmap](../../docs/ROADMAP.md).
+- A `<webview>` guest. Only `WebContentsView` was run. The owner chose `WebContentsView` for the app on 2026-11-30 ([roadmap](../../docs/ROADMAP.md)).
 - A hidden window, and Windows or Linux.
 - Real sites: single sign-on is spike 2 and a real Greenhouse form is spike 4.
 - Snapshot and act on plain CDP without Playwright.
