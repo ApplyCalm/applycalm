@@ -13,18 +13,18 @@ The Effect spike is done. Its write-up is [spikes/effect-harness](./spikes/effec
 3. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
 4. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
 5. Add the OpenSSF Scorecard workflow once the repository has a release to score.
+6. Copy the writing and design skills into `.agents/skills`, so Codex and Gemini read the same rules as Claude Code. The owner said yes on 2026-11-30, with each skill's licence checked before it is committed.
 
 ## Questions
 
 Each one waits for the owner.
 
-1. `SECURITY.md` promises a first answer to a private report within seven days. Keep that number or change it.
-2. Copy the writing and design skills into `.agents/skills`, so Codex and Gemini read the same rules as Claude Code? It downloads them, so it needs a yes. `pstack:unslop` was missing from the skill list of the session that wrote this, and its rules were read from the plugin's file on disk.
-3. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The answer is needed before Phase 2.
-4. Register `applycalm.app` and `applycalm.dev`, and reserve `applycalm` on npm.
+1. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The owner chose on 2026-11-30 to send them later. The answer is needed before Phase 2.
+2. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
 ## Log
 
+- 2026-11-30 The owner kept the seven days in `SECURITY.md`, said yes to copying the skills, and chose to send the Anthropic questions later.
 - 2026-11-30 `AGENTS.md` asks agents to put every decision to the owner with their question tool, as the owner asked.
 - 2026-11-30 Added the MIT licence, in the name of the ApplyCalm contributors, as the owner chose.
 - 2026-11-30 The owner chose Effect's `McpServer` from `effect/ai` for the tool server, and ACP version 1. Corrected the Effect module paths in the specs to the ones 4.1.6 exports.
