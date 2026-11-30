@@ -35,13 +35,14 @@ const playwrightSetup = (childPause: boolean): [string, object][] => [
 
 async function main() {
   const sites = await startSites();
-  // Keep the window hidden, as main.ts does: the owner works on this machine.
+  // Show the window without taking the owner's focus, as main.ts does.
   const window = new BrowserWindow({
     width: 900,
     height: 700,
     show: false,
     title: `pause probe: ${mode}`,
   });
+  window.showInactive();
   const view = new WebContentsView({
     webPreferences: {
       partition: "persist:applycalm-pause-probe",
