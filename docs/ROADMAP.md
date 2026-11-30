@@ -10,7 +10,7 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 
 **Goal:** Prove the assumptions the design rests on, with throwaway code, before building features.
 
-- [ ] Take an accessibility snapshot of an embedded Electron tab and act on it (Playwright over a relay, or plain CDP).
+- [x] Take an accessibility snapshot of an embedded Electron tab and act on it (Playwright over a relay, or plain CDP). Done on 2026-11-30 on macOS with Playwright, through a relay in the main process that opens no port, in a `WebContentsView` tab: 20 rounds out of 20, with a cross-site iframe and a file upload. Written answer in [spikes/electron-snapshot](../spikes/electron-snapshot/README.md). Still open: the `<webview>` guest, Windows and Linux.
 - [ ] Sign in to an employer site that uses Google or another single sign-on inside the embedded browser.
 - [x] Drive OpenCode through ACP from an Effect service: start a session, give it ApplyCalm's MCP server, pause and cancel. Done on 2026-11-30 under Bun and Node, not yet inside Electron. ACP has no pause, so a held tool call is the pause. Written answer in [spikes/effect-harness](../spikes/effect-harness/README.md).
 - [x] Run the lockdown probe on OpenCode ([ARCHITECTURE §3.3](./ARCHITECTURE.md)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out. Done on 2026-11-30 with OpenCode 2.4.3: it passes. Written answer in [spikes/opencode-lockdown](../spikes/opencode-lockdown/README.md). Still open: one real-model run, blocked because both free models tried returned "Free usage limit reached".

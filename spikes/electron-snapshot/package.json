@@ -1,0 +1,12 @@
+{
+  "name": "spike-electron-snapshot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "spike": "bun run run.ts"
+  },
+  "dependencies": {
+    "electron": "44.11.5",
+    "playwright-core": "1.65.1"
+  }
+}
