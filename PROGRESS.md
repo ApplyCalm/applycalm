@@ -23,6 +23,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 The copied `unslop` skill notes, at its two steps that run a script, that the script is missing and what to do instead, as the owner chose after CodeRabbit's review.
 - 2026-11-30 Rule 10 in `AGENTS.md` names the formatter exception for the copied skills, as the owner asked.
 - 2026-11-30 Copied `humanizer`, pstack's `unslop` and Damir Sokolovsky's `unslop` into `.agents/skills`, for Codex and Gemini CLI. `ui-ux-pro-max` was left out, because it runs on Python.
 - 2026-11-30 The formatter skips the copied skill folders in `.agents/skills/`, as the owner approved.
