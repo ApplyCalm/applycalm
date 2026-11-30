@@ -14,7 +14,7 @@ The cross-site iframe stall is found and fixed: Electron raises a new frame's at
 
 The Electron package spike is done. Its write-up is [spikes/electron-package](./spikes/electron-package/README.md): Bun installed, bundled and packaged an unsigned macOS app, and no step needed Node. The owner chose `com.applycalm.desktop` as the desktop app's bundle ID.
 
-In hand: the owner chose the Folded Folio logo on 2026-11-30, with its colours still open. The next action is to put it in a pull request of its own, in place of pull request 5. The real-model check, item 1 under Next, waits until after 04:00 on 1 December.
+In hand: pull request 7 (this spike) and pull request 8 (the Folded Folio logo, which replaced pull request 5) wait for their checks and for the owner to merge them. The real-model check, item 1 under Next, waits until after 04:00 on 1 December.
 
 ## Next
 
@@ -24,6 +24,7 @@ In hand: the owner chose the Folded Folio logo on 2026-11-30, with its colours s
 4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
 5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
 6. Add the OpenSSF Scorecard workflow once the repository has a release to score.
+7. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
 
 ## Questions
 
@@ -34,7 +35,7 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-11-30 Ran the Electron package spike: Bun installed, bundled and packaged an unsigned macOS app with `electron-builder` 26.18.0, which the owner approved, and no step needed Node. The owner chose `com.applycalm.desktop` as the desktop app's bundle ID. See [spikes/electron-package](./spikes/electron-package/README.md).
+- 2026-11-30 Ran the Electron package spike: Bun installed, bundled and packaged an unsigned macOS app with `electron-builder` 26.18.0, which the owner approved, and no step needed Node. The owner chose `com.applycalm.desktop` as the desktop app's bundle ID, and chose that the audit check ignores one `minimatch` advisory that `electron-builder` brings in. See [spikes/electron-package](./spikes/electron-package/README.md).
 - 2026-11-30 The owner chose that a window opened while testing may show but must never take the keyboard focus or make its app the active one. Rule 1 says so, and the Electron spike shows its window without the focus.
 - 2026-11-30 Found why a paused cross-site iframe never loaded through Electron's debugger: a resume sent in the same turn as the attach event is lost, and one sent a turn later works. The relay sends each command a turn later and keeps the pause on, so child frames start after Playwright's setup. `pause-probe.ts` reproduces it without Playwright.
 - 2026-11-30 Rule 1 in `AGENTS.md` says a window opened while testing must never appear on the screen or take the keyboard focus, as the owner asked after the Electron spike took it. The spike now keeps its window hidden, and out of the Dock after its first quarter second.
