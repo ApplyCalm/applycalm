@@ -19,6 +19,10 @@ rmSync(runDir, { recursive: true, force: true });
 mkdirSync(join(runDir, "files"), { recursive: true });
 // Electron writes its profile under ~/Library by default. Keep it in this folder.
 app.setPath("userData", join(runDir, "userdata"));
+// The owner works on this machine during a run. A shown window covers their apps
+// and can take their typing, so the window stays hidden. Set before ready, an
+// accessory policy also keeps the app out of the Dock on macOS.
+if (process.platform === "darwin") app.setActivationPolicy("accessory");
 
 const rounds = Number(process.argv.at(-1));
 const countries = ["Egypt", "Jordan", "Morocco"];
@@ -113,7 +117,7 @@ async function main() {
     node: process.versions.node,
     playwright: playwrightVersion,
     view: "WebContentsView",
-    window: "shown",
+    window: "hidden",
   };
   let relay: Relay | undefined;
   let failed = true;
@@ -122,7 +126,7 @@ async function main() {
     const window = new BrowserWindow({
       width: 1000,
       height: 820,
-      show: true,
+      show: false,
       title: "ApplyCalm spike",
     });
     const view = new WebContentsView({

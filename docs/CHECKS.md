@@ -71,20 +71,20 @@ The skill folders in `.agents/skills/` are copies of other people's skills, kept
 
 Read the diff against each row whose trigger matches. A fresh agent, given only the diff and this table, does the reading where one can be started.
 
-| Rule                                  | Trigger                           | What wrong looks like                                                                                   |
-| :------------------------------------ | :-------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| 1. Stay inside this folder            | Any command run                   | A command that stops or removes something this project did not create. A global install                 |
-| 2. Read the code first                | Any claim about the code          | A sentence about what the code does, written without opening the file                                   |
-| 3. Only the owner changes the product | A change under `docs/`            | A spec changed to match the code, with no decision by the owner                                         |
-| 5. Three tries, then ask              | A check that stays red            | A fourth guess. An expected value changed to match the code                                             |
-| 6. Do only what the task says         | Any diff                          | A file the task did not need. An option nothing passes. An abstraction with one user                    |
-| 8. Made-up data only                  | A fixture, a seed or a screenshot | A real name, address, CV or application                                                                 |
-| 13. Comments say why                  | A new comment                     | A comment that repeats the code. A comment longer than three lines. A comment that defends a workaround |
-| 14. Never hide a failure              | A `catch`, a default value        | An empty catch. A catch that logs and carries on. A default in place of a failed result                 |
-| 17. A test sits where its code is     | A new test file                   | A test beside its source file. A test whose source file is gone                                         |
-| 19. Test the real code                | A test file                       | A module of this project replaced in a test. A second stand-in for the harness or the clock             |
-| 22. A miss becomes a check            | A bug fix                         | A fix with no test that would catch the mistake again                                                   |
-| 28. The guard is never a side effect  | A change near the guard           | A change to the guard, a tool definition, the lockdown or the restricted-site list inside another task  |
+| Rule                                                   | Trigger                            | What wrong looks like                                                                                                                                    |
+| :----------------------------------------------------- | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Stay inside this folder, and out of the owner's way | Any command run, any window opened | A command that stops or removes something this project did not create. A global install. A window that appears on the screen or takes the keyboard focus |
+| 2. Read the code first                                 | Any claim about the code           | A sentence about what the code does, written without opening the file                                                                                    |
+| 3. Only the owner changes the product                  | A change under `docs/`             | A spec changed to match the code, with no decision by the owner                                                                                          |
+| 5. Three tries, then ask                               | A check that stays red             | A fourth guess. An expected value changed to match the code                                                                                              |
+| 6. Do only what the task says                          | Any diff                           | A file the task did not need. An option nothing passes. An abstraction with one user                                                                     |
+| 8. Made-up data only                                   | A fixture, a seed or a screenshot  | A real name, address, CV or application                                                                                                                  |
+| 13. Comments say why                                   | A new comment                      | A comment that repeats the code. A comment longer than three lines. A comment that defends a workaround                                                  |
+| 14. Never hide a failure                               | A `catch`, a default value         | An empty catch. A catch that logs and carries on. A default in place of a failed result                                                                  |
+| 17. A test sits where its code is                      | A new test file                    | A test beside its source file. A test whose source file is gone                                                                                          |
+| 19. Test the real code                                 | A test file                        | A module of this project replaced in a test. A second stand-in for the harness or the clock                                                              |
+| 22. A miss becomes a check                             | A bug fix                          | A fix with no test that would catch the mistake again                                                                                                    |
+| 28. The guard is never a side effect                   | A change near the guard            | A change to the guard, a tool definition, the lockdown or the restricted-site list inside another task                                                   |
 
 ## Checks to build with the first app code
 

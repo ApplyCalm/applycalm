@@ -31,7 +31,7 @@ Each rule ends with the check that enforces it, or with "by eye". Before each co
 
 ### How to work
 
-1. **Stay inside this folder.** Never stop, remove or change a process, a file or a service this project did not create. Never install a program globally. When a port is taken, take another. By eye.
+1. **Stay inside this folder, and out of the owner's way.** Never stop, remove or change a process, a file or a service this project did not create. Never install a program globally. When a port is taken, take another. The owner works on this machine while you test, so a window you open must never appear on the screen or take the keyboard focus. A shown window covers the owner's apps even without the focus. Run browsers headless. Keep an Electron window hidden with `show: false`, and on macOS call `app.setActivationPolicy("accessory")` before the app is ready, so it does not stay in the Dock. By eye.
 2. **Read the code before you change it, and before you say what it does.** A note, a doc or your memory may be out of date. When a doc and the code disagree and you cannot tell which is wrong, stop and ask the owner. By eye.
 3. **Only the owner changes what the product must do.** The specs in `docs/` say what it must do. When a spec cannot be built as written, stop that task and ask. By eye.
 4. **Keep `PROGRESS.md` current.** Write the task under Now before you start it. Update Now after each step. Add one dated line under Log in the commit that finishes a piece of work. Checked by `bun run check` and the commit hook.
