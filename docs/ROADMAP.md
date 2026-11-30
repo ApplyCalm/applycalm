@@ -12,7 +12,7 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 
 - [ ] Take an accessibility snapshot of an embedded Electron tab and act on it (Playwright over a relay, or plain CDP).
 - [ ] Sign in to an employer site that uses Google or another single sign-on inside the embedded browser.
-- [ ] Drive OpenCode through ACP from an Effect service: start a session, give it ApplyCalm's MCP server, pause and cancel.
+- [x] Drive OpenCode through ACP from an Effect service: start a session, give it ApplyCalm's MCP server, pause and cancel. Done on 2026-11-30 under Bun and Node, not yet inside Electron. ACP has no pause, so a held tool call is the pause. Written answer in [spikes/effect-harness](../spikes/effect-harness/README.md).
 - [x] Run the lockdown probe on OpenCode ([ARCHITECTURE §3.3](./ARCHITECTURE.md)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out. Done on 2026-11-30 with OpenCode 2.4.3: it passes. Written answer in [spikes/opencode-lockdown](../spikes/opencode-lockdown/README.md). Still open: one real-model run, blocked because both free models tried returned "Free usage limit reached".
 - [ ] Send the Claude Code questions to Anthropic ([ARCHITECTURE §3.5](./ARCHITECTURE.md)). The answer is needed before Phase 2.
 - [ ] Record the request that submits a real Greenhouse application, and hold and release it.
@@ -22,7 +22,7 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 - [ ] Install, bundle and package a minimal Electron app with Bun, and note every step that still needs Node.
 - [ ] Run one storage test on Bun, and the same test inside Electron against `node:sqlite`. Choose the test runner that works inside Electron.
 - [ ] Drive the minimal app with Playwright in one end-to-end test.
-- [ ] Build one MCP tool with Effect's `McpServer` and call it from the first harness.
+- [x] Build one MCP tool with Effect's `McpServer` and call it from the first harness. Done on 2026-11-30 with OpenCode 2.4.3, in the same spike.
 - [ ] Run one council review by hand on a spike, with three models from different vendors, and judge how much of it is useful.
 
 ### Exit test
