@@ -4,7 +4,9 @@
 
 The project is in Phase 0 of the [roadmap](./docs/ROADMAP.md). Phase 0 is a set of small throwaway tests of the assumptions the design rests on.
 
-The task in hand is the repository setup. Done: the rules in `AGENTS.md`, the checks in `checks/`, the commit hooks, the workflow files, and the public repository `ApplyCalm/applycalm`. The branch rules on `main` require a pull request and every CI job. CodeRabbit is installed and reviewed pull request 1 with the settings of `.coderabbit.yaml`. The next action is the owner's: merge pull request 1 and read the questions below.
+The task in hand is the Effect spike in `spikes/effect-harness`: drive OpenCode through ACP from an Effect service, give it one tool built with Effect's `McpServer`, then pause and cancel a run. The owner approved `effect` and `@effect/platform-node`, and chose the run config with `codemode: false` for the MCP server. The spike runs under Bun and Node. The next action is a six-minute pause run, then the write-up in its README.
+
+The repository setup is done. Pull request 1 records the branch rules and the CodeRabbit install, and it waits for the owner's merge.
 
 ## Next
 
@@ -19,15 +21,15 @@ The task in hand is the repository setup. Done: the rules in `AGENTS.md`, the ch
 
 Each one waits for the owner.
 
-1. Does the OpenCode setup declare ApplyCalm's MCP server in the run's config with `codemode: false`? The reasons are in [the lockdown write-up](./spikes/opencode-lockdown/README.md). It blocks the OpenCode profile in Phase 1 step 1.
-2. The repository is public and has no licence file, so nobody may reuse the code yet. The README says "MIT (planned)". Add the MIT licence now, and under which copyright name? It blocks outside contributions.
-3. `SECURITY.md` promises a first answer to a private report within seven days. Keep that number or change it.
-4. Copy the writing and design skills into `.agents/skills`, so Codex and Gemini read the same rules as Claude Code? It downloads them, so it needs a yes. `pstack:unslop` was missing from the skill list of the session that wrote this, and its rules were read from the plugin's file on disk.
-5. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The answer is needed before Phase 2.
-6. Register `applycalm.app` and `applycalm.dev`, and reserve `applycalm` on npm.
+1. The repository is public and has no licence file, so nobody may reuse the code yet. The README says "MIT (planned)". Add the MIT licence now, and under which copyright name? It blocks outside contributions.
+2. `SECURITY.md` promises a first answer to a private report within seven days. Keep that number or change it.
+3. Copy the writing and design skills into `.agents/skills`, so Codex and Gemini read the same rules as Claude Code? It downloads them, so it needs a yes. `pstack:unslop` was missing from the skill list of the session that wrote this, and its rules were read from the plugin's file on disk.
+4. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The answer is needed before Phase 2.
+5. Register `applycalm.app` and `applycalm.dev`, and reserve `applycalm` on npm.
 
 ## Log
 
+- 2026-11-30 The owner decided that the OpenCode profile declares ApplyCalm's MCP server in the run's config with `codemode: false`.
 - 2026-11-30 The owner installed CodeRabbit. Its first review, on pull request 1, read `.coderabbit.yaml` and found nothing to change.
 - 2026-11-30 Switched on the branch rules on `main` and saw them refuse a direct push.
 - 2026-11-30 Gave Dependabot a seven-day wait after a release, which the workflow check asked for on its first run.
