@@ -21,6 +21,8 @@ Always ask questions when you need the user decision or clarification.
 | `bun run fmt`   | Formats every file. Run it before `bun run check`                                         |
 | `bun run test`  | Runs the tests alone                                                                      |
 
+Work on a branch and open a pull request. The branch rules on `main` refuse a direct push, a force push and a pull request with a failing check. The pull request is merged by rebase, so every commit keeps its message. The owner merges. An agent never merges.
+
 The commit hooks run `bun run check` and the commit rules. Never skip a hook with `--no-verify`. CI runs the same checks on every pull request, so a skipped hook only moves the failure.
 
 ## Rules

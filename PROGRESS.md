@@ -4,7 +4,7 @@
 
 The project is in Phase 0 of the [roadmap](./docs/ROADMAP.md). Phase 0 is a set of small throwaway tests of the assumptions the design rests on.
 
-The task in hand is the repository setup. Done: the rules in `AGENTS.md`, the checks in `checks/`, the commit hooks, the workflow files, and the public repository `ApplyCalm/applycalm`. The next action is the owner's: read the questions below, then install CodeRabbit.
+The task in hand is the repository setup. Done: the rules in `AGENTS.md`, the checks in `checks/`, the commit hooks, the workflow files, and the public repository `ApplyCalm/applycalm`. The branch rules on `main` require a pull request and every CI job. The next action is the owner's: read the questions below, then install CodeRabbit.
 
 ## Next
 
