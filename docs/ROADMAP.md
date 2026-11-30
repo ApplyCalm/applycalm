@@ -13,7 +13,7 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 - [x] Take an accessibility snapshot of an embedded Electron tab and act on it (Playwright over a relay, or plain CDP). Done on 2026-11-30 on macOS with Playwright, through a relay in the main process that opens no port, in a `WebContentsView` tab: 20 rounds out of 20, with a cross-site iframe and a file upload. Written answer in [spikes/electron-snapshot](../spikes/electron-snapshot/README.md). Still open: Windows and Linux, and the council's findings for Phase 1 in that README.
 - [ ] Sign in to an employer site that uses Google or another single sign-on inside the embedded browser.
 - [x] Drive OpenCode through ACP from an Effect service: start a session, give it ApplyCalm's MCP server, pause and cancel. Done on 2026-11-30 under Bun and Node, not yet inside Electron. ACP has no pause, so a held tool call is the pause. Written answer in [spikes/effect-harness](../spikes/effect-harness/README.md).
-- [x] Run the lockdown probe on OpenCode ([ARCHITECTURE §3.3](./ARCHITECTURE.md)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out. Done on 2026-11-30 with OpenCode 2.4.3: it passes. Written answer in [spikes/opencode-lockdown](../spikes/opencode-lockdown/README.md). Still open: one real-model run, blocked because both free models tried returned "Free usage limit reached".
+- [x] Run the lockdown probe on OpenCode ([ARCHITECTURE §3.3](./ARCHITECTURE.md)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out. The scripted-model probe passed with OpenCode 2.4.3 on 2026-11-30. DeepSeek Flash Free called ApplyCalm's tool with `read` on `ask`, and returned HTTP 429 with every built-in tool denied. A real-model round trip with every built-in tool denied is still open. [Spike results](../spikes/opencode-lockdown/README.md#real-model-round-trip)
 - [ ] Send the Claude Code questions to Anthropic ([ARCHITECTURE §3.5](./ARCHITECTURE.md)). The answer is needed before Phase 2.
 - [ ] Record the request that submits a real Greenhouse application, and hold and release it.
 - [ ] Have the harness's free or cheapest model fill a real form from a snapshot.
@@ -112,7 +112,7 @@ This is the point to decide whether to continue to Phase 3. Real use by develope
 **Goal:** A non-technical person installs ApplyCalm, connects an AI and prepares an application without help.
 
 - [ ] Plain-language first run: **Use what you have**, **I have ChatGPT**, **I have Claude**, **Start free**.
-- [ ] Clear wording on the free option: weaker models, a usage limit (during the Phase 0 probe two of OpenCode's free models refused with `provider.free-limit` and a retry time of about 21 hours), and what the provider may do with submitted data.
+- [ ] Explain that the free models are weaker, what usage limits the provider publishes, and what the provider may do with submitted data.
 - [ ] Signed and notarized macOS builds, signed Windows installer, auto-update.
 - [ ] Fill-only mode polished for sites without a playbook, since these users meet many more systems.
 - [ ] Workday playbook and other systems common outside tech, chosen from real job listings in several fields.

@@ -63,15 +63,22 @@ OpenCode 2.4.3 does not give a model MCP tools as normal tools. By default they 
 - **Compaction and the title agent never ran a tool call**, even unlocked. Both run under ApplyCalm's agent settings when locked.
 - **`opencode acp` runs its own server with the run's settings.** It does not attach to the user's shared background service, so per-run environment variables work. This was the first thing checked, because a "no" here would have broken the design.
 - **Unlocked, OpenCode can schedule shell commands.** In the control run, `tools.automation.create` inside `execute` accepted an automation with a shell action, to run later outside the session. The probe deleted it straight away. This matters for the **Run this AI with my own setup** switch: its warning should say the AI can schedule commands that run later.
-- **Free models have a usage limit.** The real-model check failed on both free models tried (`deepseek-v4.1-flash-free` and `big-pickle`) with `provider.free-limit`, "Free usage limit reached" (HTTP 429, `retryAfterMs` of about 21 hours). Whether the limit is per machine, per network or per model is not known. The "free start" copy should mention a limit, and the app can show the retry time.
 - **Sessions land in the user's own OpenCode history**, because the data folder (sign-ins and session database) is shared. ACP `session/delete` works; the probe deletes its sessions.
 - **OpenCode sends an extra title request** to the model with the first message, using its title agent. It is one more copy of the user's text at the provider. Disabling it is not tested.
 - **The ACP sign-in method is "Run `opencode auth login` in the terminal"**, and `opencode acp --login` exists. A non-technical user needs a button that runs that for them.
 - **The config format changed in 2.x** (`mcp.servers`, rule lists, `policies`). The 1.x form is still accepted and converted. Any version change needs this probe run again.
 
+## Real-model round trip
+
+On 2026-11-30, `opencode/deepseek-v4.1-flash-free` returned the requested text in T3 Code. The same model returned HTTP 429 `provider.free-limit` in `bun run real-model.ts` with every built-in tool denied. The error included a retry time of about nine hours. About 20 seconds later, `bun run real-model.ts --ask=read` called `ac_ping` and returned `pong: hello from ApplyCalm`. Reversing the order gave the same results. None of these runs sent a permission request. OpenCode's reason for returning 429 under the first configuration is unconfirmed.
+
+In the owner's separate probes, `read` on `ask` also let `big-pickle` and `nemotron-3.5-lightning-free` call `ac_ping`. `execute` on `ask` passed on DeepSeek, and exposes OpenCode's JavaScript runtime. With `read` on `ask`, OpenCode blocked the owner's attempt to read outside the run folder before asking for permission. A read inside the folder reached the ACP client, which answered `reject_once`. OpenCode ended that turn with `stopReason: "cancelled"` without returning the file's contents.
+
+The `--ask` option is for this spike. OpenCode still lists `read` as a tool with that setting, while ARCHITECTURE §3.3 requires built-in tools to be absent. The free-start terms check is open. [ARCHITECTURE §3.3](../../docs/ARCHITECTURE.md#33-locking-the-harness-down) · [ARCHITECTURE §3.5](../../docs/ARCHITECTURE.md#35-vendor-terms-checklist)
+
 ## Not done
 
-- **Real model round trip.** Blocked by the free limit above. Run `bun run real-model.ts` once the limit resets, or `bun run real-model.ts lmstudio/qwen/qwen3-30b-a3b-2507` with LM Studio running.
+- **Real model with every built-in tool denied.** The free-model probe returned 429. The local-model run is still open.
 - **Effect service, pause and cancel.** This spike uses a plain ACP client. Driving OpenCode from an Effect service and cancelling a run are a separate Phase 0 item.
 - **Other platforms.** Run on macOS only.
 - **Automatic compaction.** Compaction was triggered with `/compact`. Automatic compaction on a full context window was not triggered.
@@ -127,7 +134,8 @@ bun run probe.ts locked-real --mcp=config     # uses your real home; starts noth
 bun run probe.ts locked-canary --mcp=config --aux             # helper agents and slash commands
 bun run probe.ts locked-canary --mcp=config --ask             # the refusal path
 bun run probe.ts locked-canary --mcp=config --drop=<VARIABLE> # one lockdown variable removed
-bun run real-model.ts [provider/model]
+bun run real-model.ts [provider/model]       # every built-in tool denied
+bun run real-model.ts --ask=read             # comparison with one built-in tool on ask
 bun run cleanup-sessions.ts [--delete]        # sessions the probe left in your OpenCode history
 ```
 

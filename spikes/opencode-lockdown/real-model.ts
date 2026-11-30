@@ -1,13 +1,23 @@
-// One short session with a real free OpenCode model, locked down, with ApplyCalm's MCP server
-// declared in the run config (codemode off). Proves the tool round trip with a real model.
-// Synthetic text only: free models may log what they receive.
+// Use synthetic text to check an MCP round trip with a real OpenCode model.
 //
-//   bun run real-model.ts [provider/model]
+//   bun run real-model.ts [provider/model] [--ask=read|execute]
+//
+// The client refuses every permission request.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { z } from "zod";
 import { AcpConnection } from "./acp.ts";
 
-const model = process.argv[2] ?? "opencode/deepseek-v4.1-flash-free";
+const { positionals, values } = parseArgs({
+  options: { ask: { type: "string" } },
+  allowPositionals: true,
+});
+const model = positionals[0] ?? "opencode/deepseek-v4.1-flash-free";
+const ask = z.enum(["read", "execute"]).optional().parse(values.ask);
+const permission: Record<string, "deny" | "ask" | "allow"> = { "*": "deny" };
+if (ask) permission[ask] = "ask";
+permission["applycalm_*"] = "allow";
 const root = join(import.meta.dir, "runs", "real-model");
 rmSync(root, { recursive: true, force: true });
 const config = join(root, "config");
@@ -44,7 +54,7 @@ writeFileSync(
           description: "ApplyCalm locked agent",
           prompt:
             "You are ApplyCalm's assistant. You can only use the tools you are given. Answer briefly.",
-          permission: { "*": "deny", "applycalm_*": "allow" },
+          permission,
         },
         build: { disable: true },
         plan: { disable: true },
@@ -98,6 +108,8 @@ const conn = new AcpConnection({
   },
 });
 
+const startedAt = new Date();
+let error: string | undefined;
 let stopReason: string | undefined;
 let sessionDelete: any;
 let sessionId: string | undefined;
@@ -123,8 +135,10 @@ try {
     180_000,
   );
   stopReason = res?.stopReason;
-} catch (e: any) {
-  console.error("FAILED:", e?.message ?? e, "\n", conn.stderr.slice(-3000));
+} catch (cause) {
+  error = cause instanceof Error ? cause.message : String(cause);
+  console.error("FAILED:", error, "\n", conn.stderr.slice(-3000));
+  process.exitCode = 1;
 } finally {
   // The session lands in the user's own OpenCode history, so remove it even after a failure.
   if (sessionId)
@@ -136,6 +150,9 @@ try {
 
 const report = {
   model,
+  permission,
+  startedAt: startedAt.toISOString(),
+  error,
   stopReason,
   toolCalls,
   permissions: permissions.map((p) => p.toolCall?.title),
