@@ -22,7 +22,20 @@ Pull request 9, the storage spike, waits for the owner to merge it. Its checks p
 
 The owner dropped OpenCode on 2026-11-30 and chose Codex as the first harness. Pull requests 10 and 11, which held only OpenCode free-model work, are closed, and their branches stay.
 
-In hand: the `drop-opencode` branch, stacked on pull request 9, makes Codex the first harness in the specs. It removes the free start, because only OpenCode's free models gave one, and lists the free start as an open decision.
+Pull request 12, stacked on pull request 9, makes Codex the first harness in the specs. It removes the free start, because only OpenCode's free models gave one, and lists the free start as an open decision.
+
+In hand: the Codex spike, item 1 under Next, in `spikes/codex-lockdown` on the `codex-spike` branch, stacked on pull request 12. The owner approved `@agentclientprotocol/codex-acp` 2.12.1 and real runs on the owner's ChatGPT plan on 2026-11-30.
+
+The first probe drove Codex through `codex-acp` against a scripted model. It found that `codex-acp` cuts a held MCP call off at 300 seconds and gives no per-thread settings. T3 Code drives Codex through `codex app-server` directly, with settings on each thread.
+
+The owner chose on 2026-11-30:
+
+- Drive Codex the way T3 Code does: `codex app-server` directly, with T3's MIT-licensed `effect-codex-app-server` client copied in with its notice. Drop `codex-acp`. ACP stays for other harnesses. This replaces the owner's earlier choice of MCP over ACP: ApplyCalm's MCP server becomes a loopback HTTP server with a token per session, as T3's is.
+- Codex runs from the person's own `~/.codex`, reusing their sign-in. Each thread switches the person's MCP servers and skills off by name.
+- Accept the three MCP resource tools Codex always keeps, which reach only ApplyCalm's server.
+- The real-model run uses the owner's `~/.codex` as it is.
+
+In hand: rebuild the spike on T3's client and the installed `codex` 0.172.0, rerun the lockdown checks, then update the README and the specs.
 
 ## Next
 
@@ -47,6 +60,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Probed Codex 0.172.0 through `codex-acp` 2.12.1 against a scripted model. With its own Codex home, a model catalog file and `CODEX_CONFIG`, Codex refused every built-in tool, but `codex-acp` gives no setting per thread and cut a held MCP call off at 300 seconds. The owner chose to drive Codex through `codex app-server` as T3 Code does, from the person's own `~/.codex`, and had rule 2 say to read T3 Code's source first. See [spikes/codex-lockdown](./spikes/codex-lockdown/README.md).
 - 2026-11-30 The owner dropped OpenCode and chose Codex as the first harness. The specs no longer offer a free start, which only OpenCode gave, and list it as an open decision. Closed pull requests 10 and 11, which held only OpenCode free-model work, as the owner chose.
 - 2026-11-30 Ran the storage spike: one `node:test` file through Effect SQL passed all 6 tests on Electron 44's Node and in its main process. Under `bun test` the driver could not open a database on macOS, because it asks for extension loading. Added `@effect/sql-sqlite-node` 4.1.6, as the owner approved. The owner chose `node:test` for every test file, `electron --test` for integration tests, and storage tests on Electron's Node only. See [spikes/storage-sqlite](./spikes/storage-sqlite/README.md).
 - 2026-11-30 Ran the Electron package spike: Bun installed, bundled and packaged an unsigned macOS app with `electron-builder` 26.18.0, which the owner approved, and no step needed Node. The owner chose `com.applycalm.desktop` as the desktop app's bundle ID, and chose that the audit check ignores one `minimatch` advisory that `electron-builder` brings in. As CodeRabbit asked, the README no longer says `LSUIElement` stops the app becoming active, or that an unsigned build cannot open. See [spikes/electron-package](./spikes/electron-package/README.md).
@@ -76,4 +90,3 @@ Each one waits for the owner.
 - 2026-11-30 Gave Dependabot a seven-day wait after a release, which the workflow check asked for on its first run.
 - 2026-11-30 Took the rules that fit from the `building-stack` skill into `AGENTS.md`, `docs/CHECKS.md` and `docs/DESIGN.md`. Light, dark and follow-the-system moved to the first screen. Tests run the real code.
 - 2026-11-30 Added three workflows, Dependabot and the CodeRabbit config. Created `ApplyCalm/applycalm` as a public repository.
-- 2026-11-30 Added the repository rules in `checks/` and the two commit hooks.
