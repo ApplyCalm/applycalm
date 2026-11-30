@@ -14,17 +14,24 @@ The cross-site iframe stall is found and fixed: Electron raises a new frame's at
 
 The Electron package spike is done. Its write-up is [spikes/electron-package](./spikes/electron-package/README.md): Bun installed, bundled and packaged an unsigned macOS app, and no step needed Node. The owner chose `com.applycalm.desktop` as the desktop app's bundle ID.
 
-In hand: pull request 7 (this spike) and pull request 8 (the Folded Folio logo, which replaced pull request 5) wait for their checks and for the owner to merge them. The real-model check, item 1 under Next, waits until after 04:00 on 1 December.
+The owner merged pull request 7 (the package spike) and pull request 8 (the Folded Folio logo).
+
+The storage spike is done. Its write-up is [spikes/storage-sqlite](./spikes/storage-sqlite/README.md): one `node:test` file passed all 6 tests on Electron 44's Node and in its main process, and under `bun test` the SQLite driver could not open a database on macOS. The owner chose `node:test` for every test file, and storage tests on Electron's Node only.
+
+In hand: the pull request for the storage spike waits for its checks and for the owner to merge it. The real-model check, item 1 under Next, waits until after 04:00 on 1 December.
 
 ## Next
 
 1. Run the real-model check with `bun run real-model.ts` in `spikes/opencode-lockdown`. OpenCode's free models refused on 2026-11-30 with a retry time of about 21 hours, so try after 04:00 on 1 December, local time. With LM Studio open it can run sooner, with `bun run real-model.ts lmstudio/qwen/qwen3-30b-a3b-2507`.
-2. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
-3. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
-4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
-5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
-6. Add the OpenSSF Scorecard workflow once the repository has a release to score.
-7. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
+2. Finish the Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). An agent can do these alone: drive the built app with Playwright in one end-to-end test, and read OpenCode's terms against [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md). These need the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and a free model filling a real form.
+3. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
+4. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
+5. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
+6. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
+7. Move the tests in `checks/tests` from `bun:test` to `node:test`, as the owner chose for every test file on 2026-11-30. `checks/` is a judge path, so this is a commit of its own.
+8. When Phase 1 builds the lint rules for rule 18, make them catch the `node:test` forms of a skipped or focused test: `test.skip`, `test.only`, `{ skip: true }`, `{ only: true }` and `t.skip()`.
+9. Add the OpenSSF Scorecard workflow once the repository has a release to score.
+10. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
 
 ## Questions
 
@@ -35,6 +42,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Ran the storage spike: one `node:test` file through Effect SQL passed all 6 tests on Electron 44's Node and in its main process. Under `bun test` the driver could not open a database on macOS, because it asks for extension loading. Added `@effect/sql-sqlite-node` 4.1.6, as the owner approved. The owner chose `node:test` for every test file, `electron --test` for integration tests, and storage tests on Electron's Node only. See [spikes/storage-sqlite](./spikes/storage-sqlite/README.md).
 - 2026-11-30 Ran the Electron package spike: Bun installed, bundled and packaged an unsigned macOS app with `electron-builder` 26.18.0, which the owner approved, and no step needed Node. The owner chose `com.applycalm.desktop` as the desktop app's bundle ID, and chose that the audit check ignores one `minimatch` advisory that `electron-builder` brings in. As CodeRabbit asked, the README no longer says `LSUIElement` stops the app becoming active, or that an unsigned build cannot open. See [spikes/electron-package](./spikes/electron-package/README.md).
 - 2026-11-30 The owner chose that a window opened while testing may show but must never take the keyboard focus or make its app the active one. Rule 1 says so, and the Electron spike shows its window without the focus.
 - 2026-11-30 The owner chose the Folded Folio logo, with its colours left to the Phase 1 design. It is in `assets/brand/` and replaces the draft in pull request 5. The oldest log line moved to `docs/log/2026-11.md`.
@@ -64,4 +72,3 @@ Each one waits for the owner.
 - 2026-11-30 Added three workflows, Dependabot and the CodeRabbit config. Created `ApplyCalm/applycalm` as a public repository.
 - 2026-11-30 Added the repository rules in `checks/` and the two commit hooks.
 - 2026-11-30 Added the root workspace with the formatter, the linter and the type check. Moved the lockdown spike's two Python helpers to TypeScript.
-- 2026-11-30 Ran the OpenCode lockdown probe. OpenCode 2.4.3 passes all four required items. See [spikes/opencode-lockdown](./spikes/opencode-lockdown/README.md).

@@ -1,0 +1,13 @@
+{
+  "name": "spike-storage-sqlite",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "spike": "bun run run.ts"
+  },
+  "dependencies": {
+    "@effect/sql-sqlite-node": "4.1.6",
+    "effect": "4.1.6",
+    "electron": "44.11.5"
+  }
+}
