@@ -1,0 +1,48 @@
+import { existsSync, readFileSync } from "node:fs";
+import { findAgentsFileFaults } from "./agents-file.ts";
+import { printFindings, readList, repositoryFiles, type Finding } from "./lib.ts";
+import { findHookFaults, findLanguageFaults } from "./one-language.ts";
+import { findPinFaults } from "./pins.ts";
+import { findProgressFaults } from "./progress.ts";
+
+const read = (path: string): string => readFileSync(path, "utf8");
+
+function scriptNames(): string[] {
+  const manifest: unknown = JSON.parse(read("package.json"));
+  if (typeof manifest !== "object" || manifest === null || !("scripts" in manifest)) return [];
+  return Object.keys(manifest.scripts ?? {});
+}
+
+function findMissingListEntries(listPath: string, entries: readonly string[]): Finding[] {
+  return entries
+    .filter((entry) => !existsSync(entry))
+    .map((entry) => ({
+      check: "lists",
+      file: listPath,
+      message: `It names "${entry}", which does not exist.`,
+      fix: "Remove the line, or correct the path.",
+    }));
+}
+
+const files = repositoryFiles().filter((file) => existsSync(file));
+const approved = readList("approved-dependencies.txt");
+const skipList = readList("checks/skip-list.txt");
+const judgePaths = readList("checks/judge-paths.txt");
+
+const findings: Finding[] = [
+  ...files
+    .filter((file) => file.endsWith("package.json"))
+    .flatMap((file) => findPinFaults(file, read(file), approved)),
+  ...findLanguageFaults(files, skipList),
+  ...files
+    .filter((file) => file.startsWith(".githooks/"))
+    .flatMap((file) => findHookFaults(file, read(file))),
+  ...findProgressFaults(read("PROGRESS.md")),
+  ...findAgentsFileFaults(read("AGENTS.md"), files, scriptNames()),
+  ...findMissingListEntries("checks/skip-list.txt", skipList),
+  ...findMissingListEntries("checks/judge-paths.txt", judgePaths),
+];
+
+printFindings(findings);
+if (findings.length > 0) process.exit(1);
+console.log(`Repository checks passed on ${files.length} files.`);

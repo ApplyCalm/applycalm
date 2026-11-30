@@ -1,0 +1,64 @@
+import { isDocument, matchesAny, type Finding } from "./lib.ts";
+
+export interface Commit {
+  readonly id: string;
+  readonly author: string;
+  readonly message: string;
+  readonly files: readonly string[];
+}
+
+const verifiedLine = /^Verified: \S/m;
+
+/** Dependabot writes its own messages and cannot add a `Verified:` line. */
+function isDependencyBot(commit: Commit): boolean {
+  return commit.author === "dependabot[bot]";
+}
+
+function missingVerifiedLine(commit: Commit, code: readonly string[]): Finding[] {
+  if (code.length === 0 || verifiedLine.test(commit.message)) return [];
+  return [
+    {
+      check: "verified-line",
+      file: commit.id,
+      message: `The commit changes code (${code[0]}) and its message has no \`Verified:\` line.`,
+      fix: "End the message with `Verified: <what you ran and what you saw>`, or `Verified: none, <reason>`.",
+    },
+  ];
+}
+
+function mixesJudgeAndCode(commit: Commit, code: readonly string[], judge: readonly string[]) {
+  const judged = code.filter((file) => matchesAny(file, judge));
+  const other = code.filter((file) => !matchesAny(file, judge));
+  if (judged.length === 0 || other.length === 0) return [];
+  return [
+    {
+      check: "judge",
+      file: commit.id,
+      message: `The commit changes a check (${judged[0]}) and the code it judges (${other[0]}).`,
+      fix: "Split it. A commit that changes a path in checks/judge-paths.txt changes no other code.",
+    },
+  ];
+}
+
+function leavesProgressUnchanged(commit: Commit, code: readonly string[]): Finding[] {
+  if (code.length === 0 || commit.files.includes("PROGRESS.md")) return [];
+  return [
+    {
+      check: "handover",
+      file: commit.id,
+      message: "The commit changes code and leaves PROGRESS.md as it was.",
+      fix: "Update `Now` in PROGRESS.md and add one dated line under `Log`, in the same commit.",
+    },
+  ];
+}
+
+/** The rules one commit must keep. `judge` is the list in checks/judge-paths.txt. */
+export function findCommitFaults(commit: Commit, judge: readonly string[]): Finding[] {
+  if (isDependencyBot(commit)) return [];
+  const code = commit.files.filter((file) => !isDocument(file));
+  return [
+    ...missingVerifiedLine(commit, code),
+    ...mixesJudgeAndCode(commit, code, judge),
+    ...leavesProgressUnchanged(commit, code),
+  ];
+}

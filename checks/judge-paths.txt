@@ -1,0 +1,12 @@
+# The judge: the checks, their settings and the hooks.
+# A commit that changes one of these paths changes no other code (AGENTS.md, rule 20).
+# An entry that ends in / covers the whole folder.
+checks/
+.githooks/
+.github/
+.oxlintrc.json
+.oxfmtrc.json
+.coderabbit.yaml
+tsconfig.json
+spikes/tsconfig.json
+bunfig.toml

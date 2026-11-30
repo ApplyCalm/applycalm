@@ -1,0 +1,3 @@
+# Files the checks do not read, one per line as `<path>: <reason>`.
+# Allowed kinds: a file a tool generates, third-party source copied in, a fixture that is wrong on purpose.
+# A new entry needs the owner's yes.

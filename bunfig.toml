@@ -1,0 +1,5 @@
+[install]
+# `bun add` writes the exact version, never a range.
+exact = true
+# Refuse a release younger than three days, in seconds. Most hijacked releases are pulled within that time.
+minimumReleaseAge = 259200

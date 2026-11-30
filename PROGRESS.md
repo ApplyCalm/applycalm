@@ -29,6 +29,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Added the repository rules in `checks/` and the two commit hooks.
 - 2026-11-30 Added the root workspace with the formatter, the linter and the type check. Moved the lockdown spike's two Python helpers to TypeScript.
 - 2026-11-30 Ran the OpenCode lockdown probe. OpenCode 2.4.3 passes all four required items. See [spikes/opencode-lockdown](./spikes/opencode-lockdown/README.md).
 - 2026-11-30 Chose the name ApplyCalm and registered `applycalm.com`.

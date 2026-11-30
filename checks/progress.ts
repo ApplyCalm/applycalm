@@ -1,0 +1,48 @@
+import type { Finding } from "./lib.ts";
+
+const maximumBytes = 32 * 1024;
+const maximumLogLines = 30;
+const headings = ["## Now", "## Next", "## Questions", "## Log"];
+const logLine = /^- (\d{4}-\d{2}-\d{2})\b/;
+
+function fault(message: string, fix: string): Finding {
+  return { check: "handover", file: "PROGRESS.md", message, fix };
+}
+
+function logDates(text: string): string[] {
+  const log = text.split("## Log")[1] ?? "";
+  const dates: string[] = [];
+  for (const line of log.split("\n")) {
+    const date = logLine.exec(line)?.[1];
+    if (date) dates.push(date);
+  }
+  return dates;
+}
+
+/** PROGRESS.md is the handover file. It stays short, and its log is newest first. */
+export function findProgressFaults(text: string): Finding[] {
+  const findings: Finding[] = [];
+  for (const heading of headings) {
+    if (!text.split("\n").includes(heading)) {
+      findings.push(
+        fault(`The heading "${heading}" is missing.`, `Add the heading "${heading}" back.`),
+      );
+    }
+  }
+  if (new TextEncoder().encode(text).length > maximumBytes) {
+    findings.push(fault("The file is over 32 KB.", "Move finished detail out of Now and Next."));
+  }
+  const dates = logDates(text);
+  if (dates.length > maximumLogLines) {
+    findings.push(
+      fault(
+        `The log has ${dates.length} lines.`,
+        "Move the oldest lines to docs/log/<year>-<month>.md until 30 are left.",
+      ),
+    );
+  }
+  if (dates.some((date, index) => index > 0 && date > (dates[index - 1] ?? date))) {
+    findings.push(fault("The log is out of date order.", "Sort the log lines, newest first."));
+  }
+  return findings;
+}

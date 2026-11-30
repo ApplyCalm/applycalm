@@ -1,0 +1,2 @@
+#!/bin/sh
+exec bun checks/run-commit.ts --message "$1"
