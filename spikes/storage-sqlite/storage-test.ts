@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Effect, Fiber } from "effect";
 import { SqlClient } from "effect/sql";
@@ -13,11 +13,17 @@ import { addApplication, listApplications, storageLayer } from "./storage.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 mkdirSync(join(here, "runs", "tmp"), { recursive: true });
-const folder = mkdtempSync(join(here, "runs", "tmp", "db-"));
-after(() => rmSync(folder, { recursive: true, force: true }));
 
-let files = 0;
-const newFile = () => join(folder, `applycalm-${++files}.db`);
+// Each test gets its own folder and removes it in its own body, so a failed
+// removal fails that test. main.ts stops before a root hook's result arrives.
+async function withFile(body: (file: string) => Promise<void>) {
+  const folder = mkdtempSync(join(here, "runs", "tmp", "db-"));
+  try {
+    await body(join(folder, "applycalm.db"));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
 
 // node:sqlite gives rows with a null prototype. Copy them, so deepEqual compares values only.
 const plain = (rows: readonly object[]) => rows.map((row) => ({ ...row }));
@@ -26,58 +32,60 @@ const plain = (rows: readonly object[]) => rows.map((row) => ({ ...row }));
 const withStorage = <A, E>(file: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(file))));
 
-void test("keeps a row after the file is closed and opened again", async () => {
-  const file = newFile();
-  await withStorage(file, addApplication("Example Co", "Test Engineer"));
-  const rows = await withStorage(file, listApplications);
-  assert.deepEqual(rows, [
-    { id: 1, company: "Example Co", role: "Test Engineer", status: "draft" },
-  ]);
-});
+void test("keeps a row after the file is closed and opened again", () =>
+  withFile(async (file) => {
+    await withStorage(file, addApplication("Example Co", "Test Engineer"));
+    const rows = await withStorage(file, listApplications);
+    assert.deepEqual(rows, [
+      { id: 1, company: "Example Co", role: "Test Engineer", status: "draft" },
+    ]);
+  }));
 
-void test("runs each migration once, however often the file is opened", async () => {
-  const file = newFile();
-  await withStorage(file, Effect.void);
-  const count = Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    return yield* sql<{ n: number }>`SELECT count(*) AS n FROM effect_sql_migrations`;
-  });
-  assert.deepEqual(plain(await withStorage(file, count)), [{ n: 1 }]);
-});
+void test("runs each migration once, however often the file is opened", () =>
+  withFile(async (file) => {
+    await withStorage(file, Effect.void);
+    const count = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return yield* sql<{ n: number }>`SELECT count(*) AS n FROM effect_sql_migrations`;
+    });
+    assert.deepEqual(plain(await withStorage(file, count)), [{ n: 1 }]);
+  }));
 
-void test("rolls back a transaction that fails", async () => {
-  const file = newFile();
-  const failing = Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql.withTransaction(
-      addApplication("Sample Ltd", "Data Analyst").pipe(
-        Effect.andThen(Effect.fail("stop after the insert")),
-      ),
+void test("rolls back a transaction that fails", () =>
+  withFile(async (file) => {
+    const failing = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql.withTransaction(
+        addApplication("Sample Ltd", "Data Analyst").pipe(
+          Effect.andThen(Effect.fail("stop after the insert")),
+        ),
+      );
+    });
+    await assert.rejects(withStorage(file, failing));
+    assert.deepEqual(await withStorage(file, listApplications), []);
+  }));
+
+void test("opens the file in WAL mode", () =>
+  withFile(async (file) => {
+    const mode = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return yield* sql<{ journal_mode: string }>`PRAGMA journal_mode`;
+    });
+    assert.deepEqual(plain(await withStorage(file, mode)), [{ journal_mode: "wal" }]);
+  }));
+
+void test("reads the SQLite version", () =>
+  withFile(async (file) => {
+    const version = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return yield* sql<{ v: string }>`SELECT sqlite_version() AS v`;
+    });
+    const [row] = await withStorage(file, version);
+    assert.match(row?.v ?? "", /^3\.\d+\.\d+$/);
+    console.log(
+      `sqlite ${row?.v}, ${"Bun" in globalThis ? "bun" : `electron ${process.versions.electron}`}`,
     );
-  });
-  await assert.rejects(withStorage(file, failing));
-  assert.deepEqual(await withStorage(file, listApplications), []);
-});
-
-void test("opens the file in WAL mode", async () => {
-  const mode = Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    return yield* sql<{ journal_mode: string }>`PRAGMA journal_mode`;
-  });
-  assert.deepEqual(plain(await withStorage(newFile(), mode)), [{ journal_mode: "wal" }]);
-});
-
-void test("reads the SQLite version", async () => {
-  const version = Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    return yield* sql<{ v: string }>`SELECT sqlite_version() AS v`;
-  });
-  const [row] = await withStorage(newFile(), version);
-  assert.match(row?.v ?? "", /^3\.\d+\.\d+$/);
-  console.log(
-    `sqlite ${row?.v}, ${"Bun" in globalThis ? "bun" : `electron ${process.versions.electron}`}`,
-  );
-});
+  }));
 
 void test("moves Effect's test clock without waiting", async () => {
   const sleeper = Effect.gen(function* () {

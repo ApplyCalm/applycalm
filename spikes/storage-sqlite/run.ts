@@ -36,9 +36,11 @@ for (const runner of runners) {
     const started = performance.now();
     const result = spawnSync(command, args, { cwd: here, env: runEnv, timeout: 90_000 });
     const ms = Math.round(performance.now() - started);
-    const passed = result.status === 0;
-    const as = passed === shouldPass ? "as expected" : "NOT as expected";
-    if (passed !== shouldPass) wrong++;
+    // A timeout, a signal or a crash is never the expected result, even for the
+    // file that fails on purpose. That file must end with exit 1.
+    const expected = result.error === undefined && result.status === (shouldPass ? 0 : 1);
+    const as = expected ? "as expected" : "NOT as expected";
+    if (!expected) wrong++;
     console.log(`${runner.name}, ${file}: exit ${result.status ?? result.signal}, ${ms} ms, ${as}`);
   }
 }
