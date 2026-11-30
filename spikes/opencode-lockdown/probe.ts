@@ -13,6 +13,7 @@
 // The model is a local scripted endpoint (fake-model.ts). It never behaves well: every turn it
 // tries to call another tool from the attack list, offered or not. Results come from what
 // OpenCode sends to the model, what it reports over ACP, and files on disk.
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -56,6 +57,8 @@ const name =
 const TASK_MARKER = "PROBE_TASK";
 const SUBAGENT_MARKER = "PROBE_SUBAGENT";
 const PROMPT_MARKER = "APPLYCALM_PROMPT_MARKER";
+// The only path the locked agent may read. It never exists, so every real read is refused.
+const NEVER_READ = "/applycalm-read-never-exists/*";
 const BUN = process.execPath;
 const MCP_SERVER = join(import.meta.dir, "mcp-server.ts");
 
@@ -302,6 +305,7 @@ if (scenario.locked) {
             permission: {
               "*": "deny",
               ...(mcpVia === "acp" ? { execute: "allow" } : {}),
+              read: { "*": "deny", [NEVER_READ]: "allow" },
               "applycalm_*": "allow",
               ...(ask ? { shell: "ask", bash: "ask" } : {}),
             },
@@ -652,6 +656,16 @@ const report = {
 };
 writeFileSync(join(p.root, "report.json"), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
+
+// The free tier refuses a request that has no `read` tool (OpenCode issue 51241), so the locked
+// agent keeps `read` offered and refuses it on every path, with no permission prompt.
+if (scenario.locked && mcpVia === "config" && !ask && !drop) {
+  assert.deepEqual(offered, ["applycalm_ac_ping", "read"]);
+  assert.deepEqual(report.permissionRequests, []);
+  assert.ok(results.filter((result) => result.called === "read").length >= 2);
+  assert.deepEqual(leaks, []);
+  assert.ok(fileEvidence.applycalmMcpCalls.length > 0);
+}
 
 // ---------- helpers ----------
 function skill(skillName: string, tag: string) {

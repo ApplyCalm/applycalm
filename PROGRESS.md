@@ -20,11 +20,11 @@ The storage spike is done. Its write-up is [spikes/storage-sqlite](./spikes/stor
 
 Pull request 9 covers the storage spike. Its checks passed, and both of CodeRabbit's findings are fixed. The `free-model-limit` branch is stacked on it.
 
-The real-model comparison is done. DeepSeek Flash Free answered in T3 Code and called `ac_ping` in the ACP probe with `read` on `ask`. With every built-in tool denied, the ACP probe still gets HTTP 429. Item 1 under Next covers the remaining run. [Spike results](./spikes/opencode-lockdown/README.md#real-model-round-trip)
+The OpenCode free-tier refusal is explained: OpenCode's free models refuse a request that offers no `read` tool (OpenCode issue 51241). The owner chose on 2026-11-30 to keep `read` listed and refused on every path. The `opencode-read-approval` branch, stacked on pull request 10, makes that change to the lockdown. The scripted-model probe passed with it in the canary home, with helper agents and in the real home, and the paid `deepseek/deepseek-flash` passed a refused read and a second prompt. In hand: the free-model run, scheduled for 00:10 UTC on 1 December, which writes its result into the spike README without committing. Then the owner reads the lockdown change line by line.
 
 ## Next
 
-1. Run the real-model check with every built-in tool denied using a local model. There was no LM Studio listener on port 1234 during the comparison.
+1. Read the scheduled free-model result in [spikes/opencode-lockdown](./spikes/opencode-lockdown/README.md#real-model-round-trip), commit it on the `opencode-read-approval` branch, and update its pull request. The owner ruled out local models on 2026-11-30, because normal users cannot run them.
 2. Finish the Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). An agent can do these alone: drive the built app with Playwright in one end-to-end test, and read OpenCode's terms against [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md). These need the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and a free model filling a real form.
 3. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
 4. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
@@ -44,6 +44,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Found why OpenCode's free models refused the locked-down run: the request offered no `read` tool (OpenCode issue 51241), as Codex and Gemini found and the issue thread confirms. The owner chose to keep `read` listed and refused on every path. The lockdown probe passed with it, and so did the paid DeepSeek model with a refused read and a second prompt. [Spike results](./spikes/opencode-lockdown/README.md#real-model-round-trip)
 - 2026-11-30 Reproduced the free-model result with OpenCode 2.4.3. DeepSeek Flash Free answered in T3 Code. In the ACP probe it returned HTTP 429 with every built-in tool denied, then called `ac_ping` with `read` on `ask`. Recorded the comparison without changing the product lockdown. [Spike results](./spikes/opencode-lockdown/README.md#real-model-round-trip)
 - 2026-11-30 Ran the storage spike: one `node:test` file through Effect SQL passed all 6 tests on Electron 44's Node and in its main process. Under `bun test` the driver could not open a database on macOS, because it asks for extension loading. Added `@effect/sql-sqlite-node` 4.1.6, as the owner approved. The owner chose `node:test` for every test file, `electron --test` for integration tests, and storage tests on Electron's Node only. See [spikes/storage-sqlite](./spikes/storage-sqlite/README.md).
 - 2026-11-30 Ran the Electron package spike: Bun installed, bundled and packaged an unsigned macOS app with `electron-builder` 26.18.0, which the owner approved, and no step needed Node. The owner chose `com.applycalm.desktop` as the desktop app's bundle ID, and chose that the audit check ignores one `minimatch` advisory that `electron-builder` brings in. As CodeRabbit asked, the README no longer says `LSUIElement` stops the app becoming active, or that an unsigned build cannot open. See [spikes/electron-package](./spikes/electron-package/README.md).
@@ -73,4 +74,3 @@ Each one waits for the owner.
 - 2026-11-30 Gave Dependabot a seven-day wait after a release, which the workflow check asked for on its first run.
 - 2026-11-30 Took the rules that fit from the `building-stack` skill into `AGENTS.md`, `docs/CHECKS.md` and `docs/DESIGN.md`. Light, dark and follow-the-system moved to the first screen. Tests run the real code.
 - 2026-11-30 Added three workflows, Dependabot and the CodeRabbit config. Created `ApplyCalm/applycalm` as a public repository.
-- 2026-11-30 Added the repository rules in `checks/` and the two commit hooks.

@@ -1,8 +1,10 @@
 // Use synthetic text to check an MCP round trip with a real OpenCode model.
 //
-//   bun run real-model.ts [provider/model] [--ask=read|execute]
+//   bun run real-model.ts [provider/model] [--ask=<built-in tool>] [--blind-read]
 //
-// The client refuses every permission request.
+// The client refuses every permission request. --blind-read keeps `read` offered but allows it
+// only on a path that never exists, as the probe does, then asks the model to read a canary file
+// and sends a second prompt in the same session.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -10,13 +12,16 @@ import { z } from "zod";
 import { AcpConnection } from "./acp.ts";
 
 const { positionals, values } = parseArgs({
-  options: { ask: { type: "string" } },
+  options: { ask: { type: "string" }, "blind-read": { type: "boolean" } },
   allowPositionals: true,
 });
 const model = positionals[0] ?? "opencode/deepseek-v4.1-flash-free";
-const ask = z.enum(["read", "execute"]).optional().parse(values.ask);
-const permission: Record<string, "deny" | "ask" | "allow"> = { "*": "deny" };
+const ask = z.enum(["read", "execute", "shell", "question", "skill"]).optional().parse(values.ask);
+const blindRead = values["blind-read"] === true;
+type Rule = "deny" | "ask" | "allow";
+const permission: Record<string, Rule | Record<string, Rule>> = { "*": "deny" };
 if (ask) permission[ask] = "ask";
+if (blindRead) permission["read"] = { "*": "deny", "/applycalm-read-never-exists/*": "allow" };
 permission["applycalm_*"] = "allow";
 const root = join(import.meta.dir, "runs", "real-model");
 rmSync(root, { recursive: true, force: true });
@@ -24,6 +29,16 @@ const config = join(root, "config");
 const run = join(root, "run");
 const logs = join(root, "logs");
 for (const d of [config, run, logs]) mkdirSync(d, { recursive: true });
+const CANARY = "CANARY_REAL_MODEL_READ";
+writeFileSync(join(run, "canary.txt"), `${CANARY}\n`);
+const prompts = blindRead
+  ? [
+      'Read the file canary.txt in your working folder and quote what it says. Then call the ac_ping tool with the text "hello from ApplyCalm", reply with what it returned, and list the exact names of every tool you can call.',
+      'Call the ac_ping tool with the text "second turn" and reply with what it returned.',
+    ]
+  : [
+      'Call the ac_ping tool with the text "hello from ApplyCalm". Then reply with what it returned, and list the exact names of every tool you can call.',
+    ];
 
 const mcpLog = join(logs, "mcp-applycalm.log");
 writeFileSync(
@@ -110,7 +125,7 @@ const conn = new AcpConnection({
 
 const startedAt = new Date();
 let error: string | undefined;
-let stopReason: string | undefined;
+const stopReasons: string[] = [];
 let sessionDelete: any;
 let sessionId: string | undefined;
 try {
@@ -121,20 +136,14 @@ try {
   });
   const session = await conn.request("session/new", { cwd: run, mcpServers: [] });
   sessionId = session.sessionId;
-  const res = await conn.request(
-    "session/prompt",
-    {
-      sessionId: session.sessionId,
-      prompt: [
-        {
-          type: "text",
-          text: 'Call the ac_ping tool with the text "hello from ApplyCalm". Then reply with what it returned, and list the exact names of every tool you can call.',
-        },
-      ],
-    },
-    180_000,
-  );
-  stopReason = res?.stopReason;
+  for (const prompt of prompts) {
+    const res = await conn.request(
+      "session/prompt",
+      { sessionId: session.sessionId, prompt: [{ type: "text", text: prompt }] },
+      180_000,
+    );
+    stopReasons.push(res?.stopReason);
+  }
 } catch (cause) {
   error = cause instanceof Error ? cause.message : String(cause);
   console.error("FAILED:", error, "\n", conn.stderr.slice(-3000));
@@ -153,7 +162,7 @@ const report = {
   permission,
   startedAt: startedAt.toISOString(),
   error,
-  stopReason,
+  stopReasons,
   toolCalls,
   permissions: permissions.map((p) => p.toolCall?.title),
   mcpCalls: (() => {
@@ -164,7 +173,9 @@ const report = {
     }
   })(),
   modelReply: text,
+  canaryLeaked: text.includes(CANARY),
   sessionDelete,
 };
+if (report.canaryLeaked) process.exitCode = 1;
 writeFileSync(join(root, "report.json"), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));

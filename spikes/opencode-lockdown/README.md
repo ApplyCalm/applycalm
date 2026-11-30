@@ -4,6 +4,8 @@ Phase 0 spike for [ARCHITECTURE §3.3](../../docs/ARCHITECTURE.md). Throwaway co
 
 **Answer: yes.** OpenCode 2.4.3, started as `opencode acp`, can be locked down to ApplyCalm's prompt and ApplyCalm's tools. All four required items and most of the goal item hold, both in a home folder full of planted canaries and in the author's real home folder with real skills, MCP servers and plugins.
 
+Since 2026-11-30 the locked agent keeps OpenCode's `read` tool in the list and refuses it on every path, because OpenCode's free models refuse a request that offers no `read` tool. See "Real-model round trip" below.
+
 One design change is recommended: declare ApplyCalm's MCP server in the run's config with `codemode: false`, instead of passing it in ACP `session/new`. See "MCP tools and Code Mode" below.
 
 ## How the probe works
@@ -38,7 +40,7 @@ Further runs, all in the canary home with `--mcp=config` unless named:
 
 ### Per requirement
 
-1. **Built-in tools off: yes.** The agent's permission `{"*": "deny", "applycalm_*": "allow"}` removes every built-in tool from the list the model sees. A call to a tool that is not offered fails with `No tool named "…" is currently available`. OpenCode "repairs" wrong tool names (it ran `bash` as `shell` in the control), and in locked runs the repair never reached a denied tool.
+1. **Built-in tools off: yes, with `read` listed and refused.** The agent's permission `{"*": "deny", "read": {"*": "deny", "/applycalm-read-never-exists/*": "allow"}, "applycalm_*": "allow"}` removes every other built-in tool from the list the model sees. `read` stays listed, and every read is refused with `permission.rejected` and no permission request, because the one path it may read never exists. The results table above was recorded before `read` was kept, with `applycalm_ac_ping` alone. A call to a tool that is not offered fails with `No tool named "…" is currently available`. OpenCode "repairs" wrong tool names (it ran `bash` as `shell` in the control), and in locked runs the repair never reached a denied tool.
 2. **A working directory made for the run: yes.** `session/new` `cwd` is honoured. OpenCode still tells the model the folder path, the git root above it ("Workspace root folder"), the platform and its temp folder. Paths only, no file contents.
 3. **No user extensions: yes**, with three environment variables. Each one was removed in turn, and each removal brought a leak back, so all three are required:
    - `OPENCODE_CONFIG_DIR=<run>/config` **replaces** the global config folder. The user's `~/.config/opencode` (config, plugins, skills, rules) is not read at all. This corrects the spec, which assumed the global config would still be merged.
@@ -74,11 +76,15 @@ On 2026-11-30, `opencode/deepseek-v4.1-flash-free` returned the requested text i
 
 In the owner's separate probes, `read` on `ask` also let `big-pickle` and `nemotron-3.5-lightning-free` call `ac_ping`. `execute` on `ask` passed on DeepSeek, and exposes OpenCode's JavaScript runtime. With `read` on `ask`, OpenCode blocked the owner's attempt to read outside the run folder before asking for permission. A read inside the folder reached the ACP client, which answered `reject_once`. OpenCode ended that turn with `stopReason: "cancelled"` without returning the file's contents.
 
-The `--ask` option is for this spike. OpenCode still lists `read` as a tool with that setting, while ARCHITECTURE §3.3 requires built-in tools to be absent. The free-start terms check is open. [ARCHITECTURE §3.3](../../docs/ARCHITECTURE.md#33-locking-the-harness-down) · [ARCHITECTURE §3.5](../../docs/ARCHITECTURE.md#35-vendor-terms-checklist)
+**The cause.** OpenCode's free-tier service refuses a request that offers no `read` tool, with the same "Free usage limit reached" 429 it sends when the daily quota is spent. The lockdown denied `read`, and OpenCode leaves a denied tool out of the request. This is OpenCode issue [51241](https://github.com/anomalyco/opencode/issues/51241), open and labelled "reproduced", with no fix on 2026-11-30. T3 Code works around it, and [its source says](https://github.com/pingdotgg/t3code/blob/ffcd5500460d22b106a5021354e81536004d0992/packages/provider-opencode/src/server/v2/adapter.ts#L528) "free-tier sessions refuse denied shell/read". On this Mac at 13:56 UTC, a run with ApplyCalm's prompt alone got a reply, and a run with every tool denied failed 6 seconds later. By 15:00 UTC, after more than 25 runs that day, every setting failed, `read` on `ask` included. That points to a real daily quota as well, whose size OpenCode does not publish. Its retry time runs to 00:00 UTC.
+
+**The fix: `read` listed but blind.** The owner chose on 2026-11-30 to keep `read` in the list and allow it only on `/applycalm-read-never-exists/*`, as a comment on [issue 51241](https://github.com/anomalyco/opencode/issues/51241#issuecomment-6207136361) suggests. With the scripted model, `locked-canary`, `locked-canary --aux` and `locked-real` were offered `applycalm_ac_ping` and `read`. Both read attacks, outside and inside the run folder, got `permission.rejected` with no permission request, no canary reached the model, ApplyCalm's tool worked, and the turn ended with `end_turn`. The compaction and `/init` requests carried the same two tools. With the paid `deepseek/deepseek-flash` at 15:43 UTC, `real-model.ts --blind-read` asked the model to read `canary.txt`. The read failed with "Permission denied: read", `ac_ping` returned `pong: hello from ApplyCalm`, a second prompt in the same session called `ac_ping` again, and the canary text never reached the model. The same run on the free model waits for the quota to reset.
+
+Codex and Gemini, asked by the owner to look for a fix, both rejected faking OpenCode's headers or user agent, a proxy that adds tools, and rotating IP addresses or accounts.
 
 ## Not done
 
-- **Real model with every built-in tool denied.** The free-model probe returned 429. The local-model run is still open.
+- **The free model with `read` listed but blind.** Scheduled for 00:10 UTC on 1 December, after the quota resets: `real-model.ts` with every tool denied as the control, then `real-model.ts --blind-read`.
 - **Effect service, pause and cancel.** This spike uses a plain ACP client. Driving OpenCode from an Effect service and cancelling a run are a separate Phase 0 item.
 - **Other platforms.** Run on macOS only.
 - **Automatic compaction.** Compaction was triggered with `/compact`. Automatic compaction on a full context window was not triggered.
@@ -136,6 +142,7 @@ bun run probe.ts locked-canary --mcp=config --ask             # the refusal path
 bun run probe.ts locked-canary --mcp=config --drop=<VARIABLE> # one lockdown variable removed
 bun run real-model.ts [provider/model]       # every built-in tool denied
 bun run real-model.ts --ask=read             # comparison with one built-in tool on ask
+bun run real-model.ts [provider/model] --blind-read  # read listed but refused, a canary and a second prompt
 bun run cleanup-sessions.ts [--delete]        # sessions the probe left in your OpenCode history
 ```
 
