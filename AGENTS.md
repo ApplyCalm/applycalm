@@ -77,6 +77,8 @@ Say what you ran and what you saw. Say what you did not run. Name every change t
 
 ## Skills
 
+Claude Code uses the copies installed on the machine. Codex and Gemini CLI read copies in `.agents/skills/`, where `pstack:unslop` is named `pstack-unslop`, `unslop:unslop` is `unslop` and `humanizer` keeps its name. `ui-ux-pro-max` has no copy, because it runs on Python. `.agents/skills/README.md` lists each source, version and licence.
+
 ### Always on
 
 Use both skills on every piece of text you write: docs, specs, message files, code comments, commit messages, pull request text and replies to the owner.

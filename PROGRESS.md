@@ -13,7 +13,6 @@ The Effect spike is done. Its write-up is [spikes/effect-harness](./spikes/effec
 3. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
 4. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
 5. Add the OpenSSF Scorecard workflow once the repository has a release to score.
-6. Copy the writing and design skills into `.agents/skills`, so Codex and Gemini read the same rules as Claude Code. The owner said yes on 2026-11-30, with each skill's licence checked before it is committed.
 
 ## Questions
 
@@ -24,6 +23,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Copied `humanizer`, pstack's `unslop` and Damir Sokolovsky's `unslop` into `.agents/skills`, for Codex and Gemini CLI. `ui-ux-pro-max` was left out, because it runs on Python.
 - 2026-11-30 The formatter skips the copied skill folders in `.agents/skills/`, as the owner approved.
 - 2026-11-30 The owner kept the seven days in `SECURITY.md`, said yes to copying the skills, and chose to send the Anthropic questions later.
 - 2026-11-30 `AGENTS.md` asks agents to put every decision to the owner with their question tool, as the owner asked.
