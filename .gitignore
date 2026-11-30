@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+out/
+build/
+release/
+*.tsbuildinfo
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+
+# Output of local spike runs. It holds logs, test home folders and OpenCode session data.
+spikes/*/runs/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Editors and operating systems
+.DS_Store
+.idea/
+*.swp
+
+# Personal agent settings
+.claude/settings.local.json
