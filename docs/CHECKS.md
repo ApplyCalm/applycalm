@@ -40,7 +40,7 @@ The number is the rule's number in AGENTS.md.
 | 4. Keep `PROGRESS.md` current           | `checks/progress.ts`, and the handover rule in `checks/commit.ts`                                                     | built. `bun run check:repo` printed `PROGRESS.md: [handover] The heading "## Next" is missing.`                                                                                                       |
 | 7. Commit finished work only            | The lint rule `no-warning-comments`                                                                                   | built for TODO markers. `bun run lint` printed `error eslint(no-warning-comments)`. Stubs and commented-out code are by eye                                                                           |
 | 9. Write TypeScript only                | `checks/one-language.ts`                                                                                              | built. `bun run check:repo` printed `planted/report.py: [one-language] This file is not TypeScript.`                                                                                                  |
-| 10. Format with the formatter           | `oxfmt --check` over every folder                                                                                     | built. `bun run fmt:check` listed `planted/two.ts`, a new folder at the root                                                                                                                          |
+| 10. Format with the formatter           | `oxfmt --check` over every folder except the copied skills in `.agents/skills/`                                       | built. `bun run fmt:check` listed `planted/two.ts`, a new folder at the root                                                                                                                          |
 | 11. Keep the strict settings            | `tsc` with the strict options of `tsconfig.json`, and `oxlint` with types                                             | built. `bun run lint` printed `no-explicit-any`, `no-non-null-assertion` and `no-floating-promises`. `bun run typecheck` printed `TS2322`                                                             |
 | 12. Ask before a dependency             | `checks/pins.ts` reads every package.json and `approved-dependencies.txt`                                             | built. `bun run check:repo` printed `"left-pad" has the version "^1.3.0", which is not an exact version.` and the line for the approved list                                                          |
 | 15. Keep secrets out                    | gitleaks in CI, GitHub push protection, CodeQL                                                                        | in CI                                                                                                                                                                                                 |
@@ -62,6 +62,10 @@ The commit-msg hook runs `checks/run-commit.ts` on the staged files and the mess
 ### The spikes
 
 Code under `spikes/` is thrown away after it answers its question, so the linter's size limits and its rules against `any`, casts and `!` are off there. The formatter, the rest of the linter, the type check and the pin check still apply.
+
+### The copied skills
+
+The skill folders in `.agents/skills/` are copies of other people's skills, kept as they were published apart from the changes their `README.md` lists. The formatter skips them, because it renumbers Markdown lists and `pstack-unslop` numbers its rules with gaps on purpose. The owner approved this exception to rule 10 on 2026-11-30. The folder's own `README.md` is still formatted.
 
 ## Rules that are by eye
 

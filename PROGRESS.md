@@ -24,6 +24,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 The formatter skips the copied skill folders in `.agents/skills/`, as the owner approved.
 - 2026-11-30 The owner kept the seven days in `SECURITY.md`, said yes to copying the skills, and chose to send the Anthropic questions later.
 - 2026-11-30 `AGENTS.md` asks agents to put every decision to the owner with their question tool, as the owner asked.
 - 2026-11-30 Added the MIT licence, in the name of the ApplyCalm contributors, as the owner chose.
