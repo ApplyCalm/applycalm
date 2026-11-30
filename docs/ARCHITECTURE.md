@@ -33,8 +33,8 @@ For the full list of T3 Code features and which ones ApplyCalm takes, see [T3_FE
 │  │                                                                     │  │
 │  │  ┌────────────────┐   ┌──────────────────┐   ┌───────────────────┐  │  │
 │  │  │ Harness bridge │   │ MCP tool server  │   │ Browser engine    │  │  │
-│  │  │ ACP client,    │   │ the only tools   │──►│ • snapshot / act  │  │  │
-│  │  │ agent profiles │   │ the agent has    │   │ • tab ownership   │  │  │
+│  │  │ Codex client,  │   │ the only tools   │──►│ • snapshot / act  │  │  │
+│  │  │ ACP client     │   │ the agent has    │   │ • tab ownership   │  │  │
 │  │  └───────┬────────┘   └────────▲─────────┘   │ • action guard    │  │  │
 │  │          │                     │             └───────────────────┘  │  │
 │  │          │                     │             ┌───────────────────┐  │  │
@@ -42,7 +42,7 @@ For the full list of T3 Code features and which ones ApplyCalm takes, see [T3_FE
 │  │          │                                   │ SQLite + files    │  │  │
 │  └──────────┼───────────────────────────────────┴───────────────────┴──┘  │
 └─────────────┼─────────────────────────────────────────────────────────────┘
-              │ ACP (Agent Client Protocol), over stdio
+              │ Codex's app server protocol, or ACP (Agent Client Protocol), over stdio
 ┌─────────────▼─────────────────────────────────────────────────────────────┐
 │  AI harness (official, unmodified, user signed in)                        │
 │  built-in shell, file and network tools OFF; ApplyCalm's MCP tools only   │
@@ -73,7 +73,7 @@ ApplyCalm copies T3 Code's shape. This section records what was read in the `pin
   - Codex: `CodexProvider.ts` spawns `codex app-server` and talks JSON-RPC. The docs also offer "Connect with ChatGPT", where T3 Code manages the Codex runtime and signs in through OpenAI.
   - OpenCode: docs describe a "Managed local server (default)".
   - ACP: used for registry agents and a local ACP command, not for the built-in providers. "T3 Code negotiates ACP v2 preview when supported and falls back to ACP v1 automatically."
-  - **ApplyCalm differs here.** It uses ACP for every harness, so one developer maintains one client and not one integration per vendor (see §3.1). T3 Code's own adapters give it deeper control of each harness, which a coding app needs and ApplyCalm does not.
+  - **ApplyCalm follows T3 Code for Codex and differs for the rest.** It drives Codex through `codex app-server` with T3 Code's client, because only the app server let it set the lockdown and the tool timeout on each thread (owner, 2026-11-30). It uses ACP for every other harness, so one developer maintains one client and not one integration per vendor (see §3.1).
 - **Users install and sign in themselves** for most agents. Install docs: "You need at least one installed, authenticated coding agent."
 - **Its own tools reach the agent as MCP tools.** In a live T3 Code session the browser tools appear to the agent as tools from an MCP server named `t3-code`.
 - **In-app browser.** `apps/desktop/src/preview/BrowserSession.ts` uses saved session partitions named `persist:t3code-preview-…`. `CdpRelay.ts` relays the Chrome DevTools Protocol, notes that "Electron allows one debugger per webContents", handles screencast frames, and is written to satisfy Playwright. The docs describe **Take control** for tabs an agent is using.
@@ -90,18 +90,21 @@ ApplyCalm copies T3 Code's shape. This section records what was read in the `pin
 
 ## 3. Harness bridge (`packages/harness-bridge`)
 
-### 3.1 One ACP client, one profile per harness
+### 3.1 A Codex client, an ACP client, one profile per harness
 
-ApplyCalm talks to every harness through the **Agent Client Protocol (ACP)**. ACP is an open protocol: a client starts an agent program and exchanges JSON-RPC messages with it over stdio. Claude Code, Codex, OpenCode and Antigravity can all be started this way. The ACP registry listed 46 agents on 2026-11-30.
+ApplyCalm talks to Codex through Codex's own app server, as T3 Code does, and to every other harness through the **Agent Client Protocol (ACP)**. ACP is an open protocol: a client starts an agent program and exchanges JSON-RPC messages with it over stdio. Claude Code, Codex, OpenCode and Antigravity can all be started this way. The ACP registry listed 46 agents on 2026-11-30.
 
-The bridge has two parts.
+**Codex, decided by the owner on 2026-11-30** after the [Codex spike](../spikes/codex-lockdown/README.md). `codex app-server` is part of OpenAI's Codex program and speaks Codex's own JSON-RPC protocol over stdio. It takes ApplyCalm's settings on each thread, including the MCP tool timeout. The ACP program for Codex, `codex-acp`, took settings only once per process, gave no way to set the timeout, and cut a held tool call off at 300 seconds.
 
-- **The ACP client.** One Effect service, written by ApplyCalm. It starts the agent process, opens sessions, sends prompts, reads the stream of updates, answers permission requests and cancels runs. The official TypeScript SDK (`@agentclientprotocol/sdk`, Apache-2.0) sits under it for the wire messages and their types only. Every decision is in ApplyCalm's service.
+The bridge has three parts.
+
+- **The Codex client.** T3 Code's Effect client for the app server (`effect-codex-app-server`, MIT), copied in with its licence notice. Its message types are generated from Codex's own schema, so ApplyCalm pins the Codex version it tests and regenerates them when it moves.
+- **The ACP client.** One Effect service, written by ApplyCalm, for every other harness. It starts the agent process, opens sessions, sends prompts, reads the stream of updates, answers permission requests and cancels runs. The official TypeScript SDK (`@agentclientprotocol/sdk`, Apache-2.0) sits under it for the wire messages and their types only. Every decision is in ApplyCalm's service.
 - **One agent profile per supported harness.** A small, reviewed record that says how to install the harness, how to start it, and which settings reduce it to ApplyCalm's prompt and ApplyCalm's tools (see 3.3).
 
 ```ts
-// What the rest of the app calls. It has two implementations: the ACP client,
-// and the scripted fake harness used in tests (ENGINEERING §2.2).
+// What the rest of the app calls. It has three implementations: the Codex client,
+// the ACP client, and the scripted fake harness used in tests (ENGINEERING §2.2).
 export interface HarnessAdapter {
   status(agent: AgentId): Promise<HarnessStatus>; // installed? version? signed in?
   install(agent: AgentId): Promise<void>; // the pinned release, unmodified
@@ -139,19 +142,20 @@ Writing the wire layer by hand in Effect, as T3 Code did in its `effect-acp` pac
 
 ### 3.2 Planned agents
 
-| Harness                   | Started as                                                                           | Registry distribution                        | Status                                                      |
-| :------------------------ | :----------------------------------------------------------------------------------- | :------------------------------------------- | :---------------------------------------------------------- |
-| **Claude Code**           | `claude-agent-acp`, which runs the Claude Code program through Anthropic's Agent SDK | Binary, or an npm package                    | Phase 2, and only if Anthropic's answer allows it (see 3.5) |
-| **Codex**                 | `codex-acp`                                                                          | npm package only, so it needs Node (see 3.4) | The first agent. Terms not yet checked                      |
-| **Google Antigravity**    | `agy_acp_server`                                                                     | Binary, closed source                        | Later. Nothing about it has been checked                    |
-| **Other registry agents** | Their registry entry                                                                 | Varies                                       | Later, one profile at a time                                |
+| Harness                   | Started as                                                                           | Registry distribution                   | Status                                                                                   |
+| :------------------------ | :----------------------------------------------------------------------------------- | :-------------------------------------- | :--------------------------------------------------------------------------------------- |
+| **Claude Code**           | `claude-agent-acp`, which runs the Claude Code program through Anthropic's Agent SDK | Binary, or an npm package               | Phase 2, and only if Anthropic's answer allows it (see 3.5)                              |
+| **Codex**                 | `codex app-server`, part of the Codex program                                        | OpenAI's native program, no ACP program | The first agent. Lockdown probed on 0.172.0 with a scripted model. Terms not yet checked |
+| **Google Antigravity**    | `agy_acp_server`                                                                     | Binary, closed source                   | Later. Nothing about it has been checked                                                 |
+| **Other registry agents** | Their registry entry                                                                 | Varies                                  | Later, one profile at a time                                                             |
 
 Notes:
 
-- `claude-agent-acp` and `codex-acp` are open-source programs from the ACP project (`agentclientprotocol` on GitHub). They are not published by Anthropic or OpenAI. Each one starts the vendor's own program: Claude Code, or the `@openai/codex` package.
+- `claude-agent-acp` is an open-source program from the ACP project (`agentclientprotocol` on GitHub). It is not published by Anthropic. It starts Anthropic's own Claude Code program.
+- **Codex does not go through ACP.** The owner chose its own app server on 2026-11-30 (see 3.1). The ACP project's `codex-acp` was probed first and dropped.
 - **OpenCode is not planned.** The owner dropped it on 2026-11-30. Its lockdown probe passed, and its free models refused a session with every built-in tool switched off ([spike write-up](../spikes/opencode-lockdown/README.md)).
 - **Gemini CLI is not planned.** Google's developer blog says that from 18 June 2026 Gemini CLI no longer serves Google AI Pro, Ultra or free individual users, and points them to Antigravity. It still works with a paid API key.
-- A harness gets an integration of its own, outside ACP, only if it cannot pass the lockdown probe through ACP and is important enough to justify the work.
+- A harness gets an integration of its own, outside ACP, only if it cannot pass the lockdown probe through ACP and is important enough to justify the work. Codex is the first.
 
 ### 3.3 Locking the harness down
 
@@ -165,6 +169,8 @@ A coding harness comes with a shell, file access, network tools, a long coding p
 
 Items 1 to 4 are required: a harness that cannot meet them is not shipped. Item 5 is a goal. A harness that keeps part of its own prompt can still ship, and its profile records what remains.
 
+The owner accepted two gaps for Codex on 2026-11-30, recorded in the table below: three MCP resource tools that reach only ApplyCalm's server (item 1), and the user's global `~/.codex/AGENTS.md` (item 3).
+
 **User override.** Decided on 2026-11-30: the user may switch the lockdown off. Settings has an Advanced switch per harness, **Run this AI with my own setup**. It is off by default.
 
 - **On:** ApplyCalm does not send the parameters for items 1, 3 and 5. The harness runs as the user set it up, with its own tools, skills, plugins, MCP servers and prompt, plus ApplyCalm's MCP server and task brief. Approval requests from the harness are shown to the user and no longer refused (item 4). The working directory is still a folder created for the run (item 2).
@@ -173,21 +179,21 @@ Items 1 to 4 are required: a harness that cannot meet them is not shipped. Item 
 - **The user is told.** The switch shows this in plain words before it turns on, and every thread that runs this way carries a visible **Own setup** label.
 - **Tests and claims.** The lockdown probe, the guard release suite and the "zero agent submissions" exit test describe the locked mode, which is the default. Public text says so wherever it states a guarantee.
 
-**What ACP itself gives, for every agent**
+**What the protocol itself gives, for every agent**
 
-- ApplyCalm announces no file-system and no terminal capability, so an agent cannot ask ApplyCalm to read a file or run a command.
-- ApplyCalm passes exactly one MCP server, `applycalm`, when it opens a session.
-- ApplyCalm answers every permission request, and refuses anything outside its own tools.
+- Through ACP, ApplyCalm announces no file-system and no terminal capability, so an agent cannot ask ApplyCalm to read a file or run a command.
+- ApplyCalm passes exactly one MCP server, `applycalm`, when it opens an ACP session or, for Codex, in the thread's settings.
+- ApplyCalm answers every permission request, and refuses anything outside its own tools. For Codex, the approval policy lets only an elicitation from ApplyCalm's own server reach ApplyCalm.
 
 This is not enough. An agent's own built-in tools run inside the agent's process and do not go through ApplyCalm. Switching them off, replacing the prompt and keeping the user's extensions out are different in each harness, and that is what the profile holds.
 
-**What each harness offers.** Claude Code and Codex were read in source code and docs on 2026-11-30 and are not yet tested.
+**What each harness offers.** Claude Code was read in source code and docs on 2026-11-30 and is not yet tested. Codex was probed on 2026-11-30 against a scripted model ([spike](../spikes/codex-lockdown/README.md)), not yet with a real model.
 
-| Requirement        | Claude Code (`claude-agent-acp` 0.113.0)                                                                                                                 | Codex (`codex-acp` 2.12.1)                                                                                   |
-| :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
-| Built-in tools off | The session option `tools: []` replaces the default tool set                                                                                             | Not checked. It has a `read-only` mode, and whether that mode still lets the model read files is not checked |
-| ApplyCalm's prompt | `systemPrompt` with mode `override` replaces the Claude Code prompt                                                                                      | Not checked                                                                                                  |
-| No user extensions | The ACP program loads user, project and local settings by default. A client can pass its own list of setting sources. Skills and plugins are not checked | Not checked. The ACP program merges a `CODEX_CONFIG` value into the session's configuration                  |
+| Requirement        | Claude Code (`claude-agent-acp` 0.113.0)                                                                                                                 | Codex (`codex app-server` 0.172.0)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Built-in tools off | The session option `tools: []` replaces the default tool set                                                                                             | Met. A model catalog file at launch turns off the tool fields of the model's entry, and 20 features are off on each thread. Three MCP resource tools stay while any MCP server is set. They reach only ApplyCalm's server, and the owner accepted them                                                                                                                                                                                                                                                                                      |
+| ApplyCalm's prompt | `systemPrompt` with mode `override` replaces the Claude Code prompt                                                                                      | Met. `baseInstructions` replaces Codex's prompt. Codex still adds a block with the run folder's path, the shell, the date, the timezone and the sandbox                                                                                                                                                                                                                                                                                                                                                                                     |
+| No user extensions | The ACP program loads user, project and local settings by default. A client can pass its own list of setting sources. Skills and plugins are not checked | Met except one file, as probed. Codex runs from the person's own `~/.codex`, to reuse their sign-in (owner, 2026-11-30). On each thread ApplyCalm switches the user's MCP servers and skills off by name, and overrides their developer instructions, `notify` program, approvals reviewer and compaction prompt. The compaction prompt is read in source only. Telemetry exporters are off at launch. The user's global `~/.codex/AGENTS.md` always reaches the model, and the owner accepted it. The user's provider settings still apply |
 
 One report to test: the `pi-shell-acp` README says that a large custom prompt on a Claude subscription sign-in "can route OAuth sessions to metered 'extra usage' billing". It is one developer's observation and is not confirmed by Anthropic's pages.
 
@@ -197,24 +203,24 @@ One report to test: the `pi-shell-acp` README says that a large custom prompt on
 
 - **Pinned releases.** For each harness the repository holds the version, the download address and the sha256 for each platform. A change to these is reviewed like a playbook change. The ACP registry is where a maintainer looks for new versions. The app does not read the registry at run time, because a checksum fetched from the same place as the download proves nothing.
 - **Install** downloads the pinned release, verifies the checksum, and runs it unmodified. ApplyCalm does not patch or repackage any harness, and bundles none in its own installer.
-- **Agents published only as npm packages** need Node to run. Codex is one. Developers have Node. For the release for everyone there are two candidates: run the pinned package with the Node inside Electron, or support only harnesses that ship a binary. This is decided in Phase 2.
+- **Agents published only as npm packages** need Node to run. Codex is not one: its app server is part of the native Codex program. Developers have Node. For the release for everyone there are two candidates: run the pinned package with the Node inside Electron, or support only harnesses that ship a binary. This is decided in Phase 2.
 - **Claude Code.** The `claude-agent-acp` archive holds two files: the ACP program, and a copy of the Claude Code program. It comes from the ACP project's releases, not from Anthropic. Anthropic's condition is that Claude Code is "installed and run as published by Anthropic" (3.5). The ACP program can instead run a Claude Code that the user installed from Anthropic, through `CLAUDE_CODE_EXECUTABLE`. In that mode it passes the session's MCP servers on the command line, where other users of the same machine can read them, so ApplyCalm's server must carry no secret there. Which of the two ways is acceptable is part of the question to Anthropic.
-- **Sign-in.** An ACP agent lists its own sign-in methods. ApplyCalm shows every method the agent lists and hides none. The flow completes in the vendor's own page or program. ApplyCalm shows no login form of its own for any AI account, and does not read, copy or store the resulting tokens.
+- **Sign-in.** An ACP agent lists its own sign-in methods. ApplyCalm shows every method the agent lists and hides none. The flow completes in the vendor's own page or program. ApplyCalm shows no login form of its own for any AI account, and does not read, copy or store the resulting tokens. Codex runs from the person's own `~/.codex` (owner, 2026-11-30), so a sign-in the person made in Codex is used as it is.
 - **Billing.** The user's account pays the vendor directly. ApplyCalm does not pay for, proxy or resell usage.
 
 ### 3.5 Vendor terms checklist
 
 A harness is enabled only when each line is answered from the vendor's current terms. Terms change, so the check is repeated before each release.
 
-| Question                                                                                  | Why                                                     |
-| :---------------------------------------------------------------------------------------- | :------------------------------------------------------ |
-| May a third-party app launch the user's installed harness?                                | The whole model depends on it                           |
-| May the user's subscription sign-in be used that way, or only an API key?                 | Decides which sign-in options the card offers           |
-| Must the binary be unmodified, and may any sign-in method be hidden?                      | Constrains install and UI                               |
-| Does usage through a third-party app draw on a different allowance?                       | The user must be told                                   |
-| Does the ACP program that starts the harness come from the vendor, and may an app use it? | For Claude Code and Codex it comes from the ACP project |
-| May the app replace the harness's prompt and switch its built-in tools off?               | The lockdown in 3.3 depends on it                       |
-| Do free models log or train on submitted data?                                            | CVs contain personal data                               |
+| Question                                                                                  | Why                                                                                               |
+| :---------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| May a third-party app launch the user's installed harness?                                | The whole model depends on it                                                                     |
+| May the user's subscription sign-in be used that way, or only an API key?                 | Decides which sign-in options the card offers                                                     |
+| Must the binary be unmodified, and may any sign-in method be hidden?                      | Constrains install and UI                                                                         |
+| Does usage through a third-party app draw on a different allowance?                       | The user must be told                                                                             |
+| Does the ACP program that starts the harness come from the vendor, and may an app use it? | For Claude Code it comes from the ACP project. Codex's app server is part of OpenAI's own program |
+| May the app replace the harness's prompt and switch its built-in tools off?               | The lockdown in 3.3 depends on it                                                                 |
+| Do free models log or train on submitted data?                                            | CVs contain personal data                                                                         |
 
 **Claude Code, as read on 2026-11-30** (Anthropic's "Legal and compliance" page):
 
@@ -264,7 +270,7 @@ What this means for ApplyCalm's Claude profile:
 
 The harness reaches ApplyCalm only through one MCP server, named `applycalm`, started per run. Every tool is prefixed `ac_`, as T3 Code's are prefixed `t3_`.
 
-- **Transport:** ApplyCalm names the server when it opens the ACP session. Two candidates carry no network port: a stdio server, or MCP over the ACP connection itself, which the Claude Code and Codex ACP programs support. The Phase 0 spike decides. A loopback port with a random per-run token is the fallback.
+- **Transport:** a loopback HTTP address with a random token per run, as T3 Code serves its own tools to Codex. A request without the token is refused. Chosen by the owner on 2026-11-30, after the [Codex spike](../spikes/codex-lockdown/README.md), in place of MCP over the ACP connection. ApplyCalm names the server, its token and its tool timeout in the thread's settings for Codex, and when it opens the session for an ACP agent.
 - **Scope:** every call carries the run's application ID. Tools refuse work outside that application.
 
 | Tool                                             | Purpose                                                                                                        |
@@ -494,7 +500,7 @@ These are the unproven assumptions the design rests on. Each gets a small throwa
 
 1. Can Playwright (or plain CDP) take an accessibility snapshot of an embedded Electron tab and act on it reliably?
 2. Do employer sign-ins that use Google or another single sign-on work inside the embedded browser? Some providers block sign-in from embedded browsers.
-3. For Codex through ACP: can ApplyCalm's Effect service, with the official ACP SDK inside Electron's main process, start a session, give it ApplyCalm's MCP server, pause and cancel it? Does the lockdown probe pass ([§3.3](#33-locking-the-harness-down)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out?
+3. For Codex through its app server: can ApplyCalm's Effect service, with T3 Code's Codex client inside Electron's main process, start a session, give it ApplyCalm's MCP server, pause and cancel it? Does the lockdown probe pass ([§3.3](#33-locking-the-harness-down)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out?
 4. On a real Greenhouse form: which request submits the application, and can it be held and released?
 5. Does the first harness's cheapest model fill a real form correctly from an accessibility snapshot?
 6. Can Bun install, bundle and package a minimal Electron app, and which steps still need Node?
@@ -523,20 +529,20 @@ ApplyCalm is its own codebase. T3 Code is the reference, and its choices are pro
 
 **What ApplyCalm uses**
 
-| Area                  | Choice                                                                          | Note                                                                                                                                                                                                                                                                |
-| :-------------------- | :------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Packages and scripts  | Bun workspaces, `bun.lock`, TypeScript                                          | Bun replaces pnpm. No vite-plus                                                                                                                                                                                                                                     |
-| Desktop               | Electron, electron-builder, electron-updater                                    | Same as T3 Code. Electron's main process runs on the Node that Electron ships (Node 24 in Electron 44), and Bun cannot replace that part. The app's bundle ID is `com.applycalm.desktop`, chosen by the owner on 2026-11-30                                         |
-| UI                    | React 19, Vite, Tailwind 4, Base UI or shadcn components, lucide icons, zustand | Same family as T3 Code                                                                                                                                                                                                                                              |
-| Phone (later)         | Expo and React Native                                                           | Same as T3 Code                                                                                                                                                                                                                                                     |
-| Core and main process | Effect 4, with Effect Schema for every data shape                               | Same as T3 Code. One exact version for `effect` and every `@effect/*` package                                                                                                                                                                                       |
-| Storage               | SQLite through Effect SQL, with `@effect/sql-sqlite-node`                       | The driver uses Node's built-in `node:sqlite`, so no native module is compiled. It works in Electron 44's main process. Under Bun on macOS it cannot open a database, so storage is tested on Electron's Node ([storage spike](../spikes/storage-sqlite/README.md)) |
-| Harness connection    | ACP, with `@agentclientprotocol/sdk` under ApplyCalm's own Effect service       | One client for every harness, and one profile per harness (§3.1). ApplyCalm speaks ACP version 1 first. The SDK marks its version 2 entry point experimental. Claude Code and Codex are checked when their profiles are tested                                      |
-| MCP tool server       | Effect's `McpServer`, from `effect/ai`                                          | Chosen by the owner on 2026-11-30, after the Effect spike: OpenCode called its tools, and a cancel interrupted the running handler. Its documentation still marks it `@stability unstable`. The spike ran under Bun and Node, not inside Electron                   |
-| Browser driver        | `playwright-core`, or plain CDP if the spike says so                            |                                                                                                                                                                                                                                                                     |
-| Tests                 | `node:test` in every test file                                                  | `bun test` runs unit tests. `ELECTRON_RUN_AS_NODE=1 electron --test` runs integration tests on Electron's Node. Chosen by the owner on 2026-11-30, after the storage spike                                                                                          |
-| End-to-end tests      | Playwright driving the built app                                                | Its runner needs Node on developer machines and in CI                                                                                                                                                                                                               |
-| Languages             | `i18next` with `react-i18next`                                                  | See §12                                                                                                                                                                                                                                                             |
+| Area                  | Choice                                                                                                                                             | Note                                                                                                                                                                                                                                                                                                   |
+| :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Packages and scripts  | Bun workspaces, `bun.lock`, TypeScript                                                                                                             | Bun replaces pnpm. No vite-plus                                                                                                                                                                                                                                                                        |
+| Desktop               | Electron, electron-builder, electron-updater                                                                                                       | Same as T3 Code. Electron's main process runs on the Node that Electron ships (Node 24 in Electron 44), and Bun cannot replace that part. The app's bundle ID is `com.applycalm.desktop`, chosen by the owner on 2026-11-30                                                                            |
+| UI                    | React 19, Vite, Tailwind 4, Base UI or shadcn components, lucide icons, zustand                                                                    | Same family as T3 Code                                                                                                                                                                                                                                                                                 |
+| Phone (later)         | Expo and React Native                                                                                                                              | Same as T3 Code                                                                                                                                                                                                                                                                                        |
+| Core and main process | Effect 4, with Effect Schema for every data shape                                                                                                  | Same as T3 Code. One exact version for `effect` and every `@effect/*` package                                                                                                                                                                                                                          |
+| Storage               | SQLite through Effect SQL, with `@effect/sql-sqlite-node`                                                                                          | The driver uses Node's built-in `node:sqlite`, so no native module is compiled. It works in Electron 44's main process. Under Bun on macOS it cannot open a database, so storage is tested on Electron's Node ([storage spike](../spikes/storage-sqlite/README.md))                                    |
+| Harness connection    | Codex: its app server, through T3 Code's Effect client. Other harnesses: ACP, with `@agentclientprotocol/sdk` under ApplyCalm's own Effect service | One profile per harness (§3.1). Codex chosen by the owner on 2026-11-30, after the Codex spike. ApplyCalm speaks ACP version 1 first. The SDK marks its version 2 entry point experimental. Claude Code is checked when its profile is tested                                                          |
+| MCP tool server       | Effect's `McpServer`, from `effect/ai`                                                                                                             | Chosen by the owner on 2026-11-30, after the Effect spike: OpenCode called its tools, and a cancel interrupted the running handler. Its documentation still marks it `@stability unstable`. The spike ran under Bun and Node, not inside Electron. The Codex spike served it over loopback HTTP (§3.6) |
+| Browser driver        | `playwright-core`, or plain CDP if the spike says so                                                                                               |                                                                                                                                                                                                                                                                                                        |
+| Tests                 | `node:test` in every test file                                                                                                                     | `bun test` runs unit tests. `ELECTRON_RUN_AS_NODE=1 electron --test` runs integration tests on Electron's Node. Chosen by the owner on 2026-11-30, after the storage spike                                                                                                                             |
+| End-to-end tests      | Playwright driving the built app                                                                                                                   | Its runner needs Node on developer machines and in CI                                                                                                                                                                                                                                                  |
+| Languages             | `i18next` with `react-i18next`                                                                                                                     | See §12                                                                                                                                                                                                                                                                                                |
 
 **Bun and Node.** Bun is the developer toolchain: packages, scripts, bundling and unit tests. Node remains in two places: inside Electron and in Playwright's test runner. The [package spike](../spikes/electron-package/README.md) built and packaged an unsigned macOS app with no Node; signing, an installer, Windows and Linux were not tried. Shipped code never uses Bun-only APIs. The details, the testing rules and the review process are in [ENGINEERING](./ENGINEERING.md).
 
