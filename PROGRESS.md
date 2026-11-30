@@ -10,17 +10,16 @@ The Electron snapshot spike is done. Its write-up is [spikes/electron-snapshot](
 
 The trial council review is done, on pull request 4, which the owner merged. Its findings for Phase 1 are in the spike's README.
 
-In hand: item 2 under Next, why a cross-site iframe that Playwright pauses on start never resumes through Electron's debugger. The real-model check, item 1, waits until after 04:00 on 1 December. The next action is to log every command the paused frame's session sends and receives.
+The cross-site iframe stall is found and fixed: Electron raises a new frame's attach event while Chromium is still pausing the frame, so a resume sent in that turn is lost. The relay now sends each command one turn later and keeps the pause on ([spikes/electron-snapshot](./spikes/electron-snapshot/README.md)). The next action is the real-model check, item 1 under Next, after 04:00 on 1 December.
 
 ## Next
 
 1. Run the real-model check with `bun run real-model.ts` in `spikes/opencode-lockdown`. OpenCode's free models refused on 2026-11-30 with a retry time of about 21 hours, so try after 04:00 on 1 December, local time. With LM Studio open it can run sooner, with `bun run real-model.ts lmstudio/qwen/qwen3-30b-a3b-2507`.
-2. Find why a cross-site iframe that Playwright pauses on start never resumes through Electron's debugger ([spikes/electron-snapshot](./spikes/electron-snapshot/README.md)). The spike works around it, and until the pause works, child frames and workers can send requests before Playwright watches them. Settle it before the browser engine is built.
-3. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
-4. Give the desktop app a bundle ID of its own before it runs on a tester's machine. The stock Electron binary writes to `~/Library/Preferences/com.github.Electron.plist`, which every stock Electron binary shares.
-5. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
-6. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
-7. Add the OpenSSF Scorecard workflow once the repository has a release to score.
+2. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
+3. Give the desktop app a bundle ID of its own before it runs on a tester's machine. The stock Electron binary writes to `~/Library/Preferences/com.github.Electron.plist`, which every stock Electron binary shares.
+4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
+5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
+6. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 
 ## Questions
 
@@ -31,6 +30,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Found why a paused cross-site iframe never loaded through Electron's debugger: a resume sent in the same turn as the attach event is lost, and one sent a turn later works. The relay sends each command a turn later and keeps the pause on, so child frames start after Playwright's setup. `pause-probe.ts` reproduces it without Playwright.
 - 2026-11-30 Rule 1 in `AGENTS.md` says a window opened while testing must never appear on the screen or take the keyboard focus, as the owner asked after the Electron spike took it. The spike now keeps its window hidden, and out of the Dock after its first quarter second.
 - 2026-11-30 The owner chose: the council's findings for Phase 1 do not block pull request 4, they become requirements in the Phase 1 design, and the council reviews every pull request that changes code from Phase 1.
 - 2026-11-30 Ran the trial council review on pull request 4. The Electron snapshot spike now refuses a round count of 0, never prints a previous run's result, and fails on a duplicate submission. Its README corrects what the spike proved and lists the council's findings for Phase 1.
