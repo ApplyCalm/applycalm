@@ -29,6 +29,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Generated an ApplyCalm logo draft with a pause symbol cut into a page. Both bars remain distinct at 24 and 48 pixels.
 - 2026-11-30 The owner chose: the council's findings for Phase 1 do not block pull request 4, they become requirements in the Phase 1 design, and the council reviews every pull request that changes code from Phase 1.
 - 2026-11-30 Ran the trial council review on pull request 4. The Electron snapshot spike now refuses a round count of 0, never prints a previous run's result, and fails on a duplicate submission. Its README corrects what the spike proved and lists the council's findings for Phase 1.
 - 2026-11-30 Each round of the Electron snapshot spike reads only the records it sent, and the run exits with 1 when closing Playwright fails, as CodeRabbit asked on pull request 4.
