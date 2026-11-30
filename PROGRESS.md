@@ -10,13 +10,17 @@ The Electron snapshot spike is done. Its write-up is [spikes/electron-snapshot](
 
 The trial council review is done, on pull request 4, which the owner merged. Its findings for Phase 1 are in the spike's README.
 
-The cross-site iframe stall is found and fixed: Electron raises a new frame's attach event while Chromium is still pausing the frame, so a resume sent in that turn is lost. The relay now sends each command one turn later and keeps the pause on ([spikes/electron-snapshot](./spikes/electron-snapshot/README.md)). The next action is the real-model check, item 1 under Next, after 04:00 on 1 December.
+The cross-site iframe stall is found and fixed: Electron raises a new frame's attach event while Chromium is still pausing the frame, so a resume sent in that turn is lost. The relay now sends each command one turn later and keeps the pause on ([spikes/electron-snapshot](./spikes/electron-snapshot/README.md)).
+
+The Electron package spike is done. Its write-up is [spikes/electron-package](./spikes/electron-package/README.md): Bun installed, bundled and packaged an unsigned macOS app, and no step needed Node. The owner chose `com.applycalm.desktop` as the desktop app's bundle ID.
+
+In hand: the owner chose the Folded Folio logo on 2026-11-30, with its colours still open. The next action is to put it in a pull request of its own, in place of pull request 5. The real-model check, item 1 under Next, waits until after 04:00 on 1 December.
 
 ## Next
 
 1. Run the real-model check with `bun run real-model.ts` in `spikes/opencode-lockdown`. OpenCode's free models refused on 2026-11-30 with a retry time of about 21 hours, so try after 04:00 on 1 December, local time. With LM Studio open it can run sooner, with `bun run real-model.ts lmstudio/qwen/qwen3-30b-a3b-2507`.
 2. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
-3. Give the desktop app a bundle ID of its own before it runs on a tester's machine. The stock Electron binary writes to `~/Library/Preferences/com.github.Electron.plist`, which every stock Electron binary shares.
+3. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
 4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
 5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
 6. Add the OpenSSF Scorecard workflow once the repository has a release to score.
@@ -30,6 +34,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Ran the Electron package spike: Bun installed, bundled and packaged an unsigned macOS app with `electron-builder` 26.18.0, which the owner approved, and no step needed Node. The owner chose `com.applycalm.desktop` as the desktop app's bundle ID. See [spikes/electron-package](./spikes/electron-package/README.md).
 - 2026-11-30 The owner chose that a window opened while testing may show but must never take the keyboard focus or make its app the active one. Rule 1 says so, and the Electron spike shows its window without the focus.
 - 2026-11-30 Found why a paused cross-site iframe never loaded through Electron's debugger: a resume sent in the same turn as the attach event is lost, and one sent a turn later works. The relay sends each command a turn later and keeps the pause on, so child frames start after Playwright's setup. `pause-probe.ts` reproduces it without Playwright.
 - 2026-11-30 Rule 1 in `AGENTS.md` says a window opened while testing must never appear on the screen or take the keyboard focus, as the owner asked after the Electron spike took it. The spike now keeps its window hidden, and out of the Dock after its first quarter second.

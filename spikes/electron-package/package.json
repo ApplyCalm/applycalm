@@ -1,0 +1,14 @@
+{
+  "name": "electron-package-spike",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Phase 0 spike: install, bundle and package a minimal Electron app with Bun.",
+  "type": "module",
+  "scripts": {
+    "spike": "bun run run.ts"
+  },
+  "devDependencies": {
+    "electron": "44.11.5",
+    "electron-builder": "26.18.0"
+  }
+}
