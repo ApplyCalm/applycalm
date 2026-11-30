@@ -220,5 +220,19 @@ result.msUntilGoneAfterScopeClose = {
   mcp: await goneAfterMs(result.mcpPid),
 };
 await fake.stop();
+const expected: Record<string, boolean> = {
+  "the program ended without an error": result.exit === "success",
+  "the tool call ended the turn": result.steps.tool?.stopReason === "end_turn",
+  "the paused call was still waiting after the hold":
+    result.steps.pause?.stillWaitingAfterHold === true,
+  "the answered call ended the turn": result.steps.pause?.stopReason === "end_turn",
+  "the cancel returned cancelled": result.steps.cancel?.stopReason === "cancelled",
+  "the tool server saw the cancel": result.steps.cancel?.toolServerSawInterrupt === true,
+  "the session worked after the cancel": result.steps.afterCancel?.toolRan === true,
+  "OpenCode exited": typeof result.msUntilGoneAfterScopeClose.opencode === "number",
+  "the tool server exited": typeof result.msUntilGoneAfterScopeClose.mcp === "number",
+};
+result.failed = Object.keys(expected).filter((name) => !expected[name]);
 writeFileSync(join(root, "result.json"), JSON.stringify(result, null, 2));
 console.log(JSON.stringify(result, null, 2));
+if (result.failed.length > 0) process.exitCode = 1;
