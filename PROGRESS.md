@@ -25,6 +25,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 `AGENTS.md` asks agents to put every decision to the owner with their question tool, as the owner asked.
 - 2026-11-30 Added the MIT licence, in the name of the ApplyCalm contributors, as the owner chose.
 - 2026-11-30 The owner chose Effect's `McpServer` from `effect/ai` for the tool server, and ACP version 1. Corrected the Effect module paths in the specs to the ones 4.1.6 exports.
 - 2026-11-30 The Effect spike's run script exits with 1 when a step gives the wrong result, as CodeRabbit asked on pull request 2.
