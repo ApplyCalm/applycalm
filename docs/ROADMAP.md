@@ -13,7 +13,7 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 - [ ] Take an accessibility snapshot of an embedded Electron tab and act on it (Playwright over a relay, or plain CDP).
 - [ ] Sign in to an employer site that uses Google or another single sign-on inside the embedded browser.
 - [ ] Drive OpenCode through ACP from an Effect service: start a session, give it ApplyCalm's MCP server, pause and cancel.
-- [ ] Run the lockdown probe on OpenCode ([ARCHITECTURE §3.3](./ARCHITECTURE.md)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out.
+- [x] Run the lockdown probe on OpenCode ([ARCHITECTURE §3.3](./ARCHITECTURE.md)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out. Done on 2026-11-30 with OpenCode 2.4.3: it passes. Written answer in [spikes/opencode-lockdown](../spikes/opencode-lockdown/README.md). Still open: one real-model run, blocked because both free models tried returned "Free usage limit reached".
 - [ ] Send the Claude Code questions to Anthropic ([ARCHITECTURE §3.5](./ARCHITECTURE.md)). The answer is needed before Phase 2.
 - [ ] Record the request that submits a real Greenhouse application, and hold and release it.
 - [ ] Have the harness's free or cheapest model fill a real form from a snapshot.
@@ -104,7 +104,7 @@ This is the point to decide whether to continue to Phase 3. Real use by develope
 **Goal:** A non-technical person installs ApplyCalm, connects an AI and prepares an application without help.
 
 - [ ] Plain-language first run: **Use what you have**, **I have ChatGPT**, **I have Claude**, **Start free**.
-- [ ] Clear wording on the free option: weaker models, and what the provider may do with submitted data.
+- [ ] Clear wording on the free option: weaker models, a usage limit (during the Phase 0 probe two of OpenCode's free models refused with `provider.free-limit` and a retry time of about 21 hours), and what the provider may do with submitted data.
 - [ ] Signed and notarized macOS builds, signed Windows installer, auto-update.
 - [ ] Fill-only mode polished for sites without a playbook, since these users meet many more systems.
 - [ ] Workday playbook and other systems common outside tech, chosen from real job listings in several fields.
@@ -170,7 +170,7 @@ Prepare five applications on the desktop, walk away, and finish all five from a 
 | **MCP server library** | Decide in Phase 0 | Effect's `McpServer` sits under `effect/unstable`. The official MCP SDK is the alternative |
 | **Claude Code sign-in** | Wait for Anthropic's answer | Subscription sign-in, API key only, or no Claude Code profile at all. The four questions are in [ARCHITECTURE §3.5](./ARCHITECTURE.md) |
 | **Harnesses that need Node** | Decide in Phase 2 | Codex's ACP program is published only as an npm package. Run it with the Node inside Electron, or support only harnesses that ship a binary |
-| **MCP transport** | Decide in Phase 0 | A stdio server, or MCP over the ACP connection |
+| **MCP transport** | For OpenCode: a stdio server declared in the run's config with `codemode: false` | The lockdown probe found that a server passed in ACP `session/new` is reachable only through OpenCode's `execute` JavaScript tool. Declared in the config, its tools are offered directly and `execute` stays denied. Claude Code and Codex are decided when their profiles are tested |
 | **A harness the user already installed** | Decide in Phase 2 | The lockdown probe result is for one exact version. Either ApplyCalm always runs its own pinned copy and reuses the user's sign-in, or it runs the user's copy only when the version matches a tested one |
 | **Phone transport** | Decide in Phase 4 | A relay on a real domain means running a server. Native apps mean app-store review |
 | **Trademark check** | Before the developer release | Trademark registers and the app stores have not been searched for "ApplyCalm" |

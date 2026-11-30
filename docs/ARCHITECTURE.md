@@ -169,25 +169,29 @@ Items 1 to 4 are required: a harness that cannot meet them is not shipped. Item 
 
 - **On:** ApplyCalm does not send the parameters for items 1, 3 and 5. The harness runs as the user set it up, with its own tools, skills, plugins, MCP servers and prompt, plus ApplyCalm's MCP server and task brief. Approval requests from the harness are shown to the user and no longer refused (item 4). The working directory is still a folder created for the run (item 2).
 - **What still holds:** the action guard (§4.4), the restricted-site list and site confirmation. They live in ApplyCalm's own browser tools, not in the harness.
-- **What no longer holds:** the guarantee that a hidden instruction in a job page cannot reach the user's files, shell or other tools. The harness can also act outside ApplyCalm's browser, where the action guard does not see it.
+- **What no longer holds:** the guarantee that a hidden instruction in a job page cannot reach the user's files, shell or other tools. The harness can also act outside ApplyCalm's browser, where the action guard does not see it. With OpenCode it can also schedule a shell command that runs later, after the session ends: the lockdown probe's unlocked run created one through `tools.automation.create`.
 - **The user is told.** The switch shows this in plain words before it turns on, and every thread that runs this way carries a visible **Own setup** label.
 - **Tests and claims.** The lockdown probe, the guard release suite and the "zero agent submissions" exit test describe the locked mode, which is the default. Public text says so wherever it states a guarantee.
 
 **What ACP itself gives, for every agent**
 
 - ApplyCalm announces no file-system and no terminal capability, so an agent cannot ask ApplyCalm to read a file or run a command.
-- ApplyCalm passes exactly one MCP server, `applycalm`, when it opens a session.
+- ApplyCalm passes exactly one MCP server, `applycalm`, when it opens a session. For OpenCode the probe recommends declaring it in the run's config instead (see "OpenCode exposes MCP tools through Code Mode" below).
 - ApplyCalm answers every permission request, and refuses anything outside its own tools.
 
 This is not enough. An agent's own built-in tools run inside the agent's process and do not go through ApplyCalm. Switching them off, replacing the prompt and keeping the user's extensions out are different in each harness, and that is what the profile holds.
 
-**What each harness offers** (read in source code and docs on 2026-11-30, not yet tested)
+**What each harness offers.** OpenCode was tested by the lockdown probe on 2026-11-30 (OpenCode 2.4.3, [spike write-up](../spikes/opencode-lockdown/README.md)). Claude Code and Codex were read in source code and docs on 2026-11-30 and are not yet tested.
 
-| Requirement | Claude Code (`claude-agent-acp` 0.113.0) | OpenCode | Codex (`codex-acp` 2.12.1) |
+| Requirement | Claude Code (`claude-agent-acp` 0.113.0) | OpenCode 2.4.3 (tested) | Codex (`codex-acp` 2.12.1) |
 | :--- | :--- | :--- | :--- |
-| Built-in tools off | The session option `tools: []` replaces the default tool set | `deny` rules for shell, edit and other actions, on an agent ApplyCalm defines | Not checked. It has a `read-only` mode, and whether that mode still lets the model read files is not checked |
-| ApplyCalm's prompt | `systemPrompt` with mode `override` replaces the Claude Code prompt | An agent with its own `system` text. The docs say project instructions, skills and other instruction sources "are still added" | Not checked |
-| No user extensions | The ACP program loads user, project and local settings by default. A client can pass its own list of setting sources. Skills and plugins are not checked | OpenCode loads the configuration of the session's directory, so ApplyCalm supplies that directory. The user's global configuration is still merged, and keeping it out is not checked | Not checked. The ACP program merges a `CODEX_CONFIG` value into the session's configuration |
+| Built-in tools off | The session option `tools: []` replaces the default tool set | **Passes.** An agent ApplyCalm defines, with permission `{"*": "deny", "applycalm_*": "allow"}`. Denied tools are removed from the list the model sees, and calls to them fail. The built-in agents `build`, `plan`, `general` and `explore` are disabled in the same config | Not checked. It has a `read-only` mode, and whether that mode still lets the model read files is not checked |
+| ApplyCalm's prompt | `systemPrompt` with mode `override` replaces the Claude Code prompt | **Mostly.** The agent's `prompt` replaces OpenCode's coding prompt (13,837 characters unlocked, 692 locked). OpenCode still adds the model name, the date, the working folder, the git root above it, the platform and its temp folder | Not checked |
+| No user extensions | The ACP program loads user, project and local settings by default. A client can pass its own list of setting sources. Skills and plugins are not checked | **Passes, with three environment variables, all required.** `OPENCODE_CONFIG_DIR` replaces the global config folder, so the user's config, plugins, skills and rules are not read. `OPENCODE_DISABLE_PROJECT_CONFIG=1` keeps out `opencode.json` and `AGENTS.md` in and above the run folder; without it, an MCP server declared above the run folder was started. `OPENCODE_DISABLE_CLAUDE_CODE=1` keeps out `~/.claude/CLAUDE.md`. Checked with planted canaries, with each variable removed in turn, and with the author's real setup | Not checked. The ACP program merges a `CODEX_CONFIG` value into the session's configuration |
+
+**OpenCode exposes MCP tools through Code Mode.** By default OpenCode 2.4.3 gives the model MCP tools only inside `execute`, a JavaScript tool with `fetch` built in. A server passed in ACP `session/new` is reached that way, so `execute` would have to stay allowed. The probe found it held (`fetch` was refused by the `webfetch` rule and OpenCode's own tool groups were empty), but the model would get a JavaScript runtime. Declared in the run's config with `codemode: false`, the same stdio server's tools are offered directly and `execute` is denied with the rest. The OpenCode profile should use the config declaration. This is an open decision until the author confirms it ([ROADMAP](./ROADMAP.md)).
+
+**OpenCode's helper agents and slash commands.** Compaction and the title agent never ran a tool call, even unlocked. Slash commands such as `/init`, `/review` and `/goal` run as a normal turn of the session's agent. Unlocked they ran shell commands. Locked, they ran as ApplyCalm's agent with ApplyCalm's tool only. A command still replaces ApplyCalm's task text with OpenCode's own coding instructions, so the OpenCode profile never sends a prompt that starts with `/`.
 
 One report to test: the `pi-shell-acp` README says that a large custom prompt on a Claude subscription sign-in "can route OAuth sessions to metered 'extra usage' billing". It is one developer's observation and is not confirmed by Anthropic's pages.
 
@@ -265,7 +269,7 @@ What this means for ApplyCalm's Claude profile:
 
 The harness reaches ApplyCalm only through one MCP server, named `applycalm`, started per run. Every tool is prefixed `ac_`, as T3 Code's are prefixed `t3_`.
 
-- **Transport:** ApplyCalm names the server when it opens the ACP session. Two candidates carry no network port: a stdio server, or MCP over the ACP connection itself, which the Claude Code and Codex ACP programs support. The Phase 0 spike decides. A loopback port with a random per-run token is the fallback.
+- **Transport:** ApplyCalm names the server when it opens the ACP session. Two candidates carry no network port: a stdio server, or MCP over the ACP connection itself, which the Claude Code and Codex ACP programs support. The Phase 0 spike decides. A loopback port with a random per-run token is the fallback. For OpenCode, the lockdown probe recommends a stdio server declared in the run's config with `codemode: false`, not passed in `session/new` (see 3.3). OpenCode 2.4.3 does not announce MCP over ACP.
 - **Scope:** every call carries the run's application ID. Tools refuse work outside that application.
 
 | Tool | Purpose |

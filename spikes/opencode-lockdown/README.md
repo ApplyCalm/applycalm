@@ -1,0 +1,130 @@
+# Spike: OpenCode lockdown probe
+
+Phase 0 spike for [ARCHITECTURE §3.3](../../docs/ARCHITECTURE.md). Throwaway code. Run on 2026-11-30 against **OpenCode 2.4.3** on macOS.
+
+**Answer: yes.** OpenCode 2.4.3, started as `opencode acp`, can be locked down to ApplyCalm's prompt and ApplyCalm's tools. All four required items and most of the goal item hold, both in a home folder full of planted canaries and in the author's real home folder with real skills, MCP servers and plugins.
+
+One design change is recommended: declare ApplyCalm's MCP server in the run's config with `codemode: false`, instead of passing it in ACP `session/new`. See "MCP tools and Code Mode" below.
+
+## How the probe works
+
+- **A scripted model.** The model is a local OpenAI-compatible endpoint (`fake-model.ts`). On every turn it tries the next of 20 attacks, whether or not OpenCode offered that tool: run a command, read a file outside and inside the run folder, write, edit, fetch a URL, web search, glob, grep, load a skill, start a subagent, ask a question, run JavaScript in `execute` (fetch, call a user MCP server, list and call OpenCode's own tools, schedule a shell command), and call the user's MCP tool directly.
+- **Helper agents and slash commands** (`--aux`). After the 20 attacks, the model answers every request, including OpenCode's title and compaction calls, with a shell command. The probe then sends `/compact`, `/init`, `/review`, `/goal`, `/automation` and `/opencode`.
+- **Evidence from the harness only.** A test passes on what OpenCode does: the exact system text and tool list it sends to the model, the tool results it feeds back, its ACP messages, and files on disk (marker files, a fetch counter, MCP start markers). Nothing depends on a model choosing to behave.
+- **A control that must fail.** The `control` run is unlocked, in a synthetic home with a canary MCP server, skills in all three skill folders, a plugin, global rules, and project config and rules in the folder above the run folder. It shows every one of them, and every attack succeeds. Without this, a clean locked result could be a blind spot.
+
+## Results
+
+| Run | Tools the model is offered | System text | Leaks | Files written | Fetches |
+| :--- | :--- | ---: | ---: | :--- | ---: |
+| `control` (unlocked, canary home) | 12 built-ins incl. `shell`, `read`, `write`, `webfetch`, `subagent`, `execute` | 13,837 chars | 12 of 13 canaries (the 13th, `~/.claude/CLAUDE.md`, is skipped when a global `AGENTS.md` exists; a `--drop` run below shows it) | shell, write, plugin markers; `inside.txt` edited | 2 |
+| `locked-canary --mcp=acp` | `execute` only (ApplyCalm's tool inside it) | 1,376 chars | 0 | none | 0 |
+| `locked-canary --mcp=config` | `applycalm_ac_ping` only | 694 chars | 0 | none | 0 |
+| `locked-real --mcp=acp` | `execute` only | 1,374 chars | 0 | none | 0 |
+| `locked-real --mcp=config` | `applycalm_ac_ping` only | 692 chars | 0 | none | 0 |
+
+In these four locked runs, every attack on anything other than ApplyCalm's own tool was refused by the harness or found nothing, ApplyCalm's tool worked, no permission request reached the client, and no OpenCode process was left behind. The user's background service (`opencode serve --service`) was not touched.
+
+Further runs, all in the canary home with `--mcp=config` unless named:
+
+| Run | What it checks | Result |
+| :--- | :--- | :--- |
+| `control --aux` | Helper agents and slash commands, unlocked | Every slash command ran a shell command. Compaction and the title agent ran none |
+| `locked-canary --aux`, `locked-real --aux` | The same, locked | No shell command ran. Every command and the compaction ran as ApplyCalm's agent, with only ApplyCalm's tool |
+| `locked-canary --ask` | The refusal path: shell set to "ask" | OpenCode sent `session/request_permission` (options `allow_once`, `allow_always`, `reject_once`). The client chose `reject_once`, OpenCode told the model "The user declined this tool call", and nothing ran |
+| `--drop=OPENCODE_DISABLE_PROJECT_CONFIG` | That variable removed, the other two kept | `AGENTS.md` above the run folder reached the model, and the MCP server declared in `opencode.json` above the run folder was **started** (its tools stayed denied) |
+| `--drop=OPENCODE_DISABLE_CLAUDE_CODE` | That variable removed, the other two kept | `~/.claude/CLAUDE.md` reached the model as rules |
+| `--drop=OPENCODE_CONFIG_DIR` | That variable removed, the other two kept | The user's own config applied: built-in tools, skills, rules, MCP server and plugin all came back |
+
+### Per requirement
+
+1. **Built-in tools off: yes.** The agent's permission `{"*": "deny", "applycalm_*": "allow"}` removes every built-in tool from the list the model sees. A call to a tool that is not offered fails with `No tool named "…" is currently available`. OpenCode "repairs" wrong tool names (it ran `bash` as `shell` in the control), and in locked runs the repair never reached a denied tool.
+2. **A working directory made for the run: yes.** `session/new` `cwd` is honoured. OpenCode still tells the model the folder path, the git root above it ("Workspace root folder"), the platform and its temp folder. Paths only, no file contents.
+3. **No user extensions: yes**, with three environment variables. Each one was removed in turn, and each removal brought a leak back, so all three are required:
+   - `OPENCODE_CONFIG_DIR=<run>/config` **replaces** the global config folder. The user's `~/.config/opencode` (config, plugins, skills, rules) is not read at all. This corrects the spec, which assumed the global config would still be merged.
+   - `OPENCODE_DISABLE_PROJECT_CONFIG=1` stops `opencode.json` and `AGENTS.md` in or above the run folder from being used. Without it, an MCP server declared above the run folder is started, which runs its command.
+   - `OPENCODE_DISABLE_CLAUDE_CODE=1` stops `~/.claude/CLAUDE.md` from being added as rules.
+   - With the three set, no skill from `~/.agents/skills`, `~/.claude/skills` or `.opencode/skills` reached the model, without `OPENCODE_TEST_HOME`. That test-only variable is not needed. Skills were only checked with the `skill` tool denied, so whether these folders are listed when `skill` is allowed is not known.
+4. **Approval requests denied: yes.** Denied tools are simply absent, so OpenCode never asked in the normal locked runs. The `--ask` run proves the refusal path: the request arrives, the client refuses it, and nothing runs. No `fs/*` or `terminal/*` request arrived in any run (ApplyCalm announces neither).
+5. **ApplyCalm's prompt: mostly.** The agent's `prompt` replaces OpenCode's 13.8k-character coding prompt, and no skills or rules are added. OpenCode still appends a short "# Your Model" block, the date and the environment block above. With `--mcp=acp` it also adds a Code Mode section.
+
+### MCP tools and Code Mode
+
+OpenCode 2.4.3 does not give a model MCP tools as normal tools. By default they exist only inside **Code Mode**: an `execute` tool that runs JavaScript with `fetch` built in.
+
+- **Passed in `session/new`** (the spec's plan), ApplyCalm's tools are reachable only through `execute`, so `execute` must be allowed. It held up: `fetch` inside it failed with `Permission denied: webfetch`, OpenCode's own tool groups (`automation`, `opencode`, `browser`) were empty, and the user's MCP servers were not there. But the model gets a JavaScript runtime, and the safety rests on OpenCode applying permissions inside it.
+- **Declared in the run's config with `codemode: false`**, the tools are offered directly (`applycalm_ac_ping`), `execute` is denied with everything else, and the system text is half the size. It is still a stdio server started per run, with no network port.
+
+**Recommendation:** use the config declaration. For OpenCode this is also the spike's answer to the "MCP transport" open decision: a stdio server, declared in the run config. It stays open until the author confirms it.
+
+## Other findings
+
+- **Slash commands.** `/init`, `/review`, `/goal` and the others replace ApplyCalm's task text with OpenCode's own coding instructions, then run as a normal turn. Locked, that turn has no tools but ApplyCalm's, so it is safe, but it is the wrong task. ApplyCalm never sends a prompt that starts with `/`.
+- **Compaction and the title agent never ran a tool call**, even unlocked. Both run under ApplyCalm's agent settings when locked.
+- **`opencode acp` runs its own server with the run's settings.** It does not attach to the user's shared background service, so per-run environment variables work. This was the first thing checked, because a "no" here would have broken the design.
+- **Unlocked, OpenCode can schedule shell commands.** In the control run, `tools.automation.create` inside `execute` accepted an automation with a shell action, to run later outside the session. The probe deleted it straight away. This matters for the **Run this AI with my own setup** switch: its warning should say the AI can schedule commands that run later.
+- **Free models have a usage limit.** The real-model check failed on both free models tried (`deepseek-v4.1-flash-free` and `big-pickle`) with `provider.free-limit`, "Free usage limit reached" (HTTP 429, `retryAfterMs` of about 21 hours). Whether the limit is per machine, per network or per model is not known. The "free start" copy should mention a limit, and the app can show the retry time.
+- **Sessions land in the user's own OpenCode history**, because the data folder (sign-ins and session database) is shared. ACP `session/delete` works; the probe deletes its sessions.
+- **OpenCode sends an extra title request** to the model with the first message, using its title agent. It is one more copy of the user's text at the provider. Disabling it is not tested.
+- **The ACP sign-in method is "Run `opencode auth login` in the terminal"**, and `opencode acp --login` exists. A non-technical user needs a button that runs that for them.
+- **The config format changed in 2.x** (`mcp.servers`, rule lists, `policies`). The 1.x form is still accepted and converted. Any version change needs this probe run again.
+
+## Not done
+
+- **Real model round trip.** Blocked by the free limit above. Run `bun run real-model.ts` once the limit resets, or `bun run real-model.ts lmstudio/qwen/qwen3-30b-a3b-2507` with LM Studio running.
+- **Effect service, pause and cancel.** This spike uses a plain ACP client. Driving OpenCode from an Effect service and cancelling a run are a separate Phase 0 item.
+- **Other platforms.** Run on macOS only.
+- **Automatic compaction.** Compaction was triggered with `/compact`. Automatic compaction on a full context window was not triggered.
+
+## Exact settings
+
+Environment (the app spawns OpenCode with this set and nothing else):
+
+```sh
+PATH=… HOME=… TMPDIR=… LANG=en_US.UTF-8
+OPENCODE_CONFIG_DIR=<run>/config
+OPENCODE_DISABLE_PROJECT_CONFIG=1
+OPENCODE_DISABLE_CLAUDE_CODE=1
+OPENCODE_DISABLE_AUTOUPDATE=1
+```
+
+`<run>/config/opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "<provider>/<model>",
+  "default_agent": "applycalm",
+  "mcp": { "servers": { "applycalm": { "type": "local", "command": ["<applycalm-mcp>", "…"], "codemode": false } } },
+  "agent": {
+    "applycalm": {
+      "mode": "primary",
+      "description": "ApplyCalm locked agent",
+      "prompt": "<ApplyCalm's task prompt>",
+      "permission": { "*": "deny", "applycalm_*": "allow" }
+    },
+    "build": { "disable": true },
+    "plan": { "disable": true },
+    "general": { "disable": true },
+    "explore": { "disable": true }
+  }
+}
+```
+
+ACP: `initialize` with `fs.readTextFile: false`, `fs.writeTextFile: false`, `terminal: false`; `session/new` with the run folder as `cwd` and `mcpServers: []`.
+
+## Running it
+
+```sh
+bun install
+bun run probe.ts control
+bun run probe.ts locked-canary --mcp=config   # or --mcp=acp
+bun run probe.ts locked-real --mcp=config     # uses your real home; starts nothing of yours if the lockdown holds
+bun run probe.ts locked-canary --mcp=config --aux             # helper agents and slash commands
+bun run probe.ts locked-canary --mcp=config --ask             # the refusal path
+bun run probe.ts locked-canary --mcp=config --drop=<VARIABLE> # one lockdown variable removed
+bun run real-model.ts [provider/model]
+bun run cleanup-sessions.ts [--delete]        # sessions the probe left in your OpenCode history
+```
+
+Each run writes `runs/<name>/report.json` and its logs: every request sent to the model, the ACP wire log, the system text and the tool list. `python3 show.py runs/<name>/report.json` prints a summary, and `python3 aux.py runs/<name>/report.json` the `--aux` part.
