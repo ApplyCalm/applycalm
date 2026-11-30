@@ -18,7 +18,7 @@ The owner merged pull request 7 (the package spike) and pull request 8 (the Fold
 
 The storage spike is done. Its write-up is [spikes/storage-sqlite](./spikes/storage-sqlite/README.md): one `node:test` file passed all 6 tests on Electron 44's Node and in its main process, and under `bun test` the SQLite driver could not open a database on macOS. The owner chose `node:test` for every test file, and storage tests on Electron's Node only.
 
-In hand: the pull request for the storage spike waits for its checks and for the owner to merge it. The real-model check, item 1 under Next, waits until after 04:00 on 1 December.
+In hand: pull request 9, the storage spike, waits for its checks and for the owner to merge it. The real-model check, item 1 under Next, waits until after 04:00 on 1 December.
 
 ## Next
 
