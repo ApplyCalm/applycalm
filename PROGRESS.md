@@ -22,7 +22,7 @@ In hand: pull request 7 (this spike) and pull request 8 (the Folded Folio logo, 
 2. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
 3. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
 4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
-5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
+5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
 6. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 7. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
 
@@ -32,13 +32,12 @@ Each one waits for the owner.
 
 1. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The owner chose on 2026-11-30 to send them later. The answer is needed before Phase 2.
 2. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
-3. Choose the logo's colours. The owner chose the Folded Folio shape on 2026-11-30 and was not yet sure of its colours, so the greens in `assets/brand/` are a draft.
 
 ## Log
 
 - 2026-11-30 Ran the Electron package spike: Bun installed, bundled and packaged an unsigned macOS app with `electron-builder` 26.18.0, which the owner approved, and no step needed Node. The owner chose `com.applycalm.desktop` as the desktop app's bundle ID, and chose that the audit check ignores one `minimatch` advisory that `electron-builder` brings in. As CodeRabbit asked, the README no longer says `LSUIElement` stops the app becoming active, or that an unsigned build cannot open. See [spikes/electron-package](./spikes/electron-package/README.md).
 - 2026-11-30 The owner chose that a window opened while testing may show but must never take the keyboard focus or make its app the active one. Rule 1 says so, and the Electron spike shows its window without the focus.
-- 2026-11-30 The owner chose the Folded Folio logo and left its colours open. It is in `assets/brand/` and replaces the draft in pull request 5. The oldest log line moved to `docs/log/2026-11.md`.
+- 2026-11-30 The owner chose the Folded Folio logo, with its colours left to the Phase 1 design. It is in `assets/brand/` and replaces the draft in pull request 5. The oldest log line moved to `docs/log/2026-11.md`.
 - 2026-11-30 Found why a paused cross-site iframe never loaded through Electron's debugger: a resume sent in the same turn as the attach event is lost, and one sent a turn later works. The relay sends each command a turn later and keeps the pause on, so child frames start after Playwright's setup. `pause-probe.ts` reproduces it without Playwright.
 - 2026-11-30 Rule 1 in `AGENTS.md` says a window opened while testing must never appear on the screen or take the keyboard focus, as the owner asked after the Electron spike took it. The spike now keeps its window hidden, and out of the Dock after its first quarter second.
 - 2026-11-30 The owner chose: the council's findings for Phase 1 do not block pull request 4, they become requirements in the Phase 1 design, and the council reviews every pull request that changes code from Phase 1.
