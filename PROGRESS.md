@@ -8,7 +8,9 @@ The Effect spike is done. Its write-up is [spikes/effect-harness](./spikes/effec
 
 The Electron snapshot spike is done. Its write-up is [spikes/electron-snapshot](./spikes/electron-snapshot/README.md): Playwright, in Electron's main process, drove an embedded `WebContentsView` tab through a relay that opens no port, in 20 rounds out of 20.
 
-The trial council review is done, on pull request 4. Its merged findings are on the pull request, and the ones for Phase 1 are in the spike's README. Pull request 4 waits for the owner to merge it. The next action is the real-model check, item 1 under Next, after 04:00 on 1 December.
+The trial council review is done, on pull request 4, which the owner merged. Its findings for Phase 1 are in the spike's README.
+
+In hand: item 2 under Next, why a cross-site iframe that Playwright pauses on start never resumes through Electron's debugger. The real-model check, item 1, waits until after 04:00 on 1 December. The next action is to log every command the paused frame's session sends and receives.
 
 ## Next
 
@@ -29,6 +31,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Rule 1 in `AGENTS.md` says a window opened while testing must never appear on the screen or take the keyboard focus, as the owner asked after the Electron spike took it. The spike now keeps its window hidden, and out of the Dock after its first quarter second.
 - 2026-11-30 The owner chose: the council's findings for Phase 1 do not block pull request 4, they become requirements in the Phase 1 design, and the council reviews every pull request that changes code from Phase 1.
 - 2026-11-30 Ran the trial council review on pull request 4. The Electron snapshot spike now refuses a round count of 0, never prints a previous run's result, and fails on a duplicate submission. Its README corrects what the spike proved and lists the council's findings for Phase 1.
 - 2026-11-30 Each round of the Electron snapshot spike reads only the records it sent, and the run exits with 1 when closing Playwright fails, as CodeRabbit asked on pull request 4.
