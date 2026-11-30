@@ -43,7 +43,7 @@ Each rule ends with the check that enforces it, or with "by eye". Before each co
 ### Code
 
 9. **Write TypeScript only.** No hand-written JavaScript, Python or shell file. A git hook holds one line that calls a TypeScript file. Checked by `bun run check`.
-10. **Format with the formatter.** Run `bun run fmt`. Never put a file on the formatter's ignore list to let it through. Checked by `bun run check`.
+10. **Format with the formatter.** Run `bun run fmt`. Never put a file on the formatter's ignore list to let it through. The copied skills in `.agents/skills/` are the one exception, approved by the owner ([CHECKS](./docs/CHECKS.md)). Checked by `bun run check`.
 11. **Keep the strict settings.** Never write `any`, a cast with `as`, `!` after a value, `@ts-ignore` or `@ts-expect-error`. Parse a value from outside with a schema. Await every promise. Keep a function under 60 lines, a file under 400 lines, a function's parameters to 4 and nesting to 3 levels. Checked by the linter and the compiler.
 12. **Ask before you add a dependency.** State the reason and wait for the owner's yes. Then pin the exact version and add the package to `approved-dependencies.txt`. Take a package's usage from its current docs, never from memory. An upgrade is its own commit. Checked by `bun run check`.
 13. **Write a comment only to say why.** Keep it to three lines. When a workaround needs a paragraph to defend it, fix the code. By eye.
