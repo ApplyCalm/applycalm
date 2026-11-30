@@ -6,7 +6,7 @@
 >
 > Website: `applycalm.com` (registered, no site yet).
 
-ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for coding. It has no AI of its own. It sits between a set of job-application tools (a built-in browser, your profile, your CV) and an AI harness you choose, such as OpenCode, Claude Code or Codex. ApplyCalm starts the harness through the open Agent Client Protocol, with the harness's own shell, file and network tools switched off and only ApplyCalm's tools available. You sign in to that harness yourself, through its vendor's own sign-in. ApplyCalm never sees your AI credentials and never resells usage.
+ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for coding. It has no AI of its own. It sits between a set of job-application tools (a built-in browser, your profile, your CV) and an AI harness you choose, such as Codex or Claude Code. ApplyCalm starts the harness through the open Agent Client Protocol, with the harness's own shell, file and network tools switched off and only ApplyCalm's tools available. You sign in to that harness yourself, through its vendor's own sign-in. ApplyCalm never sees your AI credentials and never resells usage.
 
 ---
 
@@ -34,11 +34,10 @@ The goal is everyone. The popular open-source job tools all need a terminal, whi
 
 ## AI access
 
-| You have                                     | What ApplyCalm does                                                                                                                                          |
-| :------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A harness already installed                  | Detects it and uses it                                                                                                                                       |
-| A Claude or ChatGPT subscription, no harness | Installs the vendor's official harness, unmodified, and opens the vendor's own sign-in                                                                       |
-| Nothing                                      | Installs OpenCode and uses its free models. These are weaker, and some free models may use what you send for training, so ApplyCalm says so before you start |
+| You have                                     | What ApplyCalm does                                                                    |
+| :------------------------------------------- | :------------------------------------------------------------------------------------- |
+| A harness already installed                  | Detects it and uses it                                                                 |
+| A Claude or ChatGPT subscription, no harness | Installs the vendor's official harness, unmodified, and opens the vendor's own sign-in |
 
 Each vendor sets its own rules for apps that drive its harness. ApplyCalm enables a harness only after its terms have been checked (see [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md)).
 

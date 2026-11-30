@@ -37,7 +37,7 @@ Sending more applications does not get more interviews. The published data we fo
 ### First users: developers ("Alex")
 
 - Software engineer or technical job seeker.
-- Already uses Claude Code, Codex or OpenCode and is signed in.
+- Already uses Codex or Claude Code and is signed in.
 - Applies mostly to tech companies, which mostly use Greenhouse, Lever and Ashby.
 - Wants to use the subscription they already pay for, see exactly what the agent does, and fix or add playbooks.
 
@@ -72,7 +72,6 @@ Sending more applications does not get more interviews. The published data we fo
 2. **Connect your AI.** ApplyCalm checks which harnesses are installed and signed in, then shows plain cards:
    - **Use what you have.** Shown when a signed-in harness is detected. One click.
    - **I have ChatGPT** / **I have Claude.** ApplyCalm installs the harness, unmodified, then opens the vendor's own sign-in.
-   - **Start free.** ApplyCalm installs OpenCode and uses its free models. The card states that these are weaker and that some free models may use submitted data for training.
    - An "Other agents" link for any other supported harness.
 
    A card appears only for a harness whose vendor terms have been checked and allow it (see [ARCHITECTURE §3.5](./ARCHITECTURE.md)).
