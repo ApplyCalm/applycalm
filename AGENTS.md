@@ -4,7 +4,7 @@
 
 Read `PROGRESS.md`. Its part "Now" names the task in hand and the next action.
 
-Ask every decision with your question tool (`AskUserQuestion` in Claude Code). Never leave a decision only in a reply or in `PROGRESS.md`.
+Ask every decision with your question tool (`AskUserQuestion` in Claude Code). Never leave a decision only in a reply or in `PROGRESS.md`. A sub-agent without a question tool hands the decision back to the agent that started it. A top-level agent without one stops that task, writes the decision under Questions in `PROGRESS.md` and ends its reply with it.
 
 ## Words
 
