@@ -67,6 +67,10 @@ Code under `spikes/` is thrown away after it answers its question, so the linter
 
 The skill folders in `.agents/skills/` are copies of other people's skills, kept as they were published apart from the changes their `README.md` lists. The formatter skips them, because it renumbers Markdown lists and `pstack-unslop` numbers its rules with gaps on purpose. The owner approved this exception to rule 10 on 2026-11-30. The folder's own `README.md` is still formatted.
 
+### The copy of T3 Code's Codex client
+
+`spikes/codex-lockdown/codex-app-server/` is T3 Code's Effect client for `codex app-server`, copied with its MIT notice and changed only by the formatter. Six style rules of the linter are off for that folder: `consistent-return`, `no-underscore-dangle`, `no-unnecessary-type-arguments`, `no-unnecessary-type-assertion`, `switch-exhaustiveness-check` and `consistent-function-scoping`. They would make the copy differ from T3 Code's source. The owner approved this on 2026-11-30.
+
 ## Rules that are by eye
 
 Read the diff against each row whose trigger matches. A fresh agent, given only the diff and this table, does the reading where one can be started.

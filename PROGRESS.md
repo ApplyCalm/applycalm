@@ -24,22 +24,21 @@ The owner dropped OpenCode on 2026-11-30 and chose Codex as the first harness. P
 
 Pull request 12, stacked on pull request 9, makes Codex the first harness in the specs. It removes the free start, because only OpenCode's free models gave one, and lists the free start as an open decision.
 
-In hand: the Codex spike, item 1 under Next, in `spikes/codex-lockdown` on the `codex-spike` branch, stacked on pull request 12. The owner approved `@agentclientprotocol/codex-acp` 2.12.1 and real runs on the owner's ChatGPT plan on 2026-11-30.
-
-The first probe drove Codex through `codex-acp` against a scripted model. It found that `codex-acp` cuts a held MCP call off at 300 seconds and gives no per-thread settings. T3 Code drives Codex through `codex app-server` directly, with settings on each thread.
+The Codex spike's probe is done against a scripted model, on the `codex-spike` branch, stacked on pull request 12. Its write-up is [spikes/codex-lockdown](./spikes/codex-lockdown/README.md): T3 Code's client drives `codex app-server` from Effect, ApplyCalm's tool runs over loopback HTTP with a token, a cancel stops a held call, and the lockdown holds from the person's own `~/.codex` except for their global `~/.codex/AGENTS.md`. The specs now say so.
 
 The owner chose on 2026-11-30:
 
-- Drive Codex the way T3 Code does: `codex app-server` directly, with T3's MIT-licensed `effect-codex-app-server` client copied in with its notice. Drop `codex-acp`. ACP stays for other harnesses. This replaces the owner's earlier choice of MCP over ACP: ApplyCalm's MCP server becomes a loopback HTTP server with a token per session, as T3's is.
-- Codex runs from the person's own `~/.codex`, reusing their sign-in. Each thread switches the person's MCP servers and skills off by name.
+- Drive Codex the way T3 Code does: `codex app-server`, with T3's MIT-licensed `effect-codex-app-server` client copied in with its notice. Drop `codex-acp`. ACP stays for other harnesses. ApplyCalm's MCP server is a loopback HTTP server with a token per run, in place of MCP over ACP.
+- Codex runs from the person's own `~/.codex`, reusing their sign-in, and the gap of the global `AGENTS.md` is accepted. A Codex home of ApplyCalm's own closed the gap in the spike, at the cost of a second sign-in.
 - Accept the three MCP resource tools Codex always keeps, which reach only ApplyCalm's server.
-- The real-model run uses the owner's `~/.codex` as it is.
+- Turn six style rules of the linter off for the copy of T3's client.
+- Real runs on the owner's ChatGPT plan, from the owner's `~/.codex` as it is.
 
-In hand: rebuild the spike on T3's client and the installed `codex` 0.172.0, rerun the lockdown checks, then update the README and the specs.
+In hand: open the pull request for the Codex spike. Then item 1 under Next.
 
 ## Next
 
-1. Run the Phase 0 items for Codex: drive it through `codex-acp` from the Effect service with ApplyCalm's MCP tool, run the lockdown probe on it, and read its terms against [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md). `codex-acp` is published only as an npm package, so it runs on Node.
+1. Finish the Phase 0 items for Codex: read OpenAI's terms for Codex against [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md), then run one round trip with a real model from the owner's `~/.codex` as it is, on an ephemeral thread. Check only the key names in that `config.toml`, send no slash prompt, and plan the cleanup before the run. Make no `account/login/start` call and set no `openai_base_url`: the probe's login wrote `auth.json`, and against the real home it would replace the owner's sign-in.
 2. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). An agent can drive the built app with Playwright in one end-to-end test alone. These need the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
 3. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
 4. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
@@ -49,6 +48,8 @@ In hand: rebuild the spike on T3's client and the installed `codex` 0.172.0, rer
 8. When Phase 1 builds the lint rules for rule 18, make them catch the `node:test` forms of a skipped or focused test: `test.skip`, `test.only`, `{ skip: true }`, `{ only: true }` and `t.skip()`.
 9. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 10. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
+11. When Phase 1 builds the Codex profile, apply the findings in [spikes/codex-lockdown](./spikes/codex-lockdown/README.md), and ask the owner how copied code such as T3's client lives in `packages/`, where rule 11 refuses its `as` casts.
+12. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
 
 ## Questions
 
@@ -60,6 +61,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Rebuilt the Codex spike on T3 Code's client for `codex app-server`, with Codex 0.172.0 and a scripted model. From the person's own `~/.codex`, every built-in tool was refused and the user's setup stayed out except their global `AGENTS.md`, which the owner accepted. A cancel stopped a held call, and a tool timeout set on the thread let a question wait. The specs now say Codex runs through its app server and ApplyCalm's tools are served over loopback HTTP with a token per run. See [spikes/codex-lockdown](./spikes/codex-lockdown/README.md).
 - 2026-11-30 Turned six style rules of the linter off for `spikes/codex-lockdown/codex-app-server/`, the copy of T3 Code's Codex client, as the owner approved, so the copy stays as T3 Code wrote it.
 - 2026-11-30 Probed Codex 0.172.0 through `codex-acp` 2.12.1 against a scripted model. With its own Codex home, a model catalog file and `CODEX_CONFIG`, Codex refused every built-in tool, but `codex-acp` gives no setting per thread and cut a held MCP call off at 300 seconds. The owner chose to drive Codex through `codex app-server` as T3 Code does, from the person's own `~/.codex`, and had rule 2 say to read T3 Code's source first. See [spikes/codex-lockdown](./spikes/codex-lockdown/README.md).
 - 2026-11-30 The owner dropped OpenCode and chose Codex as the first harness. The specs no longer offer a free start, which only OpenCode gave, and list it as an open decision. Closed pull requests 10 and 11, which held only OpenCode free-model work, as the owner chose.
@@ -89,4 +91,3 @@ Each one waits for the owner.
 - 2026-11-30 The owner installed CodeRabbit. Its first review, on pull request 1, read `.coderabbit.yaml` and found nothing to change.
 - 2026-11-30 Switched on the branch rules on `main` and saw them refuse a direct push.
 - 2026-11-30 Gave Dependabot a seven-day wait after a release, which the workflow check asked for on its first run.
-- 2026-11-30 Took the rules that fit from the `building-stack` skill into `AGENTS.md`, `docs/CHECKS.md` and `docs/DESIGN.md`. Light, dark and follow-the-system moved to the first screen. Tests run the real code.

@@ -6,7 +6,7 @@
 >
 > Website: `applycalm.com` (registered, no site yet).
 
-ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for coding. It has no AI of its own. It sits between a set of job-application tools (a built-in browser, your profile, your CV) and an AI harness you choose, such as Codex or Claude Code. ApplyCalm starts the harness through the open Agent Client Protocol, with the harness's own shell, file and network tools switched off and only ApplyCalm's tools available. You sign in to that harness yourself, through its vendor's own sign-in. ApplyCalm never sees your AI credentials and never resells usage.
+ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for coding. It has no AI of its own. It sits between a set of job-application tools (a built-in browser, your profile, your CV) and an AI harness you choose, such as Codex or Claude Code. ApplyCalm starts Codex through Codex's own app server, as T3 Code does, and other harnesses through the open Agent Client Protocol. The harness's own shell, file and network tools are switched off and only ApplyCalm's tools are available. You sign in to that harness yourself, through its vendor's own sign-in. ApplyCalm never sees your AI credentials and never resells usage.
 
 ---
 
@@ -66,7 +66,7 @@ applycalm/
 │   └── mobile/               # Phone companion (later phase)
 ├── packages/
 │   ├── core/                 # Schemas, SQLite storage, workspace files, state machines
-│   ├── harness-bridge/       # ACP client, one profile per AI harness, ApplyCalm's MCP tool server
+│   ├── harness-bridge/       # Codex client, ACP client, one profile per AI harness, ApplyCalm's MCP tool server
 │   ├── browser-engine/       # Embedded browser, CDP relay, tab ownership, action guard
 │   ├── resume-engine/        # CV import, tailoring diff, HTML-to-PDF
 │   └── ui/                   # Shared React components

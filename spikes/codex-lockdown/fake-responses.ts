@@ -21,6 +21,8 @@ export interface FakeResponses {
   requests: Json[];
   // Every GET of the model list, by path and query.
   modelListRequests: string[];
+  // Every other request, such as a telemetry export the user's settings point here.
+  otherRequests: { method: string; path: string; carriesTask: boolean }[];
   stop: () => Promise<void>;
 }
 
@@ -45,6 +47,7 @@ export function startFakeResponses(opts: {
 }): Promise<FakeResponses> {
   const requests: Json[] = [];
   const modelListRequests: string[] = [];
+  const otherRequests: FakeResponses["otherRequests"] = [];
   let seq = 0;
   const server = createServer((req, res) => {
     let raw = "";
@@ -61,6 +64,11 @@ export function startFakeResponses(opts: {
         return;
       }
       if (req.method !== "POST" || !path.endsWith("/responses")) {
+        otherRequests.push({
+          method: req.method ?? "",
+          path,
+          carriesTask: raw.includes(opts.taskMarker),
+        });
         res.writeHead(404).end();
         return;
       }
@@ -133,6 +141,7 @@ export function startFakeResponses(opts: {
         url: `http://127.0.0.1:${port}`,
         requests,
         modelListRequests,
+        otherRequests,
         stop: () => new Promise<void>((r) => server.close(() => r())),
       });
     });
