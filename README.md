@@ -2,7 +2,7 @@
 
 **An open-source desktop app that helps anyone apply for jobs, using the AI agent they already have.**
 
-> Status: specification only. There is no code yet.
+> Status: specification and Phase 0 spikes. There is no app code yet.
 >
 > Website: `applycalm.com` (registered, no site yet).
 
@@ -34,11 +34,11 @@ The goal is everyone. The popular open-source job tools all need a terminal, whi
 
 ## AI access
 
-| You have | What ApplyCalm does |
-| :--- | :--- |
-| A harness already installed | Detects it and uses it |
-| A Claude or ChatGPT subscription, no harness | Installs the vendor's official harness, unmodified, and opens the vendor's own sign-in |
-| Nothing | Installs OpenCode and uses its free models. These are weaker, and some free models may use what you send for training, so ApplyCalm says so before you start |
+| You have                                     | What ApplyCalm does                                                                                                                                          |
+| :------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A harness already installed                  | Detects it and uses it                                                                                                                                       |
+| A Claude or ChatGPT subscription, no harness | Installs the vendor's official harness, unmodified, and opens the vendor's own sign-in                                                                       |
+| Nothing                                      | Installs OpenCode and uses its free models. These are weaker, and some free models may use what you send for training, so ApplyCalm says so before you start |
 
 Each vendor sets its own rules for apps that drive its harness. ApplyCalm enables a harness only after its terms have been checked (see [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md)).
 
@@ -46,15 +46,17 @@ Each vendor sets its own rules for apps that drive its harness. ApplyCalm enable
 
 ## Documentation
 
-| Document | Purpose |
-| :--- | :--- |
-| [Product requirements](./docs/PRD.md) | Users, journeys, screens, safety rules, non-goals |
-| [Architecture](./docs/ARCHITECTURE.md) | Harness bridge, tool contract, browser engine, action guard, data model |
-| [T3 Code feature map](./docs/T3_FEATURES.md) | Every T3 Code feature, and whether ApplyCalm copies, adapts or skips it |
-| [Playbooks spec](./docs/ATS_PLAYBOOKS.md) | How Markdown playbooks guide the agent through each application system |
-| [Greenhouse playbook](./playbooks/greenhouse.md) | First playbook (draft, not yet tested on live forms) |
-| [Engineering](./docs/ENGINEERING.md) | Bun and Effect toolchain, test-first rule, end-to-end tests, AI council review |
-| [Roadmap](./docs/ROADMAP.md) | Phases, exit tests, open decisions |
+| Document                                         | Purpose                                                                        |
+| :----------------------------------------------- | :----------------------------------------------------------------------------- |
+| [Product requirements](./docs/PRD.md)            | Users, journeys, screens, safety rules, non-goals                              |
+| [Architecture](./docs/ARCHITECTURE.md)           | Harness bridge, tool contract, browser engine, action guard, data model        |
+| [T3 Code feature map](./docs/T3_FEATURES.md)     | Every T3 Code feature, and whether ApplyCalm copies, adapts or skips it        |
+| [Playbooks spec](./docs/ATS_PLAYBOOKS.md)        | How Markdown playbooks guide the agent through each application system         |
+| [Greenhouse playbook](./playbooks/greenhouse.md) | First playbook (draft, not yet tested on live forms)                           |
+| [Engineering](./docs/ENGINEERING.md)             | Bun and Effect toolchain, test-first rule, end-to-end tests, AI council review |
+| [Roadmap](./docs/ROADMAP.md)                     | Phases, exit tests, open decisions                                             |
+| [Design](./docs/DESIGN.md)                       | How screens are designed, checked and approved before they are built           |
+| [Checks](./docs/CHECKS.md)                       | Every rule agents work under, and the command that enforces it                 |
 
 ## Planned repository layout
 

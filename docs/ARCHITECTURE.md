@@ -103,9 +103,9 @@ The bridge has two parts.
 // What the rest of the app calls. It has two implementations: the ACP client,
 // and the scripted fake harness used in tests (ENGINEERING §2.2).
 export interface HarnessAdapter {
-  status(agent: AgentId): Promise<HarnessStatus>;    // installed? version? signed in?
-  install(agent: AgentId): Promise<void>;            // the pinned release, unmodified
-  openSignIn(agent: AgentId): Promise<void>;         // the vendor's own sign-in flow
+  status(agent: AgentId): Promise<HarnessStatus>; // installed? version? signed in?
+  install(agent: AgentId): Promise<void>; // the pinned release, unmodified
+  openSignIn(agent: AgentId): Promise<void>; // the vendor's own sign-in flow
 
   startRun(agent: AgentId, input: RunRequest): Promise<RunHandle>;
   sendUserReply(runId: string, reply: UserReply): Promise<void>;
@@ -115,18 +115,18 @@ export interface HarnessAdapter {
 export interface HarnessStatus {
   installed: boolean;
   version?: string;
-  signedIn: boolean | 'unknown';
+  signedIn: boolean | "unknown";
 }
 
 // One per supported harness. Kept in the repository and reviewed like a playbook.
 export interface AgentProfile {
-  id: AgentId;                                // 'opencode' | 'claude' | 'codex' | 'antigravity'
-  displayName: string;                        // shown to users, no jargon
-  release: PinnedRelease;                     // version, download address and sha256 per platform
-  start(runDir: string): AgentCommand;        // program, arguments and environment
-  session(run: RunContext): SessionSettings;  // prompt, tools and settings that make 3.3 hold
-  lockdown: LockdownResult;                   // result of the lockdown probe for this version
-  webSearch: boolean;                         // a read-only search tool exists
+  id: AgentId; // 'opencode' | 'claude' | 'codex' | 'antigravity'
+  displayName: string; // shown to users, no jargon
+  release: PinnedRelease; // version, download address and sha256 per platform
+  start(runDir: string): AgentCommand; // program, arguments and environment
+  session(run: RunContext): SessionSettings; // prompt, tools and settings that make 3.3 hold
+  lockdown: LockdownResult; // result of the lockdown probe for this version
+  webSearch: boolean; // a read-only search tool exists
 }
 ```
 
@@ -139,13 +139,13 @@ Writing the wire layer by hand in Effect, as T3 Code did in its `effect-acp` pac
 
 ### 3.2 Planned agents
 
-| Harness | Started as | Registry distribution | Status |
-| :--- | :--- | :--- | :--- |
-| **OpenCode** | `opencode acp` | Binary | The first agent. Open source. Provides the free start |
-| **Claude Code** | `claude-agent-acp`, which runs the Claude Code program through Anthropic's Agent SDK | Binary, or an npm package | Phase 2, and only if Anthropic's answer allows it (see 3.5) |
-| **Codex** | `codex-acp` | npm package only, so it needs Node (see 3.4) | Phase 2. Terms not yet checked |
-| **Google Antigravity** | `agy_acp_server` | Binary, closed source | Later. Nothing about it has been checked |
-| **Other registry agents** | Their registry entry | Varies | Later, one profile at a time |
+| Harness                   | Started as                                                                           | Registry distribution                        | Status                                                      |
+| :------------------------ | :----------------------------------------------------------------------------------- | :------------------------------------------- | :---------------------------------------------------------- |
+| **OpenCode**              | `opencode acp`                                                                       | Binary                                       | The first agent. Open source. Provides the free start       |
+| **Claude Code**           | `claude-agent-acp`, which runs the Claude Code program through Anthropic's Agent SDK | Binary, or an npm package                    | Phase 2, and only if Anthropic's answer allows it (see 3.5) |
+| **Codex**                 | `codex-acp`                                                                          | npm package only, so it needs Node (see 3.4) | Phase 2. Terms not yet checked                              |
+| **Google Antigravity**    | `agy_acp_server`                                                                     | Binary, closed source                        | Later. Nothing about it has been checked                    |
+| **Other registry agents** | Their registry entry                                                                 | Varies                                       | Later, one profile at a time                                |
 
 Notes:
 
@@ -183,11 +183,11 @@ This is not enough. An agent's own built-in tools run inside the agent's process
 
 **What each harness offers.** OpenCode was tested by the lockdown probe on 2026-11-30 (OpenCode 2.4.3, [spike write-up](../spikes/opencode-lockdown/README.md)). Claude Code and Codex were read in source code and docs on 2026-11-30 and are not yet tested.
 
-| Requirement | Claude Code (`claude-agent-acp` 0.113.0) | OpenCode 2.4.3 (tested) | Codex (`codex-acp` 2.12.1) |
-| :--- | :--- | :--- | :--- |
-| Built-in tools off | The session option `tools: []` replaces the default tool set | **Passes.** An agent ApplyCalm defines, with permission `{"*": "deny", "applycalm_*": "allow"}`. Denied tools are removed from the list the model sees, and calls to them fail. The built-in agents `build`, `plan`, `general` and `explore` are disabled in the same config | Not checked. It has a `read-only` mode, and whether that mode still lets the model read files is not checked |
-| ApplyCalm's prompt | `systemPrompt` with mode `override` replaces the Claude Code prompt | **Mostly.** The agent's `prompt` replaces OpenCode's coding prompt (13,837 characters unlocked, 692 locked). OpenCode still adds the model name, the date, the working folder, the git root above it, the platform and its temp folder | Not checked |
-| No user extensions | The ACP program loads user, project and local settings by default. A client can pass its own list of setting sources. Skills and plugins are not checked | **Passes, with three environment variables, all required.** `OPENCODE_CONFIG_DIR` replaces the global config folder, so the user's config, plugins, skills and rules are not read. `OPENCODE_DISABLE_PROJECT_CONFIG=1` keeps out `opencode.json` and `AGENTS.md` in and above the run folder; without it, an MCP server declared above the run folder was started. `OPENCODE_DISABLE_CLAUDE_CODE=1` keeps out `~/.claude/CLAUDE.md`. Checked with planted canaries, with each variable removed in turn, and with the author's real setup | Not checked. The ACP program merges a `CODEX_CONFIG` value into the session's configuration |
+| Requirement        | Claude Code (`claude-agent-acp` 0.113.0)                                                                                                                 | OpenCode 2.4.3 (tested)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Codex (`codex-acp` 2.12.1)                                                                                   |
+| :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
+| Built-in tools off | The session option `tools: []` replaces the default tool set                                                                                             | **Passes.** An agent ApplyCalm defines, with permission `{"*": "deny", "applycalm_*": "allow"}`. Denied tools are removed from the list the model sees, and calls to them fail. The built-in agents `build`, `plan`, `general` and `explore` are disabled in the same config                                                                                                                                                                                                                                                             | Not checked. It has a `read-only` mode, and whether that mode still lets the model read files is not checked |
+| ApplyCalm's prompt | `systemPrompt` with mode `override` replaces the Claude Code prompt                                                                                      | **Mostly.** The agent's `prompt` replaces OpenCode's coding prompt (13,837 characters unlocked, 692 locked). OpenCode still adds the model name, the date, the working folder, the git root above it, the platform and its temp folder                                                                                                                                                                                                                                                                                                   | Not checked                                                                                                  |
+| No user extensions | The ACP program loads user, project and local settings by default. A client can pass its own list of setting sources. Skills and plugins are not checked | **Passes, with three environment variables, all required.** `OPENCODE_CONFIG_DIR` replaces the global config folder, so the user's config, plugins, skills and rules are not read. `OPENCODE_DISABLE_PROJECT_CONFIG=1` keeps out `opencode.json` and `AGENTS.md` in and above the run folder; without it, an MCP server declared above the run folder was started. `OPENCODE_DISABLE_CLAUDE_CODE=1` keeps out `~/.claude/CLAUDE.md`. Checked with planted canaries, with each variable removed in turn, and with the author's real setup | Not checked. The ACP program merges a `CODEX_CONFIG` value into the session's configuration                  |
 
 **OpenCode exposes MCP tools through Code Mode.** By default OpenCode 2.4.3 gives the model MCP tools only inside `execute`, a JavaScript tool with `fetch` built in. A server passed in ACP `session/new` is reached that way, so `execute` would have to stay allowed. The probe found it held (`fetch` was refused by the `webfetch` rule and OpenCode's own tool groups were empty), but the model would get a JavaScript runtime. Declared in the run's config with `codemode: false`, the same stdio server's tools are offered directly and `execute` is denied with the rest. The OpenCode profile should use the config declaration. This is an open decision until the author confirms it ([ROADMAP](./ROADMAP.md)).
 
@@ -211,15 +211,15 @@ One report to test: the `pi-shell-acp` README says that a large custom prompt on
 
 A harness is enabled only when each line is answered from the vendor's current terms. Terms change, so the check is repeated before each release.
 
-| Question | Why |
-| :--- | :--- |
-| May a third-party app launch the user's installed harness? | The whole model depends on it |
-| May the user's subscription sign-in be used that way, or only an API key? | Decides which sign-in options the card offers |
-| Must the binary be unmodified, and may any sign-in method be hidden? | Constrains install and UI |
-| Does usage through a third-party app draw on a different allowance? | The user must be told |
+| Question                                                                                  | Why                                                     |
+| :---------------------------------------------------------------------------------------- | :------------------------------------------------------ |
+| May a third-party app launch the user's installed harness?                                | The whole model depends on it                           |
+| May the user's subscription sign-in be used that way, or only an API key?                 | Decides which sign-in options the card offers           |
+| Must the binary be unmodified, and may any sign-in method be hidden?                      | Constrains install and UI                               |
+| Does usage through a third-party app draw on a different allowance?                       | The user must be told                                   |
 | Does the ACP program that starts the harness come from the vendor, and may an app use it? | For Claude Code and Codex it comes from the ACP project |
-| May the app replace the harness's prompt and switch its built-in tools off? | The lockdown in 3.3 depends on it |
-| Do free models log or train on submitted data? | CVs contain personal data |
+| May the app replace the harness's prompt and switch its built-in tools off?               | The lockdown in 3.3 depends on it                       |
+| Do free models log or train on submitted data?                                            | CVs contain personal data                               |
 
 **Claude Code, as read on 2026-11-30** (Anthropic's "Legal and compliance" page):
 
@@ -272,37 +272,37 @@ The harness reaches ApplyCalm only through one MCP server, named `applycalm`, st
 - **Transport:** ApplyCalm names the server when it opens the ACP session. Two candidates carry no network port: a stdio server, or MCP over the ACP connection itself, which the Claude Code and Codex ACP programs support. The Phase 0 spike decides. A loopback port with a random per-run token is the fallback. For OpenCode, the lockdown probe recommends a stdio server declared in the run's config with `codemode: false`, not passed in `session/new` (see 3.3). OpenCode 2.4.3 does not announce MCP over ACP.
 - **Scope:** every call carries the run's application ID. Tools refuse work outside that application.
 
-| Tool | Purpose |
-| :--- | :--- |
-| `ac_profile_get()` | Contact details, preferences, work authorization, links |
-| `ac_experience_search(query)` | Search the user's verified experience entries |
-| `ac_qa_lookup(question)` | Find a saved answer |
-| `ac_ask_user(question, draft?, saveable?)` | Pause and show a question card |
-| `ac_profile_import_propose(entries)` | Return the structured entries extracted from the user's CV, for the user to confirm |
-| `ac_playbook_get(url)` | The playbook matching this site, if any |
-| `ac_job_record(company, role, description, fit)` | Save the job description and fit summary for this application |
-| `ac_route_propose(kind, url?, evidence)` | Propose how to apply: employer site, job board only, or email |
-| `ac_site_confirm(domain)` | Ask the user to confirm a site is the real employer |
-| `ac_resume_propose_diff(patches)` | Propose CV edits, each citing an experience entry ID |
-| `ac_resume_wait_approval()` | Wait for the user's decision, then build the PDF |
-| `ac_browser_navigate(tabId, target)` | Open a page: the job link the user gave, a link from the current snapshot, or a site's home address (see §4.4) |
-| `ac_browser_snapshot(tabId)` | Accessibility tree of the page, with element references |
-| `ac_browser_act(tabId, action)` | Type, select, check, upload, scroll, and guarded clicks (see §4) |
-| `ac_handoff(tabId, reason, message)` | Stop and hand the tab to the user |
-| `ac_pack_prepare()` | Build the prepared pack for a job-board-only application |
-| `ac_email_draft(to, subject, body)` | Open a draft in the user's mail app |
+| Tool                                             | Purpose                                                                                                        |
+| :----------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
+| `ac_profile_get()`                               | Contact details, preferences, work authorization, links                                                        |
+| `ac_experience_search(query)`                    | Search the user's verified experience entries                                                                  |
+| `ac_qa_lookup(question)`                         | Find a saved answer                                                                                            |
+| `ac_ask_user(question, draft?, saveable?)`       | Pause and show a question card                                                                                 |
+| `ac_profile_import_propose(entries)`             | Return the structured entries extracted from the user's CV, for the user to confirm                            |
+| `ac_playbook_get(url)`                           | The playbook matching this site, if any                                                                        |
+| `ac_job_record(company, role, description, fit)` | Save the job description and fit summary for this application                                                  |
+| `ac_route_propose(kind, url?, evidence)`         | Propose how to apply: employer site, job board only, or email                                                  |
+| `ac_site_confirm(domain)`                        | Ask the user to confirm a site is the real employer                                                            |
+| `ac_resume_propose_diff(patches)`                | Propose CV edits, each citing an experience entry ID                                                           |
+| `ac_resume_wait_approval()`                      | Wait for the user's decision, then build the PDF                                                               |
+| `ac_browser_navigate(tabId, target)`             | Open a page: the job link the user gave, a link from the current snapshot, or a site's home address (see §4.4) |
+| `ac_browser_snapshot(tabId)`                     | Accessibility tree of the page, with element references                                                        |
+| `ac_browser_act(tabId, action)`                  | Type, select, check, upload, scroll, and guarded clicks (see §4)                                               |
+| `ac_handoff(tabId, reason, message)`             | Stop and hand the tab to the user                                                                              |
+| `ac_pack_prepare()`                              | Build the prepared pack for a job-board-only application                                                       |
+| `ac_email_draft(to, subject, body)`              | Open a draft in the user's mail app                                                                            |
 
 Tools added in later phases:
 
-| Tool | Purpose | Phase |
-| :--- | :--- | :--- |
-| `ac_send_to_user(message)` | Show the user a draft or note in the thread | 2 |
-| `ac_delegate(task, harness?, model?)` | Ask a helper agent on another harness or model (see §3.7) | 2 |
-| `ac_task_status(taskId)` | Check a helper's progress or result | 2 |
-| `ac_thread_list(filter?)` | List the user's application threads | 5 |
-| `ac_thread_read(threadId)` | Read another application's record, for example to reuse an answer | 5 |
-| `ac_thread_launch(job)` | Open a new application thread, used by the job scout | 5 |
-| `ac_schedule_task(when, task)` | Schedule a follow-up or a scout run | 5 |
+| Tool                                  | Purpose                                                           | Phase |
+| :------------------------------------ | :---------------------------------------------------------------- | :---- |
+| `ac_send_to_user(message)`            | Show the user a draft or note in the thread                       | 2     |
+| `ac_delegate(task, harness?, model?)` | Ask a helper agent on another harness or model (see §3.7)         | 2     |
+| `ac_task_status(taskId)`              | Check a helper's progress or result                               | 2     |
+| `ac_thread_list(filter?)`             | List the user's application threads                               | 5     |
+| `ac_thread_read(threadId)`            | Read another application's record, for example to reuse an answer | 5     |
+| `ac_thread_launch(job)`               | Open a new application thread, used by the job scout              | 5     |
+| `ac_schedule_task(when, task)`        | Schedule a follow-up or a scout run                               | 5     |
 
 There is deliberately no tool that submits, sends, reads files, or handles passwords. T3 Code's `request_secret` has no counterpart: logins are done by the user in the browser.
 
@@ -349,18 +349,18 @@ Reasoning and raw tool-call history are not carried over. Nothing is lost that m
 
 ```ts
 type TabControlState =
-  | { owner: 'human' }
-  | { owner: 'agent'; runId: string }
-  | { owner: 'paused_for_human'; runId: string; reason: PauseReason; message: string };
+  | { owner: "human" }
+  | { owner: "agent"; runId: string }
+  | { owner: "paused_for_human"; runId: string; reason: PauseReason; message: string };
 
 type PauseReason =
-  | 'ready_to_submit'
-  | 'captcha_or_verification'
-  | 'login_required'
-  | 'unknown_question'
-  | 'sensitive_field'
-  | 'button_needs_human'
-  | 'site_not_confirmed';
+  | "ready_to_submit"
+  | "captcha_or_verification"
+  | "login_required"
+  | "unknown_question"
+  | "sensitive_field"
+  | "button_needs_human"
+  | "site_not_confirmed";
 ```
 
 Any click or keystroke from the user moves the tab to `human` at once and pauses the agent's current step. The agent resumes only when the user hands the tab back.
@@ -371,7 +371,7 @@ The rule: **the agent cannot submit an application.** Matching button labels suc
 
 **Layer 1: what the agent may do at all.**
 
-*Moving between pages.* `ac_browser_navigate` accepts only three kinds of target:
+_Moving between pages._ `ac_browser_navigate` accepts only three kinds of target:
 
 - the job link the user supplied for this application,
 - a link element from the current snapshot, which ApplyCalm follows by loading its address, never by clicking it, so no script on the page runs as a result,
@@ -379,7 +379,7 @@ The rule: **the agent cannot submit an application.** Matching button labels suc
 
 The agent cannot compose an arbitrary address. This stops a hijacked model from sending profile data out inside a link. Reading pages this way is allowed on any site that is not restricted, with or without a playbook, which is how the agent finds an employer's careers page.
 
-*Acting on a page.* `ac_browser_act` accepts only:
+_Acting on a page._ `ac_browser_act` accepts only:
 
 - typing into text fields,
 - choosing options in selects, comboboxes, radios and checkboxes,
@@ -517,31 +517,31 @@ ApplyCalm is its own codebase. T3 Code is the reference, and its choices are pro
 
 **What T3 Code uses** (from its package files, read 2026-11-30)
 
-| Area | T3 Code |
-| :--- | :--- |
-| Monorepo | pnpm workspaces, Node 26, vite-plus as task and test runner, TypeScript |
-| Desktop | Electron 44, electron-builder, electron-updater. The desktop app bundles the server |
-| Web UI | React 19, Vite, TanStack Router, zustand, Tailwind 4, Base UI components, lucide icons, Tiptap editor |
-| Phone | Expo SDK 58, React Native 0.88, React Navigation |
-| Server | Node, Effect 4 throughout, zod, playwright-core, one SDK per provider, and its own `effect-acp` package for ACP agents. Tests use `@effect/vitest` |
-| Languages | General Translation (`gt-react`, `gt-react-native`). No right-to-left work was visible in the files read |
+| Area      | T3 Code                                                                                                                                            |
+| :-------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Monorepo  | pnpm workspaces, Node 26, vite-plus as task and test runner, TypeScript                                                                            |
+| Desktop   | Electron 44, electron-builder, electron-updater. The desktop app bundles the server                                                                |
+| Web UI    | React 19, Vite, TanStack Router, zustand, Tailwind 4, Base UI components, lucide icons, Tiptap editor                                              |
+| Phone     | Expo SDK 58, React Native 0.88, React Navigation                                                                                                   |
+| Server    | Node, Effect 4 throughout, zod, playwright-core, one SDK per provider, and its own `effect-acp` package for ACP agents. Tests use `@effect/vitest` |
+| Languages | General Translation (`gt-react`, `gt-react-native`). No right-to-left work was visible in the files read                                           |
 
 **What ApplyCalm uses**
 
-| Area | Choice | Note |
-| :--- | :--- | :--- |
-| Packages and scripts | Bun workspaces, `bun.lock`, TypeScript | Bun replaces pnpm. No vite-plus |
-| Desktop | Electron, electron-builder, electron-updater | Same as T3 Code. Electron's main process runs on the Node that Electron ships (Node 24 in Electron 44), and Bun cannot replace that part |
-| UI | React 19, Vite, Tailwind 4, Base UI or shadcn components, lucide icons, zustand | Same family as T3 Code |
-| Phone (later) | Expo and React Native | Same as T3 Code |
-| Core and main process | Effect 4, with Effect Schema for every data shape | Same as T3 Code. One exact version for `effect` and every `@effect/*` package |
-| Storage | SQLite through Effect SQL, with `@effect/sql-sqlite-node` | The driver uses Node's built-in `node:sqlite`, so no native module is compiled |
-| Harness connection | ACP, with `@agentclientprotocol/sdk` under ApplyCalm's own Effect service | One client for every harness, and one profile per harness (§3.1). The protocol has a version 1 and a newer version 2. The spike decides which to speak first |
-| MCP tool server | `effect/unstable/ai/McpServer`, or the official MCP SDK | Decide in Phase 0 |
-| Browser driver | `playwright-core`, or plain CDP if the spike says so | |
-| Unit tests | `bun test` | Effect's own test helper targets Vitest, which is the fallback |
-| End-to-end tests | Playwright driving the built app | Its runner needs Node on developer machines and in CI |
-| Languages | `i18next` with `react-i18next` | See §12 |
+| Area                  | Choice                                                                          | Note                                                                                                                                                         |
+| :-------------------- | :------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Packages and scripts  | Bun workspaces, `bun.lock`, TypeScript                                          | Bun replaces pnpm. No vite-plus                                                                                                                              |
+| Desktop               | Electron, electron-builder, electron-updater                                    | Same as T3 Code. Electron's main process runs on the Node that Electron ships (Node 24 in Electron 44), and Bun cannot replace that part                     |
+| UI                    | React 19, Vite, Tailwind 4, Base UI or shadcn components, lucide icons, zustand | Same family as T3 Code                                                                                                                                       |
+| Phone (later)         | Expo and React Native                                                           | Same as T3 Code                                                                                                                                              |
+| Core and main process | Effect 4, with Effect Schema for every data shape                               | Same as T3 Code. One exact version for `effect` and every `@effect/*` package                                                                                |
+| Storage               | SQLite through Effect SQL, with `@effect/sql-sqlite-node`                       | The driver uses Node's built-in `node:sqlite`, so no native module is compiled                                                                               |
+| Harness connection    | ACP, with `@agentclientprotocol/sdk` under ApplyCalm's own Effect service       | One client for every harness, and one profile per harness (§3.1). The protocol has a version 1 and a newer version 2. The spike decides which to speak first |
+| MCP tool server       | `effect/unstable/ai/McpServer`, or the official MCP SDK                         | Decide in Phase 0                                                                                                                                            |
+| Browser driver        | `playwright-core`, or plain CDP if the spike says so                            |                                                                                                                                                              |
+| Unit tests            | `bun test`                                                                      | Effect's own test helper targets Vitest, which is the fallback                                                                                               |
+| End-to-end tests      | Playwright driving the built app                                                | Its runner needs Node on developer machines and in CI                                                                                                        |
+| Languages             | `i18next` with `react-i18next`                                                  | See §12                                                                                                                                                      |
 
 **Bun and Node.** Bun is the developer toolchain: packages, scripts, bundling and unit tests. Node remains in three places: inside Electron, in Playwright's test runner, and possibly in packaging. Shipped code never uses Bun-only APIs. The details, the testing rules and the review process are in [ENGINEERING](./ENGINEERING.md).
 
@@ -553,11 +553,11 @@ ApplyCalm supports several interface languages from the first version, starting 
 
 ### 12.1 Three separate languages
 
-| Language | What it controls | Set by |
-| :--- | :--- | :--- |
-| **Interface language** | Every label, button, message and menu in ApplyCalm | The user. Defaults to the system language |
-| **Application language** | The CV and answers sent to an employer | The language of the job posting, confirmed by the user |
-| **Conversation language** | How the agent talks to the user | Follows the interface language |
+| Language                  | What it controls                                   | Set by                                                 |
+| :------------------------ | :------------------------------------------------- | :----------------------------------------------------- |
+| **Interface language**    | Every label, button, message and menu in ApplyCalm | The user. Defaults to the system language              |
+| **Application language**  | The CV and answers sent to an employer             | The language of the job posting, confirmed by the user |
+| **Conversation language** | How the agent talks to the user                    | Follows the interface language                         |
 
 A user can run ApplyCalm in Arabic and apply in English, or the reverse.
 

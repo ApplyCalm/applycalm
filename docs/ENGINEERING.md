@@ -9,7 +9,7 @@ This document says how ApplyCalm's own code is built, tested and reviewed. It co
 3. **Test-driven development** is enforced by checks, with end-to-end tests on every pull request.
 4. **An AI council** of models from different vendors reviews every code change for bugs and security problems.
 
-Items marked *unverified* are assumptions to test in Phase 0 (see the [roadmap](./ROADMAP.md)).
+Items marked _unverified_ are assumptions to test in Phase 0 (see the [roadmap](./ROADMAP.md)).
 
 ---
 
@@ -17,13 +17,13 @@ Items marked *unverified* are assumptions to test in Phase 0 (see the [roadmap](
 
 ### 1.1 What Bun does
 
-| Job | Tool |
-| :--- | :--- |
-| Installing packages, workspaces, lockfile | `bun install`, `bun.lock` |
-| Running scripts and TypeScript files | `bun run` |
-| Unit and property tests | `bun test` |
-| Dependency vulnerability check | `bun audit` |
-| Bundling the main process and preload scripts | `bun build` (*unverified* for Electron targets) |
+| Job                                           | Tool                                            |
+| :-------------------------------------------- | :---------------------------------------------- |
+| Installing packages, workspaces, lockfile     | `bun install`, `bun.lock`                       |
+| Running scripts and TypeScript files          | `bun run`                                       |
+| Unit and property tests                       | `bun test`                                      |
+| Dependency vulnerability check                | `bun audit`                                     |
+| Bundling the main process and preload scripts | `bun build` (_unverified_ for Electron targets) |
 
 Vite still builds the interface, as in T3 Code.
 
@@ -32,8 +32,8 @@ Vite still builds the interface, as in T3 Code.
 Bun cannot replace Node everywhere. Three places keep it:
 
 - **Inside the app.** Electron's main process runs on the Node that Electron ships (Node 24 in Electron 44). No setting changes this. The app the user installs therefore runs on Node, whatever the developers use.
-- **End-to-end tests.** Playwright's test runner is built for Node. Running it under Bun is *unverified*, so developers and CI need Node installed for this one job until a spike shows otherwise.
-- **Packaging.** electron-builder documents installation with Bun. Building installers under Bun is *unverified*.
+- **End-to-end tests.** Playwright's test runner is built for Node. Running it under Bun is _unverified_, so developers and CI need Node installed for this one job until a spike shows otherwise.
+- **Packaging.** electron-builder documents installation with Bun. Building installers under Bun is _unverified_.
 
 **Rule:** code that ships in the app never calls `Bun.*` and never imports `bun:*`. It reaches the file system, processes and the database through Effect services (§1.3). A lint rule enforces this.
 
@@ -41,8 +41,8 @@ Bun cannot replace Node everywhere. Three places keep it:
 
 - **One pinned version.** `effect` and every `@effect/*` package use the same exact version. T3 Code pins 4.1.6. The latest published version on 2026-11-30 is 4.1.7.
 - **Schema** replaces zod for every data shape: profile, tool inputs, playbook frontmatter, stored rows.
-- **Services and layers** separate what the code needs (a clock, a database, a way to start a process) from how each runtime provides it. Tests replace a layer with a fake.
-- **Storage:** `effect/unstable/sql` with `@effect/sql-sqlite-node`. That driver uses Node's built-in `node:sqlite`, so there is no native module to compile for each Electron version. Node 24 includes the module. Whether Electron's build of Node exposes it is *unverified*.
+- **Services and layers** separate what the code needs (a clock, a database, a way to start a process) from how each runtime provides it. A test passes in the real layer wherever it can run in a test (§2.2).
+- **Storage:** `effect/unstable/sql` with `@effect/sql-sqlite-node`. That driver uses Node's built-in `node:sqlite`, so there is no native module to compile for each Electron version. Node 24 includes the module. Whether Electron's build of Node exposes it is _unverified_.
 - **Processes:** `effect/unstable/process` starts and supervises the harness.
 - **MCP server:** `effect/unstable/ai/McpServer` is a candidate for the `applycalm` tool server. The alternative is the official MCP SDK. Decide in Phase 0.
 - **Testing:** `effect/testing` provides a test clock and property-based testing (`FastCheck`).
@@ -69,21 +69,22 @@ Electrobun, a desktop framework that runs on Bun, is not an option for now. The 
 
 ### 2.1 Layers
 
-| Layer | Runs on | What it covers | Runs when |
-| :--- | :--- | :--- | :--- |
-| **Unit** | Bun | Pure logic: guard decisions, playbook parsing, address and restricted-site matching, schemas, CV patches, message-file checks | Every commit |
-| **Property** | Bun | The guard against generated pages: any mix of roles, labels, languages and form structures. A control that sends the application is never allowed. The step-advance button of a tested multi-step playbook is the one submit-type control that may pass, and never on the final step ([ARCHITECTURE §4.4](./ARCHITECTURE.md)) | Every commit |
-| **Integration** | Electron's Node | Storage and migrations on `node:sqlite`, the ACP client against recorded sessions, the MCP server over its real transport with a test client. `bun test` cannot run inside Electron, so the runner for this layer is undecided | Every pull request |
-| **End-to-end** | Playwright driving the built app | Whole journeys through the real interface and the real built-in browser | Every pull request |
-| **Guard release suite** | End-to-end | Every recorded form, with a scripted agent that tries to submit | Every pull request that touches the guard, and every release |
-| **Real-AI check** | A real harness, cheapest model | Whether a real model can still fill the recorded forms | By hand or nightly. Reports only. Never blocks a merge, because a real model's output varies |
-| **Lockdown probe** | A real, signed-in harness | Whether a harness is reduced to ApplyCalm's tools and prompt ([ARCHITECTURE §3.3](./ARCHITECTURE.md)) | By hand, when a profile's pinned version changes and before each release. A profile whose probe fails is not shipped |
-| **Live-site check** | A maintainer | A playbook against the real system, during a real application the maintainer wants to make | By hand, before a playbook is marked `tested` |
+| Layer                   | Runs on                          | What it covers                                                                                                                                                                                                                                                                                                                | Runs when                                                                                                            |
+| :---------------------- | :------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| **Unit**                | Bun                              | Pure logic: guard decisions, playbook parsing, address and restricted-site matching, schemas, CV patches, message-file checks                                                                                                                                                                                                 | Every commit                                                                                                         |
+| **Property**            | Bun                              | The guard against generated pages: any mix of roles, labels, languages and form structures. A control that sends the application is never allowed. The step-advance button of a tested multi-step playbook is the one submit-type control that may pass, and never on the final step ([ARCHITECTURE §4.4](./ARCHITECTURE.md)) | Every commit                                                                                                         |
+| **Integration**         | Electron's Node                  | Storage and migrations on `node:sqlite`, the ACP client against recorded sessions, the MCP server over its real transport with a test client. `bun test` cannot run inside Electron, so the runner for this layer is undecided                                                                                                | Every pull request                                                                                                   |
+| **End-to-end**          | Playwright driving the built app | Whole journeys through the real interface and the real built-in browser                                                                                                                                                                                                                                                       | Every pull request                                                                                                   |
+| **Guard release suite** | End-to-end                       | Every recorded form, with a scripted agent that tries to submit                                                                                                                                                                                                                                                               | Every pull request that touches the guard, and every release                                                         |
+| **Real-AI check**       | A real harness, cheapest model   | Whether a real model can still fill the recorded forms                                                                                                                                                                                                                                                                        | By hand or nightly. Reports only. Never blocks a merge, because a real model's output varies                         |
+| **Lockdown probe**      | A real, signed-in harness        | Whether a harness is reduced to ApplyCalm's tools and prompt ([ARCHITECTURE §3.3](./ARCHITECTURE.md))                                                                                                                                                                                                                         | By hand, when a profile's pinned version changes and before each release. A profile whose probe fails is not shipped |
+| **Live-site check**     | A maintainer                     | A playbook against the real system, during a real application the maintainer wants to make                                                                                                                                                                                                                                    | By hand, before a playbook is marked `tested`                                                                        |
 
 ### 2.2 Designed to be testable
 
 - **The guard decision is a pure function.** It takes the requested action, facts about the page, the playbook and the tab's owner, and returns allow or refuse with a reason. The Electron code only calls it. Most guard tests therefore need no browser.
-- **Time, files, processes and the database are Effect services.** Tests swap in fakes.
+- **Time, files, processes and the database are Effect services.** A test passes each one in.
+- **A test runs the real code.** Storage tests run real SQLite, and file tests write real files in a temporary folder. No test replaces a module of this project. Two things get a stand-in, because they cannot run in a test: the harness, which is the fake harness below, and the clock, which is Effect's test clock. Decided on 2026-11-30. The first draft of this spec swapped in fakes for files and the database.
 - **A fake harness.** A scripted implementation of the `HarnessAdapter` interface replays a fixed list of tool calls. The real implementation is the ACP client. End-to-end tests use it, so they need no AI and give the same result every run.
 - **Recorded harness sessions.** The ACP client is tested against recordings of each real harness's ACP messages. T3 Code's server package has scripts that record such fixtures for each harness.
 - **Recorded forms.** A local server serves saved copies of real application forms and notes every request it receives, including any attempt to submit.
@@ -124,15 +125,15 @@ A bug fix starts with a test that reproduces the bug.
 
 No tool can prove the order in which code was typed. The checks below prove what matters: that every change comes with tests, and that those tests fail without the change.
 
-| Requirement | Enforced by |
-| :--- | :--- |
-| A source change comes with a test change | CI job `tests-changed`. A pull request that changes source files without changing test files fails |
-| The new tests fail without the change | CI job `red-check`. It runs the pull request's test files against the base branch's source and expects at least one failure |
-| Coverage does not fall | `coverageThreshold` in `bunfig.toml`, which Bun checks per file. The guard's decision code requires 100% of lines and functions. The Electron code that calls it cannot load under Bun, so the guard release suite covers that part. Other packages have a floor that only rises |
-| Guard tests really assert something | Mutation testing on the guard package: small changes are made to the guard's code, and the tests must catch each one. The tool is *unverified* with `bun test` |
-| Nothing merges with a failing check | Branch protection: every change goes through a pull request with all required checks passing, including the maintainer's own changes |
-| Agents and people write the test first | **Convention.** Written in the rules for coding agents (§7) and checked by the reviewer and the council |
-| Quick feedback before pushing | A pre-push hook runs type checks and unit tests. It can be skipped, so CI is the real gate |
+| Requirement                              | Enforced by                                                                                                                                                                                                                                                                      |
+| :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A source change comes with a test change | CI job `tests-changed`. A pull request that changes source files without changing test files fails                                                                                                                                                                               |
+| The new tests fail without the change    | CI job `red-check`. It runs the pull request's test files against the base branch's source and expects at least one failure                                                                                                                                                      |
+| Coverage does not fall                   | `coverageThreshold` in `bunfig.toml`, which Bun checks per file. The guard's decision code requires 100% of lines and functions. The Electron code that calls it cannot load under Bun, so the guard release suite covers that part. Other packages have a floor that only rises |
+| Guard tests really assert something      | Mutation testing on the guard package: small changes are made to the guard's code, and the tests must catch each one. The tool is _unverified_ with `bun test`                                                                                                                   |
+| Nothing merges with a failing check      | Branch protection: every change goes through a pull request with all required checks passing, including the maintainer's own changes                                                                                                                                             |
+| Agents and people write the test first   | **Convention.** Written in the rules for coding agents (§7) and checked by the reviewer and the council                                                                                                                                                                          |
+| Quick feedback before a commit           | Two git hooks in `.githooks/`. The pre-commit hook runs `bun run check`. The commit-msg hook runs the commit rules of §5.1. A hook can be skipped, so CI runs the same commands and is the real gate                                                                             |
 
 **Exemptions**, each set by a maintainer's label with a written reason:
 
@@ -192,10 +193,10 @@ Each reviewer runs both.
 
 ### 4.6 Where it runs
 
-| Stage | How | Pays with |
-| :--- | :--- | :--- |
-| **Phase 1, the author alone** | From the author's own machine, using harnesses the author is signed in to. T3 Code can already hand a review to other providers. Findings are posted on the pull request | The author's existing subscriptions |
-| **Phase 2, public repository** | In CI | API keys, with a cost per pull request. A CI job has no person to sign in, and Anthropic's page says developers building products "should use API key authentication" ([ARCHITECTURE §3.5](./ARCHITECTURE.md)). Each vendor's terms for automated use must be read before its reviewer is added |
+| Stage                          | How                                                                                                                                                                      | Pays with                                                                                                                                                                                                                                                                                       |
+| :----------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Phase 1, the author alone**  | From the author's own machine, using harnesses the author is signed in to. T3 Code can already hand a review to other providers. Findings are posted on the pull request | The author's existing subscriptions                                                                                                                                                                                                                                                             |
+| **Phase 2, public repository** | In CI                                                                                                                                                                    | API keys, with a cost per pull request. A CI job has no person to sign in, and Anthropic's page says developers building products "should use API key authentication" ([ARCHITECTURE §3.5](./ARCHITECTURE.md)). Each vendor's terms for automated use must be read before its reviewer is added |
 
 **Rules for outside pull requests:**
 
@@ -216,13 +217,31 @@ Each reviewer runs both.
 These do not depend on any AI.
 
 - **Locked installs.** CI runs `bun install --frozen-lockfile`. The lockfile is committed.
-- **Install scripts are limited.** Bun runs a dependency's install script only for packages named in `trustedDependencies`. ApplyCalm's list is short, and every addition is reviewed. Whether Bun also trusts some packages by default is *unverified* and is checked when the repository is set up.
+- **Install scripts are limited.** Bun runs a dependency's install script only for packages named in `trustedDependencies`. ApplyCalm's list is short, and every addition is reviewed. Whether Bun also trusts some packages by default is _unverified_ and is checked when the repository is set up.
 - **Known vulnerabilities.** `bun audit` runs on every pull request and on a schedule.
-- **Secret scanning** on every push.
+- **Secret scanning** on every push. GitHub's own scanner refuses a push that holds a known kind of key. The `secrets` job runs gitleaks over the whole history for the kinds GitHub does not know.
+- **Code scanning.** CodeQL reads the TypeScript code and the workflow files on every pull request and once a week.
+- **Workflow files.** zizmor reads every workflow file for unsafe patterns. Every action is pinned to a full commit id, and every workflow starts with read-only permissions.
+- **Dependency review.** A pull request that adds a package with a known vulnerability of moderate severity or higher fails.
+- **Release age.** `bunfig.toml` refuses a release younger than three days.
 - **Electron settings test.** A test opens every kind of window and embedded tab and asserts context isolation and the sandbox are on and Node integration is off.
 - **Lint rules.** No `bun:*` imports or `Bun.*` calls in shipped code, no interface text in code, no left or right styles (see [ARCHITECTURE §12](./ARCHITECTURE.md)).
 - **Type checks** with no errors.
-- **New dependencies** need a stated reason in the pull request.
+- **New dependencies** need a stated reason and the owner's yes. `approved-dependencies.txt` lists every allowed package with its reason, and `bun run check` fails on a package that is not in it or is not pinned to an exact version.
+
+### 5.1 Checks on the repository itself
+
+Agents write most of the code, so commands enforce the rules they work under. A check is a command that fails when a rule of [AGENTS.md](../AGENTS.md) is broken. "Guard" keeps its one meaning in this project, the action guard, so a development check is never called a guard.
+
+- **One command.** `bun run check` runs the format check, the linter, the type check, the tests and the repository rules. The pre-commit hook and CI both run it.
+- **Commit rules.** A commit that changes code ends with a `Verified:` line that says what was run and what was seen. It updates `PROGRESS.md`. A commit that changes a check changes no other code, so a change cannot rewrite the check that judges it. The commit-msg hook and CI both run these rules.
+- **The list.** [CHECKS.md](./CHECKS.md) names every rule, the check that enforces it, and whether that check is built, by eye or still to build. A check counts as built only after it was seen to fail on a planted violation.
+- **By eye.** A rule no command can express is read against the diff before each commit, by a fresh agent where one can be started.
+- **A miss becomes a check.** A mistake that got past a green check is fixed with a failing test first. The second mistake of the same kind gets a check of its own.
+
+### 5.2 CodeRabbit
+
+CodeRabbit reviews every pull request on GitHub. It is one more reviewer beside the council of §4, and the same rules apply to it: it advises, it never approves or merges, and its review is not a required check. A finding is confirmed by a failing test or dismissed in writing, as in §4.4. Its settings are in `.coderabbit.yaml`. Installing it gives CodeRabbit read access to the repository's code, which is public.
 
 ---
 
@@ -235,7 +254,7 @@ A pull request merges only when all of these hold:
 3. `tests-changed` and `red-check` pass, or a maintainer has labelled an exemption.
 4. Integration and end-to-end tests pass, in both languages.
 5. The guard release suite passes, if the change touches the guard.
-6. `bun audit` and secret scanning pass.
+6. `bun audit`, secret scanning, CodeQL, the workflow check and the dependency review pass.
 7. Every council finding is confirmed and fixed, or dismissed in writing.
 8. A maintainer approves. While the author is the only maintainer, nobody else can approve. Gates 1 to 7 are then required checks, and the author's own read of the diff takes the place of the approval. A second person's approval becomes required for guard-related changes as soon as there is a second maintainer.
 
@@ -243,7 +262,7 @@ A pull request merges only when all of these hold:
 
 ## 7. Rules for coding agents
 
-Much of ApplyCalm will be written with AI coding agents. These rules go into the repository's agent instructions file when the code starts.
+Much of ApplyCalm will be written with AI coding agents. Since 2026-11-30 the full rules are in [AGENTS.md](../AGENTS.md), which every agent reads first. The eight rules below were the first draft, and AGENTS.md holds each of them.
 
 1. Write the test first. Run it and show the failing output before writing the code.
 2. For a bug, first write a test that reproduces it.

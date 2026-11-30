@@ -17,7 +17,7 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 - [ ] Send the Claude Code questions to Anthropic ([ARCHITECTURE §3.5](./ARCHITECTURE.md)). The answer is needed before Phase 2.
 - [ ] Record the request that submits a real Greenhouse application, and hold and release it.
 - [ ] Have the harness's free or cheapest model fill a real form from a snapshot.
-- [ ] Reserve the name. Done on 2026-11-30: `applycalm.com` and the `applycalm` organisation on GitHub. Still to do: register `applycalm.app` and `applycalm.dev`, and reserve the `applycalm` name on npm.
+- [ ] Reserve the name. Done on 2026-11-30: `applycalm.com`, the `ApplyCalm` organisation on GitHub and the public repository `ApplyCalm/applycalm`. Still to do: register `applycalm.app` and `applycalm.dev`, and reserve the `applycalm` name on npm.
 - [ ] Read the first harness's terms against the checklist in [ARCHITECTURE §3.5](./ARCHITECTURE.md).
 - [ ] Install, bundle and package a minimal Electron app with Bun, and note every step that still needs Node.
 - [ ] Run one storage test on Bun, and the same test inside Electron against `node:sqlite`. Choose the test runner that works inside Electron.
@@ -26,6 +26,7 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 - [ ] Run one council review by hand on a spike, with three models from different vendors, and judge how much of it is useful.
 
 ### Exit test
+
 Each spike has a written answer. A "no" changes the design before Phase 1 starts.
 
 ---
@@ -37,7 +38,10 @@ Each spike has a written answer. A "no" changes the design before Phase 1 starts
 Built in three steps, each usable on its own.
 
 ### Step 1: Fill and stop
-- [ ] Repository set up with Bun workspaces and one pinned Effect 4 version. The merge gates from [ENGINEERING §6](./ENGINEERING.md) run from the first commit: `tests-changed`, `red-check`, coverage, audit.
+
+- [ ] Repository set up with Bun workspaces and one pinned Effect 4 version. Done on 2026-11-30: the formatter, the linter, the type check, the repository rules, the commit hooks and the security jobs ([CHECKS.md](./CHECKS.md)). Still to build with the first app code: the merge gates from [ENGINEERING §6](./ENGINEERING.md) that need app code to judge, which are `tests-changed`, `red-check` and coverage.
+- [ ] The design, before any screen is built: references, the design brief, one design on preview pages, the measured pass, and the owner's yes from screenshots ([DESIGN.md](./DESIGN.md)). Light, dark and follow-the-system are in from the first screen.
+- [ ] The checks that need app code, one at a time, each seen to fail on a planted violation: message files, tokens, entry points, the measured pass and a journey for every screen ([CHECKS.md](./CHECKS.md)).
 - [ ] A fake harness and a local server of recorded forms, so end-to-end tests need no AI and no live site.
 - [ ] Council review on every pull request, run from the author's machine.
 - [ ] Electron shell with one built-in browser tab and a saved profile.
@@ -50,12 +54,14 @@ Built in three steps, each usable on its own.
 - [ ] Greenhouse playbook checked against live forms.
 
 ### Step 2: Tailoring
+
 - [ ] CV import into structured entries, confirmed by the user.
 - [ ] Tailoring patches with citations, and the before-and-after view with a switch per change.
 - [ ] One left-to-right and one right-to-left template, printed to PDF.
 - [ ] The application language follows the job posting, separately from the interface language.
 
 ### Step 3: Routes and tracking
+
 - [ ] Find the employer's page from a company and role.
 - [ ] Site confirmation before personal data is typed (guard layer 6).
 - [ ] Applications list with statuses, and the archived job description.
@@ -63,6 +69,7 @@ Built in three steps, each usable on its own.
 - [ ] Saved answers screen.
 
 ### Exit test
+
 - 10 real applications sent through ApplyCalm.
 - Zero agent submissions in real use and in the guard test suite.
 - Every screen works and reads correctly in Arabic and in English.
@@ -92,6 +99,7 @@ Built in three steps, each usable on its own.
 - [ ] Council review in CI for outside pull requests, with API keys and the rules in [ENGINEERING §4.6](./ENGINEERING.md).
 
 ### Exit test
+
 - Developers outside the project complete real applications and report back.
 - At least one playbook fix arrives from an outside contributor.
 
@@ -112,6 +120,7 @@ This is the point to decide whether to continue to Phase 3. Real use by develope
 - [ ] Error messages and recovery written for people who cannot debug.
 
 ### Exit test
+
 Five non-technical people each install ApplyCalm, connect an AI and prepare one application with no help. Every point where one of them gets stuck is fixed and the test repeated.
 
 ---
@@ -126,6 +135,7 @@ Five non-technical people each install ApplyCalm, connect an AI and prepare one 
 - [ ] Live tab view with touch, keyboard and **Take control**.
 
 ### Exit test
+
 Prepare five applications on the desktop, walk away, and finish all five from a phone, including one verification step.
 
 ---
@@ -145,32 +155,32 @@ Prepare five applications on the desktop, walk away, and finish all five from a 
 
 ## Decisions made
 
-| Decision | Choice | Note |
-| :--- | :--- | :--- |
-| **Name** | ApplyCalm | Chosen 2026-11-30. It says what the product is for: careful applications, the opposite of mass-apply. The first working name, "Landed", belongs to an existing hiring app. A second candidate, "Jobharness", was dropped because its `.com` is held by someone else and "harness" means nothing to a non-technical user |
-| **Tool prefix** | `ac_` | The MCP server is named `applycalm`. Tools are named like `ac_browser_act`, as T3 Code's are named `t3_…` |
-| **Website** | `applycalm.com` | Registered by the author on 2026-11-30. `applycalm.app` and `applycalm.dev` will point to the same site and are still to be registered |
-| **Repository** | The author's personal GitHub account | The author's name is then in every link. The `applycalm` organisation was created on 2026-11-30 so nobody else takes the name |
-| **How ApplyCalm reaches a harness** | ACP for every harness | One client and one small profile per harness, in place of one integration per vendor. ApplyCalm's own agent loop, and Pi with an ACP extension, were considered and not chosen ([ARCHITECTURE §3.1](./ARCHITECTURE.md)) |
-| **ACP library** | The official TypeScript SDK, under ApplyCalm's own Effect service | The SDK carries the messages only. Prompts, tools and lockdown are settings ApplyCalm sends |
-| **Claude Code** | Ask Anthropic now, add in Phase 2 | The ACP program for Claude Code uses Anthropic's Agent SDK, and Anthropic's page is unclear on subscription sign-in in that case. Phase 1 uses OpenCode only |
-| **Google** | Antigravity, not Gemini CLI | Gemini CLI stopped serving Google AI Pro, Ultra and free individual users on 18 June 2026 |
-| **User override of the lockdown** | Full override, off by default | An Advanced switch per harness runs it with the user's own tools, skills and MCP servers. The action guard still applies. The lockdown guarantee does not, and the user is told ([ARCHITECTURE §3.3](./ARCHITECTURE.md)) |
-| **First harness** | OpenCode | Open source, and it provides the free start the product promises. It can be pointed at a stronger model while testing. Its terms are checked in Phase 0 |
-| **Where the core runs** | Inside Electron's main process, on Node | Fewer moving parts for one developer. A separate core process on Bun was the alternative ([ENGINEERING §1.4](./ENGINEERING.md)) |
-| **Council reviewers** | Claude, a GPT model through Codex, and Gemini | The three vendors the author has access to |
-| **Arabic interface text** | Written and reviewed by the author | A native speaker reviews every string |
+| Decision                            | Choice                                                            | Note                                                                                                                                                                                                                                                                                                                              |
+| :---------------------------------- | :---------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**                            | ApplyCalm                                                         | Chosen 2026-11-30. It says what the product is for: careful applications, the opposite of mass-apply. The first working name, "Landed", belongs to an existing hiring app. A second candidate, "Jobharness", was dropped because its `.com` is held by someone else and "harness" means nothing to a non-technical user           |
+| **Tool prefix**                     | `ac_`                                                             | The MCP server is named `applycalm`. Tools are named like `ac_browser_act`, as T3 Code's are named `t3_…`                                                                                                                                                                                                                         |
+| **Website**                         | `applycalm.com`                                                   | Registered by the author on 2026-11-30. `applycalm.app` and `applycalm.dev` will point to the same site and are still to be registered                                                                                                                                                                                            |
+| **Repository**                      | `ApplyCalm/applycalm`, public, under the organisation             | Changed on 2026-11-30. The first choice was the author's personal account. The organisation gives a link with the product's name, and maintainers can be added later without moving the repository. Public from the start, because GitHub's branch rules, code scanning and secret scanning are free for public repositories only |
+| **How ApplyCalm reaches a harness** | ACP for every harness                                             | One client and one small profile per harness, in place of one integration per vendor. ApplyCalm's own agent loop, and Pi with an ACP extension, were considered and not chosen ([ARCHITECTURE §3.1](./ARCHITECTURE.md))                                                                                                           |
+| **ACP library**                     | The official TypeScript SDK, under ApplyCalm's own Effect service | The SDK carries the messages only. Prompts, tools and lockdown are settings ApplyCalm sends                                                                                                                                                                                                                                       |
+| **Claude Code**                     | Ask Anthropic now, add in Phase 2                                 | The ACP program for Claude Code uses Anthropic's Agent SDK, and Anthropic's page is unclear on subscription sign-in in that case. Phase 1 uses OpenCode only                                                                                                                                                                      |
+| **Google**                          | Antigravity, not Gemini CLI                                       | Gemini CLI stopped serving Google AI Pro, Ultra and free individual users on 18 June 2026                                                                                                                                                                                                                                         |
+| **User override of the lockdown**   | Full override, off by default                                     | An Advanced switch per harness runs it with the user's own tools, skills and MCP servers. The action guard still applies. The lockdown guarantee does not, and the user is told ([ARCHITECTURE §3.3](./ARCHITECTURE.md))                                                                                                          |
+| **First harness**                   | OpenCode                                                          | Open source, and it provides the free start the product promises. It can be pointed at a stronger model while testing. Its terms are checked in Phase 0                                                                                                                                                                           |
+| **Where the core runs**             | Inside Electron's main process, on Node                           | Fewer moving parts for one developer. A separate core process on Bun was the alternative ([ENGINEERING §1.4](./ENGINEERING.md))                                                                                                                                                                                                   |
+| **Council reviewers**               | Claude, a GPT model through Codex, and Gemini                     | The three vendors the author has access to                                                                                                                                                                                                                                                                                        |
+| **Arabic interface text**           | Written and reviewed by the author                                | A native speaker reviews every string                                                                                                                                                                                                                                                                                             |
 
 ## Open decisions
 
-| Decision | Recommendation | Why |
-| :--- | :--- | :--- |
-| **Embedded view type** | Decide in Phase 0 | `WebContentsView` or a `<webview>` guest |
-| **Unit test runner** | `bun test` | It keeps unit tests on Bun. Effect's own test helper targets Vitest, so Vitest is the fallback if the helper is missed. Integration tests run inside Electron, where `bun test` cannot run, so they need a second runner whatever is chosen here |
-| **MCP server library** | Decide in Phase 0 | Effect's `McpServer` sits under `effect/unstable`. The official MCP SDK is the alternative |
-| **Claude Code sign-in** | Wait for Anthropic's answer | Subscription sign-in, API key only, or no Claude Code profile at all. The four questions are in [ARCHITECTURE §3.5](./ARCHITECTURE.md) |
-| **Harnesses that need Node** | Decide in Phase 2 | Codex's ACP program is published only as an npm package. Run it with the Node inside Electron, or support only harnesses that ship a binary |
-| **MCP transport** | For OpenCode: a stdio server declared in the run's config with `codemode: false` | The lockdown probe found that a server passed in ACP `session/new` is reachable only through OpenCode's `execute` JavaScript tool. Declared in the config, its tools are offered directly and `execute` stays denied. Claude Code and Codex are decided when their profiles are tested |
-| **A harness the user already installed** | Decide in Phase 2 | The lockdown probe result is for one exact version. Either ApplyCalm always runs its own pinned copy and reuses the user's sign-in, or it runs the user's copy only when the version matches a tested one |
-| **Phone transport** | Decide in Phase 4 | A relay on a real domain means running a server. Native apps mean app-store review |
-| **Trademark check** | Before the developer release | Trademark registers and the app stores have not been searched for "ApplyCalm" |
+| Decision                                 | Recommendation                                                                   | Why                                                                                                                                                                                                                                                                                    |
+| :--------------------------------------- | :------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Embedded view type**                   | Decide in Phase 0                                                                | `WebContentsView` or a `<webview>` guest                                                                                                                                                                                                                                               |
+| **Unit test runner**                     | `bun test`                                                                       | It keeps unit tests on Bun. Effect's own test helper targets Vitest, so Vitest is the fallback if the helper is missed. Integration tests run inside Electron, where `bun test` cannot run, so they need a second runner whatever is chosen here                                       |
+| **MCP server library**                   | Decide in Phase 0                                                                | Effect's `McpServer` sits under `effect/unstable`. The official MCP SDK is the alternative                                                                                                                                                                                             |
+| **Claude Code sign-in**                  | Wait for Anthropic's answer                                                      | Subscription sign-in, API key only, or no Claude Code profile at all. The four questions are in [ARCHITECTURE §3.5](./ARCHITECTURE.md)                                                                                                                                                 |
+| **Harnesses that need Node**             | Decide in Phase 2                                                                | Codex's ACP program is published only as an npm package. Run it with the Node inside Electron, or support only harnesses that ship a binary                                                                                                                                            |
+| **MCP transport**                        | For OpenCode: a stdio server declared in the run's config with `codemode: false` | The lockdown probe found that a server passed in ACP `session/new` is reachable only through OpenCode's `execute` JavaScript tool. Declared in the config, its tools are offered directly and `execute` stays denied. Claude Code and Codex are decided when their profiles are tested |
+| **A harness the user already installed** | Decide in Phase 2                                                                | The lockdown probe result is for one exact version. Either ApplyCalm always runs its own pinned copy and reuses the user's sign-in, or it runs the user's copy only when the version matches a tested one                                                                              |
+| **Phone transport**                      | Decide in Phase 4                                                                | A relay on a real domain means running a server. Native apps mean app-store review                                                                                                                                                                                                     |
+| **Trademark check**                      | Before the developer release                                                     | Trademark registers and the app stores have not been searched for "ApplyCalm"                                                                                                                                                                                                          |

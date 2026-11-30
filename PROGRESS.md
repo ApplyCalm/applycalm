@@ -29,6 +29,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Took the rules that fit from the `building-stack` skill into `AGENTS.md`, `docs/CHECKS.md` and `docs/DESIGN.md`. Light, dark and follow-the-system moved to the first screen. Tests run the real code.
 - 2026-11-30 Added three workflows, Dependabot and the CodeRabbit config. Created `ApplyCalm/applycalm` as a public repository.
 - 2026-11-30 Added the repository rules in `checks/` and the two commit hooks.
 - 2026-11-30 Added the root workspace with the formatter, the linter and the type check. Moved the lockdown spike's two Python helpers to TypeScript.

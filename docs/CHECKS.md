@@ -1,0 +1,140 @@
+# Checks: what enforces each rule
+
+**Version:** 0.1
+
+Agents write most of ApplyCalm's code. A rule an agent can break without anything failing will be broken. This file lists every rule of [AGENTS.md](../AGENTS.md), the check that enforces it, and the state of that check.
+
+A check is a command that fails when a rule is broken. The action guard is a part of the product and is not a check ([ARCHITECTURE §4](./ARCHITECTURE.md)).
+
+The rules come from two places: [ENGINEERING.md](./ENGINEERING.md), and the `building-stack` skill, whose rules were written for products that agents build.
+
+## States
+
+| State     | Meaning                                                                                         |
+| :-------- | :---------------------------------------------------------------------------------------------- |
+| built     | The check exists, and it was seen to fail on a planted violation run through the real command   |
+| in CI     | The job exists and passed on the repository. Nobody has yet seen it fail on a planted violation |
+| by eye    | No command can express the rule. The diff is read against it before each commit                 |
+| not built | The check is planned. The row says what must exist first                                        |
+
+## Where the checks run
+
+| Place           | What runs                                                                                            |
+| :-------------- | :--------------------------------------------------------------------------------------------------- |
+| Pre-commit hook | `bun run check`: format, lint, types, tests and repository rules                                     |
+| Commit-msg hook | The commit rules: the `Verified:` line, the judge rule and the handover rule                         |
+| CI, `Check`     | `bun run check`, then the commit rules on every commit of the pull request                           |
+| CI, `Security`  | `bun audit`, gitleaks over the whole history, zizmor on the workflow files, and dependency review    |
+| CI, `CodeQL`    | GitHub's code scanner on the TypeScript code and the workflow files                                  |
+| GitHub          | Secret scanning with push protection, Dependabot alerts and updates, and the branch rules on `main`  |
+| CodeRabbit      | A review on every pull request. It advises and blocks nothing ([ENGINEERING §5.2](./ENGINEERING.md)) |
+
+A hook can be skipped with `--no-verify`. CI runs the same commands, and the branch rules on `main` require its jobs.
+
+## Rules that are checked today
+
+The number is the rule's number in AGENTS.md.
+
+| Rule                             | Check                                                                     | State and evidence                                                                                                                           |
+| :------------------------------- | :------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4. Keep `PROGRESS.md` current    | `checks/progress.ts`, and the handover rule in `checks/commit.ts`         | built. `bun run check:repo` printed `PROGRESS.md: [handover] The heading "## Next" is missing.`                                              |
+| 7. Commit finished work only     | The lint rule `no-warning-comments`                                       | built for TODO markers. `bun run lint` printed `error eslint(no-warning-comments)`. Stubs and commented-out code are by eye                  |
+| 9. Write TypeScript only         | `checks/one-language.ts`                                                  | built. `bun run check:repo` printed `planted/report.py: [one-language] This file is not TypeScript.`                                         |
+| 10. Format with the formatter    | `oxfmt --check` over every folder                                         | built. `bun run fmt:check` listed `planted/two.ts`, a new folder at the root                                                                 |
+| 11. Keep the strict settings     | `tsc` with the strict options of `tsconfig.json`, and `oxlint` with types | built. `bun run lint` printed `no-explicit-any`, `no-non-null-assertion` and `no-floating-promises`. `bun run typecheck` printed `TS2322`    |
+| 12. Ask before a dependency      | `checks/pins.ts` reads every package.json and `approved-dependencies.txt` | built. `bun run check:repo` printed `"left-pad" has the version "^1.3.0", which is not an exact version.` and the line for the approved list |
+| 15. Keep secrets out             | gitleaks in CI, GitHub push protection, CodeQL                            | in CI                                                                                                                                        |
+| 20. Never weaken a check         | The judge rule in `checks/commit.ts`, and the code owners file            | built. See "Commit rules" below. That a check was made weaker is by eye, and the owner reviews every change to a judge path                  |
+| 21. Run what you changed         | The `Verified:` rule in `checks/commit.ts`                                | built. See "Commit rules" below. That the line is true is by eye                                                                             |
+| Paths and commands in AGENTS.md  | `checks/agents-file.ts`                                                   | built. `bun run check:repo` printed ``AGENTS.md: [agents-file] It names the file `docs/CHECKS.md`, which does not exist.``                   |
+| Known vulnerabilities            | `bun audit`, dependency review, Dependabot alerts                         | in CI                                                                                                                                        |
+| Workflow files are safe          | zizmor, and CodeQL's `actions` language                                   | in CI                                                                                                                                        |
+| Releases younger than three days | `minimumReleaseAge` in `bunfig.toml`                                      | Set. Not yet seen to refuse a release                                                                                                        |
+
+### Commit rules
+
+The commit-msg hook runs `checks/run-commit.ts` on the staged files and the message. CI runs it on every commit of a pull request. A commit that changes only documents is not judged. Both were seen to block a real commit on 2026-11-30:
+
+- A commit of `package.json` and `bun.lock` with the message "Add the root workspace" was refused with ``[verified-line] The commit changes code (bun.lock) and its message has no `Verified:` line.`` and `[handover] The commit changes code and leaves PROGRESS.md as it was.`
+- A commit of `checks/pins.ts` and `bun.lock` was refused with `[judge] The commit changes a check (checks/pins.ts) and the code it judges (bun.lock).`
+
+### The spikes
+
+Code under `spikes/` is thrown away after it answers its question, so the linter's size limits and its rules against `any`, casts and `!` are off there. The formatter, the rest of the linter, the type check and the pin check still apply.
+
+## Rules that are by eye
+
+Read the diff against each row whose trigger matches. A fresh agent, given only the diff and this table, does the reading where one can be started.
+
+| Rule                                  | Trigger                           | What wrong looks like                                                                                   |
+| :------------------------------------ | :-------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| 1. Stay inside this folder            | Any command run                   | A command that stops or removes something this project did not create. A global install                 |
+| 2. Read the code first                | Any claim about the code          | A sentence about what the code does, written without opening the file                                   |
+| 3. Only the owner changes the product | A change under `docs/`            | A spec changed to match the code, with no decision by the owner                                         |
+| 5. Three tries, then ask              | A check that stays red            | A fourth guess. An expected value changed to match the code                                             |
+| 6. Do only what the task says         | Any diff                          | A file the task did not need. An option nothing passes. An abstraction with one user                    |
+| 8. Made-up data only                  | A fixture, a seed or a screenshot | A real name, address, CV or application                                                                 |
+| 13. Comments say why                  | A new comment                     | A comment that repeats the code. A comment longer than three lines. A comment that defends a workaround |
+| 14. Never hide a failure              | A `catch`, a default value        | An empty catch. A catch that logs and carries on. A default in place of a failed result                 |
+| 17. A test sits where its code is     | A new test file                   | A test beside its source file. A test whose source file is gone                                         |
+| 19. Test the real code                | A test file                       | A module of this project replaced in a test. A second stand-in for the harness or the clock             |
+| 22. A miss becomes a check            | A bug fix                         | A fix with no test that would catch the mistake again                                                   |
+| 28. The guard is never a side effect  | A change near the guard           | A change to the guard, a tool definition, the lockdown or the restricted-site list inside another task  |
+
+## Checks to build with the first app code
+
+Each is built in a commit of its own and seen to fail on a planted violation before it counts.
+
+| Rule                               | The check                                                                                                                                                                                                          | Needs first                |
+| :--------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------- |
+| 16. Write the test first           | The CI jobs `tests-changed` and `red-check`, and a coverage floor per package that only rises ([ENGINEERING §3.2](./ENGINEERING.md)). The guard's decision code needs 100%                                         | The first package          |
+| 18. Same answer every time         | Lint rules that fail on a skipped test, a focused test, a retry setting and a fixed wait                                                                                                                           | The first test of app code |
+| 23. Every word from a message file | A lint rule against text in screen code and against left and right in styles. A check that no key is missing, extra, empty or unused in Arabic or English. A planted third language that works from its file alone | The first screen           |
+| 24. Light, dark and system         | A test that the control offers three choices by name with one current, that each choice survives a restart, and that every token has a light and a dark value                                                      | The first screen           |
+| 25. Tokens and shared components   | A lint rule against a raw colour or pixel value and against a platform control in a screen. A check that icons come from one set                                                                                   | `packages/ui`              |
+| 25. Every page measured            | The measured pass of [DESIGN.md](./DESIGN.md): a script opens every screen at the smallest and the usual window size, in light and dark, in Arabic and English                                                     | The first screen           |
+| 25. A journey for every screen     | A Playwright test per screen that uses its controls and asserts the result, in both languages ([ENGINEERING §2.3](./ENGINEERING.md))                                                                               | The first screen           |
+| 26. A check on every entry point   | A check that every IPC handler and every `ac_` tool declares a schema for its input                                                                                                                                | The first handler or tool  |
+| 27. No Bun in shipped code         | A lint rule against `bun:` imports and `Bun.` calls under `apps/` and `packages/`                                                                                                                                  | The first package          |
+| Layers                             | An import check: the core imports no Electron code, and a package imports another only through its entry file                                                                                                      | The second package         |
+| Unused code                        | A tool that fails on an unused file, export or dependency. knip is the candidate, and it needs the owner's yes                                                                                                     | The first package          |
+| Electron settings                  | A test that every window and embedded tab has context isolation and the sandbox on, and Node integration off ([ENGINEERING §5](./ENGINEERING.md))                                                                  | The Electron shell         |
+| Migrations only add                | A check that reads each migration statement by statement and fails on a drop, a rename or an edit to a merged migration                                                                                            | The first migration        |
+
+### What the measured pass measures
+
+Each line is a fault that fails the pass:
+
+- Text or an icon with too little contrast, in either appearance.
+- A page inside the frame that shows no navigation, or a frame that does not name the product.
+- A date, a time or a number in the machine's form.
+- A page that scrolls sideways. Text that is cut off or sits over other text.
+- Text under 12 px, or body text under 13 px.
+- More than one first-level heading, or a skipped heading level.
+- An icon-only control with no name. Two fields in one form with the same label.
+- More than one current entry in a menu or a tab row.
+- Any finding of the accessibility scanner.
+- A console error, or a request that fails.
+- On an Arabic page, an element that is not mirrored from its place on the English page, or a pointing icon that is not flipped.
+
+## Known gaps
+
+- A pull request runs the checks from its own branch, so it can change a check. The judge rule keeps that change in a commit of its own, and the code owners file asks the owner to review it.
+- A commit by `dependabot[bot]` skips the commit rules, because Dependabot cannot write a `Verified:` line. Anyone can set that author name on a commit. GitHub shows who opened the pull request, so this is by eye.
+- gitleaks is downloaded by version and checksum in the workflow. Dependabot does not update it.
+- The rule against a cast with `as` is checked only where the cast narrows a type unsafely.
+
+## Exceptions
+
+None. An exception needs the owner's yes. It is one line here with the rule, the reason and the date.
+
+## Off, because ApplyCalm has no server
+
+These rules of the `building-stack` skill do not apply. When the condition changes, the rule's checks are built before the feature.
+
+- More than one replica: off, the app is one process on one computer.
+- Roles, Ownership, Tenancy: off, one person uses one copy.
+- Money: off, the app stores no amounts of real money.
+- Real data on a server: off, the user's data stays on the user's computer.
+- Replacing a system: off, nothing is replaced.
+- One field, every language: decided in Phase 1 step 2, with the tailoring step.

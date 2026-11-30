@@ -6,6 +6,73 @@ Read `PROGRESS.md`. Its part "Now" names the task in hand and the next action.
 
 Always ask questions when you need the user decision or clarification.
 
+## Words
+
+- The owner is the person who decides what the product must do.
+- A check is a command that fails when a rule of this file is broken. `docs/CHECKS.md` lists every check, what it refuses and whether it is built.
+- The guard is the action guard, a part of the product ([ARCHITECTURE §4](./docs/ARCHITECTURE.md)). Never call a check a guard.
+
+## Commands
+
+| Command         | What it does                                                                              |
+| :-------------- | :---------------------------------------------------------------------------------------- |
+| `bun install`   | Installs the packages and points git at the hooks in `.githooks/`                         |
+| `bun run check` | Runs every check: format, lint, types, tests and repository rules. Run it before a commit |
+| `bun run fmt`   | Formats every file. Run it before `bun run check`                                         |
+| `bun run test`  | Runs the tests alone                                                                      |
+
+The commit hooks run `bun run check` and the commit rules. Never skip a hook with `--no-verify`. CI runs the same checks on every pull request, so a skipped hook only moves the failure.
+
+## Rules
+
+Each rule ends with the check that enforces it, or with "by eye". Before each commit, read your diff against every by-eye rule.
+
+### How to work
+
+1. **Stay inside this folder.** Never stop, remove or change a process, a file or a service this project did not create. Never install a program globally. When a port is taken, take another. By eye.
+2. **Read the code before you change it, and before you say what it does.** A note, a doc or your memory may be out of date. When a doc and the code disagree and you cannot tell which is wrong, stop and ask the owner. By eye.
+3. **Only the owner changes what the product must do.** The specs in `docs/` say what it must do. When a spec cannot be built as written, stop that task and ask. By eye.
+4. **Keep `PROGRESS.md` current.** Write the task under Now before you start it. Update Now after each step. Add one dated line under Log in the commit that finishes a piece of work. Checked by `bun run check` and the commit hook.
+5. **Three tries, then ask.** When the same check is still red after three fixes, stop that task. Write under Questions in `PROGRESS.md` what the check says and what you tried, and ask the owner. Never change a test's expected value to match what the code does. By eye.
+6. **Do only what the task says.** Add no option, setting, layer or wrapper that nothing uses yet. Do not reformat, rename or tidy code the task does not need. Put what is worth fixing elsewhere in `PROGRESS.md` under Next. By eye.
+7. **Commit finished work only.** Leave no TODO, no stub that returns a placeholder, no commented-out code and no test without an assertion. Checked by the linter for TODO markers. The rest is by eye.
+8. **Use made-up data only.** No real CV, real application, real person's details or real credential goes into the repository, a test, a fixture or a screenshot. By eye.
+
+### Code
+
+9. **Write TypeScript only.** No hand-written JavaScript, Python or shell file. A git hook holds one line that calls a TypeScript file. Checked by `bun run check`.
+10. **Format with the formatter.** Run `bun run fmt`. Never put a file on the formatter's ignore list to let it through. Checked by `bun run check`.
+11. **Keep the strict settings.** Never write `any`, a cast with `as`, `!` after a value, `@ts-ignore` or `@ts-expect-error`. Parse a value from outside with a schema. Await every promise. Keep a function under 60 lines, a file under 400 lines, a function's parameters to 4 and nesting to 3 levels. Checked by the linter and the compiler.
+12. **Ask before you add a dependency.** State the reason and wait for the owner's yes. Then pin the exact version and add the package to `approved-dependencies.txt`. Take a package's usage from its current docs, never from memory. An upgrade is its own commit. Checked by `bun run check`.
+13. **Write a comment only to say why.** Keep it to three lines. When a workaround needs a paragraph to defend it, fix the code. By eye.
+14. **Never hide a failure.** No empty catch, no catch that only logs and carries on, no default value in place of a failed result. Handle an error where something useful can be done with it, and let it rise everywhere else. By eye until the app has code.
+15. **Keep secrets out of the repository.** No key, password or token in a file. Never run code built from text at run time. Never build a command or a query by joining strings. Checked in CI by gitleaks, CodeQL and GitHub's push protection.
+
+### Tests and checks
+
+16. **Write the test first.** Run it and see it fail for the expected reason before you write the code. A bug fix starts with a test that reproduces the bug ([ENGINEERING §3](./docs/ENGINEERING.md)). By eye until the CI jobs in `docs/CHECKS.md` are built.
+17. **Put a test where its code is.** Each package keeps its tests in its own tests folder. The test of `<package>/<path>.ts` is `<package>/tests/<path>.test.ts`. By eye.
+18. **Make a test give the same answer every time.** Never skip a test, run one alone, retry one or wait a fixed time. By eye until the lint rule is built.
+19. **Test the real code.** Never replace a module of this project in a test. Run real SQLite and real files in a temporary folder. Only the harness and the clock get a stand-in, and each has one. By eye.
+20. **Never weaken a check or a test to make a change pass.** When a test is wrong, say so and stop. A commit that changes a path listed in `checks/judge-paths.txt` changes no other code. A new entry in `checks/skip-list.txt`, a rule turned off or a check removed needs the owner's yes. Checked by the commit hook and in CI.
+21. **Run what you changed.** Tests alone do not show that a feature works. Start the product and use the changed part the way a person would. End the message of every commit that changes code with one line. Write `Verified: <what you ran and what you saw>`, or `Verified: none, <reason>` when nothing could be run. Never name something you did not run. Checked by the commit hook and in CI.
+22. **Turn a miss into a check.** When a mistake got past a green check, fix it with a failing test first. When the same kind of mistake happens twice, add a check for it in a commit of its own. By eye.
+
+### The product
+
+These rules apply from the first line of app code. `docs/CHECKS.md` lists the check each one gets.
+
+23. **Take every word a person reads from a message file.** No interface text in code. Build no key from strings. Use start and end in layout, never left and right ([ARCHITECTURE §12](./docs/ARCHITECTURE.md)).
+24. **Offer light, dark and follow-the-system from the first screen.** The control shows the current choice and offers all three by name. Every colour has a light value and a dark value.
+25. **Build screens from tokens and shared components.** No raw colour or pixel value in a screen. No platform control where a shared component exists. One icon set. Follow `docs/DESIGN.md` before you build or change a screen.
+26. **Start every entry point with its check.** Every Electron IPC handler and every `ac_` MCP tool parses its input with a schema before it uses it. The harness and the page are untrusted callers.
+27. **Never call Bun in shipped code.** No `bun:` import and no `Bun.` call in code that ships in the app ([ENGINEERING §1.2](./docs/ENGINEERING.md)).
+28. **Never change the guard as a side effect.** A change to the action guard, the MCP tool definitions, the harness lockdown or the restricted-site list is its own task, and the owner reads it line by line.
+
+### When you hand off
+
+Say what you ran and what you saw. Say what you did not run. Name every change the owner should read: a change to the guard, to a tool definition, to the lockdown, to an Electron security setting, to where personal data is stored, to a check, or a new dependency. When there is none, say so.
+
 ## Skills
 
 ### Always on

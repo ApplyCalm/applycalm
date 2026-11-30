@@ -27,32 +27,37 @@ Each playbook is `playbooks/<system>.md` with YAML frontmatter.
 id: greenhouse
 name: Greenhouse
 version: 1
-status: draft                 # draft | tested
+status: draft # draft | tested
 url_patterns:
   - "boards.greenhouse.io/*"
-tier: primary                 # primary | community
+tier: primary # primary | community
 requires_login: false
-form_shape: single_page       # single_page | multi_step
+form_shape: single_page # single_page | multi_step
 
 # Guard configuration (maintainer review required, see §5)
-allowed_buttons:              # accessible names the agent may click; none of them may submit
+allowed_buttons: # accessible names the agent may click; none of them may submit
   - "Apply for this job"
-submit_request_patterns: []   # the request that submits an application, recorded from a real submission
+submit_request_patterns: [] # the request that submits an application, recorded from a real submission
 ---
 
 ## Overview
+
 How this system lays out job descriptions and forms.
 
 ## Reading the job description
+
 Where the description is, and whether a button reveals the form.
 
 ## Form quirks
+
 Widget patterns, autocomplete behaviour, validation, multi-step flow.
 
 ## Always hand over when
+
 Verification codes, account creation, fields that need the user.
 
 ## Before handing over for submission
+
 What the agent checks before calling `ac_handoff(reason: "ready_to_submit")`.
 ```
 
@@ -67,10 +72,10 @@ What the agent checks before calling `ac_handoff(reason: "ready_to_submit")`.
 
 ## 3. Tiers
 
-| Tier | Meaning | Examples |
-| :--- | :--- | :--- |
-| **`primary`** | Tested by the maintainers on real forms and covered by the guard test suite | Greenhouse first, then Lever and Ashby |
-| **`community`** | Contributed and maintained by users, tested as far as contributors can | Workday, iCIMS, SmartRecruiters, BambooHR |
+| Tier            | Meaning                                                                     | Examples                                  |
+| :-------------- | :-------------------------------------------------------------------------- | :---------------------------------------- |
+| **`primary`**   | Tested by the maintainers on real forms and covered by the guard test suite | Greenhouse first, then Lever and Ashby    |
+| **`community`** | Contributed and maintained by users, tested as far as contributors can      | Workday, iCIMS, SmartRecruiters, BambooHR |
 
 There are no playbooks for sites on the restricted list. The agent does not act on LinkedIn or Indeed, and a playbook cannot change that.
 

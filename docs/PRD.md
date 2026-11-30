@@ -76,6 +76,7 @@ Sending more applications does not get more interviews. The published data we fo
    - An "Other agents" link for any other supported harness.
 
    A card appears only for a harness whose vendor terms have been checked and allow it (see [ARCHITECTURE §3.5](./ARCHITECTURE.md)).
+
 3. **Add your CV.** Drop a PDF or DOCX. The agent extracts it into editable cards (contact, work history, education, skills, links). The user corrects and confirms.
 4. **Preferences.** Interface language (Arabic or English, preselected from the system), target roles, locations or remote, work authorization, salary range (optional).
 5. **Workspace.** Ready to add a job.
@@ -116,14 +117,14 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
 
 ## 5. Screens
 
-| Screen | Purpose | Key elements |
-| :--- | :--- | :--- |
-| **Applications** | Overview of the search | List first, board view later. Statuses: Inbox, In progress, Needs you, Ready to submit, Applied, Interview, Offer, Archived |
-| **Workspace** | Where an application is prepared | Left: activity feed, fit card, CV diff, question cards. Right: built-in browser with address bar, tabs and the driving indicator |
-| **My profile** | The verified source of truth | Contact, links, work authorization, experience entries, education, skills |
-| **CV** | Master CV and template | Live PDF preview. One template at first |
-| **Saved answers** | Answers to recurring questions | Searchable, editable, deletable |
-| **Settings** | AI connection and data | Which harness is connected and its sign-in state, install or switch harness, the advanced switch **Run this AI with my own setup**, confirmed sites, export and backup, phone pairing (later) |
+| Screen            | Purpose                          | Key elements                                                                                                                                                                                  |
+| :---------------- | :------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Applications**  | Overview of the search           | List first, board view later. Statuses: Inbox, In progress, Needs you, Ready to submit, Applied, Interview, Offer, Archived                                                                   |
+| **Workspace**     | Where an application is prepared | Left: activity feed, fit card, CV diff, question cards. Right: built-in browser with address bar, tabs and the driving indicator                                                              |
+| **My profile**    | The verified source of truth     | Contact, links, work authorization, experience entries, education, skills                                                                                                                     |
+| **CV**            | Master CV and template           | Live PDF preview. One template at first                                                                                                                                                       |
+| **Saved answers** | Answers to recurring questions   | Searchable, editable, deletable                                                                                                                                                               |
+| **Settings**      | AI connection and data           | Which harness is connected and its sign-in state, install or switch harness, the advanced switch **Run this AI with my own setup**, confirmed sites, export and backup, phone pairing (later) |
 
 ---
 
