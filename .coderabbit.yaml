@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit reviews every pull request. It advises. It never approves, blocks or merges
+# (docs/ENGINEERING.md §4).
+language: en-US
+tone_instructions: >-
+  Plain, direct sentences. Give each finding as a concrete failure: this input or state
+  leads to this wrong result. No praise, no emojis.
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  high_level_summary: true
+  sequence_diagrams: false
+  poem: false
+  in_progress_fortune: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_instructions:
+    - path: "packages/browser-engine/**"
+      instructions: >-
+        This package holds the action guard. Report any path by which the agent could cause a
+        submission: a click, a key press, a navigation, a script or a network request. Report
+        any way around the restricted-site list, such as a redirect, a subdomain or an unusual
+        address format.
+    - path: "packages/harness-bridge/**"
+      instructions: >-
+        This package starts the AI harness and serves ApplyCalm's MCP tools. Treat the harness
+        as an untrusted caller. Report a tool that does not parse its input with a schema, a new
+        or wider tool, any handling of AI credentials, and any setting that weakens the lockdown
+        in docs/ARCHITECTURE.md §3.3.
+    - path: "apps/desktop/**"
+      instructions: >-
+        Report an Electron window or embedded tab without context isolation and the sandbox, or
+        with Node integration. Report interface text written in code and not read from a message
+        file, and a style that names left or right where start or end is meant.
+    - path: "{checks,.githooks,.github}/**"
+      instructions: >-
+        These files are the checks. Report any change that makes a check weaker: a rule turned
+        off, a path left out, a permission widened, an action not pinned to a full commit id.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - AGENTS.md
+      - docs/ENGINEERING.md
+      - docs/CHECKS.md

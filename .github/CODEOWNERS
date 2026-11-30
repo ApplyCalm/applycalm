@@ -1,0 +1,18 @@
+# The owner reads every change to these paths line by line (docs/ENGINEERING.md §4.5).
+# GitHub asks the named person for a review when a pull request touches one of them.
+
+# The checks, their settings and the hooks
+/checks/ @AbanoubNassem
+/.githooks/ @AbanoubNassem
+/.github/ @AbanoubNassem
+/.oxlintrc.json @AbanoubNassem
+/.oxfmtrc.json @AbanoubNassem
+/.coderabbit.yaml @AbanoubNassem
+/tsconfig.json @AbanoubNassem
+/bunfig.toml @AbanoubNassem
+/package.json @AbanoubNassem
+/approved-dependencies.txt @AbanoubNassem
+
+# The rules agents work under
+/AGENTS.md @AbanoubNassem
+/CLAUDE.md @AbanoubNassem
