@@ -1,0 +1,99 @@
+# Playbooks Specification
+
+Job-application bots usually fail because they depend on CSS selectors that change every week. ApplyCalm's agent reads each page through its accessibility tree instead, guided by a short Markdown **playbook** for each application system.
+
+A playbook describes how a system's forms behave. Anyone can fix a form quirk by editing a Markdown file.
+
+---
+
+## 1. How playbooks work
+
+1. When a run opens a page, ApplyCalm matches the address against the `url_patterns` of the bundled playbooks.
+2. The matched playbook's text is given to the agent as guidance.
+3. The playbook's frontmatter also configures the action guard for that system: which buttons the agent may click, and which request submits the application.
+
+Playbooks ship inside each release. The app does not download them at run time.
+
+**A playbook is guidance and configuration. It is never permission.** The rules in §4 are enforced in code, and no playbook can loosen them.
+
+---
+
+## 2. File format
+
+Each playbook is `playbooks/<system>.md` with YAML frontmatter.
+
+```markdown
+---
+id: greenhouse
+name: Greenhouse
+version: 1
+status: draft                 # draft | tested
+url_patterns:
+  - "boards.greenhouse.io/*"
+tier: primary                 # primary | community
+requires_login: false
+form_shape: single_page       # single_page | multi_step
+
+# Guard configuration (maintainer review required, see §5)
+allowed_buttons:              # accessible names the agent may click; none of them may submit
+  - "Apply for this job"
+submit_request_patterns: []   # the request that submits an application, recorded from a real submission
+---
+
+## Overview
+How this system lays out job descriptions and forms.
+
+## Reading the job description
+Where the description is, and whether a button reveals the form.
+
+## Form quirks
+Widget patterns, autocomplete behaviour, validation, multi-step flow.
+
+## Always hand over when
+Verification codes, account creation, fields that need the user.
+
+## Before handing over for submission
+What the agent checks before calling `ac_handoff(reason: "ready_to_submit")`.
+```
+
+### Field notes
+
+- **`status`**: `draft` until the playbook has been used on real forms. A draft playbook's `allowed_buttons` are ignored, so the agent can only fill fields.
+- **`allowed_buttons`**: the only buttons the agent may click on this system. Keep the list short. Never list a button that submits the application or moves past the final review step. The same system shows different labels in different languages, so a button can be given per language, for example `- { en: "Apply for this job", ar: "..." }`. Take each label from a real form. Do not translate it yourself.
+- **`submit_request_patterns`**: lets ApplyCalm hold the submitting request at the network level while the agent owns the tab. Record it from a real submission. Do not guess it.
+- **`form_shape: multi_step`**: for systems with several pages, `allowed_buttons` may include the button that advances between steps, and the playbook must say how to recognise the final step, where the agent stops. The advance button is honoured only when the playbook is `tested` and `submit_request_patterns` is filled in, so the network hold is in place behind it.
+
+---
+
+## 3. Tiers
+
+| Tier | Meaning | Examples |
+| :--- | :--- | :--- |
+| **`primary`** | Tested by the maintainers on real forms and covered by the guard test suite | Greenhouse first, then Lever and Ashby |
+| **`community`** | Contributed and maintained by users, tested as far as contributors can | Workday, iCIMS, SmartRecruiters, BambooHR |
+
+There are no playbooks for sites on the restricted list. The agent does not act on LinkedIn or Indeed, and a playbook cannot change that.
+
+---
+
+## 4. Rules no playbook can change
+
+These are enforced in the app's code (see [ARCHITECTURE §4.4](./ARCHITECTURE.md)).
+
+- The agent cannot submit an application.
+- The agent cannot act on restricted sites.
+- CAPTCHAs, verification codes and logins go to the user.
+- Sensitive fields go to the user and are never saved.
+- Personal data is typed only into a site the user confirmed.
+- One job page at a time. No loops over listings.
+
+A playbook that instructs otherwise is rejected in review, and would have no effect if merged.
+
+---
+
+## 5. Review
+
+- **Text-only changes** (the Markdown body) are ordinary contributions.
+- **Changes to `url_patterns`, `allowed_buttons` or `submit_request_patterns`** affect the guard and need a maintainer's review, plus a recorded form added to the guard test suite.
+- **`url_patterns` must be specific** to the system's own domains or a parameter only it uses. A pattern broad enough to match unrelated sites is rejected.
+- **No hardcoded CSS classes** unless paired with a description of the element's role and label.

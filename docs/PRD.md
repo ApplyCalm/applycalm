@@ -1,0 +1,186 @@
+# Product Requirements: ApplyCalm
+
+**Version:** 0.2 (pre-build spec)
+**Status:** Draft
+**Product type:** Open-source desktop app (macOS, Windows, Linux), with a phone companion in a later phase
+
+---
+
+## 1. Problem and vision
+
+### The problem
+
+1. **Form fatigue.** Every employer's application system asks for the same work history, education and screening answers again.
+2. **Tailoring takes time.** Adjusting a CV for each role helps, and doing it by hand for many roles is exhausting.
+3. **The tools leave most people out.**
+   - Paid auto-appliers charge monthly fees to people between jobs, keep personal data on their servers, and send unreviewed applications in bulk.
+   - The open-source tools need a terminal, Python or Node, and config files. Most job seekers cannot use them.
+
+### The vision
+
+ApplyCalm is a free, open-source desktop app that turns a job application into a short review: the agent prepares everything in a browser you can see, and you check it and press Submit.
+
+ApplyCalm has no AI of its own. It connects the user's chosen AI harness to a set of job-application tools, the way T3 Code connects a coding harness to a workspace.
+
+### What ApplyCalm is not trying to prove
+
+Sending more applications does not get more interviews. The published data we found points the other way, so ApplyCalm optimises for the quality of each application and the time it saves, never for volume.
+
+---
+
+## 2. Who it is for
+
+**The goal is everyone.** The gap in this market is the person who cannot use a terminal.
+
+**Developers come first.** They are the author's own field, they already have a harness installed, and they will tolerate and report rough edges. The interface still uses no developer concepts from the first version, so the later step to everyone is a matter of install and onboarding, not a redesign.
+
+### First users: developers ("Alex")
+
+- Software engineer or technical job seeker.
+- Already uses Claude Code, Codex or OpenCode and is signed in.
+- Applies mostly to tech companies, which mostly use Greenhouse, Lever and Ashby.
+- Wants to use the subscription they already pay for, see exactly what the agent does, and fix or add playbooks.
+
+### Destination users: everyone ("Maya")
+
+- Marketing manager, nurse, accountant, designer, recent graduate.
+- Uses a browser and ordinary apps. Never opens a terminal.
+- May have a ChatGPT or Claude subscription, or no AI subscription at all.
+- Meets a wider and harder set of application systems (Workday, iCIMS and others) and many jobs that exist only on a job board.
+- Needs: install by clicking Next, sign in with an account she already has or start free, see and control everything the agent does.
+
+---
+
+## 3. Product principles
+
+1. **The user presses Submit.** The agent cannot submit an application. Enforced in code and covered by a release test, never by prompt alone.
+2. **Quality over volume.** One application at a time, each reviewed.
+3. **Grounded and checked.** Tailored CV lines and answers must cite the user's profile. Citation shows where a line came from; it does not prove the rewrite is faithful, so the user's review of the diff is the real check. Unknown facts cause a pause and a question.
+4. **Stored locally, and honest about what leaves.** All data lives in a folder on the user's machine. Text needed for a task is sent to the AI provider the user chose, and the app says this plainly before the first run. ApplyCalm operates no server in the desktop phases.
+5. **ApplyCalm never handles AI credentials.** Sign-in happens in the harness vendor's own flow. ApplyCalm does not store tokens, pay for usage or resell it.
+6. **Respect each site's rules.** No agent activity on sites that prohibit it, no CAPTCHA solving, no disguise.
+7. **No developer concepts on screen.** No terminal panes, config files or harness jargon in the main interface.
+8. **Arabic and English from the first version.** The interface is fully translated and works right to left as well as left to right. More languages are added as plain files. The interface language is separate from the language an application is written in: a user can run ApplyCalm in Arabic and apply in English, or the reverse (see [ARCHITECTURE §12](./ARCHITECTURE.md)).
+
+---
+
+## 4. User journeys
+
+### Journey A: First run
+
+1. **Welcome.** One screen saying what ApplyCalm does and what data goes where.
+2. **Connect your AI.** ApplyCalm checks which harnesses are installed and signed in, then shows plain cards:
+   - **Use what you have.** Shown when a signed-in harness is detected. One click.
+   - **I have ChatGPT** / **I have Claude.** ApplyCalm installs the harness, unmodified, then opens the vendor's own sign-in.
+   - **Start free.** ApplyCalm installs OpenCode and uses its free models. The card states that these are weaker and that some free models may use submitted data for training.
+   - An "Other agents" link for any other supported harness.
+
+   A card appears only for a harness whose vendor terms have been checked and allow it (see [ARCHITECTURE §3.5](./ARCHITECTURE.md)).
+3. **Add your CV.** Drop a PDF or DOCX. The agent extracts it into editable cards (contact, work history, education, skills, links). The user corrects and confirms.
+4. **Preferences.** Interface language (Arabic or English, preselected from the system), target roles, locations or remote, work authorization, salary range (optional).
+5. **Workspace.** Ready to add a job.
+
+Developers in the first releases see steps 2 to 5 only, with the detected harness preselected. The install buttons and sign-in guidance arrive with the release for everyone.
+
+### Journey B: The core loop
+
+1. **Add a job.** Either:
+   - paste a job link, or
+   - type a company and role, or
+   - while browsing any site in ApplyCalm's browser, press **Save this job** in ApplyCalm's own toolbar.
+2. **Find the way to apply.** The agent looks for the employer's own application page. The result is one of three routes:
+   - **Employer's site** (the normal case): continue with step 3.
+   - **Job board only**: go to Journey C1.
+   - **Email**: go to Journey C2.
+3. **Confirm the site.** For each application, ApplyCalm shows the address of the site it is about to fill and asks the user to confirm it is the real employer. Personal data is typed only into a site confirmed for that application.
+4. **Fit summary.** A plain-English card: strengths that match, real gaps, and a **Tailor and fill** or **Skip** choice.
+5. **Tailored CV with a visual diff.** Before and after, with each change switchable on or off. Approving builds the PDF.
+6. **Guided filling.** The form fills in the built-in browser while the user watches. A status pill shows who is driving, with **Take control** always available.
+7. **Questions.** When the form asks something the profile and saved answers do not cover, the agent pauses and shows a question card with a suggested draft. The user answers once and can save the answer for future applications.
+8. **Handoff.** The agent stops and hands the tab to the user when it meets a login, a verification code, a CAPTCHA, a sensitive field, or the end of the form. At the end it saves a summary and screenshot, marks the application **Ready to submit**, and the user reviews and presses Submit.
+9. **Tracking.** After submission the application moves to **Applied**, with the CV that was sent, the answers given and an archived copy of the job description.
+
+### Journey C: Other ways to apply
+
+**C1. The job exists only on a job board.** Many small employers post only on a board such as Indeed. ApplyCalm prepares a pack (tailored CV and drafted answers), and the user applies on the board by hand, in a tab where the agent is switched off.
+
+**C2. The employer asks for email.** ApplyCalm drafts the email and opens it in the user's own mail app, with the tailored CV shown in the file manager ready to attach. The user sends it. ApplyCalm does not connect to email accounts for sending.
+
+### Journey D: Phone companion (later phase)
+
+1. Pair the phone with the desktop by scanning a QR code.
+2. The phone shows a **Needs you** list: CV to approve, question to answer, verification to complete, ready to submit.
+3. Opening an item shows the live browser tab from the desktop. The user can take control, type, and press Submit.
+
+---
+
+## 5. Screens
+
+| Screen | Purpose | Key elements |
+| :--- | :--- | :--- |
+| **Applications** | Overview of the search | List first, board view later. Statuses: Inbox, In progress, Needs you, Ready to submit, Applied, Interview, Offer, Archived |
+| **Workspace** | Where an application is prepared | Left: activity feed, fit card, CV diff, question cards. Right: built-in browser with address bar, tabs and the driving indicator |
+| **My profile** | The verified source of truth | Contact, links, work authorization, experience entries, education, skills |
+| **CV** | Master CV and template | Live PDF preview. One template at first |
+| **Saved answers** | Answers to recurring questions | Searchable, editable, deletable |
+| **Settings** | AI connection and data | Which harness is connected and its sign-in state, install or switch harness, the advanced switch **Run this AI with my own setup**, confirmed sites, export and backup, phone pairing (later) |
+
+---
+
+## 6. Safety rules
+
+### 6.1 Submission
+
+- The agent cannot submit. See [ARCHITECTURE §4](./ARCHITECTURE.md) for the layered guard.
+- There is no setting that turns this off.
+
+### 6.2 Sites where the agent does not act
+
+Some sites prohibit automated tools. LinkedIn's help centre says automated activity violates its User Agreement, and Indeed's job seeker guidelines say not to use third-party bots or automated tools to apply.
+
+- ApplyCalm keeps a built-in list of such sites, starting with LinkedIn and Indeed.
+- In tabs on those sites the browser is an ordinary browser. The agent's tools refuse to read or act there.
+- **Save this job** on those sites records only the address and tab title, which the browser already has. It does not read the page. The user can paste the description if they want it stored.
+- Playbooks and settings cannot remove a site from this list.
+
+### 6.3 Honesty with sites
+
+- No CAPTCHA solving, no stealth plugins, no fingerprint spoofing.
+- One application at a time. No background crawling.
+- When a site shows an anti-bot challenge, the agent stops and hands over.
+
+### 6.4 Personal data
+
+- Personal data is typed only into a site the user has confirmed for that application.
+- Sensitive fields always go to the user: government ID numbers, date of birth, bank details, passwords. They are never saved.
+- Demographic and equal-opportunity questions are never guessed. The agent uses a saved choice if the user set one, and otherwise pauses.
+
+### 6.5 Untrusted content
+
+Job pages and search results can contain hidden instructions aimed at an AI agent. The harness therefore runs with its own shell, file and network tools switched off, and can reach only ApplyCalm's tools (see [ARCHITECTURE §3.3](./ARCHITECTURE.md)). This is the default. A user can switch it off for a harness in Settings, after a plain warning about what a job page could then reach.
+
+### 6.6 AI credentials
+
+ApplyCalm installs only official, unmodified harnesses, opens only the vendor's own sign-in, and stores no AI tokens or keys. Harnesses are named in plain text, without vendor logos.
+
+---
+
+## 7. Non-goals
+
+- **Not a mass-apply tool.** No queue that applies unattended.
+- **Not an automation tool for LinkedIn or Indeed.**
+- **Not a cloud service.** No ApplyCalm account, no telemetry of personal data, no paywall on the core app.
+- **Not an AI provider.** ApplyCalm bundles no model, sells no usage and holds no API keys.
+- **Not a CAPTCHA bypass.**
+- **Not a recruiter product.**
+
+---
+
+## 8. Success measures
+
+- **No unapproved submissions.** A release test suite of recorded forms, including multi-step forms, non-English forms and unusual button labels, must show zero agent submissions. A release that fails this does not ship.
+- **Real use.** The author applies to 10 real jobs through ApplyCalm before the developer release.
+- **Time saved.** Measured on those real applications, as active minutes per application with and without ApplyCalm. No target is set until there is a baseline.
+- **Unaided setup.** For the release for everyone: five non-technical people install ApplyCalm, connect an AI and prepare one application without help.
+- **Playbook contributions.** An outside contributor can fix a form quirk with a Markdown-only change.
+- **Both languages complete.** Every release has every screen translated and checked in Arabic and English, in both directions. A missing Arabic string fails the build.

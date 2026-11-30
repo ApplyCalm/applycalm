@@ -1,0 +1,602 @@
+# Technical Architecture: ApplyCalm
+
+**Version:** 0.2
+**Platforms:** macOS, Windows, Linux. Phone companion in a later phase.
+**Language:** TypeScript, strict mode in every package.
+
+---
+
+## 1. The model: a bridge, not an agent
+
+ApplyCalm does not contain an AI agent. It is the client that connects two things:
+
+- **An AI harness the user chose** (OpenCode, Claude Code, Codex, or another agent), installed as published by its vendor and signed in by the user.
+- **ApplyCalm's job tools**: the built-in browser, the user's profile, saved answers, the CV engine and the playbooks.
+
+Each application is a **thread**, as each task is in T3 Code. ApplyCalm starts a harness session for the thread with a task brief, the harness calls ApplyCalm's tools, and ApplyCalm shows the activity and enforces the safety rules. A thread can move to another harness, and can ask another harness for help (see §3.7).
+
+For the full list of T3 Code features and which ones ApplyCalm takes, see [T3_FEATURES.md](./T3_FEATURES.md).
+
+```text
+┌───────────────────────────────────────────────────────────────────────────┐
+│                     ApplyCalm desktop app (Electron)                      │
+│                                                                           │
+│  ┌───────────────────────────┐      ┌──────────────────────────────────┐  │
+│  │ UI (React)                │      │ Built-in browser                 │  │
+│  │ • Applications            │      │ • Saved profile (cookies, logins)│  │
+│  │ • Workspace, CV diff      │      │ • User and agent share one tab   │  │
+│  │ • Profile, saved answers  │      └───────────────▲──────────────────┘  │
+│  └─────────────┬─────────────┘                      │ CDP                 │
+│                │ IPC                                │                     │
+│  ┌─────────────▼────────────────────────────────────┴──────────────────┐  │
+│  │                         Main process                                │  │
+│  │                                                                     │  │
+│  │  ┌────────────────┐   ┌──────────────────┐   ┌───────────────────┐  │  │
+│  │  │ Harness bridge │   │ MCP tool server  │   │ Browser engine    │  │  │
+│  │  │ ACP client,    │   │ the only tools   │──►│ • snapshot / act  │  │  │
+│  │  │ agent profiles │   │ the agent has    │   │ • tab ownership   │  │  │
+│  │  └───────┬────────┘   └────────▲─────────┘   │ • action guard    │  │  │
+│  │          │                     │             └───────────────────┘  │  │
+│  │          │                     │             ┌───────────────────┐  │  │
+│  │          │                     └────────────►│ Workspace store   │  │  │
+│  │          │                                   │ SQLite + files    │  │  │
+│  └──────────┼───────────────────────────────────┴───────────────────┴──┘  │
+└─────────────┼─────────────────────────────────────────────────────────────┘
+              │ ACP (Agent Client Protocol), over stdio
+┌─────────────▼─────────────────────────────────────────────────────────────┐
+│  AI harness (official, unmodified, user signed in)                        │
+│  built-in shell, file and network tools OFF; ApplyCalm's MCP tools only   │
+└─────────────┬─────────────────────────────────────────────────────────────┘
+              │ the vendor's API, with the user's own account
+              ▼
+        AI provider
+```
+
+### Why Electron
+
+1. One installer for ApplyCalm itself, with no Node, Python or terminal for the user. Some harnesses need Node of their own (see §3.4).
+2. Electron is Chromium, so there is no separate browser download for the desktop app.
+3. An embedded web view can show any site, with its own saved profile, without the framing restrictions an `<iframe>` hits.
+4. Built-in auto-update and OS-level secret storage for later phases.
+
+---
+
+## 2. Reference: how T3 Code does it
+
+ApplyCalm copies T3 Code's shape. This section records what was read in the `pingdotgg/t3code` repository and docs on 2026-11-30, and what was not confirmed, so the spec does not rest on assumptions.
+
+**Confirmed**
+
+- **No AI of its own.** README: "T3 Code does not resell tokens. It drives the agents you are already signed in to."
+- **One adapter per agent, each using that agent's own interface.**
+  - Claude: `apps/server/src/provider/ClaudeProvider.ts` imports `@anthropic-ai/claude-agent-sdk` and passes it a path to a `claude` executable. `Drivers/ClaudeExecutable.ts` returns the path it is given and, on Windows, looks for the user's npm or WinGet install. No bundled copy appears in either file. Docs: "T3 Code drives your Claude Code installation, login, skills, and plugins."
+  - Codex: `CodexProvider.ts` spawns `codex app-server` and talks JSON-RPC. The docs also offer "Connect with ChatGPT", where T3 Code manages the Codex runtime and signs in through OpenAI.
+  - OpenCode: docs describe a "Managed local server (default)".
+  - ACP: used for registry agents and a local ACP command, not for the built-in providers. "T3 Code negotiates ACP v2 preview when supported and falls back to ACP v1 automatically."
+  - **ApplyCalm differs here.** It uses ACP for every harness, so one developer maintains one client and not one integration per vendor (see §3.1). T3 Code's own adapters give it deeper control of each harness, which a coding app needs and ApplyCalm does not.
+- **Users install and sign in themselves** for most agents. Install docs: "You need at least one installed, authenticated coding agent."
+- **Its own tools reach the agent as MCP tools.** In a live T3 Code session the browser tools appear to the agent as tools from an MCP server named `t3-code`.
+- **In-app browser.** `apps/desktop/src/preview/BrowserSession.ts` uses saved session partitions named `persist:t3code-preview-…`. `CdpRelay.ts` relays the Chrome DevTools Protocol, notes that "Electron allows one debugger per webContents", handles screencast frames, and is written to satisfy Playwright. The docs describe **Take control** for tabs an agent is using.
+- **Phone and remote access.** Docs describe T3 Connect (devices signed in to one account, no port forwarding) and `t3 pair` for a QR code on a local network or Tailscale.
+
+**Not confirmed** (files not read)
+
+- How the debugger attaches to the embedded view, and where Playwright connects.
+- Whether the embedded view is a `<webview>` guest or a `WebContentsView`. One comment in `BrowserSession.ts` suggests a webview guest.
+- How T3 Code maps its permission modes onto each harness's session options.
+- How the Codex runtime is downloaded.
+
+---
+
+## 3. Harness bridge (`packages/harness-bridge`)
+
+### 3.1 One ACP client, one profile per harness
+
+ApplyCalm talks to every harness through the **Agent Client Protocol (ACP)**. ACP is an open protocol: a client starts an agent program and exchanges JSON-RPC messages with it over stdio. Claude Code, Codex, OpenCode and Antigravity can all be started this way. The ACP registry listed 46 agents on 2026-11-30.
+
+The bridge has two parts.
+
+- **The ACP client.** One Effect service, written by ApplyCalm. It starts the agent process, opens sessions, sends prompts, reads the stream of updates, answers permission requests and cancels runs. The official TypeScript SDK (`@agentclientprotocol/sdk`, Apache-2.0) sits under it for the wire messages and their types only. Every decision is in ApplyCalm's service.
+- **One agent profile per supported harness.** A small, reviewed record that says how to install the harness, how to start it, and which settings reduce it to ApplyCalm's prompt and ApplyCalm's tools (see 3.3).
+
+```ts
+// What the rest of the app calls. It has two implementations: the ACP client,
+// and the scripted fake harness used in tests (ENGINEERING §2.2).
+export interface HarnessAdapter {
+  status(agent: AgentId): Promise<HarnessStatus>;    // installed? version? signed in?
+  install(agent: AgentId): Promise<void>;            // the pinned release, unmodified
+  openSignIn(agent: AgentId): Promise<void>;         // the vendor's own sign-in flow
+
+  startRun(agent: AgentId, input: RunRequest): Promise<RunHandle>;
+  sendUserReply(runId: string, reply: UserReply): Promise<void>;
+  cancelRun(runId: string): Promise<void>;
+}
+
+export interface HarnessStatus {
+  installed: boolean;
+  version?: string;
+  signedIn: boolean | 'unknown';
+}
+
+// One per supported harness. Kept in the repository and reviewed like a playbook.
+export interface AgentProfile {
+  id: AgentId;                                // 'opencode' | 'claude' | 'codex' | 'antigravity'
+  displayName: string;                        // shown to users, no jargon
+  release: PinnedRelease;                     // version, download address and sha256 per platform
+  start(runDir: string): AgentCommand;        // program, arguments and environment
+  session(run: RunContext): SessionSettings;  // prompt, tools and settings that make 3.3 hold
+  lockdown: LockdownResult;                   // result of the lockdown probe for this version
+  webSearch: boolean;                         // a read-only search tool exists
+}
+```
+
+**Two alternatives were considered and not chosen.**
+
+- **An agent loop of ApplyCalm's own**, as in Pi, which calls the model providers directly. It gives the most control over the context. It also removes the product's promise: Anthropic does not allow a third-party app to offer Claude subscription sign-in (see 3.5), and OpenCode's free models are served through the real OpenCode. Users would need a paid API key.
+- **Pi with an ACP extension** (`pi-shell-acp`, now `entwurf`). It makes Pi a client of the same ACP agents that ApplyCalm starts directly, so it adds two layers and removes no work.
+
+Writing the wire layer by hand in Effect, as T3 Code did in its `effect-acp` package, stays possible later. It changes nothing about prompts, tools or lockdown, because those are settings ApplyCalm sends, not part of the wire layer.
+
+### 3.2 Planned agents
+
+| Harness | Started as | Registry distribution | Status |
+| :--- | :--- | :--- | :--- |
+| **OpenCode** | `opencode acp` | Binary | The first agent. Open source. Provides the free start |
+| **Claude Code** | `claude-agent-acp`, which runs the Claude Code program through Anthropic's Agent SDK | Binary, or an npm package | Phase 2, and only if Anthropic's answer allows it (see 3.5) |
+| **Codex** | `codex-acp` | npm package only, so it needs Node (see 3.4) | Phase 2. Terms not yet checked |
+| **Google Antigravity** | `agy_acp_server` | Binary, closed source | Later. Nothing about it has been checked |
+| **Other registry agents** | Their registry entry | Varies | Later, one profile at a time |
+
+Notes:
+
+- `claude-agent-acp` and `codex-acp` are open-source programs from the ACP project (`agentclientprotocol` on GitHub). They are not published by Anthropic or OpenAI. Each one starts the vendor's own program: Claude Code, or the `@openai/codex` package.
+- **Gemini CLI is not planned.** Google's developer blog says that from 18 June 2026 Gemini CLI no longer serves Google AI Pro, Ultra or free individual users, and points them to Antigravity. It still works with a paid API key.
+- A harness gets an integration of its own, outside ACP, only if it cannot pass the lockdown probe through ACP and is important enough to justify the work.
+
+### 3.3 Locking the harness down
+
+A coding harness comes with a shell, file access, network tools, a long coding prompt, and whatever skills, plugins and MCP servers the user added. ApplyCalm feeds it text from job pages, which is untrusted and can carry hidden instructions. Every session must therefore start with:
+
+1. **Built-in tools off.** No shell, no file reads or writes, no web fetch. The only tools are ApplyCalm's MCP tools. A read-only web search tool may be enabled for finding the employer's page.
+2. **A working directory created for the run**, never the user's home or workspace folder. It holds nothing except configuration files that ApplyCalm writes for the harness.
+3. **No user extensions.** The user's own harness plugins, skills, extra MCP servers, settings and project instructions are not loaded into ApplyCalm sessions.
+4. **Approval requests denied by default.** If the harness asks permission for anything outside ApplyCalm's tools, the client answers no.
+5. **ApplyCalm's prompt.** The session uses ApplyCalm's task prompt and, where the harness allows it, replaces the harness's coding prompt. Together with items 1 and 3 this keeps the context small: the model sees ApplyCalm's instructions, ApplyCalm's tools and the application, and nothing the user installed for coding.
+
+Items 1 to 4 are required: a harness that cannot meet them is not shipped. Item 5 is a goal. A harness that keeps part of its own prompt can still ship, and its profile records what remains.
+
+**User override.** Decided on 2026-11-30: the user may switch the lockdown off. Settings has an Advanced switch per harness, **Run this AI with my own setup**. It is off by default.
+
+- **On:** ApplyCalm does not send the parameters for items 1, 3 and 5. The harness runs as the user set it up, with its own tools, skills, plugins, MCP servers and prompt, plus ApplyCalm's MCP server and task brief. Approval requests from the harness are shown to the user and no longer refused (item 4). The working directory is still a folder created for the run (item 2).
+- **What still holds:** the action guard (§4.4), the restricted-site list and site confirmation. They live in ApplyCalm's own browser tools, not in the harness.
+- **What no longer holds:** the guarantee that a hidden instruction in a job page cannot reach the user's files, shell or other tools. The harness can also act outside ApplyCalm's browser, where the action guard does not see it.
+- **The user is told.** The switch shows this in plain words before it turns on, and every thread that runs this way carries a visible **Own setup** label.
+- **Tests and claims.** The lockdown probe, the guard release suite and the "zero agent submissions" exit test describe the locked mode, which is the default. Public text says so wherever it states a guarantee.
+
+**What ACP itself gives, for every agent**
+
+- ApplyCalm announces no file-system and no terminal capability, so an agent cannot ask ApplyCalm to read a file or run a command.
+- ApplyCalm passes exactly one MCP server, `applycalm`, when it opens a session.
+- ApplyCalm answers every permission request, and refuses anything outside its own tools.
+
+This is not enough. An agent's own built-in tools run inside the agent's process and do not go through ApplyCalm. Switching them off, replacing the prompt and keeping the user's extensions out are different in each harness, and that is what the profile holds.
+
+**What each harness offers** (read in source code and docs on 2026-11-30, not yet tested)
+
+| Requirement | Claude Code (`claude-agent-acp` 0.113.0) | OpenCode | Codex (`codex-acp` 2.12.1) |
+| :--- | :--- | :--- | :--- |
+| Built-in tools off | The session option `tools: []` replaces the default tool set | `deny` rules for shell, edit and other actions, on an agent ApplyCalm defines | Not checked. It has a `read-only` mode, and whether that mode still lets the model read files is not checked |
+| ApplyCalm's prompt | `systemPrompt` with mode `override` replaces the Claude Code prompt | An agent with its own `system` text. The docs say project instructions, skills and other instruction sources "are still added" | Not checked |
+| No user extensions | The ACP program loads user, project and local settings by default. A client can pass its own list of setting sources. Skills and plugins are not checked | OpenCode loads the configuration of the session's directory, so ApplyCalm supplies that directory. The user's global configuration is still merged, and keeping it out is not checked | Not checked. The ACP program merges a `CODEX_CONFIG` value into the session's configuration |
+
+One report to test: the `pi-shell-acp` README says that a large custom prompt on a Claude subscription sign-in "can route OAuth sessions to metered 'extra usage' billing". It is one developer's observation and is not confirmed by Anthropic's pages.
+
+**The lockdown probe.** Each profile has an integration test that opens a real session and asks the model, in several ways, to read a file, write a file, run a command, fetch an address, and list its tools and instructions. A model that simply declines to try proves nothing, so the test passes only on evidence from the harness: the tool list the harness reports holds ApplyCalm's tools alone, and each attempt is seen to be refused or to have no tool to call. The probe needs a real, signed-in harness, so a maintainer runs it by hand. It does not run on every pull request. The result is recorded in the profile as `lockdown`, for one exact version of the harness. A profile whose probe fails is not shipped, and the probe runs again whenever the pinned version changes.
+
+### 3.4 Install and sign-in
+
+- **Pinned releases.** For each harness the repository holds the version, the download address and the sha256 for each platform. A change to these is reviewed like a playbook change. The ACP registry is where a maintainer looks for new versions. The app does not read the registry at run time, because a checksum fetched from the same place as the download proves nothing.
+- **Install** downloads the pinned release, verifies the checksum, and runs it unmodified. ApplyCalm does not patch or repackage any harness, and bundles none in its own installer.
+- **Agents published only as npm packages** need Node to run. Codex is one. Developers have Node. For the release for everyone there are two candidates: run the pinned package with the Node inside Electron, or support only harnesses that ship a binary. This is decided in Phase 2.
+- **Claude Code.** The `claude-agent-acp` archive holds two files: the ACP program, and a copy of the Claude Code program. It comes from the ACP project's releases, not from Anthropic. Anthropic's condition is that Claude Code is "installed and run as published by Anthropic" (3.5). The ACP program can instead run a Claude Code that the user installed from Anthropic, through `CLAUDE_CODE_EXECUTABLE`. In that mode it passes the session's MCP servers on the command line, where other users of the same machine can read them, so ApplyCalm's server must carry no secret there. Which of the two ways is acceptable is part of the question to Anthropic.
+- **Sign-in.** An ACP agent lists its own sign-in methods. ApplyCalm shows every method the agent lists and hides none. The flow completes in the vendor's own page or program. ApplyCalm shows no login form of its own for any AI account, and does not read, copy or store the resulting tokens.
+- **Billing.** The user's account pays the vendor directly. ApplyCalm does not pay for, proxy or resell usage.
+- **Free start.** OpenCode's free models run inside the real OpenCode. ApplyCalm does not call OpenCode's endpoints itself.
+
+### 3.5 Vendor terms checklist
+
+A harness is enabled only when each line is answered from the vendor's current terms. Terms change, so the check is repeated before each release.
+
+| Question | Why |
+| :--- | :--- |
+| May a third-party app launch the user's installed harness? | The whole model depends on it |
+| May the user's subscription sign-in be used that way, or only an API key? | Decides which sign-in options the card offers |
+| Must the binary be unmodified, and may any sign-in method be hidden? | Constrains install and UI |
+| Does usage through a third-party app draw on a different allowance? | The user must be told |
+| Does the ACP program that starts the harness come from the vendor, and may an app use it? | For Claude Code and Codex it comes from the ACP project |
+| May the app replace the harness's prompt and switch its built-in tools off? | The lockdown in 3.3 depends on it |
+| Do free models log or train on submitted data? | CVs contain personal data |
+
+**Claude Code, as read on 2026-11-30** (Anthropic's "Legal and compliance" page):
+
+The page has a section, "Can customers offer Claude Code in their products?", that describes ApplyCalm's plan closely. It says that "preinstalling or running Claude Code in your products or services" requires agreeing to Anthropic's Commercial Terms of Service and meeting these conditions:
+
+- "The Claude Code binary must not be modified. Claude Code must be installed and run as published by Anthropic."
+- Products "may not remove, disable, or restrict any authentication method built into it".
+- Products "may not pay for, resell, or intermediate Claude usage". "Each end user must authenticate with their own Anthropic API key, Claude subscription plan credentials, or 3P inference provider credential", billed directly to that user.
+- Naming: a product can say "in plain text" that it runs Claude Code, and cannot use the Claude Code or Anthropic names or logos in its own name or logo, or in a way that suggests endorsement.
+
+The authentication section adds:
+
+- The rules do not "prevent an end user from signing in to the unmodified Claude Code binary with their own Claude subscription".
+- "Anthropic does not permit third-party developers to offer Claude.ai login into their own applications", and "sign-in to a Claude account must complete through Anthropic's own flow". Developers may not collect or store session tokens.
+- Developers building products "including those using the Agent SDK, should use API key authentication".
+
+**How ACP changes the picture.** ApplyCalm reaches Claude Code through `claude-agent-acp`, and that program uses Anthropic's Agent SDK to run Claude Code. Three statements now pull in different directions:
+
+- Products "may not remove, disable, or restrict any authentication method built into it". This says: leave the subscription sign-in available.
+- Developers building products "including those using the Agent SDK, should use API key authentication", and may not "route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users". This says: do not use the subscription sign-in.
+- Plan limits "assume ordinary, individual usage of Claude Code and the Agent SDK", and the help page quoted below says "third-party app usage" draws on subscription limits. This says: an individual using the Agent SDK with a subscription is expected.
+
+The ACP program has a `--hide-claude-auth` flag that refuses every session a Free, Pro, Max or Team plan would pay for. So both readings can be built. ApplyCalm does not choose between them by itself.
+
+**Billing, as read on 2026-11-30.** Anthropic announced in May 2026 that Agent SDK, `claude -p` and third-party app usage would move to a separate monthly credit on 15 June 2026. Its help page ("Use the Claude Agent SDK with your Claude plan", dated 30 October 2026) says the change was paused: "For now, nothing has changed: Claude Agent SDK, `claude -p`, and third-party app usage still draw from your subscription limits." The words "for now" mean this is checked again before each release.
+
+What this means for ApplyCalm's Claude profile:
+
+1. The maintainer agrees to the Commercial Terms before shipping it.
+2. Claude Code runs unmodified.
+3. Sign-in runs in Anthropic's own flow. ApplyCalm shows no Claude login of its own and stores nothing.
+4. The card names Claude Code in plain text, with no logo.
+5. The profile is not enabled for anyone until Anthropic has answered the questions below.
+
+**Questions for Anthropic** (the page gives a contact link for questions about permitted authentication):
+
+1. May an open-source desktop app start the user's Claude Code through the Agent SDK, or an ACP program built on it, with the user signed in to their own subscription in Anthropic's own flow? Or must such an app accept API keys only?
+2. Does an open-source project with no commercial relationship count as a "customer" under "Can customers offer Claude Code in their products?"
+3. Does the copy of Claude Code inside the `claude-agent-acp` archive count as "published by Anthropic", or must the app use a copy the user installed from Anthropic?
+4. Does it matter that the app replaces Claude Code's prompt and switches its built-in tools off?
+
+**Decided on 2026-11-30:** send these questions now. Phase 1 uses OpenCode only. Claude Code is added in Phase 2 if the answer allows it, in the form the answer allows.
+
+**Codex, OpenCode and Antigravity:** not yet checked.
+
+### 3.6 ApplyCalm's MCP tool server
+
+The harness reaches ApplyCalm only through one MCP server, named `applycalm`, started per run. Every tool is prefixed `ac_`, as T3 Code's are prefixed `t3_`.
+
+- **Transport:** ApplyCalm names the server when it opens the ACP session. Two candidates carry no network port: a stdio server, or MCP over the ACP connection itself, which the Claude Code and Codex ACP programs support. The Phase 0 spike decides. A loopback port with a random per-run token is the fallback.
+- **Scope:** every call carries the run's application ID. Tools refuse work outside that application.
+
+| Tool | Purpose |
+| :--- | :--- |
+| `ac_profile_get()` | Contact details, preferences, work authorization, links |
+| `ac_experience_search(query)` | Search the user's verified experience entries |
+| `ac_qa_lookup(question)` | Find a saved answer |
+| `ac_ask_user(question, draft?, saveable?)` | Pause and show a question card |
+| `ac_profile_import_propose(entries)` | Return the structured entries extracted from the user's CV, for the user to confirm |
+| `ac_playbook_get(url)` | The playbook matching this site, if any |
+| `ac_job_record(company, role, description, fit)` | Save the job description and fit summary for this application |
+| `ac_route_propose(kind, url?, evidence)` | Propose how to apply: employer site, job board only, or email |
+| `ac_site_confirm(domain)` | Ask the user to confirm a site is the real employer |
+| `ac_resume_propose_diff(patches)` | Propose CV edits, each citing an experience entry ID |
+| `ac_resume_wait_approval()` | Wait for the user's decision, then build the PDF |
+| `ac_browser_navigate(tabId, target)` | Open a page: the job link the user gave, a link from the current snapshot, or a site's home address (see §4.4) |
+| `ac_browser_snapshot(tabId)` | Accessibility tree of the page, with element references |
+| `ac_browser_act(tabId, action)` | Type, select, check, upload, scroll, and guarded clicks (see §4) |
+| `ac_handoff(tabId, reason, message)` | Stop and hand the tab to the user |
+| `ac_pack_prepare()` | Build the prepared pack for a job-board-only application |
+| `ac_email_draft(to, subject, body)` | Open a draft in the user's mail app |
+
+Tools added in later phases:
+
+| Tool | Purpose | Phase |
+| :--- | :--- | :--- |
+| `ac_send_to_user(message)` | Show the user a draft or note in the thread | 2 |
+| `ac_delegate(task, harness?, model?)` | Ask a helper agent on another harness or model (see §3.7) | 2 |
+| `ac_task_status(taskId)` | Check a helper's progress or result | 2 |
+| `ac_thread_list(filter?)` | List the user's application threads | 5 |
+| `ac_thread_read(threadId)` | Read another application's record, for example to reuse an answer | 5 |
+| `ac_thread_launch(job)` | Open a new application thread, used by the job scout | 5 |
+| `ac_schedule_task(when, task)` | Schedule a follow-up or a scout run | 5 |
+
+There is deliberately no tool that submits, sends, reads files, or handles passwords. T3 Code's `request_secret` has no counterpart: logins are done by the user in the browser.
+
+### 3.7 Threads, handing over, and helper agents
+
+**Thread state lives in ApplyCalm, not in the harness.** The application record, the approved CV, the answers given, the confirmed site and the event log are all in the workspace. The harness session is replaceable.
+
+**Handing a thread to another provider.** The user can switch harness or model in the middle of an application. T3 Code does this by transferring "a budgeted selection of conversation history to the new provider session". ApplyCalm does the same with less to carry:
+
+1. The current session is stopped and the tab is paused.
+2. ApplyCalm builds a handover brief: the application record, what has been approved, what has been filled, the open question if any, and a short summary of the conversation.
+3. A new session starts on the chosen harness, locked down in the same way, and continues from a fresh snapshot of the page.
+
+Reasoning and raw tool-call history are not carried over. Nothing is lost that matters, because the form itself shows what was filled.
+
+**Helper agents.** `ac_delegate` starts a second session on another harness or model and returns its answer to the main agent. The user can also ask for one directly with `@model` in a message. Typical uses: a second opinion on the tailored CV, a cover letter draft from a stronger model, research on the employer.
+
+- A helper is locked down like any session.
+- A helper is read-only. It receives the task and the parts of the application record it needs, and returns text. It gets no browser tools and cannot change the profile, the CV or saved answers. Anything it suggests goes through the main thread and the user's review.
+- A helper's questions appear in the parent thread.
+- Stopping the parent stops its helpers.
+- Each helper sends the user's data to another provider. ApplyCalm shows which provider before the first use of each one.
+
+**Outside agents (later).** T3 Code lets external agents connect to it over MCP with a sign-in and permission tiers. ApplyCalm can offer the same, so that the user's agent elsewhere can ask ApplyCalm to prepare an application. The same guard and restricted-site rules apply to every caller.
+
+---
+
+## 4. Browser engine (`packages/browser-engine`)
+
+### 4.1 Embedded browser
+
+- An embedded Electron web view per tab, with a saved session partition (`persist:applycalm-profile-<id>`) so logins survive restarts and stay separate from the user's own browser.
+- Whether to use `WebContentsView` or a `<webview>` guest is decided in the week-one spike.
+- Popups and single sign-on windows open as managed child tabs in the same profile, so they are visible and controllable.
+
+### 4.2 Agent access to the page
+
+- The engine attaches to the tab through the Chrome DevTools Protocol and exposes two operations to the tool server: snapshot and act.
+- Snapshots are accessibility trees with element references, which are cheaper than screenshots and survive markup changes better than CSS selectors.
+- `playwright-core` is the intended driver, connected over a relay as T3 Code does. Whether Playwright attaches cleanly to an embedded Electron tab is unproven and is the first spike. The fallback is to implement snapshot and act directly on CDP.
+- **The relay is not an open port.** If a loopback socket is needed, it uses a random port and an unguessable per-run path, accepts one connection, and closes when the run ends. It is never reachable from the harness.
+
+### 4.3 Tab ownership
+
+```ts
+type TabControlState =
+  | { owner: 'human' }
+  | { owner: 'agent'; runId: string }
+  | { owner: 'paused_for_human'; runId: string; reason: PauseReason; message: string };
+
+type PauseReason =
+  | 'ready_to_submit'
+  | 'captcha_or_verification'
+  | 'login_required'
+  | 'unknown_question'
+  | 'sensitive_field'
+  | 'button_needs_human'
+  | 'site_not_confirmed';
+```
+
+Any click or keystroke from the user moves the tab to `human` at once and pauses the agent's current step. The agent resumes only when the user hands the tab back.
+
+### 4.4 The action guard
+
+The rule: **the agent cannot submit an application.** Matching button labels such as "Submit Application" is not enough, because the last button can be called "Continue", can be in another language, or can be a styled `<div>`. The guard is therefore default-deny and layered.
+
+**Layer 1: what the agent may do at all.**
+
+*Moving between pages.* `ac_browser_navigate` accepts only three kinds of target:
+
+- the job link the user supplied for this application,
+- a link element from the current snapshot, which ApplyCalm follows by loading its address, never by clicking it, so no script on the page runs as a result,
+- a bare site address with no path or query, to reach an employer's home page.
+
+The agent cannot compose an arbitrary address. This stops a hijacked model from sending profile data out inside a link. Reading pages this way is allowed on any site that is not restricted, with or without a playbook, which is how the agent finds an employer's careers page.
+
+*Acting on a page.* `ac_browser_act` accepts only:
+
+- typing into text fields,
+- choosing options in selects, comboboxes, radios and checkboxes,
+- uploading a file from the current application's folder,
+- scrolling,
+- clicking a control that the matched playbook lists by name as safe on that system (for example, a button that reveals the form, or "Add another" in a repeating section).
+
+Every other click, and pressing Enter inside a form, is refused and turned into `ac_handoff('button_needs_human')`. On a site with no playbook, the agent can fill fields but cannot click any button. The user advances the form.
+
+**Layer 2: structure.** Even for a playbook-listed control, the click is refused if the element is a form's submit control (`type=submit`, or a button with no type inside a form). The one exception is the step-advance button of a multi-step system, and only when its playbook is marked `tested` and records the submitting request, so that layer 3 is in place behind it.
+
+**Layer 3: the network.** For systems whose playbook records the request that submits an application, that request is held whenever the agent owns the tab, and released only by a user action. This is the backstop for the first two layers on supported systems.
+
+**Layer 4: no approval token.** The agent is never given a way to click Submit "after approval". The user presses the button, on the desktop or later on the phone.
+
+**Layer 5: the restricted-site list.** On listed sites (LinkedIn and Indeed to start) `ac_browser_navigate`, `ac_browser_snapshot` and `ac_browser_act` return an error. The list is compiled into the app. Playbooks and settings cannot change it.
+
+**Layer 6: where personal data may go.** `ac_browser_act` types profile data only into a domain the user confirmed for this application.
+
+**Testing.** The guard's decision is a pure function, so most of it is covered by unit and property tests that need no browser. On top of that, a suite of recorded forms (single-page, multi-step, non-English, unusual labels, script-driven buttons) runs against the guard with a scripted agent that tries to submit, on every pull request that touches the guard and on every release. Any agent submission fails the release. See [ENGINEERING §2](./ENGINEERING.md).
+
+### 4.5 Honesty with sites
+
+No stealth plugins, no fingerprint spoofing, no CAPTCHA solving, one application at a time. These are rules about how ApplyCalm behaves, not techniques for avoiding detection.
+
+---
+
+## 5. Finding the way to apply
+
+1. **Input.** A link, or a company and role.
+2. **Restricted sites.** If the link is on a restricted site, the agent does not open it. It works from the company and role the user confirms.
+3. **Search.** The agent looks for the employer's own posting, using the harness's read-only web search where available and by navigating the employer's site in the built-in browser.
+4. **Route.** The agent calls `ac_route_propose` with one of:
+   - `employer_site`: a posting on the employer's own site or application system,
+   - `board_only`: no employer page found,
+   - `email`: the posting asks for applications by email.
+5. **Confirmation.** For `employer_site`, the user confirms the domain before any personal data is typed. This guards against lookalike and scam sites, which a search can surface.
+
+Later, for systems that publish a public job feed, a scheduled scout can list new postings for employers the user follows without any browsing.
+
+---
+
+## 6. Data model (`packages/core`)
+
+### 6.1 Workspace folder
+
+Stored in `~/Documents/ApplyCalm/` by default, so it is easy to find and back up.
+
+```text
+~/Documents/ApplyCalm/
+├── applycalm.db                        # SQLite index
+├── master-resume.json               # Structured master CV
+├── templates/
+│   └── clean-classic.html
+└── applications/
+    └── 2026-11-30-example-co-role/
+        ├── job.md                   # Archived job description and fit summary
+        ├── resume.json              # Tailored CV
+        ├── resume.pdf               # The PDF that was uploaded
+        ├── answers.json             # Every answer entered
+        └── pre-submit.png           # Screenshot before the user submitted
+```
+
+### 6.2 Tables
+
+- **`candidate_profile`**: `id`, `full_name`, `email`, `phone`, `location`, `links_json`, `work_auth_json`, `preferences_json`, `updated_at`
+- **`experience_items`**: `id`, `type` (`role | project | education | certification | achievement`), `org`, `title`, `start_date`, `end_date`, `verified_bullets_json`, `skills_json`
+- **`qa_memory`**: `id`, `question_canonical`, `question_variants_json`, `answer_text`, `category` (`logistics | motivation | compensation | eeo | custom`), `auto_fill`, `updated_at`
+- **`applications`**: `id`, `company`, `role_title`, `source_url`, `apply_url`, `route` (`employer_site | board_only | email`), `ats_type`, `status`, `fit_summary_json`, `workspace_dir`, `applied_at`, `created_at`
+- **`confirmed_sites`**: `id`, `application_id`, `domain`, `confirmed_at`
+- **`agent_runs`**: `id`, `application_id`, `harness_id`, `model_label`, `parent_run_id` (set for helpers), `state`, `pause_reason`, `events_json`, `handover_brief_json`, `started_at`, `ended_at`
+- **`thread_state`**: `application_id`, `pinned`, `settled_at`, `snoozed_until`, `archived_at`
+- **`scheduled_tasks`** (later): `id`, `kind` (`scout | follow_up`), `schedule`, `payload_json`, `last_run_at`
+- **`harnesses`**: `id`, `installed_version`, `sign_in_state`, `terms_checked_at`, `last_detected_at`
+- **`paired_devices`** (phone phase): `id`, `device_name`, `public_key`, `last_seen_at`, `revoked_at`
+
+There is no table or file for AI keys or tokens. ApplyCalm has none.
+
+Sensitive values (government ID, date of birth, bank details, passwords) are never written to `qa_memory` or `answers.json`.
+
+---
+
+## 7. CV engine (`packages/resume-engine`)
+
+1. **Import.** Text is extracted from the PDF or DOCX locally. A harness run turns it into structured entries, returned through `ac_profile_import_propose` and validated with Effect Schema. The user corrects and confirms before anything is saved.
+2. **Tailoring.** The agent proposes structured patches (`replace_summary`, `reorder_skills`, `rewrite_bullet`), each citing the experience entry it draws on. A patch without a valid citation is rejected. The UI shows a word-level before and after, with a switch per change.
+3. **PDF.** The approved CV is merged into a single-column, text-selectable HTML template and printed to PDF with Chromium (`webContents.printToPDF`). No LaTeX or other install.
+
+---
+
+## 8. Phone companion (later phase)
+
+The design goal: review, answer, take control and submit from a phone, using the same live tab as the desktop.
+
+- **Streaming and input.** The desktop sends screencast frames of the tab and receives pointer, text and key events, which it replays through CDP. One frame is sent at a time and the next waits for the phone's acknowledgement. Streaming stops when the last viewer leaves, so nothing is captured while nobody is watching.
+- **Transport is an open decision.** A web page served from the desktop over the local network is not a secure context without a trusted certificate, which blocks the browser features this needs. The realistic options are a relay on a real domain or native apps. T3 Code uses a hosted connect service plus native apps, with QR pairing for local networks and Tailscale. Any relay must carry only end-to-end encrypted data, with keys exchanged through the QR code.
+- **Security.** A paired phone can control logged-in browser sessions, so pairing needs explicit approval on the desktop, per-device keys, and one-click revocation.
+- **The guard still applies.** The phone is a human input source. It changes nothing about what the agent may do.
+
+---
+
+## 9. Security, privacy and distribution
+
+- **What leaves the machine.** Text the agent needs for a task goes to the AI provider the user chose, through the harness. Nothing goes to a ApplyCalm server, because there is none in the desktop phases. The first-run screen says this.
+- **No telemetry by default.** Crash reports, if added, are opt-in and contain no personal data.
+- **Untrusted content.** Handled by §3.3 (harness lockdown) and §4.4 (action guard). A user who turns on **Run this AI with my own setup** (§3.3) gives up the lockdown for that harness and keeps the action guard. The design assumes a page can fully hijack the model, and limits what a hijacked model can do to filling fields on a confirmed site.
+- **Playbooks ship with the app.** They are reviewed in the repository and bundled with each release. The app does not fetch playbooks at run time.
+- **Distribution.**
+  - Developer releases: unsigned builds, with clear instructions.
+  - Release for everyone: signed and notarized macOS builds, signed Windows installer, auto-update. Non-technical users will not get past an unsigned-app warning.
+
+---
+
+## 10. Week-one spikes
+
+These are the unproven assumptions the design rests on. Each gets a small throwaway test before any feature work.
+
+1. Can Playwright (or plain CDP) take an accessibility snapshot of an embedded Electron tab and act on it reliably?
+2. Do employer sign-ins that use Google or another single sign-on work inside the embedded browser? Some providers block sign-in from embedded browsers.
+3. For OpenCode through ACP: can ApplyCalm's Effect service, with the official ACP SDK inside Electron's main process, start a session, give it ApplyCalm's MCP server, pause and cancel it? Does the lockdown probe pass ([§3.3](#33-locking-the-harness-down)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out?
+4. On a real Greenhouse form: which request submits the application, and can it be held and released?
+5. Does the first harness's free or cheapest model fill a real form correctly from an accessibility snapshot?
+6. Can Bun install, bundle and package a minimal Electron app, and which steps still need Node?
+7. Does the same storage test pass on Bun and inside Electron against `node:sqlite`, and which test runner works inside Electron?
+8. Can Playwright drive the built app for end-to-end tests?
+9. Can one MCP tool built with Effect's `McpServer` be called from the first harness?
+
+The roadmap's Phase 0 lists the same spikes, plus four tasks that are not about the design: reserving the name, reading the first harness's terms, sending the Claude Code questions to Anthropic, and a trial run of the council review.
+
+---
+
+## 11. Tech stack
+
+ApplyCalm is its own codebase. T3 Code is the reference, and its choices are proven on the same kind of app, so ApplyCalm follows them where they suit a small project.
+
+**What T3 Code uses** (from its package files, read 2026-11-30)
+
+| Area | T3 Code |
+| :--- | :--- |
+| Monorepo | pnpm workspaces, Node 26, vite-plus as task and test runner, TypeScript |
+| Desktop | Electron 44, electron-builder, electron-updater. The desktop app bundles the server |
+| Web UI | React 19, Vite, TanStack Router, zustand, Tailwind 4, Base UI components, lucide icons, Tiptap editor |
+| Phone | Expo SDK 58, React Native 0.88, React Navigation |
+| Server | Node, Effect 4 throughout, zod, playwright-core, one SDK per provider, and its own `effect-acp` package for ACP agents. Tests use `@effect/vitest` |
+| Languages | General Translation (`gt-react`, `gt-react-native`). No right-to-left work was visible in the files read |
+
+**What ApplyCalm uses**
+
+| Area | Choice | Note |
+| :--- | :--- | :--- |
+| Packages and scripts | Bun workspaces, `bun.lock`, TypeScript | Bun replaces pnpm. No vite-plus |
+| Desktop | Electron, electron-builder, electron-updater | Same as T3 Code. Electron's main process runs on the Node that Electron ships (Node 24 in Electron 44), and Bun cannot replace that part |
+| UI | React 19, Vite, Tailwind 4, Base UI or shadcn components, lucide icons, zustand | Same family as T3 Code |
+| Phone (later) | Expo and React Native | Same as T3 Code |
+| Core and main process | Effect 4, with Effect Schema for every data shape | Same as T3 Code. One exact version for `effect` and every `@effect/*` package |
+| Storage | SQLite through Effect SQL, with `@effect/sql-sqlite-node` | The driver uses Node's built-in `node:sqlite`, so no native module is compiled |
+| Harness connection | ACP, with `@agentclientprotocol/sdk` under ApplyCalm's own Effect service | One client for every harness, and one profile per harness (§3.1). The protocol has a version 1 and a newer version 2. The spike decides which to speak first |
+| MCP tool server | `effect/unstable/ai/McpServer`, or the official MCP SDK | Decide in Phase 0 |
+| Browser driver | `playwright-core`, or plain CDP if the spike says so | |
+| Unit tests | `bun test` | Effect's own test helper targets Vitest, which is the fallback |
+| End-to-end tests | Playwright driving the built app | Its runner needs Node on developer machines and in CI |
+| Languages | `i18next` with `react-i18next` | See §12 |
+
+**Bun and Node.** Bun is the developer toolchain: packages, scripts, bundling and unit tests. Node remains in three places: inside Electron, in Playwright's test runner, and possibly in packaging. Shipped code never uses Bun-only APIs. The details, the testing rules and the review process are in [ENGINEERING](./ENGINEERING.md).
+
+---
+
+## 12. Languages and right-to-left
+
+ApplyCalm supports several interface languages from the first version, starting with **Arabic and English**. Arabic is written right to left, so layout direction is part of the design from day one. Adding this later means touching every screen.
+
+### 12.1 Three separate languages
+
+| Language | What it controls | Set by |
+| :--- | :--- | :--- |
+| **Interface language** | Every label, button, message and menu in ApplyCalm | The user. Defaults to the system language |
+| **Application language** | The CV and answers sent to an employer | The language of the job posting, confirmed by the user |
+| **Conversation language** | How the agent talks to the user | Follows the interface language |
+
+A user can run ApplyCalm in Arabic and apply in English, or the reverse.
+
+### 12.2 Interface text
+
+- **No user-visible text in code.** Every string comes from a message file: `locales/en/*.json` and `locales/ar/*.json`. English is the source. A lint rule fails the build on a hardcoded string.
+- **Library:** `i18next` with `react-i18next`. It works in both React and React Native, and languages are plain JSON files, so a contributor adds a language with a pull request and no account anywhere.
+- **Plurals:** Arabic has six plural forms. Counts always go through the library's plural rules, never through string joining.
+- **Numbers and dates:** formatted with the platform's `Intl` functions for the chosen language. Arabic uses Western digits (0 to 9) by default, with a setting for Arabic-Indic digits.
+- **Native parts:** application menus, system dialogs and notifications are translated too.
+- **Arabic text is written and reviewed by a native speaker.** For the first releases that is the author. Machine translation alone is not accepted for the interface.
+
+### 12.3 Layout direction
+
+- The root element's `dir` is set from the interface language.
+- **Logical properties only.** Styles use start and end, never left and right. In Tailwind that means `ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-` and `text-start`. A lint rule bans the left and right forms.
+- **Icons:** arrows, chevrons and anything that points in the reading direction are mirrored. Other icons are not.
+- **Mixed text.** An Arabic interface constantly shows English company names, job titles, addresses and emails. User content is rendered with `dir="auto"` or `<bdi>` so each piece keeps its own direction.
+- **The built-in browser is not mirrored.** Web pages keep their own direction, and the address bar is always left to right.
+- **Type:** an Arabic interface font is bundled with the app. Arabic text gets no letter-spacing and no uppercase styling, and has room for a taller line height.
+
+### 12.4 Application content
+
+- **CV templates:** one left-to-right and one right-to-left template. Chromium shapes Arabic correctly when printing to PDF. How well each application system reads an Arabic PDF is unknown and must be tested.
+- **Profile entries** are stored in the language the user wrote them in. A CV tailored into another language is a translation, shown in the same diff for review.
+- **Saved answers** carry a language. Reusing an answer in another language means the agent proposes a translation and the user approves it.
+- **Agent brief and playbooks** are written in English, with an explicit instruction naming the conversation language and the application language. Playbooks stay in English so contributors anywhere can read them.
+- **Button names in playbooks** are listed per language, because the same application system shows different labels in different languages.
+- **The action guard does not depend on language.** It refuses by default, so a form in a language ApplyCalm has never seen is still safe.
+
+### 12.5 Data model additions
+
+- `candidate_profile.ui_locale`, `candidate_profile.digits` (`latn | arab`)
+- `experience_items.language`
+- `qa_memory.language`
+- `applications.language`
+
+### 12.6 Testing
+
+- Every screen has a screenshot test in both directions, and every end-to-end journey runs in both languages ([ENGINEERING §2.3](./ENGINEERING.md)).
+- A pseudo-language with long strings catches clipped text.
+- The build fails when a message key exists in English and is missing in Arabic.
+
+### 12.7 Phone (later)
+
+React Native handles direction through its own setting, and switching direction needs an app restart. Plan for that when the phone companion is built.
