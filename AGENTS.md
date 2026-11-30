@@ -4,7 +4,7 @@
 
 Read `PROGRESS.md`. Its part "Now" names the task in hand and the next action.
 
-Always ask questions when you need the user decision or clarification.
+Ask every decision with your question tool (`AskUserQuestion` in Claude Code). Never leave a decision only in a reply or in `PROGRESS.md`.
 
 ## Words
 
