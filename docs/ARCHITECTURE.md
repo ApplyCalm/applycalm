@@ -335,7 +335,7 @@ Reasoning and raw tool-call history are not carried over. Nothing is lost that m
 ### 4.1 Embedded browser
 
 - An embedded Electron web view per tab, with a saved session partition (`persist:applycalm-profile-<id>`) so logins survive restarts and stay separate from the user's own browser.
-- Whether to use `WebContentsView` or a `<webview>` guest is decided in the week-one spike.
+- Each tab is a `WebContentsView`. The owner chose it on 2026-11-30, after the [Electron snapshot spike](../spikes/electron-snapshot/README.md). A `<webview>` guest was the alternative.
 - Popups and single sign-on windows open as managed child tabs in the same profile, so they are visible and controllable.
 
 ### 4.2 Agent access to the page

@@ -26,6 +26,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 The owner chose `WebContentsView` for embedded tabs, after the Electron snapshot spike.
 - 2026-11-30 Ran the Electron snapshot spike: Playwright, in Electron's main process, took an accessibility snapshot of an embedded `WebContentsView` tab through a relay that opens no port and acted on it, in 20 rounds out of 20, with a cross-site iframe and a file upload. Added `electron` 44.11.5 and `playwright-core` 1.65.1, and pinned `@types/node` 26.6.11, as the owner approved. See [spikes/electron-snapshot](./spikes/electron-snapshot/README.md).
 - 2026-11-30 `AGENTS.md` says what an agent without a question tool does with a decision, as the owner chose after CodeRabbit's review.
 - 2026-11-30 The copied `unslop` skill notes, at its two steps that run a script, that the script is missing and what to do instead, as the owner chose after CodeRabbit's review.
