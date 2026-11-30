@@ -71,6 +71,9 @@ async function runRound(page: Page, sites: Sites, round: number, formUrl: string
   result.snapshotChars = snapshot.length;
   if (round === 1) writeFileSync(join(runDir, "snapshot-round-1.yaml"), snapshot);
 
+  // A round that failed earlier may have submitted nothing, so count from here.
+  const answerAt = sites.answers.length;
+  const applicationAt = sites.applications.length;
   const actStart = performance.now();
   await page.getByRef(refOf(snapshot, "textbox", "Full name")).fill(want.name);
   await page.getByRef(refOf(snapshot, "textbox", "Email")).fill(want.email);
@@ -80,11 +83,11 @@ async function runRound(page: Page, sites: Sites, round: number, formUrl: string
   await page.getByRef(refOf(snapshot, "textbox", "Years of testing experience")).fill(want.years);
   await page.getByRef(refOf(snapshot, "button", "Save answer")).click();
   await page.getByRef(refOf(snapshot, "button", "Continue")).click();
-  const answered = await waitFor(() => sites.answers.length >= round, 5000);
-  const applied = await waitFor(() => sites.applications.length >= round, 5000);
+  const answered = await waitFor(() => sites.answers.length > answerAt, 5000);
+  const applied = await waitFor(() => sites.applications.length > applicationAt, 5000);
   result.actMs = Math.round(performance.now() - actStart);
 
-  const got = sites.applications[round - 1];
+  const got = sites.applications[applicationAt];
   if (!applied || got === undefined)
     result.problems.push("The form server received no application");
   else {
@@ -96,8 +99,8 @@ async function runRound(page: Page, sites: Sites, round: number, formUrl: string
     if (got.cvSha256 !== cvSha256) result.problems.push(`cv bytes: ${got.cvBytes}`);
   }
   if (!answered) result.problems.push("The question server received no answer");
-  else if (sites.answers[round - 1] !== want.years) {
-    result.problems.push(`years: ${sites.answers[round - 1]}`);
+  else if (sites.answers[answerAt] !== want.years) {
+    result.problems.push(`years: ${sites.answers[answerAt]}`);
   }
   result.ok = result.problems.length === 0;
   return result;
@@ -165,6 +168,7 @@ async function main() {
     failed = results.some((r) => !r.ok) || results.length !== rounds;
     await browser.close();
   } catch (cause) {
+    failed = true;
     report["error"] = cause instanceof Error ? (cause.stack ?? cause.message) : String(cause);
   } finally {
     report["relay"] = relay?.stats;
