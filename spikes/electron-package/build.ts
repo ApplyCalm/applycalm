@@ -85,7 +85,7 @@ await timed("package with electron-builder", () =>
       nodeGypRebuild: false,
       mac: {
         identity: null,
-        // An agent app has no Dock icon and never becomes the active app at launch.
+        // No Dock icon. The app can still become the active one, so main.ts shows its window inactive.
         extendInfo: { LSUIElement: true },
       },
     },
