@@ -18,7 +18,7 @@ The cross-site iframe stall is found and fixed: Electron raises a new frame's at
 2. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
 3. Give the desktop app a bundle ID of its own before it runs on a tester's machine. The stock Electron binary writes to `~/Library/Preferences/com.github.Electron.plist`, which every stock Electron binary shares.
 4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
-5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
+5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
 6. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 
 ## Questions
@@ -27,12 +27,11 @@ Each one waits for the owner.
 
 1. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The owner chose on 2026-11-30 to send them later. The answer is needed before Phase 2.
 2. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
-3. Choose the logo's colours. The owner chose the Folded Folio shape on 2026-11-30 and was not yet sure of its colours, so the greens in `assets/brand/` are a draft.
 
 ## Log
 
 - 2026-11-30 The owner chose that a window opened while testing may show but must never take the keyboard focus or make its app the active one. Rule 1 says so, and the Electron spike shows its window without the focus.
-- 2026-11-30 The owner chose the Folded Folio logo and left its colours open. It is in `assets/brand/` and replaces the draft in pull request 5. The oldest log line moved to `docs/log/2026-11.md`.
+- 2026-11-30 The owner chose the Folded Folio logo, with its colours left to the Phase 1 design. It is in `assets/brand/` and replaces the draft in pull request 5. The oldest log line moved to `docs/log/2026-11.md`.
 - 2026-11-30 Found why a paused cross-site iframe never loaded through Electron's debugger: a resume sent in the same turn as the attach event is lost, and one sent a turn later works. The relay sends each command a turn later and keeps the pause on, so child frames start after Playwright's setup. `pause-probe.ts` reproduces it without Playwright.
 - 2026-11-30 Rule 1 in `AGENTS.md` says a window opened while testing must never appear on the screen or take the keyboard focus, as the owner asked after the Electron spike took it. The spike now keeps its window hidden, and out of the Dock after its first quarter second.
 - 2026-11-30 The owner chose: the council's findings for Phase 1 do not block pull request 4, they become requirements in the Phase 1 design, and the council reviews every pull request that changes code from Phase 1.
