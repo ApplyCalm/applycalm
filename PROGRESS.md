@@ -34,7 +34,7 @@ The owner chose on 2026-11-30:
 - Turn six style rules of the linter off for the copy of T3's client.
 - Real runs on the owner's ChatGPT plan, from the owner's `~/.codex` as it is.
 
-In hand: open the pull request for the Codex spike. Then item 1 under Next.
+Pull request 14, the Codex spike, is stacked on pull request 12 and waits for the owner. In hand: item 1 under Next.
 
 ## Next
 
