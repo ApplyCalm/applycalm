@@ -88,7 +88,7 @@ Use both skills on every piece of text you write: docs, specs, message files, co
 | `pstack:unslop` | A numbered list of rules against AI writing patterns. Every sentence follows them |
 | `humanizer`     | Rewrites text that reads as AI-written, without changing what it says             |
 
-"Harness" is this project's word for the AI program ApplyCalm starts, such as OpenCode, Claude Code or Codex. Keep the word, even though `pstack:unslop` rule 26 lists it as a metaphor.
+"Harness" is this project's word for the AI program ApplyCalm starts, such as Codex or Claude Code. Keep the word, even though `pstack:unslop` rule 26 lists it as a metaphor.
 
 ### When the work involves design
 

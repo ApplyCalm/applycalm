@@ -18,4 +18,4 @@ Include the steps that reproduce it, what you expected and what happened. You ge
 - A harness that keeps its own shell, file or network tools while ApplyCalm's lockdown is on ([ARCHITECTURE §3.3](./docs/ARCHITECTURE.md)).
 - Any handling of AI credentials. ApplyCalm should never see them.
 
-A problem in an AI harness, such as OpenCode, Claude Code or Codex, goes to its vendor. Tell us too when it weakens ApplyCalm's lockdown.
+A problem in an AI harness, such as Codex or Claude Code, goes to its vendor. Tell us too when it weakens ApplyCalm's lockdown.
