@@ -101,12 +101,6 @@ export async function makeRelay(contents: WebContents): Promise<Relay> {
     if (child === undefined && m.method === "Runtime.runIfWaitingForDebugger") {
       return Promise.resolve({});
     }
-    // A cross-site frame paused on start never resumed through Electron's debugger,
-    // so its load event never came. Child frames start without waiting instead.
-    if (m.method === "Target.setAutoAttach") {
-      const params = { ...m.params, waitForDebuggerOnStart: false };
-      return debuggee.sendCommand(m.method, params, child);
-    }
     return debuggee.sendCommand(m.method ?? "", m.params ?? {}, child);
   };
 
@@ -143,8 +137,11 @@ export async function makeRelay(contents: WebContents): Promise<Relay> {
 
   const relay: Relay = {
     stats,
+    // Electron raises a new frame's attach event while Chromium is still pausing
+    // that frame. A resume sent in the same turn arrives too early and is lost, and
+    // the frame never loads (pause-probe.ts). So every command waits one turn.
     send(message: object) {
-      void forward(message);
+      setImmediate(() => void forward(message));
     },
     close() {
       debuggee.off("message", onEvent);
