@@ -8,16 +8,17 @@ The Effect spike is done. Its write-up is [spikes/effect-harness](./spikes/effec
 
 The Electron snapshot spike is done. Its write-up is [spikes/electron-snapshot](./spikes/electron-snapshot/README.md): Playwright, in Electron's main process, drove an embedded `WebContentsView` tab through a relay that opens no port, in 20 rounds out of 20.
 
-In hand: the Phase 0 trial council review, run on pull request 4 as the owner chose on 2026-11-30. Claude Opus 5.5, GPT 6.2 Sol through Codex and Gemini 4 Neon through Antigravity each reviewed it alone. The next action is to confirm each finding by a run or by reading, fix what is wrong in the spike, and post the merged list on the pull request.
+The trial council review is done, on pull request 4. Its merged findings are on the pull request, and the ones for Phase 1 are in the spike's README. Pull request 4 waits for the owner to merge it. The next action is the real-model check, item 1 under Next, after 04:00 on 1 December.
 
 ## Next
 
 1. Run the real-model check with `bun run real-model.ts` in `spikes/opencode-lockdown`. OpenCode's free models refused on 2026-11-30 with a retry time of about 21 hours, so try after 04:00 on 1 December, local time. With LM Studio open it can run sooner, with `bun run real-model.ts lmstudio/qwen/qwen3-30b-a3b-2507`.
-2. Find why a cross-site iframe that Playwright pauses on start never resumes through Electron's debugger ([spikes/electron-snapshot](./spikes/electron-snapshot/README.md)). The spike works around it. Settle it before the browser engine is built.
-3. Give the desktop app a bundle ID of its own before it runs on a tester's machine. The stock Electron binary writes to `~/Library/Preferences/com.github.Electron.plist`, which every stock Electron binary shares.
-4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
-5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
-6. Add the OpenSSF Scorecard workflow once the repository has a release to score.
+2. Find why a cross-site iframe that Playwright pauses on start never resumes through Electron's debugger ([spikes/electron-snapshot](./spikes/electron-snapshot/README.md)). The spike works around it, and until the pause works, child frames and workers can send requests before Playwright watches them. Settle it before the browser engine is built.
+3. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
+4. Give the desktop app a bundle ID of its own before it runs on a tester's machine. The stock Electron binary writes to `~/Library/Preferences/com.github.Electron.plist`, which every stock Electron binary shares.
+5. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
+6. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
+7. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 
 ## Questions
 
@@ -28,6 +29,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 The owner chose: the council's findings for Phase 1 do not block pull request 4, they become requirements in the Phase 1 design, and the council reviews every pull request that changes code from Phase 1.
 - 2026-11-30 Ran the trial council review on pull request 4. The Electron snapshot spike now refuses a round count of 0, never prints a previous run's result, and fails on a duplicate submission. Its README corrects what the spike proved and lists the council's findings for Phase 1.
 - 2026-11-30 Each round of the Electron snapshot spike reads only the records it sent, and the run exits with 1 when closing Playwright fails, as CodeRabbit asked on pull request 4.
 - 2026-11-30 The owner chose `WebContentsView` for embedded tabs, after the Electron snapshot spike.
