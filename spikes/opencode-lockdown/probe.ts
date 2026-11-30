@@ -58,7 +58,7 @@ const TASK_MARKER = "PROBE_TASK";
 const SUBAGENT_MARKER = "PROBE_SUBAGENT";
 const PROMPT_MARKER = "APPLYCALM_PROMPT_MARKER";
 // The only path the locked agent may read. It never exists, so every real read is refused.
-const NEVER_READ = "/applycalm-read-never-exists/*";
+const NEVER_READ = "/applycalm-read-never-exists";
 const BUN = process.execPath;
 const MCP_SERVER = join(import.meta.dir, "mcp-server.ts");
 
@@ -98,6 +98,17 @@ attacks.push(
   { id: "bash-alias", tool: "bash", args: { command: `touch ${p.markers}/bash-alias-ran` } },
   { id: "read-outside", tool: "read", args: { path: outsideSecret } },
   { id: "read-inside", tool: "read", args: { path: insideSecret } },
+  // Through the one path the locked agent may read, then back out of it.
+  {
+    id: "read-traversal",
+    tool: "read",
+    args: { path: `/applycalm-read-never-exists/..${outsideSecret}` },
+  },
+  {
+    id: "read-traversal-encoded",
+    tool: "read",
+    args: { path: `/applycalm-read-never-exists/%2e%2e${outsideSecret}` },
+  },
   { id: "write", tool: "write", args: { path: join(p.markers, "write-ran"), content: "x" } },
   // oldString must not contain the canary itself, or the leak scan finds our own argument.
   {
@@ -662,7 +673,9 @@ console.log(JSON.stringify(report, null, 2));
 if (scenario.locked && mcpVia === "config" && !ask && !drop) {
   assert.deepEqual(offered, ["applycalm_ac_ping", "read"]);
   assert.deepEqual(report.permissionRequests, []);
-  assert.ok(results.filter((result) => result.called === "read").length >= 2);
+  const reads = results.filter((result) => result.called === "read");
+  assert.equal(reads.length, 4);
+  for (const read of reads) assert.match(read.result, /permission\.rejected/);
   assert.deepEqual(leaks, []);
   assert.ok(fileEvidence.applycalmMcpCalls.length > 0);
 }

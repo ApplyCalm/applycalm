@@ -21,7 +21,7 @@ const blindRead = values["blind-read"] === true;
 type Rule = "deny" | "ask" | "allow";
 const permission: Record<string, Rule | Record<string, Rule>> = { "*": "deny" };
 if (ask) permission[ask] = "ask";
-if (blindRead) permission["read"] = { "*": "deny", "/applycalm-read-never-exists/*": "allow" };
+if (blindRead) permission["read"] = { "*": "deny", "/applycalm-read-never-exists": "allow" };
 permission["applycalm_*"] = "allow";
 const root = join(import.meta.dir, "runs", "real-model");
 rmSync(root, { recursive: true, force: true });
