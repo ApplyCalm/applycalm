@@ -19,7 +19,7 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 - [ ] Have the harness's free or cheapest model fill a real form from a snapshot.
 - [ ] Reserve the name. Done on 2026-11-30: `applycalm.com`, the `ApplyCalm` organisation on GitHub and the public repository `ApplyCalm/applycalm`. Still to do: register `applycalm.app` and `applycalm.dev`, and reserve the `applycalm` name on npm.
 - [ ] Read the first harness's terms against the checklist in [ARCHITECTURE §3.5](./ARCHITECTURE.md).
-- [ ] Install, bundle and package a minimal Electron app with Bun, and note every step that still needs Node.
+- [x] Install, bundle and package a minimal Electron app with Bun, and note every step that still needs Node. Done on 2026-11-30 on macOS with Bun 1.4.5 and `electron-builder` 26.18.0: install, bundling, packaging an unsigned `.app` and running it all worked with no Node on the `PATH`. Written answer in [spikes/electron-package](../spikes/electron-package/README.md). Still open: signing, notarization, an installer file, Windows and Linux.
 - [ ] Run one storage test on Bun, and the same test inside Electron against `node:sqlite`. Choose the test runner that works inside Electron.
 - [ ] Drive the minimal app with Playwright in one end-to-end test.
 - [x] Build one MCP tool with Effect's `McpServer` and call it from the first harness. Done on 2026-11-30 with OpenCode 2.4.3, in the same spike.
