@@ -4,9 +4,12 @@
 @effect/platform-node: gives Effect the Node process starter and standard input and output. The Effect spike uses it, and the app's main process will.
 @modelcontextprotocol/sdk: the official MCP library. The lockdown spike's test server uses it.
 @types/bun: the types of Bun's and Node's built-in modules, for the type check.
+@types/node: pins Node's types to the version Bun's types use. Without it, Bun hoists the older copy that electron brings, and the two clash in the type check.
 effect: the core library of the app (ARCHITECTURE §11). The Effect spike is its first use.
 oxfmt: the formatter.
 oxlint: the linter.
 oxlint-tsgolint: lets oxlint run the rules that read types, such as a promise nobody awaits.
 typescript: the compiler that runs the type check.
 zod: schemas in the lockdown spike only. The app uses Effect Schema.
+electron: the desktop app's runtime (ARCHITECTURE §11). The Electron snapshot spike is its first use.
+playwright-core: drives the page in an embedded tab through a relay (ARCHITECTURE §4.2). The Electron snapshot spike is its first use.

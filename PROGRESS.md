@@ -4,15 +4,18 @@
 
 The project is in Phase 0 of the [roadmap](./docs/ROADMAP.md). Phase 0 is a set of small throwaway tests of the assumptions the design rests on.
 
-The Effect spike is done. Its write-up is [spikes/effect-harness](./spikes/effect-harness/README.md): the ACP client works as an Effect service, a tool built with Effect's `McpServer` works with OpenCode, ACP v1 is the version to speak, and a held tool call is the pause. The owner chose Effect's `McpServer` on 2026-11-30, and the specs now say so. The next action is the real-model check, item 1 under Next.
+The Effect spike is done. Its write-up is [spikes/effect-harness](./spikes/effect-harness/README.md): the ACP client works as an Effect service, a tool built with Effect's `McpServer` works with OpenCode, ACP v1 is the version to speak, and a held tool call is the pause. The owner chose Effect's `McpServer` on 2026-11-30, and the specs now say so.
+
+The Electron snapshot spike is done. Its write-up is [spikes/electron-snapshot](./spikes/electron-snapshot/README.md): Playwright, in Electron's main process, drove an embedded `WebContentsView` tab through a relay that opens no port, in 20 rounds out of 20. The next action is the real-model check, item 1 under Next, after 04:00 on 1 December.
 
 ## Next
 
 1. Run the real-model check with `bun run real-model.ts` in `spikes/opencode-lockdown`. OpenCode's free models refused on 2026-11-30 with a retry time of about 21 hours, so try after 04:00 on 1 December, local time. With LM Studio open it can run sooner, with `bun run real-model.ts lmstudio/qwen/qwen3-30b-a3b-2507`.
-2. Take an accessibility snapshot of a page in an embedded Electron tab, and act on it.
-3. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
-4. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
-5. Add the OpenSSF Scorecard workflow once the repository has a release to score.
+2. Find why a cross-site iframe that Playwright pauses on start never resumes through Electron's debugger ([spikes/electron-snapshot](./spikes/electron-snapshot/README.md)). The spike works around it. Settle it before the browser engine is built.
+3. Give the desktop app a bundle ID of its own before it runs on a tester's machine. The stock Electron binary writes to `~/Library/Preferences/com.github.Electron.plist`, which every stock Electron binary shares.
+4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
+5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md).
+6. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 
 ## Questions
 
@@ -23,6 +26,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Ran the Electron snapshot spike: Playwright, in Electron's main process, took an accessibility snapshot of an embedded `WebContentsView` tab through a relay that opens no port and acted on it, in 20 rounds out of 20, with a cross-site iframe and a file upload. Added `electron` 44.11.5 and `playwright-core` 1.65.1, and pinned `@types/node` 26.6.11, as the owner approved. See [spikes/electron-snapshot](./spikes/electron-snapshot/README.md).
 - 2026-11-30 `AGENTS.md` says what an agent without a question tool does with a decision, as the owner chose after CodeRabbit's review.
 - 2026-11-30 The copied `unslop` skill notes, at its two steps that run a script, that the script is missing and what to do instead, as the owner chose after CodeRabbit's review.
 - 2026-11-30 Rule 10 in `AGENTS.md` names the formatter exception for the copied skills, as the owner asked.
