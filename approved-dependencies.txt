@@ -14,3 +14,4 @@ zod: schemas in the lockdown spike only. The app uses Effect Schema.
 electron: the desktop app's runtime (ARCHITECTURE §11). The Electron snapshot spike is its first use.
 playwright-core: drives the page in an embedded tab through a relay (ARCHITECTURE §4.2). The Electron snapshot spike is its first use.
 electron-builder: packages the desktop app into an installer (ARCHITECTURE §11). The Electron package spike is its first use.
+@effect/sql-sqlite-node: Effect SQL's SQLite driver on Node's built-in node:sqlite, so no native module is compiled (ARCHITECTURE §11). The storage spike is its first use.
