@@ -5,9 +5,15 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Wait a week after a release. Most hijacked releases are pulled within that time.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    # Wait a week after a release. Most hijacked releases are pulled within that time.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
