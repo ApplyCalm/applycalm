@@ -80,4 +80,4 @@ applycalm/
 
 ## License
 
-MIT (planned)
+MIT. See [LICENSE](./LICENSE).
