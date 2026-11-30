@@ -10,7 +10,7 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 
 **Goal:** Prove the assumptions the design rests on, with throwaway code, before building features.
 
-- [x] Take an accessibility snapshot of an embedded Electron tab and act on it (Playwright over a relay, or plain CDP). Done on 2026-11-30 on macOS with Playwright, through a relay in the main process that opens no port, in a `WebContentsView` tab: 20 rounds out of 20, with a cross-site iframe and a file upload. Written answer in [spikes/electron-snapshot](../spikes/electron-snapshot/README.md). Still open: Windows and Linux.
+- [x] Take an accessibility snapshot of an embedded Electron tab and act on it (Playwright over a relay, or plain CDP). Done on 2026-11-30 on macOS with Playwright, through a relay in the main process that opens no port, in a `WebContentsView` tab: 20 rounds out of 20, with a cross-site iframe and a file upload. Written answer in [spikes/electron-snapshot](../spikes/electron-snapshot/README.md). Still open: Windows and Linux, and the council's findings for Phase 1 in that README.
 - [ ] Sign in to an employer site that uses Google or another single sign-on inside the embedded browser.
 - [x] Drive OpenCode through ACP from an Effect service: start a session, give it ApplyCalm's MCP server, pause and cancel. Done on 2026-11-30 under Bun and Node, not yet inside Electron. ACP has no pause, so a held tool call is the pause. Written answer in [spikes/effect-harness](../spikes/effect-harness/README.md).
 - [x] Run the lockdown probe on OpenCode ([ARCHITECTURE §3.3](./ARCHITECTURE.md)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out. Done on 2026-11-30 with OpenCode 2.4.3: it passes. Written answer in [spikes/opencode-lockdown](../spikes/opencode-lockdown/README.md). Still open: one real-model run, blocked because both free models tried returned "Free usage limit reached".
@@ -23,7 +23,7 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 - [ ] Run one storage test on Bun, and the same test inside Electron against `node:sqlite`. Choose the test runner that works inside Electron.
 - [ ] Drive the minimal app with Playwright in one end-to-end test.
 - [x] Build one MCP tool with Effect's `McpServer` and call it from the first harness. Done on 2026-11-30 with OpenCode 2.4.3, in the same spike.
-- [ ] Run one council review by hand on a spike, with three models from different vendors, and judge how much of it is useful.
+- [x] Run one council review by hand on a spike, with three models from different vendors, and judge how much of it is useful. Done on 2026-11-30 on pull request 4, the Electron snapshot spike, with Claude Opus 5.5, GPT 6.2 Sol through Codex and Gemini 4 Neon through Antigravity. Of 18 findings once joined, 3 were faults in the spike, reproduced and fixed, 3 corrected its README, 8 are points for Phase 1 and 4 were dismissed. CodeRabbit had raised 1 of the 8. The owner chose to keep the council on every pull request that changes code from Phase 1, as [ENGINEERING §4.5](./ENGINEERING.md) says.
 
 ### Exit test
 
