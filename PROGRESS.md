@@ -6,7 +6,9 @@ The project is in Phase 0 of the [roadmap](./docs/ROADMAP.md). Phase 0 is a set 
 
 The Effect spike is done. Its write-up is [spikes/effect-harness](./spikes/effect-harness/README.md): the ACP client works as an Effect service, a tool built with Effect's `McpServer` works with OpenCode, ACP v1 is the version to speak, and a held tool call is the pause. The owner chose Effect's `McpServer` on 2026-11-30, and the specs now say so.
 
-The Electron snapshot spike is done. Its write-up is [spikes/electron-snapshot](./spikes/electron-snapshot/README.md): Playwright, in Electron's main process, drove an embedded `WebContentsView` tab through a relay that opens no port, in 20 rounds out of 20. The next action is the real-model check, item 1 under Next, after 04:00 on 1 December.
+The Electron snapshot spike is done. Its write-up is [spikes/electron-snapshot](./spikes/electron-snapshot/README.md): Playwright, in Electron's main process, drove an embedded `WebContentsView` tab through a relay that opens no port, in 20 rounds out of 20.
+
+In hand: the Phase 0 trial council review, run on pull request 4 as the owner chose on 2026-11-30. Claude Opus 5.5, GPT 6.2 Sol through Codex and Gemini 4 Neon through Antigravity each reviewed it alone. The next action is to confirm each finding by a run or by reading, fix what is wrong in the spike, and post the merged list on the pull request.
 
 ## Next
 
@@ -26,6 +28,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-11-30 Ran the trial council review on pull request 4. The Electron snapshot spike now refuses a round count of 0, never prints a previous run's result, and fails on a duplicate submission. Its README corrects what the spike proved and lists the council's findings for Phase 1.
 - 2026-11-30 Each round of the Electron snapshot spike reads only the records it sent, and the run exits with 1 when closing Playwright fails, as CodeRabbit asked on pull request 4.
 - 2026-11-30 The owner chose `WebContentsView` for embedded tabs, after the Electron snapshot spike.
 - 2026-11-30 Ran the Electron snapshot spike: Playwright, in Electron's main process, took an accessibility snapshot of an embedded `WebContentsView` tab through a relay that opens no port and acted on it, in 20 rounds out of 20, with a cross-site iframe and a file upload. Added `electron` 44.11.5 and `playwright-core` 1.65.1, and pinned `@types/node` 26.6.11, as the owner approved. See [spikes/electron-snapshot](./spikes/electron-snapshot/README.md).

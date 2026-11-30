@@ -165,7 +165,14 @@ async function main() {
     report["rounds"] = results;
     report["passed"] = results.filter((r) => r.ok).length;
     report["failed"] = results.filter((r) => !r.ok).length;
-    failed = results.some((r) => !r.ok) || results.length !== rounds;
+    report["applicationsReceived"] = sites.applications.length;
+    report["answersReceived"] = sites.answers.length;
+    // Each round reads one record per server, so only the totals show a duplicate.
+    failed =
+      results.some((r) => !r.ok) ||
+      results.length !== rounds ||
+      sites.applications.length !== rounds ||
+      sites.answers.length !== rounds;
     await browser.close();
   } catch (cause) {
     failed = true;
