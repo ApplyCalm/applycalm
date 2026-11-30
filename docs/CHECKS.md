@@ -123,6 +123,8 @@ Each line is a fault that fails the pass:
 - A pull request runs the checks from its own branch, so it can change a check. The judge rule keeps that change in a commit of its own, and the code owners file asks the owner to review it.
 - A commit by `dependabot[bot]` skips the commit rules, because Dependabot cannot write a `Verified:` line. Anyone can set that author name on a commit. GitHub shows who opened the pull request, so this is by eye.
 - The branch rules ask for no approving review, because GitHub does not let the only maintainer approve their own pull request. The owner's merge is the review.
+- An agent works through the owner's GitHub login, so the same login that opens a pull request can merge it or change the branch rules. That the owner merges is by eye.
+- The branch rules do not ask a pull request to be up to date with `main`. Two pull requests that each pass alone can fail together once both are merged. The `Check` job on `main` shows it.
 - gitleaks is downloaded by version and checksum in the workflow. Dependabot does not update it.
 - The rule against a cast with `as` is checked only where the cast narrows a type unsafely.
 
