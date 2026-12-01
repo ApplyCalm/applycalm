@@ -188,28 +188,28 @@ The browser pane, from the top:
 
 1. **Tabs:** this application's tabs only, and a new-tab button.
 2. **Toolbar:** back, forward, reload, the address with the domain in full ink and the path muted, then the driving mark, "Take control" or "Hand back", and "Save this job".
-3. **The page.**
+3. **The page.** It is a native view (ARCHITECTURE §4), so nothing the app draws can lie over it. A menu or a tooltip of the browser's toolbar opens downward only as far as the toolbar, or toward the agent pane, and the sidebar shown over the panes at the smallest size stays within the width of the sidebar and the agent pane.
 
 After the person marks it as applied, the application shows the CV that was sent, the answers given, the archived job description and the activity, and offers no action that would change them.
 
 ### Actions of the working screen
 
-| Action                                           | Control                                                                                    | Where                                         |
-| :----------------------------------------------- | :----------------------------------------------------------------------------------------- | :-------------------------------------------- |
-| Confirm the employer's site                      | "This is the employer's site" and "Not this site" buttons                                  | Site card                                     |
-| Prepare the application                          | "Tailor and fill", the main action, and "Skip"                                             | Fit card, and the header while the card waits |
-| Keep or drop one CV change                       | A switch on each change                                                                    | CV changes                                    |
-| Approve the CV                                   | "Approve CV", the main action                                                              | CV changes, and the header while they wait    |
-| Answer a question                                | A text box holding the draft, "Send answer", and a "Save for later applications" check box | Question card                                 |
-| Take the browser from the agent, or give it back | "Take control" or "Hand back"                                                              | Browser toolbar, beside the driving mark      |
-| Stop the agent                                   | The send button, which reads Stop while the agent works                                    | Message box                                   |
-| Write to the agent                               | The message box and its send button                                                        | Agent pane, at the bottom                     |
-| Review the filled form                           | "Review the form", which moves the focus to the browser                                    | Ready-to-submit card                          |
-| Record that it was sent                          | "Mark as applied", the main action once the form is ready                                  | Header                                        |
-| Change the status                                | "Move to", a menu of every status                                                          | Header                                        |
-| Browse                                           | Back, forward, reload, the address box, a new tab, closing a tab                           | Browser                                       |
-| Save a job seen while browsing                   | "Save this job"                                                                            | Browser toolbar                               |
-| Open another application                         | A row of "Working on"                                                                      | Sidebar                                       |
+| Action                                           | Control                                                                                                                                                                            | Where                                         |
+| :----------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------- |
+| Confirm the employer's site                      | "This is the employer's site" and "Not this site" buttons                                                                                                                          | Site card                                     |
+| Prepare the application                          | "Tailor and fill", the main action, and "Skip"                                                                                                                                     | Fit card, and the header while the card waits |
+| Keep or drop one CV change                       | A switch on each change                                                                                                                                                            | CV changes                                    |
+| Approve the CV                                   | "Approve CV", the main action                                                                                                                                                      | CV changes, and the header while they wait    |
+| Answer a question                                | A text box holding the draft, "Send answer", and a "Save for later applications" check box                                                                                         | Question card                                 |
+| Take the browser from the agent, or give it back | "Take control" or "Hand back"                                                                                                                                                      | Browser toolbar, beside the driving mark      |
+| Stop the agent                                   | The send button, which reads Stop while the agent works                                                                                                                            | Message box                                   |
+| Write to the agent                               | The message box and its send button                                                                                                                                                | Agent pane, at the bottom                     |
+| Review the filled form                           | "Review the form", which moves the focus to the browser                                                                                                                            | Ready-to-submit card                          |
+| Record that it was sent                          | "Mark as applied", the main action once the form is ready. On a site whose playbook records the submitting request, the application moves by itself when the person presses Submit | Header                                        |
+| Change the status                                | "Move to", a menu of every status                                                                                                                                                  | Header                                        |
+| Browse                                           | Back, forward, reload, the address box, a new tab, closing a tab                                                                                                                   | Browser                                       |
+| Save a job seen while browsing                   | "Save this job"                                                                                                                                                                    | Browser toolbar                               |
+| Open another application                         | A row of "Working on"                                                                                                                                                              | Sidebar                                       |
 
 The header holds one main action at a time: the one the application's state asks for. The person presses Submit in the employer's own form, and no control in ApplyCalm submits.
 
