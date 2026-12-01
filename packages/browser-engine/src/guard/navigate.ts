@@ -1,0 +1,60 @@
+// Layer 1 of the action guard for moving between pages (ARCHITECTURE §4.4). The agent names a
+// target, never an address it wrote, so it cannot send profile data out inside a link.
+import { isRestricted } from "./restricted.ts";
+
+export type Target =
+  /** The job link the person gave for this application. */
+  | { readonly kind: "job-link" }
+  /** A link of the current snapshot, by its reference. ApplyCalm loads it, never clicks it. */
+  | { readonly kind: "snapshot-link"; readonly ref: string }
+  /** A site's home address, with no path, query or fragment. */
+  | { readonly kind: "site-home"; readonly address: string };
+
+export interface PageLinks {
+  readonly jobLink: string;
+  /** Each link of the current snapshot: its reference and the address it points to. */
+  readonly links: ReadonlyMap<string, string>;
+}
+
+export type NavigateRefusal = "unknown_link" | "not_web" | "not_a_home_address" | "restricted_site";
+
+export type NavigateDecision =
+  | { readonly verdict: "allow"; readonly address: string }
+  | { readonly verdict: "refuse"; readonly reason: NavigateRefusal };
+
+const refuse = (reason: NavigateRefusal): NavigateDecision => ({ verdict: "refuse", reason });
+
+function parsed(address: string): URL | undefined {
+  return URL.canParse(address) ? new URL(address) : undefined;
+}
+
+const isWeb = (url: URL): boolean => url.protocol === "https:" || url.protocol === "http:";
+
+/** A home address: the scheme and the host, and nothing a page could read data from. */
+function isHome(url: URL, written: string): boolean {
+  const bare = url.pathname === "/" && url.search === "" && url.hash === "";
+  const noSignIn = url.username === "" && url.password === "";
+  return bare && noSignIn && !/[?#]/.test(written);
+}
+
+function addressOf(target: Target, page: PageLinks): NavigateDecision {
+  if (target.kind === "job-link") return { verdict: "allow", address: page.jobLink };
+  if (target.kind === "snapshot-link") {
+    const address = page.links.get(target.ref);
+    return address === undefined ? refuse("unknown_link") : { verdict: "allow", address };
+  }
+  const url = parsed(target.address);
+  if (url === undefined || !isWeb(url) || !isHome(url, target.address))
+    return refuse("not_a_home_address");
+  return { verdict: "allow", address: url.href };
+}
+
+/** Whether the agent may open the target, and the address ApplyCalm loads when it may. */
+export function decideNavigate(target: Target, page: PageLinks): NavigateDecision {
+  const found = addressOf(target, page);
+  if (found.verdict === "refuse") return found;
+  const url = parsed(found.address);
+  if (url === undefined || !isWeb(url)) return refuse("not_web");
+  if (isRestricted(url.hostname)) return refuse("restricted_site");
+  return { verdict: "allow", address: url.href };
+}

@@ -2,11 +2,13 @@
   "name": "@applycalm/browser-engine",
   "version": "0.0.1",
   "private": true,
-  "description": "ApplyCalm's built-in browser: its tabs, and later the snapshot, the act and the action guard.",
+  "description": "ApplyCalm's built-in browser: its tabs and the action guard's decision, and later the snapshot and the act.",
   "type": "module",
   "exports": {
     "./address": "./src/address.ts",
-    "./tab": "./src/tab.ts"
+    "./tab": "./src/tab.ts",
+    "./guard/act": "./src/guard/act.ts",
+    "./guard/navigate": "./src/guard/navigate.ts"
   },
   "devDependencies": {
     "electron": "45.4.1"
