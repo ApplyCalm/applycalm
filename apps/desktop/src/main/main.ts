@@ -14,6 +14,7 @@ import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { menuTemplate } from "./menu.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
+import { testRun } from "./test-run.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const RENDERER = join(here, "renderer");
@@ -39,9 +40,8 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 // Tests start the app in the background, so it never takes the owner's focus (AGENTS.md rule 1).
-const inBackground = process.env["APPLYCALM_BACKGROUND"] === "1";
-const userData = process.env["APPLYCALM_USER_DATA"];
-if (userData !== undefined && userData !== "") app.setPath("userData", userData);
+const { background: inBackground, userData } = testRun(process.env, APPLYCALM_TEST_BUILD);
+if (userData !== undefined) app.setPath("userData", userData);
 if (inBackground && process.platform === "darwin") app.setActivationPolicy("accessory");
 
 protocol.registerSchemesAsPrivileged([
