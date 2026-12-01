@@ -7,10 +7,12 @@ import { TestClock } from "effect/testing";
 import {
   addEntry,
   type Entry,
+  EntryNotFound,
   listEntries,
   loadProfile,
   type Profile,
   saveProfile,
+  updateEntry,
 } from "../src/profile.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
@@ -37,6 +39,7 @@ const ROLE: Entry = {
   endDate: null,
   bullets: ["Answered 40 tickets a week about the billing page"],
   skills: ["SQL", "Zendesk"],
+  useInCvs: true,
 };
 
 const STUDY: Entry = {
@@ -47,6 +50,7 @@ const STUDY: Entry = {
   endDate: "2021",
   bullets: [],
   skills: [],
+  useInCvs: true,
 };
 
 const PRIZE: Entry = {
@@ -57,6 +61,7 @@ const PRIZE: Entry = {
   endDate: null,
   bullets: [],
   skills: [],
+  useInCvs: false,
 };
 
 // 2026-12-02 at 09:30 UTC, so a saved profile's time is known.
@@ -151,4 +156,30 @@ void test("a profile whose saved lists were damaged fails to load, with no stand
       run(storageLayer(folder), loadProfile),
       /Expected a valid JSON string\n  at \["links"\]/,
     );
+  }));
+
+void test("editing an entry changes it in place, with its id, and leaves the others", () =>
+  inFolder(async (folder) => {
+    const [role, prize] = await run(
+      storageLayer(folder),
+      Effect.all([addEntry(ROLE), addEntry(PRIZE)]),
+    );
+    const edited: Entry = {
+      ...ROLE,
+      title: "Senior Support Engineer",
+      bullets: ["Wrote the help pages for the billing page"],
+      useInCvs: false,
+    };
+    await run(storageLayer(folder), updateEntry(role, edited));
+    assert.deepEqual(await run(storageLayer(folder), listEntries), [
+      { id: role, ...edited },
+      { id: prize, ...PRIZE },
+    ]);
+  }));
+
+void test("editing an entry that is not there fails, and adds nothing", () =>
+  inFolder(async (folder) => {
+    const missing = await run(storageLayer(folder), Effect.flip(updateEntry(7, ROLE)));
+    assert.deepEqual(missing, new EntryNotFound({ id: 7 }));
+    assert.equal(await run(storageLayer(folder), count("experience_items")), 0);
   }));
