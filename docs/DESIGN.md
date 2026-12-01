@@ -104,11 +104,181 @@ The owner named these on 2026-12-01:
 | Huntr or Teal | What one application row and one open application show                        |
 | Arc or Dia    | A browser with a side panel, for the built-in browser beside the agent's pane |
 
-The pictures and notes of step 2 are not collected yet.
+The notes of step 2 are in [design/reference-notes.md](./design/reference-notes.md): 13 pictures from the vendors' help pages, docs and release notes, each counted and named with its source page. The pictures stay out of the repository, as the owner chose on 2026-12-01. The notes found four gaps:
+
+- T3 Code's one picture is the hero of its README, which is a marketing picture, and no picture shows its built-in browser.
+- No Dia picture shows a page and the chat side panel together.
+- Huntr shows applications as cards on a board, and an open application as a window over the board, not a pane beside a list.
+- Only one Linear picture shows a list beside an open record.
 
 ## The design brief
 
-Not written yet. Step 3 writes it here.
+Written for step 3 from the [PRD](./PRD.md) and the notes. Step 4 builds it as preview pages, and the owner approves it in step 6. Until then every value here is a proposal.
+
+### Direction
+
+The owner chose this direction on 2026-12-01.
+
+- **Product:** a desktop app where the person's own AI agent fills job applications in a browser they can see, stops before Submit, and keeps track of each one.
+- **Character:** calm, exact, a little warm.
+- **World:** a paper folio on a desk, from the Folded Folio logo. Warm-grey neutrals in light, neutral greys in dark, and one ink-blue accent.
+- **Moments:** the CV changes, shown as a printed page with marks in the margin, and the Ready-to-submit card.
+- **Signature:** a mark on the browser's toolbar that says who is driving, the agent or the person.
+
+### The working screen
+
+The working screen is the Workspace. There the person, over and over:
+
+1. reads what the agent is doing, in the activity feed;
+2. confirms the employer's site, once for each application;
+3. reads the fit card and chooses Tailor and fill or Skip;
+4. turns each CV change on or off, then approves the CV;
+5. answers a question the agent could not answer from the profile;
+6. watches the form fill, and takes control when it needs a hand;
+7. reads the filled form and presses Submit on the employer's site, then marks the application as applied;
+8. opens the next application from the sidebar.
+
+### Panes
+
+At the usual window size, 1280 by 800, the Workspace has three panes side by side, from the start edge. In Arabic the order mirrors, so the sidebar is on the right.
+
+| Pane       | What it holds                                                                                         | Width                                              |
+| :--------- | :---------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
+| Sidebar    | The frame's navigation, then "Working on": the applications in progress, as in T3 Code's thread list  | 248 px                                             |
+| Agent pane | The open application: its header, the activity feed with its cards, and the message box at the bottom | 400 px. The person can drag it between 360 and 520 |
+| Browser    | The application's tabs, the toolbar with the driving mark, and the page                               | The rest, 632 px                                   |
+
+At the smallest window size, 960 by 640:
+
+- The sidebar is hidden. The sidebar button at the start of the page header shows it over the panes, and it hides again when the person picks an item.
+- The agent pane is 360 px and the browser takes the other 600.
+- The window cannot be made narrower than 960 or shorter than 640.
+
+### A row of the Applications list
+
+The list is grouped by status, as in Linear. Each group's header holds the status word, its icon and the count, such as "Needs you 3". The groups come in this order, the ones that wait on the person first: Needs you, Ready to submit, In progress, Inbox, Applied, Interview, Offer, Archived. An empty group is not shown.
+
+One row is 56 px tall and has two lines. From the start edge:
+
+1. The company's initial on a small square tinted from the neutrals. The app fetches no logos, because that would tell a logo service which companies the person applies to.
+2. Line 1: the role, cut with an ellipsis when it is long.
+3. Line 2, in the muted colour: the company, the location, and the route as an icon with a label for screen readers: the employer's site, a job board or email.
+4. At the end of line 1: when the application last changed, such as "2h" or "Mon", in tabular figures.
+5. At the end of line 2: the next step, in words, only on a row that waits on the person, such as "Question waiting", "CV changes to review" or "Ready since 09:40". Other rows show nothing there, so the rows that need the person stand out.
+
+The selected row has a fill one step darker than the list, and a row under the pointer has a fill half a step darker.
+
+In the Workspace's sidebar a row is shorter, 44 px: the role on line 1 and the company on line 2. At its end it shows the status word with its icon on a row that waits on the person, and when it last changed on the others, as in T3 Code.
+
+### An open application
+
+The agent pane, from the top:
+
+1. **Header:** the role, then the company and the confirmed site's domain in the muted colour. At the end are the status word with its icon, the "Move to" menu of statuses (from Huntr), and the one main action.
+2. **Facts:** a row of labelled chips under the header, as in Linear: Route, Site (confirmed, or "Confirm site"), Deadline, Salary, Location and CV version. A fact the application lacks is left out.
+3. **Activity feed**, newest at the bottom. Each step of the agent is a one-line row with its time, as in Linear's tool rows. A finished run folds into one line, such as "Worked for 2 min 14 s", as in T3 Code. Cards sit in the feed where they happened:
+   - the site card: the address the agent is about to fill, "This is the employer's site" and "Not this site";
+   - the fit card: strengths that match, real gaps, "Tailor and fill" and "Skip";
+   - the CV changes: a printed page, with each changed line marked in the margin, a switch for each change, and the profile entry the line comes from;
+   - a question card: the question, a suggested draft to edit, "Send answer", and "Save for later applications";
+   - the Ready-to-submit card: what was filled, a picture of the form, and "Review the form".
+4. **Message box:** the person writes to the agent. While the agent works, its send button becomes Stop.
+
+The browser pane, from the top:
+
+1. **Tabs:** this application's tabs only, and a new-tab button.
+2. **Toolbar:** back, forward, reload, the address with the domain in full ink and the path muted, then the driving mark, "Take control" or "Hand back", and "Save this job".
+3. **The page.**
+
+After the person marks it as applied, the application shows the CV that was sent, the answers given, the archived job description and the activity, and offers no action that would change them.
+
+### Actions of the working screen
+
+| Action                                           | Control                                                                                    | Where                                         |
+| :----------------------------------------------- | :----------------------------------------------------------------------------------------- | :-------------------------------------------- |
+| Confirm the employer's site                      | "This is the employer's site" and "Not this site" buttons                                  | Site card                                     |
+| Prepare the application                          | "Tailor and fill", the main action, and "Skip"                                             | Fit card, and the header while the card waits |
+| Keep or drop one CV change                       | A switch on each change                                                                    | CV changes                                    |
+| Approve the CV                                   | "Approve CV", the main action                                                              | CV changes, and the header while they wait    |
+| Answer a question                                | A text box holding the draft, "Send answer", and a "Save for later applications" check box | Question card                                 |
+| Take the browser from the agent, or give it back | "Take control" or "Hand back"                                                              | Browser toolbar, beside the driving mark      |
+| Stop the agent                                   | The send button, which reads Stop while the agent works                                    | Message box                                   |
+| Write to the agent                               | The message box and its send button                                                        | Agent pane, at the bottom                     |
+| Review the filled form                           | "Review the form", which moves the focus to the browser                                    | Ready-to-submit card                          |
+| Record that it was sent                          | "Mark as applied", the main action once the form is ready                                  | Header                                        |
+| Change the status                                | "Move to", a menu of every status                                                          | Header                                        |
+| Browse                                           | Back, forward, reload, the address box, a new tab, closing a tab                           | Browser                                       |
+| Save a job seen while browsing                   | "Save this job"                                                                            | Browser toolbar                               |
+| Open another application                         | A row of "Working on"                                                                      | Sidebar                                       |
+
+The header holds one main action at a time: the one the application's state asks for. The person presses Submit in the employer's own form, and no control in ApplyCalm submits.
+
+### Navigation
+
+| Destination   | Icon (lucide)       | Label         | Arabic label, a draft for the owner's review |
+| :------------ | :------------------ | :------------ | :------------------------------------------- |
+| Applications  | `BriefcaseBusiness` | Applications  | الطلبات                                      |
+| Workspace     | `AppWindow`         | Workspace     | مساحة العمل                                  |
+| My profile    | `UserRound`         | My profile    | ملفي الشخصي                                  |
+| CV            | `FileText`          | CV            | السيرة الذاتية                               |
+| Saved answers | `MessagesSquare`    | Saved answers | الإجابات المحفوظة                             |
+| Settings      | `Settings`          | Settings      | الإعدادات                                     |
+
+"Add job", with the `Plus` icon, is the main action of the Applications page. It sits in the page header, never among the destinations.
+
+### Colours
+
+Each colour is a token with a light and a dark value. Text meets 4.5 to 1 and the borders of controls 3 to 1, measured on the colours they sit on.
+
+| Token         | Light     | Dark      | Used for                                     |
+| :------------ | :-------- | :-------- | :------------------------------------------- |
+| `surface`     | `#f7f6f2` | `#161616` | The page and the panes                       |
+| `sunken`      | `#efede7` | `#111111` | The sidebar                                  |
+| `raised`      | `#fbfaf7` | `#1c1c1c` | Cards, menus, the message box                |
+| `paper`       | `#fffdf8` | `#20201e` | The printed CV page                          |
+| `ink`         | `#1d1c1a` | `#ededeb` | Text                                         |
+| `ink-muted`   | `#5c5952` | `#a6a49f` | Second lines, times, labels                  |
+| `line`        | `#dedad1` | `#2e2e2e` | Hairlines between panes and rows             |
+| `line-strong` | `#8c877c` | `#6e6e6e` | Borders of controls                          |
+| `accent`      | `#2b4a78` | `#93b2e0` | The main action, the current item, links     |
+| `accent-soft` | `#e4e9f1` | `#1f2733` | The fill of the current choice               |
+| `accent-ink`  | `#1f3557` | `#c9d8ef` | Text on `accent-soft`                        |
+| `attention`   | `#875400` | `#e0b45c` | The icon of Needs you                        |
+| `success`     | `#2f6b45` | `#7fc79a` | The icon of Applied and Offer, an added line |
+| `danger`      | `#a3291f` | `#e88a7a` | Errors, a removed line                       |
+
+Every large dark area has its red, green and blue within 5 of each other. The accent is ink blue, flat, with no gradient and no glow. A status is always a word with its icon, and colour only adds to them.
+
+### Type
+
+- **Typeface:** IBM Plex Sans for Latin and IBM Plex Sans Arabic for Arabic, installed from `@fontsource/ibm-plex-sans` and `@fontsource/ibm-plex-sans-arabic` 5.3.0, as the owner chose on 2026-12-01. No page loads a typeface from another site.
+- **Weights:** 400 and 500. 600 only for the role in an open application's header.
+- **Sizes:** 12 px for counts and times beside other text, 13 px for second lines and labels, 14 px for body text, 16 px for a section's heading and a page's title, 20 px for the role in an open application. A page's title is never a headline.
+- **Line height:** 1.5, and 1.6 for Arabic.
+- **Figures:** tabular wherever they line up, such as times and counts. A date, a time and a number are shown in the language's own form.
+
+### Corners, spacing and density
+
+- Corners: 4 px on chips, 6 px on controls and rows, 10 px on cards and menus, 14 px on the message box and the printed page.
+- Spacing on a 4 px grid. Space inside a group is smaller than space between groups.
+- Heights: 32 px for a sidebar item, 36 px for a button, 40 px for the browser's toolbar, 44 px for a row in the sidebar, 56 px for a row in the Applications list.
+- Panes are divided by a `line` hairline, never by a shadow. Only menus and the sidebar shown over the panes cast a soft neutral shadow.
+
+### The frame
+
+Every page sits in the same frame:
+
+- **Product name:** at the top of the sidebar, the Folded Folio mark and "ApplyCalm".
+- **Navigation:** the six destinations, each with its icon and label. The current one has the `accent-soft` fill and `accent-ink` text, and no other item does.
+- **Working on:** under the navigation, the applications in progress, as rows.
+- **The person's menu:** at the bottom of the sidebar, the person's initial and first name. It opens a menu that holds the language (English, العربية) and the appearance (Light, Dark, Follow the system), each showing the current choice.
+- **Page header:** the sidebar button, the page's title, and at the end the page's one main action, such as "Add job" on Applications.
+
+### The two moments and the signature
+
+- **The CV changes:** a sheet in the `paper` colour, set like the printed CV, with a soft shadow, the one place where depth is drawn. An added line is underlined in `success`, and a removed line is struck through in `danger`. Each changed line has a margin mark in `accent` that names the profile entry it comes from, and the switch to keep or drop it.
+- **The Ready-to-submit card:** a card in `raised` with a folded corner, from the logo, holding what was filled, a picture of the form, and "Review the form".
+- **The driving mark:** a pill on the browser's toolbar. While the agent drives, it reads "Agent is filling" with the `PenLine` icon. While the person drives, it reads "You have control" with the `Hand` icon. It appears nowhere else.
 
 ## The approved design
 
