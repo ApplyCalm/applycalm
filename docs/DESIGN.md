@@ -272,7 +272,7 @@ Every page sits in the same frame:
 - **Navigation:** the six destinations, each with its icon and label. The current one has the `accent-soft` fill and `accent-ink` text, and no other item does.
 - **Working on:** under the navigation, the applications in progress, as rows.
 - **The person's menu:** at the bottom of the sidebar, the person's initial and first name. It opens a menu that holds the language (English, العربية) and the appearance (Light, Dark, Follow the system), each showing the current choice.
-- **Page header:** the sidebar button, the page's title, and at the end the page's one main action, such as "Add job" on Applications.
+- **Page header:** the sidebar button, the page's title, and at the end the page's one main action, such as "Add job" on Applications. A form's Save sits under its last field instead, at the start edge, as the owner chose on 2026-12-01.
 
 ### The two moments and the signature
 

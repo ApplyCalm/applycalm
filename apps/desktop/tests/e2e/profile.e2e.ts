@@ -89,4 +89,31 @@ void test("in Arabic, the form holds the entry as it is written", LIMIT, async (
   }
 });
 
+/** How far the form's Save button sits below its last field, and whether the page header holds it. */
+function saveUnderFields(): { readonly gap: number; readonly inHeader: boolean } {
+  const save = document.querySelector("form button[type=submit]");
+  const fields = document.querySelectorAll(
+    "form :is(textarea, input:not([type=checkbox]), [role=checkbox])",
+  );
+  if (save === null || fields.length === 0) throw new Error("The form has no Save or no field");
+  const lastBottom = Math.max(...[...fields].map((field) => field.getBoundingClientRect().bottom));
+  return {
+    gap: save.getBoundingClientRect().top - lastBottom,
+    inHeader: save.closest("header") !== null,
+  };
+}
+
+void test("an entry's Save sits just under the form's last field", LIMIT, async () => {
+  const app = await startApp(freshFolder("profile-save"), ENGLISH);
+  try {
+    await setPageSize(app.page, USUAL);
+    await openScreen(app.page, "profile/clinic-booking");
+    const { gap, inHeader } = await app.page.evaluate(saveUnderFields);
+    assert.equal(inHeader, false, "Save sits in the page header");
+    assert.ok(gap >= 0 && gap <= 48, `Save sits ${gap} px below the last field`);
+  } finally {
+    await app.close();
+  }
+});
+
 void test("the app never came to the front while the tests ran", neverInFront);
