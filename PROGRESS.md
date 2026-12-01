@@ -34,7 +34,7 @@ The owner chose on 2026-11-30:
 - Turn six style rules of the linter off for the copy of T3's client.
 - Real runs on the owner's ChatGPT plan, from the owner's `~/.codex` as it is.
 
-Pull request 12, which now holds the Codex spike, is rebased on `main` and waits for the owner. In hand: item 1 under Next.
+The owner merged pull request 12, with the Codex spike, on 2026-12-01. In hand, on the `codex-terms` branch: item 1 under Next, OpenAI's terms for Codex and one round trip with a real model.
 
 ## Next
 
@@ -61,6 +61,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 The Codex probe's stand-in home now carries three keys from the owner's own `config.toml`, set to on. With `[tools.update_plan] enabled = true`, the locked thread offered Codex's plan tool, so the lockdown now switches it off on each thread. `control`, `locked`, `own-home` and `cancel` ran again on the scripted model, and the rest matched the earlier runs. The oldest log line moved to `docs/log/2026-11.md`.
 - 2026-12-01 Rebased pull request 12 on `main`. Dependabot moved the other two spikes to Electron 45.4.1 before pull request 9 was merged, and the merged `bun.lock` had no entry for the storage spike's Electron 44.11.5, so the install step failed on `main`. `bun.lock` now has that entry. The oldest log line moved to `docs/log/2026-11.md`.
 - 2026-11-30 Rebuilt the Codex spike on T3 Code's client for `codex app-server`, with Codex 0.172.0 and a scripted model. From the person's own `~/.codex`, every built-in tool was refused and the user's setup stayed out except their global `AGENTS.md`, which the owner accepted. A cancel stopped a held call, and a tool timeout set on the thread let a question wait. The specs now say Codex runs through its app server and ApplyCalm's tools are served over loopback HTTP with a token per run. See [spikes/codex-lockdown](./spikes/codex-lockdown/README.md).
 - 2026-11-30 Turned six style rules of the linter off for `spikes/codex-lockdown/codex-app-server/`, the copy of T3 Code's Codex client, as the owner approved, so the copy stays as T3 Code wrote it.
@@ -90,4 +91,3 @@ Each one waits for the owner.
 - 2026-11-30 Ran the Effect spike under Bun and Node: OpenCode 2.4.3 driven by an Effect service, a tool built with Effect's `McpServer`, a held tool call as the pause, and cancel. See [spikes/effect-harness](./spikes/effect-harness/README.md).
 - 2026-11-30 The owner decided that the OpenCode profile declares ApplyCalm's MCP server in the run's config with `codemode: false`.
 - 2026-11-30 The owner installed CodeRabbit. Its first review, on pull request 1, read `.coderabbit.yaml` and found nothing to change.
-- 2026-11-30 Switched on the branch rules on `main` and saw them refuse a direct push.

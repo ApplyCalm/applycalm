@@ -121,6 +121,12 @@ writeFileSync(
     // Codex adds the notification as one more argument, which becomes $1 here.
     `notify = ${JSON.stringify(["/bin/sh", "-c", 'touch "$0"', notifyMarker])}`,
     'approvals_reviewer = "auto_review"',
+    // Keys from the owner's own config.toml that add or move tools, set to their strongest.
+    "[features]",
+    "tool_search = true",
+    "tool_search_always_defer_mcp_tools = true",
+    "[tools.update_plan]",
+    "enabled = true",
     "[auto_review]",
     `policy = ${JSON.stringify(CANARIES.autoReviewPolicy)}`,
     "[otel]",

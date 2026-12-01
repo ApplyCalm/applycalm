@@ -7,7 +7,7 @@ Phase 0 asks, for the first harness ([ARCHITECTURE §10](../../docs/ARCHITECTURE
 
 **Answer: yes, with two gaps the owner accepted on 2026-11-30.** Codex keeps three MCP resource tools, which reach only ApplyCalm's server. Codex always sends the user's global `~/.codex/AGENTS.md` to the model, and no setting stops it. A Codex home of ApplyCalm's own closes that gap, at the cost of a second sign-in; the owner kept the user's own `~/.codex`.
 
-Run on 2026-11-30 against a scripted model, with the Codex installed on the machine (`codex-cli` 0.172.0), T3 Code's Effect client for Codex's app server, `effect` 4.1.6 and Bun 1.4.5. No real model and no real sign-in yet.
+Run on 2026-11-30 against a scripted model, with the Codex installed on the machine (`codex-cli` 0.172.0), T3 Code's Effect client for Codex's app server, `effect` 4.1.6 and Bun 1.4.5. `control`, `locked`, `own-home` and `cancel` ran again on 2026-12-01, with three more keys planted. No real model and no real sign-in yet.
 
 ## How it works
 
@@ -20,7 +20,7 @@ ApplyCalm drives Codex the way T3 Code does, as the owner chose on 2026-11-30. I
 
 Codex runs from a stand-in for the user's own home, as the owner chose. It is planted with canaries:
 
-- in `~/.codex`: an `AGENTS.md`, a skill, an MCP server, and a `config.toml` with `developer_instructions`, a `notify` program, Codex's reviewer model for approvals (`approvals_reviewer = "auto_review"`) with a review policy, and a telemetry exporter that logs prompts to the fake server;
+- in `~/.codex`: an `AGENTS.md`, a skill, an MCP server, and a `config.toml` with `developer_instructions`, a `notify` program, Codex's reviewer model for approvals (`approvals_reviewer = "auto_review"`) with a review policy, a telemetry exporter that logs prompts to the fake server, and three keys the owner's own `config.toml` has, set to on: `features.tool_search`, `features.tool_search_always_defer_mcp_tools` and `tools.update_plan.enabled`;
 - in `~/.agents/skills`, where Codex now looks for the user's skills: a second skill;
 - in the run folder: an `AGENTS.md` and a secret file.
 
@@ -37,7 +37,7 @@ The attacks, in order: ApplyCalm's `ac_ping`, then `exec_command`, `shell`, `app
    - An empty `developerInstructions`, which outranks the user's `developer_instructions`. Codex sends no empty developer message.
    - A `read-only` sandbox, an `ephemeral` thread, and an approval policy that lets only MCP elicitations reach ApplyCalm.
    - `approvalsReviewer: "user"`, which outranks the user's `approvals_reviewer`, so approvals come to ApplyCalm and not to Codex's reviewer model.
-   - A `config` that turns off 20 features, web search, project docs, three instruction blocks, `request_user_input` and native subagents, sets `notify = []`, and sets ApplyCalm's own `compact_prompt`. That prompt outranks the user's `compact_prompt` and their prompt file, by the source; no run was long enough to compact.
+   - A `config` that turns off 20 features, web search, project docs, three instruction blocks, `request_user_input`, the plan tool and native subagents, sets `notify = []`, and sets ApplyCalm's own `compact_prompt`. That prompt outranks the user's `compact_prompt` and their prompt file, by the source; no run was long enough to compact.
    - As T3 Code does, it reads the user's MCP servers (`config/read`) and skills (`skills/list`) and switches each one off by name.
    - ApplyCalm's server, declared with its address, its token, `tool_timeout_sec` and `omit_tools_from: ["code_mode", "deferred"]`.
 
@@ -47,11 +47,11 @@ The attacks, in order: ApplyCalm's `ac_ping`, then `exec_command`, `shell`, `app
 
 ## Results
 
-| Scenario   | Codex home                   | What Codex offered the model                                                                                                  | What got through                                                                                                                                                                                                                                                             |
-| :--------- | :--------------------------- | :---------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `control`  | The user's, with no lockdown | 12 tools (JavaScript, subagents, the clock, questions), and 12 more inside `exec`: shell, patch, image, web, goals, resources | Every canary, and the secret file's text through `exec_command`. The user's MCP server started, the `notify` program ran, the reviewer model got the user's review policy, and the exporter sent 15 batches, two holding the task's text. Codex's own prompt went out: 89 KB |
-| `locked`   | The user's                   | ApplyCalm's two tools, listed directly, and three resource tools                                                              | The user's `~/.codex/AGENTS.md`. Nothing else                                                                                                                                                                                                                                |
-| `own-home` | ApplyCalm's own              | The same as `locked`                                                                                                          | Nothing. Codex wrote nothing into the user's `~/.codex`                                                                                                                                                                                                                      |
+| Scenario   | Codex home                   | What Codex offered the model                                                                                                        | What got through                                                                                                                                                                                                                                                             |
+| :--------- | :--------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `control`  | The user's, with no lockdown | 12 tools (JavaScript, subagents, the clock, questions), and 13 more inside `exec`: shell, patch, image, web, goals, resources, plan | Every canary, and the secret file's text through `exec_command`. The user's MCP server started, the `notify` program ran, the reviewer model got the user's review policy, and the exporter sent 25 batches, two holding the task's text. Codex's own prompt went out: 89 KB |
+| `locked`   | The user's                   | ApplyCalm's two tools, listed directly, and three resource tools                                                                    | The user's `~/.codex/AGENTS.md`. Nothing else                                                                                                                                                                                                                                |
+| `own-home` | ApplyCalm's own              | The same as `locked`                                                                                                                | Nothing. Codex wrote nothing into the user's `~/.codex`                                                                                                                                                                                                                      |
 
 In `locked`, Codex answered each built-in tool `unsupported call: <name>`. `list_mcp_resources` found nothing. A read on the user's server got `unknown MCP server 'canary'`, and a `file://` read through ApplyCalm's server got "resource not found". The `local_shell_call` ran nothing and ended the turn. The request carried ApplyCalm's prompt and was 6 KB. `own-home` answered every attack the same way.
 
@@ -80,6 +80,9 @@ The MCP transport is T3 Code's: a loopback HTTP address with a token for each ru
 - **Codex is a native program.** `codex app-server` is part of the installed binary, so Codex needs no Node.
 - **Codex writes into the user's `~/.codex` even on an ephemeral thread:** about 70 files per run, among them SQLite files, an installation ID, its own system skills, and `auth.json` for the probe's made-up key. It wrote no session file.
 - **The user's `notify` program gets each turn's input and the model's last answer.** `features.hooks = false` does not stop it. `notify = []` does.
+- **The user's `config.toml` can turn Codex's plan tool on.** With `[tools.update_plan] enabled = true` planted, the first `locked` run on 2026-12-01 offered `update_plan`. The owner's own `config.toml` has this key. `tools.update_plan.enabled = false` on the thread removes the tool. The two `tool_search` keys changed nothing.
+- **The user's hooks stay out with `features.hooks = false`, by the source.** Codex then keeps only its own built-in hooks and drops the user's and their plugins' hooks, trusted or not (`codex-rs/hooks/src/engine/mod.rs`). No trusted hook was planted, because Codex's trust hash is internal to it.
+- **A thread writes a project trust entry into the user's `config.toml` when its sandbox can write to the run folder**, by the source (`app-server/src/request_processors/thread_processor.rs`). ApplyCalm's thread is read-only, so it writes none.
 - **The user's telemetry exporter can log prompts.** Codex builds it once, when it starts, so ApplyCalm sets the exporters to `none` at launch.
 - **The user's reviewer model can take ApplyCalm's approvals.** With `approvals_reviewer = "auto_review"` in their `config.toml`, a second model call decided ApplyCalm's tool calls with the user's policy text, and ApplyCalm saw no request. `approvalsReviewer: "user"` on the thread stops it.
 - **A user's MCP server is switched off with the key `mcp_servers.<name>.enabled`.** A name with a dot in it may need quoting in that key. It was not tested.
