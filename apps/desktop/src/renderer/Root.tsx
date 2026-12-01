@@ -1,9 +1,8 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { useEffect, useState } from "react";
 import { directionOf, type Settings } from "../shared/settings.ts";
-import { type Destination } from "./frame/AppFrame.tsx";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
-import { NotBuilt } from "./frame/NotBuilt.tsx";
+import { isNotBuilt, NotBuilt } from "./frame/NotBuilt.tsx";
 import { Preview } from "./preview/Preview.tsx";
 import { SettingsPage } from "./settings/SettingsPage.tsx";
 import { type SettingsState, useSettings } from "./use-settings.ts";
@@ -15,12 +14,6 @@ interface RootProps {
 }
 
 const PREVIEW = "#preview/";
-const NOT_BUILT: ReadonlySet<string> = new Set(["applications", "profile", "cv", "answers"]);
-
-function isNotBuilt(route: string): route is Destination {
-  return NOT_BUILT.has(route);
-}
-
 /** The address after the #, such as "settings" or "preview/workspace". */
 function currentRoute(): string {
   return location.hash.slice(1);

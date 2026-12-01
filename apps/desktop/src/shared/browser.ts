@@ -34,3 +34,14 @@ export type TabState = typeof TabStateSchema.Type;
 
 /** Throws when the value is not a whole tab state. */
 export const parseTabState = Schema.decodeUnknownSync(TabStateSchema);
+
+/**
+ * The page measures in its own pixels, which the window's zoom scales, and the tab is placed in
+ * the window's pixels.
+ */
+export const toWindowPixels = (bounds: Bounds, zoom: number): Bounds => ({
+  x: Math.round(bounds.x * zoom),
+  y: Math.round(bounds.y * zoom),
+  width: Math.round(bounds.width * zoom),
+  height: Math.round(bounds.height * zoom),
+});

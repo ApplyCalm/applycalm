@@ -6,6 +6,7 @@ import {
   BoundsSchema,
   parseTabState,
   PlaceSchema,
+  toWindowPixels,
 } from "../../src/shared/browser.ts";
 
 const isBounds = Schema.is(BoundsSchema);
@@ -51,4 +52,11 @@ void test("a tab's state is read whole, or not at all", () => {
     failed: "ERR_NAME_NOT_RESOLVED",
   });
   assert.throws(() => parseTabState({ ...state, loading: "no" }));
+});
+
+void test("the page's bounds become the window's pixels at the window's zoom", () => {
+  const bounds = { x: 648, y: 80, width: 632, height: 720 };
+  assert.deepEqual(toWindowPixels(bounds, 1), bounds);
+  assert.deepEqual(toWindowPixels(bounds, 1.2), { x: 778, y: 96, width: 758, height: 864 });
+  assert.deepEqual(toWindowPixels(bounds, 0.5), { x: 324, y: 40, width: 316, height: 360 });
 });

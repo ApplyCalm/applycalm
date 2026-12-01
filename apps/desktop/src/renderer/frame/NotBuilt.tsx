@@ -3,6 +3,13 @@ import { PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { AppFrame, type Destination, destinationName } from "./AppFrame.tsx";
 
+const NOT_BUILT: ReadonlySet<string> = new Set(["applications", "profile", "cv", "answers"]);
+
+/** A destination with no real screen yet. */
+export function isNotBuilt(route: string | undefined): route is Destination {
+  return route !== undefined && NOT_BUILT.has(route);
+}
+
 interface NotBuiltProps {
   readonly route: string;
   readonly current: Destination;

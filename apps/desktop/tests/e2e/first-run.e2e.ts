@@ -36,6 +36,12 @@ for (const language of ["en", "ar"] as const) {
         await openScreen(app.page, "first");
         const sidebar = app.page.locator("[data-part=sidebar]");
         assert.equal(await sidebar.locator("a[href^='#preview/workspace/']").count(), 0);
+        // The frame's links stay in the first run, where nothing made up is shown.
+        const links = await sidebar
+          .locator("a[href^='#']")
+          .evaluateAll((all) => all.map((link) => link.getAttribute("href") ?? ""));
+        assert.ok(links.length > 0, "the sidebar has no links");
+        for (const link of links) assert.match(link, /^#preview\/first\//, link);
         assert.match((await sidebar.textContent()) ?? "", new RegExp(words.nothing));
         assert.equal(
           (await sidebar.locator("[data-part=person]").textContent())?.trim(),
