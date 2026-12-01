@@ -1,0 +1,30 @@
+import { useTranslation } from "react-i18next";
+import { clock } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import type { Listed, Waiting } from "../preview/model.ts";
+import { Icon } from "../ui/Icon.tsx";
+import { statusMark } from "../workspace/words.ts";
+
+/**
+ * What a row that waits on the person asks for next, in words, so each such row says something
+ * different. A row that waits on no one shows nothing (DESIGN.md, A row of the Applications list).
+ */
+export function NextStep({ application }: { readonly application: Listed }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  if (application.waiting === undefined) return null;
+  const mark = statusMark(application.status);
+  const words: Record<Waiting, string> = {
+    site: t("waiting.site"),
+    fit: t("waiting.fit"),
+    question: t("waiting.question"),
+    cvChanges: t("waiting.cvChanges"),
+    ready: t("waiting.readySince", { time: clock(application.changed, language) }),
+  };
+  return (
+    <span data-next="" className="flex shrink-0 items-center gap-1 text-meta text-ink-muted">
+      <Icon icon={mark.icon} className={`size-3.5 ${mark.tone}`} />
+      {words[application.waiting]}
+    </span>
+  );
+}

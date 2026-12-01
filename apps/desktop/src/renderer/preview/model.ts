@@ -135,6 +135,18 @@ export interface Tab {
   readonly path: string;
 }
 
+/** What a row of the Applications list shows. Every application in progress is one too. */
+export interface Listed {
+  readonly id: string;
+  readonly role: string;
+  readonly company: string;
+  readonly location: string;
+  readonly route: Route;
+  readonly status: Status;
+  readonly changed: Date;
+  readonly waiting?: Waiting;
+}
+
 export interface Application {
   readonly id: string;
   readonly role: string;

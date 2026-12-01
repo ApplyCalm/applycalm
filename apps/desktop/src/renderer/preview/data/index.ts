@@ -1,7 +1,8 @@
-import type { Application } from "../model.ts";
+import type { Application, Listed } from "../model.ts";
 import { fernbrook } from "./fernbrook.ts";
 import { kestrel } from "./kestrel.ts";
 import { orchard } from "./orchard.ts";
+import { OTHERS } from "./others.ts";
 import { saffron } from "./saffron.ts";
 import { tallbird } from "./tallbird.ts";
 import { waha } from "./waha.ts";
@@ -20,3 +21,6 @@ export const WORKING_ON: readonly Application[] = [
 
 /** The application the Workspace opens on: the one that is ready to submit. */
 export const FIRST_OPEN = fernbrook;
+
+/** Every application of the Applications list: a working day's worth. */
+export const APPLICATIONS: readonly Listed[] = [...WORKING_ON, ...OTHERS];

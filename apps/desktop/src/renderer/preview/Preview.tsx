@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Applications } from "../applications/Applications.tsx";
 import { Frame, SidebarButton } from "../frame/Frame.tsx";
 import { type Destination, destinationName } from "../frame/Sidebar.tsx";
 import type { SettingsState } from "../use-settings.ts";
@@ -35,5 +36,6 @@ function destinationOf(page: string | undefined): Destination {
 export function Preview({ route, state }: PreviewProps) {
   const [page, id] = route.split("/");
   if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;
+  if (page === "applications") return <Applications route={route} selectedId={id} state={state} />;
   return <NotDrawn route={route} current={destinationOf(page)} state={state} />;
 }

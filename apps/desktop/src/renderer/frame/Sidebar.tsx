@@ -13,11 +13,12 @@ import { useTranslation } from "react-i18next";
 import { sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { NOW, WORKING_ON } from "../preview/data/index.ts";
-import type { Application, Waiting } from "../preview/model.ts";
+import type { Application } from "../preview/model.ts";
 import { FOCUS } from "../ui/Button.tsx";
+import { CutText } from "../ui/CutText.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import type { SettingsState } from "../use-settings.ts";
-import { statusMark, statusWord } from "../workspace/words.ts";
+import { NextStep } from "../applications/NextStep.tsx";
 import { PersonMenu } from "./PersonMenu.tsx";
 
 export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
@@ -76,42 +77,22 @@ function Destinations({ current, onPick }: Pick<SidebarProps, "current" | "onPic
   );
 }
 
-/** What a row that waits on the person asks for next, so each such row says something different. */
-function NextStep({ application }: { readonly application: Application }) {
-  const { t } = useTranslation();
-  if (application.waiting === undefined) return null;
-  const mark = statusMark(application.status);
-  const words: Record<Waiting, string> = {
-    site: t("waiting.site"),
-    fit: t("waiting.fit"),
-    question: t("waiting.question"),
-    cvChanges: t("waiting.cvChanges"),
-    ready: statusWord(t, application.status),
-  };
-  return (
-    <span className="flex shrink-0 items-center gap-1 text-meta text-ink-muted">
-      <Icon icon={mark.icon} className={`size-3.5 ${mark.tone}`} />
-      {words[application.waiting]}
-    </span>
-  );
-}
-
 function Row({ application }: { readonly application: Application }) {
   const language = useLanguage();
   return (
     <span className="min-w-0 flex-1 text-small">
       <span className="flex items-baseline gap-2">
-        <span className="min-w-0 flex-1 truncate font-medium text-ink">
-          <bdi>{application.role}</bdi>
-        </span>
+        <CutText
+          data-role=""
+          text={application.role}
+          className="min-w-0 flex-1 font-medium text-ink"
+        />
         <span className="shrink-0 text-meta text-ink-muted tabular-nums">
           {sinceShort(application.changed, NOW, language)}
         </span>
       </span>
       <span className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-ink-muted">
-          <bdi>{application.company}</bdi>
-        </span>
+        <CutText text={application.company} className="min-w-0 flex-1 text-ink-muted" />
         <NextStep application={application} />
       </span>
     </span>
