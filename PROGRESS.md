@@ -78,6 +78,8 @@ Each one waits for the owner.
 4. How does a person with no AI account start? OpenCode's free models were the only free route ([roadmap](./docs/ROADMAP.md), open decisions). The answer is needed before Phase 3.
 5. Keep or change the shapes Claude gave the profile's storage on 2026-12-02, where ARCHITECTURE §6.2 names a column and not what it holds. `links_json` is a list of addresses. `work_auth_json` is a list of lines, one for each country, in the person's words. `preferences_json` maps a name to a value, both text, and `languages_json` is a list of names. A date is a year or a year and a month, such as 2023 or 2023-04, and an entry with no end date is one the person still holds, or one with a single date. Entries list the latest start first, and those with no date last. The profile's id is always 1, because a person keeps one profile.
 
+6. Say yes or no to two dependencies for CV import (ARCHITECTURE §7, step 1), which reads text from a PDF or DOCX on the person's computer (AGENTS.md, rule 12). Claude recommends `pdfjs-dist`, Mozilla's PDF.js, for PDF text, and `mammoth` for DOCX text, each pinned to its current version with a line in `approved-dependencies.txt`. Neither sends a file anywhere. Without them, import cannot be built, so the CVs screen would need a form to write a CV by hand first.
+
 ## Log
 
 - 2026-12-02 The owner approved the 24 pictures of CV import, and they joined `docs/design/approved/cv/import`.
