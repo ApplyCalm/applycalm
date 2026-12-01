@@ -170,7 +170,7 @@ On a row whose posting closed before the person applied, line 2 ends its muted f
 
 The selected row has a fill one step darker than the list, and a row under the pointer has a fill half a step darker.
 
-In the Workspace's sidebar a row is shorter, 44 px: the role on line 1 and the company on line 2. At its end it shows the status word with its icon on a row that waits on the person, and when it last changed on the others, as in T3 Code.
+In the Workspace's sidebar a row is 52 px, with 2 px above and below it and a `line` hairline between rows, so each row reads as its own, as the owner asked on 2026-12-02: the role on line 1 and the company on line 2. At its end it shows the status word with its icon on a row that waits on the person, and when it last changed on the others, as in T3 Code.
 
 ### An open application
 
@@ -309,7 +309,7 @@ Every large dark area has its red, green and blue within 5 of each other. The ac
 
 - Corners: 4 px on chips, 6 px on controls and rows, 10 px on cards and menus, 14 px on the message box and the printed page.
 - Spacing on a 4 px grid. Space inside a group is smaller than space between groups.
-- Heights: 32 px for a sidebar item, 36 px for a button, 40 px for the browser's toolbar, 44 px for a row in the sidebar, 56 px for a row in the Applications list.
+- Heights: 32 px for a sidebar item, 36 px for a button, 40 px for the browser's toolbar, 52 px for a row in the sidebar, 56 px for a row in the Applications list.
 - Panes are divided by a `line` hairline, never by a shadow. Only menus and the sidebar shown over the panes cast a soft neutral shadow.
 
 ### The frame
