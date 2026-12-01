@@ -59,9 +59,10 @@ In hand on the branch `tar-8`, after `main`: a high advisory on `tar` 7.5.24 (GH
 Each one waits for the owner.
 
 1. Keep or change three choices Claude made on 2026-12-01 while building the tab, each its own recommendation. The tab keeps Electron's own user agent, as "does not disguise itself" reads, where T3 Code gives Chrome's. An address with no scheme opens over https, and words that are not an address open nothing, since the app has no search. A page that does not open says "This page did not open" in the page area, and a bridge that fails says "The browser did not answer", in the style of the approved "No page open".
-2. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The owner chose on 2026-11-30 to send them later. The answer is needed before Phase 2.
-3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
-4. How does a person with no AI account start? OpenCode's free models were the only free route ([roadmap](./docs/ROADMAP.md), open decisions). The answer is needed before Phase 3.
+2. Choose how to clear GHSA-c859-jr93-m5j4, a moderate minimatch advisory published on 2026-12-01. It fails the required `audit` job on every pull request and on `main`, so no pull request can merge. The affected copies, 9.0.9 and 10.2.6, come from `electron-builder`, which packs the app and does not ship in it. No fixed 9.x or 10.x exists, only 11.0.8 and later. Claude recommends adding `--ignore=GHSA-c859-jr93-m5j4` to the audit step, with the same removal condition as Next 6, because the owner made that choice for GHSA-g3hv-75wg-m249 in the same chain. The alternative is an override that forces minimatch 11 on `electron-builder`, which may break packing. Both need the owner's yes (rules 12 and 20).
+3. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The owner chose on 2026-11-30 to send them later. The answer is needed before Phase 2.
+4. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
+5. How does a person with no AI account start? OpenCode's free models were the only free route ([roadmap](./docs/ROADMAP.md), open decisions). The answer is needed before Phase 3.
 
 ## Log
 
