@@ -1,25 +1,14 @@
 // The app that starts: its two switches, what each changes, and that both survive a restart.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
 import type { Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
-import { BUNDLE_ID, frontBundleId, LIMIT, runSecondCopy, startApp } from "./app.ts";
+import { freshFolder, LIMIT, runSecondCopy, startApp, watchFront } from "./app.ts";
 
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e");
-const fronts: string[] = [];
-const samplerErrors: string[] = [];
-let sampler: NodeJS.Timeout | undefined;
-
-function freshFolder(name: string): string {
-  const folder = join(runs, name);
-  rmSync(folder, { recursive: true, force: true });
-  mkdirSync(folder, { recursive: true });
-  return folder;
-}
+const neverInFront = watchFront();
 
 const radios = (page: Page, group: string) =>
   page.getByRole("radiogroup", { name: group }).getByRole("radio");
@@ -37,20 +26,6 @@ const ENGLISH_LIGHT: Settings = { language: "en", appearance: "light" };
 
 const prefersDark = (page: Page) =>
   page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
-
-before(() => {
-  sampler = setInterval(() => {
-    try {
-      fronts.push(frontBundleId());
-    } catch (error) {
-      samplerErrors.push(String(error));
-    }
-  }, 100);
-}, LIMIT);
-
-after(() => {
-  clearInterval(sampler);
-}, LIMIT);
 
 void test(
   "the appearance control names light, dark and the system's, with one current",
@@ -251,8 +226,4 @@ void test("the page can load its own address again", LIMIT, async () => {
   }
 });
 
-void test("the app never came to the front while the tests ran", () => {
-  assert.deepEqual(samplerErrors, []);
-  assert.ok(fronts.length > 0, "the sampler took no samples");
-  assert.equal(fronts.filter((id) => id === BUNDLE_ID).length, 0);
-});
+void test("the app never came to the front while the tests ran", neverInFront);

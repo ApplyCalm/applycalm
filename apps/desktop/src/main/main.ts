@@ -91,10 +91,10 @@ function showMenu(text: i18n): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(text.t, process.platform)));
 }
 
-// A test run never takes the owner's focus. A person's run comes to the front.
+// A test run never shows its window, so it never covers the owner's work or takes the focus,
+// as the owner asked on 2026-12-01. A person's run comes to the front.
 function reveal(window: BrowserWindow): void {
-  if (inBackground) window.showInactive();
-  else window.show();
+  if (!inBackground) window.show();
 }
 
 function openWindow(): BrowserWindow {
@@ -110,6 +110,8 @@ function openWindow(): BrowserWindow {
       sandbox: true,
       nodeIntegration: false,
       session: session.defaultSession,
+      // The test run's window is never shown, and its page must still draw and run its timers.
+      backgroundThrottling: !inBackground,
     },
   });
   lockDown(window);
