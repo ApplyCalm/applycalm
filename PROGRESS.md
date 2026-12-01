@@ -40,6 +40,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Built the message-file half of the check for rule 23: `checks/messages.ts` refuses a key missing from a language, a key English lacks, an empty message, an unused English key and a key built at run time. `bun run check:repo` refused three planted faults.
 - 2026-12-01 Built the app that starts (DESIGN.md step 1) in `apps/desktop`: Electron serves the page from its own `applycalm://` scheme with a strict content security policy, and the page offers the language and the appearance with Base UI, lucide icons and i18next. The main process keeps both in `settings.json`. Five end-to-end tests pass on Electron's Node, and the app never came to the front. Playwright emulates a light scheme on a page it attaches to, so the tests turn that off.
 - 2026-12-01 Built the IPC half of the check for rule 26: under `apps/*/src/`, the linter refuses `ipcMain` outside `apps/desktop/src/main/ipc.ts`, the one file that registers handlers, each with a schema. `bun run lint` refused a planted file.
 - 2026-12-01 Added `apps/desktop/tsconfig.json`, the desktop app's type-check settings. It keeps the root's strict options and adds the DOM, React's JSX and JSON imports. It is a judge path.
@@ -69,4 +70,3 @@ Each one waits for the owner.
 - 2026-11-30 Ran the Electron snapshot spike: Playwright, in Electron's main process, took an accessibility snapshot of an embedded `WebContentsView` tab through a relay that opens no port and acted on it, in 20 rounds out of 20, with a cross-site iframe and a file upload. Added `electron` 44.11.5 and `playwright-core` 1.65.1, and pinned `@types/node` 26.6.11, as the owner approved. See [spikes/electron-snapshot](./spikes/electron-snapshot/README.md).
 - 2026-11-30 `AGENTS.md` says what an agent without a question tool does with a decision, as the owner chose after CodeRabbit's review.
 - 2026-11-30 The copied `unslop` skill notes, at its two steps that run a script, that the script is missing and what to do instead, as the owner chose after CodeRabbit's review.
-- 2026-11-30 Rule 10 in `AGENTS.md` names the formatter exception for the copied skills, as the owner asked.
