@@ -129,6 +129,7 @@ function plantFaults(): void {
   add("p", "Tiny").style.fontSize = "10px";
   add("p", "Applied 2026-11-17");
   add("p", "Faint words").style.color = "#e6e6e6";
+  add("p", "Bold words").style.fontWeight = "700";
   pane.prepend(document.createElement("button"));
   const cut = add("p", "A line far too long for the narrow box it sits in");
   Object.assign(cut.style, { width: "40px", overflow: "hidden", whiteSpace: "nowrap" });
@@ -182,6 +183,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
     const expected = [
       /^2 first-level headings/,
       /^Text under 12 px/,
+      /^Weight 700 outside the open application's role: "Bold words"/,
       /machine's form: "Applied 2026-11-17"/,
       /^axe color-contrast/,
       /^axe button-name/,

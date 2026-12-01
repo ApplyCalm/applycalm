@@ -34,7 +34,7 @@ function Contact() {
   const { t } = useTranslation();
   return (
     <section>
-      <p className="text-title font-semibold">{PROFILE.name}</p>
+      <p className="text-heading font-medium">{PROFILE.name}</p>
       <p className="text-body text-ink-muted">{PROFILE.headline}</p>
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3">
         <Fact name={t("profile.email")}>

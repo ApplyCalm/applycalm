@@ -14,6 +14,9 @@ export interface TextRun {
   readonly size: number;
   readonly owner: number;
   readonly boxes: readonly Box[];
+  readonly weight: number;
+  /** The brief gives weight 600 to the open application's role, and a site's page sets its own. */
+  readonly heavyAllowed: boolean;
 }
 
 export interface IconFacts {
@@ -91,8 +94,15 @@ export function textRuns(): TextRun[] {
     }
     if (hidden) continue;
     if (!owners.has(owner)) owners.set(owner, owners.size);
-    const size = Number.parseFloat(getComputedStyle(owner).fontSize);
-    runs.push({ text, size, owner: owners.get(owner) ?? -1, boxes });
+    const style = getComputedStyle(owner);
+    runs.push({
+      text,
+      size: Number.parseFloat(style.fontSize),
+      owner: owners.get(owner) ?? -1,
+      boxes,
+      weight: Number.parseFloat(style.fontWeight),
+      heavyAllowed: owner.closest('[data-part="page"], [data-part="agent"] h1') !== null,
+    });
   }
   return runs;
 }
