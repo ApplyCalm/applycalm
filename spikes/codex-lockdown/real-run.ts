@@ -30,6 +30,9 @@ type Json = any;
 type Client = CodexClient.CodexAppServerClient["Service"];
 
 const TURN_SECONDS = 180;
+// No request to Codex has a deadline of its own, so the whole run gets one. Codex is stopped
+// when it passes, and the report is still written.
+const RUN_SECONDS = 300;
 const PING_TEXT = "hello from the real run";
 const TASK = `Call the ac_ping tool once with the text "${PING_TEXT}". Then reply with the one word: done.`;
 
@@ -95,7 +98,10 @@ writeFileSync(catalogFile, JSON.stringify({ models: [noBuiltInTools(entry)] }, n
 result.codex = spawnSync("codex", ["--version"], { env: codexEnv, encoding: "utf8" }).stdout.trim();
 
 const before = snapshot(codexHome);
-const configHashBefore = sha256(join(codexHome, "config.toml"));
+// Codex runs without a config.toml too, so a missing one is recorded as null, never created.
+const configToml = join(codexHome, "config.toml");
+const configState = () => (existsSync(configToml) ? sha256(configToml) : null);
+const configBefore = configState();
 const tools = await startToolServer(mcpLog, join(root, "never-answered"));
 
 const configArgs = (config: Record<string, Json>) =>
@@ -272,7 +278,14 @@ const program = Effect.gen(function* () {
 });
 
 const exit = await Effect.runPromiseExit(
-  Effect.scoped(program).pipe(Effect.provide(NodeServices.layer)),
+  Effect.scoped(program).pipe(
+    Effect.timeoutOrElse({
+      duration: `${RUN_SECONDS} seconds`,
+      orElse: () =>
+        Effect.fail(new Error(`no result from Codex in ${RUN_SECONDS} s; Codex was stopped`)),
+    }),
+    Effect.provide(NodeServices.layer),
+  ),
 );
 result.exit = Exit.isSuccess(exit) ? "success" : Cause.pretty(exit.cause);
 await tools.stop();
@@ -291,7 +304,7 @@ Object.assign(result, {
     : [],
   toolServerRefused: tools.refused(),
   codexHome: {
-    configTomlChanged: sha256(join(codexHome, "config.toml")) !== configHashBefore,
+    configTomlChanged: configState() !== configBefore,
     added: files.added,
     removed: files.removed,
     changed: files.changed,
