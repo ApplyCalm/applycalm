@@ -10,9 +10,16 @@ export const SettingsSchema = Schema.Struct({
   appearance: AppearanceSchema,
 });
 
+/** One choice the page asks to change. The main process merges it into the saved settings. */
+export const SettingsChangeSchema = Schema.Struct({
+  language: Schema.optionalKey(LanguageSchema),
+  appearance: Schema.optionalKey(AppearanceSchema),
+});
+
 export type Language = typeof LanguageSchema.Type;
 export type Appearance = typeof AppearanceSchema.Type;
 export type Settings = typeof SettingsSchema.Type;
+export type SettingsChange = typeof SettingsChangeSchema.Type;
 export type Direction = "ltr" | "rtl";
 
 const SOURCE_LANGUAGE: Language = "en";

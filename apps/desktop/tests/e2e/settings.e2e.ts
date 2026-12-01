@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
-import { BUNDLE_ID, frontBundleId, LIMIT, startApp } from "./app.ts";
+import { BUNDLE_ID, frontBundleId, LIMIT, runSecondCopy, startApp } from "./app.ts";
 
 const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e");
 const fronts: string[] = [];
@@ -113,6 +113,42 @@ void test("Arabic turns the page right to left, and survives a restart", LIMIT, 
   }
 });
 
+void test("two choices made before the first is saved are both kept", LIMIT, async () => {
+  const folder = freshFolder("two-choices");
+  const app = await startApp(folder, ENGLISH_LIGHT);
+  try {
+    // Both clicks land in one task, so the second comes before the first save returns.
+    await app.page.evaluate(() => {
+      for (const radio of document.querySelectorAll<HTMLElement>("[role=radio]")) {
+        if (radio.textContent === "العربية" || radio.textContent === "Dark") radio.click();
+      }
+    });
+    // The second group's second choice is Dark in either language. It shows as current only
+    // once the second save has returned.
+    const dark = app.page.getByRole("radiogroup").nth(1).getByRole("radio").nth(1);
+    await dark.and(app.page.locator("[aria-checked=true]")).waitFor();
+  } finally {
+    await app.close();
+  }
+  const saved: unknown = JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"));
+  assert.deepEqual(saved, { language: "ar", appearance: "dark" });
+});
+
+void test(
+  "a second copy of the app on the same folder quits, and the first keeps running",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("second-copy");
+    const app = await startApp(folder, ENGLISH);
+    try {
+      assert.equal(await runSecondCopy(folder), 0);
+      assert.deepEqual(await checkedNames(app.page, "Language"), ["English"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test(
   "the page reaches no Node and only the two calls the preload gives it",
   LIMIT,
@@ -127,7 +163,7 @@ void test(
       assert.deepEqual(reach, {
         require: "undefined",
         process: "undefined",
-        bridge: ["getSettings", "setSettings"],
+        bridge: ["changeSettings", "getSettings"],
       });
     } finally {
       await app.close();

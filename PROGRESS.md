@@ -38,6 +38,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Fixed two ways a choice could be lost, both found by the council. The page now sends only the setting that changed, and the main process applies changes one at a time to the settings the last one left. A second copy of the app on the same data folder quits, and the first comes to the front. Two end-to-end tests reproduced each bug before the fix.
 - 2026-12-01 The end-to-end tests start the app from a written `settings.json`, so this Mac's own language and appearance no longer decide what they see. The test build goes to `apps/desktop/dist/pack-test` and never replaces a person's build. Both came from the council's review of pull request 19.
 - 2026-12-01 Wrote `docs/decisions/0001-stack.md`: one row per part of ARCHITECTURE §11, with the version a spike or the app has run, taken from `bun.lock` and the spikes' write-ups.
 - 2026-12-01 Built the check for rule 18: `checks/steady-tests.ts` refuses a skipped, focused, unfinished or retried test and a fixed wait in the tests of `apps/` and `packages/`, in their `node:test` forms too. `bun run check:repo` refused two plants.
@@ -67,4 +68,3 @@ Each one waits for the owner.
 - 2026-11-30 Found why a paused cross-site iframe never loaded through Electron's debugger: a resume sent in the same turn as the attach event is lost, and one sent a turn later works. The relay sends each command a turn later and keeps the pause on, so child frames start after Playwright's setup. `pause-probe.ts` reproduces it without Playwright.
 - 2026-11-30 Rule 1 in `AGENTS.md` says a window opened while testing must never appear on the screen or take the keyboard focus, as the owner asked after the Electron spike took it. The spike now keeps its window hidden, and out of the Dock after its first quarter second.
 - 2026-11-30 The owner chose: the council's findings for Phase 1 do not block pull request 4, they become requirements in the Phase 1 design, and the council reviews every pull request that changes code from Phase 1.
-- 2026-11-30 Ran the trial council review on pull request 4. The Electron snapshot spike now refuses a round count of 0, never prints a previous run's result, and fails on a duplicate submission. Its README corrects what the spike proved and lists the council's findings for Phase 1.

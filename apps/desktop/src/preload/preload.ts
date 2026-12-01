@@ -5,8 +5,8 @@ import { parseSettings } from "../shared/settings.ts";
 
 const bridge: ApplyCalmBridge = {
   getSettings: async () => parseSettings(await ipcRenderer.invoke(CHANNELS.getSettings)),
-  setSettings: async (settings) =>
-    parseSettings(await ipcRenderer.invoke(CHANNELS.setSettings, settings)),
+  changeSettings: async (change) =>
+    parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),
 };
 
 contextBridge.exposeInMainWorld("applycalm", bridge);

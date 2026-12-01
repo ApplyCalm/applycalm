@@ -1,8 +1,14 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { directionOf, type Appearance, type Language, type Settings } from "../shared/settings.ts";
+import {
+  directionOf,
+  type Appearance,
+  type Language,
+  type Settings,
+  type SettingsChange,
+} from "../shared/settings.ts";
 import { ChoiceGroup } from "./ChoiceGroup.tsx";
 import { showLanguage } from "./i18n.ts";
 
@@ -10,9 +16,10 @@ export function App({ initial }: { readonly initial: Settings }) {
   const { t, i18n } = useTranslation();
   const [settings, setSettings] = useState(initial);
   const [saveFailed, setSaveFailed] = useState(false);
+  const pending = useRef<Promise<void>>(Promise.resolve());
 
-  async function save(next: Settings): Promise<void> {
-    const saved = await window.applycalm.setSettings(next);
+  async function save(change: SettingsChange): Promise<void> {
+    const saved = await window.applycalm.changeSettings(change);
     if (saved.language !== i18n.language) {
       await i18n.changeLanguage(saved.language);
       showLanguage(i18n, saved.language);
@@ -21,12 +28,15 @@ export function App({ initial }: { readonly initial: Settings }) {
     setSaveFailed(false);
   }
 
-  function choose(next: Settings): void {
-    save(next).catch((error: unknown) => {
-      // The person sees that the choice was not kept. The cause goes to the developer console.
-      console.error(error);
-      setSaveFailed(true);
-    });
+  // One change at a time, so the page shows each answer in the order the choices were made.
+  function choose(change: SettingsChange): void {
+    pending.current = pending.current
+      .then(() => save(change))
+      .catch((error: unknown) => {
+        // The person sees that the choice was not kept. The cause goes to the developer console.
+        console.error(error);
+        setSaveFailed(true);
+      });
   }
 
   return (
@@ -43,7 +53,7 @@ export function App({ initial }: { readonly initial: Settings }) {
               { value: "en", label: t("settings.language.en") },
               { value: "ar", label: t("settings.language.ar") },
             ]}
-            onChange={(language) => choose({ ...settings, language })}
+            onChange={(language) => choose({ language })}
           />
           <ChoiceGroup<Appearance>
             label={t("settings.appearance.label")}
@@ -53,7 +63,7 @@ export function App({ initial }: { readonly initial: Settings }) {
               { value: "dark", label: t("settings.appearance.dark"), icon: Moon },
               { value: "system", label: t("settings.appearance.system"), icon: Monitor },
             ]}
-            onChange={(appearance) => choose({ ...settings, appearance })}
+            onChange={(appearance) => choose({ appearance })}
           />
           {saveFailed ? (
             <p role="alert" className="text-sm text-danger">
