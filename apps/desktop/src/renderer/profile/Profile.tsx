@@ -2,14 +2,13 @@ import type { TFunction } from "i18next";
 import { Pencil, Plus } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Frame } from "../frame/Frame.tsx";
-import { PageHeader } from "../frame/PageHeader.tsx";
+import { AppFrame } from "../frame/AppFrame.tsx";
 import { year } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { PROFILE } from "../preview/data/profile.ts";
 import type { Job } from "../preview/model.ts";
 import type { Language } from "../../shared/settings.ts";
-import { Button, ContentText, Dot, FOCUS, Icon } from "@applycalm/ui";
+import { Button, ContentText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 
 /** When a job ran, such as "2019 to 2022", or "2022 to now" for the job the person holds. */
@@ -148,7 +147,7 @@ export function Profile({ route, state }: ProfileProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   return (
-    <Frame screen={route} current="profile" state={state}>
+    <AppFrame screen={route} current="profile" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("frame.profile")}>
           <Button kind="main" icon={Plus}>
@@ -186,6 +185,6 @@ export function Profile({ route, state }: ProfileProps) {
           </div>
         </div>
       </div>
-    </Frame>
+    </AppFrame>
   );
 }

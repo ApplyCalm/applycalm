@@ -1,0 +1,122 @@
+import { Frame, type NavigationItem, PersonMenu, Sidebar } from "@applycalm/ui";
+import { Schema } from "effect";
+import type { TFunction } from "i18next";
+import {
+  AppWindow,
+  BriefcaseBusiness,
+  FileText,
+  MessagesSquare,
+  Settings,
+  UserRound,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
+import { NextStep } from "../applications/NextStep.tsx";
+import { count, sinceShort } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import { NOW, PERSON, WORKING_ON } from "../preview/data/index.ts";
+import type { SettingsState } from "../use-settings.ts";
+
+export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
+
+export function destinationName(t: TFunction, destination: Destination): string {
+  const names: Record<Destination, string> = {
+    applications: t("frame.applications"),
+    workspace: t("frame.workspace"),
+    profile: t("frame.profile"),
+    cv: t("frame.cv"),
+    answers: t("frame.answers"),
+    settings: t("frame.settings"),
+  };
+  return names[destination];
+}
+
+function destinations(t: TFunction): NavigationItem[] {
+  const items = [
+    { id: "applications", icon: BriefcaseBusiness, href: "#preview/applications" },
+    { id: "workspace", icon: AppWindow, href: "#preview/workspace" },
+    { id: "profile", icon: UserRound, href: "#preview/profile" },
+    { id: "cv", icon: FileText, href: "#preview/cv" },
+    { id: "answers", icon: MessagesSquare, href: "#preview/answers" },
+    { id: "settings", icon: Settings, href: "#settings" },
+  ] as const;
+  return items.map((item) => ({ ...item, name: destinationName(t, item.id) }));
+}
+
+const isLanguage = Schema.is(LanguageSchema);
+const isAppearance = Schema.is(AppearanceSchema);
+
+function Person({ state }: { readonly state: SettingsState }) {
+  const { t } = useTranslation();
+  const { settings, choose } = state;
+  const language = {
+    label: t("settings.language.label"),
+    value: settings.language,
+    choices: [
+      { value: "en", label: t("settings.language.en") },
+      { value: "ar", label: t("settings.language.ar") },
+    ],
+    onChange: (value: unknown) => {
+      if (isLanguage(value)) choose({ language: value });
+    },
+  };
+  const appearance = {
+    label: t("settings.appearance.label"),
+    value: settings.appearance,
+    choices: [
+      { value: "light", label: t("settings.appearance.light") },
+      { value: "dark", label: t("settings.appearance.dark") },
+      { value: "system", label: t("settings.appearance.system") },
+    ],
+    onChange: (value: unknown) => {
+      if (isAppearance(value)) choose({ appearance: value });
+    },
+  };
+  return (
+    <PersonMenu initial={PERSON.initial} name={PERSON.first} groups={[language, appearance]} />
+  );
+}
+
+interface AppFrameProps {
+  /** The preview route, so a test can wait for the page it opened. */
+  readonly screen: string;
+  readonly current: Destination;
+  /** The application open in the Workspace. */
+  readonly openId?: string;
+  readonly state: SettingsState;
+  readonly children: ReactNode;
+}
+
+/** The shared frame, given the app's words, destinations and applications in progress. */
+export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const rows = WORKING_ON.map((application) => ({
+    id: application.id,
+    href: `#preview/workspace/${application.id}`,
+    role: application.role,
+    when: sinceShort(application.changed, NOW, language),
+    company: application.company,
+    step: <NextStep application={application} />,
+  }));
+  const sidebar = (onPick?: () => void) => (
+    <Sidebar
+      product={t("product")}
+      navigation={{ name: t("frame.navigation"), items: destinations(t), current }}
+      workingOn={{
+        title: t("frame.workingOn"),
+        count: count(WORKING_ON.length, language),
+        rows,
+        openId,
+      }}
+      person={<Person state={state} />}
+      onPick={onPick}
+    />
+  );
+  return (
+    <Frame screen={screen} sidebar={sidebar} showSidebar={t("frame.showSidebar")}>
+      {children}
+    </Frame>
+  );
+}

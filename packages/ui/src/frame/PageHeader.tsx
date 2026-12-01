@@ -1,6 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { CutText, FOCUS, Icon } from "@applycalm/ui";
+import { FOCUS } from "../Button.tsx";
+import { CutText } from "../CutText.tsx";
+import { Icon } from "../Icon.tsx";
 import { SidebarButton } from "./Frame.tsx";
 
 interface PageHeaderProps {

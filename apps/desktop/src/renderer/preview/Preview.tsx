@@ -1,8 +1,7 @@
 import { useTranslation } from "react-i18next";
+import { PageHeader } from "@applycalm/ui";
 import { Applications } from "../applications/Applications.tsx";
-import { Frame } from "../frame/Frame.tsx";
-import { PageHeader } from "../frame/PageHeader.tsx";
-import { type Destination, destinationName } from "../frame/Sidebar.tsx";
+import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
 import { EntryForm } from "../profile/EntryForm.tsx";
 import { Profile } from "../profile/Profile.tsx";
 import type { SettingsState } from "../use-settings.ts";
@@ -18,12 +17,12 @@ interface PreviewProps {
 function NotDrawn({ route, current, state }: PreviewProps & { readonly current: Destination }) {
   const { t } = useTranslation();
   return (
-    <Frame screen={route} current={current} state={state}>
+    <AppFrame screen={route} current={current} state={state}>
       <div className="flex flex-1 flex-col">
         <PageHeader title={destinationName(t, current)} />
         <p className="px-4 py-6 text-body text-ink-muted">{t("preview.notDrawn")}</p>
       </div>
-    </Frame>
+    </AppFrame>
   );
 }
 

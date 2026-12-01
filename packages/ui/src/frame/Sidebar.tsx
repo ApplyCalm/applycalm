@@ -1,0 +1,128 @@
+import type { LucideIcon } from "lucide-react";
+import { type ReactNode, useId } from "react";
+import { FOCUS } from "../Button.tsx";
+import { CutText } from "../CutText.tsx";
+import { Icon } from "../Icon.tsx";
+
+/** One destination of the navigation, with its name in the person's language. */
+export interface NavigationItem {
+  readonly id: string;
+  readonly icon: LucideIcon;
+  readonly href: string;
+  readonly name: string;
+}
+
+/** One application in progress, as the sidebar lists it under Working on. */
+interface WorkingRow {
+  readonly id: string;
+  readonly href: string;
+  readonly role: string;
+  /** When it last changed, already written in the person's language. */
+  readonly when: string;
+  readonly company: string;
+  /** The mark of what it waits for. */
+  readonly step: ReactNode;
+}
+
+interface SidebarProps {
+  readonly product: string;
+  readonly navigation: {
+    readonly name: string;
+    readonly items: readonly NavigationItem[];
+    readonly current: string;
+  };
+  readonly workingOn: {
+    readonly title: string;
+    readonly count: string;
+    readonly rows: readonly WorkingRow[];
+    /** The application open in the Workspace. */
+    readonly openId: string | undefined;
+  };
+  /** The person's menu, at the foot of the sidebar. */
+  readonly person: ReactNode;
+  /** Called when the person picks an item, so the sidebar shown over the panes can hide. */
+  readonly onPick?: (() => void) | undefined;
+}
+
+const ITEM = `flex items-center gap-2 rounded-control px-2 ${FOCUS}`;
+
+function Destinations({ navigation, onPick }: Pick<SidebarProps, "navigation" | "onPick">) {
+  return (
+    <nav aria-label={navigation.name} className="px-2">
+      <ul className="flex flex-col gap-0.5">
+        {navigation.items.map((item) => (
+          <li key={item.id}>
+            <a
+              href={item.href}
+              onClick={onPick}
+              aria-current={item.id === navigation.current ? "page" : undefined}
+              className={`${ITEM} h-8 text-body text-ink hover:bg-line aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-ink`}
+            >
+              <Icon icon={item.icon} />
+              {item.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function Row({ row }: { readonly row: WorkingRow }) {
+  return (
+    <span className="min-w-0 flex-1 text-small">
+      <span className="flex items-baseline gap-2">
+        <CutText data-role="" text={row.role} className="min-w-0 flex-1 font-medium text-ink" />
+        <span className="shrink-0 text-meta text-ink-muted tabular-nums">{row.when}</span>
+      </span>
+      <span className="flex items-center gap-2">
+        <CutText text={row.company} className="min-w-0 flex-1 text-ink-muted" />
+        {row.step}
+      </span>
+    </span>
+  );
+}
+
+function WorkingOn({ workingOn, onPick }: Pick<SidebarProps, "workingOn" | "onPick">) {
+  const labelId = useId();
+  return (
+    <nav aria-labelledby={labelId} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
+      <p id={labelId} className="flex gap-2 px-2 pb-1 text-small font-medium text-ink-muted">
+        <span>{workingOn.title}</span>
+        <span className="font-normal tabular-nums">{workingOn.count}</span>
+      </p>
+      <ul className="flex min-h-0 flex-col gap-0.5 overflow-y-auto">
+        {workingOn.rows.map((row) => (
+          <li key={row.id}>
+            <a
+              href={row.href}
+              onClick={onPick}
+              aria-current={row.id === workingOn.openId ? "page" : undefined}
+              className={`${ITEM} h-11 hover:bg-line aria-[current=page]:bg-surface aria-[current=page]:ring-1 aria-[current=page]:ring-line`}
+            >
+              <Row row={row} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** The frame's sidebar: the product's name, the destinations, Working on, the person's menu. */
+export function Sidebar({ product, navigation, workingOn, person, onPick }: SidebarProps) {
+  return (
+    <div
+      data-part="sidebar"
+      className="flex h-full w-sidebar flex-col border-e border-line bg-sunken text-ink"
+    >
+      <div data-part="brand" className="flex h-12 shrink-0 items-center gap-2 px-4">
+        <span aria-hidden="true" className="brand-mark size-5 shrink-0" />
+        <span className="text-heading font-medium">{product}</span>
+      </div>
+      <Destinations navigation={navigation} onPick={onPick} />
+      <WorkingOn workingOn={workingOn} onPick={onPick} />
+      <div className="border-t border-line p-2">{person}</div>
+    </div>
+  );
+}

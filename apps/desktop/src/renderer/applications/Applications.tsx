@@ -1,14 +1,13 @@
 import { Building2, LayoutList, type LucideIcon, Mail, Plus } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Frame } from "../frame/Frame.tsx";
-import { PageHeader } from "../frame/PageHeader.tsx";
+import { AppFrame } from "../frame/AppFrame.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { APPLICATIONS, NOW, WORKING_ON } from "../preview/data/index.ts";
 import { findKept } from "../preview/data/others.ts";
 import type { Listed, Route, Status } from "../preview/model.ts";
-import { Button, CutText, Dot, FOCUS, Icon } from "@applycalm/ui";
+import { Button, CutText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
 import { NextStep } from "./NextStep.tsx";
@@ -156,7 +155,7 @@ export function Applications({ route, selectedId, state }: ApplicationsProps) {
     ),
   })).filter((group) => group.rows.length > 0);
   return (
-    <Frame screen={route} current="applications" state={state}>
+    <AppFrame screen={route} current="applications" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("frame.applications")}>
           <Button kind="main" icon={Plus}>
@@ -180,6 +179,6 @@ export function Applications({ route, selectedId, state }: ApplicationsProps) {
           {kept === undefined ? null : <ApplicationRecord key={kept.id} kept={kept} />}
         </div>
       </div>
-    </Frame>
+    </AppFrame>
   );
 }
