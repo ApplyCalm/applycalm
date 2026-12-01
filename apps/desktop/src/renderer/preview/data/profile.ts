@@ -4,17 +4,20 @@ import type { Entry, Job, Profile } from "../model.ts";
 import { EMAIL, PHONE } from "./time.ts";
 
 export const PROFILE: Profile = {
-  name: "Maya Haddad",
-  headline: "Senior frontend engineer",
-  email: EMAIL,
-  phone: PHONE,
-  place: "London, UK",
-  website: "maya-haddad.example.com",
-  rightToWork: "UK and the EU, no sponsorship needed",
-  notice: "One month",
-  languages: ["Arabic, native", "English, fluent"],
+  contact: {
+    name: "Maya Haddad",
+    headline: "Senior frontend engineer",
+    email: EMAIL,
+    phone: PHONE,
+    place: "London, UK",
+    notice: "One month",
+    links: ["maya-haddad.example.com"],
+    rightToWork: ["UK and the EU, no sponsorship needed"],
+    languages: ["Arabic, native", "English, fluent"],
+  },
   jobs: [
     {
+      id: "lumen-atlas",
       company: "Lumen Atlas",
       role: "Senior frontend engineer",
       from: 2022,
@@ -46,6 +49,7 @@ export const PROFILE: Profile = {
       ],
     },
     {
+      id: "corvid-studio",
       company: "Corvid Studio",
       role: "Frontend engineer",
       from: 2019,
@@ -71,6 +75,14 @@ export const PROFILE: Profile = {
   ],
   skills: ["TypeScript", "React", "Design systems", "Accessibility", "jQuery"],
 };
+
+/** A first run's profile: nothing saved yet. */
+export const EMPTY_PROFILE: Profile = { jobs: [], studies: [], skills: [] };
+
+/** A job of the profile. */
+export function findJob(id: string): Job | undefined {
+  return PROFILE.jobs.find((job) => job.id === id);
+}
 
 /** An entry of the profile, with the job it belongs to. */
 export function findEntry(id: string): { readonly job: Job; readonly entry: Entry } | undefined {

@@ -3,8 +3,11 @@ import { PageHeader } from "@applycalm/ui";
 import { Applications } from "../applications/Applications.tsx";
 import { Cvs } from "../cvs/Cvs.tsx";
 import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
+import { ContactForm } from "../profile/ContactForm.tsx";
 import { EntryForm } from "../profile/EntryForm.tsx";
+import { JobForm } from "../profile/JobForm.tsx";
 import { Profile } from "../profile/Profile.tsx";
+import type { Profile as ProfileData } from "./model.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewWorkspace } from "../workspace/NewWorkspace.tsx";
 import { Workspace } from "../workspace/Workspace.tsx";
@@ -12,7 +15,7 @@ import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data
 import { isNotBuilt, NotBuilt } from "../frame/NotBuilt.tsx";
 import { SettingsPage } from "../settings/SettingsPage.tsx";
 import { PERSON, WORKING_ON } from "./data/index.ts";
-import { findEntry } from "./data/profile.ts";
+import { EMPTY_PROFILE, findEntry, findJob, PROFILE } from "./data/profile.ts";
 
 interface PreviewProps {
   readonly route: string;
@@ -37,10 +40,17 @@ function destinationOf(page: string | undefined): Destination {
   return "workspace";
 }
 
-/** My profile, or one of its entries open in the form. */
-function ProfilePage({ route, id, state }: PreviewProps & { readonly id: string | undefined }) {
+/** The address under profile/: a form, a new entry of a job, or an entry open to edit. */
+function ProfilePage({ route, state, profile }: PreviewProps & { readonly profile: ProfileData }) {
+  const [, id, more] = route.split("/").slice(route.startsWith("first/") ? 1 : 0);
+  if (id === "contact")
+    return <ContactForm route={route} contact={profile.contact} state={state} />;
+  if (id === "new-job") return <JobForm route={route} state={state} />;
+  const job = id === undefined ? undefined : findJob(id);
+  if (job !== undefined && more === "new")
+    return <EntryForm route={route} job={job} entry={undefined} state={state} />;
   const found = id === undefined ? undefined : findEntry(id);
-  if (found === undefined) return <Profile route={route} state={state} />;
+  if (found === undefined) return <Profile route={route} state={state} profile={profile} />;
   return <EntryForm route={route} job={found.job} entry={found.entry} state={state} />;
 }
 
@@ -49,7 +59,7 @@ function MadeUpPage({ route, state }: PreviewProps) {
   if (page === "workspace" && id === "new") return <NewWorkspace route={route} state={state} />;
   if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;
   if (page === "applications") return <Applications route={route} selectedId={id} state={state} />;
-  if (page === "profile") return <ProfilePage route={route} id={id} state={state} />;
+  if (page === "profile") return <ProfilePage route={route} state={state} profile={PROFILE} />;
   if (page === "cv") return <Cvs route={route} selectedId={id} state={state} />;
   if (page === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
   return <NotDrawn route={route} current={destinationOf(page)} state={state} />;
@@ -59,6 +69,7 @@ function MadeUpPage({ route, state }: PreviewProps) {
 function FirstRun({ route, state }: PreviewProps) {
   const id = route.split("/")[1];
   if (id === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
+  if (id === "profile") return <ProfilePage route={route} state={state} profile={EMPTY_PROFILE} />;
   if (isNotBuilt(id)) return <NotBuilt route={route} current={id} state={state} />;
   return <NewWorkspace route={route} state={state} />;
 }

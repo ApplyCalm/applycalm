@@ -214,6 +214,7 @@ export interface Entry {
 }
 
 export interface Job {
+  readonly id: string;
   readonly company: string;
   readonly role: string;
   readonly from: number;
@@ -229,17 +230,24 @@ export interface Study {
   readonly to: number;
 }
 
+/** How to reach the person and what an application asks about them, each left out until known. */
+export interface Contact {
+  readonly name: string;
+  readonly headline?: string;
+  readonly email?: string;
+  readonly phone?: string;
+  readonly place?: string;
+  readonly notice?: string;
+  readonly links: readonly string[];
+  /** One line for each country, in the person's words. */
+  readonly rightToWork: readonly string[];
+  readonly languages: readonly string[];
+}
+
 /** The person's profile: the verified source of every line of every CV (PRD, Screens). */
 export interface Profile {
-  readonly name: string;
-  readonly headline: string;
-  readonly email: string;
-  readonly phone: string;
-  readonly place: string;
-  readonly website: string;
-  readonly rightToWork: string;
-  readonly notice: string;
-  readonly languages: readonly string[];
+  /** Undefined until the person saves their contact facts. */
+  readonly contact?: Contact;
   readonly jobs: readonly Job[];
   readonly studies: readonly Study[];
   readonly skills: readonly string[];

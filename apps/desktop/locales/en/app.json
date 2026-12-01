@@ -80,7 +80,6 @@
     "email": "Email",
     "phone": "Phone",
     "place": "Lives in",
-    "website": "Website",
     "rightToWork": "Right to work",
     "notice": "Notice period",
     "languages": "Languages",
@@ -90,7 +89,17 @@
     "years": "{{from}} to {{to}}",
     "toNow": "{{from}} to now",
     "edit": "Edit",
-    "editEntry": "Edit {{entry}}"
+    "editEntry": "Edit {{entry}}",
+    "addJob": "Add job",
+    "addEntryTo": "Add entry to {{company}}",
+    "contact": "Contact",
+    "noContact": "No contact facts yet",
+    "addContact": "Add contact facts",
+    "editContact": "Edit contact facts",
+    "noJobs": "No jobs yet. Add each job you have held, then what you did in it.",
+    "noEntries": "No entries yet. Add what you did here, one piece of work at a time.",
+    "intro": "The agent writes every CV line and every answer from these facts, and from nothing else.",
+    "links": "Links"
   },
   "entry": {
     "name": "Name",
@@ -100,7 +109,8 @@
     "skillsHint": "Separate the skills with commas",
     "useInCvs": "Let the agent use this entry in tailored CVs",
     "edit": "Edit entry",
-    "save": "Save entry"
+    "save": "Save entry",
+    "new": "New entry"
   },
   "preview": {
     "notDrawn": "This page is not drawn yet."
@@ -260,5 +270,25 @@
     "preview": "Preview",
     "english": "English",
     "arabic": "Arabic"
+  },
+  "contact": {
+    "title": "Contact facts",
+    "name": "Full name",
+    "headline": "Headline",
+    "headlineHint": "One line under your name, such as the work you want",
+    "linksHint": "One link a line, such as your website or GitHub",
+    "rightToWorkHint": "One line for each country, in your own words",
+    "languagesHint": "One language a line, with how well you speak it",
+    "save": "Save contact facts"
+  },
+  "job": {
+    "new": "New job",
+    "company": "Company",
+    "role": "Role",
+    "from": "From",
+    "to": "To",
+    "yearHint": "A year, such as {{example}}",
+    "current": "I work here now",
+    "save": "Save job"
   }
 }
