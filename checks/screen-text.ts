@@ -1,4 +1,4 @@
-import { lineOf, withoutComments, type Finding } from "./lib.ts";
+import { lineOf, withoutComments, withoutToolDescriptions, type Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 
 // Attributes whose value a person reads or hears. The linter's jsx-no-literals covers JSX text.
@@ -59,7 +59,7 @@ export function findScreenTextFaults(files: readonly TextFile[]): Finding[] {
   return files
     .filter((file) => screenCode.test(file.path))
     .flatMap((file) => {
-      const code = withoutComments(file.text);
+      const code = withoutToolDescriptions(file.path, withoutComments(file.text));
       return [
         ...faultsOf(file.path, code, attribute, "writes words into an attribute a person reads"),
         ...faultsOf(file.path, code, property, "writes words a person reads into the code"),

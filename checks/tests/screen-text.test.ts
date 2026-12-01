@@ -79,3 +79,17 @@ void test("words written into a label property or a title a person reads are a f
   ]);
   assert.deepEqual(codeMessagesOf('const item = { role: "quit", label: t("menu.quit") };'), []);
 });
+
+void test("a tool's description in the tool server is the agent's text, and passes", () => {
+  const tool = 'Tool.make("ac_x", {\n  description: "The person\'s facts, as they saved them.",\n';
+  const file = { path: "packages/harness-bridge/src/tools/profile.ts", text: tool };
+  assert.deepEqual(findScreenTextFaults([file]), []);
+});
+
+void test("the same description anywhere else, or a label in the tool server, is a fault", () => {
+  const description = 'description: "The person\'s facts."';
+  const elsewhere = { path: "packages/harness-bridge/src/codex/session.ts", text: description };
+  const label = { path: "packages/harness-bridge/src/tools/profile.ts", text: 'label: "Facts"' };
+  assert.equal(findScreenTextFaults([elsewhere]).length, 1);
+  assert.equal(findScreenTextFaults([label]).length, 1);
+});
