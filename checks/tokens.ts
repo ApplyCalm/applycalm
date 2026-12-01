@@ -1,0 +1,109 @@
+import { lineOf, withoutComments, type Finding } from "./lib.ts";
+import type { TextFile } from "./messages.ts";
+
+// Rule 25: a screen takes its colours and sizes from the tokens, and its icons from lucide.
+const tokenCode = /^(?:apps\/[^/]+\/src\/renderer|packages\/[^/]+\/src)\/.*\.(?:tsx?|css)$/;
+// The one sheet where the tokens' own values are written.
+const TOKEN_SHEET = "packages/ui/src/styles.css";
+
+const hex = String.raw`#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])`;
+const colourFunction = String.raw`\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(`;
+const colour = new RegExp(`${hex}|${colourFunction}`, "g");
+const pixel = /-?(?:\d+\.?\d*|\.\d+)px\b/g;
+const svgFile = /[\w.-]+\.svg\b/g;
+const handDrawn = /<svg\b/g;
+const importFrom = /\b(?:from|import)\s*["']([^"']+)["']/g;
+const declaration = /([\w-]+)\s*:\s*([^;{}]+)/g;
+const stringLiteral = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g;
+// A string is read as a style only when it is one, or inside a class's [arbitrary value], so
+// made-up text such as "Ticket #4021" passes.
+const wholeColour = new RegExp(String.raw`^\s*(?:${hex}|${colourFunction}[^)]*\))\s*$`);
+const wholeLengths = /^\s*(?:-?(?:\d+\.?\d*|\.\d+)(?:px)?\s*)+$/;
+const arbitraryValue = /\[[^\]\s]*\]/g;
+
+type Kind = "colour" | "pixel" | "drawn" | "set";
+
+interface Found {
+  readonly offset: number;
+  readonly kind: Kind;
+  readonly text: string;
+}
+
+const WORDS: Record<Kind, string> = {
+  colour: "writes a colour, not a token",
+  pixel: "writes a pixel value, not a token",
+  drawn: "draws an icon by hand",
+  set: "takes an icon from another set",
+};
+
+const ICON_FIX = "Use an icon from lucide-react through the `Icon` part of @applycalm/ui.";
+const FIXES: Record<Kind, string> = {
+  colour: `Use a colour token, such as \`text-ink\` or \`var(--ink)\`. A new colour goes into ${TOKEN_SHEET} with a light and a dark value.`,
+  pixel: `Use one of Tailwind's steps, such as \`w-4\`, or a token from ${TOKEN_SHEET}.`,
+  drawn: ICON_FIX,
+  set: ICON_FIX,
+};
+
+const found = (text: string, pattern: RegExp, kind: Kind, base: number): Found[] =>
+  [...text.matchAll(pattern)].map((match) => ({
+    offset: base + match.index,
+    kind,
+    text: match[0],
+  }));
+
+const valueFaults = (value: string, base: number): Found[] => [
+  ...found(value, colour, "colour", base),
+  ...found(value, pixel, "pixel", base),
+];
+
+function sheetFaults(code: string): Found[] {
+  return [...code.matchAll(declaration)].flatMap((match) => {
+    const value = match[2] ?? "";
+    const base = match.index + match[0].length - value.length;
+    return [...valueFaults(value, base), ...found(value, svgFile, "drawn", base)];
+  });
+}
+
+function stringFaults(literal: string, base: number): Found[] {
+  const text = literal.replaceAll(/\$\{[^}]*\}/g, (part) => " ".repeat(part.length));
+  if (wholeColour.test(text)) return found(text, colour, "colour", base);
+  if (wholeLengths.test(text)) return found(text, pixel, "pixel", base);
+  return [...text.matchAll(arbitraryValue)].flatMap((value) =>
+    valueFaults(value[0], base + value.index),
+  );
+}
+
+function otherSet(match: RegExpExecArray): Found[] {
+  const name = match[1] ?? "";
+  // A path such as "./Icon.tsx" is the project's own code. Only a package can be another set.
+  if (/^[./]/.test(name) || !/icon/i.test(name) || name === "lucide-react") return [];
+  return [{ offset: match.index + match[0].indexOf(name), kind: "set", text: name }];
+}
+
+function codeFaults(code: string): Found[] {
+  const inStrings = [...code.matchAll(stringLiteral)].flatMap((literal) =>
+    stringFaults(literal[0].slice(1, -1), literal.index + 1),
+  );
+  const sets = [...code.matchAll(importFrom)].flatMap(otherSet);
+  return [...inStrings, ...found(code, handDrawn, "drawn", 0), ...sets];
+}
+
+export const isTokenCode = (path: string): boolean => tokenCode.test(path) && path !== TOKEN_SHEET;
+
+/** Rule 25: no raw colour or pixel value in a screen, and icons from the one set. */
+export function findTokenFaults(files: readonly TextFile[]): Finding[] {
+  return files
+    .filter((file) => isTokenCode(file.path))
+    .flatMap((file) => {
+      const code = withoutComments(file.text);
+      const faults = file.path.endsWith(".css") ? sheetFaults(code) : codeFaults(code);
+      return faults
+        .toSorted((a, b) => a.offset - b.offset)
+        .map((fault) => ({
+          check: "tokens",
+          file: file.path,
+          message: `Line ${lineOf(code, fault.offset)} ${WORDS[fault.kind]}: ${fault.text}`,
+          fix: FIXES[fault.kind],
+        }));
+    });
+}

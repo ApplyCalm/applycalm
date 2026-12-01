@@ -7,6 +7,7 @@ import { findHookFaults, findLanguageFaults } from "./one-language.ts";
 import { findPinFaults } from "./pins.ts";
 import { findScreenTextFaults, isScreenCode } from "./screen-text.ts";
 import { findSteadyTestFaults, isAppTest } from "./steady-tests.ts";
+import { findTokenFaults, isTokenCode } from "./tokens.ts";
 import { findProgressFaults } from "./progress.ts";
 
 const read = (path: string): string => readFileSync(path, "utf8");
@@ -48,6 +49,7 @@ const findings: Finding[] = [
   ),
   ...findScreenTextFaults(files.filter(isScreenCode).map((path) => ({ path, text: read(path) }))),
   ...findLayoutFaults(files.filter(isAppCode).map((path) => ({ path, text: read(path) }))),
+  ...findTokenFaults(files.filter(isTokenCode).map((path) => ({ path, text: read(path) }))),
   ...findSteadyTestFaults(files.filter(isAppTest).map((path) => ({ path, text: read(path) }))),
   ...findAgentsFileFaults(read("AGENTS.md"), files, scriptNames()),
   ...findMissingListEntries("checks/skip-list.txt", skipList),
