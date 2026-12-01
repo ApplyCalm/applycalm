@@ -10,3 +10,4 @@ checks/
 tsconfig.json
 spikes/tsconfig.json
 bunfig.toml
+apps/desktop/tsconfig.json

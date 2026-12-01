@@ -40,6 +40,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Added `apps/desktop/tsconfig.json`, the desktop app's type-check settings. It keeps the root's strict options and adds the DOM, React's JSX and JSON imports. It is a judge path.
 - 2026-12-01 Built the check for rule 27: three lint rules refuse a `bun` or `bun:` import, the `Bun` global and `globalThis.Bun` under `apps/*/src/` and `packages/*/src/`. `bun run lint` refused a planted file in `apps/desktop/src/`.
 - 2026-12-01 The tests in `checks/tests` import `node:test` and `node:assert/strict` in place of `bun:test`, as the owner chose for every test file. All 35 pass under `bun test` and under Electron's Node with `electron --test`.
 - 2026-12-01 `spikes/electron-package/build.ts` reads Electron's version from `node_modules`, as `spikes/electron-e2e/build.ts` does, and no longer names 44.11.5. It packaged and ran the spike with Electron 45.4.1.
@@ -69,4 +70,3 @@ Each one waits for the owner.
 - 2026-11-30 Rule 10 in `AGENTS.md` names the formatter exception for the copied skills, as the owner asked.
 - 2026-11-30 Copied `humanizer`, pstack's `unslop` and Damir Sokolovsky's `unslop` into `.agents/skills`, for Codex and Gemini CLI. `ui-ux-pro-max` was left out, because it runs on Python.
 - 2026-11-30 The formatter skips the copied skill folders in `.agents/skills/`, as the owner approved.
-- 2026-11-30 The owner kept the seven days in `SECURITY.md`, said yes to copying the skills, and chose to send the Anthropic questions later.
