@@ -1,8 +1,9 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { directionOf, type Settings } from "../shared/settings.ts";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { isNotBuilt, NotBuilt } from "./frame/NotBuilt.tsx";
+import { usePerson } from "./frame/use-person.ts";
 import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
 import { SettingsPage } from "./settings/SettingsPage.tsx";
@@ -35,6 +36,12 @@ function AppPage({ route, state, setAside }: PageProps) {
   return <NewWorkspace route="workspace" state={state} live />;
 }
 
+/** The frame's data from the person's own files: for now, their name. */
+function LiveFrame({ children }: { readonly children: ReactNode }) {
+  const person = usePerson();
+  return <FrameDataContext value={{ ...FIRST_RUN, person }}>{children}</FrameDataContext>;
+}
+
 /**
  * The app's page for the address, or a preview page of the design when the address starts with
  * #preview/ (DESIGN.md step 4).
@@ -53,9 +60,9 @@ export function Root({ initial, setAside }: RootProps) {
       {preview ? (
         <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
       ) : (
-        <FrameDataContext value={FIRST_RUN}>
+        <LiveFrame>
           <AppPage route={route} state={state} setAside={setAside} />
-        </FrameDataContext>
+        </LiveFrame>
       )}
     </DirectionProvider>
   );
