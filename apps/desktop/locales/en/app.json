@@ -62,6 +62,32 @@
   "applications": {
     "addJob": "Add job"
   },
+  "profile": {
+    "addEntry": "Add entry",
+    "email": "Email",
+    "phone": "Phone",
+    "place": "Lives in",
+    "website": "Website",
+    "rightToWork": "Right to work",
+    "notice": "Notice period",
+    "languages": "Languages",
+    "experience": "Experience",
+    "education": "Education",
+    "skills": "Skills",
+    "years": "{{from}} to {{to}}",
+    "toNow": "{{from}} to now",
+    "edit": "Edit",
+    "editEntry": "Edit {{entry}}"
+  },
+  "entry": {
+    "name": "Name",
+    "text": "What you did",
+    "textHint": "Write what you did and what came of it. A tailored CV says nothing its entries do not.",
+    "skills": "Skills",
+    "skillsHint": "Separate the skills with commas.",
+    "useInCvs": "Let the agent use this entry in tailored CVs",
+    "save": "Save entry"
+  },
   "preview": {
     "notDrawn": "This page is not drawn yet."
   },

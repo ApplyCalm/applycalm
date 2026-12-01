@@ -25,6 +25,8 @@ const SCREENS = [
   "workspace/waha",
   "applications",
   "applications/pebblestone",
+  "profile",
+  "profile/clinic-booking",
 ] as const;
 const LANGUAGES = ["en", "ar"] as const;
 const shots = freshFolder("shots");

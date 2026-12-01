@@ -1,4 +1,3 @@
-import { Checkbox } from "@base-ui/react/checkbox";
 import {
   Bookmark,
   Check,
@@ -10,12 +9,13 @@ import {
   Send,
   ShieldCheck,
 } from "lucide-react";
-import { Fragment, useId } from "react";
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { clock, count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { FeedItem, Local } from "../preview/model.ts";
 import { Button, FOCUS } from "../ui/Button.tsx";
+import { CheckboxField } from "../ui/CheckboxField.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { When } from "./When.tsx";
 
@@ -123,7 +123,6 @@ function Answered({ item }: { readonly item: Item<"question"> }) {
 
 function AnswerForm({ item }: { readonly item: Item<"question"> }) {
   const { t } = useTranslation();
-  const saveId = useId();
   return (
     <form onSubmit={(event) => event.preventDefault()}>
       <label htmlFor="answer" className={`mt-3 block ${SUBHEADING}`}>
@@ -137,17 +136,7 @@ function AnswerForm({ item }: { readonly item: Item<"question"> }) {
         className={`mt-1 block w-full resize-y rounded-control border border-line-strong bg-surface px-3 py-2 text-body ${FOCUS}`}
       />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-small">
-          <Checkbox.Root
-            id={saveId}
-            className={`grid size-4 place-items-center rounded-chip border border-line-strong bg-surface data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent ${FOCUS}`}
-          >
-            <Checkbox.Indicator>
-              <Icon icon={Check} className="size-3" />
-            </Checkbox.Indicator>
-          </Checkbox.Root>
-          <label htmlFor={saveId}>{t("question.save")}</label>
-        </span>
+        <CheckboxField label={t("question.save")} />
         <Button type="submit" kind="main" icon={Send} pointing>
           {t("question.send")}
         </Button>

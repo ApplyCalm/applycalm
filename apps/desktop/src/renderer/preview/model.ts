@@ -166,3 +166,43 @@ export interface Application {
   readonly page: WebPage;
   readonly feed: readonly FeedItem[];
 }
+
+/** One thing the person did, as the profile keeps it. A tailored CV line points to one. */
+export interface Entry {
+  readonly id: string;
+  readonly name: string;
+  readonly text: string;
+  readonly skills: readonly string[];
+}
+
+export interface Job {
+  readonly company: string;
+  readonly role: string;
+  readonly from: number;
+  /** The year the job ended. A job the person still holds has none. */
+  readonly to?: number;
+  readonly entries: readonly Entry[];
+}
+
+export interface Study {
+  readonly what: string;
+  readonly where: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** The person's profile: the verified source of every line of every CV (PRD, Screens). */
+export interface Profile {
+  readonly name: string;
+  readonly headline: string;
+  readonly email: string;
+  readonly phone: string;
+  readonly place: string;
+  readonly website: string;
+  readonly rightToWork: string;
+  readonly notice: string;
+  readonly languages: readonly string[];
+  readonly jobs: readonly Job[];
+  readonly studies: readonly Study[];
+  readonly skills: readonly string[];
+}

@@ -1,8 +1,8 @@
 import { Building2, LayoutList, type LucideIcon, Mail, Plus } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Frame, SidebarButton } from "../frame/Frame.tsx";
-import { destinationName } from "../frame/Sidebar.tsx";
+import { Frame } from "../frame/Frame.tsx";
+import { PageHeader } from "../frame/PageHeader.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { APPLICATIONS, NOW, WORKING_ON } from "../preview/data/index.ts";
@@ -140,15 +140,11 @@ export function Applications({ route, selectedId, state }: ApplicationsProps) {
   return (
     <Frame screen={route} current="applications" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
-          <SidebarButton />
-          <h1 className="min-w-0 flex-1 text-heading font-medium">
-            {destinationName(t, "applications")}
-          </h1>
+        <PageHeader title={t("frame.applications")}>
           <Button kind="main" icon={Plus}>
             {t("applications.addJob")}
           </Button>
-        </header>
+        </PageHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="flex flex-col gap-4 p-4">
             {groups.map((group) => (

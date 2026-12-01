@@ -57,3 +57,8 @@ export function moneyRange(money: Money, language: Language): string {
   });
   return format.formatRange(money.low, money.high);
 }
+
+/** A year, such as 2022, with no group separator. */
+export function year(value: number, language: Language): string {
+  return new Intl.NumberFormat(language, { useGrouping: false }).format(value);
+}
