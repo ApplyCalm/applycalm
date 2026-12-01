@@ -50,6 +50,8 @@ void test("an entry's Edit opens its form, filled with that entry", LIMIT, async
       await app.page.getByLabel("What you did").inputValue(),
       /booking flow for 30 dental clinics/,
     );
+    // The page names the entry once, in the field that changes it.
+    assert.equal(await app.page.getByText("Clinic booking", { exact: true }).count(), 0);
   } finally {
     await app.close();
   }

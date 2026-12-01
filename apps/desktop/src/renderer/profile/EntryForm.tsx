@@ -26,7 +26,7 @@ export function EntryForm({ route, job, entry, state }: EntryFormProps) {
     <Frame screen={route} current="profile" state={state}>
       <form className="flex min-w-0 flex-1 flex-col" onSubmit={(event) => event.preventDefault()}>
         <PageHeader
-          title={entry.name}
+          title={t("entry.edit")}
           parent={{ name: t("frame.profile"), href: "#preview/profile" }}
         >
           <Button type="submit" kind="main" icon={Check}>

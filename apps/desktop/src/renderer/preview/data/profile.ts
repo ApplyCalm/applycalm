@@ -69,7 +69,7 @@ export const PROFILE: Profile = {
   studies: [
     { what: "BSc Computer Science", where: "Harbourside University", from: 2015, to: 2019 },
   ],
-  skills: ["TypeScript", "React", "Accessibility", "Design systems", "Testing", "Node.js"],
+  skills: ["TypeScript", "React", "Design systems", "Accessibility", "jQuery"],
 };
 
 /** An entry of the profile, with the job it belongs to. */
