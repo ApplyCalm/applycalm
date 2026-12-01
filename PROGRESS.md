@@ -13,7 +13,7 @@ The owner chose on 2026-12-01:
 - The design's references are T3 Code, Linear, Huntr or Teal, and Arc or Dia ([DESIGN.md](./docs/DESIGN.md)).
 - An agent in Claude Code follows `.agents/skills/pstack-unslop/SKILL.md`, because Claude Code on this machine lists no `pstack:unslop` skill.
 
-In hand, on the branch `phase1-start`: these choices in the specs, the move of `checks/tests` to `node:test` (Next 6), and the package spike reading Electron's version from `node_modules` (Next 14). Next comes DESIGN.md step 1, the app that starts, on a branch of its own.
+In hand, on the branch `phase1-start`: these choices in the specs, and the move of `checks/tests` to `node:test` (Next 6). The package spike now reads Electron's version from `node_modules`. Next comes DESIGN.md step 1, the app that starts, on a branch of its own.
 
 ## Next
 
@@ -30,7 +30,6 @@ In hand, on the branch `phase1-start`: these choices in the specs, the move of `
 11. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
 12. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
 13. After 18:48 UTC on 2026-12-01, move `bun.lock` to `cross-spawn` 7.1.x in one commit. In a second commit, remove `--ignore=GHSA-ghv9-86vm-4v8m` from the audit step in `.github/workflows/security.yml` and its sentence in `docs/CHECKS.md`. `.github/` is a judge path, so the commit hook refuses the two changes in one commit. A job scheduled for 19:00 UTC opens that pull request.
-14. `spikes/electron-package/build.ts` still names Electron 44.11.5, while its `package.json` has had 45.4.1 since Dependabot moved it. Read the version from `node_modules`, as `spikes/electron-e2e/build.ts` does.
 
 ## Questions
 
@@ -42,6 +41,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 `spikes/electron-package/build.ts` reads Electron's version from `node_modules`, as `spikes/electron-e2e/build.ts` does, and no longer names 44.11.5. It packaged and ran the spike with Electron 45.4.1.
 - 2026-12-01 The owner chose to start Phase 1 step 1 while three Phase 0 items wait, chose Base UI as the component set, approved the packages for the app that starts, named T3 Code, Linear, Huntr or Teal, and Arc or Dia as the design's references, and had agents in Claude Code follow the repository's copy of `pstack-unslop`. ARCHITECTURE §11, the ROADMAP and DESIGN.md say so.
 - 2026-12-01 Ran the end-to-end spike: one `node:test` file drove the packaged app through its DevTools port with `playwright-core`, 10 times out of 10 under Electron's Node, Bun and Node, and the app never came to the front. The owner chose Electron's Node for end-to-end tests, and chose that release builds accept `--remote-debugging-port`, as T3 Code's do. ENGINEERING, ARCHITECTURE and the ROADMAP say so. The oldest log line moved to `docs/log/2026-11.md`. See [spikes/electron-e2e](./spikes/electron-e2e/README.md).
 - 2026-12-01 The audit step ignores GHSA-ghv9-86vm-4v8m, a critical advisory in `cross-spawn` 7.0.6 published that day, until `bun.lock` moves to 7.1.x, as the owner chose. The fix is too new for `bunfig.toml`'s three-day release age until 18:48 UTC. The oldest log line moved to `docs/log/2026-11.md`.
@@ -71,4 +71,3 @@ Each one waits for the owner.
 - 2026-11-30 The owner kept the seven days in `SECURITY.md`, said yes to copying the skills, and chose to send the Anthropic questions later.
 - 2026-11-30 `AGENTS.md` asks agents to put every decision to the owner with their question tool, as the owner asked.
 - 2026-11-30 Added the MIT licence, in the name of the ApplyCalm contributors, as the owner chose.
-- 2026-11-30 The owner chose Effect's `McpServer` from `effect/ai` for the tool server, and ACP version 1. Corrected the Effect module paths in the specs to the ones 4.1.6 exports.
