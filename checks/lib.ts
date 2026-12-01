@@ -55,6 +55,16 @@ export function withoutComments(text: string): string {
     );
 }
 
+// A tool's description is the agent's text, in English, and never shown to a person (ARCHITECTURE
+// §12.1). The owner chose on 2026-12-02 that the screen and layout checks skip it.
+const toolCode = /^packages\/harness-bridge\/src\/tools\//;
+const toolDescription = /(?<![\w.-])description\s*:\s*(?:"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)/g;
+
+/** Blanks out each tool's description in the tool server's code, and keeps every offset. */
+export function withoutToolDescriptions(path: string, code: string): string {
+  return toolCode.test(path) ? code.replaceAll(toolDescription, blank) : code;
+}
+
 /** The line, counted from 1, that holds the character at `offset`. */
 export function lineOf(text: string, offset: number): number {
   return text.slice(0, offset).split("\n").length;
