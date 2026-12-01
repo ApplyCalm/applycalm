@@ -4,10 +4,7 @@ import { Frame } from "../frame/Frame.tsx";
 import { PageHeader } from "../frame/PageHeader.tsx";
 import { useLanguage } from "../i18n.ts";
 import type { Entry, Job } from "../preview/model.ts";
-import { Button } from "../ui/Button.tsx";
-import { CheckboxField } from "../ui/CheckboxField.tsx";
-import { Dot } from "../ui/Dot.tsx";
-import { TextField } from "../ui/TextField.tsx";
+import { Button, CheckboxField, Dot, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { years } from "./Profile.tsx";
 

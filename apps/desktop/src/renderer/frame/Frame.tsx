@@ -1,7 +1,7 @@
 import { PanelLeft } from "lucide-react";
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconButton } from "../ui/Button.tsx";
+import { IconButton } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { type Destination, Sidebar } from "./Sidebar.tsx";
 

@@ -1,6 +1,6 @@
 import { ArrowUp, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button, IconButton } from "../ui/Button.tsx";
+import { Button, IconButton } from "@applycalm/ui";
 
 /** Where the person writes to the agent. While the agent works, its send button reads Stop. */
 export function Composer({ working }: { readonly working: boolean }) {

@@ -5,8 +5,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { PERSON } from "../preview/data/index.ts";
-import { FOCUS } from "../ui/Button.tsx";
-import { Icon } from "../ui/Icon.tsx";
+import { FOCUS, Icon } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 
 const isLanguage = Schema.is(LanguageSchema);

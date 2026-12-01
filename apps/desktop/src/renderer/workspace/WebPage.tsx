@@ -1,7 +1,7 @@
 import { Paperclip } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Field, WebPage as Page } from "../preview/model.ts";
-import { Icon } from "../ui/Icon.tsx";
+import { Icon } from "@applycalm/ui";
 
 function FieldView({ field }: { readonly field: Field }) {
   const box = "mt-1 rounded-control border border-line-strong bg-surface px-3 text-body";
