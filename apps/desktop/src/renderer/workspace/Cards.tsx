@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { clock, count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { FeedItem, Local } from "../preview/model.ts";
-import { Button, CheckboxField, ContentText, Icon, TextField } from "@applycalm/ui";
+import { Button, CheckboxField, ContentText, CutText, Icon, TextField } from "@applycalm/ui";
 import { When } from "./When.tsx";
 
 const CARD = "rounded-card border border-line bg-raised p-4";
@@ -196,7 +196,7 @@ export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
             ))}
           </dl>
           <p className="mt-3 text-small text-ink-muted">{t("ready.attached")}</p>
-          <bdi className="block truncate text-small">{item.file}</bdi>
+          <CutText text={item.file} className="block text-small" />
         </div>
         <FormPicture />
       </div>
