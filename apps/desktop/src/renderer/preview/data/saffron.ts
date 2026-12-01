@@ -18,7 +18,7 @@ export const saffron: Application = {
   changed: at(11, 5),
   salary: { low: 85_000, high: 100_000, currency: "GBP" },
   location: "London or remote, UK",
-  cvVersion: "Saffron, v1",
+  cv: { from: "payments", version: 1 },
   agentDriving: false,
   tabs: [
     {
@@ -71,6 +71,14 @@ export const saffron: Application = {
       kind: "fit",
       at: at(10, 44),
       chosen: true,
+      cv: "payments",
+      reasons: [
+        {
+          en: "It leads with the hosted payment fields, which this role asks about",
+          ar: "تبدأ بحقول الدفع المستضافة التي تسأل عنها هذه الوظيفة",
+        },
+        { en: "It is in English, like the posting", ar: "مكتوبة بالإنجليزية، مثل الإعلان" },
+      ],
       strengths: [
         {
           en: "Moved a checkout to hosted payment fields at Lumen Atlas",

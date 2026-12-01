@@ -35,6 +35,8 @@ const quillmark: Kept = {
   route: "email",
   status: "inbox",
   changed: november(30, 18, 4),
+  // The daily check found it closed when the app opened this morning.
+  postingClosed: at(8, 2),
   siteConfirmed: false,
   answers: [],
   job: {
@@ -58,7 +60,7 @@ const saltmarsh: Kept = {
   site: "jobs.ashbyhq.com",
   siteConfirmed: true,
   salary: { low: 75_000, high: 90_000, currency: "GBP" },
-  cv: { file: "Maya-Haddad-CV-Saltmarsh.pdf", version: "Saltmarsh, v1" },
+  cv: { file: "Maya-Haddad-CV-Saltmarsh.pdf", from: "frontend", version: 1 },
   answers: [
     {
       question: "Why do you want to work at Saltmarsh Freight?",
@@ -89,7 +91,7 @@ const larkfield: Kept = {
   status: "applied",
   changed: november(26, 10, 12),
   siteConfirmed: false,
-  cv: { file: "Maya-Haddad-CV-Larkfield.pdf", version: "Larkfield, v1" },
+  cv: { file: "Maya-Haddad-CV-Larkfield.pdf", from: "frontend", version: 1 },
   answers: [
     {
       question: "Have you built software for healthcare before?",
@@ -121,7 +123,7 @@ const rimal: Kept = {
   site: "apply.workable.com",
   siteConfirmed: true,
   salary: { low: 300_000, high: 360_000, currency: "AED" },
-  cv: { file: "Maya-Haddad-CV-Rimal.pdf", version: "رمال، 1" },
+  cv: { file: "Maya-Haddad-CV-Rimal.pdf", from: "frontend-ar", version: 1 },
   answers: [
     {
       question: "لماذا تريدين الانضمام إلى رمال للبرمجيات؟",
@@ -152,7 +154,8 @@ const copperleaf: Kept = {
   status: "applied",
   changed: november(19, 9, 5),
   siteConfirmed: false,
-  cv: { file: "Maya-Haddad-CV-Copperleaf.pdf", version: "Copperleaf, v1" },
+  cv: { file: "Maya-Haddad-CV-Copperleaf.pdf", from: "frontend", version: 1 },
+  postingClosed: november(28, 7, 40),
   answers: [],
   job: {
     language: "en",
@@ -178,7 +181,7 @@ const pebblestone: Kept = {
   site: "job-boards.greenhouse.io",
   siteConfirmed: true,
   salary: { low: 80_000, high: 95_000, currency: "GBP" },
-  cv: { file: "Maya-Haddad-CV-Pebblestone.pdf", version: "Pebblestone, v1" },
+  cv: { file: "Maya-Haddad-CV-Pebblestone.pdf", from: "payments", version: 1 },
   answers: [
     {
       question: "Describe a time you made a payment flow safer.",

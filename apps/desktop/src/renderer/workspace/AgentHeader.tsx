@@ -10,6 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { Application, Status } from "../preview/model.ts";
 import { Button, Dot, FOCUS, Icon, SidebarButton } from "@applycalm/ui";
+import { closedBeforeApplying, PostingMark } from "../applications/PostingMark.tsx";
 import { Facts } from "./Facts.tsx";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
 
@@ -110,7 +111,10 @@ export function AgentHeader({ application }: { readonly application: Application
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <StatusMenu status={application.status} />
+        <div className="flex items-center gap-3">
+          <StatusMenu status={application.status} />
+          {closedBeforeApplying(application) ? <PostingMark /> : null}
+        </div>
         <MainAction application={application} />
       </div>
       <Facts application={application} />

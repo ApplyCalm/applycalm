@@ -63,6 +63,14 @@ export const tallbird: Application = {
       kind: "fit",
       at: at(10, 15),
       chosen: true,
+      cv: "frontend",
+      reasons: [
+        {
+          en: "It shows the booking flow you built for dental clinics",
+          ar: "تعرض مسار الحجز الذي بنيتِه لعيادات الأسنان",
+        },
+        { en: "It is in English, like the posting", ar: "مكتوبة بالإنجليزية، مثل الإعلان" },
+      ],
       strengths: [
         {
           en: "Built the booking flow for a chain of dental clinics",

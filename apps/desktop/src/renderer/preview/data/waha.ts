@@ -16,7 +16,7 @@ export const waha: Application = {
   changed: at(11, 18),
   deadline: new Date(2026, 11, 20),
   location: "عمّان، الأردن",
-  cvVersion: "واحة، 1",
+  cv: { from: "frontend-ar", version: 1 },
   agentDriving: true,
   tabs: [
     {
@@ -64,6 +64,8 @@ export const waha: Application = {
       kind: "fit",
       at: at(11, 6),
       chosen: true,
+      cv: "frontend-ar",
+      reasons: [{ en: "It is in Arabic, like the posting", ar: "مكتوبة بالعربية، مثل الإعلان" }],
       strengths: [
         {
           en: "Seven years of front-end work, and Arabic as a first language",

@@ -7,8 +7,9 @@ import { useLanguage } from "../i18n.ts";
 import type { Kept, RecordEvent } from "../preview/model.ts";
 import { ContentText, Dot, Icon } from "@applycalm/ui";
 import { StatusMenu } from "../workspace/AgentHeader.tsx";
-import { Facts } from "../workspace/Facts.tsx";
+import { cvVersion, Facts } from "../workspace/Facts.tsx";
 import { statusWord } from "../workspace/words.ts";
+import { closedBeforeApplying, PostingMark } from "./PostingMark.tsx";
 
 function eventWord(t: TFunction, event: RecordEvent): string {
   if (event.kind === "saved") return t("record.saved");
@@ -30,6 +31,7 @@ function Section({ title, children }: { readonly title: string; readonly childre
 
 function Sent({ kept }: { readonly kept: Kept }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   if (kept.cv === undefined) return null;
   return (
     <Section title={t("record.cvSent")}>
@@ -37,7 +39,9 @@ function Sent({ kept }: { readonly kept: Kept }) {
         <Icon icon={FileText} className="text-ink-muted" />
         <bdi dir="ltr">{kept.cv.file}</bdi>
         <Dot />
-        <bdi className="text-ink-muted">{kept.cv.version}</bdi>
+        <span data-cv-version="" className="text-ink-muted">
+          {cvVersion(t, kept.cv, language)}
+        </span>
       </p>
     </Section>
   );
@@ -64,18 +68,27 @@ function Answers({ kept }: { readonly kept: Kept }) {
   );
 }
 
+/** What happened, by day: the record's events, and the day its posting closed. */
 function Activity({ kept }: { readonly kept: Kept }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const closed =
+    kept.postingClosed === undefined
+      ? []
+      : [{ at: kept.postingClosed, words: t("record.postingClosed") }];
+  const lines = [
+    ...kept.events.map((event) => ({ at: event.at, words: eventWord(t, event) })),
+    ...closed,
+  ].toSorted((a, b) => a.at.getTime() - b.at.getTime());
   return (
     <Section title={t("record.activity")}>
       <ol className="flex flex-col gap-1 text-small">
-        {kept.events.map((event) => (
-          <li key={event.at.getTime()} className="flex gap-3">
+        {lines.map((line) => (
+          <li key={line.at.getTime()} className="flex gap-3">
             <span className="w-16 shrink-0 text-ink-muted tabular-nums">
-              {dayMonth(event.at, language)}
+              {dayMonth(line.at, language)}
             </span>
-            <span>{eventWord(t, event)}</span>
+            <span>{line.words}</span>
           </li>
         ))}
       </ol>
@@ -112,8 +125,9 @@ export function ApplicationRecord({ kept }: { readonly kept: Kept }) {
           </p>
         </div>
         {/* At the start of its own row, as in the Workspace, so it sits in the same place in both languages. */}
-        <div className="flex">
+        <div className="flex items-center gap-3">
           <StatusMenu status={kept.status} />
+          {closedBeforeApplying(kept) ? <PostingMark /> : null}
         </div>
         <Facts application={kept} />
       </header>

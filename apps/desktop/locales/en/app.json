@@ -53,7 +53,7 @@
     "applications": "Applications",
     "workspace": "Workspace",
     "profile": "My profile",
-    "cv": "CV",
+    "cv": "CVs",
     "answers": "Saved answers",
     "settings": "Settings",
     "workingOn": "Working on",
@@ -69,7 +69,8 @@
     "activity": "Activity",
     "saved": "Job saved",
     "applied": "Applied",
-    "moved": "Moved to {{status}}"
+    "moved": "Moved to {{status}}",
+    "postingClosed": "Posting closed"
   },
   "profile": {
     "addEntry": "Add entry",
@@ -133,7 +134,8 @@
     "deadline": "Deadline",
     "salary": "Salary",
     "location": "Location",
-    "cv": "CV"
+    "cv": "CV",
+    "cvVersion": "{{cv}}, v{{version}}"
   },
   "feed": {
     "yourMessage": "Your message",
@@ -153,7 +155,8 @@
     "usedSaved": "Used a saved answer",
     "checkedForm": "Checked each field against your profile",
     "stoppedBeforeSubmit": "Stopped before Submit",
-    "filling": "Filling the form"
+    "filling": "Filling the form",
+    "postingClosed": "The posting closed, so the agent stopped. Nothing was sent."
   },
   "site": {
     "question": "Is this the employer's site?",
@@ -167,7 +170,10 @@
     "gaps": "Gaps",
     "tailor": "Tailor and fill",
     "skip": "Skip",
-    "chosen": "You chose Tailor and fill"
+    "chosen": "You chose Tailor and fill",
+    "cv": "CV for this job",
+    "proposed": "Proposed",
+    "why": "Why {{cv}}"
   },
   "cv": {
     "title": "CV changes",
@@ -222,5 +228,21 @@
     "question": "Question waiting",
     "cvChanges": "CV to review",
     "readySince": "Ready since {{time}}"
+  },
+  "posting": {
+    "closed": "Posting closed"
+  },
+  "cvs": {
+    "add": "Add CV",
+    "list": "Your CVs",
+    "facts": "About this CV",
+    "language": "Language",
+    "template": "Template",
+    "lastUsed": "Last used",
+    "classic": "Classic",
+    "entries": "Entries, in order",
+    "preview": "Preview",
+    "english": "English",
+    "arabic": "Arabic"
   }
 }

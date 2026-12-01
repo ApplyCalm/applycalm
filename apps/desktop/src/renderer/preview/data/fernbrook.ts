@@ -19,7 +19,7 @@ export const fernbrook: Application = {
   deadline: new Date(2026, 11, 12),
   salary: { low: 78_000, high: 92_000, currency: "EUR" },
   location: "Remote, Europe",
-  cvVersion: "Fernbrook, v1",
+  cv: { from: "frontend", version: 1 },
   agentDriving: false,
   tabs: [
     {
@@ -76,6 +76,14 @@ export const fernbrook: Application = {
       kind: "fit",
       at: at(9, 15),
       chosen: true,
+      cv: "frontend",
+      reasons: [
+        {
+          en: "It shows the charting work this team does",
+          ar: "تعرض عملك في الرسوم البيانية، وهو عمل هذا الفريق",
+        },
+        { en: "It is in English, like the posting", ar: "مكتوبة بالإنجليزية، مثل الإعلان" },
+      ],
       strengths: [
         {
           en: "Six years of React and TypeScript, three of them leading a front end",

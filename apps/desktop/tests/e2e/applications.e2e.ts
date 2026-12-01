@@ -48,7 +48,7 @@ void test(
       assert.deepEqual(await app.page.evaluate(groups), [
         "Needs you 4",
         "Ready to submit 1",
-        "In progress 1",
+        "In progress 2",
         "Inbox 2",
         "Applied 4",
         "Interview 1",
@@ -70,6 +70,7 @@ void test("only a row that waits on the person names its next step", LIMIT, asyn
       "Frontend Developer: Fit to review",
       "Senior Frontend Engineer: Ready since 10:52 AM",
       "مطوّر واجهات أمامية",
+      "Frontend Engineer, Customer Portal",
       "Design Systems Engineer",
       "Frontend Engineer, Editor",
       "Senior Frontend Engineer",
@@ -166,6 +167,70 @@ void test("while a record is open, a row of the list leaves out its location", L
     await app.close();
   }
 });
+
+/** The role of each row that marks its posting closed. */
+function closedRows(): string[] {
+  return [...document.querySelectorAll("main li")].flatMap((row) =>
+    row.querySelector("[data-posting]") === null
+      ? []
+      : [row.querySelector("[data-role]")?.textContent ?? ""],
+  );
+}
+
+/** The record's activity, one line per event: its day, then what happened. */
+async function activityOf(page: Page): Promise<string[]> {
+  return page
+    .locator("[data-part=record] section")
+    .filter({ has: page.getByRole("heading", { name: "Activity" }) })
+    .locator("li")
+    .evaluateAll((items) =>
+      items.map((item) => [...item.children].map((part) => part.textContent).join(" ")),
+    );
+}
+
+void test(
+  "a posting that closed before the person applied marks its row and its record",
+  LIMIT,
+  async () => {
+    const app = await openList("applications-closed", "applications");
+    try {
+      assert.deepEqual(await app.page.evaluate(closedRows), [
+        "Frontend Engineer, Customer Portal",
+        "Frontend Engineer, Editor",
+      ]);
+      const marks = await app.page.locator("main li [data-posting]").allTextContents();
+      assert.deepEqual(marks, ["Posting closed", "Posting closed"]);
+      await openScreen(app.page, "applications/quillmark");
+      const header = app.page.locator("[data-part=record] header");
+      assert.equal(await header.locator("[data-posting]").textContent(), "Posting closed");
+      assert.deepEqual(await activityOf(app.page), ["Nov 30 Job saved", "Dec 1 Posting closed"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "after the person applied, only the record notes the day the posting closed",
+  LIMIT,
+  async () => {
+    const app = await openList("applications-closed-sent", "applications/copperleaf");
+    try {
+      const row = app.page.locator('main li:has(a[href="#preview/applications/copperleaf"])');
+      assert.equal(await row.locator("[data-posting]").count(), 0, "the row");
+      const record = app.page.locator("[data-part=record]");
+      assert.equal(await record.locator("header [data-posting]").count(), 0, "the header");
+      assert.match((await record.locator("[data-part=status]").textContent()) ?? "", /Applied$/);
+      assert.deepEqual(await activityOf(app.page), [
+        "Nov 17 Job saved",
+        "Nov 19 Applied",
+        "Nov 28 Posting closed",
+      ]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** How far each role, in the list and the sidebar, stops short of the page's start edge. */
 function rolesShortOfStart(): Record<string, number> {

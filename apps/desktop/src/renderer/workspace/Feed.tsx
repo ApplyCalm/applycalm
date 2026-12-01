@@ -1,5 +1,5 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronRight, LoaderCircle } from "lucide-react";
+import { ChevronRight, CircleSlash, LoaderCircle } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
@@ -81,6 +81,18 @@ function PersonText({ item }: { readonly item: Extract<FeedItem, { kind: "person
   );
 }
 
+/** ApplyCalm found the posting closed, and stopped the agent (ARCHITECTURE §6.3). */
+function Closed({ item }: { readonly item: Extract<FeedItem, { kind: "closed" }> }) {
+  const { t } = useTranslation();
+  return (
+    <p className="flex items-baseline gap-2 text-small">
+      <When at={item.at} />
+      <Icon icon={CircleSlash} className="mt-0.5 self-start text-ink-muted" />
+      <span>{t("feed.postingClosed")}</span>
+    </p>
+  );
+}
+
 function Item({ item }: { readonly item: FeedItem }) {
   if (item.kind === "run") return <Run item={item} />;
   if (item.kind === "agent") return <AgentText item={item} />;
@@ -89,6 +101,7 @@ function Item({ item }: { readonly item: FeedItem }) {
   if (item.kind === "fit") return <FitCard item={item} />;
   if (item.kind === "cv") return <CvChanges item={item} />;
   if (item.kind === "question") return <QuestionCard item={item} />;
+  if (item.kind === "closed") return <Closed item={item} />;
   return <ReadyCard item={item} />;
 }
 
