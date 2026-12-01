@@ -2,6 +2,7 @@ import { Switch } from "@base-ui/react/switch";
 import { FileCheck } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { directionOf } from "../../shared/settings.ts";
 import { clock } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
@@ -57,6 +58,7 @@ function Keep({
 
 function Line({ line, approved }: { readonly line: CvLine; readonly approved: boolean }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const id = useId();
   if (line.change === undefined) return <li>{line.text}</li>;
   return (
@@ -65,7 +67,10 @@ function Line({ line, approved }: { readonly line: CvLine; readonly approved: bo
         <Marked line={line} change={line.change} />
       </span>
       <span className="mt-1 flex items-center justify-between gap-3">
-        <span className="text-accent">{t("cv.from", { entry: line.change.source })}</span>
+        {/* The note is the app's own words, so it reads in the app's language over any CV. */}
+        <span data-note="" lang={language} dir={directionOf(language)} className="text-accent">
+          {t("cv.from", { entry: line.change.source })}
+        </span>
         <Keep change={line.change} approved={approved} line={id} />
       </span>
     </li>
