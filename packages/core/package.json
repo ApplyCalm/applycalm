@@ -1,0 +1,18 @@
+{
+  "name": "@applycalm/core",
+  "version": "0.0.1",
+  "private": true,
+  "description": "ApplyCalm's storage: the SQLite file in the workspace folder, its migrations and its queries.",
+  "type": "module",
+  "exports": {
+    "./storage": "./src/storage.ts",
+    "./profile": "./src/profile.ts"
+  },
+  "dependencies": {
+    "@effect/sql-sqlite-node": "4.1.6",
+    "effect": "4.1.6"
+  },
+  "devDependencies": {
+    "electron": "45.4.1"
+  }
+}
