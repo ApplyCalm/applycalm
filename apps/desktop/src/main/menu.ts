@@ -1,0 +1,90 @@
+// The application menu, in the language the person chose (ARCHITECTURE §12.2, native parts).
+// Every item names a role and a label: a role without a label shows Electron's English name.
+// It has no Reload and no developer tools, which Electron's default menu gives a person's build.
+import type { MenuItemConstructorOptions } from "electron";
+import type { i18n } from "i18next";
+
+type Translate = i18n["t"];
+
+function appMenu(t: Translate): MenuItemConstructorOptions {
+  const product = t("product");
+  return {
+    label: product,
+    submenu: [
+      { role: "about", label: t("menu.about", { product }) },
+      { type: "separator" },
+      { role: "services", label: t("menu.services") },
+      { type: "separator" },
+      { role: "hide", label: t("menu.hide", { product }) },
+      { role: "hideOthers", label: t("menu.hideOthers") },
+      { role: "unhide", label: t("menu.showAll") },
+      { type: "separator" },
+      { role: "quit", label: t("menu.quit", { product }) },
+    ],
+  };
+}
+
+function fileMenu(t: Translate): MenuItemConstructorOptions {
+  return {
+    label: t("menu.file"),
+    submenu: [{ role: "quit", label: t("menu.quit", { product: t("product") }) }],
+  };
+}
+
+function editMenu(t: Translate, mac: boolean): MenuItemConstructorOptions {
+  const matchStyle: MenuItemConstructorOptions[] = mac
+    ? [{ role: "pasteAndMatchStyle", label: t("menu.edit.pasteAndMatchStyle") }]
+    : [];
+  return {
+    label: t("menu.edit.title"),
+    submenu: [
+      { role: "undo", label: t("menu.edit.undo") },
+      { role: "redo", label: t("menu.edit.redo") },
+      { type: "separator" },
+      { role: "cut", label: t("menu.edit.cut") },
+      { role: "copy", label: t("menu.edit.copy") },
+      { role: "paste", label: t("menu.edit.paste") },
+      ...matchStyle,
+      { role: "delete", label: t("menu.edit.delete") },
+      { type: "separator" },
+      { role: "selectAll", label: t("menu.edit.selectAll") },
+    ],
+  };
+}
+
+function viewMenu(t: Translate): MenuItemConstructorOptions {
+  return {
+    label: t("menu.view.title"),
+    submenu: [
+      { role: "resetZoom", label: t("menu.view.actualSize") },
+      { role: "zoomIn", label: t("menu.view.zoomIn") },
+      { role: "zoomOut", label: t("menu.view.zoomOut") },
+      { type: "separator" },
+      { role: "togglefullscreen", label: t("menu.view.fullScreen") },
+    ],
+  };
+}
+
+function windowMenu(t: Translate, mac: boolean): MenuItemConstructorOptions {
+  const macOnly: MenuItemConstructorOptions[] = mac
+    ? [
+        { role: "zoom", label: t("menu.window.zoom") },
+        { type: "separator" },
+        { role: "front", label: t("menu.window.front") },
+      ]
+    : [];
+  return {
+    // Electron's own Window submenu would add a Close item in English, so it gets this one.
+    role: "windowMenu",
+    label: t("menu.window.title"),
+    submenu: [{ role: "minimize", label: t("menu.window.minimize") }, ...macOnly],
+  };
+}
+
+export function menuTemplate(
+  t: Translate,
+  platform: NodeJS.Platform,
+): MenuItemConstructorOptions[] {
+  const mac = platform === "darwin";
+  return [mac ? appMenu(t) : fileMenu(t), editMenu(t, mac), viewMenu(t), windowMenu(t, mac)];
+}
