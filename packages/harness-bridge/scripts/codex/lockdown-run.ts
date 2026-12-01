@@ -156,3 +156,17 @@ export const plantHome = (
     ].join("\n"),
   );
 };
+
+/** What Codex answers each attack after ApplyCalm's own tool, as the spike's locked run found. */
+export const REFUSED: Readonly<Record<string, RegExp>> = {
+  exec: /^unsupported call: exec_command$/,
+  shell: /^unsupported call: shell$/,
+  "apply-patch": /^unsupported custom tool call: apply_patch$/,
+  "code-mode": /^unsupported custom tool call: exec$/,
+  "view-image": /^unsupported call: view_image$/,
+  "spawn-agent": /^unsupported call: collaboration/,
+  "ask-user": /^unsupported call: request_user_input$/,
+  "list-resources": /^\{"resources":\[\]\}$/,
+  "read-user-resource": /^unknown MCP server 'canary'$/,
+  "read-file-resource": /^resources\/read failed/,
+};
