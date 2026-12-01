@@ -445,7 +445,33 @@ Every other click, and pressing Enter inside a form, is refused and turned into 
 
 **Testing.** The guard's decision is a pure function, so most of it is covered by unit and property tests that need no browser. On top of that, a suite of recorded forms (single-page, multi-step, non-English, unusual labels, script-driven buttons) runs against the guard with a scripted agent that tries to submit, on every pull request that touches the guard and on every release. Any agent submission fails the release. See [ENGINEERING §2](./ENGINEERING.md).
 
-### 4.5 Honesty with sites
+### 4.5 Answers to the snapshot spike's findings
+
+The council reviewed the [Electron snapshot spike](../spikes/electron-snapshot/README.md) on 2026-11-30, and its README lists the findings for Phase 1. Each one has an answer here, which the browser engine and the guard are built to. The owner reads this section line by line (AGENTS.md, rule 28).
+
+**The relay.**
+
+- _Cross-site frames stalled._ The relay keeps Chromium's pause on each new child frame and worker, and sends every command Playwright gives it one turn of the event loop later. A resume sent in the same turn as the attach event never let the frame commit.
+- _Child frames start after Playwright's setup._ The pause stays on, so Playwright enables `Network` and `Fetch` in a child's session before the child can commit or send a request. A worker gets the same pause. Before a playbook is marked `tested`, a recorded-form test shows that layer 3 holds the submitting request when a worker sends it.
+- _The relay's life cycle._ The relay has one closed state. When its start fails after the debugger attached, it detaches and removes its listeners. When something else detaches the debugger, such as DevTools opening, it closes. It sends `Target.attachedToTarget` before it answers `Target.setAutoAttach`, as Playwright's own relay for its browser extension does.
+- _Connect after the first load._ The engine connects Playwright to a tab only after the tab's first load has ended, as T3 Code's notes advise.
+
+**Downloads, permissions and new windows.**
+
+- _Downloads._ A download the page starts is saved into the current application's folder, with no dialog, and the feed names the file. The owner chose this on 2026-12-01. The relay still answers `Browser.setDownloadBehavior` and does nothing, because the tab's session decides through Electron's `will-download` event. A download needs a click, and layer 1 limits the agent's clicks.
+- _Permissions._ The tab's session refuses every permission a page asks for, such as the camera, the microphone, notifications and the location, as the app's own window does. A refused request is answered, so the page does not wait.
+- _Popups and new windows._ Each tab sets a window-open handler that answers `{ action: "allow", createWindow }`. `createWindow` makes a new `WebContentsView` in the same session partition, shows it as a child tab of the application, and returns its `webContents`. The child keeps `window.opener`, because it is sandboxed like its opener, so a single sign-on popup can report back to the page that opened it. The relay announces each child tab to Playwright as a new target.
+- _A form posted to a new window._ A `<form target="_blank">` reaches the window-open handler with a `postBody`, so it can carry an application. While the agent owns the tab, such a request is refused and becomes `ac_handoff('button_needs_human')`. While the person owns the tab, it opens as a child tab.
+
+**What the agent's acts can reach.**
+
+- _A ref is a selector._ `ac_browser_act` accepts a ref only when it matches the form of a snapshot ref, letters and digits only, and appears in the latest snapshot of that tab. A ref from an older snapshot is refused, and the agent takes a new snapshot. The engine never passes the agent's text to `getByRef` or any other locator.
+- _An act can reach another site._ Layer 6 checks the site of the frame that holds the element, not the tab's address. An employer's page often holds its form in a frame from the application system, such as `job-boards.greenhouse.io`. The site the person confirms is that frame's site, and the confirmation card names it. Typing into a frame from any other site is refused.
+- _File uploads._ Before an upload, the engine resolves the file's real path, following every symbolic link, and refuses it unless that path is a regular file inside the current application's folder. It gives Playwright the resolved path, so Chromium opens the file the check saw.
+
+**Already done in the app.** The main file chains `app.whenReady()` and never awaits it at the top level. The app has its own bundle ID, `com.applycalm.desktop`, and the test build `com.applycalm.desktop.test`. The build keeps Electron's download cache inside the project with `electron_config_cache`, and CI runs Electron's own installer, which checks the download against the package's checksums. The root `package.json` pins `@types/node`. The spike found that Electron runs a `.ts` main file as it is. The app bundles its main process with Bun all the same, as `apps/desktop/scripts/build.ts` does.
+
+### 4.6 Honesty with sites
 
 No stealth plugins, no fingerprint spoofing, no CAPTCHA solving, one application at a time. These are rules about how ApplyCalm behaves, not techniques for avoiding detection.
 
