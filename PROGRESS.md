@@ -53,7 +53,7 @@ The owner chose on 2026-12-01:
 - Release builds accept `--remote-debugging-port`, as T3 Code's do. How a test run of a release build stays out of the owner's focus is open for Phase 1.
 - `cross-spawn` 7.0.6 got a critical advisory on 2026-12-01, GHSA-ghv9-86vm-4v8m, which failed the audit job on `main` and on every pull request. The fix is 7.1.0, which `bunfig.toml`'s three-day release age lets in after 18:48 UTC on 2026-12-01. The owner first chose to wait for it, then, when pull request 16's audit failed, to ignore the advisory in the audit step until `bun.lock` moves to 7.1.x. The owner merged that ignore flag as pull request 17.
 
-In hand: pull request 16, the end-to-end spike, rebased on `main` after pull request 17, waits for the owner. A job scheduled for 19:00 UTC opens the pull request for Next item 13.
+In hand: pull request 16, the end-to-end spike, rebased on `main` after pull request 17, waits for the owner. CodeRabbit's two findings on it are fixed: the page shows a refused echo, and the test waits for the page's script before typing. A job scheduled for 19:00 UTC opens the pull request for Next item 13.
 
 ## Next
 

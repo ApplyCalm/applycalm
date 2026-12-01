@@ -8,7 +8,7 @@ Phase 0 asks ([roadmap](../../docs/ROADMAP.md)): can Playwright drive the built 
 
 - `src/main.ts` opens one sandboxed window with `show: false` and shows it with `showInactive()`, after `app.setActivationPolicy("accessory")`. It answers one IPC call, `spike:echo`, with the text and Electron's version. `src/preload.ts` exposes that call to the page through `contextBridge`. `src/renderer.ts` sends the form's field to it and puts the answer in a `role="status"` paragraph. `src/index.html` allows scripts from the app only.
 - `build.ts` bundles the three parts with `Bun.build` and packages them with `electron-builder` into an unpacked app in `runs/dist`. It turns off the fuses a shipped build turns off: `runAsNode`, `enableNodeOptionsEnvironmentVariable` and `enableNodeCliInspectArguments`. It sets `LSUIElement`, so the test build has no Dock icon.
-- `app-test.ts` starts the packaged app with `--remote-debugging-port=0`, reads `DevTools listening on ws://…` from its standard error, and attaches with `chromium.connectOverCDP`. It finds the field by its label and the button by its role and name, as a person would. Every 100 ms it asks `lsappinfo` which app is in front, and fails if the spike's bundle ID ever is. The app gets only `PATH`, `HOME` and the folder for its data.
+- `app-test.ts` starts the packaged app with `--remote-debugging-port=0`, reads `DevTools listening on ws://…` from its standard error, and attaches with `chromium.connectOverCDP`. It waits until the page at `index.html` has loaded, so `renderer.js` has added its submit listener before anything is typed. It finds the field by its label and the button by its role and name, as a person would. A second test sends 101 characters, which the main process refuses, and reads the refusal on the page. Every 100 ms it asks `lsappinfo` which app is in front, and fails if the spike's bundle ID ever is. The app gets only `PATH`, `HOME` and the folder for its data.
 
 Run `bun build.ts` in this folder, then the test under Electron's Node:
 
@@ -20,17 +20,17 @@ ELECTRON_RUN_AS_NODE=1 "$(bun -e 'console.log(require("electron"))')" --test app
 
 ## Results
 
-| Measure               | Result                                                                                                                                                        |
-| :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| First run, no handler | Before the page had its form handler, all three runners failed for the expected reason: no answer on the page within 30 s                                     |
-| Electron's Node       | 10 out of 10, then 5 out of 5 and 3 out of 3 after two rounds of code changes. About 0.8 s for the file, and 2.6 s on the first run after a fresh build       |
-| Bun                   | 10 out of 10, then 5 out of 5 and 3 out of 3. About 0.8 s                                                                                                     |
-| Node                  | 10 out of 10, then 5 out of 5 and 3 out of 3. About 3 s                                                                                                       |
-| No Node installed     | Electron's Node and Bun both passed with `bun` and the system folders alone on the `PATH`                                                                     |
-| Focus                 | The spike's app was never in front in any sample. No app process was left running after a run                                                                 |
-| Fuses                 | Given `--inspect=0`, the packaged app printed no "Debugger listening" in 8 s. The stock Electron binary printed `Debugger listening on ws://127.0.0.1:<port>` |
-| Signature             | `codesign -v` passed on the packaged app. `resetAdHocDarwinSignature` signs it again after the fuses rewrite the binary                                       |
-| Size                  | 252 MB for the `.app`                                                                                                                                         |
+| Measure               | Result                                                                                                                                                                                    |
+| :-------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First run, no handler | Before the page had its form handler, all three runners failed for the expected reason: no answer on the page within 30 s                                                                 |
+| Electron's Node       | 10 out of 10, then 5 out of 5 and 3 out of 3 after two rounds of code changes. With the second test, 3 out of 3. About 0.8 s for the file, and 2.6 s on the first run after a fresh build |
+| Bun                   | 10 out of 10, then 5 out of 5 and 3 out of 3. With the second test, 3 out of 3. About 0.8 s                                                                                               |
+| Node                  | 10 out of 10, then 5 out of 5 and 3 out of 3. With the second test, 3 out of 3. About 3 s                                                                                                 |
+| No Node installed     | Electron's Node and Bun both passed with `bun` and the system folders alone on the `PATH`                                                                                                 |
+| Focus                 | The spike's app was never in front in any sample. No app process was left running after a run                                                                                             |
+| Fuses                 | Given `--inspect=0`, the packaged app printed no "Debugger listening" in 8 s. The stock Electron binary printed `Debugger listening on ws://127.0.0.1:<port>`                             |
+| Signature             | `codesign -v` passed on the packaged app. `resetAdHocDarwinSignature` signs it again after the fuses rewrite the binary                                                                   |
+| Size                  | 252 MB for the `.app`                                                                                                                                                                     |
 
 ## Findings for Phase 1
 
@@ -39,6 +39,7 @@ ELECTRON_RUN_AS_NODE=1 "$(bun -e 'console.log(require("electron"))')" --test app
 - **No Electron fuse turns the DevTools port off.** Electron's fuse documentation lists nine fuses, as many as the Electron 45 binary holds, and none is about `--remote-debugging-port`. A release build therefore accepts it, and whoever starts the app with it gets an unauthenticated DevTools port on 127.0.0.1. This test reached the app's window through it; embedded tabs were not tried. The owner chose on 2026-12-01 to accept it, as T3 Code does.
 - **A test run still differs from a release.** The test build sets `LSUIElement`, which keeps it out of the Dock, and the release must not ([package spike](../electron-package/README.md)). `src/main.ts` also sets the accessory policy and shows its window inactive, which the shipped app will not do for a person. How a release build stays out of the owner's focus under test is open for Phase 1.
 - **Bun's `node:test` limits each test and hook to 5 s.** Node's sets no limit. `app-test.ts` gives each hook and the test 120 s, and each wait for the app 30 s.
+- **Wait for the page's own script before typing.** The form is in the page before its script, so a field can take typing before the submit listener exists, and Enter would then reload the page. CodeRabbit found this by reading the code. It never failed a run here, and the test now waits for the page's `load` first.
 - **Bun's `before` takes its options second.** `before(fn, options)` works under all three runners. `before(options, fn)` ran nothing under Bun, and the test failed on an empty `page`.
 - **The focus check works on macOS only.** It reads `lsappinfo`. Windows and Linux need their own.
 

@@ -101,6 +101,12 @@ before(async () => {
   const context = browser.contexts()[0];
   if (context === undefined) throw new Error("The app exposed no browser context over DevTools");
   page = context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_MS }));
+  // The form shows before renderer.js runs, and Enter would then reload the page. The URL check
+  // skips the first about:blank document.
+  await page.waitForURL((url) => url.pathname.endsWith("/index.html"), {
+    waitUntil: "load",
+    timeout: STEP_MS,
+  });
 }, LIMIT);
 
 after(async () => {
@@ -141,3 +147,11 @@ void test(
     assert.ok(!fronts.includes(BUNDLE_ID), "the spike's app came to the front");
   },
 );
+
+void test("the page shows the main process's refusal of a long text", LIMIT, async () => {
+  const field = page.getByLabel("Text");
+  await field.fill("x".repeat(101));
+  await field.press("Enter");
+  const reply = page.getByRole("status").filter({ hasText: "echo takes a short string" });
+  await reply.waitFor({ timeout: STEP_MS });
+});

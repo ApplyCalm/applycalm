@@ -19,7 +19,12 @@ const send = async () => {
   reply.textContent = typeof answer === "string" ? answer : "";
 };
 
+// A refused call shows its message where the answer would be.
+const showFailure = (cause: unknown) => {
+  reply.textContent = cause instanceof Error ? cause.message : String(cause);
+};
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  void send();
+  send().catch(showFailure);
 });
