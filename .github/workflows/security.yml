@@ -38,7 +38,11 @@ jobs:
         # cross-spawn below 7.1.0 (GHSA-ghv9-86vm-4v8m) has a Windows-only command injection. bunfig.toml
         # lets 7.1.0 in after 2026-12-01 18:48 UTC. The owner chose to ignore it until then, on
         # 2026-12-01. Remove the flag in a commit of its own, after the one that moves bun.lock to 7.1.x.
-        run: bun audit --ignore=GHSA-g3hv-75wg-m249 --ignore=GHSA-ghv9-86vm-4v8m
+        # electron-builder also needs minimatch below 11.0.8 (GHSA-c859-jr93-m5j4). The owner chose to
+        # ignore it on 2026-12-02. Remove the flag once electron-builder depends on minimatch 11.0.8 or later.
+        run: >-
+          bun audit --ignore=GHSA-g3hv-75wg-m249 --ignore=GHSA-ghv9-86vm-4v8m
+          --ignore=GHSA-c859-jr93-m5j4
 
   secrets:
     name: secrets
