@@ -27,6 +27,8 @@ Items marked _unverified_ are assumptions to test in Phase 0 (see the [roadmap](
 
 Vite still builds the interface, as in T3 Code.
 
+The renderer's unit tests run on Electron's Node in place of `bun test`, as the owner chose on 2026-12-01, because the form of a date or a time depends on the ICU.
+
 ### 1.2 Where Node remains
 
 Bun cannot replace Node everywhere. Three places keep it:
