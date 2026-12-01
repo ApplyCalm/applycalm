@@ -219,7 +219,7 @@ Each reviewer runs both.
 These do not depend on any AI.
 
 - **Locked installs.** CI runs `bun install --frozen-lockfile`. The lockfile is committed.
-- **Install scripts are limited.** Bun runs a dependency's install script only for packages named in `trustedDependencies`. ApplyCalm's list is short, and every addition is reviewed. Whether Bun also trusts some packages by default is _unverified_ and is checked when the repository is set up.
+- **Install scripts are limited.** Bun runs a dependency's install script only for packages named in `trustedDependencies`. ApplyCalm's list is short, and every addition is reviewed. Whether Bun also trusts some packages by default is _unverified_ and is checked when the repository is set up. CI installs with `--ignore-scripts`, then runs one installer by name: Electron's, which checks its download against the checksums in the package, for the renderer's tests on Electron's Node.
 - **Known vulnerabilities.** `bun audit` runs on every pull request and on a schedule.
 - **Secret scanning** on every push. GitHub's own scanner refuses a push that holds a known kind of key. The `secrets` job runs gitleaks over the whole history for the kinds GitHub does not know.
 - **Code scanning.** CodeQL reads the TypeScript code and the workflow files on every pull request and once a week.
