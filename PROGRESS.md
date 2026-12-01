@@ -4,7 +4,7 @@
 
 Phase 1 step 1 has started. The owner chose on 2026-12-01 to start it while three Phase 0 items wait for the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form (Next 1). Every other Phase 0 item has a written answer, listed in the [roadmap](./docs/ROADMAP.md) with its write-up under `spikes/`.
 
-The owner merged pull request 16, the end-to-end spike, and pull request 17, the audit's ignore flag for `cross-spawn`, on 2026-12-01. A job scheduled for 19:00 UTC opens the pull request for Next 13.
+The owner merged pull request 16, the end-to-end spike, and pull request 17, the audit's ignore flag for `cross-spawn`, on 2026-12-01. A job scheduled for 19:00 UTC opens the pull request that moves `cross-spawn` to 7.1.x.
 
 The owner chose on 2026-12-01:
 
@@ -13,7 +13,7 @@ The owner chose on 2026-12-01:
 - The design's references are T3 Code, Linear, Huntr or Teal, and Arc or Dia ([DESIGN.md](./docs/DESIGN.md)).
 - An agent in Claude Code follows `.agents/skills/pstack-unslop/SKILL.md`, because Claude Code on this machine lists no `pstack:unslop` skill.
 
-In hand, on the branch `phase1-start`: these choices in the specs, and the move of `checks/tests` to `node:test` (Next 6). The package spike now reads Electron's version from `node_modules`. Next comes DESIGN.md step 1, the app that starts, on a branch of its own.
+In hand: the pull request from the branch `phase1-start`, with these choices in the specs, the tests in `checks/tests` on `node:test`, and the package spike reading Electron's version from `node_modules`. Next comes DESIGN.md step 1, the app that starts, on a branch of its own.
 
 ## Next
 
@@ -22,14 +22,13 @@ In hand, on the branch `phase1-start`: these choices in the specs, and the move 
 3. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
 4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
 5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
-6. Move the tests in `checks/tests` from `bun:test` to `node:test`, as the owner chose for every test file on 2026-11-30. `checks/` is a judge path, so this is a commit of its own.
-7. When Phase 1 builds the lint rules for rule 18, make them catch the `node:test` forms of a skipped or focused test: `test.skip`, `test.only`, `{ skip: true }`, `{ only: true }` and `t.skip()`.
-8. Add the OpenSSF Scorecard workflow once the repository has a release to score.
-9. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
-10. When Phase 1 builds the Codex profile, apply the findings in [spikes/codex-lockdown](./spikes/codex-lockdown/README.md), and ask the owner how copied code such as T3's client lives in `packages/`, where rule 11 refuses its `as` casts.
-11. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
-12. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
-13. After 18:48 UTC on 2026-12-01, move `bun.lock` to `cross-spawn` 7.1.x in one commit. In a second commit, remove `--ignore=GHSA-ghv9-86vm-4v8m` from the audit step in `.github/workflows/security.yml` and its sentence in `docs/CHECKS.md`. `.github/` is a judge path, so the commit hook refuses the two changes in one commit. A job scheduled for 19:00 UTC opens that pull request.
+6. When Phase 1 builds the lint rules for rule 18, make them catch the `node:test` forms of a skipped or focused test: `test.skip`, `test.only`, `{ skip: true }`, `{ only: true }` and `t.skip()`.
+7. Add the OpenSSF Scorecard workflow once the repository has a release to score.
+8. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
+9. When Phase 1 builds the Codex profile, apply the findings in [spikes/codex-lockdown](./spikes/codex-lockdown/README.md), and ask the owner how copied code such as T3's client lives in `packages/`, where rule 11 refuses its `as` casts.
+10. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
+11. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
+12. After 18:48 UTC on 2026-12-01, move `bun.lock` to `cross-spawn` 7.1.x in one commit. In a second commit, remove `--ignore=GHSA-ghv9-86vm-4v8m` from the audit step in `.github/workflows/security.yml` and its sentence in `docs/CHECKS.md`. `.github/` is a judge path, so the commit hook refuses the two changes in one commit. A job scheduled for 19:00 UTC opens that pull request.
 
 ## Questions
 
@@ -41,6 +40,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 The tests in `checks/tests` import `node:test` and `node:assert/strict` in place of `bun:test`, as the owner chose for every test file. All 35 pass under `bun test` and under Electron's Node with `electron --test`.
 - 2026-12-01 `spikes/electron-package/build.ts` reads Electron's version from `node_modules`, as `spikes/electron-e2e/build.ts` does, and no longer names 44.11.5. It packaged and ran the spike with Electron 45.4.1.
 - 2026-12-01 The owner chose to start Phase 1 step 1 while three Phase 0 items wait, chose Base UI as the component set, approved the packages for the app that starts, named T3 Code, Linear, Huntr or Teal, and Arc or Dia as the design's references, and had agents in Claude Code follow the repository's copy of `pstack-unslop`. ARCHITECTURE §11, the ROADMAP and DESIGN.md say so.
 - 2026-12-01 Ran the end-to-end spike: one `node:test` file drove the packaged app through its DevTools port with `playwright-core`, 10 times out of 10 under Electron's Node, Bun and Node, and the app never came to the front. The owner chose Electron's Node for end-to-end tests, and chose that release builds accept `--remote-debugging-port`, as T3 Code's do. ENGINEERING, ARCHITECTURE and the ROADMAP say so. The oldest log line moved to `docs/log/2026-11.md`. See [spikes/electron-e2e](./spikes/electron-e2e/README.md).
@@ -70,4 +70,3 @@ Each one waits for the owner.
 - 2026-11-30 The formatter skips the copied skill folders in `.agents/skills/`, as the owner approved.
 - 2026-11-30 The owner kept the seven days in `SECURITY.md`, said yes to copying the skills, and chose to send the Anthropic questions later.
 - 2026-11-30 `AGENTS.md` asks agents to put every decision to the owner with their question tool, as the owner asked.
-- 2026-11-30 Added the MIT licence, in the name of the ApplyCalm contributors, as the owner chose.
