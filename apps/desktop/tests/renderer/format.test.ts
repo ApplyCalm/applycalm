@@ -29,11 +29,11 @@ void test("a change from yesterday evening shows the weekday, though under a day
 });
 
 void test("each form follows the language", () => {
-  assert.equal(sinceShort(new Date(2026, 10, 30, 16, 40), now, "ar"), "اثنين");
+  assert.equal(sinceShort(new Date(2026, 10, 30, 16, 40), now, "ar"), "الاثنين");
   assert.equal(dayMonth(new Date(2026, 11, 12), "ar"), "12 ديسمبر");
   assert.equal(clock(new Date(2026, 11, 1, 9, 40), "en"), "9:40 AM");
-  // CLDR puts a no-break space before the Arabic mark of the morning.
-  assert.equal(clock(new Date(2026, 11, 1, 9, 40), "ar"), "9:40\u00a0ص");
+  // Electron's ICU puts a plain space before the Arabic mark of the morning.
+  assert.equal(clock(new Date(2026, 11, 1, 9, 40), "ar"), "9:40 ص");
 });
 
 void test("a duration, a date and a range of money are written in words and the language's marks", () => {
