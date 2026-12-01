@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clock, dayMonth, duration, moneyRange, sinceShort } from "../../src/renderer/format.ts";
+import {
+  clock,
+  dayMonth,
+  duration,
+  moneyRange,
+  sinceShort,
+  year,
+} from "../../src/renderer/format.ts";
 
 // Tuesday 1 December 2026, 11:20, on this machine's clock.
 const now = new Date(2026, 11, 1, 11, 20);
@@ -36,4 +43,9 @@ void test("a duration, a date and a range of money are written in words and the 
     moneyRange({ low: 78_000, high: 92_000, currency: "EUR" }, "en"),
     "€78,000 – €92,000",
   );
+});
+
+void test("a year is written with no group separator, in each language", () => {
+  assert.equal(year(2022, "en"), "2022");
+  assert.equal(year(2022, "ar"), "2022");
 });

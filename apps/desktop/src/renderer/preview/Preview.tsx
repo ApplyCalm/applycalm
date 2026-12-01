@@ -1,9 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { Applications } from "../applications/Applications.tsx";
-import { Frame, SidebarButton } from "../frame/Frame.tsx";
+import { Frame } from "../frame/Frame.tsx";
+import { PageHeader } from "../frame/PageHeader.tsx";
 import { type Destination, destinationName } from "../frame/Sidebar.tsx";
+import { EntryForm } from "../profile/EntryForm.tsx";
+import { Profile } from "../profile/Profile.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { Workspace } from "../workspace/Workspace.tsx";
+import { findEntry } from "./data/profile.ts";
 
 interface PreviewProps {
   readonly route: string;
@@ -16,10 +20,7 @@ function NotDrawn({ route, current, state }: PreviewProps & { readonly current: 
   return (
     <Frame screen={route} current={current} state={state}>
       <div className="flex flex-1 flex-col">
-        <header className="flex h-14 items-center gap-2 border-b border-line px-4">
-          <SidebarButton />
-          <h1 className="text-heading font-medium">{destinationName(t, current)}</h1>
-        </header>
+        <PageHeader title={destinationName(t, current)} />
         <p className="px-4 py-6 text-body text-ink-muted">{t("preview.notDrawn")}</p>
       </div>
     </Frame>
@@ -27,9 +28,15 @@ function NotDrawn({ route, current, state }: PreviewProps & { readonly current: 
 }
 
 function destinationOf(page: string | undefined): Destination {
-  if (page === "applications" || page === "profile" || page === "cv" || page === "answers")
-    return page;
+  if (page === "cv" || page === "answers") return page;
   return "workspace";
+}
+
+/** My profile, or one of its entries open in the form. */
+function ProfilePage({ route, id, state }: PreviewProps & { readonly id: string | undefined }) {
+  const found = id === undefined ? undefined : findEntry(id);
+  if (found === undefined) return <Profile route={route} state={state} />;
+  return <EntryForm route={route} job={found.job} entry={found.entry} state={state} />;
 }
 
 /** The preview pages of DESIGN.md step 4, on made-up data. Step 7 deletes them. */
@@ -37,5 +44,6 @@ export function Preview({ route, state }: PreviewProps) {
   const [page, id] = route.split("/");
   if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;
   if (page === "applications") return <Applications route={route} selectedId={id} state={state} />;
+  if (page === "profile") return <ProfilePage route={route} id={id} state={state} />;
   return <NotDrawn route={route} current={destinationOf(page)} state={state} />;
 }
