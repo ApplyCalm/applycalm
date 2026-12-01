@@ -57,7 +57,10 @@
     "answers": "الإجابات المحفوظة",
     "settings": "الإعدادات",
     "workingOn": "قيد العمل",
-    "showSidebar": "إظهار الشريط الجانبي"
+    "showSidebar": "إظهار الشريط الجانبي",
+    "you": "أنت",
+    "nothingInProgress": "لا شيء قيد العمل",
+    "notBuilt": "هذه الصفحة لم تُبنَ بعد."
   },
   "applications": {
     "addJob": "إضافة وظيفة"

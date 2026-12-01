@@ -1,0 +1,59 @@
+// The frame of a first run, before the person has an application or a profile.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
+
+const neverInFront = watchFront();
+const WORDS = {
+  en: {
+    you: "You",
+    nothing: "Nothing in progress",
+    notBuilt: "This page is not built yet.",
+    settings: "Settings",
+    language: "Language",
+  },
+  ar: {
+    you: "أنت",
+    nothing: "لا شيء قيد العمل",
+    notBuilt: "هذه الصفحة لم تُبنَ بعد.",
+    settings: "الإعدادات",
+    language: "اللغة",
+  },
+} as const;
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a first run shows nothing in progress and no name`,
+    LIMIT,
+    async () => {
+      const words = WORDS[language];
+      const app = await startApp(freshFolder(`first-run-${language}`), {
+        language,
+        appearance: "light",
+      });
+      try {
+        await setPageSize(app.page, { width: 1280, height: 800 });
+        await openScreen(app.page, "first");
+        const sidebar = app.page.locator("[data-part=sidebar]");
+        assert.equal(await sidebar.locator("a[href^='#preview/workspace/']").count(), 0);
+        assert.match((await sidebar.textContent()) ?? "", new RegExp(words.nothing));
+        assert.equal(
+          (await sidebar.locator("[data-part=person]").textContent())?.trim(),
+          words.you,
+        );
+        await openScreen(app.page, "first/applications");
+        assert.match(
+          (await app.page.locator("main, body").first().textContent()) ?? "",
+          new RegExp(words.notBuilt.replace(".", "\\.")),
+        );
+        await openScreen(app.page, "first/settings");
+        assert.equal(await app.page.locator("h1").textContent(), words.settings);
+        assert.equal(await app.page.getByRole("radiogroup", { name: words.language }).count(), 1);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("the app never came to the front while the tests ran", neverInFront);

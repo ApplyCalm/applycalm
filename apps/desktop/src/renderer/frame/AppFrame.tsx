@@ -15,8 +15,9 @@ import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { NextStep } from "../applications/NextStep.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import { NOW, PERSON, WORKING_ON } from "../preview/data/index.ts";
+import { NOW } from "../preview/data/index.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { useFrameData } from "./frame-data.ts";
 
 export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
 
@@ -50,6 +51,7 @@ const isAppearance = Schema.is(AppearanceSchema);
 function Person({ state }: { readonly state: SettingsState }) {
   const { t } = useTranslation();
   const { settings, choose } = state;
+  const { person } = useFrameData();
   const language = {
     label: t("settings.language.label"),
     value: settings.language,
@@ -74,7 +76,11 @@ function Person({ state }: { readonly state: SettingsState }) {
     },
   };
   return (
-    <PersonMenu initial={PERSON.initial} name={PERSON.first} groups={[language, appearance]} />
+    <PersonMenu
+      initial={person?.initial}
+      name={person?.first ?? t("frame.you")}
+      groups={[language, appearance]}
+    />
   );
 }
 
@@ -92,7 +98,8 @@ interface AppFrameProps {
 export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const rows = WORKING_ON.map((application) => ({
+  const { workingOn } = useFrameData();
+  const rows = workingOn.map((application) => ({
     id: application.id,
     href: `#preview/workspace/${application.id}`,
     role: application.role,
@@ -106,7 +113,8 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       navigation={{ name: t("frame.navigation"), items: destinations(t), current }}
       workingOn={{
         title: t("frame.workingOn"),
-        count: count(WORKING_ON.length, language),
+        count: count(workingOn.length, language),
+        empty: t("frame.nothingInProgress"),
         rows,
         openId,
       }}

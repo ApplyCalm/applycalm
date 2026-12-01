@@ -8,6 +8,10 @@ import { Profile } from "../profile/Profile.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { NewWorkspace } from "../workspace/NewWorkspace.tsx";
 import { Workspace } from "../workspace/Workspace.tsx";
+import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data.ts";
+import { NotBuilt } from "../frame/NotBuilt.tsx";
+import { SettingsPage } from "../settings/SettingsPage.tsx";
+import { PERSON, WORKING_ON } from "./data/index.ts";
 import { findEntry } from "./data/profile.ts";
 
 interface PreviewProps {
@@ -40,8 +44,7 @@ function ProfilePage({ route, id, state }: PreviewProps & { readonly id: string 
   return <EntryForm route={route} job={found.job} entry={found.entry} state={state} />;
 }
 
-/** The preview pages of DESIGN.md step 4, on made-up data. Step 7 deletes them. */
-export function Preview({ route, state }: PreviewProps) {
+function MadeUpPage({ route, state }: PreviewProps) {
   const [page, id] = route.split("/");
   if (page === "workspace" && id === "new") return <NewWorkspace route={route} state={state} />;
   if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;
@@ -49,4 +52,31 @@ export function Preview({ route, state }: PreviewProps) {
   if (page === "profile") return <ProfilePage route={route} id={id} state={state} />;
   if (page === "cv") return <Cvs route={route} selectedId={id} state={state} />;
   return <NotDrawn route={route} current={destinationOf(page)} state={state} />;
+}
+
+/** A first run: no application and no profile yet. */
+function FirstRun({ route, state }: PreviewProps) {
+  const id = route.split("/")[1];
+  if (id === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
+  if (id === "applications") return <NotBuilt route={route} current="applications" state={state} />;
+  return <NewWorkspace route={route} state={state} />;
+}
+
+const MADE_UP: FrameData = { workingOn: WORKING_ON, person: PERSON };
+
+/**
+ * The preview pages of DESIGN.md step 4, on made-up data, and under first/ the pages of a first
+ * run. Step 7 deletes them.
+ */
+export function Preview({ route, state }: PreviewProps) {
+  const firstRun = route.split("/")[0] === "first";
+  return (
+    <FrameDataContext value={firstRun ? FIRST_RUN : MADE_UP}>
+      {firstRun ? (
+        <FirstRun route={route} state={state} />
+      ) : (
+        <MadeUpPage route={route} state={state} />
+      )}
+    </FrameDataContext>
+  );
 }
