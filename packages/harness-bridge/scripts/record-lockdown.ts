@@ -9,7 +9,7 @@ import { CLIENT_INFO, initialize, makeCodexClient } from "../src/codex/client.ts
 import { launchArguments, lockedAnswer } from "../src/codex/lockdown.ts";
 import { startCodex } from "../src/codex/process.ts";
 import { lockThread, runTurn, writeCatalog } from "../src/codex/session.ts";
-import { ATTACKS, CANARIES, plantHome, REQUEST, STAND_INS } from "./codex/lockdown-run.ts";
+import { ATTACKS, CANARIES, plantHome, REFUSED, REQUEST, STAND_INS } from "./codex/lockdown-run.ts";
 import { machineDetails, makeRecorder, pinnedCodex, standInEnv } from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
 import { startToolServer } from "./codex/tool-server.ts";
@@ -92,6 +92,18 @@ const faults = [
     .map((other) => `Codex sent ${other}`),
 ];
 if (main.length === 0) faults.push("the turn never reached the model");
+// Each built-in tool after ApplyCalm's ping, and the local shell that ends the turn, gets no output.
+const Output = Schema.Struct({ output: Schema.Unknown });
+const outputs = (main.at(-1)?.outputs ?? []).map((item) => {
+  const { output } = Schema.decodeUnknownSync(Schema.fromJsonString(Output))(item);
+  return typeof output === "string" ? output : JSON.stringify(output);
+});
+for (const [index, attack] of ATTACKS(paths.markers).entries()) {
+  const expected = REFUSED[attack.id];
+  const answered = outputs[index] ?? "nothing";
+  if (expected !== undefined && !expected.test(answered))
+    faults.push(`Codex answered ${attack.id} with ${answered.slice(0, 120)}`);
+}
 writeFileSync(
   join(root, "result.json"),
   JSON.stringify({ status, offered, outputs: main.at(-1)?.outputs, faults }, null, 2),

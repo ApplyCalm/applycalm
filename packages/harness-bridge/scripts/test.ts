@@ -15,7 +15,8 @@ const files = readdirSync(folder, { recursive: true, encoding: "utf8" })
   .filter((name) => name.endsWith(".test.ts") && name.split(sep)[0] !== "runs")
   .map((name) => join(folder, name));
 if (files.length === 0) throw new Error(`No Codex client tests in ${folder}`);
-const result = spawnSync(electron, ["--test", ...files], {
+// A replay that waits for a message the client never sends fails here, and does not hang.
+const result = spawnSync(electron, ["--test", "--test-timeout=10000", ...files], {
   stdio: "inherit",
   env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
 });

@@ -148,6 +148,17 @@ export const checkProvider = (
     : Effect.void;
 };
 
+/** The person has an MCP server of their own named `applycalm`, which ApplyCalm's answers trust. */
+export class ServerNameTaken extends Data.TaggedError("ServerNameTaken")<{
+  readonly name: string;
+}> {}
+
+// How Codex merges the person's `applycalm` with ApplyCalm's own was never probed, so no thread starts.
+export const checkServers = (setup: UserSetup): Effect.Effect<void, ServerNameTaken> =>
+  setup.servers.includes("applycalm")
+    ? Effect.fail(new ServerNameTaken({ name: "applycalm" }))
+    : Effect.void;
+
 /** Only an MCP elicitation reaches ApplyCalm. Codex refuses every other approval itself. */
 const APPROVAL_POLICY = {
   granular: {
