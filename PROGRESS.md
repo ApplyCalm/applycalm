@@ -38,6 +38,8 @@ In hand on the branch `core-storage`, after `new-workspace`: the first storage, 
 
 In hand on the branch `profile-storage`, after `core-storage`: My profile on real storage. The owner chose on 2026-12-02 how its rows map (ARCHITECTURE §6.2), and to draw four states first: the empty profile, the contact facts form, the new-job form and the new-entry form. They are drawn as preview pages at `#preview/first/profile`, `#preview/first/profile/contact`, `#preview/profile/contact`, `#preview/profile/new-job` and `#preview/profile/lumen-atlas/new`. My profile itself changes: "Add job" is its main action, a job adds its entries with "Add entry", and the contact facts have an Edit. The owner then found the sidebar's "Working on" rows cramped, with nothing between them, so each row is now 52 px with a hairline between rows (DESIGN.md). That changes every picture with a row in it. The owner approved the new rows and the four states on 2026-12-02, and their pictures joined `docs/design/approved/`. The owner chose the same day that an entry keeps the form's "use in CVs" choice, in a third migration, which `packages/core` now has, with a way to edit an entry in place. My profile is now real: `#profile` reads the workspace's SQLite file through four IPC handlers, each with a schema, and its three forms save to it. A field the person must fill, or a year that is not one, says so under the field, and a save that fails says so above Save. The field's error state reuses the danger colour and the alert of Settings, and waits for the owner's look. After CodeRabbit's review, the owner chose on 2026-12-02 that each entry keeps its job's id in a fourth migration, `role_id`, so two jobs at one company keep their own entries.
 
+In hand on the branch `frame-name`, after `profile-storage`: the frame's person menu shows the first name from My profile, and "You" until the person saves one.
+
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
@@ -59,8 +61,7 @@ In hand on the branch `profile-storage`, after `core-storage`: My profile on rea
 17. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
 18. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
 19. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
-20. Show the person's name from My profile in the frame's person menu, which says "You" until then.
-21. Give My profile a way to add education and certifications, and to remove a job or an entry. An entry whose company has no job, which only an import could make, is not shown yet.
+20. Give My profile a way to add education and certifications, and to remove a job or an entry. An entry whose company has no job, which only an import could make, is not shown yet.
 
 ## Questions
 
@@ -74,6 +75,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 The frame's person menu shows the first word of the name saved in My profile, with its first letter, and "You" until there is one.
 - 2026-12-02 Answered CodeRabbit's review of My profile: an entry keeps its job's id, an edit must name an entry of the job it names, each line of an entry's text is a bullet and text saved unchanged keeps its bullets, a double click saves once, a save ends without moving a person who left, an over-long text says so under its field, and the profile journey runs in Arabic too.
 - 2026-12-02 No hairline runs above or under the open row of Working on, as the owner asked, since its ring is its edge. 24 approved pictures changed by that line alone.
 - 2026-12-02 My profile keeps what a person writes in the workspace's SQLite file. The empty profile, the contact facts, a job and its entries save over four checked IPC handlers and come back after a restart, as an end-to-end test shows. The owner approved the drawn states and the roomier Working on rows first, and chose to keep an entry's "use in CVs" choice in a third migration.
@@ -103,4 +105,3 @@ Each one waits for the owner.
 - 2026-12-01 The owner approved the CVs page, the fit card's choice of CV and the "Posting closed" mark, and kept a closed posting's application in its status's group. The brief drops "not yet approved", and `docs/design/approved/` now holds 136 pictures, each one decoding to the same pixels as the measured pass's PNG. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 Drew the CVs page, the fit card's choice of CV and the "Posting closed" mark as preview pages on made-up data, with three CVs, one of them in Arabic, and a posting that closed before and after the person applied. The brief marks each as not yet approved. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The Ready card's file name starts at the page's start edge in Arabic, as the role does, through `CutText`. The wider far-edge rule found it. Its pictures in `docs/design/approved/` change when the owner approves the next design. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-01 The measured pass's far-edge rule now reads a `bdi`, which takes its direction from its text as `dir="auto"` does, and skips an element with no text. It found the Ready card's file name at the far edge in Arabic, in pictures the owner approved. The next commit fixes it. The oldest log line moved to `docs/log/2026-12.md`.

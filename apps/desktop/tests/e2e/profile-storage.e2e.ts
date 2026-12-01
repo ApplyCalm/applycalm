@@ -72,6 +72,7 @@ async function checkAfterRestart(page: Page, say: Say, from: string): Promise<vo
   await openProfile(page, say);
   const shown = main(page);
   await shown.getByText("Rana Example").waitFor({ timeout: STEP_MS });
+  assert.equal(await page.locator("[data-part=person]").textContent(), "RRana");
   const text = (await shown.textContent()) ?? "";
   for (const fact of ["rana@example.com", "English, fluent", "Support engineer"])
     assert.match(text, new RegExp(fact), fact);
@@ -102,7 +103,10 @@ for (const language of ["en", "ar"] as const) {
         await setPageSize(first.page, USUAL);
         await openProfile(first.page, say);
         await main(first.page).getByText(say("profile.noContact")).waitFor();
+        const person = first.page.locator("[data-part=person]");
+        assert.equal(await person.textContent(), say("frame.you"));
         await addContact(first.page, say);
+        await person.getByText("Rana", { exact: true }).waitFor({ timeout: STEP_MS });
         await addJob(first.page, say, from);
         await addEntry(first.page, say);
         await editEntry(first.page, say);
