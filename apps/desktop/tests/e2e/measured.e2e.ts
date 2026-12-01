@@ -22,6 +22,9 @@ const SIZES = [
 const SCREENS = [
   "workspace",
   "workspace/new",
+  "first",
+  "first/settings",
+  "first/applications",
   "workspace/kestrel",
   "workspace/saffron",
   "workspace/tallbird",

@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, UserRound } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { FOCUS } from "../Button.tsx";
 import { Icon } from "../Icon.tsx";
@@ -14,7 +14,8 @@ interface MenuGroup {
 }
 
 interface PersonMenuProps {
-  readonly initial: string;
+  /** The first letter of the person's name, or undefined before they have a profile. */
+  readonly initial: string | undefined;
   readonly name: string;
   readonly groups: readonly MenuGroup[];
 }
@@ -49,7 +50,7 @@ export function PersonMenu({ initial, name, groups }: PersonMenuProps) {
           aria-hidden="true"
           className="grid size-6 place-items-center rounded-full bg-accent-soft text-meta font-medium text-accent-ink"
         >
-          {initial}
+          {initial ?? <Icon icon={UserRound} />}
         </span>
         <span className="flex-1 text-start">{name}</span>
         <Icon icon={ChevronsUpDown} className="text-ink-muted" />

@@ -57,7 +57,10 @@
     "answers": "Saved answers",
     "settings": "Settings",
     "workingOn": "Working on",
-    "showSidebar": "Show the sidebar"
+    "showSidebar": "Show the sidebar",
+    "you": "You",
+    "nothingInProgress": "Nothing in progress",
+    "notBuilt": "This page is not built yet."
   },
   "applications": {
     "addJob": "Add job"

@@ -208,6 +208,15 @@ After the person marks it as applied, the application shows the CV that was sent
 - **Browser:** one new tab, driven by the person. Back, forward, reload and "Save this job" are off. The address is a field the person types into. With no page open, the app draws "No page open" where the page will be, because the native view comes only with a page.
 - No row of "Working on" is open.
 
+### A first run
+
+Before the person has an application or a profile, the app opens on the Workspace with no application open. The owner chose this and approved its pictures on 2026-12-01.
+
+- "Working on" keeps its heading with no count, and one muted line under it: "Nothing in progress".
+- The person menu shows a person icon in place of the initial and "You" in place of the name. It still holds the language and the appearance.
+- Settings is a page of the frame, with the page header and the language and appearance choices.
+- A destination whose real screen is not built yet stays in the navigation and opens a page in the frame that says "This page is not built yet."
+
 ### The record of an application
 
 An application that is not in progress opens from its row of the list. Its record shows beside the list, as in Linear's picture 4, and the list narrows to 400 px, or 360 px at the smallest size. A row of the narrowed list leaves out the location, so the company reads whole. The owner chose both on 2026-12-01. From the top:

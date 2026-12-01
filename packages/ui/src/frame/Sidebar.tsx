@@ -34,6 +34,8 @@ interface SidebarProps {
   readonly workingOn: {
     readonly title: string;
     readonly count: string;
+    /** Said in place of the rows when nothing is in progress. */
+    readonly empty: string;
     readonly rows: readonly WorkingRow[];
     /** The application open in the Workspace. */
     readonly openId: string | undefined;
@@ -89,8 +91,13 @@ function WorkingOn({ workingOn, onPick }: Pick<SidebarProps, "workingOn" | "onPi
     <nav aria-labelledby={labelId} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
       <p id={labelId} className="flex gap-2 px-2 pb-1 text-small font-medium text-ink-muted">
         <span>{workingOn.title}</span>
-        <span className="font-normal tabular-nums">{workingOn.count}</span>
+        {workingOn.rows.length === 0 ? null : (
+          <span className="font-normal tabular-nums">{workingOn.count}</span>
+        )}
       </p>
+      {workingOn.rows.length === 0 ? (
+        <p className="px-2 py-1 text-small text-ink-muted">{workingOn.empty}</p>
+      ) : null}
       <ul className="flex min-h-0 flex-col gap-0.5 overflow-y-auto">
         {workingOn.rows.map((row) => (
           <li key={row.id}>
