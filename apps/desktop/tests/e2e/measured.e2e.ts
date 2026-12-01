@@ -8,7 +8,7 @@ import type { Page } from "playwright-core";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
 import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
 import { measure, mirrorFaults, partsOf } from "./measure.ts";
-import { approvedPicture, pictureChange } from "./pictures.ts";
+import { approvalFault, approvedPicture, pictureChange } from "./pictures.ts";
 import type { Part } from "./page-facts.ts";
 
 const neverInFront = watchFront();
@@ -17,9 +17,11 @@ const SIZES = [
   { name: "smallest", width: 960, height: 640 },
 ] as const;
 // The Workspace opens on the application ready to submit. Each other one shows another card
-// waiting, and Brightwater a posting that closed. The CVs page opens on the CV used last.
+// waiting, Brightwater a posting that closed, and "new" no application yet. The CVs page opens
+// on the CV used last.
 const SCREENS = [
   "workspace",
+  "workspace/new",
   "workspace/kestrel",
   "workspace/saffron",
   "workspace/tallbird",
@@ -70,8 +72,8 @@ function stillPage(): void {
 async function takePicture(page: Page, name: string): Promise<readonly string[]> {
   await page.evaluate(stillPage);
   const picture = await page.screenshot({ path: join(shots, `${name}.png`) });
-  const change = await pictureChange(page, picture, approvedPicture(name));
-  return change === undefined ? [] : [`not the approved picture: ${change}`];
+  const fault = await approvalFault(page, picture, name);
+  return fault === undefined ? [] : [fault];
 }
 
 interface Measured {
@@ -265,9 +267,14 @@ void test(
       assert.equal(await pictureChange(app.page, picture, own), undefined);
       const change = await pictureChange(app.page, picture, other);
       assert.match(change ?? "", /^\d+ pixels differ, from \(\d+, \d+\) to \(\d+, \d+\)$/);
-      assert.throws(
-        () => approvedPicture("workspace/nowhere-en-light-usual"),
-        /No approved picture/,
+      assert.equal(
+        await approvalFault(app.page, picture, "workspace/kestrel-en-light-usual"),
+        undefined,
+      );
+      // A page with no approved picture yet is one fault, so the pass still measures the rest.
+      assert.equal(
+        await approvalFault(app.page, picture, "workspace/nowhere-en-light-usual"),
+        "no approved picture yet",
       );
     } finally {
       await app.close();

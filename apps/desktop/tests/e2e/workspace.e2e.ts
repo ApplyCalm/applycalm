@@ -391,4 +391,62 @@ void test(
   },
 );
 
+const NEW_WORDS = {
+  en: {
+    addJob: "Add job",
+    title: "New application",
+    ask: "Paste a job link, or name a company and role",
+    driving: "You have control",
+    address: "Address",
+    back: "Back",
+    newTab: "New tab",
+  },
+  ar: {
+    addJob: "إضافة وظيفة",
+    title: "طلب جديد",
+    ask: "الصق رابط وظيفة، أو اكتب اسم الشركة والوظيفة",
+    driving: "التحكم لك",
+    address: "العنوان",
+    back: "رجوع",
+    newTab: "علامة تبويب جديدة",
+  },
+} as const;
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, Add job opens a new application that asks for the job`,
+    LIMIT,
+    async () => {
+      const words = NEW_WORDS[language];
+      const app = await startApp(freshFolder(`workspace-new-${language}`), {
+        language,
+        appearance: "light",
+      });
+      try {
+        await setPageSize(app.page, SIZES[0]);
+        await openScreen(app.page, "applications");
+        await app.page.getByRole("button", { name: words.addJob }).click();
+        await app.page.waitForFunction(() => location.hash === "#preview/workspace/new");
+        assert.equal(await app.page.locator("h1").textContent(), words.title);
+        const sidebar = app.page.locator("[data-part=sidebar]");
+        const open = sidebar.locator("[aria-current=page][href^='#preview/workspace/']");
+        assert.equal(await open.count(), 0, "a Working on row is open");
+        assert.equal(await app.page.locator("#composer").getAttribute("placeholder"), words.ask);
+        const browser = app.page.locator("[data-part=browser]");
+        assert.equal(await browser.getByRole("status").textContent(), words.driving);
+        const colour = (name: string) =>
+          browser
+            .locator(`button[aria-label="${name}"]`)
+            .evaluate((button) => getComputedStyle(button).color);
+        assert.notEqual(await colour(words.back), await colour(words.newTab), "back looks enabled");
+        const address = browser.getByRole("textbox", { name: words.address });
+        await address.fill("jobs.example.test/support-engineer");
+        assert.equal(await address.inputValue(), "jobs.example.test/support-engineer");
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
 void test("the app never came to the front while the tests ran", neverInFront);

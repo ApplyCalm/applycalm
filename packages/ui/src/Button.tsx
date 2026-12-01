@@ -51,7 +51,8 @@ interface IconButtonProps extends ComponentProps<"button"> {
 
 const ICON_KINDS = {
   main: "bg-accent text-on-accent hover:bg-accent-ink",
-  plain: "text-ink-muted hover:bg-sunken hover:text-ink",
+  plain:
+    "text-ink-muted hover:bg-sunken hover:text-ink disabled:text-line-strong disabled:hover:bg-transparent",
 } as const;
 
 /** A button that shows only its icon. Its name is read aloud and shown on hover. */

@@ -182,7 +182,13 @@ export function Applications({ route, selectedId, state }: ApplicationsProps) {
     <AppFrame screen={route} current="applications" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("frame.applications")}>
-          <Button kind="main" icon={Plus}>
+          <Button
+            kind="main"
+            icon={Plus}
+            onClick={() => {
+              location.hash = "#preview/workspace/new";
+            }}
+          >
             {t("applications.addJob")}
           </Button>
         </PageHeader>
