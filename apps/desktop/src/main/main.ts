@@ -5,10 +5,10 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, nativeTheme, protocol, session } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
-import { SettingsSchema, type Settings } from "../shared/settings.ts";
+import { SettingsChangeSchema } from "../shared/settings.ts";
 import { assetPath } from "./asset-path.ts";
 import { handle } from "./ipc.ts";
-import { readSettings, settingsWriter } from "./settings-store.ts";
+import { readSettings, settingsKeeper } from "./settings-store.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCHEME = "applycalm";
@@ -69,6 +69,12 @@ function lockDown(window: BrowserWindow): void {
   page.session.setPermissionCheckHandler(() => false);
 }
 
+// A test run never takes the owner's focus. A person's run comes to the front.
+function reveal(window: BrowserWindow): void {
+  if (inBackground) window.showInactive();
+  else window.show();
+}
+
 function openWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1100,
@@ -85,33 +91,44 @@ function openWindow(): BrowserWindow {
     },
   });
   lockDown(window);
-  window.once("ready-to-show", () => (inBackground ? window.showInactive() : window.show()));
+  window.once("ready-to-show", () => reveal(window));
   return window;
 }
 
 async function start(): Promise<void> {
   const file = join(app.getPath("userData"), "settings.json");
-  let settings: Settings = await readSettings(file, app.getPreferredSystemLanguages());
-  const save = settingsWriter(file);
-  nativeTheme.themeSource = settings.appearance;
+  const settings = settingsKeeper(
+    file,
+    await readSettings(file, app.getPreferredSystemLanguages()),
+  );
+  nativeTheme.themeSource = settings.current().appearance;
   protocol.handle(SCHEME, serveFile);
   const window = openWindow();
-  handle(window, CHANNELS.getSettings, Schema.Undefined, () => settings);
-  handle(window, CHANNELS.setSettings, SettingsSchema, async (next) => {
-    await save(next);
-    settings = next;
-    nativeTheme.themeSource = next.appearance;
-    return next;
+  app.on("second-instance", () => {
+    if (window.isMinimized()) window.restore();
+    reveal(window);
+  });
+  handle(window, CHANNELS.getSettings, Schema.Undefined, () => settings.current());
+  handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
+    const saved = await settings.change(change);
+    nativeTheme.themeSource = saved.appearance;
+    return saved;
   });
   await window.loadURL(`${APP_ORIGIN}/index.html`);
 }
 
 app.on("window-all-closed", () => app.quit());
-// A top-level await of whenReady() hangs an ES module main file, so chain it.
-void app
-  .whenReady()
-  .then(start)
-  .catch((cause: unknown) => {
-    console.error(cause);
-    app.exit(1);
-  });
+// A second copy on the same data folder would write over this copy's settings, so it quits
+// before it starts, as T3 Code's does. The first copy comes to the front instead.
+if (app.requestSingleInstanceLock()) {
+  // A top-level await of whenReady() hangs an ES module main file, so chain it.
+  void app
+    .whenReady()
+    .then(start)
+    .catch((cause: unknown) => {
+      console.error(cause);
+      app.exit(1);
+    });
+} else {
+  app.quit();
+}

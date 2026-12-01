@@ -1,5 +1,10 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { firstSupportedLanguage, parseSettings, type Settings } from "../shared/settings.ts";
+import {
+  firstSupportedLanguage,
+  parseSettings,
+  type Settings,
+  type SettingsChange,
+} from "../shared/settings.ts";
 
 function isMissing(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
@@ -31,15 +36,32 @@ export async function writeSettings(file: string, settings: Settings): Promise<v
   await rename(next, file);
 }
 
+export interface SettingsKeeper {
+  readonly current: () => Settings;
+  readonly change: (change: SettingsChange) => Promise<Settings>;
+}
+
 /**
- * Saves one at a time, in the order they were asked for. A failed save reaches its own caller,
- * and the next save still runs.
+ * Applies changes one at a time, each to the settings the change before it left, and saves each
+ * before the next begins. A change that cannot be saved is not kept. Its error reaches its own
+ * caller, and the next change still runs.
  */
-export function settingsWriter(file: string): (settings: Settings) => Promise<void> {
-  let last: Promise<void> = Promise.resolve();
-  return (settings) => {
-    const write = () => writeSettings(file, settings);
-    last = last.then(write, write);
-    return last;
+export function settingsKeeper(file: string, initial: Settings): SettingsKeeper {
+  let settings = initial;
+  let last: Promise<unknown> = Promise.resolve();
+  const apply = async (change: SettingsChange): Promise<Settings> => {
+    const next: Settings = { ...settings, ...change };
+    await writeSettings(file, next);
+    settings = next;
+    return next;
+  };
+  return {
+    current: () => settings,
+    change: (change) => {
+      const run = () => apply(change);
+      const result = last.then(run, run);
+      last = result;
+      return result;
+    },
   };
 }

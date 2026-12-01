@@ -75,6 +75,31 @@ async function stop(child: ChildProcess, browser: Browser | undefined): Promise<
   if (!stopped) child.kill("SIGKILL");
 }
 
+function backgroundEnv(userData: string): NodeJS.ProcessEnv {
+  // Only what the app needs: no ELECTRON_RUN_AS_NODE from a runner that is Electron itself.
+  return {
+    PATH: env["PATH"] ?? "",
+    HOME: env["HOME"] ?? "",
+    APPLYCALM_BACKGROUND: "1",
+    APPLYCALM_USER_DATA: userData,
+  };
+}
+
+/** Starts one more copy of the app on `userData`, and gives its exit code once it quits. */
+export function runSecondCopy(userData: string): Promise<number | null> {
+  const child = spawn(appExecutable(), [], { stdio: "ignore", env: backgroundEnv(userData) });
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error(`The second copy was still running after ${STEP_MS} ms`));
+    }, STEP_MS);
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      resolve(code);
+    });
+  });
+}
+
 /**
  * Starts the app on `userData`, and waits until its page has rendered the settings. With
  * `settings`, the app starts from them, whatever this Mac's own language and appearance.
@@ -83,15 +108,9 @@ export async function startApp(userData: string, settings?: Settings): Promise<R
   if (settings !== undefined) {
     writeFileSync(join(userData, "settings.json"), `${JSON.stringify(settings)}\n`);
   }
-  // Only what the app needs: no ELECTRON_RUN_AS_NODE from a runner that is Electron itself.
   const child = spawn(appExecutable(), ["--remote-debugging-port=0"], {
     stdio: ["ignore", "ignore", "pipe"],
-    env: {
-      PATH: env["PATH"] ?? "",
-      HOME: env["HOME"] ?? "",
-      APPLYCALM_BACKGROUND: "1",
-      APPLYCALM_USER_DATA: userData,
-    },
+    env: backgroundEnv(userData),
   });
   let browser: Browser | undefined;
   try {
