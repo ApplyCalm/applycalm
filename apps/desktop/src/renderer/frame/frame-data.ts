@@ -6,10 +6,12 @@ export interface FrameData {
   readonly workingOn: readonly Application[];
   /** Undefined until the person has a profile. */
   readonly person: { readonly first: string; readonly initial: string } | undefined;
+  /** What starts each address in the frame: "#" in the app, "#preview/" on a preview page. */
+  readonly base: string;
 }
 
 /** The frame of a first run: nothing in progress and no profile yet. */
-export const FIRST_RUN: FrameData = { workingOn: [], person: undefined };
+export const FIRST_RUN: FrameData = { workingOn: [], person: undefined, base: "#" };
 
 export const FrameDataContext = createContext<FrameData>(FIRST_RUN);
 

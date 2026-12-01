@@ -186,7 +186,7 @@ export function runSecondCopy(userData: string): Promise<number | null> {
 }
 
 /**
- * Starts the app on `userData`, and waits until its page has rendered the settings. With
+ * Starts the app on `userData`, and waits until its page has rendered its first screen. With
  * `settings`, the app starts from them, whatever this Mac's own language and appearance.
  */
 export async function startApp(userData: string, settings?: Settings): Promise<RunningApp> {
@@ -206,11 +206,17 @@ export async function startApp(userData: string, settings?: Settings): Promise<R
     // Playwright emulates a light scheme on the page it attaches to. Raw CDP read dark there, so
     // the test turns the emulation off and sees the scheme the app itself set.
     await page.emulateMedia({ colorScheme: null });
-    await page.getByRole("radiogroup").first().waitFor({ timeout: STEP_MS });
+    await page.locator("[data-screen]").waitFor({ timeout: STEP_MS });
     const opened = browser;
     return { page, close: () => stop(child, opened) };
   } catch (error) {
     await stop(child, browser);
     throw error;
   }
+}
+
+/** Opens the Settings page, which a person reaches from the frame's navigation. */
+export async function openSettings(page: Page): Promise<void> {
+  await page.goto("applycalm://app/index.html#settings");
+  await page.getByRole("radiogroup").first().waitFor({ timeout: STEP_MS });
 }

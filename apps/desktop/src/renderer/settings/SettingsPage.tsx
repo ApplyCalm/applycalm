@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@applycalm/ui";
-import { SettingsBody } from "../App.tsx";
+import { SettingsBody } from "./SettingsBody.tsx";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import type { SettingsState } from "../use-settings.ts";
 

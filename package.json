@@ -12,7 +12,7 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint --type-aware --deny-warnings",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p spikes && tsc --noEmit -p apps/desktop && tsc --noEmit -p packages/ui",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p spikes && tsc --noEmit -p apps/desktop && tsc --noEmit -p packages/ui && tsc --noEmit -p packages/browser-engine",
     "test": "bun test --path-ignore-patterns 'apps/desktop/tests/renderer/**' && bun apps/desktop/scripts/unit.ts",
     "check:repo": "bun checks/main.ts",
     "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run test && bun run check:repo",

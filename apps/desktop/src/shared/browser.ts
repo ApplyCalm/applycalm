@@ -1,0 +1,36 @@
+// The built-in browser's messages between the page and the main process.
+import { Schema } from "effect";
+
+// No screen is 100,000 pixels across, so a larger value is a mistake or an attack.
+const Pixels = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100_000 }));
+
+/** Where the page's browser pane holds the tab, in the window's own pixels. */
+export const BoundsSchema = Schema.Struct({
+  x: Pixels,
+  y: Pixels,
+  width: Pixels,
+  height: Pixels,
+});
+
+/** Bounds to show the tab at, or null when no browser pane is on screen. */
+export const PlaceSchema = Schema.NullOr(BoundsSchema);
+
+/** What the person typed in the address field. Browsers refuse addresses past this length. */
+export const AddressTextSchema = Schema.String.check(Schema.isMaxLength(2048));
+
+/** What the page shows of the tab. */
+export const TabStateSchema = Schema.Struct({
+  address: Schema.String,
+  title: Schema.String,
+  canGoBack: Schema.Boolean,
+  canGoForward: Schema.Boolean,
+  loading: Schema.Boolean,
+  /** Why the last page did not open, as Chromium names it. */
+  failed: Schema.optionalKey(Schema.String),
+});
+
+export type Bounds = typeof BoundsSchema.Type;
+export type TabState = typeof TabStateSchema.Type;
+
+/** Throws when the value is not a whole tab state. */
+export const parseTabState = Schema.decodeUnknownSync(TabStateSchema);

@@ -1,0 +1,32 @@
+// The main process's side of the built-in browser: one tab for the open application.
+import { addressToOpen } from "@applycalm/browser-engine/address";
+import { type BrowserTab, openTab, type TabState } from "@applycalm/browser-engine/tab";
+import type { BrowserWindow } from "electron";
+import { Schema } from "effect";
+import { CHANNELS } from "../shared/bridge.ts";
+import { AddressTextSchema, type Bounds, PlaceSchema } from "../shared/browser.ts";
+import { handle } from "./ipc.ts";
+
+/** Answers the page's browser calls. The tab is made when the first page opens. */
+export function serveBrowser(window: BrowserWindow): void {
+  let tab: BrowserTab | undefined;
+  let bounds: Bounds | undefined;
+  const send = (state: TabState) => {
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.tabState, state);
+  };
+  handle(window, CHANNELS.openPage, AddressTextSchema, (typed) => {
+    const address = addressToOpen(typed);
+    if (address === undefined) return false;
+    tab ??= openTab(window, send);
+    tab.place(bounds);
+    tab.open(address);
+    return true;
+  });
+  handle(window, CHANNELS.placeBrowser, PlaceSchema, (place) => {
+    bounds = place ?? undefined;
+    tab?.place(bounds);
+  });
+  handle(window, CHANNELS.goBack, Schema.Undefined, () => tab?.back());
+  handle(window, CHANNELS.goForward, Schema.Undefined, () => tab?.forward());
+  handle(window, CHANNELS.reload, Schema.Undefined, () => tab?.reload());
+}

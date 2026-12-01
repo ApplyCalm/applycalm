@@ -1,0 +1,150 @@
+import { ArrowLeft, ArrowRight, BookmarkPlus, RotateCw } from "lucide-react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { FOCUS, IconButton } from "@applycalm/ui";
+import type { TabState } from "../../shared/browser.ts";
+import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
+
+/** The tab's latest state, from the main process, or undefined before a page opens. */
+function useTabState(): TabState | undefined {
+  const [state, setState] = useState<TabState>();
+  useEffect(() => window.applycalm.onTabState(setState), []);
+  return state;
+}
+
+/** Keeps the native view over `area`, and hides it when the area leaves the page. */
+function usePlacement(area: RefObject<HTMLDivElement | null>, onTrouble: () => void): void {
+  useEffect(() => {
+    const element = area.current;
+    if (element === null) throw new Error("The page area is not on the page");
+    const place = () => {
+      const box = element.getBoundingClientRect();
+      window.applycalm
+        .placeBrowser({
+          x: Math.round(box.x),
+          y: Math.round(box.y),
+          width: Math.round(box.width),
+          height: Math.round(box.height),
+        })
+        .catch(onTrouble);
+    };
+    const watch = new ResizeObserver(place);
+    watch.observe(element);
+    return () => {
+      watch.disconnect();
+      window.applycalm.placeBrowser(null).catch(onTrouble);
+    };
+  }, [area, onTrouble]);
+}
+
+interface AddressProps {
+  /** The tab's address. The field starts from it, and is made again when it changes. */
+  readonly shown: string;
+  readonly onTrouble: () => void;
+}
+
+/** The address the person types. It shows the tab's address after each page opens. */
+function LiveAddress({ shown, onTrouble }: AddressProps) {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState(shown);
+  const [refused, setRefused] = useState(false);
+  return (
+    <form
+      className="mx-1 flex min-w-0 flex-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        window.applycalm.openPage(typed).then((opened) => setRefused(!opened), onTrouble);
+      }}
+    >
+      <input
+        type="text"
+        dir="ltr"
+        inputMode="url"
+        spellCheck={false}
+        autoComplete="off"
+        aria-label={t("browser.address")}
+        aria-invalid={refused}
+        placeholder={t("browser.typeAddress")}
+        value={typed}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          setRefused(false);
+        }}
+        className={`h-8 min-w-0 flex-1 rounded-control bg-sunken px-3 text-small text-ink placeholder:text-ink-muted aria-invalid:outline-2 aria-invalid:outline-danger ${FOCUS}`}
+      />
+    </form>
+  );
+}
+
+interface PageAreaProps {
+  readonly state: TabState | undefined;
+  readonly trouble: boolean;
+  readonly onTrouble: () => void;
+}
+
+/** The page area: the native view's place once a page is open, or what the app says instead. */
+function PageArea({ state, trouble, onTrouble }: PageAreaProps) {
+  const { t } = useTranslation();
+  if (trouble) return <NoPage text={t("browser.trouble")} />;
+  if (state === undefined) return <NoPage />;
+  if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
+  return <Placed onTrouble={onTrouble} />;
+}
+
+/** The place the native view covers. The view hides when this leaves the page. */
+function Placed({ onTrouble }: { readonly onTrouble: () => void }) {
+  const area = useRef<HTMLDivElement>(null);
+  usePlacement(area, onTrouble);
+  return <div ref={area} data-part="page" className="min-h-0 flex-1 bg-paper" />;
+}
+
+/** The browser of a new application, driving the real tab through the main process. */
+export function LiveBrowserPane() {
+  const { t } = useTranslation();
+  const state = useTabState();
+  const [trouble, setTrouble] = useState(false);
+  const onTrouble = useCallback(() => setTrouble(true), []);
+  const open = state !== undefined;
+  const name = state?.title === undefined || state.title === "" ? t("browser.newTab") : state.title;
+  return (
+    <section
+      data-part="browser"
+      aria-label={t("browser.label")}
+      className="flex min-w-0 flex-1 flex-col"
+    >
+      <Tabs tabs={[{ name, host: "", path: "" }]} />
+      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+        <IconButton
+          icon={ArrowLeft}
+          pointing
+          name={t("browser.back")}
+          disabled={state?.canGoBack !== true}
+          onClick={() => {
+            void window.applycalm.goBack().catch(onTrouble);
+          }}
+        />
+        <IconButton
+          icon={ArrowRight}
+          pointing
+          name={t("browser.forward")}
+          disabled={state?.canGoForward !== true}
+          onClick={() => {
+            void window.applycalm.goForward().catch(onTrouble);
+          }}
+        />
+        <IconButton
+          icon={RotateCw}
+          name={t("browser.reload")}
+          disabled={!open}
+          onClick={() => {
+            void window.applycalm.reload().catch(onTrouble);
+          }}
+        />
+        <LiveAddress key={state?.address} shown={state?.address ?? ""} onTrouble={onTrouble} />
+        <DrivingMark agent={false} />
+        <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} disabled />
+      </div>
+      <PageArea state={state} trouble={trouble} onTrouble={onTrouble} />
+    </section>
+  );
+}

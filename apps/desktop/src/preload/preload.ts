@@ -1,12 +1,31 @@
-// Runs in the page's sandbox before the page. It hands the page two calls and nothing else.
-import { contextBridge, ipcRenderer } from "electron";
+// Runs in the page's sandbox before the page. It hands the page these calls and nothing else.
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { CHANNELS, type ApplyCalmBridge } from "../shared/bridge.ts";
+import { parseTabState } from "../shared/browser.ts";
 import { parseLoadedSettings, parseSettings } from "../shared/settings.ts";
+
+async function answeredTrue(channel: string, input?: unknown): Promise<boolean> {
+  return (await ipcRenderer.invoke(channel, input)) === true;
+}
+
+async function done(channel: string, input?: unknown): Promise<void> {
+  await ipcRenderer.invoke(channel, input);
+}
 
 const bridge: ApplyCalmBridge = {
   getSettings: async () => parseLoadedSettings(await ipcRenderer.invoke(CHANNELS.getSettings)),
   changeSettings: async (change) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),
+  openPage: (typed) => answeredTrue(CHANNELS.openPage, typed),
+  placeBrowser: (bounds) => done(CHANNELS.placeBrowser, bounds),
+  goBack: () => done(CHANNELS.goBack),
+  goForward: () => done(CHANNELS.goForward),
+  reload: () => done(CHANNELS.reload),
+  onTabState: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseTabState(raw));
+    ipcRenderer.on(CHANNELS.tabState, receive);
+    return () => ipcRenderer.off(CHANNELS.tabState, receive);
+  },
 };
 
 contextBridge.exposeInMainWorld("applycalm", bridge);
