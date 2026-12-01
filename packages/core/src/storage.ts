@@ -1,0 +1,25 @@
+// The workspace folder's SQLite file, opened with every migration applied (ARCHITECTURE §6).
+import { join } from "node:path";
+import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
+import { Effect, Layer } from "effect";
+import { SqlClient } from "effect/sql";
+import profile from "./migrations/0001_profile.ts";
+
+export const DATABASE_FILE = "applycalm.db";
+
+const migrations = SqliteMigrator.fromRecord({ "0001_profile": profile });
+
+// Every connection checks foreign keys and writes ahead, as T3 Code's server sets them.
+const settings = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`PRAGMA foreign_keys = ON`;
+    yield* sql`PRAGMA journal_mode = WAL`;
+  }),
+);
+
+/** The SQLite file in `folder`, ready once every migration has run. */
+export const storageLayer = (folder: string) =>
+  Layer.mergeAll(settings, SqliteMigrator.layer({ loader: migrations })).pipe(
+    Layer.provideMerge(SqliteClient.layer({ filename: join(folder, DATABASE_FILE) })),
+  );

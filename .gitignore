@@ -16,6 +16,9 @@ test-results/
 # Output of local spike runs. It holds logs, test home folders and OpenCode session data.
 spikes/*/runs/
 
+# The storage tests' databases, one folder per test.
+packages/core/tests/runs/
+
 # Local environment and secrets
 .env
 .env.*

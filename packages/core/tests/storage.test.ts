@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
+import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
+import { inFolder, plain, run } from "./folder.ts";
+
+const columns = (table: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ name: string }>`
+      SELECT name FROM pragma_table_info(${table}) ORDER BY cid
+    `;
+    return rows.map((row) => row.name);
+  });
+
+const migrations = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return plain(yield* sql`SELECT migration_id, name FROM effect_sql_migrations`);
+});
+
+const settings = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const journal = yield* sql`PRAGMA journal_mode`;
+  const keys = yield* sql`PRAGMA foreign_keys`;
+  return [plain(journal), plain(keys)];
+});
+
+void test("the database is one file in the folder it is given", () =>
+  inFolder(async (folder) => {
+    await run(storageLayer(folder), Effect.void);
+    assert.equal(DATABASE_FILE, "applycalm.db");
+    assert.ok(existsSync(join(folder, DATABASE_FILE)));
+  }));
+
+void test("the first migration makes the profile's two tables, with the columns of §6.2", () =>
+  inFolder(async (folder) => {
+    const [profile, entries] = await run(
+      storageLayer(folder),
+      Effect.all([columns("candidate_profile"), columns("experience_items")]),
+    );
+    assert.deepEqual(profile, [
+      "id",
+      "full_name",
+      "email",
+      "phone",
+      "location",
+      "links_json",
+      "work_auth_json",
+      "preferences_json",
+      "updated_at",
+    ]);
+    assert.deepEqual(entries, [
+      "id",
+      "type",
+      "org",
+      "title",
+      "start_date",
+      "end_date",
+      "verified_bullets_json",
+      "skills_json",
+    ]);
+  }));
+
+void test("each migration runs once, however often the folder is opened", () =>
+  inFolder(async (folder) => {
+    await run(storageLayer(folder), Effect.void);
+    const rows = await run(storageLayer(folder), migrations);
+    assert.deepEqual(rows, [{ migration_id: 1, name: "profile" }]);
+  }));
+
+void test("the file is in WAL mode and checks its foreign keys", () =>
+  inFolder(async (folder) => {
+    const [journal, keys] = await run(storageLayer(folder), settings);
+    assert.deepEqual(journal, [{ journal_mode: "wal" }]);
+    assert.deepEqual(keys, [{ foreign_keys: 1 }]);
+  }));

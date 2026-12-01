@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { inspect } from "node:util";
+import { Effect, Layer } from "effect";
+import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
+import {
+  addEntry,
+  type Entry,
+  listEntries,
+  loadProfile,
+  type Profile,
+  saveProfile,
+} from "../src/profile.ts";
+import { storageLayer } from "../src/storage.ts";
+import { inFolder, run } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const PROFILE: Profile = {
+  fullName: "Rana Example",
+  email: "rana@example.com",
+  phone: null,
+  location: "Alexandria",
+  links: ["https://example.com/rana"],
+  workAuthorization: ["Can work in Egypt without a visa"],
+  preferences: { remote: "yes" },
+};
+
+const ROLE: Entry = {
+  type: "role",
+  org: "Orchard Lane",
+  title: "Support Engineer",
+  startDate: "2023-04",
+  endDate: null,
+  bullets: ["Answered 40 tickets a week about the billing page"],
+  skills: ["SQL", "Zendesk"],
+};
+
+const STUDY: Entry = {
+  type: "education",
+  org: "Example University",
+  title: "BSc Computer Science",
+  startDate: "2017",
+  endDate: "2021",
+  bullets: [],
+  skills: [],
+};
+
+const PRIZE: Entry = {
+  type: "achievement",
+  org: "Orchard Lane",
+  title: "Support person of the year",
+  startDate: null,
+  endDate: null,
+  bullets: [],
+  skills: [],
+};
+
+// 2026-12-02 at 09:30 UTC, so a saved profile's time is known.
+const NOW = Date.UTC(2026, 11, 2, 9, 30);
+const atNow = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  TestClock.setTime(NOW).pipe(Effect.andThen(effect));
+
+const count = (table: "candidate_profile" | "experience_items") =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ n: number }>`SELECT count(*) AS n FROM ${sql(table)}`;
+    return rows[0]?.n;
+  });
+
+const withClock = (folder: string) => Layer.merge(storageLayer(folder), TestClock.layer());
+
+void test("there is no profile before the person saves one", () =>
+  inFolder(async (folder) => {
+    assert.equal(await run(storageLayer(folder), loadProfile), undefined);
+  }));
+
+void test("a saved profile is there after the folder is closed and opened again", () =>
+  inFolder(async (folder) => {
+    await run(withClock(folder), atNow(saveProfile(PROFILE)));
+    const loaded = await run(storageLayer(folder), loadProfile);
+    assert.deepEqual(loaded, { ...PROFILE, updatedAt: "2026-12-02T09:30:00.000Z" });
+  }));
+
+void test("saving the profile again changes the one profile, and its time", () =>
+  inFolder(async (folder) => {
+    await run(withClock(folder), saveProfile(PROFILE));
+    const moved = { ...PROFILE, location: "Cairo", phone: "+20 100 000 0000" };
+    await run(withClock(folder), atNow(saveProfile(moved)));
+    const [loaded, rows] = await run(
+      storageLayer(folder),
+      Effect.all([loadProfile, count("candidate_profile")]),
+    );
+    assert.deepEqual(loaded, { ...moved, updatedAt: "2026-12-02T09:30:00.000Z" });
+    assert.equal(rows, 1);
+  }));
+
+void test("entries come back newest first, and an entry with no date last", () =>
+  inFolder(async (folder) => {
+    const ids = await run(
+      storageLayer(folder),
+      Effect.all([addEntry(PRIZE), addEntry(STUDY), addEntry(ROLE)]),
+    );
+    const entries = await run(storageLayer(folder), listEntries);
+    assert.deepEqual(entries, [
+      { id: ids[2], ...ROLE },
+      { id: ids[1], ...STUDY },
+      { id: ids[0], ...PRIZE },
+    ]);
+  }));
+
+void test("the table refuses an entry of a kind §6.2 does not name", () =>
+  inFolder(async (folder) => {
+    const hobby = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+        INSERT INTO experience_items (type, org, title, verified_bullets_json, skills_json)
+        VALUES (${"hobby"}, ${"Chess club"}, ${"Member"}, ${"[]"}, ${"[]"})
+      `;
+    });
+    await assert.rejects(run(storageLayer(folder), hobby), (error) =>
+      /CHECK constraint failed/.test(inspect(error, { depth: 4 })),
+    );
+    assert.equal(await run(storageLayer(folder), count("experience_items")), 0);
+  }));
+
+void test("a date that is not a year, or a year and a month, is refused", () =>
+  inFolder(async (folder) => {
+    for (const startDate of ["2023-4", "April 2023", "2023-13", "2023-04-01"]) {
+      await assert.rejects(
+        run(storageLayer(folder), addEntry({ ...ROLE, startDate })),
+        /Expected a string matching/,
+        startDate,
+      );
+    }
+    assert.equal(await run(storageLayer(folder), count("experience_items")), 0);
+  }));
+
+void test("a profile whose saved lists were damaged fails to load, with no stand-in", () =>
+  inFolder(async (folder) => {
+    await run(withClock(folder), saveProfile(PROFILE));
+    const damage = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE candidate_profile SET links_json = ${"[unclosed"}`;
+    });
+    await run(storageLayer(folder), damage);
+    await assert.rejects(
+      run(storageLayer(folder), loadProfile),
+      /Expected a valid JSON string\n  at \["links"\]/,
+    );
+  }));
