@@ -1,5 +1,5 @@
 // Dates, times, durations and money in the language's own form (DESIGN.md, Type).
-import type { Language } from "../shared/settings.ts";
+import { directionOf, type Language } from "../shared/settings.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -49,10 +49,12 @@ export function count(value: number, language: Language): string {
   return new Intl.NumberFormat(language).format(value);
 }
 
+/** A right-to-left line turns a symbol such as UK£ round, so there the currency is named in words. */
 export function moneyRange(money: Money, language: Language): string {
   const format = new Intl.NumberFormat(language, {
     style: "currency",
     currency: money.currency,
+    currencyDisplay: directionOf(language) === "rtl" ? "name" : "symbol",
     maximumFractionDigits: 0,
   });
   return format.formatRange(money.low, money.high);

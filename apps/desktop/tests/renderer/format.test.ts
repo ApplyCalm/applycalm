@@ -45,6 +45,17 @@ void test("a duration, a date and a range of money are written in words and the 
   );
 });
 
+void test("in Arabic, a range of money names its currency in words, with no symbol", () => {
+  assert.equal(
+    moneyRange({ low: 55_000, high: 65_000, currency: "GBP" }, "ar"),
+    "55,000–65,000 جنيه إسترليني",
+  );
+  assert.equal(
+    moneyRange({ low: 78_000, high: 92_000, currency: "EUR" }, "ar"),
+    "78,000–92,000 يورو",
+  );
+});
+
 void test("a year is written with no group separator, in each language", () => {
   assert.equal(year(2022, "en"), "2022");
   assert.equal(year(2022, "ar"), "2022");
