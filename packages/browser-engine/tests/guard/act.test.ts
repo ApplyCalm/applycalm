@@ -186,3 +186,47 @@ void test("on a restricted site, nothing is allowed", () => {
   ] as const)
     assert.equal(verdictOf(act, element, restricted), "refuse:restricted_site");
 });
+
+void test("a button that calls itself a checkbox or an option is not a choice", () => {
+  const disguised: Element = { ...SUBMIT, role: "checkbox" };
+  const option: Element = {
+    role: "option",
+    name: "Send",
+    tag: "input",
+    type: "submit",
+    inForm: true,
+  };
+  const link: Element = { role: "radio", name: "Next", tag: "a", inForm: false };
+  for (const element of [disguised, option, link]) {
+    assert.equal(
+      verdictOf({ kind: "check", ref: "e3", checked: true }, element),
+      "refuse:not_a_choice",
+    );
+    assert.equal(
+      verdictOf({ kind: "select", ref: "e3", option: "x" }, element),
+      "refuse:not_a_choice",
+    );
+  }
+});
+
+void test("choosing, ticking and uploading on a site the person did not confirm hand the tab over", () => {
+  const unconfirmed = { ...CONTEXT, confirmedHosts: ["orchard-lane.example"] };
+  const cv = "/workspace/applications/orchard-lane/cv.pdf";
+  for (const [act, element] of [
+    [{ kind: "select", ref: "e2", option: "Egypt" }, CHOICE],
+    [{ kind: "check", ref: "e3", checked: true }, BOX],
+    [{ kind: "upload", ref: "e8", path: cv }, FILE],
+  ] as const)
+    assert.equal(verdictOf(act, element, unconfirmed), "handoff:site_not_confirmed", act.kind);
+});
+
+void test("a line break typed into a one-line field is refused, and a text box takes one", () => {
+  for (const text of ["Rana\n", "Rana\r", "Rana\u2028"])
+    assert.equal(
+      verdictOf({ kind: "type", ref: "e1", text }, FIELD),
+      "refuse:line_break_in_field",
+      JSON.stringify(text),
+    );
+  const box: Element = { role: "textbox", name: "Cover letter", tag: "textarea", inForm: true };
+  assert.equal(verdictOf({ kind: "type", ref: "e1", text: "Dear team,\nI write…" }, box), "allow");
+});
