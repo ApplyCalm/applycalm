@@ -84,8 +84,9 @@
     "text": "What you did",
     "textHint": "Write what you did and what came of it. A tailored CV says nothing its entries do not.",
     "skills": "Skills",
-    "skillsHint": "Separate the skills with commas.",
+    "skillsHint": "Separate the skills with commas",
     "useInCvs": "Let the agent use this entry in tailored CVs",
+    "edit": "Edit entry",
     "save": "Save entry"
   },
   "preview": {
