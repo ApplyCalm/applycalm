@@ -73,3 +73,14 @@ export async function pictureChange(
   const pictures = { taken: taken.toString("base64"), approved: approvedOne.toString("base64") };
   return page.evaluate(compareInPage, pictures);
 }
+
+/** How a picture the pass took differs from the approved one of `name`, or that none is approved. */
+export async function approvalFault(
+  page: Page,
+  taken: Buffer,
+  name: string,
+): Promise<string | undefined> {
+  if (!existsSync(join(folder, `${name}.webp`))) return "no approved picture yet";
+  const change = await pictureChange(page, taken, approvedPicture(name));
+  return change === undefined ? undefined : `not the approved picture: ${change}`;
+}

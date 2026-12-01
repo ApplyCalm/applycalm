@@ -206,6 +206,15 @@
     "send": "Send",
     "stop": "Stop"
   },
+  "start": {
+    "newApplication": "New application",
+    "title": "Add a job",
+    "link": "Paste the job's link in the message box",
+    "named": "Or write the company and the role",
+    "browse": "Or open the job's page in the browser and press “Save this job”",
+    "next": "The agent then looks for the employer's own application page, and shows you its address before it types anything",
+    "ask": "Paste a job link, or name a company and role"
+  },
   "browser": {
     "label": "Browser",
     "tabs": "Tabs",
@@ -220,7 +229,9 @@
     "takeControl": "Take control",
     "handBack": "Hand back",
     "saveJob": "Save this job",
-    "page": "The employer's page"
+    "page": "The employer's page",
+    "typeAddress": "Type an address",
+    "noPage": "No page open"
   },
   "waiting": {
     "site": "Site to confirm",

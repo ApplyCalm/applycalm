@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookmarkPlus,
+  Globe,
   Hand,
   PenLine,
   Plus,
@@ -74,6 +75,60 @@ function Address({ tab }: { readonly tab: Tab }) {
         <span className="text-ink-muted">{tab.path}</span>
       </span>
     </p>
+  );
+}
+
+/** The address of a tab the person drives, where they type the page to open. */
+function AddressField() {
+  const { t } = useTranslation();
+  return (
+    <input
+      type="text"
+      dir="ltr"
+      inputMode="url"
+      spellCheck={false}
+      autoComplete="off"
+      aria-label={t("browser.address")}
+      placeholder={t("browser.typeAddress")}
+      className={`mx-1 h-8 min-w-0 flex-1 rounded-control bg-sunken px-3 text-small text-ink placeholder:text-ink-muted ${FOCUS}`}
+    />
+  );
+}
+
+/** A tab with no page yet. The app draws it, since the native view opens only with a page. */
+function NoPage() {
+  const { t } = useTranslation();
+  return (
+    <div
+      data-part="page"
+      className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-paper text-ink-muted"
+    >
+      <Icon icon={Globe} />
+      <p className="text-small">{t("browser.noPage")}</p>
+    </div>
+  );
+}
+
+/** The browser of a new application: one new tab, driven by the person, with no page yet. */
+export function NewBrowserPane() {
+  const { t } = useTranslation();
+  return (
+    <section
+      data-part="browser"
+      aria-label={t("browser.label")}
+      className="flex min-w-0 flex-1 flex-col"
+    >
+      <Tabs tabs={[{ name: t("browser.newTab"), host: "", path: "" }]} />
+      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+        <IconButton icon={ArrowLeft} pointing name={t("browser.back")} disabled />
+        <IconButton icon={ArrowRight} pointing name={t("browser.forward")} disabled />
+        <IconButton icon={RotateCw} name={t("browser.reload")} disabled />
+        <AddressField />
+        <DrivingMark agent={false} />
+        <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} disabled />
+      </div>
+      <NoPage />
+    </section>
   );
 }
 

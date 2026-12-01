@@ -200,6 +200,14 @@ The browser pane, from the top:
 
 After the person marks it as applied, the application shows the CV that was sent, the answers given, the archived job description and the activity, and offers no action that would change them.
 
+### A new application
+
+"Add job" on Applications opens the Workspace with no application open, as T3 Code opens a new thread. The owner approved it on 2026-12-01.
+
+- **Agent pane:** the header says "New application". The feed is empty. Above the message box, "Add a job" lists the three ways of PRD Journey B with their icons, then says that the agent first looks for the employer's own page and shows its address before it types anything. The message box asks for a job link, or a company and role.
+- **Browser:** one new tab, driven by the person. Back, forward, reload and "Save this job" are off. The address is a field the person types into. With no page open, the app draws "No page open" where the page will be, because the native view comes only with a page.
+- No row of "Working on" is open.
+
 ### The record of an application
 
 An application that is not in progress opens from its row of the list. Its record shows beside the list, as in Linear's picture 4, and the list narrows to 400 px, or 360 px at the smallest size. A row of the narrowed list leaves out the location, so the company reads whole. The owner chose both on 2026-12-01. From the top:

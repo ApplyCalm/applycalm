@@ -3,7 +3,13 @@ import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 
 /** Where the person writes to the agent. While the agent works, its send button reads Stop. */
-export function Composer({ working }: { readonly working: boolean }) {
+interface ComposerProps {
+  readonly working: boolean;
+  /** What the empty box asks for, when it is not a message to the agent at work. */
+  readonly placeholder?: string;
+}
+
+export function Composer({ working, placeholder }: ComposerProps) {
   const { t } = useTranslation();
   return (
     <form
@@ -17,7 +23,7 @@ export function Composer({ working }: { readonly working: boolean }) {
         id="composer"
         dir="auto"
         rows={2}
-        placeholder={t("composer.placeholder")}
+        placeholder={placeholder ?? t("composer.placeholder")}
         className="min-w-0 flex-1 resize-none bg-transparent px-2 py-1 text-body outline-none placeholder:text-ink-muted"
       />
       {working ? (
