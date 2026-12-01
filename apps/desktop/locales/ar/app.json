@@ -13,5 +13,38 @@
       "system": "حسب النظام"
     },
     "saveFailed": "لم يُحفظ اختيارك. حاول مرة أخرى."
+  },
+  "menu": {
+    "about": "حول {{product}}",
+    "services": "الخدمات",
+    "hide": "إخفاء {{product}}",
+    "hideOthers": "إخفاء الآخرين",
+    "showAll": "إظهار الكل",
+    "quit": "إنهاء {{product}}",
+    "file": "ملف",
+    "edit": {
+      "title": "تحرير",
+      "undo": "تراجع",
+      "redo": "إعادة",
+      "cut": "قص",
+      "copy": "نسخ",
+      "paste": "لصق",
+      "pasteAndMatchStyle": "لصق ومطابقة النمط",
+      "delete": "حذف",
+      "selectAll": "تحديد الكل"
+    },
+    "view": {
+      "title": "عرض",
+      "actualSize": "الحجم الفعلي",
+      "zoomIn": "تكبير",
+      "zoomOut": "تصغير",
+      "fullScreen": "تبديل ملء الشاشة"
+    },
+    "window": {
+      "title": "نافذة",
+      "minimize": "تصغير النافذة",
+      "zoom": "تكبير/تصغير",
+      "front": "إحضار الكل إلى المقدمة"
+    }
   }
 }

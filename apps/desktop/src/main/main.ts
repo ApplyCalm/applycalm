@@ -2,14 +2,17 @@
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, nativeTheme, protocol, session } from "electron";
+import { app, BrowserWindow, Menu, nativeTheme, protocol, session } from "electron";
 import { Schema } from "effect";
+import type { i18n } from "i18next";
 import { CHANNELS } from "../shared/bridge.ts";
 import { SettingsChangeSchema } from "../shared/settings.ts";
 import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME } from "./app-address.ts";
 import { assetPath } from "./asset-path.ts";
 import { isMissing } from "./file-errors.ts";
 import { handle } from "./ipc.ts";
+import { startMainI18n } from "./main-i18n.ts";
+import { menuTemplate } from "./menu.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -82,6 +85,10 @@ function lockDown(window: BrowserWindow): void {
   page.session.setPermissionCheckHandler(() => false);
 }
 
+function showMenu(text: i18n): void {
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(text.t, process.platform)));
+}
+
 // A test run never takes the owner's focus. A person's run comes to the front.
 function reveal(window: BrowserWindow): void {
   if (inBackground) window.showInactive();
@@ -115,6 +122,8 @@ async function start(): Promise<void> {
     await readSettings(file, app.getPreferredSystemLanguages()),
   );
   nativeTheme.themeSource = settings.current().appearance;
+  const text = await startMainI18n(settings.current().language);
+  showMenu(text);
   protocol.handle(SCHEME, serveFile);
   const window = openWindow();
   app.on("second-instance", () => {
@@ -125,6 +134,10 @@ async function start(): Promise<void> {
   handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
     const saved = await settings.change(change);
     nativeTheme.themeSource = saved.appearance;
+    if (saved.language !== text.language) {
+      await text.changeLanguage(saved.language);
+      showMenu(text);
+    }
     return saved;
   });
   await window.loadURL(`${APP_ADDRESS}/index.html`);
