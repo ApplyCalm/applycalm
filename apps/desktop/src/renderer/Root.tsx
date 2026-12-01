@@ -4,6 +4,7 @@ import { directionOf, type Settings } from "../shared/settings.ts";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { isNotBuilt, NotBuilt } from "./frame/NotBuilt.tsx";
 import { Preview } from "./preview/Preview.tsx";
+import { ProfileScreen } from "./profile/ProfileScreen.tsx";
 import { SettingsPage } from "./settings/SettingsPage.tsx";
 import { type SettingsState, useSettings } from "./use-settings.ts";
 import { NewWorkspace } from "./workspace/NewWorkspace.tsx";
@@ -29,6 +30,8 @@ interface PageProps {
 function AppPage({ route, state, setAside }: PageProps) {
   if (route === "settings") return <SettingsPage route={route} state={state} setAside={setAside} />;
   if (isNotBuilt(route)) return <NotBuilt route={route} current={route} state={state} />;
+  if (route === "profile" || route.startsWith("profile/"))
+    return <ProfileScreen key={route} route={route} state={state} />;
   return <NewWorkspace route="workspace" state={state} live />;
 }
 

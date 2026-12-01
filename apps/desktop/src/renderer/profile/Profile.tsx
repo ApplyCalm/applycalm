@@ -6,7 +6,7 @@ import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { year } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import type { Contact, Job, Profile as ProfileData } from "../preview/model.ts";
+import type { Contact, Entry, Job, Profile as ProfileData } from "../../shared/profile.ts";
 import type { Language } from "../../shared/settings.ts";
 import { Button, ContentText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
@@ -141,6 +141,29 @@ function Chips({ names }: { readonly names: readonly string[] }) {
   );
 }
 
+function EntryItem({ company, entry }: { readonly company: string; readonly entry: Entry }) {
+  const { t } = useTranslation();
+  const { base } = useFrameData();
+  return (
+    <li data-entry={`${company} · ${entry.name}`} className="flex items-start gap-4 px-4 py-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-body font-medium">
+          <bdi>{entry.name}</bdi>
+        </p>
+        <ContentText className="text-small text-ink-muted">{entry.text}</ContentText>
+        <Chips names={entry.skills} />
+      </div>
+      <ActionLink
+        href={`${base}profile/${entry.id}`}
+        icon={Pencil}
+        name={t("profile.editEntry", { entry: entry.name })}
+      >
+        {t("profile.edit")}
+      </ActionLink>
+    </li>
+  );
+}
+
 /** One job and its entries. Each entry carries the name a tailored CV line cites it by. */
 function JobEntries({ job }: { readonly job: Job }) {
   const { t } = useTranslation();
@@ -156,8 +179,14 @@ function JobEntries({ job }: { readonly job: Job }) {
           <bdi>{job.company}</bdi>
           <Dot />
           <bdi className="font-normal text-ink-muted">{job.role}</bdi>
-          <Dot />
-          <span className="font-normal text-ink-muted">{years(t, language, job.from, job.to)}</span>
+          {job.from === undefined ? null : (
+            <>
+              <Dot />
+              <span className="font-normal text-ink-muted">
+                {years(t, language, job.from, job.to)}
+              </span>
+            </>
+          )}
         </h3>
         <ActionLink
           href={`${base}profile/${job.id}/new`}
@@ -172,26 +201,7 @@ function JobEntries({ job }: { readonly job: Job }) {
       ) : (
         <ul className="mt-2 flex flex-col divide-y divide-line rounded-card border border-line bg-raised">
           {job.entries.map((entry) => (
-            <li
-              key={entry.id}
-              data-entry={`${job.company} · ${entry.name}`}
-              className="flex items-start gap-4 px-4 py-3"
-            >
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="text-body font-medium">
-                  <bdi>{entry.name}</bdi>
-                </p>
-                <ContentText className="text-small text-ink-muted">{entry.text}</ContentText>
-                <Chips names={entry.skills} />
-              </div>
-              <ActionLink
-                href={`${base}profile/${entry.id}`}
-                icon={Pencil}
-                name={t("profile.editEntry", { entry: entry.name })}
-              >
-                {t("profile.edit")}
-              </ActionLink>
-            </li>
+            <EntryItem key={entry.id} company={job.company} entry={entry} />
           ))}
         </ul>
       )}
@@ -246,17 +256,38 @@ function StudiesAndSkills({ profile }: { readonly profile: ProfileData }) {
 interface ProfileProps {
   readonly route: string;
   readonly state: SettingsState;
-  readonly profile: ProfileData;
+  /** Undefined while the profile is read, when the page shows its header only. */
+  readonly profile: ProfileData | undefined;
+  /** The profile could not be read. */
+  readonly readFailed?: boolean;
+}
+
+function Body({ profile }: { readonly profile: ProfileData }) {
+  const { t } = useTranslation();
+  const empty = profile.contact === undefined && profile.jobs.length === 0;
+  return (
+    <>
+      {empty ? <p className="text-body text-ink-muted">{t("profile.intro")}</p> : null}
+      {profile.contact === undefined ? <NoContact /> : <ContactFacts contact={profile.contact} />}
+      <Section title={t("profile.experience")}>
+        {profile.jobs.length === 0 ? (
+          <p className="mt-1 text-body text-ink-muted">{t("profile.noJobs")}</p>
+        ) : (
+          profile.jobs.map((job) => <JobEntries key={job.id} job={job} />)
+        )}
+      </Section>
+      <StudiesAndSkills profile={profile} />
+    </>
+  );
 }
 
 /**
  * My profile: the person's verified facts. Every line of a tailored CV points to one of its
  * entries (README, Principles). A job comes first, and its entries are added under it.
  */
-export function Profile({ route, state, profile }: ProfileProps) {
+export function Profile({ route, state, profile, readFailed = false }: ProfileProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
-  const empty = profile.contact === undefined && profile.jobs.length === 0;
   return (
     <AppFrame screen={route} current="profile" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -273,20 +304,12 @@ export function Profile({ route, state, profile }: ProfileProps) {
         </PageHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-6">
-            {empty ? <p className="text-body text-ink-muted">{t("profile.intro")}</p> : null}
-            {profile.contact === undefined ? (
-              <NoContact />
-            ) : (
-              <ContactFacts contact={profile.contact} />
-            )}
-            <Section title={t("profile.experience")}>
-              {profile.jobs.length === 0 ? (
-                <p className="mt-1 text-body text-ink-muted">{t("profile.noJobs")}</p>
-              ) : (
-                profile.jobs.map((job) => <JobEntries key={job.id} job={job} />)
-              )}
-            </Section>
-            <StudiesAndSkills profile={profile} />
+            {readFailed ? (
+              <p role="alert" className="text-body text-danger">
+                {t("profile.readFailed")}
+              </p>
+            ) : null}
+            {profile === undefined ? null : <Body profile={profile} />}
           </div>
         </div>
       </div>
