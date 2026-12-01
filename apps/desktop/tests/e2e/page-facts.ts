@@ -196,8 +196,11 @@ export function cutAtStart(): string[] {
 export function farFromStart(): string[] {
   const found: string[] = [];
   const rtl = document.documentElement.dir === "rtl";
-  for (const element of document.body.querySelectorAll<HTMLElement>('[dir="auto"]')) {
+  // A bdi takes its direction from its text, as dir="auto" does, without the attribute.
+  for (const element of document.body.querySelectorAll<HTMLElement>('[dir="auto"], bdi')) {
     if (!element.checkVisibility() || element.matches("input, textarea")) continue;
+    // An empty field has no text to sit at either edge.
+    if ((element.textContent ?? "").trim() === "") continue;
     const style = getComputedStyle(element);
     if (style.direction === document.documentElement.dir) continue;
     const range = document.createRange();
