@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Schema } from "effect";
+import { ContactInputSchema, EntryInputSchema, JobInputSchema } from "../../src/shared/profile.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const CONTACT = {
+  name: "Rana Example",
+  headline: "",
+  email: "rana@example.com",
+  phone: "",
+  place: "Alexandria",
+  notice: "",
+  links: ["example.com/rana"],
+  rightToWork: [],
+  languages: ["Arabic, native"],
+};
+const JOB = { company: "Orchard Lane", role: "Support engineer", from: "2023", to: null };
+const ENTRY = {
+  jobId: "3",
+  entryId: null,
+  name: "Help pages",
+  text: "Wrote the help pages for the billing page.",
+  skills: ["Writing"],
+  useInCvs: true,
+};
+
+const takes = <T>(schema: Schema.Codec<T>, value: unknown) => Schema.is(schema)(value);
+
+void test("the page's three profile messages pass their checks as the forms send them", () => {
+  assert.equal(takes(ContactInputSchema, CONTACT), true);
+  assert.equal(takes(JobInputSchema, JOB), true);
+  assert.equal(takes(JobInputSchema, { ...JOB, to: "2025" }), true);
+  assert.equal(takes(EntryInputSchema, ENTRY), true);
+  assert.equal(takes(EntryInputSchema, { ...ENTRY, entryId: "12" }), true);
+});
+
+void test("a name, a company, a role or an entry name that is empty is refused", () => {
+  assert.equal(takes(ContactInputSchema, { ...CONTACT, name: "" }), false);
+  assert.equal(takes(JobInputSchema, { ...JOB, company: "" }), false);
+  assert.equal(takes(JobInputSchema, { ...JOB, role: "" }), false);
+  assert.equal(takes(EntryInputSchema, { ...ENTRY, name: "" }), false);
+});
+
+void test("a year that is not four Latin digits is refused", () => {
+  for (const from of ["23", "٢٠٢٣", "2023-04", "twenty"])
+    assert.equal(takes(JobInputSchema, { ...JOB, from }), false, from);
+});
+
+void test("an id that is not a row's number is refused", () => {
+  for (const jobId of ["", "-1", "1.5", "lumen-atlas"])
+    assert.equal(takes(EntryInputSchema, { ...ENTRY, jobId }), false, jobId);
+});
+
+void test("text past its bound is refused, so the page cannot fill the disk", () => {
+  assert.equal(takes(ContactInputSchema, { ...CONTACT, name: "a".repeat(201) }), false);
+  assert.equal(takes(EntryInputSchema, { ...ENTRY, text: "a".repeat(4001) }), false);
+  assert.equal(takes(ContactInputSchema, { ...CONTACT, links: Array(51).fill("x") }), false);
+});

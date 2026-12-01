@@ -1,5 +1,6 @@
 // What the preload script gives the page, and the IPC channels behind it.
 import type { Bounds, TabState } from "./browser.ts";
+import type { ContactInput, EntryInput, JobInput, Profile } from "./profile.ts";
 import type { LoadedSettings, Settings, SettingsChange } from "./settings.ts";
 
 export const CHANNELS = {
@@ -12,6 +13,10 @@ export const CHANNELS = {
   reload: "browser:reload",
   tabState: "browser:state",
   getTabState: "browser:get-state",
+  getProfile: "profile:get",
+  saveContact: "profile:save-contact",
+  addJob: "profile:add-job",
+  saveEntry: "profile:save-entry",
 } satisfies Record<string, string>;
 
 export interface ApplyCalmBridge {
@@ -30,4 +35,12 @@ export interface ApplyCalmBridge {
   readonly onTabState: (listener: (state: TabState) => void) => () => void;
   /** The tab's state now, or undefined before its first page. */
   readonly getTabState: () => Promise<TabState | undefined>;
+  /** My profile as saved, empty before the person saves anything. */
+  readonly getProfile: () => Promise<Profile>;
+  /** Saves the contact facts and answers with the profile as saved. */
+  readonly saveContact: (input: ContactInput) => Promise<Profile>;
+  /** Adds a job and answers with its id. */
+  readonly addJob: (input: JobInput) => Promise<string>;
+  /** Adds or changes an entry under its job and answers with the profile as saved. */
+  readonly saveEntry: (input: EntryInput) => Promise<Profile>;
 }

@@ -156,7 +156,9 @@ void test("the page reaches no Node and only the calls the preload gives it", LI
       require: "undefined",
       process: "undefined",
       bridge: [
+        "addJob",
         "changeSettings",
+        "getProfile",
         "getSettings",
         "getTabState",
         "goBack",
@@ -165,6 +167,8 @@ void test("the page reaches no Node and only the calls the preload gives it", LI
         "openPage",
         "placeBrowser",
         "reload",
+        "saveContact",
+        "saveEntry",
       ],
     });
   } finally {

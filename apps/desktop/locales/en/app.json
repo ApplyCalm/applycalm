@@ -99,7 +99,9 @@
     "noJobs": "No jobs yet. Add each job you have held, then what you did in it.",
     "noEntries": "No entries yet. Add what you did here, one piece of work at a time.",
     "intro": "The agent writes every CV line and every answer from these facts, and from nothing else.",
-    "links": "Links"
+    "links": "Links",
+    "saveFailed": "This was not saved. Try again.",
+    "readFailed": "Your profile could not be read. Restart ApplyCalm to try again."
   },
   "entry": {
     "name": "Name",
@@ -289,6 +291,12 @@
     "to": "To",
     "yearHint": "A year, such as {{example}}",
     "current": "I work here now",
-    "save": "Save job"
+    "save": "Save job",
+    "toMissing": "Write the year you left, or tick I work here now",
+    "toBeforeFrom": "The year you left comes before the year you started"
+  },
+  "form": {
+    "required": "Fill this in",
+    "year": "Write a year in four digits, such as {{example}}"
   }
 }

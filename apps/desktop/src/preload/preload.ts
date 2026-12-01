@@ -2,6 +2,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { CHANNELS, type ApplyCalmBridge } from "../shared/bridge.ts";
 import { parseTabState } from "../shared/browser.ts";
+import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseLoadedSettings, parseSettings } from "../shared/settings.ts";
 
 async function answeredTrue(channel: string, input?: unknown): Promise<boolean> {
@@ -30,6 +31,11 @@ const bridge: ApplyCalmBridge = {
     const raw: unknown = await ipcRenderer.invoke(CHANNELS.getTabState);
     return raw === null ? undefined : parseTabState(raw);
   },
+  getProfile: async () => parseProfileView(await ipcRenderer.invoke(CHANNELS.getProfile)),
+  saveContact: async (input) =>
+    parseProfileView(await ipcRenderer.invoke(CHANNELS.saveContact, input)),
+  addJob: async (input) => parseJobId(await ipcRenderer.invoke(CHANNELS.addJob, input)),
+  saveEntry: async (input) => parseProfileView(await ipcRenderer.invoke(CHANNELS.saveEntry, input)),
 };
 
 contextBridge.exposeInMainWorld("applycalm", bridge);
