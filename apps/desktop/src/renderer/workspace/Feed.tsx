@@ -6,6 +6,7 @@ import { duration } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { Application, FeedItem, StepRow } from "../preview/model.ts";
 import { FOCUS } from "../ui/Button.tsx";
+import { ContentText } from "../ui/ContentText.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { FitCard, QuestionCard, ReadyCard, SiteCard } from "./Cards.tsx";
 import { CvChanges } from "./CvChanges.tsx";
@@ -69,9 +70,23 @@ function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" 
   return <p className="text-body leading-relaxed">{item.text[language]}</p>;
 }
 
+/** What the person wrote, at the end side, as in T3 Code. */
+function PersonText({ item }: { readonly item: Extract<FeedItem, { kind: "person" }> }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex justify-end ps-12">
+      <div data-from="person" className="rounded-card bg-sunken px-3 py-2">
+        <span className="sr-only">{t("feed.yourMessage")}</span>
+        <ContentText className="text-body">{item.text}</ContentText>
+      </div>
+    </div>
+  );
+}
+
 function Item({ item }: { readonly item: FeedItem }) {
   if (item.kind === "run") return <Run item={item} />;
   if (item.kind === "agent") return <AgentText item={item} />;
+  if (item.kind === "person") return <PersonText item={item} />;
   if (item.kind === "site") return <SiteCard item={item} />;
   if (item.kind === "fit") return <FitCard item={item} />;
   if (item.kind === "cv") return <CvChanges item={item} />;

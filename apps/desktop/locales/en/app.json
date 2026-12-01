@@ -127,6 +127,7 @@
     "cv": "CV"
   },
   "feed": {
+    "yourMessage": "Your message",
     "worked": "Worked for {{duration}}",
     "working": "Working for {{duration}}",
     "openedJob": "Opened the job page",

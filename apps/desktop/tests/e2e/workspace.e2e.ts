@@ -1,6 +1,7 @@
 // How the Workspace preview behaves, beyond what the measured pass looks at.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { WORKING_ON } from "../../src/renderer/preview/data/index.ts";
 import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
@@ -151,6 +152,60 @@ void test("a CV's margin notes read in the app's direction, whatever the CV's", 
     } finally {
       await app.close();
     }
+  }
+});
+
+/**
+ * How far the person's message stops short of the feed's end edge, and how far it keeps from
+ * the start edge, as a share of the feed's width.
+ */
+function personMessage(): { readonly short: number; readonly startGap: number } {
+  const message = document.querySelector("[data-from=person]");
+  const list = document.querySelector("[data-part=feed] ol");
+  if (message === null || list === null) throw new Error("The feed shows no message from you");
+  const rtl = getComputedStyle(document.body).direction === "rtl";
+  const box = message.getBoundingClientRect();
+  const style = getComputedStyle(list);
+  const area = list.getBoundingClientRect();
+  const end = rtl
+    ? area.left + parseFloat(style.paddingLeft)
+    : area.right - parseFloat(style.paddingRight);
+  const short = rtl ? box.left - end : end - box.right;
+  const startGap = (rtl ? area.right - box.right : box.left - area.left) / area.width;
+  return { short, startGap };
+}
+
+void test("a message the person wrote sits at the feed's end edge", LIMIT, async () => {
+  for (const language of ["en", "ar"] as const) {
+    const app = await startApp(freshFolder(`workspace-person-${language}`), {
+      language,
+      appearance: "light",
+    });
+    try {
+      await setPageSize(app.page, SIZES[0]);
+      await openScreen(app.page, "workspace/saffron");
+      await app.page.locator("[data-from=person]").scrollIntoViewIfNeeded();
+      const { short, startGap } = await app.page.evaluate(personMessage);
+      assert.ok(short <= 1, `${language}: ${short} px short of the end edge`);
+      assert.ok(startGap >= 0.1, `${language}: only ${startGap} of the width from the start`);
+    } finally {
+      await app.close();
+    }
+  }
+});
+
+void test("the Working on heading counts its applications", LIMIT, async () => {
+  const app = await startApp(freshFolder("workspace-count"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    await setPageSize(app.page, SIZES[0]);
+    await openScreen(app.page, "workspace");
+    const name = `Working on ${WORKING_ON.length}`;
+    assert.equal(await app.page.getByRole("navigation", { name }).count(), 1);
+  } finally {
+    await app.close();
   }
 });
 
