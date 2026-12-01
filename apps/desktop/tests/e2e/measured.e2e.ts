@@ -258,6 +258,7 @@ void test(
     try {
       await setPageSize(app.page, SIZES[0]);
       await openScreen(app.page, "workspace/kestrel");
+      await app.page.evaluate(stillPage);
       const picture = await app.page.screenshot();
       const own = approvedPicture("workspace/kestrel-en-light-usual");
       const other = approvedPicture("workspace/saffron-en-light-usual");
