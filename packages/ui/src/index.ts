@@ -1,8 +1,12 @@
-export { Button, type ButtonKind, FOCUS, IconButton } from "./Button.tsx";
+export { Button, FOCUS, IconButton } from "./Button.tsx";
 export { CheckboxField } from "./CheckboxField.tsx";
-export { type Choice, ChoiceGroup } from "./ChoiceGroup.tsx";
+export { ChoiceGroup } from "./ChoiceGroup.tsx";
 export { ContentText } from "./ContentText.tsx";
 export { CutText } from "./CutText.tsx";
 export { Dot } from "./Dot.tsx";
 export { Icon } from "./Icon.tsx";
 export { TextField } from "./TextField.tsx";
+export { Frame, SidebarButton } from "./frame/Frame.tsx";
+export { PageHeader } from "./frame/PageHeader.tsx";
+export { PersonMenu } from "./frame/PersonMenu.tsx";
+export { type NavigationItem, Sidebar } from "./frame/Sidebar.tsx";

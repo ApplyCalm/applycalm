@@ -1,10 +1,9 @@
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Frame } from "../frame/Frame.tsx";
-import { PageHeader } from "../frame/PageHeader.tsx";
+import { AppFrame } from "../frame/AppFrame.tsx";
 import { useLanguage } from "../i18n.ts";
 import type { Entry, Job } from "../preview/model.ts";
-import { Button, CheckboxField, Dot, TextField } from "@applycalm/ui";
+import { Button, CheckboxField, Dot, PageHeader, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { years } from "./Profile.tsx";
 
@@ -20,7 +19,7 @@ export function EntryForm({ route, job, entry, state }: EntryFormProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   return (
-    <Frame screen={route} current="profile" state={state}>
+    <AppFrame screen={route} current="profile" state={state}>
       <form className="flex min-w-0 flex-1 flex-col" onSubmit={(event) => event.preventDefault()}>
         <PageHeader
           title={t("entry.edit")}
@@ -57,6 +56,6 @@ export function EntryForm({ route, job, entry, state }: EntryFormProps) {
           </div>
         </div>
       </form>
-    </Frame>
+    </AppFrame>
   );
 }
