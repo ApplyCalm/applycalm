@@ -629,7 +629,7 @@ A user can run ApplyCalm in Arabic and apply in English, or the reverse.
 
 ### 12.5 Data model additions
 
-- `candidate_profile.ui_locale`, `candidate_profile.digits` (`latn | arab`)
+- The interface language, the digits (`latn | arab`) and the appearance are settings of this computer, not of the profile. The main process keeps them in `settings.json` in Electron's app data folder, as the owner chose on 2026-12-01.
 - `experience_items.language`
 - `qa_memory.language`
 - `applications.language`

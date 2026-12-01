@@ -2,6 +2,7 @@
   "name": "applycalm",
   "private": true,
   "workspaces": [
+    "apps/*",
     "spikes/*"
   ],
   "type": "module",
@@ -10,10 +11,12 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint --type-aware --deny-warnings",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p spikes",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p spikes && tsc --noEmit -p apps/desktop",
     "test": "bun test",
     "check:repo": "bun checks/main.ts",
-    "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run test && bun run check:repo"
+    "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run test && bun run check:repo",
+    "desktop:build": "bun apps/desktop/scripts/build.ts",
+    "desktop:e2e": "bun apps/desktop/scripts/build.ts --test && bun apps/desktop/scripts/e2e.ts"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
