@@ -1,0 +1,275 @@
+// The Codex lockdown of ARCHITECTURE §3.3, as spikes/codex-lockdown probed it on Codex 0.172.0.
+// The owner reads every change to this file line by line (AGENTS.md, rule 28).
+import { Data, Effect, Schema } from "effect";
+import { type Answerer, Declined } from "./client.ts";
+
+/** ApplyCalm's MCP server, as the thread declares it to Codex. */
+export interface ApplyCalmServer {
+  readonly url: string;
+  readonly authorization: string;
+  /** How long Codex waits for one of ApplyCalm's tools. T3 Code gives its own 65 minutes. */
+  readonly toolTimeoutSec: number;
+}
+
+// Every setting Codex 0.172 offers for removing a built-in tool or a piece of the user's setup.
+// Key names are from codex-rs/config/src/config_toml.rs and `codex features list`.
+const FEATURES_OFF = [
+  "shell_tool",
+  "unified_exec",
+  "view_image",
+  "goals",
+  "sleep_tool",
+  "multi_agent",
+  "multi_agent_v2",
+  "image_generation",
+  "apps",
+  "plugins",
+  "remote_plugin",
+  "tool_suggest",
+  "hooks",
+  "skill_search",
+  "code_mode_host",
+  "browser_use",
+  "browser_use_external",
+  "computer_use",
+  "in_app_browser",
+  "memories",
+];
+
+// Codex reads these only when it starts. Plugins sync before any thread, the catalog file is
+// not reapplied from thread settings, and the telemetry exporters are built once.
+const launchSettings = (catalogFile: string) => ({
+  model_catalog_json: catalogFile,
+  "features.plugins": false,
+  "analytics.enabled": false,
+  "otel.exporter": "none",
+  "otel.trace_exporter": "none",
+  "otel.metrics_exporter": "none",
+});
+
+/** The arguments for `codex`: the app server, with the settings Codex reads only at launch. */
+export const launchArguments = (catalogFile: string): readonly string[] => [
+  "app-server",
+  // Each `-c key=value` takes a TOML value. JSON strings and booleans are valid TOML.
+  ...Object.entries(launchSettings(catalogFile)).flatMap(([key, value]) => [
+    "-c",
+    `${key}=${JSON.stringify(value)}`,
+  ]),
+];
+
+const CatalogEntry = Schema.Record(Schema.String, Schema.Unknown);
+/** What `codex debug models --bundled` prints. */
+export const Catalog = Schema.Struct({ models: Schema.Array(CatalogEntry) });
+
+/** The model has no entry in the catalog of the installed Codex. */
+export class ModelNotInCatalog extends Data.TaggedError("ModelNotInCatalog")<{
+  readonly model: string;
+}> {}
+
+/**
+ * The catalog file for `model`, from `codex debug models --bundled`. Its fields that add
+ * built-in tools whatever the features say are off: the shell, the patch tool, JavaScript-only
+ * tool mode, native subagents, the clock and message tools, and MCP tools deferred to a search.
+ */
+export const lockedCatalog = (bundled: typeof Catalog.Type, model: string) => {
+  const entry = bundled.models.find((candidate) => candidate["slug"] === model);
+  if (entry === undefined) return Effect.fail(new ModelNotInCatalog({ model }));
+  return Effect.succeed({
+    models: [
+      {
+        ...entry,
+        shell_type: "disabled",
+        apply_patch_tool_type: null,
+        tool_mode: null,
+        multi_agent_version: null,
+        experimental_supported_tools: [],
+        supports_search_tool: false,
+      },
+    ],
+  });
+};
+
+/** The parts of `config/read`'s answer the lockdown reads. */
+export const ConfigAnswer = Schema.Struct({
+  config: Schema.Struct({
+    model_provider: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    openai_base_url: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    mcp_servers: Schema.optionalKey(Schema.NullOr(Schema.Record(Schema.String, Schema.Unknown))),
+  }),
+});
+/** The part of `skills/list`'s answer the lockdown reads. */
+export const SkillsAnswer = Schema.Struct({
+  data: Schema.Array(
+    Schema.Struct({ skills: Schema.Array(Schema.Struct({ name: Schema.String })) }),
+  ),
+});
+
+/** What the person set up in their own Codex, read before each thread (`config/read`, `skills/list`). */
+export interface UserSetup {
+  readonly servers: readonly string[];
+  readonly skills: readonly string[];
+  /** Where the person's Codex sends its runs, when it is not OpenAI's own service. */
+  readonly provider: { readonly name: string | null; readonly address: string | null };
+}
+
+/** Reads the answers of `config/read` and `skills/list`. */
+export const readUserSetup = (
+  config: typeof ConfigAnswer.Type,
+  skills: typeof SkillsAnswer.Type,
+): UserSetup => {
+  const settings = config.config;
+  const name = settings.model_provider ?? null;
+  return {
+    servers: Object.keys(settings.mcp_servers ?? {}),
+    skills: skills.data.flatMap((entry) => entry.skills.map((skill) => skill.name)),
+    provider: {
+      name: name === "openai" ? null : name,
+      address: settings.openai_base_url ?? null,
+    },
+  };
+};
+
+/** The person's Codex sends its runs elsewhere, and the person has not confirmed it. */
+export class ProviderNotConfirmed extends Data.TaggedError("ProviderNotConfirmed")<{
+  readonly name: string | null;
+  readonly address: string | null;
+}> {}
+
+/** Fails unless the provider is OpenAI's, or the very one the person confirmed (owner, 2026-12-02). */
+export const checkProvider = (
+  setup: UserSetup,
+  confirmed: UserSetup["provider"] | undefined,
+): Effect.Effect<void, ProviderNotConfirmed> => {
+  const { name, address } = setup.provider;
+  const elsewhere = name !== null || address !== null;
+  const same = confirmed?.name === name && confirmed.address === address;
+  return elsewhere && !same
+    ? Effect.fail(new ProviderNotConfirmed({ name, address }))
+    : Effect.void;
+};
+
+/** Only an MCP elicitation reaches ApplyCalm. Codex refuses every other approval itself. */
+const APPROVAL_POLICY = {
+  granular: {
+    mcp_elicitations: true,
+    request_permissions: false,
+    rules: false,
+    sandbox_approval: false,
+    skill_approval: false,
+  },
+};
+
+const threadSettings = (setup: UserSetup, server: ApplyCalmServer, compactPrompt: string) => ({
+  ...Object.fromEntries(FEATURES_OFF.map((name) => [`features.${name}`, false])),
+  web_search: "disabled",
+  project_doc_max_bytes: 0,
+  include_permissions_instructions: false,
+  include_apps_instructions: false,
+  include_collaboration_mode_instructions: false,
+  "tools.experimental_request_user_input.enabled": false,
+  // Off by default, but the user's config can turn the plan tool on.
+  "tools.update_plan.enabled": false,
+  "agents.enabled": false,
+  // The user's notify program gets each turn's input and the model's last answer.
+  notify: [],
+  // Outranks the user's `compact_prompt` and its file. Codex treats an empty one as unset.
+  compact_prompt: compactPrompt,
+  skills: {
+    include_instructions: false,
+    bundled: { enabled: false },
+    config: setup.skills.map((name) => ({ name, enabled: false })),
+  },
+  ...Object.fromEntries(setup.servers.map((name) => [`mcp_servers.${name}.enabled`, false])),
+  "mcp_servers.applycalm": {
+    url: server.url,
+    http_headers: { Authorization: server.authorization },
+    tool_timeout_sec: server.toolTimeoutSec,
+    omit_tools_from: ["code_mode", "deferred"],
+  },
+});
+
+export interface LockedThread {
+  /** A folder made for the run, never the person's home or workspace (§3.3, item 2). */
+  readonly cwd: string;
+  readonly model: string;
+  /** ApplyCalm's prompt, in place of Codex's. */
+  readonly prompt: string;
+  /** What Codex is told when it shortens a long thread. */
+  readonly compactPrompt: string;
+  readonly setup: UserSetup;
+  readonly server: ApplyCalmServer;
+}
+
+/** The parameters of `thread/start` for a locked thread. */
+export const lockedThreadStart = (thread: LockedThread) => ({
+  cwd: thread.cwd,
+  model: thread.model,
+  baseInstructions: thread.prompt,
+  // Outranks the user's `developer_instructions`. Codex sends no empty developer message.
+  developerInstructions: "",
+  approvalPolicy: APPROVAL_POLICY,
+  // Outranks the user's `approvals_reviewer`, which can hand approvals to a model.
+  approvalsReviewer: "user",
+  sandbox: "read-only",
+  ephemeral: true,
+  config: threadSettings(thread.setup, thread.server, thread.compactPrompt),
+});
+
+const Field = Schema.Struct({
+  enum: Schema.optionalKey(Schema.Array(Schema.String)),
+  oneOf: Schema.optionalKey(Schema.Array(Schema.Struct({ const: Schema.String }))),
+  default: Schema.optionalKey(Schema.Unknown),
+});
+const Elicitation = Schema.Struct({
+  serverName: Schema.String,
+  mode: Schema.String,
+  requestedSchema: Schema.optionalKey(
+    Schema.Struct({ properties: Schema.optionalKey(Schema.Record(Schema.String, Field)) }),
+  ),
+});
+type Elicitation = typeof Elicitation.Type;
+
+// T3 Code's way to allow an MCP elicitation once: pick each field's "allow once" option.
+const allowOnce = (elicitation: Elicitation) => {
+  const fields = Object.entries(elicitation.requestedSchema?.properties ?? {});
+  const content = Object.fromEntries(
+    fields.flatMap(([key, field]) => {
+      const options = [...(field.oneOf ?? []).map((option) => option.const), ...(field.enum ?? [])];
+      const once = options.find((option) => /^(?:once|accept|approve|allow)/i.test(option.trim()));
+      if (once !== undefined) return [[key, once]];
+      return field.default === undefined || field.default === null ? [] : [[key, field.default]];
+    }),
+  );
+  return { action: "accept", content, _meta: null };
+};
+
+const DECLINED_ELICITATION = { action: "decline", content: null, _meta: null };
+
+// What ApplyCalm answers each approval Codex can ask for, as the probe answered them.
+const REFUSALS: Readonly<Record<string, unknown>> = {
+  "item/commandExecution/requestApproval": { decision: "decline" },
+  "item/fileChange/requestApproval": { decision: "decline" },
+  "item/permissions/requestApproval": { permissions: {} },
+  "item/tool/requestUserInput": { answers: {} },
+};
+
+/**
+ * ApplyCalm's answers on a locked thread: a form from ApplyCalm's own server is allowed once,
+ * and everything else is refused (ARCHITECTURE §3.3, item 4).
+ */
+export const lockedAnswer: Answerer = (method, params) => {
+  if (method === "mcpServer/elicitation/request") {
+    return Schema.decodeUnknownEffect(Elicitation)(params).pipe(
+      Effect.map((elicitation) =>
+        elicitation.serverName === "applycalm" && elicitation.mode === "form"
+          ? allowOnce(elicitation)
+          : DECLINED_ELICITATION,
+      ),
+      Effect.mapError(() => new Declined({ message: "ApplyCalm cannot read this elicitation" })),
+    );
+  }
+  const refusal = REFUSALS[method];
+  return refusal === undefined
+    ? Effect.fail(new Declined({ message: `ApplyCalm answers no ${method}` }))
+    : Effect.succeed(refusal);
+};
