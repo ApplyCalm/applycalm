@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import type { Settings } from "../../src/shared/settings.ts";
 import { BUNDLE_ID, frontBundleId, LIMIT, startApp } from "./app.ts";
 
 const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e");
@@ -31,6 +32,9 @@ async function checkedNames(page: Page, group: string): Promise<string[]> {
   return names;
 }
 
+const ENGLISH: Settings = { language: "en", appearance: "system" };
+const ENGLISH_LIGHT: Settings = { language: "en", appearance: "light" };
+
 const prefersDark = (page: Page) =>
   page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
 
@@ -52,7 +56,7 @@ void test(
   "the appearance control names light, dark and the system's, with one current",
   LIMIT,
   async () => {
-    const app = await startApp(freshFolder("appearance-names"));
+    const app = await startApp(freshFolder("appearance-names"), ENGLISH);
     try {
       const names = await radios(app.page, "Appearance").allInnerTexts();
       assert.deepEqual(names, ["Light", "Dark", "Follow the system"]);
@@ -65,9 +69,12 @@ void test(
 
 void test("a chosen appearance applies at once and survives a restart", LIMIT, async () => {
   const folder = freshFolder("appearance-restart");
-  const first = await startApp(folder);
+  const first = await startApp(folder, ENGLISH_LIGHT);
   try {
-    await radios(first.page, "Appearance").filter({ hasText: "Dark" }).click();
+    const dark = radios(first.page, "Appearance").filter({ hasText: "Dark" });
+    await dark.click();
+    // The choice shows as current only once the main process has saved it.
+    await dark.and(first.page.locator("[aria-checked=true]")).waitFor();
     await first.page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
   } finally {
     await first.close();
@@ -85,7 +92,7 @@ void test("a chosen appearance applies at once and survives a restart", LIMIT, a
 
 void test("Arabic turns the page right to left, and survives a restart", LIMIT, async () => {
   const folder = freshFolder("language-restart");
-  const first = await startApp(folder);
+  const first = await startApp(folder, ENGLISH);
   try {
     await radios(first.page, "Language").filter({ hasText: "العربية" }).click();
     await first.page.locator("html[dir=rtl][lang=ar]").waitFor();
@@ -110,7 +117,7 @@ void test(
   "the page reaches no Node and only the two calls the preload gives it",
   LIMIT,
   async () => {
-    const app = await startApp(freshFolder("isolation"));
+    const app = await startApp(freshFolder("isolation"), ENGLISH);
     try {
       const reach = await app.page.evaluate(() => ({
         require: typeof Reflect.get(globalThis, "require"),

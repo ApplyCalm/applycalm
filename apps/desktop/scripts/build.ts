@@ -1,6 +1,7 @@
-// Builds the desktop app into an unpacked macOS app in apps/desktop/dist/pack.
-//   bun apps/desktop/scripts/build.ts          a build for a person
-//   bun apps/desktop/scripts/build.ts --test   a build for the end-to-end tests: no Dock icon
+// Builds the desktop app into an unpacked macOS app.
+//   bun apps/desktop/scripts/build.ts          a build for a person, in apps/desktop/dist/pack
+//   bun apps/desktop/scripts/build.ts --test   a build for the end-to-end tests, with no Dock icon,
+//                                              in apps/desktop/dist/pack-test
 // Bun bundles the main process and the preload script, Vite builds the page, electron-builder packs.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,8 +12,9 @@ import { build as buildPage } from "vite";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 const stage = join(desktop, "dist", "app");
-const output = join(desktop, "dist", "pack");
 const forTests = process.argv.includes("--test");
+// A test build never replaces a person's build, which keeps its Dock icon.
+const output = join(desktop, "dist", forTests ? "pack-test" : "pack");
 // electron-builder and electron keep their downloads in ~/Library/Caches unless told otherwise.
 process.env["ELECTRON_BUILDER_CACHE"] ??= join(desktop, "dist", "cache", "builder");
 process.env["electron_config_cache"] ??= join(desktop, "dist", "cache", "electron");
