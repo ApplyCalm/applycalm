@@ -26,7 +26,7 @@ In hand: the pull request from the branch `phase1-start`, with these choices in 
 
 All five are drawn. The owner approved the design on 2026-12-01, after two more changes that are drawn too: a row of the list beside a record leaves out its location, and "Move to" keeps every status, so the PRD's sentence changed. Step 6 is done.
 
-Step 7 is under way on the branch `design-build`, after `design-brief`. The owner chose on 2026-12-01 to keep all 96 screenshots of the preview pages in `docs/design/approved/` as lossless WebP, about 8.4 MB, and to keep each preview page until the real screen that replaces it is built. The owner also weighed Tauri and GPUI against Electron's memory that day and kept Electron, with a memory budget for the browser (Next 16). The 96 pictures are kept in `docs/design/approved/`. Next: the checks for left and right and for words in code extended to `packages/*/src`, then the frame, the parts and the tokens moved into `packages/ui`, taking their words from the app.
+Step 7 is under way on the branch `design-build`, after `design-brief`. The owner chose on 2026-12-01 to keep all 96 screenshots of the preview pages in `docs/design/approved/` as lossless WebP, about 8.4 MB, and to keep each preview page until the real screen that replaces it is built. The owner also weighed Tauri and GPUI against Electron's memory that day and kept Electron, with a memory budget for the browser (Next 16). The 96 pictures are kept in `docs/design/approved/`. The checks for left and right and for words in code read `packages/*/src` too. Next: the frame, the parts and the tokens moved into `packages/ui`, taking their words from the app.
 
 ## Next
 
@@ -57,6 +57,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 The checks for left and right and for words in screen code read `packages/*/src` as well as `apps/*/src`, so the shared parts in `packages/ui` keep rule 23. `bun run check:repo` refused `ml-2` and `aria-label="Close"` planted in `packages/ui/src`. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 Kept the 96 pictures of the approved design in `docs/design/approved/` as lossless WebP, 8.2 MB, as the owner chose. Each one decodes to the same pixels as the measured pass's PNG. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 Finished DESIGN.md step 6. The owner approved the design after seeing each page beside its references, with seven changes, each drawn and tested. The brief's values are no longer proposals. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 While a record is open, a row of the narrowed list leaves out its location, as the owner chose, so the company reads whole. An end-to-end test failed on it before the change. The oldest log line moved to `docs/log/2026-12.md`.
@@ -86,4 +87,3 @@ Each one waits for the owner.
 - 2026-12-01 The focus sampler of the end-to-end tests counts an app with no bundle ID, or one that quit between its two questions to lsappinfo, as another app, not as an error. One run of five failed the focus test with no detail kept, and lsappinfo answers nothing for an app that has quit.
 - 2026-12-01 A `settings.json` the app cannot read no longer stops it: the main process renames it to `settings.damaged.json`, starts from the defaults, and the page names the kept file, as the owner chose. Each save is flushed to the disk before it replaces the old file. An end-to-end test saw the app quit on such a file before the fix.
 - 2026-12-01 The test build has its own bundle ID, `com.applycalm.desktop.test`, so the check that the app never came to the front cannot mistake a person's own copy of ApplyCalm for the test's, as CodeRabbit found.
-- 2026-12-01 The IPC lint refuses any `.ipc` property under `apps/*/src/`, so a window's or a frame's own `ipc.handle` no longer gets round the schema wrapper, read or destructured. A namespace import of `electron` was already refused. GPT, Gemini and Claude found the gap.

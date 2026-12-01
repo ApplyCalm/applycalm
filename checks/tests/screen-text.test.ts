@@ -32,6 +32,11 @@ void test("a file outside a screen's code is not read", () => {
   assert.deepEqual(findScreenTextFaults([file]), []);
 });
 
+void test("a shared part's code in a package is read", () => {
+  const file = { path: "packages/ui/src/Button.tsx", text: '<button aria-label="Close" />' };
+  assert.equal(findScreenTextFaults([file]).length, 1);
+});
+
 void test("an attribute over several lines, or with spaces around =, is read whole", () => {
   assert.deepEqual(messagesOf('<Thing\n  aria-label={\n    "Settings"\n  }\n/>'), [
     'Line 2 writes words into an attribute a person reads: aria-label={ "Settings" }',

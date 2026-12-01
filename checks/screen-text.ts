@@ -17,7 +17,7 @@ const TEXT_ATTRIBUTES = [
 // The same text as an object's property, such as a menu item's label, or set on an element.
 const TEXT_PROPERTIES = ["label", "title", "description", "placeholder", "alt", "ariaLabel"];
 const SET_PROPERTIES = ["title", "textContent", "innerText", "innerHTML", "ariaLabel", "alt"];
-const screenCode = /^apps\/[^/]+\/src\/.*\.tsx?$/;
+const screenCode = /^(apps|packages)\/[^/]+\/src\/.*\.tsx?$/;
 const literal = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`(?:[^`\\\\]|\\\\.)*`";
 const stringLiteral = new RegExp(literal, "g");
 const messageKey = /\bt\s*(?:\?\.\s*)?\(\s*(?:"[^"\n]*"|'[^'\n]*')/g;
