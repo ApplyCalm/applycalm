@@ -26,6 +26,34 @@
   },
   "overrides": [
     {
+      "files": ["apps/*/src/**", "packages/*/src/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "bun", "message": "Shipped code runs on Electron's Node (rule 27)." }
+            ],
+            "patterns": [
+              { "group": ["bun:*"], "message": "Shipped code runs on Electron's Node (rule 27)." }
+            ]
+          }
+        ],
+        "eslint/no-restricted-globals": [
+          "error",
+          { "name": "Bun", "message": "Shipped code runs on Electron's Node (rule 27)." }
+        ],
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "object": "globalThis",
+            "property": "Bun",
+            "message": "Shipped code runs on Electron's Node (rule 27)."
+          }
+        ]
+      }
+    },
+    {
       "files": ["spikes/**"],
       "rules": {
         "typescript/no-explicit-any": "off",
