@@ -13,7 +13,7 @@ The owner chose on 2026-12-01:
 - The design's references are T3 Code, Linear, Huntr or Teal, and Arc or Dia ([DESIGN.md](./docs/DESIGN.md)).
 - An agent in Claude Code follows `.agents/skills/pstack-unslop/SKILL.md`, because Claude Code on this machine lists no `pstack:unslop` skill.
 
-In hand: the pull request from the branch `phase1-start`, with these choices in the specs, the tests in `checks/tests` on `node:test`, and the package spike reading Electron's version from `node_modules`. DESIGN.md step 1, the app that starts, is in hand on the branch `app-that-starts`. Its first commit is the lint rule against Bun in shipped code (rule 27).
+In hand: the pull request from the branch `phase1-start`, with these choices in the specs, the tests in `checks/tests` on `node:test`, and the package spike reading Electron's version from `node_modules`. DESIGN.md step 1, the app that starts, is built on the branch `app-that-starts`: `apps/desktop` opens one window with the language switch and the appearance switch, in English and Arabic, light, dark and following the system. Both choices are kept in `settings.json` in Electron's app data folder, as the owner chose. `bun run desktop:e2e` runs its five end-to-end tests. They run by hand, because CI has no macOS job yet. Next: the checks for rule 23, then the references and the design brief (DESIGN.md steps 2 and 3).
 
 ## Next
 
@@ -40,6 +40,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Built the app that starts (DESIGN.md step 1) in `apps/desktop`: Electron serves the page from its own `applycalm://` scheme with a strict content security policy, and the page offers the language and the appearance with Base UI, lucide icons and i18next. The main process keeps both in `settings.json`. Five end-to-end tests pass on Electron's Node, and the app never came to the front. Playwright emulates a light scheme on a page it attaches to, so the tests turn that off.
 - 2026-12-01 Built the IPC half of the check for rule 26: under `apps/*/src/`, the linter refuses `ipcMain` outside `apps/desktop/src/main/ipc.ts`, the one file that registers handlers, each with a schema. `bun run lint` refused a planted file.
 - 2026-12-01 Added `apps/desktop/tsconfig.json`, the desktop app's type-check settings. It keeps the root's strict options and adds the DOM, React's JSX and JSON imports. It is a judge path.
 - 2026-12-01 Built the check for rule 27: three lint rules refuse a `bun` or `bun:` import, the `Bun` global and `globalThis.Bun` under `apps/*/src/` and `packages/*/src/`. `bun run lint` refused a planted file in `apps/desktop/src/`.
@@ -69,4 +70,3 @@ Each one waits for the owner.
 - 2026-11-30 `AGENTS.md` says what an agent without a question tool does with a decision, as the owner chose after CodeRabbit's review.
 - 2026-11-30 The copied `unslop` skill notes, at its two steps that run a script, that the script is missing and what to do instead, as the owner chose after CodeRabbit's review.
 - 2026-11-30 Rule 10 in `AGENTS.md` names the formatter exception for the copied skills, as the owner asked.
-- 2026-11-30 Copied `humanizer`, pstack's `unslop` and Damir Sokolovsky's `unslop` into `.agents/skills`, for Codex and Gemini CLI. `ui-ux-pro-max` was left out, because it runs on Python.

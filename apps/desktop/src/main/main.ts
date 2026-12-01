@@ -1,0 +1,117 @@
+// The desktop app's main process: one window that shows the interface from the app's own files.
+import { readFile } from "node:fs/promises";
+import { dirname, extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { app, BrowserWindow, nativeTheme, protocol, session } from "electron";
+import { Schema } from "effect";
+import { CHANNELS } from "../shared/bridge.ts";
+import { SettingsSchema, type Settings } from "../shared/settings.ts";
+import { assetPath } from "./asset-path.ts";
+import { handle } from "./ipc.ts";
+import { readSettings, settingsWriter } from "./settings-store.ts";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const SCHEME = "applycalm";
+const APP_ORIGIN = `${SCHEME}://app`;
+const RENDERER = join(here, "renderer");
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+const CONTENT_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+};
+
+// Tests start the app in the background, so it never takes the owner's focus (AGENTS.md rule 1).
+const inBackground = process.env["APPLYCALM_BACKGROUND"] === "1";
+const userData = process.env["APPLYCALM_USER_DATA"];
+if (userData !== undefined && userData !== "") app.setPath("userData", userData);
+if (inBackground && process.platform === "darwin") app.setActivationPolicy("accessory");
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+  },
+]);
+
+async function serveFile(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const file = url.host === "app" ? assetPath(RENDERER, url.pathname) : undefined;
+  const type = file === undefined ? undefined : CONTENT_TYPES[extname(file)];
+  if (file === undefined || type === undefined) return new Response(null, { status: 404 });
+  const body = await readFile(file);
+  return new Response(body, {
+    headers: { "content-type": type, "content-security-policy": CONTENT_SECURITY_POLICY },
+  });
+}
+
+function lockDown(window: BrowserWindow): void {
+  const page = window.webContents;
+  page.setWindowOpenHandler(() => ({ action: "deny" }));
+  page.on("will-navigate", (event, url) => {
+    if (new URL(url).origin !== APP_ORIGIN) event.preventDefault();
+  });
+  page.session.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
+  page.session.setPermissionCheckHandler(() => false);
+}
+
+function openWindow(): BrowserWindow {
+  const window = new BrowserWindow({
+    width: 1100,
+    height: 780,
+    minWidth: 400,
+    minHeight: 360,
+    show: false,
+    webPreferences: {
+      preload: join(here, "preload.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      session: session.defaultSession,
+    },
+  });
+  lockDown(window);
+  window.once("ready-to-show", () => (inBackground ? window.showInactive() : window.show()));
+  return window;
+}
+
+async function start(): Promise<void> {
+  const file = join(app.getPath("userData"), "settings.json");
+  let settings: Settings = await readSettings(file, app.getPreferredSystemLanguages());
+  const save = settingsWriter(file);
+  nativeTheme.themeSource = settings.appearance;
+  protocol.handle(SCHEME, serveFile);
+  const window = openWindow();
+  handle(window, CHANNELS.getSettings, Schema.Undefined, () => settings);
+  handle(window, CHANNELS.setSettings, SettingsSchema, async (next) => {
+    await save(next);
+    settings = next;
+    nativeTheme.themeSource = next.appearance;
+    return next;
+  });
+  await window.loadURL(`${APP_ORIGIN}/index.html`);
+}
+
+app.on("window-all-closed", () => app.quit());
+// A top-level await of whenReady() hangs an ES module main file, so chain it.
+void app
+  .whenReady()
+  .then(start)
+  .catch((cause: unknown) => {
+    console.error(cause);
+    app.exit(1);
+  });

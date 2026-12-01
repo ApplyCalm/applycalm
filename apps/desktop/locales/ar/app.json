@@ -1,0 +1,17 @@
+{
+  "product": "ApplyCalm",
+  "settings": {
+    "language": {
+      "label": "اللغة",
+      "en": "English",
+      "ar": "العربية"
+    },
+    "appearance": {
+      "label": "المظهر",
+      "light": "فاتح",
+      "dark": "داكن",
+      "system": "حسب النظام"
+    },
+    "saveFailed": "لم يُحفظ اختيارك. حاول مرة أخرى."
+  }
+}

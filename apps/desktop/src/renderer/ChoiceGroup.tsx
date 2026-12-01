@@ -1,0 +1,53 @@
+import { Radio } from "@base-ui/react/radio";
+import { RadioGroup } from "@base-ui/react/radio-group";
+import type { LucideIcon } from "lucide-react";
+import { useId } from "react";
+
+export interface Choice<V extends string> {
+  readonly value: V;
+  readonly label: string;
+  readonly icon?: LucideIcon;
+}
+
+interface ChoiceGroupProps<V extends string> {
+  readonly label: string;
+  readonly choices: readonly Choice<V>[];
+  readonly value: V;
+  readonly onChange: (value: V) => void;
+}
+
+/** A row of named choices with one current, all visible at once (DESIGN.md, rule 24). */
+export function ChoiceGroup<V extends string>({
+  label,
+  choices,
+  value,
+  onChange,
+}: ChoiceGroupProps<V>) {
+  const labelId = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <span id={labelId} className="text-sm font-medium text-ink-muted">
+        {label}
+      </span>
+      <RadioGroup<V>
+        aria-labelledby={labelId}
+        value={value}
+        onValueChange={(next) => onChange(next)}
+        className="inline-flex w-fit gap-1 rounded-control border border-line-strong bg-surface p-1"
+      >
+        {choices.map((choice) => (
+          <Radio.Root
+            key={choice.value}
+            value={choice.value}
+            className="flex cursor-pointer items-center gap-2 rounded-chip px-3 py-1.5 text-sm text-ink outline-accent focus-visible:outline-2 data-checked:bg-accent-soft data-checked:text-accent-ink data-checked:ring-1 data-checked:ring-accent"
+          >
+            {choice.icon === undefined ? null : (
+              <choice.icon aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            )}
+            <span>{choice.label}</span>
+          </Radio.Root>
+        ))}
+      </RadioGroup>
+    </div>
+  );
+}

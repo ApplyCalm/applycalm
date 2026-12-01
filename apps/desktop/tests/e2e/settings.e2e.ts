@@ -1,0 +1,135 @@
+// The app that starts: its two switches, what each changes, and that both survive a restart.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { Page } from "playwright-core";
+import { BUNDLE_ID, frontBundleId, LIMIT, startApp } from "./app.ts";
+
+const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e");
+const fronts: string[] = [];
+const samplerErrors: string[] = [];
+let sampler: NodeJS.Timeout | undefined;
+
+function freshFolder(name: string): string {
+  const folder = join(runs, name);
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  return folder;
+}
+
+const radios = (page: Page, group: string) =>
+  page.getByRole("radiogroup", { name: group }).getByRole("radio");
+
+async function checkedNames(page: Page, group: string): Promise<string[]> {
+  const names: string[] = [];
+  for (const radio of await radios(page, group).all()) {
+    if ((await radio.getAttribute("aria-checked")) === "true") names.push(await radio.innerText());
+  }
+  return names;
+}
+
+const prefersDark = (page: Page) =>
+  page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
+
+before(() => {
+  sampler = setInterval(() => {
+    try {
+      fronts.push(frontBundleId());
+    } catch (error) {
+      samplerErrors.push(String(error));
+    }
+  }, 100);
+}, LIMIT);
+
+after(() => {
+  clearInterval(sampler);
+}, LIMIT);
+
+void test(
+  "the appearance control names light, dark and the system's, with one current",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("appearance-names"));
+    try {
+      const names = await radios(app.page, "Appearance").allInnerTexts();
+      assert.deepEqual(names, ["Light", "Dark", "Follow the system"]);
+      assert.deepEqual(await checkedNames(app.page, "Appearance"), ["Follow the system"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("a chosen appearance applies at once and survives a restart", LIMIT, async () => {
+  const folder = freshFolder("appearance-restart");
+  const first = await startApp(folder);
+  try {
+    await radios(first.page, "Appearance").filter({ hasText: "Dark" }).click();
+    await first.page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  } finally {
+    await first.close();
+  }
+  const saved: unknown = JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"));
+  assert.deepEqual(saved, { language: "en", appearance: "dark" });
+  const second = await startApp(folder);
+  try {
+    assert.deepEqual(await checkedNames(second.page, "Appearance"), ["Dark"]);
+    assert.equal(await prefersDark(second.page), true);
+  } finally {
+    await second.close();
+  }
+});
+
+void test("Arabic turns the page right to left, and survives a restart", LIMIT, async () => {
+  const folder = freshFolder("language-restart");
+  const first = await startApp(folder);
+  try {
+    await radios(first.page, "Language").filter({ hasText: "العربية" }).click();
+    await first.page.locator("html[dir=rtl][lang=ar]").waitFor();
+  } finally {
+    await first.close();
+  }
+  const second = await startApp(folder);
+  try {
+    await second.page.locator("html[dir=rtl][lang=ar]").waitFor();
+    assert.deepEqual(await checkedNames(second.page, "اللغة"), ["العربية"]);
+    assert.deepEqual(await radios(second.page, "المظهر").allInnerTexts(), [
+      "فاتح",
+      "داكن",
+      "حسب النظام",
+    ]);
+  } finally {
+    await second.close();
+  }
+});
+
+void test(
+  "the page reaches no Node and only the two calls the preload gives it",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("isolation"));
+    try {
+      const reach = await app.page.evaluate(() => ({
+        require: typeof Reflect.get(globalThis, "require"),
+        process: typeof Reflect.get(globalThis, "process"),
+        bridge: Object.keys(window.applycalm).toSorted(),
+      }));
+      assert.deepEqual(reach, {
+        require: "undefined",
+        process: "undefined",
+        bridge: ["getSettings", "setSettings"],
+      });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("the app never came to the front while the tests ran", () => {
+  assert.deepEqual(samplerErrors, []);
+  assert.ok(fronts.length > 0, "the sampler took no samples");
+  assert.equal(fronts.filter((id) => id === BUNDLE_ID).length, 0);
+});
