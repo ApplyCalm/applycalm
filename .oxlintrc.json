@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "react"],
   "categories": {
     "correctness": "error",
     "suspicious": "error"
@@ -43,7 +43,8 @@
       {
         "max": 3
       }
-    ]
+    ],
+    "react/react-in-jsx-scope": "off"
   },
   "overrides": [
     {
@@ -109,6 +110,13 @@
             "object": "ipcMain",
             "property": "once",
             "message": "Register an IPC handler through apps/desktop/src/main/ipc.ts, which parses its input with a schema (rule 26)."
+          }
+        ],
+        "react/jsx-no-literals": [
+          "error",
+          {
+            "noStrings": true,
+            "ignoreProps": true
           }
         ]
       }
