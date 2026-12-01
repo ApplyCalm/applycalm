@@ -12,7 +12,24 @@ import {
 import { ChoiceGroup } from "./ChoiceGroup.tsx";
 import { showLanguage } from "./i18n.ts";
 
-export function App({ initial }: { readonly initial: Settings }) {
+interface AppProps {
+  readonly initial: Settings;
+  /** Where a settings file the app could not read was kept, when that happened at start. */
+  readonly setAside: string | undefined;
+}
+
+/** Says that the settings were reset, and where the file that could not be read is kept. */
+function SetAsideNotice({ file }: { readonly file: string }) {
+  const { t } = useTranslation();
+  return (
+    <p role="status" className="flex flex-wrap gap-1 text-sm text-ink-muted">
+      {t("settings.setAside")}
+      <bdi dir="ltr">{file}</bdi>
+    </p>
+  );
+}
+
+export function App({ initial, setAside }: AppProps) {
   const { t, i18n } = useTranslation();
   const [settings, setSettings] = useState(initial);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -46,6 +63,7 @@ export function App({ initial }: { readonly initial: Settings }) {
           <h1 className="text-base font-semibold">{t("product")}</h1>
         </header>
         <main className="flex flex-col gap-6 px-6 py-6">
+          {setAside === undefined ? null : <SetAsideNotice file={setAside} />}
           <ChoiceGroup<Language>
             label={t("settings.language.label")}
             value={settings.language}

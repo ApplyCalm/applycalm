@@ -1,35 +1,61 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import {
   firstSupportedLanguage,
+  isSettings,
   parseSettings,
+  type LoadedSettings,
   type Settings,
   type SettingsChange,
 } from "../shared/settings.ts";
 import { isMissing } from "./file-errors.ts";
 
+/** The file's value, or undefined when it is not JSON at all. */
+function jsonOf(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
 /**
  * The saved settings. Before the first save, the language follows the system and the appearance
- * follows the system's. A file the app cannot read is an error, never a reason to start over.
+ * follows the system's. A file the app cannot read is renamed, kept for the person, and the app
+ * starts from those defaults, as the owner chose on 2026-12-01.
  */
 export async function readSettings(
   file: string,
   systemLanguages: readonly string[],
-): Promise<Settings> {
+): Promise<LoadedSettings> {
+  const defaults: Settings = {
+    language: firstSupportedLanguage(systemLanguages),
+    appearance: "system",
+  };
   let text: string;
   try {
     text = await readFile(file, "utf8");
   } catch (error) {
     if (!isMissing(error)) throw error;
-    return { language: firstSupportedLanguage(systemLanguages), appearance: "system" };
+    return { settings: defaults };
   }
-  const value: unknown = JSON.parse(text);
-  return parseSettings(value);
+  const value = jsonOf(text);
+  if (isSettings(value)) return { settings: parseSettings(value) };
+  const setAside = file.replace(/\.json$/, ".damaged.json");
+  await rename(file, setAside);
+  return { settings: defaults, setAside };
 }
 
-/** Writes the whole file beside the old one, then swaps it in, so a crash never leaves half a file. */
+/**
+ * Writes the whole file beside the old one and flushes it to the disk, then swaps it in, so a
+ * crash or a power cut never leaves half a file.
+ */
 export async function writeSettings(file: string, settings: Settings): Promise<void> {
   const next = `${file}.next`;
-  await writeFile(next, `${JSON.stringify(settings, null, 2)}\n`, "utf8");
+  await writeFile(next, `${JSON.stringify(settings, null, 2)}\n`, {
+    encoding: "utf8",
+    flush: true,
+  });
   await rename(next, file);
 }
 

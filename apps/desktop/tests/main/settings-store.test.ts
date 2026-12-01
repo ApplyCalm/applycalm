@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -12,24 +12,32 @@ const freshFile = (): string => join(folder, `settings-${(count += 1)}.json`);
 
 void test("with no file yet, the language follows the system and the appearance follows it too", async () => {
   assert.deepEqual(await readSettings(freshFile(), ["ar-EG", "en-US"]), {
-    language: "ar",
-    appearance: "system",
+    settings: { language: "ar", appearance: "system" },
   });
 });
 
 void test("written settings are read back after the file is closed", async () => {
   const file = freshFile();
   await writeSettings(file, { language: "en", appearance: "dark" });
-  assert.deepEqual(await readSettings(file, ["ar"]), { language: "en", appearance: "dark" });
+  assert.deepEqual(await readSettings(file, ["ar"]), {
+    settings: { language: "en", appearance: "dark" },
+  });
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { language: "en", appearance: "dark" });
 });
 
-void test("a file the app did not write is refused, not replaced by defaults", async () => {
-  const file = freshFile();
-  writeFileSync(file, '{"language":"fr","appearance":"dark"}');
-  await assert.rejects(readSettings(file, ["en"]));
-  writeFileSync(file, "not json");
-  await assert.rejects(readSettings(file, ["en"]));
+// The owner chose on 2026-12-01: keep the file aside under a new name, start from the defaults.
+void test("a file the app cannot read is set aside, and the app starts from the defaults", async () => {
+  for (const text of ['{"language":"fr","appearance":"dark"}', "not json", "", "null"]) {
+    const file = freshFile();
+    writeFileSync(file, text);
+    const setAside = file.replace(/\.json$/, ".damaged.json");
+    assert.deepEqual(await readSettings(file, ["ar-EG"]), {
+      settings: { language: "ar", appearance: "system" },
+      setAside,
+    });
+    assert.equal(readFileSync(setAside, "utf8"), text);
+    assert.equal(existsSync(file), false);
+  }
 });
 
 void test("two changes made at once both reach the file", async () => {
@@ -44,7 +52,9 @@ void test("two changes made at once both reach the file", async () => {
     { language: "ar", appearance: "dark" },
   ]);
   assert.deepEqual(keeper.current(), { language: "ar", appearance: "dark" });
-  assert.deepEqual(await readSettings(file, ["en"]), { language: "ar", appearance: "dark" });
+  assert.deepEqual(await readSettings(file, ["en"]), {
+    settings: { language: "ar", appearance: "dark" },
+  });
 });
 
 void test("a change that cannot be saved is not kept, and the next change still runs", async () => {

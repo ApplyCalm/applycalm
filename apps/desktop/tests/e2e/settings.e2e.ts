@@ -1,7 +1,7 @@
 // The app that starts: its two switches, what each changes, and that both survive a restart.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -180,6 +180,23 @@ void test("a file the app does not have is answered with 404", LIMIT, async () =
     await app.close();
   }
 });
+
+void test(
+  "a settings file the app cannot read is set aside, and the app still opens",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("damaged");
+    writeFileSync(join(folder, "settings.json"), "{ not json");
+    const app = await startApp(folder);
+    try {
+      const setAside = join(folder, "settings.damaged.json");
+      await app.page.getByRole("status").filter({ hasText: setAside }).waitFor();
+      assert.equal(readFileSync(setAside, "utf8"), "{ not json");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 // Playwright sends each download to a folder of its own, so a download here never opens a dialog.
 void test("a download the page starts is cancelled", LIMIT, async () => {
