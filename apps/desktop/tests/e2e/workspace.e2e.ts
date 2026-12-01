@@ -110,4 +110,48 @@ void test("in Arabic, an English role starts at the start edge", LIMIT, async ()
   }
 });
 
+/**
+ * How far the first letter of each margin note on the CV lies from the note's start edge, in
+ * the app's direction. A note is the app's own words, whatever the CV's language.
+ */
+function notesShortOfStart(): number[] {
+  const rtl = getComputedStyle(document.body).direction === "rtl";
+  return [...document.querySelectorAll("[data-note]")].map((note) => {
+    const first = document.createTreeWalker(note, NodeFilter.SHOW_TEXT).nextNode();
+    if (first === null) return Number.POSITIVE_INFINITY;
+    const range = document.createRange();
+    range.setStart(first, 0);
+    range.setEnd(first, 1);
+    const letter = range.getBoundingClientRect();
+    const box = note.getBoundingClientRect();
+    return rtl ? box.right - letter.right : letter.left - box.left;
+  });
+}
+
+void test("a CV's margin notes read in the app's direction, whatever the CV's", LIMIT, async () => {
+  const cases = [
+    { language: "en", screen: "workspace/waha" },
+    { language: "ar", screen: "workspace/tallbird" },
+  ] as const;
+  for (const { language, screen } of cases) {
+    const app = await startApp(freshFolder(`workspace-notes-${language}`), {
+      language,
+      appearance: "light",
+    });
+    try {
+      await setPageSize(app.page, SIZES[0]);
+      await openScreen(app.page, screen);
+      const notes = await app.page.evaluate(notesShortOfStart);
+      assert.ok(notes.length > 0, `${screen} shows no margin note`);
+      assert.deepEqual(
+        notes.filter((short) => short > 1),
+        [],
+        `${screen} in ${language}`,
+      );
+    } finally {
+      await app.close();
+    }
+  }
+});
+
 void test("the app never came to the front while the tests ran", neverInFront);
