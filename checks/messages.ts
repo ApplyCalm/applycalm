@@ -1,4 +1,4 @@
-import type { Finding } from "./lib.ts";
+import { withoutComments, type Finding } from "./lib.ts";
 
 /** A file by its path in the repository, with its text. */
 export interface TextFile {
@@ -17,17 +17,24 @@ interface Catalog {
 // English is the source language (ARCHITECTURE §12.2). A key without "namespace:" is in "app".
 const SOURCE_LANGUAGE = "en";
 const DEFAULT_NAMESPACE = "app";
+// Arabic and English ship from the first version (README, principle 7).
+const REQUIRED_LANGUAGES = ["en", "ar"];
 const messagePath = /^(apps\/[^/]+)\/locales\/([^/]+)\/([^/]+)\.json$/;
 const sourcePath = /^(apps\/[^/]+)\/src\/.*\.tsx?$/;
-const anyCall = /\bt\(/g;
-const quotedCall = /\bt\(\s*(["'])([^"'`]*?)\1\s*[,)]/g;
+const anyCall = /\bt\s*(?:\?\.\s*)?\(/g;
+const quotedCall = /\bt\s*(?:\?\.\s*)?\(\s*(["'])([^"'`]*?)\1\s*[,)]/g;
 
 function fault(file: string, message: string, fix: string): Finding {
   return { check: "messages", file, message, fix };
 }
 
+function isMessageObject(value: unknown): value is object {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function leaves(value: unknown, prefix: string, into: Map<string, unknown>): void {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  // An empty object stands where a message should be, so it is reported as one with no text.
+  if (!isMessageObject(value) || (prefix !== "" && Object.keys(value).length === 0)) {
     into.set(prefix, value);
     return;
   }
@@ -59,6 +66,12 @@ function readCatalog(file: TextFile, findings: Finding[]): Catalog | undefined {
     findings.push(fault(file.path, "The file is not valid JSON.", "Correct the JSON."));
     return undefined;
   }
+  if (!isMessageObject(value)) {
+    findings.push(
+      fault(file.path, "The file holds no object of messages.", "Write an object of keys."),
+    );
+    return undefined;
+  }
   const entries = new Map<string, unknown>();
   leaves(value, "", entries);
   findings.push(...textFaults(file.path, entries));
@@ -86,8 +99,9 @@ function compare(source: Catalog, other: Catalog): Finding[] {
 function usedKeys(sources: readonly TextFile[], findings: Finding[]): Set<string> {
   const used = new Set<string>();
   for (const file of sources) {
-    const quoted = [...file.text.matchAll(quotedCall)].map((call) => call[2] ?? "");
-    if ([...file.text.matchAll(anyCall)].length > quoted.length) {
+    const code = withoutComments(file.text);
+    const quoted = [...code.matchAll(quotedCall)].map((call) => call[2] ?? "");
+    if ([...code.matchAll(anyCall)].length > quoted.length) {
       findings.push(
         fault(
           file.path,
@@ -129,6 +143,28 @@ function usageFaults(english: readonly Catalog[], used: ReadonlySet<string>): Fi
   return findings;
 }
 
+/** A fault for each English namespace that a language has no file for. A file that cannot be read still counts as there. */
+function missingFiles(app: string, english: readonly Catalog[], present: ReadonlySet<string>) {
+  const languages = new Set(REQUIRED_LANGUAGES);
+  for (const file of present) {
+    const match = messagePath.exec(file);
+    if (match?.[1] === app && match[2] !== undefined) languages.add(match[2]);
+  }
+  languages.delete(SOURCE_LANGUAGE);
+  return [...languages].flatMap((language) =>
+    english
+      .map((source) => ({ source, file: `${app}/locales/${language}/${source.namespace}.json` }))
+      .filter(({ file }) => !present.has(file))
+      .map(({ source, file }) =>
+        fault(
+          file,
+          `The language "${language}" has no file for the namespace "${source.namespace}".`,
+          "Write the file, with every English key translated.",
+        ),
+      ),
+  );
+}
+
 /** Rule 23: every language has English's keys and no others, none empty, each used, none built. */
 export function findMessageFaults(
   messages: readonly TextFile[],
@@ -136,9 +172,11 @@ export function findMessageFaults(
 ): Finding[] {
   const findings: Finding[] = [];
   const catalogs = messages.flatMap((file) => readCatalog(file, findings) ?? []);
+  const present = new Set(messages.map((file) => file.path));
   const apps = new Set(catalogs.map((catalog) => catalog.app));
   for (const app of apps) {
     const english = catalogs.filter((c) => c.app === app && c.language === SOURCE_LANGUAGE);
+    findings.push(...missingFiles(app, english, present));
     for (const catalog of catalogs.filter((c) => c.app === app && c.language !== SOURCE_LANGUAGE)) {
       const source = english.find((c) => c.namespace === catalog.namespace);
       if (source === undefined) {
