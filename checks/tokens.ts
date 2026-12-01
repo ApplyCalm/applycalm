@@ -18,7 +18,9 @@ const stringLiteral = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`
 // A string is read as a style only when it is one, or inside a class's [arbitrary value], so
 // made-up text such as "Ticket #4021" passes.
 const wholeColour = new RegExp(String.raw`^\s*(?:${hex}|${colourFunction}[^)]*\))\s*$`);
-const wholeLengths = /^\s*(?:-?(?:\d+\.?\d*|\.\d+)(?:px)?\s*)+$/;
+// Lengths are parted by spaces, so a run of digits can be read only one way (CodeQL).
+const length = String.raw`-?(?:\d+(?:\.\d*)?|\.\d+)(?:px)?`;
+const wholeLengths = new RegExp(String.raw`^\s*${length}(?:\s+${length})*\s*$`);
 const arbitraryValue = /\[[^\]\s]*\]/g;
 const styleObject = /\bstyle\s*=\s*\{\{[^}]*\}\}/g;
 
