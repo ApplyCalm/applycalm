@@ -24,7 +24,7 @@ In hand: the pull request from the branch `phase1-start`, with these choices in 
 - Write a salary range's currency by its Arabic name, so no symbol sits in a right-to-left line.
 - Run the renderer's tests on Electron's Node and expect the forms the app shows. CI's Check job has failed since 9577541 on a test that expected the Arabic weekday Bun gives on this Mac, while Electron and Bun on CI both write it with the article.
 
-Next: an applied application's record beside the list, each with a failing test first. Then Claude runs the measured pass again and shows the owner, who approves the design or asks for more changes.
+Next: a full end-to-end run, then the owner sees the pages again and approves the design or asks for more changes, each with a failing test first. Then Claude runs the measured pass again and shows the owner, who approves the design or asks for more changes.
 
 ## Next
 
@@ -54,6 +54,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Every row of the Applications list opens now. An application that is not in progress shows its record beside the list, as in Linear's picture 4: the CV sent, the answers given, the job description as it was saved, and the activity, with no action that would change them. Eight made-up records agree with their rows, as a unit test checks. Two end-to-end tests failed before the change. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 "Save entry" sits under the entry form's last field, at the start edge, as the owner chose, and the page header holds no main action there. An end-to-end test failed on it before the change. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 In Arabic a salary range names its currency in words, as the owner chose, such as يورو after the figures. A right-to-left line had drawn the pound's symbol UK£ with its letters after the sign. A unit test failed on it before the change. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 CI's Check job downloads Electron with Electron's own installer before the tests, since the install runs no package's script and the renderer's tests now run on Electron's Node. The oldest log line moved to `docs/log/2026-12.md`.
@@ -83,4 +84,3 @@ Each one waits for the owner.
 - 2026-12-01 The steady-tests check reads `.tsx` tests and options over several lines, refuses `context.skip()`, an awaited `setTimeout` from `node:timers/promises`, `Bun.sleep` and a timer on the line after `await new Promise`, and lets test data with a `skip` or `retries` key pass. GPT, Gemini and Claude found the gaps.
 - 2026-12-01 The layout check reads classes only inside strings, so a variable named `left` passes, and now refuses a style in code such as `marginLeft`, a `left` key in a style object, `bg-left`, `object-right`, `bg-linear-to-r` and a four-value margin or padding with different sides. GPT, Gemini and Claude found the gaps.
 - 2026-12-01 The screen-text check reads an attribute over several lines or with spaces around =, finds words anywhere in an attribute's expression, skips comments, and reads the main process too: a `label` or `title` property and an element's `.title` set to words are refused. GPT, Gemini and Claude found the gaps.
-- 2026-12-01 The message check now refuses an English namespace that Arabic has no file for, an app with English alone, a file that is not an object and an empty object in place of a message. It reads no call inside a comment, and reads `t?.(` and `t (` as calls. The three council reviewers found these. Comment blanking moved to `checks/lib.ts` for every check to share.

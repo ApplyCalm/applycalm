@@ -6,6 +6,7 @@ import { PageHeader } from "../frame/PageHeader.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { APPLICATIONS, NOW, WORKING_ON } from "../preview/data/index.ts";
+import { findKept } from "../preview/data/others.ts";
 import type { Listed, Route, Status } from "../preview/model.ts";
 import { Button, FOCUS } from "../ui/Button.tsx";
 import { CutText } from "../ui/CutText.tsx";
@@ -14,6 +15,7 @@ import { Icon } from "../ui/Icon.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
 import { NextStep } from "./NextStep.tsx";
+import { ApplicationRecord } from "./Record.tsx";
 
 const ROUTE_ICONS: Record<Route, LucideIcon> = {
   site: Building2,
@@ -48,8 +50,6 @@ interface RowProps {
 function Row({ application, selected }: RowProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  // An application in progress opens in the Workspace. The preview draws no other one, so the
-  // list only selects it.
   const working = WORKING_ON.some((candidate) => candidate.id === application.id);
   const page = working ? "workspace" : "applications";
   const row = useRef<HTMLAnchorElement>(null);
@@ -133,10 +133,14 @@ interface ApplicationsProps {
 
 /**
  * The Applications list, grouped by status as in Linear: the groups that wait on the person
- * first, and an empty group left out (DESIGN.md, A row of the Applications list).
+ * first, and an empty group left out (DESIGN.md, A row of the Applications list). A chosen
+ * application that is not in progress opens its record beside the list, as in Linear.
  */
 export function Applications({ route, selectedId, state }: ApplicationsProps) {
   const { t } = useTranslation();
+  const kept = findKept(selectedId);
+  const width =
+    kept === undefined ? "flex-1" : "w-list-narrow shrink-0 border-e border-line wide:w-list";
   const groups = STATUSES.map((status) => ({
     status,
     rows: APPLICATIONS.filter((application) => application.status === status).toSorted(
@@ -151,17 +155,20 @@ export function Applications({ route, selectedId, state }: ApplicationsProps) {
             {t("applications.addJob")}
           </Button>
         </PageHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="flex flex-col gap-4 p-4">
-            {groups.map((group) => (
-              <Group
-                key={group.status}
-                status={group.status}
-                rows={group.rows}
-                selectedId={selectedId}
-              />
-            ))}
+        <div className="flex min-h-0 flex-1">
+          <div data-part="list" className={`min-h-0 overflow-y-auto ${width}`}>
+            <div className="flex flex-col gap-4 p-4">
+              {groups.map((group) => (
+                <Group
+                  key={group.status}
+                  status={group.status}
+                  rows={group.rows}
+                  selectedId={selectedId}
+                />
+              ))}
+            </div>
           </div>
+          {kept === undefined ? null : <ApplicationRecord key={kept.id} kept={kept} />}
         </div>
       </div>
     </Frame>

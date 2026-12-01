@@ -17,7 +17,7 @@ import { Facts } from "./Facts.tsx";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
 
 /** The current status, which opens "Move to", the menu of every status (from Huntr). */
-function StatusMenu({ status }: { readonly status: Status }) {
+export function StatusMenu({ status }: { readonly status: Status }) {
   const { t } = useTranslation();
   const mark = statusMark(status);
   return (

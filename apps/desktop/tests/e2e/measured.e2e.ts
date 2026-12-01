@@ -25,6 +25,8 @@ const SCREENS = [
   "workspace/waha",
   "applications",
   "applications/pebblestone",
+  "applications/saltmarsh",
+  "applications/rimal",
   "profile",
   "profile/clinic-booking",
 ] as const;

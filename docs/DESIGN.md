@@ -192,6 +192,18 @@ The browser pane, from the top:
 
 After the person marks it as applied, the application shows the CV that was sent, the answers given, the archived job description and the activity, and offers no action that would change them.
 
+### The record of an application
+
+An application that is not in progress opens from its row of the list. Its record shows beside the list, as in Linear's picture 4, and the list narrows to 400 px, or 360 px at the smallest size. The owner chose this on 2026-12-01. From the top:
+
+1. **Header:** the role at 20 px and 500, then the company and the employer's site in the muted colour. Under them, the status word with its icon, which opens "Move to", and the facts as labelled chips: Route, Site, Salary and Location. The weight 600 stays with the role in the Workspace.
+2. **CV sent:** the file and its version.
+3. **Answers given:** each question as the form asked it, and the answer as it was sent.
+4. **Job description:** the copy kept when the job was saved, in its own language.
+5. **Activity:** each event with its day: the job saved, the application sent, and each move to another status.
+
+A section with nothing in it is left out, so an application in the Inbox shows only its job description and its activity. The record offers no action that would change what was sent.
+
 ### Actions of the working screen
 
 | Action                                           | Control                                                                                                                                                                            | Where                                         |

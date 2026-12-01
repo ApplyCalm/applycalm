@@ -16,23 +16,31 @@ function Fact({ name, children }: { readonly name: string; readonly children: Re
   );
 }
 
+/** What the chips read. An application sent by email or through a job board has no site. */
+type FactsOf = Pick<
+  Application,
+  "route" | "siteConfirmed" | "deadline" | "salary" | "location" | "cvVersion"
+> & { readonly site?: string };
+
 /** The application's facts as labelled chips, as in Linear. A fact it lacks is left out. */
-export function Facts({ application }: { readonly application: Application }) {
+export function Facts({ application }: { readonly application: FactsOf }) {
   const { t } = useTranslation();
   const language = useLanguage();
   return (
     <dl aria-label={t("workspace.facts")} className="flex flex-wrap gap-1.5">
       <Fact name={t("facts.route")}>{routeWord(t, application.route)}</Fact>
-      <Fact name={t("facts.site")}>
-        {application.siteConfirmed ? (
-          <>
-            <Icon icon={Check} className="text-success" />
-            {t("facts.siteConfirmed")}
-          </>
-        ) : (
-          t("facts.confirmSite")
-        )}
-      </Fact>
+      {application.site === undefined ? null : (
+        <Fact name={t("facts.site")}>
+          {application.siteConfirmed ? (
+            <>
+              <Icon icon={Check} className="text-success" />
+              {t("facts.siteConfirmed")}
+            </>
+          ) : (
+            t("facts.confirmSite")
+          )}
+        </Fact>
+      )}
       {application.deadline === undefined ? null : (
         <Fact name={t("facts.deadline")}>{dayMonth(application.deadline, language)}</Fact>
       )}

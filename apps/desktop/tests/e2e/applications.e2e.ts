@@ -2,9 +2,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
+import { APPLICATIONS } from "../../src/renderer/preview/data/index.ts";
+import { OTHERS } from "../../src/renderer/preview/data/others.ts";
 import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
+const ENGLISH = { language: "en", appearance: "light" } as const;
+const SIZES = [
+  { width: 1280, height: 800 },
+  { width: 960, height: 640 },
+] as const;
 
 /** Each group's heading as its word and its count. */
 function groups(): string[] {
@@ -92,6 +99,49 @@ void test("an application chosen in the list is its one selected row", LIMIT, as
     await app.close();
   }
 });
+
+void test("a row not being worked on opens its record beside the list", LIMIT, async () => {
+  const app = await startApp(freshFolder("applications-records"), ENGLISH);
+  try {
+    for (const size of SIZES) {
+      await setPageSize(app.page, size);
+      for (const kept of OTHERS) {
+        await openScreen(app.page, "applications");
+        await app.page.locator(`main a[href="#preview/applications/${kept.id}"]`).click();
+        const record = app.page.locator("[data-part=record]");
+        assert.equal(await record.locator("h2").first().textContent(), kept.role, kept.id);
+        assert.equal(
+          await app.page.locator("[data-part=list] li").count(),
+          APPLICATIONS.length,
+          kept.id,
+        );
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+void test(
+  "a sent application's record shows what was sent and offers nothing that changes it",
+  LIMIT,
+  async () => {
+    const app = await openList("applications-sent", "applications/saltmarsh");
+    try {
+      const record = app.page.locator("[data-part=record]");
+      const headings = await record.locator("h3").allTextContents();
+      assert.deepEqual(headings, ["CV sent", "Answers given", "Job description", "Activity"]);
+      assert.equal(await record.getByText("Maya-Haddad-CV-Saltmarsh.pdf").count(), 1);
+      for (const role of ["textbox", "checkbox", "switch"] as const)
+        assert.equal(await record.getByRole(role).count(), 0, role);
+      const buttons = record.getByRole("button");
+      assert.equal(await buttons.count(), 1, "a button besides the status");
+      assert.equal(await buttons.getAttribute("data-part"), "status");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** How far each role, in the list and the sidebar, stops short of the page's start edge. */
 function rolesShortOfStart(): Record<string, number> {
