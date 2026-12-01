@@ -73,7 +73,7 @@ applycalm/
 ├── playbooks/                # One Markdown file per application system
 ├── tests/
 │   ├── e2e/                  # End-to-end journeys, run in Arabic and English
-│   └── fixtures/             # Recorded forms and recorded harness sessions
+│   └── fixtures/             # Recorded harness sessions
 └── docs/
 ```
 
