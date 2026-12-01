@@ -139,6 +139,40 @@ void test(
   },
 );
 
+/** Where the feed's scroll stands, and its true end, which can fall between two pixels. */
+function feedEnd(): { readonly top: number; readonly end: number } {
+  const feed = document.querySelector("[data-part=feed]");
+  const list = feed?.querySelector(":scope > ol");
+  if (!(feed instanceof HTMLElement) || !(list instanceof HTMLElement))
+    throw new Error("The page has no feed with a list");
+  const end = list.getBoundingClientRect().height - feed.getBoundingClientRect().height;
+  return { top: feed.scrollTop, end };
+}
+
+// A feed placed past its true end, as scrollTop = scrollHeight places it, was pulled back a pixel
+// in some runs and not others, so the measured pass's pictures differed.
+void test("a feed opens on the whole pixel at or before its true end", LIMIT, async () => {
+  const app = await startApp(freshFolder("workspace-end"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    const wrong: string[] = [];
+    for (const size of SIZES) {
+      await setPageSize(app.page, size);
+      for (const id of APPLICATIONS) {
+        await openScreen(app.page, `workspace/${id}`);
+        const { top, end } = await app.page.evaluate(feedEnd);
+        const whole = Math.max(0, Math.floor(end));
+        wrong.push(...(top === whole ? [] : [`${id} at ${size.width} px: ${top} for ${end}`]));
+      }
+    }
+    assert.deepEqual(wrong, []);
+  } finally {
+    await app.close();
+  }
+});
+
 /** How far the text of the page's heading stops short of the page's start edge. */
 function headingShortOfStart(): number {
   const heading = document.querySelector("h1");

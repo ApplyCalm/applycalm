@@ -112,9 +112,13 @@ const FOLLOW_PX = 40;
 function followNewest(feed: HTMLElement): () => void {
   let following = true;
   let placed: number | undefined;
+  // The true end can fall between two pixels. scrollHeight rounds it, and a feed placed past it
+  // was pulled back a pixel in some runs, so the feed takes the whole pixel at or before it.
   const toEnd = () => {
-    if (!following) return;
-    feed.scrollTop = feed.scrollHeight;
+    const list = feed.firstElementChild;
+    if (!following || list === null) return;
+    const end = list.getBoundingClientRect().height - feed.getBoundingClientRect().height;
+    feed.scrollTop = Math.max(0, Math.floor(end));
     placed = feed.scrollTop;
   };
   // The scroll event of toEnd can arrive after the feed grew again. The feed is still where
@@ -141,12 +145,14 @@ export function Feed({ application }: { readonly application: Application }) {
     const feed = scroller.current;
     return feed === null ? undefined : followNewest(feed);
   }, []);
+  // Chromium's scroll anchoring followed text a late font moved inside its lines, and pulled the
+  // feed 1 to 1.5 px back from its end in some runs. The feed keeps its own place.
   return (
     <section
       ref={scroller}
       data-part="feed"
       aria-label={t("workspace.activity")}
-      className="min-h-0 flex-1 overflow-y-auto"
+      className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
     >
       <ol className="flex flex-col gap-4 px-4 py-4">
         {application.feed.map((item, index) => (
