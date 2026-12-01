@@ -10,6 +10,12 @@ export const SettingsSchema = Schema.Struct({
   appearance: AppearanceSchema,
 });
 
+/** The settings the app runs with, and where it set aside a settings file it could not read. */
+export const LoadedSettingsSchema = Schema.Struct({
+  settings: SettingsSchema,
+  setAside: Schema.optionalKey(Schema.String),
+});
+
 /** One choice the page asks to change. The main process merges it into the saved settings. */
 export const SettingsChangeSchema = Schema.Struct({
   language: Schema.optionalKey(LanguageSchema),
@@ -20,12 +26,15 @@ export type Language = typeof LanguageSchema.Type;
 export type Appearance = typeof AppearanceSchema.Type;
 export type Settings = typeof SettingsSchema.Type;
 export type SettingsChange = typeof SettingsChangeSchema.Type;
+export type LoadedSettings = typeof LoadedSettingsSchema.Type;
 export type Direction = "ltr" | "rtl";
 
 const SOURCE_LANGUAGE: Language = "en";
 
 /** Throws when the value is not a whole, known set of settings. */
 export const parseSettings = Schema.decodeUnknownSync(SettingsSchema);
+export const parseLoadedSettings = Schema.decodeUnknownSync(LoadedSettingsSchema);
+export const isSettings = Schema.is(SettingsSchema);
 
 export function directionOf(language: Language): Direction {
   return language === "ar" ? "rtl" : "ltr";

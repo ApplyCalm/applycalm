@@ -119,10 +119,8 @@ function openWindow(): BrowserWindow {
 
 async function start(): Promise<void> {
   const file = join(app.getPath("userData"), "settings.json");
-  const settings = settingsKeeper(
-    file,
-    await readSettings(file, app.getPreferredSystemLanguages()),
-  );
+  const loaded = await readSettings(file, app.getPreferredSystemLanguages());
+  const settings = settingsKeeper(file, loaded.settings);
   nativeTheme.themeSource = settings.current().appearance;
   const text = await startMainI18n(settings.current().language);
   showMenu(text);
@@ -132,7 +130,10 @@ async function start(): Promise<void> {
     if (window.isMinimized()) window.restore();
     reveal(window);
   });
-  handle(window, CHANNELS.getSettings, Schema.Undefined, () => settings.current());
+  handle(window, CHANNELS.getSettings, Schema.Undefined, () => ({
+    ...loaded,
+    settings: settings.current(),
+  }));
   handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
     const saved = await settings.change(change);
     nativeTheme.themeSource = saved.appearance;

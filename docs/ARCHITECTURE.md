@@ -629,7 +629,7 @@ A user can run ApplyCalm in Arabic and apply in English, or the reverse.
 
 ### 12.5 Data model additions
 
-- The interface language, the digits (`latn | arab`) and the appearance are settings of this computer, not of the profile. The main process keeps them in `settings.json` in Electron's app data folder, as the owner chose on 2026-12-01.
+- The interface language, the digits (`latn | arab`) and the appearance are settings of this computer, not of the profile. The main process keeps them in `settings.json` in Electron's app data folder, as the owner chose on 2026-12-01. When the app cannot read that file, it renames it to `settings.damaged.json`, starts from the defaults, and says so on the page with the file's path, as the owner chose the same day.
 - `experience_items.language`
 - `qa_memory.language`
 - `applications.language`

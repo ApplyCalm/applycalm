@@ -12,7 +12,8 @@
       "dark": "Dark",
       "system": "Follow the system"
     },
-    "saveFailed": "Your choice was not saved. Try again."
+    "saveFailed": "Your choice was not saved. Try again.",
+    "setAside": "Your settings could not be read, so they were reset. The old file is kept here:"
   },
   "menu": {
     "about": "About {{product}}",
