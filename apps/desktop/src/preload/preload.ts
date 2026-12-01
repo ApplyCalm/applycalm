@@ -26,6 +26,10 @@ const bridge: ApplyCalmBridge = {
     ipcRenderer.on(CHANNELS.tabState, receive);
     return () => ipcRenderer.off(CHANNELS.tabState, receive);
   },
+  getTabState: async () => {
+    const raw: unknown = await ipcRenderer.invoke(CHANNELS.getTabState);
+    return raw === null ? undefined : parseTabState(raw);
+  },
 };
 
 contextBridge.exposeInMainWorld("applycalm", bridge);

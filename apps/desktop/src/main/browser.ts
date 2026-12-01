@@ -11,7 +11,9 @@ import { handle } from "./ipc.ts";
 export function serveBrowser(window: BrowserWindow): void {
   let tab: BrowserTab | undefined;
   let bounds: Bounds | undefined;
+  let latest: TabState | null = null;
   const send = (state: TabState) => {
+    latest = state;
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.tabState, state);
   };
   handle(window, CHANNELS.openPage, AddressTextSchema, (typed) => {
@@ -29,4 +31,5 @@ export function serveBrowser(window: BrowserWindow): void {
   handle(window, CHANNELS.goBack, Schema.Undefined, () => tab?.back());
   handle(window, CHANNELS.goForward, Schema.Undefined, () => tab?.forward());
   handle(window, CHANNELS.reload, Schema.Undefined, () => tab?.reload());
+  handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
 }

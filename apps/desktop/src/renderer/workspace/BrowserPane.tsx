@@ -15,7 +15,13 @@ import type { Application, Tab } from "../preview/model.ts";
 import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { WebPage } from "./WebPage.tsx";
 
-export function Tabs({ tabs }: { readonly tabs: readonly Tab[] }) {
+interface TabsProps {
+  readonly tabs: readonly Tab[];
+  /** Closing and adding a tab are off, until the app keeps more than one tab. */
+  readonly off?: boolean;
+}
+
+export function Tabs({ tabs, off = false }: TabsProps) {
   const { t } = useTranslation();
   return (
     <div className="flex h-10 shrink-0 items-end gap-1 border-b border-line bg-sunken px-2">
@@ -36,11 +42,11 @@ export function Tabs({ tabs }: { readonly tabs: readonly Tab[] }) {
             >
               {tab.name}
             </button>
-            <IconButton icon={X} name={t("browser.closeTab")} className="size-6" />
+            <IconButton icon={X} name={t("browser.closeTab")} className="size-6" disabled={off} />
           </li>
         ))}
       </ul>
-      <IconButton icon={Plus} name={t("browser.newTab")} className="mb-1" />
+      <IconButton icon={Plus} name={t("browser.newTab")} className="mb-1" disabled={off} />
     </div>
   );
 }
