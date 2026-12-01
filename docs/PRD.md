@@ -98,7 +98,7 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
 6. **Guided filling.** The form fills in the built-in browser while the user watches. A status pill shows who is driving, with **Take control** always available.
 7. **Questions.** When the form asks something the profile and saved answers do not cover, the agent pauses and shows a question card with a suggested draft. The user answers once and can save the answer for future applications.
 8. **Handoff.** The agent stops and hands the tab to the user when it meets a login, a verification code, a CAPTCHA, a sensitive field, or the end of the form. At the end it saves a summary and screenshot, marks the application **Ready to submit**, and the user reviews and presses Submit.
-9. **Tracking.** After submission the application moves to **Applied**, with the CV that was sent, the answers given and an archived copy of the job description.
+9. **Tracking.** After submission the application moves to **Applied**, with the CV that was sent, the answers given and an archived copy of the job description. On a site whose playbook records the request that submits an application ([ARCHITECTURE §4](./ARCHITECTURE.md), layer 3), ApplyCalm sees the user's Submit and moves the application itself. Everywhere else the user presses **Mark as applied**. A **Move to** menu moves an application to any later status, such as Interview, Offer or Archived. The owner chose this on 2026-12-01.
 
 ### Journey C: Other ways to apply
 
