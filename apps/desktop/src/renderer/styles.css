@@ -7,8 +7,9 @@
 @import "@fontsource/ibm-plex-sans-arabic/500.css";
 @import "@fontsource/ibm-plex-sans-arabic/600.css";
 
-/* Only the app's own tokens: Tailwind's stock palette is switched off (DESIGN.md, rule 25). */
-@theme {
+/* Only the app's own tokens: Tailwind's stock palette is switched off (DESIGN.md, rule 25).
+   Inline, so a part of the page that sets its own values, such as a site's page, gets them. */
+@theme inline {
   --color-*: initial;
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -50,7 +51,9 @@
 }
 
 /* The values of the design brief (DESIGN.md), proposals until the owner approves them in step 6. */
-:root {
+/* A site draws its page in its own colours, and most forms are light, so the stand-in stays light. */
+:root,
+[data-site] {
   color-scheme: light;
   --surface: #f7f6f2;
   --sunken: #efede7;
