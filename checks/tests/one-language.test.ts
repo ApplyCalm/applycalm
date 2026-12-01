@@ -1,27 +1,36 @@
-import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { findHookFaults, findLanguageFaults } from "../one-language.ts";
 
-test("TypeScript, config and Markdown files pass", () => {
+void test("TypeScript, config and Markdown files pass", () => {
   const files = ["checks/main.ts", "package.json", "README.md", "apps/desktop/src/App.tsx"];
-  expect(findLanguageFaults(files, [])).toEqual([]);
+  assert.deepEqual(findLanguageFaults(files, []), []);
 });
 
-test.each(["scripts/build.js", "tools/report.py", "release.sh", "vite.config.mjs", "View.jsx"])(
-  "%s is a fault",
-  (file) => {
-    expect(findLanguageFaults([file], []).map((finding) => finding.file)).toEqual([file]);
-  },
-);
+for (const file of [
+  "scripts/build.js",
+  "tools/report.py",
+  "release.sh",
+  "vite.config.mjs",
+  "View.jsx",
+]) {
+  void test(`${file} is a fault`, () => {
+    assert.deepEqual(
+      findLanguageFaults([file], []).map((finding) => finding.file),
+      [file],
+    );
+  });
+}
 
-test("a file on the skip list passes", () => {
-  expect(findLanguageFaults(["vendor/acp/index.js"], ["vendor/"])).toEqual([]);
+void test("a file on the skip list passes", () => {
+  assert.deepEqual(findLanguageFaults(["vendor/acp/index.js"], ["vendor/"]), []);
 });
 
-test("a hook with one command passes", () => {
-  expect(findHookFaults(".githooks/pre-commit", "#!/bin/sh\nexec bun run check\n")).toEqual([]);
+void test("a hook with one command passes", () => {
+  assert.deepEqual(findHookFaults(".githooks/pre-commit", "#!/bin/sh\nexec bun run check\n"), []);
 });
 
-test("a hook with logic of its own is a fault", () => {
+void test("a hook with logic of its own is a fault", () => {
   const hook = '#!/bin/sh\nif [ -n "$CI" ]; then exit 0; fi\nexec bun run check\n';
-  expect(findHookFaults(".githooks/pre-commit", hook)).toHaveLength(1);
+  assert.equal(findHookFaults(".githooks/pre-commit", hook).length, 1);
 });
