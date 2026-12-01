@@ -25,6 +25,7 @@ export interface IconFacts {
   readonly background: string;
   readonly transform: string;
   readonly scale: string;
+  readonly size: number;
 }
 
 export interface Part {
@@ -231,6 +232,8 @@ export function icons(): IconFacts[] {
         background,
         transform: style.transform,
         scale: style.scale,
+        // The laid-out width: a spinning icon's box grows while it turns.
+        size: Number.parseFloat(style.width),
       };
     });
 }

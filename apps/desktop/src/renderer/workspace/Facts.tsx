@@ -26,7 +26,7 @@ export function Facts({ application }: { readonly application: Application }) {
       <Fact name={t("facts.site")}>
         {application.siteConfirmed ? (
           <>
-            <Icon icon={Check} className="size-3.5 text-success" />
+            <Icon icon={Check} className="text-success" />
             {t("facts.siteConfirmed")}
           </>
         ) : (

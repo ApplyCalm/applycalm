@@ -76,7 +76,7 @@ function Row({ application, selected }: RowProps) {
             <Dot />
             <CutText text={application.location} className="min-w-0" />
             <Dot />
-            <Icon icon={ROUTE_ICONS[application.route]} className="size-3.5" />
+            <Icon icon={ROUTE_ICONS[application.route]} />
             <span className="sr-only">{routeWord(t, application.route)}</span>
           </span>
           <NextStep application={application} />
