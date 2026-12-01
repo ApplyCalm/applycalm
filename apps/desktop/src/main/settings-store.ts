@@ -5,10 +5,7 @@ import {
   type Settings,
   type SettingsChange,
 } from "../shared/settings.ts";
-
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
-}
+import { isMissing } from "./file-errors.ts";
 
 /**
  * The saved settings. Before the first save, the language follows the system and the appearance

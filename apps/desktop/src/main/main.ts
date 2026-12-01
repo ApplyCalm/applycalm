@@ -6,13 +6,13 @@ import { app, BrowserWindow, nativeTheme, protocol, session } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import { SettingsChangeSchema } from "../shared/settings.ts";
+import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME } from "./app-address.ts";
 import { assetPath } from "./asset-path.ts";
+import { isMissing } from "./file-errors.ts";
 import { handle } from "./ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const SCHEME = "applycalm";
-const APP_ORIGIN = `${SCHEME}://app`;
 const RENDERER = join(here, "renderer");
 const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
@@ -48,23 +48,36 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+async function readAsset(file: string) {
+  try {
+    return await readFile(file);
+  } catch (error) {
+    if (isMissing(error)) return undefined;
+    throw error;
+  }
+}
+
 async function serveFile(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  const file = url.host === "app" ? assetPath(RENDERER, url.pathname) : undefined;
+  const file = url.host === APP_HOST ? assetPath(RENDERER, url.pathname) : undefined;
   const type = file === undefined ? undefined : CONTENT_TYPES[extname(file)];
-  if (file === undefined || type === undefined) return new Response(null, { status: 404 });
-  const body = await readFile(file);
+  const body = file === undefined || type === undefined ? undefined : await readAsset(file);
+  if (body === undefined || type === undefined) return new Response(null, { status: 404 });
   return new Response(body, {
     headers: { "content-type": type, "content-security-policy": CONTENT_SECURITY_POLICY },
   });
 }
 
+function stayOnApp(details: { readonly url: string; readonly preventDefault: () => void }): void {
+  if (!isAppAddress(details.url)) details.preventDefault();
+}
+
 function lockDown(window: BrowserWindow): void {
   const page = window.webContents;
   page.setWindowOpenHandler(() => ({ action: "deny" }));
-  page.on("will-navigate", (event, url) => {
-    if (new URL(url).origin !== APP_ORIGIN) event.preventDefault();
-  });
+  // Every frame, the page's own included, and every redirect stays on the app's address.
+  page.on("will-frame-navigate", stayOnApp);
+  page.on("will-redirect", stayOnApp);
   page.session.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
   page.session.setPermissionCheckHandler(() => false);
 }
@@ -114,7 +127,7 @@ async function start(): Promise<void> {
     nativeTheme.themeSource = saved.appearance;
     return saved;
   });
-  await window.loadURL(`${APP_ORIGIN}/index.html`);
+  await window.loadURL(`${APP_ADDRESS}/index.html`);
 }
 
 app.on("window-all-closed", () => app.quit());
