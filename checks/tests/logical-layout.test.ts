@@ -97,3 +97,13 @@ void test("a four-value margin or padding with different left and right is a fau
   ]);
   assert.deepEqual(messagesOf(css("padding: 0 1rem;\nmargin: 1px 2px 3px 2px;")), []);
 });
+
+void test("a tool's description may say right, and a class in the tool server may not", () => {
+  const path = "packages/harness-bridge/src/tools/profile.ts";
+  const described = { path, text: 'const a = { description: "Their right to work." };' };
+  assert.deepEqual(messagesOf(described), []);
+  const classed = { path, text: 'const a = { className: "ml-2" };' };
+  assert.deepEqual(messagesOf(classed), ["Line 1 names left or right: ml-2"]);
+  const elsewhere = tsx('const a = { description: "Their right to work." };');
+  assert.deepEqual(messagesOf(elsewhere), ["Line 1 names left or right: right"]);
+});
