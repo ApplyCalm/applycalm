@@ -2,13 +2,15 @@
   "name": "@applycalm/harness-bridge",
   "version": "0.0.1",
   "private": true,
-  "description": "ApplyCalm's bridge to the AI harness: the Codex client, and later the ACP client and the MCP tool server.",
+  "description": "ApplyCalm's bridge to the AI harness: the Codex client and ApplyCalm's MCP tool server, and later the ACP client.",
   "type": "module",
   "exports": {
     "./codex/client": "./src/codex/client.ts",
-    "./codex/process": "./src/codex/process.ts"
+    "./codex/process": "./src/codex/process.ts",
+    "./tools/server": "./src/tools/server.ts"
   },
   "dependencies": {
+    "@applycalm/core": "workspace:*",
     "effect": "4.1.6"
   },
   "devDependencies": {

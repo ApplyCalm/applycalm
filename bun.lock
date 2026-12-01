@@ -62,6 +62,7 @@
       "name": "@applycalm/harness-bridge",
       "version": "0.0.1",
       "dependencies": {
+        "@applycalm/core": "workspace:*",
         "effect": "4.1.6",
       },
       "devDependencies": {
