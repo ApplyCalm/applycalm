@@ -19,6 +19,9 @@ spikes/*/runs/
 # The storage tests' databases, one folder per test.
 packages/core/tests/runs/
 
+# The stand-in Codex home that records the Codex client's sessions.
+packages/harness-bridge/tests/runs/
+
 # Local environment and secrets
 .env
 .env.*
