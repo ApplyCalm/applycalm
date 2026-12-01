@@ -30,6 +30,8 @@ Step 7 is under way on the branch `design-build`, after `design-brief`. The owne
 
 In hand on the branch `forms-server`, after `codeql-regex`: the local form server of [ENGINEERING §2.2](./docs/ENGINEERING.md), which the end-to-end tests of the browser and the guard will use. The owner chose on 2026-12-01 that it serves made-up pages that copy a real system's structure, in place of saved copies of real forms. It starts with one Greenhouse-like page, notes every request and marks a POST to the form's action as an attempt to submit.
 
+In hand on the branch `tar-8`, after `main`: a high advisory on `tar` 7.5.24 (GHSA-25mm-r35j-6hgm), which `electron-builder` and `node-gyp` bring in, failed the audit on every pull request from 2026-12-01. Both ask for `tar` ^7.5, and only `tar` 8 has the fix. The owner chose on 2026-12-02 to override it to 8 for the whole tree: `package.json` pins 8.0.2, the newest release past `bunfig.toml`'s three days.
+
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
@@ -58,6 +60,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 Moved `tar` to 8.0.2 for the whole tree with an override, as the owner chose, because no 7.x release fixes GHSA-25mm-r35j-6hgm and both `electron-builder` and `node-gyp` ask for ^7.5. The audit step finds no advisory left to fail on. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 A feed follows its newest entry again once the person scrolls back to its end, as CodeRabbit found on pull request 24. It had read the place it put itself as its own scroll even after the person had left it, and stopped following for good. The test of an approved picture holds the page still first, as the measured pass does. The test of the feed's whole pixel waits two frames for the feed to place itself. A journey test failed before the fix, with the newest entry 224.5 px below the view. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The audit ignores GHSA-c859-jr93-m5j4, a moderate minimatch advisory published on 2026-12-01, as the owner chose. Only `electron-builder` brings the affected copies, and no fixed 9.x or 10.x exists. The audit had failed on `main` and on every pull request. Next 6 removes the flag with the other minimatch one. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The local form server of ENGINEERING §2.2 serves a made-up Greenhouse-like page on 127.0.0.1 and notes every request, marking a POST to the form's action as an attempt to submit. The owner chose made-up pages in place of saved copies of real forms. Its tests failed before the server existed and pass on Bun and on Electron's Node. The oldest log line moved to `docs/log/2026-12.md`.
@@ -87,4 +90,3 @@ Each one waits for the owner.
 - 2026-12-01 While a record is open, a row of the narrowed list leaves out its location, as the owner chose, so the company reads whole. An end-to-end test failed on it before the change. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 Every row of the Applications list opens now. An application that is not in progress shows its record beside the list, as in Linear's picture 4: the CV sent, the answers given, the job description as it was saved, and the activity, with no action that would change them. Eight made-up records agree with their rows, as a unit test checks. Two end-to-end tests failed before the change. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 "Save entry" sits under the entry form's last field, at the start edge, as the owner chose, and the page header holds no main action there. An end-to-end test failed on it before the change. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-01 In Arabic a salary range names its currency in words, as the owner chose, such as يورو after the figures. A right-to-left line had drawn the pound's symbol UK£ with its letters after the sign. A unit test failed on it before the change. The oldest log line moved to `docs/log/2026-12.md`.
