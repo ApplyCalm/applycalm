@@ -124,6 +124,31 @@ void test("a submit control is refused even when the playbook lists its name", (
     );
 });
 
+void test("a submit control is found whatever the case of its tag and type", () => {
+  const listed = { ...CONTEXT, playbook: { ...TESTED, allowedButtons: ["Continue"] } };
+  const capitals: readonly Element[] = [
+    { ...SUBMIT, tag: "BUTTON", type: "Submit" },
+    { ...SUBMIT, tag: "INPUT", type: "SUBMIT" },
+    { ...SUBMIT, tag: "Input", type: "Image" },
+  ];
+  for (const element of capitals)
+    assert.equal(
+      verdictOf({ kind: "click", ref: "e7" }, element, listed),
+      "handoff:button_needs_human",
+      `${element.tag} ${element.type ?? ""}`,
+    );
+  const box = { ...BOX, role: "checkbox", tag: "INPUT", type: "SUBMIT" };
+  assert.equal(verdictOf({ kind: "check", ref: "e3", checked: true }, box), "refuse:not_a_choice");
+});
+
+void test("a button whose type HTML does not know submits its form, as a browser does", () => {
+  const listed = { ...CONTEXT, playbook: { ...TESTED, allowedButtons: ["Continue"] } };
+  assert.equal(
+    verdictOf({ kind: "click", ref: "e7" }, { ...SUBMIT, type: "sumbit" }, listed),
+    "handoff:button_needs_human",
+  );
+});
+
 void test("a multi-step advance button is allowed only behind a tested playbook's network hold", () => {
   const steps: GuardPlaybook = {
     status: "tested",
