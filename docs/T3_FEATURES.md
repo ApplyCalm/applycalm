@@ -2,7 +2,7 @@
 
 ApplyCalm aims to be for job applications what T3 Code is for coding. This document lists T3 Code's features and decides, for each, whether ApplyCalm copies it, adapts it, or leaves it out.
 
-**Source:** all 60 pages of `docs/user` in `pingdotgg/t3code`, read on 2026-11-30, plus the tool names visible to an agent in a live T3 Code session. The owner chose on 2026-12-01 to build every T3 Code feature that can serve job applications, so every row has a phase. A row says **No** only when the feature is specific to code or breaks a safety rule or a principle of the README, and it says which. Phase 1 still builds only the rows marked **P1**.
+**Source:** all 60 pages of `docs/user` in `pingdotgg/t3code`, read on 2026-11-30, plus the tool names visible to an agent in a live T3 Code session. The owner chose on 2026-12-01 to build every T3 Code feature that can serve job applications, so every row has a phase. A row says **No** only when the feature is specific to code or breaks a safety rule or a principle of the README, and it says which. Phase 1 still builds only the rows marked **P1**. The owner read the rows that gave a feature a new meaning and kept each one on 2026-12-01: the search goal, guest links, tailoring with two models, the managed policy file, linked environments in Phase 4 and the posting watch in Phase 2.
 
 **Decision key**
 
@@ -163,7 +163,7 @@ T3 Code's docs describe `delegate_task`, which lets an agent hand a task to a su
 | T3 Connect: hosted link between devices, with device approval and revocation       | Transport still to decide. Device approval and revocation are required either way          | **P4**   |
 | Push notifications and live activity                                               | "Needs you" notifications                                                                  | **P4**   |
 | Prompt links: a link that opens the app with a prompt filled in and never sends it | An "Open in ApplyCalm" link carrying a job address, for a browser bookmarklet or extension | **P5**   |
-| WSL                                                                                | Detect and drive a harness installed inside WSL on Windows, as T3 Code does                | **P3**   |
+| WSL                                                                                | Detect and drive a harness installed inside WSL on Windows                                 | **P3**   |
 | Multi-route failover, scoped tokens                                                | The phone companion's connection and its per-device tokens                                 | **P4**   |
 | SSH environments                                                                   | Specific to code                                                                           | **No**   |
 
