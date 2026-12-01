@@ -93,6 +93,52 @@ void test(
   },
 );
 
+/**
+ * Grows the newest entry by 120 px, then by 200 px more just after the feed has followed the
+ * first growth and before its scroll event arrives, as late fonts can. A second observer runs
+ * after the feed's own. Answers how far the newest entry ends below the feed's visible box.
+ */
+function growWhileFollowing(): Promise<number> {
+  const feed = document.querySelector("[data-part=feed]");
+  const newest = feed?.querySelector(":scope > ol > li:last-child");
+  if (!(feed instanceof HTMLElement) || !(newest instanceof HTMLElement))
+    return Promise.reject(new Error("The page has no feed with an entry"));
+  newest.style.paddingBottom = "120px";
+  const later = new ResizeObserver(() => {
+    later.disconnect();
+    newest.style.paddingBottom = "320px";
+  });
+  later.observe(newest);
+  return new Promise((resolve) => {
+    const settle = (frames: number) =>
+      frames === 0
+        ? resolve(newest.getBoundingClientRect().bottom - feed.getBoundingClientRect().bottom)
+        : requestAnimationFrame(() => settle(frames - 1));
+    settle(4);
+  });
+}
+
+// The feed's own scroll event read a feed that had grown since, and stopped following. Once the
+// measured pass found Tallbird's feed at its top in Arabic (PROGRESS, Next 14).
+void test(
+  "a feed keeps following when it grows again before its own scroll arrives",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("workspace-race"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await setPageSize(app.page, SIZES[0]);
+      await openScreen(app.page, "workspace/tallbird");
+      const below = await app.page.evaluate(growWhileFollowing);
+      assert.ok(below <= 0, `the newest entry ends ${below} px below the view`);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 /** How far the text of the page's heading stops short of the page's start edge. */
 function headingShortOfStart(): number {
   const heading = document.querySelector("h1");
