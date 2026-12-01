@@ -84,20 +84,25 @@ const MOVING_KEYS = new Set([
   "Escape",
 ]);
 
+// HTML reads a tag and its `type` without regard to case, and so does the guard.
+const tagOf = (element: Element): string => element.tag.toLowerCase();
+const typeOf = (element: Element): string | undefined => element.type?.toLowerCase();
+
 /** Layer 2: a control that submits its form when pressed. */
 function submitsForm(element: Element): boolean {
-  if (element.tag === "input") return element.type === "submit" || element.type === "image";
-  if (element.tag === "button")
-    return element.type === undefined ? element.inForm : element.type === "submit";
-  return false;
+  const type = typeOf(element);
+  if (tagOf(element) === "input") return type === "submit" || type === "image";
+  if (tagOf(element) !== "button") return false;
+  if (type === "submit") return true;
+  // A button with no type, or one HTML does not know, submits the form it is in.
+  return type !== "button" && type !== "reset" && element.inForm;
 }
 
 /** An element pressing does something with: a button, a link, or an input that acts as one. */
 function pressable(element: Element): boolean {
-  if (element.tag === "button" || element.tag === "a") return true;
-  return (
-    element.tag === "input" && ["submit", "image", "button", "reset"].includes(element.type ?? "")
-  );
+  const tag = tagOf(element);
+  if (tag === "button" || tag === "a") return true;
+  return tag === "input" && ["submit", "image", "button", "reset"].includes(typeOf(element) ?? "");
 }
 
 // A line break, typed key by key into a one-line field, presses Enter and can submit its form.
@@ -130,12 +135,12 @@ function fieldRefusal(
 ): ActDecision | undefined {
   if (act.kind === "type") {
     if (!FIELD_ROLES.has(element.role) || pressable(element)) return refuse("not_a_field");
-    return element.tag !== "textarea" && LINE_BREAK.test(act.text)
+    return tagOf(element) !== "textarea" && LINE_BREAK.test(act.text)
       ? refuse("line_break_in_field")
       : undefined;
   }
   if (act.kind === "upload")
-    return element.tag === "input" && element.type === "file"
+    return tagOf(element) === "input" && typeOf(element) === "file"
       ? undefined
       : refuse("not_a_file_field");
   return CHOICE_ROLES.has(element.role) && !pressable(element) ? undefined : refuse("not_a_choice");
