@@ -1,0 +1,11 @@
+{
+  "name": "spike-electron-e2e",
+  "private": true,
+  "description": "Phase 0 spike: drive the packaged app with Playwright in one end-to-end test.",
+  "type": "module",
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.65.1"
+  }
+}
