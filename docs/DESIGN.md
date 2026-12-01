@@ -321,4 +321,4 @@ The owner approved the design brief above in step 6 on 2026-12-01, as the previe
 
 Each preview page stays until the real screen that replaces it is built.
 
-The measured pass's pictures are not the same from one run to the next: a list scrolled to its open row can land 2 or 3 px apart, macOS's scrollbar shows in some pictures and not others, and the Filling icon spins. A comparison with the approved pictures has to allow for those three until the pictures are made repeatable (PROGRESS, Next 16).
+The measured pass compares each picture it takes with the approved one and fails on any change ([CHECKS.md](./CHECKS.md)). A change to a screen therefore fails the pass until the owner approves its new pictures.

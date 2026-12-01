@@ -8,6 +8,7 @@ import type { Page } from "playwright-core";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
 import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
 import { measure, mirrorFaults, partsOf } from "./measure.ts";
+import { approvedPicture, pictureChange } from "./pictures.ts";
 import type { Part } from "./page-facts.ts";
 
 const neverInFront = watchFront();
@@ -52,6 +53,27 @@ function watchProblems(page: Page): string[] {
   return problems;
 }
 
+/**
+ * Holds the page still for its picture: every animation at its first frame, and no scrollbar,
+ * which macOS shows for a moment after a scroll in some runs and not others.
+ */
+function stillPage(): void {
+  for (const animation of document.getAnimations()) {
+    animation.pause();
+    animation.currentTime = 0;
+  }
+  for (const element of document.querySelectorAll<HTMLElement>("*"))
+    element.style.scrollbarWidth = "none";
+}
+
+/** Keeps a picture of the page for the owner, and names how it differs from the approved one. */
+async function takePicture(page: Page, name: string): Promise<readonly string[]> {
+  await page.evaluate(stillPage);
+  const picture = await page.screenshot({ path: join(shots, `${name}.png`) });
+  const change = await pictureChange(page, picture, approvedPicture(name));
+  return change === undefined ? [] : [`not the approved picture: ${change}`];
+}
+
 interface Measured {
   readonly faults: readonly string[];
   readonly places: ReadonlyMap<string, readonly Part[]>;
@@ -73,8 +95,8 @@ async function measureLanguage(language: Language, appearance: Appearance): Prom
         const where = `${screen}, ${language}, ${appearance}, ${size.name}`;
         faults.push(...(await measure(app.page)).map((fault) => `${where}: ${fault}`));
         places.set(`${screen} ${size.name}`, await partsOf(app.page));
-        const name = `${screen}-${language}-${appearance}-${size.name}.png`;
-        await app.page.screenshot({ path: join(shots, name) });
+        const name = `${screen}-${language}-${appearance}-${size.name}`;
+        faults.push(...(await takePicture(app.page, name)).map((fault) => `${where}: ${fault}`));
       }
     }
     faults.push(...problems);
@@ -224,5 +246,32 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
     await app.close();
   }
 });
+
+void test(
+  "the picture comparison reports a picture that differs from its approved one",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("measured-compare"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await setPageSize(app.page, SIZES[0]);
+      await openScreen(app.page, "workspace/kestrel");
+      const picture = await app.page.screenshot();
+      const own = approvedPicture("workspace/kestrel-en-light-usual");
+      const other = approvedPicture("workspace/saffron-en-light-usual");
+      assert.equal(await pictureChange(app.page, picture, own), undefined);
+      const change = await pictureChange(app.page, picture, other);
+      assert.match(change ?? "", /^\d+ pixels differ, from \(\d+, \d+\) to \(\d+, \d+\)$/);
+      assert.throws(
+        () => approvedPicture("workspace/nowhere-en-light-usual"),
+        /No approved picture/,
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
