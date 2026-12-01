@@ -35,7 +35,7 @@ void test("the database is one file in the folder it is given", () =>
     assert.ok(existsSync(join(folder, DATABASE_FILE)));
   }));
 
-void test("the first migration makes the profile's two tables, with the columns of §6.2", () =>
+void test("the migrations make the profile's two tables, with the columns of §6.2", () =>
   inFolder(async (folder) => {
     const [profile, entries] = await run(
       storageLayer(folder),
@@ -51,6 +51,9 @@ void test("the first migration makes the profile's two tables, with the columns 
       "work_auth_json",
       "preferences_json",
       "updated_at",
+      "headline",
+      "notice",
+      "languages_json",
     ]);
     assert.deepEqual(entries, [
       "id",
@@ -68,7 +71,10 @@ void test("each migration runs once, however often the folder is opened", () =>
   inFolder(async (folder) => {
     await run(storageLayer(folder), Effect.void);
     const rows = await run(storageLayer(folder), migrations);
-    assert.deepEqual(rows, [{ migration_id: 1, name: "profile" }]);
+    assert.deepEqual(rows, [
+      { migration_id: 1, name: "profile" },
+      { migration_id: 2, name: "profile_screen" },
+    ]);
   }));
 
 void test("the file is in WAL mode and checks its foreign keys", () =>

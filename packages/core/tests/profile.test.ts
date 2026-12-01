@@ -18,6 +18,9 @@ import { inFolder, run } from "./folder.ts";
 // Made-up data only (AGENTS.md, rule 8).
 const PROFILE: Profile = {
   fullName: "Rana Example",
+  headline: "Support engineer who writes the help pages",
+  notice: "One month",
+  languages: ["Arabic", "English"],
   email: "rana@example.com",
   phone: null,
   location: "Alexandria",

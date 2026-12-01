@@ -10,6 +10,11 @@ const Month = Schema.String.check(Schema.isPattern(/^\d{4}(-(0[1-9]|1[0-2]))?$/)
 
 export const Profile = Schema.Struct({
   fullName: Schema.String,
+  /** One line under the name, such as the work the person wants. */
+  headline: Schema.NullOr(Schema.String),
+  /** How long the person must give before they can start, in their words. */
+  notice: Schema.NullOr(Schema.String),
+  languages: Lines,
   email: Schema.NullOr(Schema.String),
   phone: Schema.NullOr(Schema.String),
   location: Schema.NullOr(Schema.String),
@@ -27,6 +32,7 @@ const ProfileRow = Schema.Struct({
   ...StoredProfile.fields,
   links: LinesJson,
   workAuthorization: LinesJson,
+  languages: LinesJson,
   preferences: Schema.fromJsonString(Profile.fields.preferences),
 });
 
@@ -66,6 +72,9 @@ export const saveProfile = (profile: Profile) =>
           work_auth_json: row.workAuthorization,
           preferences_json: row.preferences,
           updated_at: row.updatedAt,
+          headline: row.headline,
+          notice: row.notice,
+          languages_json: row.languages,
         })}
         ON CONFLICT (id) DO UPDATE SET
           full_name = excluded.full_name,
@@ -75,7 +84,10 @@ export const saveProfile = (profile: Profile) =>
           links_json = excluded.links_json,
           work_auth_json = excluded.work_auth_json,
           preferences_json = excluded.preferences_json,
-          updated_at = excluded.updated_at
+          updated_at = excluded.updated_at,
+          headline = excluded.headline,
+          notice = excluded.notice,
+          languages_json = excluded.languages_json
       `,
     });
     yield* save({ ...profile, updatedAt });
@@ -90,7 +102,7 @@ export const loadProfile = Effect.gen(function* () {
     execute: () => sql`
       SELECT full_name AS fullName, email, phone, location, links_json AS links,
         work_auth_json AS workAuthorization, preferences_json AS preferences,
-        updated_at AS updatedAt
+        updated_at AS updatedAt, headline, notice, languages_json AS languages
       FROM candidate_profile
     `,
   });

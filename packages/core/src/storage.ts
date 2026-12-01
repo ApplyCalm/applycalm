@@ -4,10 +4,14 @@ import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
 import { Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import profile from "./migrations/0001_profile.ts";
+import profileScreen from "./migrations/0002_profile_screen.ts";
 
 export const DATABASE_FILE = "applycalm.db";
 
-const migrations = SqliteMigrator.fromRecord({ "0001_profile": profile });
+const migrations = SqliteMigrator.fromRecord({
+  "0001_profile": profile,
+  "0002_profile_screen": profileScreen,
+});
 
 // Every connection checks foreign keys and writes ahead, as T3 Code's server sets them.
 const settings = Layer.effectDiscard(
