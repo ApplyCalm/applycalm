@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { findTokenFaults } from "../tokens.ts";
+
+const screen = (text: string) => ({ path: "apps/desktop/src/renderer/Panel.tsx", text });
+const sheet = (text: string) => ({ path: "apps/desktop/src/renderer/styles.css", text });
+const messagesOf = (file: { path: string; text: string }) =>
+  findTokenFaults([file]).map((finding) => finding.message);
+
+void test("tokens, Tailwind's steps and icons from the one set pass", () => {
+  const code = [
+    'import { Check } from "lucide-react";',
+    '<b className="bg-surface text-ink size-4 w-(--anchor-width) grid-cols-[1fr_auto]" />',
+    '<a href="#preview/applications" />',
+  ].join("\n");
+  assert.deepEqual(messagesOf(screen(code)), []);
+});
+
+void test("a colour written into a class or a style is a fault", () => {
+  const code = [
+    '<b className="bg-[#1d1c1a] text-[rgb(29_28_26)]" />',
+    '<i style={{ color: "#fff", background: "oklch(0.5 0.1 250)" }} />',
+  ].join("\n");
+  assert.deepEqual(messagesOf(screen(code)), [
+    "Line 1 writes a colour, not a token: #1d1c1a",
+    "Line 1 writes a colour, not a token: rgb(",
+    "Line 2 writes a colour, not a token: #fff",
+    "Line 2 writes a colour, not a token: oklch(",
+  ]);
+});
+
+void test("a pixel value written into a class or a style is a fault", () => {
+  const code = ['<b className="w-[13px] mt-[-2.5px]" />', '<i style={{ width: "12px" }} />'].join(
+    "\n",
+  );
+  assert.deepEqual(messagesOf(screen(code)), [
+    "Line 1 writes a pixel value, not a token: 13px",
+    "Line 1 writes a pixel value, not a token: -2.5px",
+    "Line 2 writes a pixel value, not a token: 12px",
+  ]);
+});
+
+void test("a number sign or a size in made-up text passes", () => {
+  const code = 'const job = { text: "Ticket #4021 asks for a 4px grid and #fff copy." };';
+  assert.deepEqual(messagesOf(screen(code)), []);
+});
+
+void test("an icon drawn by hand or taken from another set is a fault", () => {
+  const code = [
+    'import { House } from "react-icons/fa";',
+    'import { BellIcon } from "@heroicons/react/24/outline";',
+    '<svg viewBox="0 0 16 16"><path d="M0 0h16" /></svg>',
+  ].join("\n");
+  assert.deepEqual(messagesOf(screen(code)), [
+    "Line 1 takes an icon from another set: react-icons/fa",
+    "Line 2 takes an icon from another set: @heroicons/react/24/outline",
+    "Line 3 draws an icon by hand: <svg",
+  ]);
+});
+
+void test("the project's own icon part, imported by its path, passes", () => {
+  const code = 'import { Icon } from "./Icon.tsx";\nimport { Icon as Glyph } from "../Icon.tsx";';
+  assert.deepEqual(messagesOf(screen(code)), []);
+});
+
+void test("a colour, a pixel value or an icon in a style sheet is a fault", () => {
+  const css = [
+    ".note:dir(rtl) {",
+    "  margin: 3px;",
+    "  color: #fff;",
+    '  background: url("./arrow.svg") rgb(0 0 0 / 0.5);',
+    "}",
+  ].join("\n");
+  assert.deepEqual(messagesOf(sheet(css)), [
+    "Line 2 writes a pixel value, not a token: 3px",
+    "Line 3 writes a colour, not a token: #fff",
+    "Line 4 draws an icon by hand: arrow.svg",
+    "Line 4 writes a colour, not a token: rgb(",
+  ]);
+});
+
+void test("the tokens' own sheet and comments pass", () => {
+  const tokens = {
+    path: "packages/ui/src/styles.css",
+    text: ":root { --ink: #1d1c1a; top: -1px; }",
+  };
+  assert.deepEqual(messagesOf(tokens), []);
+  assert.deepEqual(messagesOf(sheet("/* #fff and 3px */\n.x { color: var(--ink); }")), []);
+  assert.deepEqual(messagesOf(screen('// bg-[#fff] w-[3px]\n<b className="bg-ink" />')), []);
+});
+
+void test("a shared part is read, and code outside the screens is not", () => {
+  const part = { path: "packages/ui/src/Button.tsx", text: '<b className="bg-[#000]" />' };
+  assert.equal(findTokenFaults([part]).length, 1);
+  const main = { path: "apps/desktop/src/main/main.ts", text: 'const types = { ".svg": "#fff" };' };
+  assert.deepEqual(findTokenFaults([main]), []);
+});
