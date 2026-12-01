@@ -18,13 +18,13 @@ The owner merged pull request 7 (the package spike) and pull request 8 (the Fold
 
 The storage spike is done. Its write-up is [spikes/storage-sqlite](./spikes/storage-sqlite/README.md): one `node:test` file passed all 6 tests on Electron 44's Node and in its main process, and under `bun test` the SQLite driver could not open a database on macOS. The owner chose `node:test` for every test file, and storage tests on Electron's Node only.
 
-Pull request 9, the storage spike, waits for the owner to merge it. Its checks passed, and both of CodeRabbit's findings are fixed.
+The owner merged pull request 9, the storage spike.
 
 The owner dropped OpenCode on 2026-11-30 and chose Codex as the first harness. Pull requests 10 and 11, which held only OpenCode free-model work, are closed, and their branches stay.
 
-Pull request 12, stacked on pull request 9, makes Codex the first harness in the specs. It removes the free start, because only OpenCode's free models gave one, and lists the free start as an open decision.
+Pull request 12 makes Codex the first harness in the specs. It removes the free start, because only OpenCode's free models gave one, and lists the free start as an open decision.
 
-The Codex spike's probe is done against a scripted model, on the `codex-spike` branch, stacked on pull request 12. Its write-up is [spikes/codex-lockdown](./spikes/codex-lockdown/README.md): T3 Code's client drives `codex app-server` from Effect, ApplyCalm's tool runs over loopback HTTP with a token, a cancel stops a held call, and the lockdown holds from the person's own `~/.codex` except for their global `~/.codex/AGENTS.md`. The specs now say so.
+The Codex spike's probe is done against a scripted model, and the owner merged it into pull request 12 as pull request 14. Its write-up is [spikes/codex-lockdown](./spikes/codex-lockdown/README.md): T3 Code's client drives `codex app-server` from Effect, ApplyCalm's tool runs over loopback HTTP with a token, a cancel stops a held call, and the lockdown holds from the person's own `~/.codex` except for their global `~/.codex/AGENTS.md`. The specs now say so.
 
 The owner chose on 2026-11-30:
 
@@ -34,7 +34,7 @@ The owner chose on 2026-11-30:
 - Turn six style rules of the linter off for the copy of T3's client.
 - Real runs on the owner's ChatGPT plan, from the owner's `~/.codex` as it is.
 
-Pull request 14, the Codex spike, is stacked on pull request 12 and waits for the owner. In hand: item 1 under Next.
+Pull request 12, which now holds the Codex spike, is rebased on `main` and waits for the owner. In hand: item 1 under Next.
 
 ## Next
 
@@ -61,6 +61,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Rebased pull request 12 on `main`. Dependabot moved the other two spikes to Electron 45.4.1 before pull request 9 was merged, and the merged `bun.lock` had no entry for the storage spike's Electron 44.11.5, so the install step failed on `main`. `bun.lock` now has that entry. The oldest log line moved to `docs/log/2026-11.md`.
 - 2026-11-30 Rebuilt the Codex spike on T3 Code's client for `codex app-server`, with Codex 0.172.0 and a scripted model. From the person's own `~/.codex`, every built-in tool was refused and the user's setup stayed out except their global `AGENTS.md`, which the owner accepted. A cancel stopped a held call, and a tool timeout set on the thread let a question wait. The specs now say Codex runs through its app server and ApplyCalm's tools are served over loopback HTTP with a token per run. See [spikes/codex-lockdown](./spikes/codex-lockdown/README.md).
 - 2026-11-30 Turned six style rules of the linter off for `spikes/codex-lockdown/codex-app-server/`, the copy of T3 Code's Codex client, as the owner approved, so the copy stays as T3 Code wrote it.
 - 2026-11-30 Probed Codex 0.172.0 through `codex-acp` 2.12.1 against a scripted model. With its own Codex home, a model catalog file and `CODEX_CONFIG`, Codex refused every built-in tool, but `codex-acp` gives no setting per thread and cut a held MCP call off at 300 seconds. The owner chose to drive Codex through `codex app-server` as T3 Code does, from the person's own `~/.codex`, and had rule 2 say to read T3 Code's source first. See [spikes/codex-lockdown](./spikes/codex-lockdown/README.md).
@@ -90,4 +91,3 @@ Each one waits for the owner.
 - 2026-11-30 The owner decided that the OpenCode profile declares ApplyCalm's MCP server in the run's config with `codemode: false`.
 - 2026-11-30 The owner installed CodeRabbit. Its first review, on pull request 1, read `.coderabbit.yaml` and found nothing to change.
 - 2026-11-30 Switched on the branch rules on `main` and saw them refuse a direct push.
-- 2026-11-30 Gave Dependabot a seven-day wait after a release, which the workflow check asked for on its first run.
