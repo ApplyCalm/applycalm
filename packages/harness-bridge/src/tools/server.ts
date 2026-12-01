@@ -1,0 +1,102 @@
+// ApplyCalm's MCP server for the harness: one loopback HTTP address, with a new token for each
+// run, as T3 Code serves its own tools to Codex (ARCHITECTURE §3.6).
+import { randomBytes } from "node:crypto";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { storageLayer } from "@applycalm/core/storage";
+import { Layer } from "effect";
+import { McpProtocol, McpServer } from "effect/ai";
+import { HttpRouter } from "effect/http";
+import { profileHandlers, ProfileToolkit } from "./profile.ts";
+
+export interface ToolServer {
+  readonly url: string;
+  /** The header a request must carry, which the harness gets in the thread's settings. */
+  readonly authorization: string;
+  readonly stop: () => Promise<void>;
+}
+
+// node:http to a web Request, so a closed connection aborts the request's handler.
+function toRequest(req: IncomingMessage, body: Buffer, signal: AbortSignal): Request {
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(req.headers))
+    if (typeof value === "string") headers.set(key, value);
+  return new Request(`http://127.0.0.1${req.url ?? "/"}`, {
+    method: req.method ?? "GET",
+    headers,
+    ...(body.length > 0 ? { body: new Uint8Array(body) } : {}),
+    signal,
+  });
+}
+
+// Streamed answers go out chunk by chunk as they come.
+async function send(response: Response, res: ServerResponse): Promise<void> {
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  const reader = response.body?.getReader();
+  for (
+    let next = await reader?.read();
+    next !== undefined && !next.done;
+    next = await reader?.read()
+  )
+    res.write(next.value);
+  res.end();
+}
+
+/** Serves `registrations` on a free loopback port, refusing a request without the new token. */
+export function serveTools(
+  registrations: Layer.Layer<never, never, McpServer.McpServer>,
+): Promise<ToolServer> {
+  const { handler, dispose } = HttpRouter.toWebHandler(
+    McpServer.layerHttp({
+      name: "applycalm",
+      version: "0.0.1",
+      path: "/mcp",
+      protocols: [McpProtocol.v2025_06_18, McpProtocol.v2025_03_26],
+      registrations,
+    }),
+    { disableLogger: true },
+  );
+  const authorization = `Bearer ${randomBytes(32).toString("base64url")}`;
+  const server = createServer((req, res) => {
+    if (req.headers.authorization !== authorization) {
+      res.writeHead(401).end();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      const abort = new AbortController();
+      res.on("close", () => abort.abort());
+      handler(toRequest(req, Buffer.concat(chunks), abort.signal))
+        .then((response) => send(response, res))
+        .catch((error: unknown) => {
+          res.destroy(error instanceof Error ? error : new Error(String(error)));
+        });
+    });
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address !== null ? address.port : 0;
+      resolve({
+        url: `http://127.0.0.1:${port}/mcp`,
+        authorization,
+        stop: async () => {
+          server.closeAllConnections();
+          await new Promise<void>((done) => server.close(() => done()));
+          await dispose();
+        },
+      });
+    });
+  });
+}
+
+/** The tools of one run, on the workspace's SQLite file in `folder`. */
+export function startApplyCalmTools(folder: string): Promise<ToolServer> {
+  return serveTools(
+    McpServer.toolkit(ProfileToolkit).pipe(
+      Layer.provide(profileHandlers),
+      // A workspace file that will not open is a defect, not an answer a tool gives.
+      Layer.provide(Layer.orDie(storageLayer(folder))),
+    ),
+  );
+}
