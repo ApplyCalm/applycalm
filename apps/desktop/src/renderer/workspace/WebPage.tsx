@@ -35,10 +35,11 @@ export function WebPage({ page }: { readonly page: Page }) {
   return (
     <div
       data-part="page"
+      data-site=""
       role="region"
       aria-label={t("browser.page")}
       tabIndex={0}
-      className="min-h-0 flex-1 overflow-y-auto bg-paper outline-none"
+      className="min-h-0 flex-1 overflow-y-auto bg-paper text-ink outline-none"
     >
       <div
         lang={page.language}

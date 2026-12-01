@@ -209,4 +209,29 @@ void test("the Working on heading counts its applications", LIMIT, async () => {
   }
 });
 
+void test(
+  "an employer's page keeps its own light colours when the app is dark",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("workspace-site-dark"), {
+      language: "en",
+      appearance: "dark",
+    });
+    try {
+      await setPageSize(app.page, SIZES[0]);
+      await openScreen(app.page, "workspace/saffron");
+      const page = await app.page
+        .locator("[data-part=page]")
+        .evaluate((site) => getComputedStyle(site).backgroundColor);
+      const frame = await app.page.evaluate(
+        () => getComputedStyle(document.documentElement).backgroundColor,
+      );
+      assert.notEqual(page, frame, "the page took the app's dark colour");
+      assert.equal(page, "rgb(255, 253, 248)");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);
