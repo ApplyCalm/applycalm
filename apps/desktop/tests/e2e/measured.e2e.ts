@@ -1,0 +1,191 @@
+// The measured pass of DESIGN.md step 5 on the preview pages, at the usual and the smallest
+// window size, in light and dark, in English and Arabic. It keeps a picture of each in
+// apps/desktop/dist/e2e/shots for the owner.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import type { Page } from "playwright-core";
+import type { Appearance, Language } from "../../src/shared/settings.ts";
+import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
+import { measure, mirrorFaults, partsOf } from "./measure.ts";
+import type { Part } from "./page-facts.ts";
+
+const neverInFront = watchFront();
+const SIZES = [
+  { name: "usual", width: 1280, height: 800 },
+  { name: "smallest", width: 960, height: 640 },
+] as const;
+// The Workspace opens on the application ready to submit. Each other one shows another card waiting.
+const SCREENS = [
+  "workspace",
+  "workspace/kestrel",
+  "workspace/saffron",
+  "workspace/tallbird",
+  "workspace/orchard",
+  "workspace/waha",
+] as const;
+const LANGUAGES = ["en", "ar"] as const;
+const shots = freshFolder("shots");
+
+/** Collects every console error and failed request of the page from now on. */
+function watchProblems(page: Page): string[] {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(`Console error: ${message.text()}`);
+  });
+  page.on("requestfailed", (request) => problems.push(`Request failed: ${request.url()}`));
+  page.on("response", (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+  });
+  return problems;
+}
+
+interface Measured {
+  readonly faults: readonly string[];
+  readonly places: ReadonlyMap<string, readonly Part[]>;
+}
+
+async function measureLanguage(language: Language, appearance: Appearance): Promise<Measured> {
+  const faults: string[] = [];
+  const places = new Map<string, readonly Part[]>();
+  const app = await startApp(freshFolder(`measured-${appearance}-${language}`), {
+    language,
+    appearance,
+  });
+  try {
+    const problems = watchProblems(app.page);
+    for (const screen of SCREENS) {
+      for (const size of SIZES) {
+        await setPageSize(app.page, size);
+        await openScreen(app.page, screen);
+        const where = `${screen}, ${language}, ${appearance}, ${size.name}`;
+        faults.push(...(await measure(app.page)).map((fault) => `${where}: ${fault}`));
+        places.set(`${screen} ${size.name}`, await partsOf(app.page));
+        const name = `${screen}-${language}-${appearance}-${size.name}.png`;
+        await app.page.screenshot({ path: join(shots, name) });
+      }
+    }
+    faults.push(...problems);
+  } finally {
+    await app.close();
+  }
+  return { faults, places };
+}
+
+for (const appearance of ["light", "dark"] as const) {
+  void test(`every preview page passes the measured pass in ${appearance}`, LIMIT, async () => {
+    const [english, arabic] = await Promise.all(
+      LANGUAGES.map((language) => measureLanguage(language, appearance)),
+    );
+    const faults = [...(english?.faults ?? []), ...(arabic?.faults ?? [])];
+    for (const [key, parts] of english?.places ?? [])
+      faults.push(...mirrorFaults(parts, arabic?.places.get(key) ?? []).map((f) => `${key}: ${f}`));
+    assert.deepEqual(faults, []);
+  });
+}
+
+void test(
+  "no menu or overlay lies over the browser's page at the smallest size",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("measured-popups"), {
+      language: "ar",
+      appearance: "light",
+    });
+    try {
+      await setPageSize(app.page, SIZES[1]);
+      await openScreen(app.page, "workspace");
+      await app.page.locator("[data-part=sidebar-button]").click();
+      await app.page.locator("[data-overlay]").waitFor();
+      const faults = [...(await measure(app.page))];
+      await app.page.locator("[data-overlay] [data-part=person]").click();
+      await app.page.getByRole("menu").waitFor();
+      faults.push(...(await measure(app.page)));
+      await app.page.keyboard.press("Escape");
+      await app.page.keyboard.press("Escape");
+      await app.page.locator("[data-part=status]").click();
+      await app.page.getByRole("menu").waitFor();
+      faults.push(...(await measure(app.page)));
+      assert.deepEqual(faults, []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+function plantFaults(): void {
+  const pane = document.querySelector("[data-part=agent]") ?? document.body;
+  const add = (tag: string, text: string) => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    pane.prepend(element);
+    return element;
+  };
+  add("h1", "A second first-level heading");
+  add("p", "Tiny").style.fontSize = "10px";
+  add("p", "Applied 2026-11-17");
+  add("p", "Faint words").style.color = "#e6e6e6";
+  pane.prepend(document.createElement("button"));
+  const cut = add("p", "A line far too long for the narrow box it sits in");
+  Object.assign(cut.style, { width: "40px", overflow: "hidden", whiteSpace: "nowrap" });
+  const over = add("p", "Over the product's name");
+  const brand = document.querySelector("[data-part=brand]")?.getBoundingClientRect();
+  Object.assign(over.style, {
+    position: "fixed",
+    top: `${brand?.top ?? 0}px`,
+    insetInlineStart: "0",
+  });
+  for (const link of document.querySelectorAll("nav a")) link.setAttribute("aria-current", "page");
+  const icon = document.querySelector("svg");
+  if (icon !== null) icon.style.color = "#eeeeee";
+  const form = document.createElement("form");
+  for (const field of [document.createElement("input"), document.createElement("input")]) {
+    field.setAttribute("aria-label", "Email");
+    form.append(field);
+  }
+  pane.prepend(form);
+  const overlay = document.createElement("div");
+  overlay.dataset["overlay"] = "";
+  Object.assign(overlay.style, { position: "fixed", inset: "0", pointerEvents: "none" });
+  document.body.append(overlay);
+  console.error("A planted error");
+}
+
+void test("the measured pass reports each fault planted in a page", LIMIT, async () => {
+  const app = await startApp(freshFolder("measured-planted"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    const problems = watchProblems(app.page);
+    await setPageSize(app.page, SIZES[0]);
+    await openScreen(app.page, "workspace");
+    await app.page.evaluate(plantFaults);
+    await app.page.evaluate(() => fetch("./missing.js").then(() => undefined));
+    const faults = [...(await measure(app.page)), ...problems];
+    const expected = [
+      /^2 first-level headings/,
+      /^Text under 12 px/,
+      /machine's form: "Applied 2026-11-17"/,
+      /^axe color-contrast/,
+      /^axe button-name/,
+      /^Cut off or scrolls sideways: p "A line far too long/,
+      /sits over|Over the product's name" sits/,
+      /^More than one current entry/,
+      /has a contrast of/,
+      /^Two fields labelled "Email"/,
+      /^A popup lies over the page/,
+      /^Console error: A planted error/,
+      /^404: .*missing\.js/,
+    ];
+    for (const pattern of expected)
+      assert.ok(
+        faults.some((fault) => pattern.test(fault)),
+        `${pattern} in\n${faults.join("\n")}`,
+      );
+  } finally {
+    await app.close();
+  }
+});
+
+void test("the app never came to the front while the tests ran", neverInFront);

@@ -1,0 +1,39 @@
+import { useTranslation } from "react-i18next";
+import { Frame, SidebarButton } from "../frame/Frame.tsx";
+import { type Destination, destinationName } from "../frame/Sidebar.tsx";
+import type { SettingsState } from "../use-settings.ts";
+import { Workspace } from "../workspace/Workspace.tsx";
+
+interface PreviewProps {
+  readonly route: string;
+  readonly state: SettingsState;
+}
+
+/** A destination whose preview page is not drawn yet, inside the frame. */
+function NotDrawn({ route, current, state }: PreviewProps & { readonly current: Destination }) {
+  const { t } = useTranslation();
+  return (
+    <Frame screen={route} current={current} state={state}>
+      <div className="flex flex-1 flex-col">
+        <header className="flex h-14 items-center gap-2 border-b border-line px-4">
+          <SidebarButton />
+          <h1 className="text-heading font-medium">{destinationName(t, current)}</h1>
+        </header>
+        <p className="px-4 py-6 text-body text-ink-muted">{t("preview.notDrawn")}</p>
+      </div>
+    </Frame>
+  );
+}
+
+function destinationOf(page: string | undefined): Destination {
+  if (page === "applications" || page === "profile" || page === "cv" || page === "answers")
+    return page;
+  return "workspace";
+}
+
+/** The preview pages of DESIGN.md step 4, on made-up data. Step 7 deletes them. */
+export function Preview({ route, state }: PreviewProps) {
+  const [page, id] = route.split("/");
+  if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;
+  return <NotDrawn route={route} current={destinationOf(page)} state={state} />;
+}

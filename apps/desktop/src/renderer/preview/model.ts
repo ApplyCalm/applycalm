@@ -1,0 +1,156 @@
+// The shapes of the preview's made-up data. Step 7 replaces them with the app's own records.
+import type { Money } from "../format.ts";
+
+/** Text the agent wrote, in the person's language. */
+export interface Local {
+  readonly en: string;
+  readonly ar: string;
+}
+
+export type Status =
+  | "inbox"
+  | "inProgress"
+  | "needsYou"
+  | "ready"
+  | "applied"
+  | "interview"
+  | "offer"
+  | "archived";
+
+export type Route = "site" | "board" | "email";
+
+/** What a row that waits on the person names as the next step. */
+export type Waiting = "site" | "fit" | "question" | "cvChanges" | "ready";
+
+export type Step =
+  | "openedJob"
+  | "readJob"
+  | "foundApplyPage"
+  | "readProfile"
+  | "comparedFit"
+  | "wroteCv"
+  | "savedPdf"
+  | "openedForm"
+  | "filledContact"
+  | "attachedCv"
+  | "filledHistory"
+  | "usedSaved"
+  | "checkedForm"
+  | "stoppedBeforeSubmit"
+  | "filling";
+
+export interface StepRow {
+  readonly at: Date;
+  readonly step: Step;
+  /** An address, a file or a question the step acted on. */
+  readonly detail?: string;
+}
+
+export interface CvLine {
+  readonly text: string;
+  /** The line this one replaces, for a rewritten line. */
+  readonly was?: string;
+  readonly change?: {
+    readonly kind: "added" | "removed" | "rewritten";
+    /** The profile entry the line comes from. */
+    readonly source: string;
+    readonly kept: boolean;
+  };
+}
+
+export interface CvSection {
+  readonly heading: string;
+  readonly lines: readonly CvLine[];
+}
+
+export type FeedItem =
+  | {
+      readonly kind: "run";
+      readonly at: Date;
+      readonly seconds: number;
+      readonly steps: readonly StepRow[];
+      readonly live?: boolean;
+    }
+  | { readonly kind: "agent"; readonly at: Date; readonly text: Local }
+  | {
+      readonly kind: "site";
+      readonly at: Date;
+      readonly address: string;
+      readonly confirmed: boolean;
+    }
+  | {
+      readonly kind: "fit";
+      readonly at: Date;
+      readonly strengths: readonly Local[];
+      readonly gaps: readonly Local[];
+      readonly chosen: boolean;
+    }
+  | {
+      readonly kind: "cv";
+      readonly at: Date;
+      readonly language: "en" | "ar";
+      readonly name: string;
+      readonly headline: string;
+      readonly sections: readonly CvSection[];
+      readonly approvedAt?: Date;
+    }
+  | {
+      readonly kind: "question";
+      readonly at: Date;
+      readonly question: string;
+      readonly draft: string;
+      readonly sentAt?: Date;
+      readonly saved: boolean;
+    }
+  | {
+      readonly kind: "ready";
+      readonly at: Date;
+      readonly filled: number;
+      readonly fromProfile: number;
+      readonly fromSaved: number;
+      readonly answered: number;
+      readonly file: string;
+    };
+
+export interface Field {
+  readonly name: string;
+  readonly value: string;
+  readonly kind: "text" | "file" | "long";
+}
+
+/** A stand-in for the employer's page. In the product it is a native view, not the app's DOM. */
+export interface WebPage {
+  readonly language: "en" | "ar";
+  readonly company: string;
+  readonly heading: string;
+  readonly place: string;
+  readonly intro?: readonly string[];
+  readonly fields: readonly Field[];
+  readonly submit?: string;
+}
+
+export interface Tab {
+  readonly name: string;
+  readonly host: string;
+  readonly path: string;
+}
+
+export interface Application {
+  readonly id: string;
+  readonly role: string;
+  readonly company: string;
+  readonly site: string;
+  readonly siteConfirmed: boolean;
+  readonly route: Route;
+  readonly status: Status;
+  readonly changed: Date;
+  readonly waiting?: Waiting;
+  readonly deadline?: Date;
+  readonly salary?: Money;
+  readonly location: string;
+  readonly cvVersion?: string;
+  readonly agentDriving: boolean;
+  readonly tabs: readonly Tab[];
+  readonly page: WebPage;
+  readonly feed: readonly FeedItem[];
+}

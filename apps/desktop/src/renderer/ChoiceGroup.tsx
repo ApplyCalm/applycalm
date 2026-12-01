@@ -26,7 +26,7 @@ export function ChoiceGroup<V extends string>({
   const labelId = useId();
   return (
     <div className="flex flex-col gap-2">
-      <span id={labelId} className="text-sm font-medium text-ink-muted">
+      <span id={labelId} className="text-small font-medium text-ink-muted">
         {label}
       </span>
       <RadioGroup<V>
@@ -39,7 +39,7 @@ export function ChoiceGroup<V extends string>({
           <Radio.Root
             key={choice.value}
             value={choice.value}
-            className="flex cursor-pointer items-center gap-2 rounded-chip px-3 py-1.5 text-sm text-ink outline-accent focus-visible:outline-2 data-checked:bg-accent-soft data-checked:text-accent-ink data-checked:ring-1 data-checked:ring-accent"
+            className="flex cursor-pointer items-center gap-2 rounded-chip px-3 py-1.5 text-small text-ink outline-accent focus-visible:outline-2 data-checked:bg-accent-soft data-checked:text-accent-ink data-checked:ring-1 data-checked:ring-accent"
           >
             {choice.icon === undefined ? null : (
               <choice.icon aria-hidden="true" className="size-4" strokeWidth={1.75} />

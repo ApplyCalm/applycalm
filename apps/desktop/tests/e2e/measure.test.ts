@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  contrast,
+  iconFaults,
+  mirrorFaults,
+  nameFaults,
+  overlapFaults,
+  popupFaults,
+  shortTextFaults,
+  structureFaults,
+  textFaults,
+} from "./measure.ts";
+import type { Structure, TextRun } from "./page-facts.ts";
+
+const box = { x: 0, y: 0, width: 100, height: 20 };
+const run = (text: string, size = 14, owner = 0, boxes = [box]): TextRun => ({
+  text,
+  size,
+  owner,
+  boxes,
+});
+const sound: Structure = {
+  headings: [1, 2, 3, 2],
+  crowded: [],
+  forms: [["First name", "Last name"]],
+  navigation: 6,
+  sidebarButton: false,
+  parts: [],
+  width: 1280,
+};
+const icon = { name: "lucide lucide-plus", transform: "none", scale: "none" };
+
+void test("text of 12 px is a fault only when it is body text, and under 12 px always", () => {
+  assert.deepEqual(textFaults([run("2h", 12), run("09:40", 13)]), []);
+  assert.equal(
+    textFaults([run("A sentence long enough to be body text, read in full.", 12)]).length,
+    1,
+  );
+  assert.equal(textFaults([run("2h", 11)]).length, 1);
+});
+
+void test("a date, a time or a number in the machine's form is a fault, an address is not", () => {
+  for (const text of [
+    "Applied 2026-11-17",
+    "Ready since 09:40:12",
+    "2026-11-17T09:40",
+    "Salary 78000",
+  ])
+    assert.equal(textFaults([run(text)]).length, 1, text);
+  for (const text of [
+    "€78,000",
+    "9:40 AM",
+    "jobs/7204415",
+    "Maya-Haddad-CV.pdf",
+    "+44 7700 900481",
+  ])
+    assert.deepEqual(textFaults([run(text)]), [], text);
+});
+
+void test("text of one element that lies over another element's text is a fault", () => {
+  const over = { x: 50, y: 5, width: 100, height: 20 };
+  assert.equal(overlapFaults([run("one", 14, 0), run("two", 14, 1, [over])]).length, 1);
+  const below = { x: 0, y: 20, width: 100, height: 20 };
+  assert.deepEqual(overlapFaults([run("one", 14, 0), run("two", 14, 1, [below])]), []);
+  assert.deepEqual(overlapFaults([run("one", 14, 0), run("two", 14, 0, [over])]), []);
+});
+
+void test("one first-level heading, no skipped level, one current entry and no twin labels", () => {
+  assert.deepEqual(structureFaults(sound), []);
+  assert.equal(structureFaults({ ...sound, headings: [1, 1] }).length, 1);
+  assert.equal(structureFaults({ ...sound, headings: [1, 3] }).length, 1);
+  assert.equal(structureFaults({ ...sound, crowded: ["nav"] }).length, 1);
+  assert.equal(structureFaults({ ...sound, forms: [["Email", "Email"]] }).length, 1);
+  assert.equal(structureFaults({ ...sound, navigation: 0 }).length, 1);
+  // At the smallest size the sidebar hides behind its button (DESIGN.md, Panes).
+  assert.deepEqual(structureFaults({ ...sound, navigation: 0, sidebarButton: true }), []);
+});
+
+void test("a page that does not name the product is a fault", () => {
+  assert.deepEqual(nameFaults([run("ApplyCalm")], "ApplyCalm", false), []);
+  assert.equal(nameFaults([run("Workspace")], "ApplyCalm", false).length, 1);
+  assert.deepEqual(nameFaults([run("Workspace")], "ApplyCalm", true), []);
+});
+
+void test("contrast follows WCAG: black on white is 21 to 1, and a colour with alpha is unread", () => {
+  assert.equal(contrast("rgb(0, 0, 0)", "rgb(255, 255, 255)"), 21);
+  assert.equal(contrast("rgb(0, 0, 0)", "rgba(0, 0, 0, 0)"), undefined);
+  assert.equal(contrast("oklch(0.5 0 0)", "rgb(255, 255, 255)"), undefined);
+});
+
+void test("an icon under 3 to 1, or an unflipped pointing icon in Arabic, is a fault", () => {
+  const quiet = { ...icon, color: "rgb(200, 200, 200)", background: "rgb(255, 255, 255)" };
+  assert.equal(iconFaults([quiet], false).length, 1);
+  const pointing = {
+    ...icon,
+    name: "lucide lucide-arrow-left",
+    color: "rgb(0, 0, 0)",
+    background: "rgb(255, 255, 255)",
+  };
+  assert.deepEqual(iconFaults([pointing], false), []);
+  assert.equal(iconFaults([pointing], true).length, 1);
+  assert.deepEqual(iconFaults([{ ...pointing, scale: "-1 1" }], true), []);
+});
+
+void test("a part that starts elsewhere in Arabic than in English is a fault", () => {
+  const english = [{ part: "sidebar", start: 0, end: 248 }];
+  assert.deepEqual(mirrorFaults(english, [{ part: "sidebar", start: 0.5, end: 248 }]), []);
+  assert.equal(mirrorFaults(english, [{ part: "sidebar", start: 1032, end: 1280 }]).length, 1);
+  assert.equal(mirrorFaults(english, []).length, 1);
+});
+
+void test("a popup over the browser's page is a fault", () => {
+  const page = { x: 600, y: 80, width: 680, height: 720 };
+  assert.equal(popupFaults([{ x: 500, y: 100, width: 200, height: 100 }], page).length, 1);
+  assert.deepEqual(popupFaults([{ x: 300, y: 100, width: 200, height: 100 }], page), []);
+});
+
+void test("short text axe cannot judge is measured here, at 4.5 to 1", () => {
+  const white = "rgb(255, 255, 255)";
+  assert.deepEqual(
+    shortTextFaults([{ target: "dd", color: "rgb(0, 0, 0)", background: white }]),
+    [],
+  );
+  assert.equal(
+    shortTextFaults([{ target: "dd", color: "rgb(150, 150, 150)", background: white }]).length,
+    1,
+  );
+  assert.equal(shortTextFaults([{ target: "dd", color: "", background: white }]).length, 1);
+});

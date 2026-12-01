@@ -1,0 +1,77 @@
+import type { LucideIcon } from "lucide-react";
+import type { ComponentProps } from "react";
+import { Icon } from "./Icon.tsx";
+
+export type ButtonKind = "main" | "quiet" | "plain";
+
+const KINDS: Record<ButtonKind, string> = {
+  main: "bg-accent text-on-accent hover:bg-accent-ink",
+  quiet: "border border-line-strong bg-raised text-ink hover:bg-sunken",
+  plain: "text-ink hover:bg-sunken",
+};
+
+export const FOCUS = "outline-accent focus-visible:outline-2 focus-visible:outline-offset-2";
+
+interface ButtonProps extends ComponentProps<"button"> {
+  readonly kind?: ButtonKind;
+  readonly icon?: LucideIcon;
+  /** The icon points along the line, so it is mirrored in Arabic. */
+  readonly pointing?: boolean;
+}
+
+/** A button with words, and an icon when it is a main action (DESIGN.md, Standing rules). */
+export function Button({
+  kind = "quiet",
+  icon,
+  pointing = false,
+  children,
+  className = "",
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-control px-3 text-body font-medium ${FOCUS} ${KINDS[kind]} ${className}`}
+    >
+      {icon === undefined ? null : <Icon icon={icon} pointing={pointing} />}
+      {children}
+    </button>
+  );
+}
+
+interface IconButtonProps extends ComponentProps<"button"> {
+  readonly icon: LucideIcon;
+  /** The button's name, read aloud and shown on hover. */
+  readonly name: string;
+  readonly pointing?: boolean;
+  /** "main" fills it with the accent, as the message box's send button. */
+  readonly kind?: "main" | "plain";
+}
+
+const ICON_KINDS = {
+  main: "bg-accent text-on-accent hover:bg-accent-ink",
+  plain: "text-ink-muted hover:bg-sunken hover:text-ink",
+} as const;
+
+/** A button that shows only its icon. Its name is read aloud and shown on hover. */
+export function IconButton({
+  icon,
+  name,
+  pointing = false,
+  kind = "plain",
+  className = "",
+  ...rest
+}: IconButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      title={name}
+      {...rest}
+      className={`inline-grid size-8 shrink-0 place-items-center rounded-control ${ICON_KINDS[kind]} ${FOCUS} ${className}`}
+    >
+      <Icon icon={icon} pointing={pointing} />
+    </button>
+  );
+}

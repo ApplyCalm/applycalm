@@ -12,5 +12,7 @@ export default defineConfig({
     emptyOutDir: true,
     // Electron's Chromium runs the page, and main.tsx awaits at its top level.
     target: "esnext",
+    // The page's policy loads fonts and images from the app's own files only, never data: URIs.
+    assetsInlineLimit: 0,
   },
 });

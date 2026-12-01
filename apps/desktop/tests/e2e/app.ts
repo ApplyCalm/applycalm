@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { env } from "node:process";
 import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type Browser, chromium, type Page } from "playwright-core";
+import { type Browser, type CDPSession, chromium, type Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -15,6 +15,34 @@ export const BUNDLE_ID = "com.applycalm.desktop.test";
 export const STEP_MS = 30_000;
 // Bun's node:test gives each test and hook 5 s unless told otherwise.
 export const LIMIT = { timeout: 120_000 };
+
+const sizers = new WeakMap<Page, CDPSession>();
+
+/**
+ * Lays the page out as a window of this size would, inside the page only. Playwright's own
+ * setViewportSize resizes the window, and a test run never moves or shows its window.
+ */
+export async function setPageSize(
+  page: Page,
+  size: { readonly width: number; readonly height: number },
+): Promise<void> {
+  const session = sizers.get(page) ?? (await page.context().newCDPSession(page));
+  sizers.set(page, session);
+  await session.send("Emulation.setDeviceMetricsOverride", {
+    width: size.width,
+    height: size.height,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+}
+
+/** Opens one preview page and waits until it is drawn in its own fonts. */
+export async function openScreen(page: Page, screen: string): Promise<void> {
+  await page.goto(`applycalm://app/index.html#preview/${screen}`);
+  await page.reload();
+  await page.locator(`[data-screen="${screen}"]`).waitFor();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
 
 /** An empty folder of its own under dist/e2e, for one test's app data or pictures. */
 export function freshFolder(name: string): string {

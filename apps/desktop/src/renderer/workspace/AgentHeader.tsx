@@ -1,0 +1,121 @@
+import { Menu } from "@base-ui/react/menu";
+import {
+  Check,
+  ChevronDown,
+  CircleCheck,
+  FileCheck,
+  FilePen,
+  MessageCircleQuestion,
+} from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { SidebarButton } from "../frame/Frame.tsx";
+import type { Application, Status } from "../preview/model.ts";
+import { Button, FOCUS } from "../ui/Button.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import { Facts } from "./Facts.tsx";
+import { STATUSES, statusMark, statusWord } from "./words.ts";
+
+/** The current status, which opens "Move to", the menu of every status (from Huntr). */
+function StatusMenu({ status }: { readonly status: Status }) {
+  const { t } = useTranslation();
+  const mark = statusMark(status);
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        data-part="status"
+        className={`inline-flex h-9 items-center gap-1.5 rounded-control px-2 text-body hover:bg-sunken ${FOCUS}`}
+      >
+        <span className="sr-only">{t("workspace.status")}</span>
+        <Icon icon={mark.icon} className={mark.tone} />
+        {statusWord(t, status)}
+        <Icon icon={ChevronDown} className="text-ink-muted" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner side="bottom" align="start" className="z-30">
+          <Menu.Popup className="mt-1 min-w-48 rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none">
+            <Menu.Group>
+              <Menu.GroupLabel className="px-2 pt-2 pb-1 text-small text-ink-muted">
+                {t("workspace.moveTo")}
+              </Menu.GroupLabel>
+              <Menu.RadioGroup value={status}>
+                {STATUSES.map((choice) => (
+                  <Menu.RadioItem
+                    key={choice}
+                    value={choice}
+                    className="flex h-8 cursor-default items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken"
+                  >
+                    <Icon icon={statusMark(choice).icon} className={statusMark(choice).tone} />
+                    <span className="flex-1">{statusWord(t, choice)}</span>
+                    <Menu.RadioItemIndicator>
+                      <Icon icon={Check} />
+                    </Menu.RadioItemIndicator>
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioGroup>
+            </Menu.Group>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+/** The one main action the application's state asks for, or none while the agent works. */
+function MainAction({ application }: { readonly application: Application }) {
+  const { t } = useTranslation();
+  // The employer's site is confirmed in its card only, beside the address it names.
+  if (application.waiting === undefined || application.waiting === "site") return null;
+  if (application.waiting === "ready")
+    return (
+      <Button kind="main" icon={CircleCheck}>
+        {t("workspace.markApplied")}
+      </Button>
+    );
+  if (application.waiting === "cvChanges")
+    return (
+      <Button kind="main" icon={FileCheck}>
+        {t("workspace.approveCv")}
+      </Button>
+    );
+  if (application.waiting === "question")
+    return (
+      <Button
+        kind="main"
+        icon={MessageCircleQuestion}
+        onClick={() => document.getElementById("answer")?.focus()}
+      >
+        {t("workspace.goToQuestion")}
+      </Button>
+    );
+  return (
+    <Button kind="main" icon={FilePen}>
+      {t("fit.tailor")}
+    </Button>
+  );
+}
+
+/** The open application's header: role, company and site, status, main action and facts. */
+export function AgentHeader({ application }: { readonly application: Application }) {
+  return (
+    <header className="flex flex-col gap-3 border-b border-line px-4 pt-3 pb-4">
+      <div className="flex items-start gap-2">
+        <SidebarButton />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-title leading-snug font-semibold">
+            <bdi>{application.role}</bdi>
+          </h1>
+          <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
+            <bdi>{application.company}</bdi>
+            <span aria-hidden="true" className="size-1 rounded-full bg-line-strong" />
+            <bdi dir="ltr">{application.site}</bdi>
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StatusMenu status={application.status} />
+        <MainAction application={application} />
+      </div>
+      <Facts application={application} />
+    </header>
+  );
+}

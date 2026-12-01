@@ -1,0 +1,59 @@
+// Dates, times, durations and money in the language's own form (DESIGN.md, Type).
+import type { Language } from "../shared/settings.ts";
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const WEEK = 7 * 24 * HOUR;
+
+export interface Money {
+  readonly low: number;
+  readonly high: number;
+  readonly currency: string;
+}
+
+function sameDay(a: Date, b: Date): boolean {
+  return a.toDateString() === b.toDateString();
+}
+
+function unit(value: number, name: "minute" | "hour", language: Language): string {
+  return new Intl.NumberFormat(language, {
+    style: "unit",
+    unit: name,
+    unitDisplay: "narrow",
+  }).format(value);
+}
+
+/** When something last changed, as short as a list row needs: 2m, 2h, Mon, or Nov 17. */
+export function sinceShort(then: Date, now: Date, language: Language): string {
+  const ago = now.getTime() - then.getTime();
+  if (ago < HOUR) return unit(Math.floor(ago / MINUTE), "minute", language);
+  if (sameDay(then, now)) return unit(Math.floor(ago / HOUR), "hour", language);
+  if (ago < WEEK) return new Intl.DateTimeFormat(language, { weekday: "short" }).format(then);
+  return dayMonth(then, language);
+}
+
+export function dayMonth(date: Date, language: Language): string {
+  return new Intl.DateTimeFormat(language, { day: "numeric", month: "short" }).format(date);
+}
+
+export function clock(date: Date, language: Language): string {
+  return new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(date);
+}
+
+export function duration(seconds: number, language: Language): string {
+  const parts = { minutes: Math.floor(seconds / 60), seconds: seconds % 60 };
+  return new Intl.DurationFormat(language, { style: "short" }).format(parts);
+}
+
+export function count(value: number, language: Language): string {
+  return new Intl.NumberFormat(language).format(value);
+}
+
+export function moneyRange(money: Money, language: Language): string {
+  const format = new Intl.NumberFormat(language, {
+    style: "currency",
+    currency: money.currency,
+    maximumFractionDigits: 0,
+  });
+  return format.formatRange(money.low, money.high);
+}

@@ -3,7 +3,7 @@
 //   bun apps/desktop/scripts/build.ts --test   a build for the end-to-end tests, with no Dock icon
 //                                              and a bundle ID of its own, in apps/desktop/dist/pack-test
 // Bun bundles the main process and the preload script, Vite builds the page, electron-builder packs.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,6 +75,12 @@ await buildPage({
   root: join(desktop, "src", "renderer"),
   logLevel: "warn",
 });
+// The measured pass loads axe-core from the page's own address, which the page's policy allows.
+// Only a test build carries it.
+if (forTests) {
+  const axe = join(desktop, "node_modules", "axe-core", "axe.min.js");
+  copyFileSync(axe, join(stage, "renderer", "axe.min.js"));
+}
 const appManifest = {
   name: "applycalm",
   productName: "ApplyCalm",

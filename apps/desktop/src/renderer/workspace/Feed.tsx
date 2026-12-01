@@ -1,0 +1,128 @@
+import { Collapsible } from "@base-ui/react/collapsible";
+import { ChevronRight, LoaderCircle } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { duration } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import type { Application, FeedItem, StepRow } from "../preview/model.ts";
+import { FOCUS } from "../ui/Button.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import { FitCard, QuestionCard, ReadyCard, SiteCard } from "./Cards.tsx";
+import { CvChanges } from "./CvChanges.tsx";
+import { When } from "./When.tsx";
+import { stepWords } from "./words.ts";
+
+function Step({ row, live }: { readonly row: StepRow; readonly live: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <li className="flex min-h-6 items-baseline gap-2 text-small">
+      <When at={row.at} />
+      <span className="w-4 shrink-0 self-center">
+        {live ? (
+          <Icon
+            icon={LoaderCircle}
+            className="animate-spin text-accent motion-reduce:animate-none"
+          />
+        ) : null}
+      </span>
+      <span className="shrink-0">{stepWords(t, row.step)}</span>
+      {row.detail === undefined ? null : (
+        <bdi className="min-w-0 truncate text-ink-muted">{row.detail}</bdi>
+      )}
+    </li>
+  );
+}
+
+/** One run of the agent. A finished run folds into one line, as in T3 Code. */
+function Run({ item }: { readonly item: Extract<FeedItem, { kind: "run" }> }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const live = item.live === true;
+  const time = duration(item.seconds, language);
+  const last = item.steps.length - 1;
+  return (
+    <Collapsible.Root defaultOpen={live}>
+      <Collapsible.Trigger
+        className={`group flex h-7 items-center gap-2 rounded-control text-small text-ink-muted hover:text-ink ${FOCUS}`}
+      >
+        <When at={item.at} />
+        <Icon
+          icon={ChevronRight}
+          pointing
+          className="group-data-panel-open:rotate-90 rtl:group-data-panel-open:-rotate-90"
+        />
+        {live ? t("feed.working", { duration: time }) : t("feed.worked", { duration: time })}
+      </Collapsible.Trigger>
+      <Collapsible.Panel>
+        <ol className="flex flex-col gap-1 pt-1">
+          {item.steps.map((row, index) => (
+            <Step key={`${row.step}-${index}`} row={row} live={live && index === last} />
+          ))}
+        </ol>
+      </Collapsible.Panel>
+    </Collapsible.Root>
+  );
+}
+
+function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
+  const language = useLanguage();
+  return <p className="text-body leading-relaxed">{item.text[language]}</p>;
+}
+
+function Item({ item }: { readonly item: FeedItem }) {
+  if (item.kind === "run") return <Run item={item} />;
+  if (item.kind === "agent") return <AgentText item={item} />;
+  if (item.kind === "site") return <SiteCard item={item} />;
+  if (item.kind === "fit") return <FitCard item={item} />;
+  if (item.kind === "cv") return <CvChanges item={item} />;
+  if (item.kind === "question") return <QuestionCard item={item} />;
+  return <ReadyCard item={item} />;
+}
+
+// Within this distance of the end the feed follows its newest entry, as T3 Code's timeline does.
+const FOLLOW_PX = 40;
+
+/** Keeps the feed on its newest entry as it grows, until the person scrolls back from it. */
+function followNewest(feed: HTMLElement): () => void {
+  let following = true;
+  const toEnd = () => {
+    if (following) feed.scrollTop = feed.scrollHeight;
+  };
+  const read = () => {
+    following = feed.scrollHeight - feed.scrollTop - feed.clientHeight <= FOLLOW_PX;
+  };
+  const sizes = new ResizeObserver(toEnd);
+  sizes.observe(feed);
+  for (const child of feed.children) sizes.observe(child);
+  feed.addEventListener("scroll", read);
+  return () => {
+    sizes.disconnect();
+    feed.removeEventListener("scroll", read);
+  };
+}
+
+/** The activity feed, newest at the bottom. It opens on its newest entry and follows it. */
+export function Feed({ application }: { readonly application: Application }) {
+  const { t } = useTranslation();
+  const scroller = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const feed = scroller.current;
+    return feed === null ? undefined : followNewest(feed);
+  }, []);
+  return (
+    <section
+      ref={scroller}
+      data-part="feed"
+      aria-label={t("workspace.activity")}
+      className="min-h-0 flex-1 overflow-y-auto"
+    >
+      <ol className="flex flex-col gap-4 px-4 py-4">
+        {application.feed.map((item, index) => (
+          <li key={`${item.kind}-${index}`}>
+            <Item item={item} />
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

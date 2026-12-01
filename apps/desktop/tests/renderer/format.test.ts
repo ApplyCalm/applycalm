@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { clock, dayMonth, duration, moneyRange, sinceShort } from "../../src/renderer/format.ts";
+
+// Tuesday 1 December 2026, 11:20, on this machine's clock.
+const now = new Date(2026, 11, 1, 11, 20);
+const earlier = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
+
+void test("a change under an hour ago shows minutes, under a day hours", () => {
+  assert.equal(sinceShort(earlier(2), now, "en"), "2m");
+  assert.equal(sinceShort(earlier(0), now, "en"), "0m");
+  assert.equal(sinceShort(earlier(150), now, "en"), "2h");
+});
+
+void test("a change from an earlier day this week shows the weekday, an older one the date", () => {
+  assert.equal(sinceShort(new Date(2026, 10, 30, 16, 40), now, "en"), "Mon");
+  assert.equal(sinceShort(new Date(2026, 10, 17, 9, 0), now, "en"), "Nov 17");
+});
+
+void test("a change from yesterday evening shows the weekday, though under a day ago", () => {
+  assert.equal(sinceShort(new Date(2026, 10, 30, 22, 0), now, "en"), "Mon");
+});
+
+void test("each form follows the language", () => {
+  assert.equal(sinceShort(new Date(2026, 10, 30, 16, 40), now, "ar"), "اثنين");
+  assert.equal(dayMonth(new Date(2026, 11, 12), "ar"), "12 ديسمبر");
+  assert.equal(clock(new Date(2026, 11, 1, 9, 40), "en"), "9:40 AM");
+  // CLDR puts a no-break space before the Arabic mark of the morning.
+  assert.equal(clock(new Date(2026, 11, 1, 9, 40), "ar"), "9:40\u00a0ص");
+});
+
+void test("a duration, a date and a range of money are written in words and the language's marks", () => {
+  assert.equal(duration(134, "en"), "2 min, 14 sec");
+  assert.equal(dayMonth(new Date(2026, 11, 12), "en"), "Dec 12");
+  assert.equal(
+    moneyRange({ low: 78_000, high: 92_000, currency: "EUR" }, "en"),
+    "€78,000 – €92,000",
+  );
+});
