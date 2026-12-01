@@ -468,10 +468,10 @@ Later, for systems that publish a public job feed, a scheduled scout can list ne
 
 ### 6.1 Workspace folder
 
-Stored in `~/Documents/ApplyCalm/` by default, so it is easy to find and back up.
+Stored in Electron's app data folder, beside `settings.json`, as the owner chose on 2026-12-02. On macOS that is `~/Library/Application Support/ApplyCalm/`.
 
 ```text
-~/Documents/ApplyCalm/
+<app data folder>/
 ├── applycalm.db                        # SQLite index
 ├── cvs/
 │   └── frontend-en.json             # One CV: its name, language, title, summary and the entries it shows
@@ -488,7 +488,7 @@ Stored in `~/Documents/ApplyCalm/` by default, so it is easy to find and back up
 
 ### 6.2 Tables
 
-- **`candidate_profile`**: `id`, `full_name`, `email`, `phone`, `location`, `links_json`, `work_auth_json`, `preferences_json`, `updated_at`
+- **`candidate_profile`**: `id`, `full_name`, `email`, `phone`, `location`, `links_json`, `work_auth_json`, `preferences_json`, `updated_at`, `headline`, `notice`, `languages_json`. The last three hold what the approved profile screen shows, as the owner chose on 2026-12-02.
 - **`experience_items`**: `id`, `type` (`role | project | education | certification | achievement`), `org`, `title`, `start_date`, `end_date`, `verified_bullets_json`, `skills_json`
 - **`cvs`**: `id`, `name`, `language`, `title`, `summary`, `entry_ids_json` (the profile entries it shows, in order), `template`, `last_used_at`, `updated_at`
 - **`qa_memory`**: `id`, `question_canonical`, `question_variants_json`, `answer_text`, `category` (`logistics | motivation | compensation | eeo | custom`), `auto_fill`, `updated_at`
