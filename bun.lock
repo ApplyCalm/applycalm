@@ -58,6 +58,16 @@
         "electron": "45.4.1",
       },
     },
+    "packages/harness-bridge": {
+      "name": "@applycalm/harness-bridge",
+      "version": "0.0.1",
+      "dependencies": {
+        "effect": "4.1.6",
+      },
+      "devDependencies": {
+        "electron": "45.4.1",
+      },
+    },
     "packages/ui": {
       "name": "@applycalm/ui",
       "version": "0.0.1",
@@ -138,6 +148,8 @@
     "@applycalm/core": ["@applycalm/core@workspace:packages/core"],
 
     "@applycalm/desktop": ["@applycalm/desktop@workspace:apps/desktop"],
+
+    "@applycalm/harness-bridge": ["@applycalm/harness-bridge@workspace:packages/harness-bridge"],
 
     "@applycalm/ui": ["@applycalm/ui@workspace:packages/ui"],
 
