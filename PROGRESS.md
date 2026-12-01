@@ -4,7 +4,7 @@
 
 Phase 1 step 1 has started. The owner chose on 2026-12-01 to start it while three Phase 0 items wait for the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form (Next 1). Every other Phase 0 item has a written answer, listed in the [roadmap](./docs/ROADMAP.md) with its write-up under `spikes/`.
 
-The owner merged pull request 16, the end-to-end spike, and pull request 17, the audit's ignore flag for `cross-spawn`, on 2026-12-01. A job scheduled for 19:00 UTC opens the pull request that moves `cross-spawn` to 7.1.x.
+The owner merged pull request 16, the end-to-end spike, and pull request 17, the audit's ignore flag for `cross-spawn`, on 2026-12-01. The pull request from the branch `cross-spawn-7.1` moves `bun.lock` to `cross-spawn` 7.1.0, then removes the audit's ignore flag for it. It waits for the owner.
 
 The owner chose on 2026-12-01:
 
