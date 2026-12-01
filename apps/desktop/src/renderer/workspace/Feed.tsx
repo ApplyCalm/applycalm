@@ -111,10 +111,16 @@ const FOLLOW_PX = 40;
 /** Keeps the feed on its newest entry as it grows, until the person scrolls back from it. */
 function followNewest(feed: HTMLElement): () => void {
   let following = true;
+  let placed: number | undefined;
   const toEnd = () => {
-    if (following) feed.scrollTop = feed.scrollHeight;
+    if (!following) return;
+    feed.scrollTop = feed.scrollHeight;
+    placed = feed.scrollTop;
   };
+  // The scroll event of toEnd can arrive after the feed grew again. The feed is still where
+  // toEnd put it, so the person did not scroll back.
   const read = () => {
+    if (feed.scrollTop === placed) return;
     following = feed.scrollHeight - feed.scrollTop - feed.clientHeight <= FOLLOW_PX;
   };
   const sizes = new ResizeObserver(toEnd);
