@@ -35,6 +35,8 @@ In hand on the branch `action-guard`, after `main`: the action guard's decision 
 
 In hand on the branch `home-hosts`, after `action-guard`: a home address opens only on a host the application already named, on the scheme's own port, as the owner chose on 2026-12-02 (ARCHITECTURE §4.4). It changes the guard, so the owner reads it line by line (AGENTS.md, rule 28).
 
+On the branch `coderabbit-stacks`, from `main`: CodeRabbit reviews stacked pull requests too, as the owner chose on 2026-12-01. Until it is merged, each open stacked pull request gets one `@coderabbitai review` comment.
+
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
