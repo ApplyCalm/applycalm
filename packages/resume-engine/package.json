@@ -1,0 +1,11 @@
+{
+  "name": "@applycalm/resume-engine",
+  "version": "0.0.1",
+  "private": true,
+  "description": "ApplyCalm's CV engine: the changes an agent proposes to a CV, their checks, and the word-level before and after.",
+  "type": "module",
+  "exports": {
+    "./patches": "./src/patches.ts",
+    "./diff": "./src/diff.ts"
+  }
+}
