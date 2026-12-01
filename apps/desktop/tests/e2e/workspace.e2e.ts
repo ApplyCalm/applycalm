@@ -168,14 +168,23 @@ void test(
   },
 );
 
-/** Where the feed's scroll stands, and its true end, which can fall between two pixels. */
-function feedEnd(): { readonly top: number; readonly end: number } {
+/**
+ * Where the feed's scroll stands, and its true end, which can fall between two pixels. The feed
+ * places itself from a ResizeObserver, which runs before a frame is drawn, so it waits two frames.
+ */
+function feedEnd(): Promise<{ readonly top: number; readonly end: number }> {
   const feed = document.querySelector("[data-part=feed]");
   const list = feed?.querySelector(":scope > ol");
   if (!(feed instanceof HTMLElement) || !(list instanceof HTMLElement))
-    throw new Error("The page has no feed with a list");
-  const end = list.getBoundingClientRect().height - feed.getBoundingClientRect().height;
-  return { top: feed.scrollTop, end };
+    return Promise.reject(new Error("The page has no feed with a list"));
+  return new Promise((resolve) => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const end = list.getBoundingClientRect().height - feed.getBoundingClientRect().height;
+        resolve({ top: feed.scrollTop, end });
+      }),
+    );
+  });
 }
 
 // A feed placed past its true end, as scrollTop = scrollHeight places it, was pulled back a pixel
