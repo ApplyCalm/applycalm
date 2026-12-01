@@ -43,7 +43,7 @@ The owner chose on 2026-12-01:
 - Both sign-ins for Codex, as T3 Code offers them: the person's own `~/.codex` for someone who already uses Codex, and OpenAI's Sign in with ChatGPT for everyone else. ApplyCalm then keeps that one token on the machine, so the specs no longer say it never holds an AI credential.
 - Before the first run, tell the person that a personal ChatGPT plan may train on what is sent, with a link to ChatGPT's data controls.
 
-In hand, on the `codex-terms` branch: the pull request for this work, waiting for the owner.
+Pull request 15 holds this work and waits for the owner.
 
 ## Next
 
