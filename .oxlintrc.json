@@ -87,6 +87,10 @@
             "message": "Shipped code runs on Electron's Node (rule 27)."
           },
           {
+            "property": "ipc",
+            "message": "A window's or a frame's ipc registers handlers too. Register an IPC handler through apps/desktop/src/main/ipc.ts, which parses its input with a schema (rule 26)."
+          },
+          {
             "object": "electron",
             "property": "ipcMain",
             "message": "Register an IPC handler through apps/desktop/src/main/ipc.ts, which parses its input with a schema (rule 26)."
