@@ -83,6 +83,8 @@ function lockDown(window: BrowserWindow): void {
   page.on("will-redirect", stayOnApp);
   page.session.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
   page.session.setPermissionCheckHandler(() => false);
+  // The app's page has nothing to download, so a download it starts is cancelled.
+  page.session.on("will-download", (event) => event.preventDefault());
 }
 
 function showMenu(text: i18n): void {

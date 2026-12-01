@@ -181,6 +181,23 @@ void test("a file the app does not have is answered with 404", LIMIT, async () =
   }
 });
 
+// Playwright sends each download to a folder of its own, so a download here never opens a dialog.
+void test("a download the page starts is cancelled", LIMIT, async () => {
+  const app = await startApp(freshFolder("download"), ENGLISH);
+  try {
+    const download = app.page.waitForEvent("download");
+    await app.page.evaluate(() => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob(["made-up text"]));
+      link.download = "made-up.txt";
+      link.click();
+    });
+    assert.equal(await (await download).failure(), "canceled");
+  } finally {
+    await app.close();
+  }
+});
+
 void test("the page can load its own address again", LIMIT, async () => {
   const app = await startApp(freshFolder("own-address"), ENGLISH);
   try {
