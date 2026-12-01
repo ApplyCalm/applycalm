@@ -78,6 +78,22 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 2, name: "profile_screen" },
       { migration_id: 3, name: "entry_use_in_cvs" },
       { migration_id: 4, name: "entry_role" },
+      { migration_id: 5, name: "cvs" },
+    ]);
+  }));
+
+void test("the migrations make the cvs table, with the columns of §6.2", () =>
+  inFolder(async (folder) => {
+    assert.deepEqual(await run(storageLayer(folder), columns("cvs")), [
+      "id",
+      "name",
+      "language",
+      "title",
+      "summary",
+      "entry_ids_json",
+      "template",
+      "last_used_at",
+      "updated_at",
     ]);
   }));
 
