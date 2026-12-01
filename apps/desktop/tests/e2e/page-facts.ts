@@ -152,6 +152,32 @@ export function clipped(): string[] {
   return found;
 }
 
+/**
+ * Each text cut off with an ellipsis whose first letter lies outside its box. A title in the
+ * other language's direction loses its beginning this way, not its end.
+ */
+export function cutAtStart(): string[] {
+  const found: string[] = [];
+  for (const element of document.body.querySelectorAll<HTMLElement>("*")) {
+    if (!element.checkVisibility() || element.scrollWidth <= element.clientWidth + 1) continue;
+    if (getComputedStyle(element).textOverflow !== "ellipsis") continue;
+    const text = element.textContent ?? "";
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let first = walker.nextNode();
+    while (first !== null && (first.textContent ?? "").trim() === "") first = walker.nextNode();
+    if (first === null) continue;
+    const range = document.createRange();
+    const at = (first.textContent ?? "").search(/\S/);
+    range.setStart(first, at);
+    range.setEnd(first, at + 1);
+    const letter = range.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    if (letter.left >= box.left - 0.5 && letter.right <= box.right + 0.5) continue;
+    found.push(`${element.tagName.toLowerCase()} "${text.trim().slice(0, 40)}"`);
+  }
+  return found;
+}
+
 /** Each visible icon's colour, the colour behind it, and whether it is drawn mirrored. */
 export function icons(): IconFacts[] {
   return [...document.querySelectorAll("svg")]

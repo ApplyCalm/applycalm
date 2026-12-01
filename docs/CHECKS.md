@@ -125,7 +125,7 @@ Each line is a fault that fails the pass:
 - Text or an icon with too little contrast, in either appearance.
 - A page inside the frame that shows no navigation, or a frame that does not name the product. Under 1200 px the sidebar hides behind its button, which counts as the navigation. A test opens that sidebar over the panes and measures it there.
 - A date, a time or a number in the machine's form.
-- A page that scrolls sideways. Text that is cut off or sits over other text.
+- A page that scrolls sideways. Text that is cut off or sits over other text. Text an ellipsis cuts at its beginning, as a right-to-left line does to an English title.
 - Text under 12 px, or body text under 13 px.
 - More than one first-level heading, or a skipped heading level.
 - An icon-only control with no name. Two fields in one form with the same label.

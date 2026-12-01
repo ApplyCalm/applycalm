@@ -128,6 +128,16 @@ function plantFaults(): void {
   pane.prepend(document.createElement("button"));
   const cut = add("p", "A line far too long for the narrow box it sits in");
   Object.assign(cut.style, { width: "40px", overflow: "hidden", whiteSpace: "nowrap" });
+  // An English title in a right-to-left line loses its beginning to the ellipsis.
+  const title = add("p", "");
+  Object.assign(title.style, {
+    width: "80px",
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
+  });
+  title.dir = "rtl";
+  title.append(Object.assign(document.createElement("bdi"), { textContent: "An English title" }));
   const over = add("p", "Over the product's name");
   const brand = document.querySelector("[data-part=brand]")?.getBoundingClientRect();
   Object.assign(over.style, {
@@ -170,6 +180,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
       /^axe color-contrast/,
       /^axe button-name/,
       /^Cut off or scrolls sideways: p "A line far too long/,
+      /^Cut at its beginning: p "An English title"/,
       /sits over|Over the product's name" sits/,
       /^More than one current entry/,
       /has a contrast of/,

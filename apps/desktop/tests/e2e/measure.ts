@@ -4,6 +4,7 @@ import type { Page } from "playwright-core";
 import {
   type Box,
   clipped,
+  cutAtStart,
   type IconFacts,
   icons,
   type Part,
@@ -241,6 +242,7 @@ export async function measure(page: Page): Promise<string[]> {
     ...overlapFaults(runs),
     ...structureFaults(found),
     ...(await page.evaluate(clipped)).map((name) => `Cut off or scrolls sideways: ${name}`),
+    ...(await page.evaluate(cutAtStart)).map((name) => `Cut at its beginning: ${name}`),
     ...iconFaults(await page.evaluate(icons), rtl),
     ...popupFaults(open.popups, open.page),
     ...axe.findings.map((rule) => `axe ${rule.id}: ${rule.targets.join(", ")}`),
