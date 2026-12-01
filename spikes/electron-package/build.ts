@@ -1,7 +1,7 @@
 // Bundles the app's three parts with Bun, then packages them with electron-builder
 // into an unpacked macOS app in runs/dist. Writes runs/build.json.
 //   bun build.ts
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,6 +66,19 @@ async function bundle() {
   writeFileSync(join(stage, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
+// The version that bun install put here, so the build never names another one.
+function installedElectronVersion(): string {
+  const file = join(here, "node_modules", "electron", "package.json");
+  const manifest: unknown = JSON.parse(readFileSync(file, "utf8"));
+  const version: unknown =
+    typeof manifest === "object" && manifest !== null
+      ? Reflect.get(manifest, "version")
+      : undefined;
+  if (typeof version !== "string") throw new Error(`${file} names no version`);
+  return version;
+}
+const electronVersion = installedElectronVersion();
+
 // bun install can relink electron without its binary. Reading its path puts the binary back.
 await timed("fetch the Electron binary", async () => createRequire(import.meta.url)("electron"));
 await timed("bundle with Bun.build", bundle);
@@ -78,7 +91,7 @@ await timed("package with electron-builder", () =>
       productName: "ApplyCalm Package Spike",
       directories: { output },
       files: ["**/*"],
-      electronVersion: "44.11.5",
+      electronVersion,
       // The Electron that bun install already put here, so nothing is downloaded again.
       electronDist: join(here, "node_modules", "electron", "dist"),
       npmRebuild: false,
@@ -92,6 +105,6 @@ await timed("package with electron-builder", () =>
   }),
 );
 
-const report = { runtime: `bun ${Bun.version}`, timings };
+const report = { runtime: `bun ${Bun.version}`, electron: electronVersion, timings };
 writeFileSync(join(runs, "build.json"), `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify(report, null, 2));
