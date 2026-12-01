@@ -111,6 +111,11 @@ const FOLLOW_PX = 40;
 /** Keeps the feed on its newest entry as it grows, until the person scrolls back from it. */
 function followNewest(feed: HTMLElement): () => void {
   let following = true;
+  // A person who reads back keeps their place when an entry above them changes.
+  const follow = (now: boolean) => {
+    following = now;
+    feed.style.overflowAnchor = now ? "" : "auto";
+  };
   let placed: number | undefined;
   // The true end can fall between two pixels. scrollHeight rounds it, and a feed placed past it
   // was pulled back a pixel in some runs, so the feed takes the whole pixel at or before it.
@@ -125,7 +130,7 @@ function followNewest(feed: HTMLElement): () => void {
   // toEnd put it, so the person did not scroll back. A person who comes back there follows again.
   const read = () => {
     if (following && feed.scrollTop === placed) return;
-    following = feed.scrollHeight - feed.scrollTop - feed.clientHeight <= FOLLOW_PX;
+    follow(feed.scrollHeight - feed.scrollTop - feed.clientHeight <= FOLLOW_PX);
   };
   const sizes = new ResizeObserver(toEnd);
   sizes.observe(feed);
@@ -146,7 +151,7 @@ export function Feed({ application }: { readonly application: Application }) {
     return feed === null ? undefined : followNewest(feed);
   }, []);
   // Chromium's scroll anchoring followed text a late font moved inside its lines, and pulled the
-  // feed 1 to 1.5 px back from its end in some runs. The feed keeps its own place.
+  // feed 1 to 1.5 px back from its end in some runs. While it follows, the feed keeps its own place.
   return (
     <section
       ref={scroller}

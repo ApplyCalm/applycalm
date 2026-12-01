@@ -37,6 +37,8 @@ In hand on the branch `home-hosts`, after `action-guard`: a home address opens o
 
 On the branch `coderabbit-stacks`, from `main`: CodeRabbit reviews stacked pull requests too, as the owner chose on 2026-12-01. Until it is merged, each open stacked pull request gets one `@coderabbitai review` comment.
 
+In hand on the branch `feed-anchor`, after `main`: Claude merged pull request 24 on 2026-12-02, as the owner asked, after answering CodeRabbit's two findings on it. One of them holds: with scroll anchoring off for the whole feed, a change above the entry a person reads back to moves that entry. The feed now turns anchoring back on while the person reads back, and keeps it off while it follows.
+
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
@@ -81,6 +83,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 An entry the person reads back to stays put when an entry above it grows, as CodeRabbit found on pull request 24: the feed turns scroll anchoring back on once the person scrolls back from its end, and keeps it off while it follows. The new end-to-end test failed with the entry moved 200 px before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 Rebuilt the end of PROGRESS.md, which rebasing the stacks left with three Log headings and Questions items inside the Log: one Questions list, one Log of 30 lines, the older lines in `docs/log/2026-12.md`, and Next and the guard's branch rebased onto `main`.
 - 2026-12-02 Rebased the CV engine's patches and its reading of PDF and DOCX text onto `main`, after My profile merged, with both sides of the type-check, the judge paths and the approved dependencies kept.
 - 2026-12-02 Rebased My profile, its CVs, the frame's first name and the import pages onto `main`, after the Codex stack merged. The tool tests' entries gained the two fields My profile added, and Now keeps one account of the merged work.
@@ -110,4 +113,3 @@ Each one waits for the owner.
 - 2026-12-02 The action guard's decision is built as a pure function in `packages/browser-engine`: which page the agent may open and which act it may take, for layers 1, 2, 5 and 6 of ARCHITECTURE §4.4. A test tries every submit control against every kind of playbook, and fails when the guard is broken on purpose.
 - 2026-12-02 The profile keeps the approved screen's headline, notice period and languages, in a second migration, and the database lives in Electron's app data folder, as the owner chose. ARCHITECTURE §6.1 and §6.2 say so. A test opens a file the first migration left with a profile in it, and the profile loads with the new fields empty. Without the languages column's default, that test fails. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 Started `packages/core`, the storage of ARCHITECTURE §6. Its first migration makes `candidate_profile` and `experience_items` with the columns of §6.2, and it saves the one profile and keeps its entries in a SQLite file in the folder it is given. Its tests run on Electron's Node from `bun run test`, as the owner chose on 2026-11-30. Each failed before its code existed, and breaking the order, the date check or the table's check of an entry's kind fails the one test meant for it. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-02 Added the storage package's type-check settings, `packages/core/tsconfig.json`, as a judge path. Like the browser engine's, it extends the root settings with Node's types in place of Bun's, so a `Bun.` call fails the type check (rule 27). The oldest log line moved to `docs/log/2026-12.md`.
