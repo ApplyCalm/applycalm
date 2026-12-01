@@ -40,6 +40,8 @@ export function textFaults(runs: readonly TextRun[]): string[] {
     const machine = MACHINE_FORMS.find((form) => form.test(run.text));
     if (machine !== undefined && !NOT_A_NUMBER.test(run.text))
       faults.push(`A date, a time or a number in the machine's form: "${run.text}"`);
+    if (run.weight > 500 && !run.heavyAllowed)
+      faults.push(`Weight ${run.weight} outside the open application's role: "${run.text}"`);
   }
   return faults;
 }

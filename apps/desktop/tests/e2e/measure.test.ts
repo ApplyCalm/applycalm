@@ -19,6 +19,8 @@ const run = (text: string, size = 14, owner = 0, boxes = [box]): TextRun => ({
   size,
   owner,
   boxes,
+  weight: 400,
+  heavyAllowed: false,
 });
 const sound: Structure = {
   headings: [1, 2, 3, 2],
@@ -30,6 +32,15 @@ const sound: Structure = {
   width: 1280,
 };
 const icon = { name: "lucide lucide-plus", transform: "none", scale: "none" };
+
+void test("a weight above 500 is a fault, apart from where the brief allows it", () => {
+  assert.equal(textFaults([{ ...run("Maya Haddad", 20), weight: 600 }]).length, 1);
+  assert.deepEqual(
+    textFaults([{ ...run("UI Engineer", 20), weight: 600, heavyAllowed: true }]),
+    [],
+  );
+  assert.deepEqual(textFaults([{ ...run("Skills"), weight: 500 }]), []);
+});
 
 void test("text of 12 px is a fault only when it is body text, and under 12 px always", () => {
   assert.deepEqual(textFaults([run("2h", 12), run("09:40", 13)]), []);

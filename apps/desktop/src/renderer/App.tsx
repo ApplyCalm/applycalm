@@ -27,7 +27,7 @@ export function App({ state, setAside }: AppProps) {
   return (
     <div className="flex min-h-screen flex-col bg-surface text-ink">
       <header className="flex items-center border-b border-line px-6 py-3">
-        <h1 className="text-heading font-semibold">{t("product")}</h1>
+        <h1 className="text-heading font-medium">{t("product")}</h1>
       </header>
       <main className="flex flex-col gap-6 px-6 py-6">
         {setAside === undefined ? null : <SetAsideNotice file={setAside} />}
