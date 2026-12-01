@@ -32,7 +32,7 @@ export function directionOf(language: Language): Direction {
 }
 
 function supported(tag: string): Language | undefined {
-  const base = tag.toLowerCase().split("-")[0];
+  const base = tag.toLowerCase().split(/[-_]/)[0];
   return LANGUAGES.find((language) => language === base);
 }
 

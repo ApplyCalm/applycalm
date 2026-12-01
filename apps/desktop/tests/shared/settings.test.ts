@@ -17,6 +17,12 @@ void test("the first supported system language wins, by its base language", () =
   assert.equal(firstSupportedLanguage(["en-GB", "ar"]), "en");
 });
 
+// Some systems write a region after an underscore, as in ar_EG.
+void test("a language tag written with an underscore is read by its base language", () => {
+  assert.equal(firstSupportedLanguage(["fr_FR", "ar_EG"]), "ar");
+  assert.equal(firstSupportedLanguage(["AR_eg"]), "ar");
+});
+
 void test("a system with no supported language gets English, the source language", () => {
   assert.equal(firstSupportedLanguage(["fr-FR", "de"]), "en");
   assert.equal(firstSupportedLanguage([]), "en");
