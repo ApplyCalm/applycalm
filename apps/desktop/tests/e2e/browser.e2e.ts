@@ -144,4 +144,21 @@ void test("an address the browser may not open is refused, and nothing loads", L
   }
 });
 
+// The bridge's schema refused an address this long before the tab could, and the page gave way
+// to the browser's trouble (CodeRabbit on pull request 30).
+void test("an address too long to open is refused, and the open page stays", LIMIT, async () => {
+  const app = await startApp(freshFolder("browser-long"), { language: "en", appearance: "light" });
+  try {
+    await openForm(app);
+    const address = app.page.getByRole("textbox", { name: "Address" });
+    await address.fill(`${forms.pageUrl("greenhouse")}?${"a".repeat(2100)}`);
+    await address.press("Enter");
+    await app.page.locator("input[aria-invalid=true]").waitFor();
+    assert.equal(await app.page.getByText("The browser did not answer").count(), 0);
+    assert.equal(await app.page.locator("[data-part=browser] [data-part=page]").count(), 1);
+  } finally {
+    await app.close();
+  }
+});
+
 void test("the app never came to the front while the tests ran", neverInFront);

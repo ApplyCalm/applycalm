@@ -2,7 +2,8 @@ import { ArrowLeft, ArrowRight, BookmarkPlus, RotateCw } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS, IconButton } from "@applycalm/ui";
-import type { TabState } from "../../shared/browser.ts";
+import { Schema } from "effect";
+import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
 import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
 
 /**
@@ -62,6 +63,11 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
   const [typed, setTyped] = useState(shown);
   const [refused, setRefused] = useState(false);
   const submit = async () => {
+    // The bridge refuses an address it cannot take, which is the person's mistake, not a trouble.
+    if (!Schema.is(AddressTextSchema)(typed)) {
+      setRefused(true);
+      return;
+    }
     const opened = await window.applycalm.openPage(typed);
     setRefused(!opened);
     onAnswer();
