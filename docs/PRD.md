@@ -56,8 +56,8 @@ Sending more applications does not get more interviews. The published data we fo
 1. **The user presses Submit.** The agent cannot submit an application. Enforced in code and covered by a release test, never by prompt alone.
 2. **Quality over volume.** One application at a time, each reviewed.
 3. **Grounded and checked.** Tailored CV lines and answers must cite the user's profile. Citation shows where a line came from; it does not prove the rewrite is faithful, so the user's review of the diff is the real check. Unknown facts cause a pause and a question.
-4. **Stored locally, and honest about what leaves.** All data lives in a folder on the user's machine. Text needed for a task is sent to the AI provider the user chose, and the app says this plainly before the first run. ApplyCalm operates no server in the desktop phases.
-5. **ApplyCalm never handles AI credentials.** Sign-in happens in the harness vendor's own flow. ApplyCalm does not store tokens, pay for usage or resell it.
+4. **Stored locally, and honest about what leaves.** All data lives in a folder on the user's machine. Text needed for a task is sent to the AI provider the user chose, and the app says this plainly before the first run. For Codex it also says that a personal ChatGPT plan (Free, Plus or Pro) may train on what is sent unless the person turns that off, and links to ChatGPT's data controls (owner, 2026-12-01). ApplyCalm operates no server in the desktop phases.
+5. **ApplyCalm holds one AI credential at most.** Sign-in happens in the harness vendor's own flow. ApplyCalm does not pay for usage or resell it. The one token it keeps is from OpenAI's Sign in with ChatGPT, for a person who does not already use Codex. It stays on the machine and goes only to Codex (owner, 2026-12-01).
 6. **Respect each site's rules.** No agent activity on sites that prohibit it, no CAPTCHA solving, no disguise.
 7. **No developer concepts on screen.** No terminal panes, config files or harness jargon in the main interface.
 8. **Arabic and English from the first version.** The interface is fully translated and works right to left as well as left to right. More languages are added as plain files. The interface language is separate from the language an application is written in: a user can run ApplyCalm in Arabic and apply in English, or the reverse (see [ARCHITECTURE §12](./ARCHITECTURE.md)).
@@ -71,7 +71,7 @@ Sending more applications does not get more interviews. The published data we fo
 1. **Welcome.** One screen saying what ApplyCalm does and what data goes where.
 2. **Connect your AI.** ApplyCalm checks which harnesses are installed and signed in, then shows plain cards:
    - **Use what you have.** Shown when a signed-in harness is detected. One click.
-   - **I have ChatGPT** / **I have Claude.** ApplyCalm installs the harness, unmodified, then opens the vendor's own sign-in.
+   - **I have ChatGPT** / **I have Claude.** ApplyCalm installs the harness, unmodified, then opens the vendor's own sign-in. For ChatGPT that is OpenAI's Sign in with ChatGPT.
    - An "Other agents" link for any other supported harness.
 
    A card appears only for a harness whose vendor terms have been checked and allow it (see [ARCHITECTURE §3.5](./ARCHITECTURE.md)).
@@ -161,7 +161,7 @@ Job pages and search results can contain hidden instructions aimed at an AI agen
 
 ### 6.6 AI credentials
 
-ApplyCalm installs only official, unmodified harnesses, opens only the vendor's own sign-in, and stores no AI tokens or keys. Harnesses are named in plain text, without vendor logos.
+ApplyCalm installs only official, unmodified harnesses and opens only the vendor's own sign-in. It stores no AI token or key except the token from OpenAI's Sign in with ChatGPT, which OpenAI's terms require to stay on the machine under the person's control, and which goes only to the Codex ApplyCalm starts ([ARCHITECTURE §3.4](./ARCHITECTURE.md)). Harnesses are named in plain text, without vendor logos.
 
 ---
 

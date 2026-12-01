@@ -6,7 +6,7 @@
 >
 > Website: `applycalm.com` (registered, no site yet).
 
-ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for coding. It has no AI of its own. It sits between a set of job-application tools (a built-in browser, your profile, your CV) and an AI harness you choose, such as Codex or Claude Code. ApplyCalm starts Codex through Codex's own app server, as T3 Code does, and other harnesses through the open Agent Client Protocol. The harness's own shell, file and network tools are switched off and only ApplyCalm's tools are available. You sign in to that harness yourself, through its vendor's own sign-in. ApplyCalm never sees your AI credentials and never resells usage.
+ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for coding. It has no AI of its own. It sits between a set of job-application tools (a built-in browser, your profile, your CV) and an AI harness you choose, such as Codex or Claude Code. ApplyCalm starts Codex through Codex's own app server, as T3 Code does, and other harnesses through the open Agent Client Protocol. The harness's own shell, file and network tools are switched off and only ApplyCalm's tools are available. You sign in to that harness yourself, through its vendor's own sign-in, and ApplyCalm never resells usage. The one AI credential ApplyCalm keeps is the token from OpenAI's Sign in with ChatGPT, for a person who doesn't already use Codex. It stays on your computer and goes only to Codex.
 
 ---
 
