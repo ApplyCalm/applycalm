@@ -9,10 +9,7 @@ import { useLanguage } from "../i18n.ts";
 import { PROFILE } from "../preview/data/profile.ts";
 import type { Job } from "../preview/model.ts";
 import type { Language } from "../../shared/settings.ts";
-import { Button, FOCUS } from "../ui/Button.tsx";
-import { ContentText } from "../ui/ContentText.tsx";
-import { Dot } from "../ui/Dot.tsx";
-import { Icon } from "../ui/Icon.tsx";
+import { Button, ContentText, Dot, FOCUS, Icon } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 
 /** When a job ran, such as "2019 to 2022", or "2022 to now" for the job the person holds. */

@@ -11,8 +11,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Application, Tab } from "../preview/model.ts";
-import { Button, FOCUS, IconButton } from "../ui/Button.tsx";
-import { Icon } from "../ui/Icon.tsx";
+import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { WebPage } from "./WebPage.tsx";
 
 function Tabs({ tabs }: { readonly tabs: readonly Tab[] }) {

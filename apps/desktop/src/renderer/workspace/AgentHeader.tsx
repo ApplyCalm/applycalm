@@ -10,9 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { SidebarButton } from "../frame/Frame.tsx";
 import type { Application, Status } from "../preview/model.ts";
-import { Button, FOCUS } from "../ui/Button.tsx";
-import { Dot } from "../ui/Dot.tsx";
-import { Icon } from "../ui/Icon.tsx";
+import { Button, Dot, FOCUS, Icon } from "@applycalm/ui";
 import { Facts } from "./Facts.tsx";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
 

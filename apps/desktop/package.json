@@ -5,9 +5,8 @@
   "description": "ApplyCalm's desktop app: the Electron shell and its interface.",
   "type": "module",
   "dependencies": {
+    "@applycalm/ui": "workspace:*",
     "@base-ui/react": "1.9.0",
-    "@fontsource/ibm-plex-sans": "5.3.0",
-    "@fontsource/ibm-plex-sans-arabic": "5.3.0",
     "effect": "4.1.6",
     "i18next": "27.2.10",
     "lucide-react": "1.82.0",

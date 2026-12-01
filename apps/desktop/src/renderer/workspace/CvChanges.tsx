@@ -6,7 +6,7 @@ import { directionOf } from "../../shared/settings.ts";
 import { clock } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
-import { Button, FOCUS } from "../ui/Button.tsx";
+import { Button, FOCUS } from "@applycalm/ui";
 
 type CvItem = Extract<FeedItem, { kind: "cv" }>;
 type Change = NonNullable<CvLine["change"]>;

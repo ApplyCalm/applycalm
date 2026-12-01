@@ -1,0 +1,21 @@
+{
+  "name": "@applycalm/ui",
+  "version": "0.0.1",
+  "private": true,
+  "description": "ApplyCalm's shared interface: the tokens, the frame and the parts every screen is built from.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@fontsource/ibm-plex-sans-arabic": "5.3.0",
+    "lucide-react": "1.82.0",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3"
+  }
+}

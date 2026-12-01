@@ -1,7 +1,7 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Appearance, Language } from "../shared/settings.ts";
-import { ChoiceGroup } from "./ChoiceGroup.tsx";
+import { ChoiceGroup } from "@applycalm/ui";
 import type { SettingsState } from "./use-settings.ts";
 
 interface AppProps {

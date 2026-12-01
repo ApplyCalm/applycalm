@@ -14,10 +14,7 @@ import { useTranslation } from "react-i18next";
 import { clock, count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { FeedItem, Local } from "../preview/model.ts";
-import { Button, FOCUS } from "../ui/Button.tsx";
-import { CheckboxField } from "../ui/CheckboxField.tsx";
-import { ContentText } from "../ui/ContentText.tsx";
-import { Icon } from "../ui/Icon.tsx";
+import { Button, CheckboxField, ContentText, FOCUS, Icon } from "@applycalm/ui";
 import { When } from "./When.tsx";
 
 const CARD = "rounded-card border border-line bg-raised p-4";

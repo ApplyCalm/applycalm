@@ -1,0 +1,124 @@
+/* The approved design's tokens and the styles every screen shares (DESIGN.md step 7). The app's
+   style sheet imports Tailwind, then this file. */
+/* IBM Plex, installed as packages, as the owner chose on 2026-12-01. No typeface comes from another site. */
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+/* The parts' classes are in this package, outside the app's folder that Tailwind reads. */
+@source ".";
+
+/* Only the app's own tokens: Tailwind's stock palette is switched off (DESIGN.md, rule 25).
+   Inline, so a part of the page that sets its own values, such as a site's page, gets them. */
+@theme inline {
+  --color-*: initial;
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-raised: var(--raised);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-attention: var(--attention);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --radius-chip: 4px;
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-sheet: 14px;
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", sans-serif;
+  /* The brief's five sizes: counts and times, second lines, body, headings, the role. */
+  --text-*: initial;
+  --text-meta: 12px;
+  --text-small: 13px;
+  --text-body: 14px;
+  --text-heading: 16px;
+  --text-title: 20px;
+  /* The widths of the panes (DESIGN.md, Panes). */
+  --spacing-sidebar: 248px;
+  --spacing-agent: 400px;
+  --spacing-agent-narrow: 360px;
+  /* The list beside an open record, as wide as the agent pane beside the browser. */
+  --spacing-list: 400px;
+  --spacing-list-narrow: 360px;
+  /* Under this width the sidebar hides, and its button shows it over the panes. */
+  --breakpoint-*: initial;
+  --breakpoint-wide: 1200px;
+  --shadow-*: initial;
+  --shadow-sheet: 0 1px 2px var(--shade), 0 4px 12px var(--shade);
+  --shadow-menu: 0 4px 16px var(--shade);
+}
+
+/* The values of the design brief (DESIGN.md), which the owner approved in step 6 on 2026-12-01. */
+/* A site draws its page in its own colours, and most forms are light, so the stand-in stays light. */
+:root,
+[data-site] {
+  color-scheme: light;
+  --surface: #f7f6f2;
+  --sunken: #efede7;
+  --raised: #fbfaf7;
+  --paper: #fffdf8;
+  --ink: #1d1c1a;
+  --ink-muted: #5c5952;
+  --line: #dedad1;
+  --line-strong: #8c877c;
+  --accent: #2b4a78;
+  --accent-soft: #e4e9f1;
+  --accent-ink: #1f3557;
+  --on-accent: #fffdf8;
+  --attention: #875400;
+  --success: #2f6b45;
+  --danger: #a3291f;
+  --shade: rgb(29 28 26 / 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface: #161616;
+    --sunken: #111111;
+    --raised: #1c1c1c;
+    --paper: #20201e;
+    --ink: #ededeb;
+    --ink-muted: #a6a49f;
+    --line: #2e2e2e;
+    --line-strong: #6e6e6e;
+    --accent: #93b2e0;
+    --accent-soft: #1f2733;
+    --accent-ink: #c9d8ef;
+    --on-accent: #111111;
+    --attention: #e0b45c;
+    --success: #7fc79a;
+    --danger: #e88a7a;
+    --shade: rgb(0 0 0 / 0.5);
+  }
+}
+
+html {
+  background: var(--surface);
+}
+
+/* The root stays at 16 px, so each of Tailwind's spacing steps is 4 px. Text starts at 14 px. */
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+/* The Folded Folio mark, drawn in the colour of the text around it. */
+.brand-mark {
+  background: currentColor;
+  mask: url("../../../assets/brand/applycalm-mark-mono.svg") center / contain no-repeat;
+}
+
+:lang(ar) {
+  letter-spacing: 0;
+  line-height: 1.6;
+}

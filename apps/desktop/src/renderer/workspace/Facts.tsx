@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { dayMonth, moneyRange } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { Application } from "../preview/model.ts";
-import { Icon } from "../ui/Icon.tsx";
+import { Icon } from "@applycalm/ui";
 import { routeWord } from "./words.ts";
 
 function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {

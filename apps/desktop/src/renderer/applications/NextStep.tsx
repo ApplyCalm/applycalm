@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { clock } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { Listed, Waiting } from "../preview/model.ts";
-import { Icon } from "../ui/Icon.tsx";
+import { Icon } from "@applycalm/ui";
 import { statusMark } from "../workspace/words.ts";
 
 /**

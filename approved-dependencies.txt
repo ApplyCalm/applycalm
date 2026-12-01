@@ -30,3 +30,4 @@ react-i18next: gives React components the strings of i18next. Approved on 2026-1
 @fontsource/ibm-plex-sans: IBM Plex Sans, the typeface for Latin text, installed so no page loads a typeface from another site (DESIGN.md). The owner chose it on 2026-12-01.
 @fontsource/ibm-plex-sans-arabic: IBM Plex Sans Arabic, the typeface for Arabic text. The owner chose it with IBM Plex Sans on 2026-12-01.
 axe-core: the accessibility scanner of the measured pass (DESIGN.md step 5). The end-to-end tests load it into the test build's page only. The owner approved it on 2026-12-01.
+@applycalm/ui: the app's own shared tokens, frame and parts in packages/ui (DESIGN.md step 7). The owner approved it on 2026-12-01.
