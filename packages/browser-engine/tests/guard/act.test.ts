@@ -1,0 +1,188 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  type Act,
+  type ActContext,
+  decideAct,
+  type Element,
+  type GuardPlaybook,
+} from "../../src/guard/act.ts";
+
+// Made-up sites and data only (AGENTS.md, rule 8).
+const FIELD: Element = {
+  role: "textbox",
+  name: "First name",
+  tag: "input",
+  type: "text",
+  inForm: true,
+};
+const SUBMIT: Element = {
+  role: "button",
+  name: "Continue",
+  tag: "button",
+  type: "submit",
+  inForm: true,
+};
+const UNTYPED: Element = { role: "button", name: "Continue", tag: "button", inForm: true };
+const REVEAL: Element = {
+  role: "button",
+  name: "Apply for this job",
+  tag: "button",
+  type: "button",
+  inForm: false,
+};
+const DIV_BUTTON: Element = { role: "button", name: "Send", tag: "div", inForm: false };
+const LINK: Element = { role: "link", name: "Privacy", tag: "a", inForm: false };
+const FILE: Element = {
+  role: "button",
+  name: "Attach CV",
+  tag: "input",
+  type: "file",
+  inForm: true,
+};
+const CHOICE: Element = { role: "combobox", name: "Country", tag: "select", inForm: true };
+const BOX: Element = {
+  role: "checkbox",
+  name: "I agree",
+  tag: "input",
+  type: "checkbox",
+  inForm: true,
+};
+
+const TESTED: GuardPlaybook = {
+  status: "tested",
+  allowedButtons: ["Apply for this job", "Add another"],
+  submitRequests: [],
+  multiStep: false,
+};
+const CONTEXT: ActContext = {
+  host: "boards.greenhouse.example",
+  confirmedHosts: ["boards.greenhouse.example"],
+  playbook: TESTED,
+  applicationFolder: "/workspace/applications/orchard-lane",
+};
+
+const verdictOf = (act: Act, element: Element | undefined, context: ActContext = CONTEXT) => {
+  const decision = decideAct(act, element, context);
+  return decision.verdict === "allow" ? "allow" : `${decision.verdict}:${decision.reason}`;
+};
+
+void test("typing into a field, choosing an option, ticking a box and scrolling are allowed", () => {
+  assert.equal(verdictOf({ kind: "type", ref: "e1", text: "Rana" }, FIELD), "allow");
+  assert.equal(verdictOf({ kind: "select", ref: "e2", option: "Egypt" }, CHOICE), "allow");
+  assert.equal(verdictOf({ kind: "check", ref: "e3", checked: true }, BOX), "allow");
+  assert.equal(verdictOf({ kind: "scroll", direction: "down" }, undefined), "allow");
+});
+
+void test("typing on a site the person did not confirm hands the tab over", () => {
+  const unconfirmed = { ...CONTEXT, confirmedHosts: ["orchard-lane.example"] };
+  assert.equal(
+    verdictOf({ kind: "type", ref: "e1", text: "Rana" }, FIELD, unconfirmed),
+    "handoff:site_not_confirmed",
+  );
+});
+
+void test("typing or choosing on the wrong kind of element is refused", () => {
+  assert.equal(verdictOf({ kind: "type", ref: "e9", text: "x" }, SUBMIT), "refuse:not_a_field");
+  assert.equal(verdictOf({ kind: "select", ref: "e9", option: "x" }, FIELD), "refuse:not_a_choice");
+  assert.equal(verdictOf({ kind: "check", ref: "e9", checked: true }, LINK), "refuse:not_a_choice");
+  assert.equal(
+    verdictOf({ kind: "type", ref: "e9", text: "x" }, undefined),
+    "refuse:unknown_element",
+  );
+});
+
+void test("a click on a button a tested playbook allows, and that submits nothing, is allowed", () => {
+  assert.equal(verdictOf({ kind: "click", ref: "e5" }, REVEAL), "allow");
+});
+
+void test("every other click hands the tab to the person", () => {
+  for (const element of [SUBMIT, UNTYPED, DIV_BUTTON, LINK, { ...REVEAL, name: "Apply now" }])
+    assert.equal(
+      verdictOf({ kind: "click", ref: "e5" }, element),
+      "handoff:button_needs_human",
+      element.name,
+    );
+});
+
+void test("a draft playbook, or none, allows no click at all", () => {
+  const draft = { ...CONTEXT, playbook: { ...TESTED, status: "draft" as const } };
+  const none = { ...CONTEXT, playbook: undefined };
+  for (const context of [draft, none])
+    assert.equal(
+      verdictOf({ kind: "click", ref: "e5" }, REVEAL, context),
+      "handoff:button_needs_human",
+    );
+});
+
+void test("a submit control is refused even when the playbook lists its name", () => {
+  const listed = { ...CONTEXT, playbook: { ...TESTED, allowedButtons: ["Continue"] } };
+  for (const element of [SUBMIT, UNTYPED, { ...SUBMIT, tag: "input", type: "image" }])
+    assert.equal(
+      verdictOf({ kind: "click", ref: "e7" }, element, listed),
+      "handoff:button_needs_human",
+    );
+});
+
+void test("a multi-step advance button is allowed only behind a tested playbook's network hold", () => {
+  const steps: GuardPlaybook = {
+    status: "tested",
+    allowedButtons: ["Continue"],
+    submitRequests: ["POST /applications"],
+    multiStep: true,
+  };
+  assert.equal(
+    verdictOf({ kind: "click", ref: "e7" }, SUBMIT, { ...CONTEXT, playbook: steps }),
+    "allow",
+  );
+  for (const playbook of [
+    { ...steps, submitRequests: [] },
+    { ...steps, status: "draft" as const },
+    { ...steps, multiStep: false },
+  ])
+    assert.equal(
+      verdictOf({ kind: "click", ref: "e7" }, SUBMIT, { ...CONTEXT, playbook }),
+      "handoff:button_needs_human",
+    );
+});
+
+void test("Enter in a form hands the tab over, and only moving keys are pressed", () => {
+  assert.equal(
+    verdictOf({ kind: "press", ref: "e1", key: "Enter" }, FIELD),
+    "handoff:button_needs_human",
+  );
+  assert.equal(verdictOf({ kind: "press", ref: "e1", key: "Tab" }, FIELD), "allow");
+  assert.equal(
+    verdictOf({ kind: "press", ref: "e1", key: " " }, REVEAL),
+    "handoff:button_needs_human",
+  );
+});
+
+void test("a file uploads only from the application's own folder", () => {
+  const upload = (path: string) => verdictOf({ kind: "upload", ref: "e8", path }, FILE);
+  assert.equal(upload("/workspace/applications/orchard-lane/cv.pdf"), "allow");
+  for (const path of [
+    "/workspace/applications/orchard-lane/../kestrel/cv.pdf",
+    "/workspace/applications/orchard-lane-2/cv.pdf",
+    "/Users/rana/.ssh/id_ed25519",
+    "cv.pdf",
+  ])
+    assert.equal(upload(path), "refuse:outside_application_folder", path);
+  assert.equal(
+    verdictOf(
+      { kind: "upload", ref: "e1", path: "/workspace/applications/orchard-lane/cv.pdf" },
+      FIELD,
+    ),
+    "refuse:not_a_file_field",
+  );
+});
+
+void test("on a restricted site, nothing is allowed", () => {
+  const restricted = { ...CONTEXT, host: "www.linkedin.com", confirmedHosts: ["www.linkedin.com"] };
+  for (const [act, element] of [
+    [{ kind: "type", ref: "e1", text: "Rana" }, FIELD],
+    [{ kind: "scroll", direction: "down" }, undefined],
+    [{ kind: "click", ref: "e5" }, REVEAL],
+  ] as const)
+    assert.equal(verdictOf(act, element, restricted), "refuse:restricted_site");
+});
