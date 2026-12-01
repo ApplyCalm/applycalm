@@ -171,6 +171,27 @@ void test(
   },
 );
 
+void test("a file the app does not have is answered with 404", LIMIT, async () => {
+  const app = await startApp(freshFolder("missing-file"), ENGLISH);
+  try {
+    const status = await app.page.evaluate(async () => (await fetch("./missing.js")).status);
+    assert.equal(status, 404);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("the page can load its own address again", LIMIT, async () => {
+  const app = await startApp(freshFolder("own-address"), ENGLISH);
+  try {
+    await app.page.evaluate(() => location.assign("./index.html?again"));
+    await app.page.waitForURL("applycalm://app/index.html?again");
+    await app.page.getByRole("radiogroup").first().waitFor();
+  } finally {
+    await app.close();
+  }
+});
+
 void test("the app never came to the front while the tests ran", () => {
   assert.deepEqual(samplerErrors, []);
   assert.ok(fronts.length > 0, "the sampler took no samples");
