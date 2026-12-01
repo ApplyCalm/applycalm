@@ -15,3 +15,4 @@ packages/ui/tsconfig.json
 packages/browser-engine/tsconfig.json
 packages/core/tsconfig.json
 packages/harness-bridge/tsconfig.json
+packages/resume-engine/tsconfig.json
