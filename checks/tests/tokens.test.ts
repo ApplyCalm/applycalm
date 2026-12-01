@@ -40,6 +40,20 @@ void test("a pixel value written into a class or a style is a fault", () => {
   ]);
 });
 
+void test("a value among others, with Tailwind's _ for a space or in a style's list, is a fault", () => {
+  const code = [
+    '<b className="m-[3px_auto] shadow-[0_0_#000_inset]" />',
+    '<i style={{ border: "1px solid #fff", margin: "0 4px" }} />',
+  ].join("\n");
+  assert.deepEqual(messagesOf(screen(code)), [
+    "Line 1 writes a pixel value, not a token: 3px",
+    "Line 1 writes a colour, not a token: #000",
+    "Line 2 writes a pixel value, not a token: 1px",
+    "Line 2 writes a colour, not a token: #fff",
+    "Line 2 writes a pixel value, not a token: 4px",
+  ]);
+});
+
 void test("a number sign or a size in made-up text passes", () => {
   const code = 'const job = { text: "Ticket #4021 asks for a 4px grid and #fff copy." };';
   assert.deepEqual(messagesOf(screen(code)), []);

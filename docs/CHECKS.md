@@ -150,6 +150,7 @@ Each line is a fault that fails the pass:
   - The message check refuses plural keys such as `jobs_one` and `jobs_other`, which ARCHITECTURE §12.2 asks for. PROGRESS.md has it under Next.
   - The steady-tests check reads a test's options only when they are written in the call. Options kept in a variable pass.
   - The layout check refuses a string that is only `left` or `right`, such as a type `"left" | "right"`, because the app names start and end.
+- Rule 25's check matches text too. A named colour such as `red` or `bg-[red]` passes, and so do a number in a style object such as `width: 12`, which React reads as pixels, and a style value kept in a constant outside the `style` attribute, such as `"1px solid #fff"`.
 
 ## Exceptions
 

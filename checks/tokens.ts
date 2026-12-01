@@ -20,6 +20,7 @@ const stringLiteral = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`
 const wholeColour = new RegExp(String.raw`^\s*(?:${hex}|${colourFunction}[^)]*\))\s*$`);
 const wholeLengths = /^\s*(?:-?(?:\d+\.?\d*|\.\d+)(?:px)?\s*)+$/;
 const arbitraryValue = /\[[^\]\s]*\]/g;
+const styleObject = /\bstyle\s*=\s*\{\{[^}]*\}\}/g;
 
 type Kind = "colour" | "pixel" | "drawn" | "set";
 
@@ -68,8 +69,9 @@ function stringFaults(literal: string, base: number): Found[] {
   const text = literal.replaceAll(/\$\{[^}]*\}/g, (part) => " ".repeat(part.length));
   if (wholeColour.test(text)) return found(text, colour, "colour", base);
   if (wholeLengths.test(text)) return found(text, pixel, "pixel", base);
+  // Tailwind writes a space inside an arbitrary value as _, as in m-[3px_auto].
   return [...text.matchAll(arbitraryValue)].flatMap((value) =>
-    valueFaults(value[0], base + value.index),
+    valueFaults(value[0].replaceAll("_", " "), base + value.index),
   );
 }
 
@@ -84,8 +86,11 @@ function codeFaults(code: string): Found[] {
   const inStrings = [...code.matchAll(stringLiteral)].flatMap((literal) =>
     stringFaults(literal[0].slice(1, -1), literal.index + 1),
   );
+  const inStyles = [...code.matchAll(styleObject)].flatMap((style) =>
+    valueFaults(style[0], style.index),
+  );
   const sets = [...code.matchAll(importFrom)].flatMap(otherSet);
-  return [...inStrings, ...found(code, handDrawn, "drawn", 0), ...sets];
+  return [...inStrings, ...inStyles, ...found(code, handDrawn, "drawn", 0), ...sets];
 }
 
 export const isTokenCode = (path: string): boolean => tokenCode.test(path) && path !== TOKEN_SHEET;
@@ -97,7 +102,11 @@ export function findTokenFaults(files: readonly TextFile[]): Finding[] {
     .flatMap((file) => {
       const code = withoutComments(file.text);
       const faults = file.path.endsWith(".css") ? sheetFaults(code) : codeFaults(code);
-      return faults
+      // A string inside a style object is read twice, once as a string and once as a style.
+      const once = [
+        ...new Map(faults.map((fault) => [`${fault.offset} ${fault.kind}`, fault])).values(),
+      ];
+      return once
         .toSorted((a, b) => a.offset - b.offset)
         .map((fault) => ({
           check: "tokens",
