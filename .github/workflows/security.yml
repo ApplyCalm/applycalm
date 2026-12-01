@@ -35,7 +35,10 @@ jobs:
         # electron-builder needs minimatch below 11.0.1 (GHSA-g3hv-75wg-m249) and has no fixed release.
         # It runs only at build time, on patterns from our own config. The owner chose to ignore it on
         # 2026-11-30. Remove the flag once electron-builder depends on minimatch 11.0.1 or later.
-        run: bun audit --ignore=GHSA-g3hv-75wg-m249
+        # cross-spawn below 7.1.0 (GHSA-ghv9-86vm-4v8m) has a Windows-only command injection. bunfig.toml
+        # lets 7.1.0 in after 2026-12-01 18:48 UTC. The owner chose to ignore it until then, on
+        # 2026-12-01. Remove the flag in the commit that moves bun.lock to cross-spawn 7.1.x.
+        run: bun audit --ignore=GHSA-g3hv-75wg-m249 --ignore=GHSA-ghv9-86vm-4v8m
 
   secrets:
     name: secrets
