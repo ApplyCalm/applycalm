@@ -1,0 +1,118 @@
+import { Switch } from "@base-ui/react/switch";
+import { FileCheck } from "lucide-react";
+import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { clock } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import type { CvLine, FeedItem } from "../preview/model.ts";
+import { Button, FOCUS } from "../ui/Button.tsx";
+
+type CvItem = Extract<FeedItem, { kind: "cv" }>;
+type Change = NonNullable<CvLine["change"]>;
+
+const ADDED = "underline decoration-success decoration-2 underline-offset-4";
+const REMOVED = "text-danger line-through decoration-danger";
+// A change the person dropped keeps its marks, quieter, so the page still shows what was offered.
+const DROPPED = "text-ink-muted line-through decoration-line-strong";
+
+function Marked({ line, change }: { readonly line: CvLine; readonly change: Change }) {
+  const added = change.kept ? ADDED : DROPPED;
+  const removed = change.kept ? REMOVED : "";
+  if (change.kind === "added") return <ins className={`no-underline ${added}`}>{line.text}</ins>;
+  if (change.kind === "removed") return <del className={removed}>{line.text}</del>;
+  return (
+    <>
+      <del className={`block ${removed}`}>{line.was}</del>
+      <ins className={`block no-underline ${added}`}>{line.text}</ins>
+    </>
+  );
+}
+
+function Keep({
+  change,
+  approved,
+  line,
+}: {
+  readonly change: Change;
+  readonly approved: boolean;
+  readonly line: string;
+}) {
+  const { t } = useTranslation();
+  const [kept, setKept] = useState(change.kept);
+  if (approved) {
+    return <span className="text-ink-muted">{change.kept ? t("cv.kept") : t("cv.dropped")}</span>;
+  }
+  return (
+    <Switch.Root
+      checked={kept}
+      onCheckedChange={setKept}
+      aria-label={t("cv.keep")}
+      aria-describedby={line}
+      className={`relative h-5 w-9 shrink-0 rounded-full border border-line-strong bg-sunken data-checked:border-accent data-checked:bg-accent ${FOCUS}`}
+    >
+      <Switch.Thumb className="block size-4 translate-x-px rounded-full bg-paper shadow-sheet transition-transform data-checked:translate-x-4 motion-reduce:transition-none rtl:-translate-x-px rtl:data-checked:-translate-x-4" />
+    </Switch.Root>
+  );
+}
+
+function Line({ line, approved }: { readonly line: CvLine; readonly approved: boolean }) {
+  const { t } = useTranslation();
+  const id = useId();
+  if (line.change === undefined) return <li>{line.text}</li>;
+  return (
+    <li className="-ms-3 border-s-2 border-accent ps-2.5">
+      <span id={id}>
+        <Marked line={line} change={line.change} />
+      </span>
+      <span className="mt-1 flex items-center justify-between gap-3">
+        <span className="text-accent">{t("cv.from", { entry: line.change.source })}</span>
+        <Keep change={line.change} approved={approved} line={id} />
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The first moment: the tailored CV as a printed page, each change marked in the margin with
+ * the profile entry it comes from, and a switch to keep or drop it until the CV is approved.
+ */
+export function CvChanges({ item }: { readonly item: CvItem }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const approved = item.approvedAt !== undefined;
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 className="text-heading font-medium">{t("cv.title")}</h2>
+        {item.approvedAt === undefined ? null : (
+          <p className="text-small text-ink-muted">
+            {t("cv.approvedAt", { time: clock(item.approvedAt, language) })}
+          </p>
+        )}
+      </div>
+      <div
+        lang={item.language}
+        dir={item.language === "ar" ? "rtl" : "ltr"}
+        className="rounded-sheet bg-paper px-6 py-5 text-small shadow-sheet"
+      >
+        <p className="text-heading font-medium">{item.name}</p>
+        <p className="text-ink-muted">{item.headline}</p>
+        {item.sections.map((section) => (
+          <section key={section.heading} className="mt-4">
+            <h3 className="border-b border-line pb-1 font-medium">{section.heading}</h3>
+            <ul className="mt-2 flex flex-col gap-2">
+              {section.lines.map((line) => (
+                <Line key={line.text} line={line} approved={approved} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      {approved ? null : (
+        <Button kind="main" icon={FileCheck} className="self-end">
+          {t("workspace.approveCv")}
+        </Button>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,117 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookmarkPlus,
+  Hand,
+  PenLine,
+  Plus,
+  RotateCw,
+  X,
+} from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { Application, Tab } from "../preview/model.ts";
+import { Button, FOCUS, IconButton } from "../ui/Button.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import { WebPage } from "./WebPage.tsx";
+
+function Tabs({ tabs }: { readonly tabs: readonly Tab[] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-10 shrink-0 items-end gap-1 border-b border-line bg-sunken px-2">
+      <ul aria-label={t("browser.tabs")} className="flex min-w-0 gap-1">
+        {tabs.map((tab, index) => (
+          <li
+            key={tab.host + tab.path}
+            className={`flex h-8 min-w-0 max-w-56 items-center gap-1 rounded-t-control ps-3 pe-1 ${
+              index === 0 ? "border border-b-0 border-line bg-surface" : "hover:bg-line"
+            }`}
+          >
+            {/* A title that does not fit is cut at its own end, whatever the app's language. */}
+            <button
+              type="button"
+              dir="auto"
+              aria-current={index === 0 ? "true" : undefined}
+              className={`min-w-0 flex-1 self-stretch truncate text-start text-small ${FOCUS}`}
+            >
+              {tab.name}
+            </button>
+            <IconButton icon={X} name={t("browser.closeTab")} className="size-6" />
+          </li>
+        ))}
+      </ul>
+      <IconButton icon={Plus} name={t("browser.newTab")} className="mb-1" />
+    </div>
+  );
+}
+
+/** The signature: who drives the browser, the agent or the person (DESIGN.md). */
+function DrivingMark({ agent }: { readonly agent: boolean }) {
+  const { t } = useTranslation();
+  const look = agent
+    ? "border-accent bg-accent-soft text-accent-ink"
+    : "border-line-strong bg-raised text-ink";
+  return (
+    <span
+      role="status"
+      className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-small font-medium ${look}`}
+    >
+      <Icon icon={agent ? PenLine : Hand} />
+      {agent ? t("browser.agentDriving") : t("browser.personDriving")}
+    </span>
+  );
+}
+
+function Address({ tab }: { readonly tab: Tab }) {
+  const { t } = useTranslation();
+  return (
+    <p
+      dir="ltr"
+      className="mx-1 flex h-8 min-w-0 flex-1 items-center rounded-control bg-sunken px-3 text-small"
+    >
+      <span className="sr-only">{t("browser.address")}</span>
+      <span className="truncate">
+        <span className="text-ink">{tab.host}</span>
+        <span className="text-ink-muted">{tab.path}</span>
+      </span>
+    </p>
+  );
+}
+
+/** The browser: this application's tabs, the toolbar with the driving mark, and the page. */
+export function BrowserPane({ application }: { readonly application: Application }) {
+  const { t } = useTranslation();
+  const [agent, setAgent] = useState(application.agentDriving);
+  // "Hand back" shows only after the person took control from an agent that was filling.
+  const [took, setTook] = useState(false);
+  const current = application.tabs[0];
+  return (
+    <section
+      data-part="browser"
+      aria-label={t("browser.label")}
+      className="flex min-w-0 flex-1 flex-col"
+    >
+      <Tabs tabs={application.tabs} />
+      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+        <IconButton icon={ArrowLeft} pointing name={t("browser.back")} />
+        <IconButton icon={ArrowRight} pointing name={t("browser.forward")} />
+        <IconButton icon={RotateCw} name={t("browser.reload")} />
+        {current === undefined ? <span className="flex-1" /> : <Address tab={current} />}
+        <DrivingMark agent={agent} />
+        {agent || took ? (
+          <Button
+            className="h-8"
+            onClick={() => {
+              setAgent(!agent);
+              setTook(agent);
+            }}
+          >
+            {agent ? t("browser.takeControl") : t("browser.handBack")}
+          </Button>
+        ) : null}
+        <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} />
+      </div>
+      <WebPage page={application.page} />
+    </section>
+  );
+}

@@ -1,0 +1,134 @@
+// How the Workspace preview behaves, beyond what the measured pass looks at.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
+
+const neverInFront = watchFront();
+const SIZES = [
+  { width: 1280, height: 800 },
+  { width: 960, height: 640 },
+] as const;
+const APPLICATIONS = ["fernbrook", "kestrel", "saffron", "tallbird", "orchard", "waha"] as const;
+
+interface FeedPlace {
+  /** How far the feed is scrolled from its top. */
+  readonly top: number;
+  /** How far the newest entry ends below the feed's visible box. */
+  readonly below: number;
+}
+
+/** Grows the feed's newest entry by `growth` px, or scrolls the feed back to its top at -1. */
+function changeFeed(growth: number): Promise<FeedPlace> {
+  const feed = document.querySelector("[data-part=feed]");
+  const newest = feed?.querySelector(":scope > ol > li:last-child");
+  if (!(feed instanceof HTMLElement) || !(newest instanceof HTMLElement))
+    return Promise.reject(new Error("The page has no feed with an entry"));
+  if (growth < 0) feed.scrollTop = 0;
+  else newest.style.paddingBottom = `${growth}px`;
+  return new Promise((resolve) => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        resolve({
+          top: feed.scrollTop,
+          below: newest.getBoundingClientRect().bottom - feed.getBoundingClientRect().bottom,
+        }),
+      ),
+    );
+  });
+}
+
+void test("each activity feed opens on its newest entry", LIMIT, async () => {
+  const app = await startApp(freshFolder("workspace-feed"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    const places: string[] = [];
+    for (const size of SIZES) {
+      await setPageSize(app.page, size);
+      for (const id of APPLICATIONS) {
+        await openScreen(app.page, `workspace/${id}`);
+        const { below } = await app.page.evaluate(changeFeed, 0);
+        places.push(`${id} at ${size.width} px: ${below > 0 ? `${below} px below` : "in view"}`);
+      }
+    }
+    assert.deepEqual(
+      places.filter((place) => !place.endsWith("in view")),
+      [],
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+// Late fonts and a live run both make the feed taller after it opened.
+void test(
+  "a feed follows its newest entry as it grows, until the person scrolls back",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("workspace-follow"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await setPageSize(app.page, SIZES[0]);
+      await openScreen(app.page, "workspace/tallbird");
+      const grown = await app.page.evaluate(changeFeed, 120);
+      assert.ok(grown.below <= 0, `the newest entry ends ${grown.below} px below the view`);
+      await app.page.evaluate(changeFeed, -1);
+      const reading = await app.page.evaluate(changeFeed, 240);
+      assert.equal(reading.top, 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+/** How far the text of the page's heading stops short of the page's start edge. */
+function headingShortOfStart(): number {
+  const heading = document.querySelector("h1");
+  if (heading === null) throw new Error("The page has no heading");
+  const range = document.createRange();
+  range.selectNodeContents(heading);
+  const text = range.getBoundingClientRect();
+  const box = heading.getBoundingClientRect();
+  const rtl = getComputedStyle(document.body).direction === "rtl";
+  return rtl ? box.right - text.right : text.left - box.left;
+}
+
+/** Whether the first letter of the first tab's title lies outside the tab, cut off. */
+function firstTabLetterCut(): boolean {
+  const title = document.querySelector("[data-part=browser] li button");
+  const first = title === null ? null : document.createTreeWalker(title, 4).nextNode();
+  if (title === null || first === null) throw new Error("The browser has no tab with a title");
+  const range = document.createRange();
+  range.setStart(first, 0);
+  range.setEnd(first, 1);
+  const letter = range.getBoundingClientRect();
+  const box = title.getBoundingClientRect();
+  return letter.left < box.left - 0.5 || letter.right > box.right + 0.5;
+}
+
+void test(
+  "in Arabic, an English role starts at the start edge and a long tab title keeps its beginning",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("workspace-arabic"), {
+      language: "ar",
+      appearance: "light",
+    });
+    try {
+      await setPageSize(app.page, SIZES[0]);
+      await openScreen(app.page, "workspace/orchard");
+      assert.ok(
+        (await app.page.evaluate(headingShortOfStart)) <= 1,
+        "the heading starts elsewhere",
+      );
+      assert.equal(await app.page.evaluate(firstTabLetterCut), false);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("the app never came to the front while the tests ran", neverInFront);

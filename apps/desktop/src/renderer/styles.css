@@ -21,6 +21,7 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
   --color-attention: var(--attention);
   --color-success: var(--success);
   --color-danger: var(--danger);
@@ -29,6 +30,23 @@
   --radius-card: 10px;
   --radius-sheet: 14px;
   --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", sans-serif;
+  /* The brief's five sizes: counts and times, second lines, body, headings, the role. */
+  --text-*: initial;
+  --text-meta: 12px;
+  --text-small: 13px;
+  --text-body: 14px;
+  --text-heading: 16px;
+  --text-title: 20px;
+  /* The widths of the panes (DESIGN.md, Panes). */
+  --spacing-sidebar: 248px;
+  --spacing-agent: 400px;
+  --spacing-agent-narrow: 360px;
+  /* Under this width the sidebar hides, and its button shows it over the panes. */
+  --breakpoint-*: initial;
+  --breakpoint-wide: 1200px;
+  --shadow-*: initial;
+  --shadow-sheet: 0 1px 2px var(--shade), 0 4px 12px var(--shade);
+  --shadow-menu: 0 4px 16px var(--shade);
 }
 
 /* The values of the design brief (DESIGN.md), proposals until the owner approves them in step 6. */
@@ -45,9 +63,11 @@
   --accent: #2b4a78;
   --accent-soft: #e4e9f1;
   --accent-ink: #1f3557;
+  --on-accent: #fffdf8;
   --attention: #875400;
   --success: #2f6b45;
   --danger: #a3291f;
+  --shade: rgb(29 28 26 / 0.12);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -64,20 +84,45 @@
     --accent: #93b2e0;
     --accent-soft: #1f2733;
     --accent-ink: #c9d8ef;
+    --on-accent: #111111;
     --attention: #e0b45c;
     --success: #7fc79a;
     --danger: #e88a7a;
+    --shade: rgb(0 0 0 / 0.5);
   }
 }
 
 html {
-  font-size: 14px;
-  line-height: 1.5;
   background: var(--surface);
 }
 
+/* The root stays at 16 px, so each of Tailwind's spacing steps is 4 px. Text starts at 14 px. */
 body {
   font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+/* The Folded Folio mark, drawn in the colour of the text around it. */
+.brand-mark {
+  background: currentColor;
+  mask: url("../../../../assets/brand/applycalm-mark-mono.svg") center / contain no-repeat;
+}
+
+/* The Ready-to-submit card's folded corner, from the logo (DESIGN.md, The two moments). It is an
+   element, not ::after, so the accessibility scanner can still read the colours behind the text. */
+.fold {
+  position: absolute;
+  top: -1px;
+  inset-inline-end: -1px;
+  width: calc(var(--spacing) * 5);
+  height: calc(var(--spacing) * 5);
+  border-start-end-radius: var(--radius-card);
+  background: linear-gradient(to top right, var(--line-strong) 50%, var(--surface) 50%);
+}
+
+.fold:dir(rtl) {
+  background: linear-gradient(to top left, var(--line-strong) 50%, var(--surface) 50%);
 }
 
 :lang(ar) {

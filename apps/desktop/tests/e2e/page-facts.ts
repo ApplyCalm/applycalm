@@ -1,0 +1,206 @@
+// What the measured pass reads from a page. Each function runs inside the page through
+// page.evaluate, so it uses nothing from this module's scope. measure.ts judges what they return.
+
+export interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** One visible text node: its text, its size in px, the element that holds it, and its boxes. */
+export interface TextRun {
+  readonly text: string;
+  readonly size: number;
+  readonly owner: number;
+  readonly boxes: readonly Box[];
+}
+
+export interface IconFacts {
+  readonly name: string;
+  readonly color: string;
+  readonly background: string;
+  readonly transform: string;
+  readonly scale: string;
+}
+
+export interface Part {
+  readonly part: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+export interface Structure {
+  readonly headings: readonly number[];
+  readonly crowded: readonly string[];
+  readonly forms: readonly (readonly string[])[];
+  readonly navigation: number;
+  /** The frame's button that shows the sidebar when the window is too narrow for it. */
+  readonly sidebarButton: boolean;
+  readonly parts: readonly Part[];
+  readonly width: number;
+}
+
+/**
+ * Every visible text node, with its boxes cut to what the boxes that clip it let show. Text for
+ * screen readers alone sits in a 1 px box that clips it, so none of it is left.
+ */
+export function textRuns(): TextRun[] {
+  const runs: TextRun[] = [];
+  const owners = new Map<Element, number>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const text = node.textContent?.trim() ?? "";
+    const owner = node.parentElement;
+    if (text === "" || owner === null || !owner.checkVisibility()) continue;
+    let view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    for (let box: Element | null = owner; box !== null; box = box.parentElement) {
+      if (getComputedStyle(box).overflow === "visible") continue;
+      const edge = box.getBoundingClientRect();
+      view = {
+        left: Math.max(view.left, edge.left),
+        top: Math.max(view.top, edge.top),
+        right: Math.min(view.right, edge.right),
+        bottom: Math.min(view.bottom, edge.bottom),
+      };
+    }
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const boxes = [...range.getClientRects()]
+      .map((r) => ({
+        x: Math.max(r.left, view.left),
+        y: Math.max(r.top, view.top),
+        width: Math.min(r.right, view.right) - Math.max(r.left, view.left),
+        height: Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top),
+      }))
+      .filter((box) => box.width > 0 && box.height > 0);
+    const first = boxes[0];
+    if (first === undefined) continue;
+    // Text under an element with a background of its own, such as a menu, cannot be seen.
+    let hidden = false;
+    const middle = { x: first.x + first.width / 2, y: first.y + first.height / 2 };
+    for (
+      let at = document.elementFromPoint(middle.x, middle.y);
+      at !== null;
+      at = at.parentElement
+    ) {
+      if (at.contains(owner)) break;
+      const fill = getComputedStyle(at).backgroundColor;
+      hidden = fill !== "rgba(0, 0, 0, 0)" && fill !== "transparent";
+      if (hidden) break;
+    }
+    if (hidden) continue;
+    if (!owners.has(owner)) owners.set(owner, owners.size);
+    const size = Number.parseFloat(getComputedStyle(owner).fontSize);
+    runs.push({ text, size, owner: owners.get(owner) ?? -1, boxes });
+  }
+  return runs;
+}
+
+/** Headings, current entries, form labels, the navigation and the places of the marked parts. */
+export function structure(): Structure {
+  const headings = [...document.querySelectorAll("h1, h2, h3, h4, h5, h6")]
+    .filter((heading) => heading.checkVisibility())
+    .map((heading) => Number(heading.tagName.slice(1)));
+  const groups = [
+    ...document.querySelectorAll("nav, ul, [role=tablist], [role=menu], [role=listbox]"),
+  ];
+  const current = "[aria-current]:not([aria-current=false]), [aria-selected=true]";
+  const crowded = groups
+    .filter((group) => group.checkVisibility() && group.querySelectorAll(current).length > 1)
+    .map((group) => group.getAttribute("aria-label") ?? group.tagName.toLowerCase());
+  const forms = [...document.querySelectorAll("form")]
+    .filter((form) => form.checkVisibility())
+    .map((form) =>
+      [...form.querySelectorAll<HTMLInputElement>("input, select, textarea")].map((field) =>
+        (field.labels?.[0]?.textContent ?? field.getAttribute("aria-label") ?? "").trim(),
+      ),
+    );
+  const navigation = [...document.querySelectorAll("nav a, nav button")].filter((link) =>
+    link.checkVisibility(),
+  ).length;
+  const parts = [...document.querySelectorAll<HTMLElement>("[data-part]")]
+    .filter((element) => element.checkVisibility())
+    .map((element) => {
+      const box = element.getBoundingClientRect();
+      const rtl = getComputedStyle(element).direction === "rtl";
+      return {
+        part: element.dataset["part"] ?? "",
+        start: rtl ? innerWidth - box.right : box.left,
+        end: rtl ? innerWidth - box.left : box.right,
+      };
+    });
+  const sidebarButton =
+    document.querySelector("[data-part=sidebar-button]")?.checkVisibility() ?? false;
+  return { headings, crowded, forms, navigation, sidebarButton, parts, width: innerWidth };
+}
+
+/** Every element whose content is cut off or scrolls sideways, apart from an ellipsis. */
+export function clipped(): string[] {
+  const found: string[] = [];
+  const page = document.scrollingElement;
+  if (page !== null && page.scrollWidth > page.clientWidth) found.push("the page");
+  for (const element of document.body.querySelectorAll<HTMLElement>("*")) {
+    if (!element.checkVisibility() || element.scrollWidth <= element.clientWidth + 1) continue;
+    // A 1 px box clips text meant for screen readers alone.
+    if (element.clientWidth <= 1) continue;
+    const style = getComputedStyle(element);
+    if (style.overflowX === "visible" || style.textOverflow === "ellipsis") continue;
+    const name = element.dataset["part"] ?? element.textContent?.trim().slice(0, 40) ?? "";
+    found.push(`${element.tagName.toLowerCase()} "${name}"`);
+  }
+  return found;
+}
+
+/** Each visible icon's colour, the colour behind it, and whether it is drawn mirrored. */
+export function icons(): IconFacts[] {
+  return [...document.querySelectorAll("svg")]
+    .filter((svg) => svg.checkVisibility())
+    .map((svg) => {
+      let background = "rgba(0, 0, 0, 0)";
+      for (let at: Element | null = svg; at !== null; at = at.parentElement) {
+        background = getComputedStyle(at).backgroundColor;
+        if (background !== "rgba(0, 0, 0, 0)" && background !== "transparent") break;
+      }
+      const style = getComputedStyle(svg);
+      return {
+        name: svg.getAttribute("class") ?? "",
+        color: style.color,
+        background,
+        transform: style.transform,
+        scale: style.scale,
+      };
+    });
+}
+
+export interface TextColours {
+  readonly target: string;
+  readonly color: string;
+  readonly background: string;
+}
+
+/** The text colour of each element, and the first colour behind it that is not see-through. */
+export function textColours(selectors: readonly string[]): TextColours[] {
+  return selectors.map((target) => {
+    const element = document.querySelector(target);
+    let background = "rgba(0, 0, 0, 0)";
+    for (let at = element; at !== null; at = at.parentElement) {
+      background = getComputedStyle(at).backgroundColor;
+      if (background !== "rgba(0, 0, 0, 0)" && background !== "transparent") break;
+    }
+    return { target, color: element === null ? "" : getComputedStyle(element).color, background };
+  });
+}
+
+/** The boxes of every open menu and popup, and of the browser's page. */
+export function popupsAndPage(): { readonly popups: Box[]; readonly page: Box | undefined } {
+  const popups = [...document.querySelectorAll("[role=menu], [role=dialog], [data-overlay]")]
+    .filter((element) => element.checkVisibility())
+    .map((element) => {
+      const r = element.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    });
+  const r = document.querySelector("[data-part=page]")?.getBoundingClientRect();
+  const page = r === undefined ? undefined : { x: r.x, y: r.y, width: r.width, height: r.height };
+  return { popups, page };
+}

@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
-import { App } from "./App.tsx";
+import { Root } from "./Root.tsx";
 import { startI18n } from "./i18n.ts";
 
 const { settings, setAside } = await window.applycalm.getSettings();
@@ -11,7 +11,7 @@ if (root === null) throw new Error("index.html has no #root");
 createRoot(root).render(
   <StrictMode>
     <I18nextProvider i18n={i18n}>
-      <App initial={settings} setAside={setAside} />
+      <Root initial={settings} setAside={setAside} />
     </I18nextProvider>
   </StrictMode>,
 );

@@ -47,5 +47,139 @@
       "zoom": "Zoom",
       "front": "Bring All to Front"
     }
+  },
+  "frame": {
+    "navigation": "Pages",
+    "applications": "Applications",
+    "workspace": "Workspace",
+    "profile": "My profile",
+    "cv": "CV",
+    "answers": "Saved answers",
+    "settings": "Settings",
+    "workingOn": "Working on",
+    "showSidebar": "Show the sidebar"
+  },
+  "preview": {
+    "notDrawn": "This page is not drawn yet."
+  },
+  "status": {
+    "inbox": "Inbox",
+    "inProgress": "In progress",
+    "needsYou": "Needs you",
+    "ready": "Ready to submit",
+    "applied": "Applied",
+    "interview": "Interview",
+    "offer": "Offer",
+    "archived": "Archived"
+  },
+  "route": {
+    "site": "Employer's site",
+    "board": "Job board",
+    "email": "Email"
+  },
+  "workspace": {
+    "status": "Status",
+    "moveTo": "Move to",
+    "markApplied": "Mark as applied",
+    "approveCv": "Approve CV",
+    "goToQuestion": "Answer the question",
+    "facts": "Facts",
+    "activity": "Activity"
+  },
+  "facts": {
+    "route": "Route",
+    "site": "Site",
+    "siteConfirmed": "Confirmed",
+    "confirmSite": "Confirm site",
+    "deadline": "Deadline",
+    "salary": "Salary",
+    "location": "Location",
+    "cv": "CV"
+  },
+  "feed": {
+    "worked": "Worked for {{duration}}",
+    "working": "Working for {{duration}}",
+    "openedJob": "Opened the job page",
+    "readJob": "Read the job description",
+    "foundApplyPage": "Found the employer's application page",
+    "readProfile": "Read your profile and CV",
+    "comparedFit": "Compared the role with your experience",
+    "wroteCv": "Wrote a CV for this role",
+    "savedPdf": "Saved the CV as a PDF",
+    "openedForm": "Opened the application form",
+    "filledContact": "Filled your name, email and phone",
+    "attachedCv": "Attached the CV",
+    "filledHistory": "Filled the work history",
+    "usedSaved": "Used a saved answer",
+    "checkedForm": "Checked each field against your profile",
+    "stoppedBeforeSubmit": "Stopped before Submit",
+    "filling": "Filling the form"
+  },
+  "site": {
+    "question": "Is this the employer's site?",
+    "confirm": "This is the employer's site",
+    "reject": "Not this site",
+    "confirmed": "Employer's site confirmed"
+  },
+  "fit": {
+    "title": "How you fit",
+    "strengths": "Matches",
+    "gaps": "Gaps",
+    "tailor": "Tailor and fill",
+    "skip": "Skip",
+    "chosen": "You chose Tailor and fill"
+  },
+  "cv": {
+    "title": "CV changes",
+    "keep": "Keep this change",
+    "kept": "Kept",
+    "dropped": "Dropped",
+    "from": "From {{entry}}",
+    "approvedAt": "Approved at {{time}}"
+  },
+  "question": {
+    "title": "A question for you",
+    "answer": "Your answer",
+    "send": "Send answer",
+    "save": "Save for later applications",
+    "sentAt": "Sent at {{time}}",
+    "saved": "Saved for later applications"
+  },
+  "ready": {
+    "filled": "Fields filled",
+    "fromProfile": "From your profile",
+    "fromSaved": "From saved answers",
+    "answered": "Answered today",
+    "attached": "CV attached",
+    "review": "Review the form",
+    "picture": "The filled form"
+  },
+  "composer": {
+    "label": "Message to the agent",
+    "placeholder": "Write to the agent",
+    "send": "Send",
+    "stop": "Stop"
+  },
+  "browser": {
+    "label": "Browser",
+    "tabs": "Tabs",
+    "newTab": "New tab",
+    "closeTab": "Close tab",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "address": "Address",
+    "agentDriving": "Agent is filling",
+    "personDriving": "You have control",
+    "takeControl": "Take control",
+    "handBack": "Hand back",
+    "saveJob": "Save this job",
+    "page": "The employer's page"
+  },
+  "waiting": {
+    "site": "Site to confirm",
+    "fit": "Fit to review",
+    "question": "Question waiting",
+    "cvChanges": "CV to review"
   }
 }

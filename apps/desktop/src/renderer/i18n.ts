@@ -1,8 +1,9 @@
 import { createInstance, type i18n } from "i18next";
-import { initReactI18next } from "react-i18next";
+import { Schema } from "effect";
+import { initReactI18next, useTranslation } from "react-i18next";
 import ar from "../../locales/ar/app.json";
 import en from "../../locales/en/app.json";
-import { directionOf, type Language } from "../shared/settings.ts";
+import { directionOf, type Language, LanguageSchema } from "../shared/settings.ts";
 
 declare module "i18next" {
   interface CustomTypeOptions {
@@ -33,4 +34,12 @@ export async function startI18n(language: Language): Promise<i18n> {
   });
   showLanguage(instance, language);
   return instance;
+}
+
+const isLanguage = Schema.is(LanguageSchema);
+
+/** The page's language, for the dates, times and numbers drawn in it. */
+export function useLanguage(): Language {
+  const { i18n: instance } = useTranslation();
+  return isLanguage(instance.language) ? instance.language : "en";
 }
