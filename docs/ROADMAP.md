@@ -72,6 +72,7 @@ Built in three steps, each usable on its own.
 - [ ] Applications list with statuses, and the archived job description.
 - [ ] Network hold (guard layer 3) for Greenhouse.
 - [ ] Saved answers screen.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P1**, as the owner chose on 2026-12-01.
 
 ### Exit test
 
@@ -94,6 +95,7 @@ Built in three steps, each usable on its own.
 - [ ] Hand a thread over to another harness or model mid-application ([ARCHITECTURE §3.7](./ARCHITECTURE.md)).
 - [ ] Helper agents: `ac_delegate` and `@model`, read-only.
 - [ ] Thread basics from T3 Code: queue or steer a follow-up, pin, settle, snooze, archive, search, resume after restart.
+- [ ] The posting watch: a posting that closes before the user applied marks the application **Posting closed** and settles its thread ([ARCHITECTURE §6.3](./ARCHITECTURE.md)). Each primary playbook records its `posting_closed` answers.
 - [ ] Lever and Ashby playbooks, tested, with network hold.
 - [ ] **Save this job** in the toolbar, which on restricted sites records the address and tab title only.
 - [ ] Prepared pack for job-board-only applications, and email drafts.
@@ -101,6 +103,7 @@ Built in three steps, each usable on its own.
 - [ ] Public repository, contributor guide for playbooks, security and privacy page, short demo video.
 - [ ] Contributor guide for code: the test-first rule, the merge gates and the rules for coding agents.
 - [ ] Council review in CI for outside pull requests, with API keys and the rules in [ENGINEERING §4.6](./ENGINEERING.md).
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P2**, as the owner chose on 2026-12-01.
 
 ### Exit test
 
@@ -121,6 +124,7 @@ This is the point to decide whether to continue to Phase 3. Real use by develope
 - [ ] Workday playbook and other systems common outside tech, chosen from real job listings in several fields.
 - [ ] Research where Arabic-speaking job seekers actually apply (regional job boards, employer sites, email), read each board's terms, and decide the route for each. Test how application systems read an Arabic CV.
 - [ ] Error messages and recovery written for people who cannot debug.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P3**, as the owner chose on 2026-12-01.
 
 ### Exit test
 
@@ -136,6 +140,7 @@ Five non-technical people each install ApplyCalm, connect an AI and prepare one 
 - [ ] Pairing by QR code, with approval on the desktop and per-device revocation.
 - [ ] **Needs you** list on the phone.
 - [ ] Live tab view with touch, keyboard and **Take control**.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P4**, as the owner chose on 2026-12-01.
 
 ### Exit test
 
@@ -153,6 +158,7 @@ Prepare five applications on the desktop, walk away, and finish all five from a 
 - [ ] Optional status tracking from the user's inbox.
 - [ ] More CV templates.
 - [ ] Profiles for more agents from the ACP registry, starting with Google Antigravity.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P5**, as the owner chose on 2026-12-01.
 
 ---
 

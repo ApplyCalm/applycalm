@@ -492,7 +492,7 @@ Stored in `~/Documents/ApplyCalm/` by default, so it is easy to find and back up
 - **`experience_items`**: `id`, `type` (`role | project | education | certification | achievement`), `org`, `title`, `start_date`, `end_date`, `verified_bullets_json`, `skills_json`
 - **`cvs`**: `id`, `name`, `language`, `title`, `summary`, `entry_ids_json` (the profile entries it shows, in order), `template`, `last_used_at`, `updated_at`
 - **`qa_memory`**: `id`, `question_canonical`, `question_variants_json`, `answer_text`, `category` (`logistics | motivation | compensation | eeo | custom`), `auto_fill`, `updated_at`
-- **`applications`**: `id`, `company`, `role_title`, `source_url`, `apply_url`, `route` (`employer_site | board_only | email`), `ats_type`, `status`, `cv_id` (the CV chosen for this job), `fit_summary_json`, `workspace_dir`, `applied_at`, `created_at`
+- **`applications`**: `id`, `company`, `role_title`, `source_url`, `apply_url`, `route` (`employer_site | board_only | email`), `ats_type`, `status`, `cv_id` (the CV chosen for this job), `posting_state` (`open | closed | unchecked`), `posting_checked_at`, `posting_closed_at`, `fit_summary_json`, `workspace_dir`, `applied_at`, `created_at`
 - **`confirmed_sites`**: `id`, `application_id`, `domain`, `confirmed_at`
 - **`agent_runs`**: `id`, `application_id`, `harness_id`, `model_label`, `parent_run_id` (set for helpers), `state`, `pause_reason`, `events_json`, `handover_brief_json`, `started_at`, `ended_at`
 - **`thread_state`**: `application_id`, `pinned`, `settled_at`, `snoozed_until`, `archived_at`
@@ -503,6 +503,17 @@ Stored in `~/Documents/ApplyCalm/` by default, so it is easy to find and back up
 There is no table or file for AI keys or tokens. ApplyCalm has none.
 
 Sensitive values (government ID, date of birth, bank details, passwords) are never written to `qa_memory` or `answers.json`.
+
+### 6.3 The posting watch
+
+ApplyCalm follows each job's posting, as T3 Code follows a pull request, and the owner chose on 2026-12-01 what a closed posting does (PRD, Journey B, step 10).
+
+- **No AI.** The main process checks the posting itself. No harness runs and no tokens are spent.
+- **When.** When the user opens the application, and once a day while ApplyCalm runs.
+- **How.** The playbook of the job's system says what a closed posting answers, in its `posting_closed` field ([ATS_PLAYBOOKS](./ATS_PLAYBOOKS.md)). A site with no playbook counts as closed when the job's address answers 404 or 410. Any other answer leaves the state as it was.
+- **What it sends.** One request for the job's address, with no cookies and no personal data. The browser's profile is not used.
+- **Where it never looks.** A posting on a restricted site (§4) stays `unchecked`.
+- **What changes.** Before the user applied, a closed posting marks the application **Posting closed**, settles its thread and stops the agent. After, `posting_closed_at` records the day and the status stays.
 
 ---
 

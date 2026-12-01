@@ -72,6 +72,7 @@ These rules apply from the first line of app code. `docs/CHECKS.md` lists the ch
 26. **Start every entry point with its check.** Every Electron IPC handler and every `ac_` MCP tool parses its input with a schema before it uses it. The harness and the page are untrusted callers.
 27. **Never call Bun in shipped code.** No `bun:` import and no `Bun.` call in code that ships in the app ([ENGINEERING §1.2](./docs/ENGINEERING.md)).
 28. **Never change the guard as a side effect.** A change to the action guard, the MCP tool definitions, the harness lockdown or the restricted-site list is its own task, and the owner reads it line by line.
+29. **Build what T3 Code has, wherever it serves job applications.** `docs/T3_FEATURES.md` gives every T3 Code feature a phase. Leave one out only when it is specific to code or breaks a safety rule or a principle of the README, and say which in its row. Before you build a feature, read its row and how T3 Code's source does it. The owner chose this on 2026-12-01. By eye.
 
 ### When you hand off
 
