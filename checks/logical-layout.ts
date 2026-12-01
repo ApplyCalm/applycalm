@@ -1,4 +1,4 @@
-import { lineOf, withoutComments, type Finding } from "./lib.ts";
+import { lineOf, withoutComments, withoutToolDescriptions, type Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 
 // ARCHITECTURE §12.3: layout uses start and end, so Arabic mirrors it. These name a side instead.
@@ -56,7 +56,7 @@ function codeFaults(code: string): Found[] {
 }
 
 function faultsIn(path: string, text: string): Array<{ line: number; found: string }> {
-  const code = withoutComments(text);
+  const code = withoutToolDescriptions(path, withoutComments(text));
   if (path.endsWith(".css")) {
     return code
       .split("\n")
