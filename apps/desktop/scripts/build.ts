@@ -1,7 +1,7 @@
 // Builds the desktop app into an unpacked macOS app.
 //   bun apps/desktop/scripts/build.ts          a build for a person, in apps/desktop/dist/pack
-//   bun apps/desktop/scripts/build.ts --test   a build for the end-to-end tests, with no Dock icon,
-//                                              in apps/desktop/dist/pack-test
+//   bun apps/desktop/scripts/build.ts --test   a build for the end-to-end tests, with no Dock icon
+//                                              and a bundle ID of its own, in apps/desktop/dist/pack-test
 // Bun bundles the main process and the preload script, Vite builds the page, electron-builder packs.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -88,7 +88,8 @@ await pack({
   projectDir: stage,
   targets: Platform.MAC.createTarget("dir"),
   config: {
-    appId: "com.applycalm.desktop",
+    // The tests watch which app is in front by bundle ID, so a person's own copy must not share it.
+    appId: forTests ? "com.applycalm.desktop.test" : "com.applycalm.desktop",
     productName: "ApplyCalm",
     directories: { output },
     files: ["**/*"],

@@ -9,7 +9,7 @@ import { type Browser, chromium, type Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-export const BUNDLE_ID = "com.applycalm.desktop";
+export const BUNDLE_ID = "com.applycalm.desktop.test";
 export const STEP_MS = 30_000;
 // Bun's node:test gives each test and hook 5 s unless told otherwise.
 export const LIMIT = { timeout: 120_000 };
