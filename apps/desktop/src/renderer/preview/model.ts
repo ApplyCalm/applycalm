@@ -149,6 +149,27 @@ export interface Listed {
   readonly waiting?: Waiting;
 }
 
+/** Something that happened to an application, as its record keeps it. */
+export type RecordEvent =
+  | { readonly kind: "saved"; readonly at: Date }
+  | { readonly kind: "applied"; readonly at: Date }
+  | { readonly kind: "moved"; readonly at: Date; readonly to: Status };
+
+/**
+ * An application that is not in progress, as its record keeps it: what was sent, the answers
+ * given, the job description as it was saved, and what happened (PRD, Journey B step 9).
+ */
+export interface Kept extends Listed {
+  /** The employer's site, when the application goes through one. */
+  readonly site?: string;
+  readonly siteConfirmed: boolean;
+  readonly salary?: Money;
+  readonly cv?: { readonly file: string; readonly version: string };
+  readonly answers: readonly { readonly question: string; readonly answer: string }[];
+  readonly job: { readonly language: "en" | "ar"; readonly text: readonly string[] };
+  readonly events: readonly RecordEvent[];
+}
+
 export interface Application {
   readonly id: string;
   readonly role: string;

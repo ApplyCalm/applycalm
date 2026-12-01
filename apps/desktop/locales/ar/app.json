@@ -62,6 +62,15 @@
   "applications": {
     "addJob": "إضافة وظيفة"
   },
+  "record": {
+    "cvSent": "السيرة المرسلة",
+    "answers": "الإجابات المقدَّمة",
+    "job": "وصف الوظيفة",
+    "activity": "النشاط",
+    "saved": "حُفظت الوظيفة",
+    "applied": "تم التقديم",
+    "moved": "نُقل إلى {{status}}"
+  },
   "profile": {
     "addEntry": "إضافة بند",
     "email": "البريد الإلكتروني",

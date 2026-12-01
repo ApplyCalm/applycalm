@@ -62,6 +62,15 @@
   "applications": {
     "addJob": "Add job"
   },
+  "record": {
+    "cvSent": "CV sent",
+    "answers": "Answers given",
+    "job": "Job description",
+    "activity": "Activity",
+    "saved": "Job saved",
+    "applied": "Applied",
+    "moved": "Moved to {{status}}"
+  },
   "profile": {
     "addEntry": "Add entry",
     "email": "Email",
