@@ -190,6 +190,8 @@ export const threadConfig = (input: {
   include_apps_instructions: false,
   include_collaboration_mode_instructions: false,
   "tools.experimental_request_user_input.enabled": false,
+  // Off by default, but the user's config can turn the plan tool on.
+  "tools.update_plan.enabled": false,
   "agents.enabled": false,
   // The user's notify program gets each turn's input and the model's last answer. An empty
   // list registers none; `features.hooks` does not cover it.
