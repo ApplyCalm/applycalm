@@ -24,7 +24,7 @@ In hand: the pull request from the branch `phase1-start`, with these choices in 
 - Write a salary range's currency by its Arabic name, so no symbol sits in a right-to-left line.
 - Run the renderer's tests on Electron's Node and expect the forms the app shows. CI's Check job has failed since 9577541 on a test that expected the Arabic weekday Bun gives on this Mac, while Electron and Bun on CI both write it with the article.
 
-Next: the other four changes, each with a failing test first. Then Claude runs the measured pass again and shows the owner, who approves the design or asks for more changes.
+Next: the other three changes, each with a failing test first. Then Claude runs the measured pass again and shows the owner, who approves the design or asks for more changes.
 
 ## Next
 
@@ -42,8 +42,7 @@ Next: the other four changes, each with a failing test first. Then Claude runs t
 12. Before the browser or the guard ships, look again at two settings of a person's build, from the same review: it accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages, and the `enableCookieEncryption` fuse is off, so the browser's sign-ins would be stored as plain text.
 13. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them. Claude found this in the council's review of pull request 19.
 14. Once pull request 19 is merged, add the root `package.json` to `checks/judge-paths.txt` in a pull request of its own, as the owner chose on 2026-12-01. Adding it on the branch of 19 would make CI refuse 6f413ad, an earlier commit there that changed the root scripts with app code.
-15. When the owner reads the Arabic text, include money ranges. CLDR writes Orchard Lane's salary in Arabic as `55,000–65,000 UK£`, and a right-to-left line shows it as `£UK 65,000–55,000`. Fernbrook's euro range turns round the same way, as `€ 92,000–78,000`.
-16. The Workspace test "the feed follows its newest entry until the person scrolls back" failed once in a full end-to-end run, with the newest entry 104 px below the view, and passed in every run since. If it fails again, find out whether the test reads the feed before its resize observer has run.
+15. The Workspace test "the feed follows its newest entry until the person scrolls back" failed once in a full end-to-end run, with the newest entry 104 px below the view, and passed in every run since. If it fails again, find out whether the test reads the feed before its resize observer has run.
 
 ## Questions
 
@@ -55,6 +54,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 In Arabic a salary range names its currency in words, as the owner chose, such as يورو after the figures. A right-to-left line had drawn the pound's symbol UK£ with its letters after the sign. A unit test failed on it before the change. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 CI's Check job downloads Electron with Electron's own installer before the tests, since the install runs no package's script and the renderer's tests now run on Electron's Node. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The renderer's tests run on Electron's Node, as the owner chose. `bun run test` runs the rest on Bun, then `apps/desktop/scripts/unit.ts`. Two expectations in the format test had matched Bun's ICU on this Mac, not the app's: Electron writes the short Arabic weekday with the article, and a plain space before the Arabic mark of the morning. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The made-up employer's page in the Workspace stays light when the app is dark, as most sites' forms do. It had taken the app's dark colours. The colour tokens are now `@theme inline` in Tailwind, so the page's own light values reach its utilities. A test failed on it before the fix. The oldest log line moved to `docs/log/2026-12.md`.
@@ -84,4 +84,3 @@ Each one waits for the owner.
 - 2026-12-01 The screen-text check reads an attribute over several lines or with spaces around =, finds words anywhere in an attribute's expression, skips comments, and reads the main process too: a `label` or `title` property and an element's `.title` set to words are refused. GPT, Gemini and Claude found the gaps.
 - 2026-12-01 The message check now refuses an English namespace that Arabic has no file for, an app with English alone, a file that is not an object and an empty object in place of a message. It reads no call inside a comment, and reads `t?.(` and `t (` as calls. The three council reviewers found these. Comment blanking moved to `checks/lib.ts` for every check to share.
 - 2026-12-01 The app reads a system language written with an underscore, such as `ar_EG`, by its base language, as the council found. A unit test gave English for it before the fix.
-- 2026-12-01 The app cancels any download its page starts, as the council asked. Before the fix an end-to-end test saw a download from the page finish.
