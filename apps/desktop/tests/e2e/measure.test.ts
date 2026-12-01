@@ -31,7 +31,12 @@ const sound: Structure = {
   parts: [],
   width: 1280,
 };
-const icon = { name: "lucide lucide-plus", transform: "none", scale: "none" };
+const icon = {
+  name: "lucide lucide-plus",
+  transform: "none",
+  scale: "none",
+  size: 16,
+};
 
 void test("a weight above 500 is a fault, apart from where the brief allows it", () => {
   assert.equal(textFaults([{ ...run("Maya Haddad", 20), weight: 600 }]).length, 1);
@@ -112,6 +117,12 @@ void test("an icon under 3 to 1, or an unflipped pointing icon in Arabic, is a f
   assert.deepEqual(iconFaults([pointing], false), []);
   assert.equal(iconFaults([pointing], true).length, 1);
   assert.deepEqual(iconFaults([{ ...pointing, scale: "-1 1" }], true), []);
+});
+
+void test("icons in more than one size are a fault", () => {
+  const ink = { ...icon, color: "rgb(0, 0, 0)", background: "rgb(255, 255, 255)" };
+  assert.deepEqual(iconFaults([ink, { ...ink, size: 16 }], false), []);
+  assert.equal(iconFaults([ink, { ...ink, size: 14 }], false).length, 1);
 });
 
 void test("a part that starts elsewhere in Arabic than in English is a fault", () => {

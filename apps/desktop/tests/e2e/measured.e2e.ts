@@ -155,6 +155,8 @@ function plantFaults(): void {
   for (const link of document.querySelectorAll("nav a")) link.setAttribute("aria-current", "page");
   const icon = document.querySelector("svg");
   if (icon !== null) icon.style.color = "#eeeeee";
+  const small = document.querySelectorAll<SVGElement>("svg.lucide")[1];
+  if (small !== undefined) Object.assign(small.style, { width: "14px", height: "14px" });
   const form = document.createElement("form");
   for (const field of [document.createElement("input"), document.createElement("input")]) {
     field.setAttribute("aria-label", "Email");
@@ -193,6 +195,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
       /sits over|Over the product's name" sits/,
       /^More than one current entry/,
       /has a contrast of/,
+      /^Icons in 2 sizes: 14, 16 px/,
       /^Two fields labelled "Email"/,
       /^A popup lies over the page/,
       /^Console error: A planted error/,

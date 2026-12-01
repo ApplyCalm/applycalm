@@ -20,7 +20,7 @@ export function CheckboxField({ label, defaultChecked = false }: CheckboxFieldPr
         className={`grid size-4 shrink-0 place-items-center rounded-chip border border-line-strong bg-surface data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent ${FOCUS}`}
       >
         <Checkbox.Indicator>
-          <Icon icon={Check} className="size-3" />
+          <Icon icon={Check} />
         </Checkbox.Indicator>
       </Checkbox.Root>
       <label htmlFor={id}>{label}</label>

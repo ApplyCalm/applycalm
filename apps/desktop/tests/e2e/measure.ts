@@ -128,6 +128,12 @@ export function iconFaults(found: readonly IconFacts[], rtl: boolean): string[] 
     if (rtl && POINTING.test(icon.name) && !flipped)
       faults.push(`${icon.name} points the English way`);
   }
+  const sizes = [
+    ...new Set(
+      found.filter((icon) => icon.name.includes("lucide")).map((icon) => Math.round(icon.size)),
+    ),
+  ].toSorted((a, b) => a - b);
+  if (sizes.length > 1) faults.push(`Icons in ${sizes.length} sizes: ${sizes.join(", ")} px`);
   return faults;
 }
 

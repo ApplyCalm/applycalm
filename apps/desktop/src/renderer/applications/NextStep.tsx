@@ -23,7 +23,7 @@ export function NextStep({ application }: { readonly application: Listed }) {
   };
   return (
     <span data-next="" className="flex shrink-0 items-center gap-1 text-meta text-ink-muted">
-      <Icon icon={mark.icon} className={`size-3.5 ${mark.tone}`} />
+      <Icon icon={mark.icon} className={mark.tone} />
       {words[application.waiting]}
     </span>
   );
