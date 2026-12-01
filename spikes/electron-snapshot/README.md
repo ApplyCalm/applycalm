@@ -83,6 +83,8 @@ The snapshot from round 1:
 
 ## Findings for Phase 1
 
+Each finding has an answer in [ARCHITECTURE §4.5](../../docs/ARCHITECTURE.md), written on 2026-12-01.
+
 The findings from "Child frames start after Playwright's setup" to "The relay's life cycle" come from the council review of 2026-11-30: three reviewers from three vendors, as [ENGINEERING §4](../../docs/ENGINEERING.md) describes.
 
 - **Cross-site iframes, and why they stalled.** Playwright asks Chromium to pause each new child frame until Playwright has set it up, then resumes it with `Runtime.runIfWaitingForDebugger`. Through Electron's debugger the resume was answered, but the frame never committed, its load event never came, and `page.goto` timed out in every round. An iframe on the same site was not affected, because it gets no target of its own.
