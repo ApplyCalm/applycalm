@@ -36,6 +36,8 @@ In hand on the branch `tar-8`, after `main`: a high advisory on `tar` 7.5.24 (GH
 
 In hand on the branch `core-storage`, after `new-workspace`: the first storage, in `packages/core`, as ARCHITECTURE §6 names it. Its first migration creates `candidate_profile` and `experience_items` with the columns of §6.2, through Effect SQL and `@effect/sql-sqlite-node`, both already approved. The folder that holds `applycalm.db` is an argument, so no test touches `~/Documents/ApplyCalm`. Its tests run on Electron's Node only, as the owner chose on 2026-11-30, in a folder inside the repository that git ignores. The package saves and loads the one profile and adds and lists its entries, and its 11 tests pass on Electron 45's Node from `bun run test`. Nothing in the app uses it yet. The owner chose on 2026-12-02 that the profile also keeps the screen's headline, notice period and languages, which a second migration adds, and that the database lives in Electron's app data folder, beside `settings.json`, in a `workspace` folder as Electron's docs advise. ARCHITECTURE §6.1 and §6.2 say so. The shapes Claude chose for the JSON columns wait under Questions 5. The owner also chose on 2026-12-02 to clear the minimatch advisory with an ignore flag, in pull request 32 to `main`, and to build the Codex client next. Later on the same branch, the runner reads `packages/core/tests` recursively and skips `tests/runs`, so a migration's test in `tests/migrations` runs too (rule 17).
 
+In hand on the branch `profile-storage`, after `core-storage`: My profile on real storage. The owner chose on 2026-12-02 how its rows map (ARCHITECTURE §6.2), and to draw four states first: the empty profile, the contact facts form, the new-job form and the new-entry form. They are drawn as preview pages at `#preview/first/profile`, `#preview/first/profile/contact`, `#preview/profile/contact`, `#preview/profile/new-job` and `#preview/profile/lumen-atlas/new`. My profile itself changes: "Add job" is its main action, a job adds its entries with "Add entry", and the contact facts have an Edit. The pictures wait for the owner's yes. Then the screens are wired to SQLite over IPC.
+
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
@@ -55,6 +57,8 @@ In hand on the branch `core-storage`, after `new-workspace`: the first storage, 
 15. As a task of its own, which the owner reads line by line (AGENTS.md, rule 28), give the agent the tools to read the user's CVs and propose one for a job ([ARCHITECTURE §7](./docs/ARCHITECTURE.md)).
 16. Build ARCHITECTURE §4.5 for the person's tab: popups as managed child tabs, downloads into the application's `downloads` folder, and a form posted to a new window. Today the tab refuses all three.
 17. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
+18. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
+19. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
 
 ## Questions
 
