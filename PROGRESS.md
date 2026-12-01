@@ -75,6 +75,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 The guard tells whether an upload is inside the application's folder with `path.relative`, in place of a regular expression that CodeQL found slow on a path of many slashes.
 - 2026-12-02 The guard reads a tag and its type without regard to case, as HTML does, and counts a button of a type HTML does not know as one that submits its form.
 - 2026-12-02 After an automated security review, the guard refuses a button that calls itself a checkbox or an option, refuses a line break typed into a one-line field, and hands the tab over when the agent chooses, ticks or uploads on a host the person did not confirm. The review's point on home addresses waits under Questions.
 - 2026-12-02 The action guard's decision is built as a pure function in `packages/browser-engine`: which page the agent may open and which act it may take, for layers 1, 2, 5 and 6 of ARCHITECTURE §4.4. A test tries every submit control against every kind of playbook, and fails when the guard is broken on purpose.
@@ -104,4 +105,3 @@ Each one waits for the owner.
 - 2026-12-01 The owner approved the CVs page, the fit card's choice of CV and the "Posting closed" mark, and kept a closed posting's application in its status's group. The brief drops "not yet approved", and `docs/design/approved/` now holds 136 pictures, each one decoding to the same pixels as the measured pass's PNG. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 Drew the CVs page, the fit card's choice of CV and the "Posting closed" mark as preview pages on made-up data, with three CVs, one of them in Arabic, and a posting that closed before and after the person applied. The brief marks each as not yet approved. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The Ready card's file name starts at the page's start edge in Arabic, as the role does, through `CutText`. The wider far-edge rule found it. Its pictures in `docs/design/approved/` change when the owner approves the next design. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-01 The measured pass's far-edge rule now reads a `bdi`, which takes its direction from its text as `dir="auto"` does, and skips an element with no text. It found the Ready card's file name at the far edge in Arabic, in pictures the owner approved. The next commit fixes it. The oldest log line moved to `docs/log/2026-12.md`.
