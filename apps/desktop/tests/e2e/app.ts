@@ -1,11 +1,12 @@
 // Starts the packaged test build in the background and attaches Playwright over its DevTools
 // port, as T3 Code's scripts/smoke-desktop-app.ts does (spikes/electron-e2e).
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { env } from "node:process";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, type Page } from "playwright-core";
+import type { Settings } from "../../src/shared/settings.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const BUNDLE_ID = "com.applycalm.desktop";
@@ -19,7 +20,7 @@ export interface RunningApp {
 }
 
 function appExecutable(): string {
-  const pack = join(desktop, "dist", "pack");
+  const pack = join(desktop, "dist", "pack-test");
   const arch = existsSync(pack)
     ? readdirSync(pack).find((name) => existsSync(join(pack, name, "ApplyCalm.app")))
     : undefined;
@@ -74,8 +75,14 @@ async function stop(child: ChildProcess, browser: Browser | undefined): Promise<
   if (!stopped) child.kill("SIGKILL");
 }
 
-/** Starts the app on `userData`, and waits until its page has rendered the settings. */
-export async function startApp(userData: string): Promise<RunningApp> {
+/**
+ * Starts the app on `userData`, and waits until its page has rendered the settings. With
+ * `settings`, the app starts from them, whatever this Mac's own language and appearance.
+ */
+export async function startApp(userData: string, settings?: Settings): Promise<RunningApp> {
+  if (settings !== undefined) {
+    writeFileSync(join(userData, "settings.json"), `${JSON.stringify(settings)}\n`);
+  }
   // Only what the app needs: no ELECTRON_RUN_AS_NODE from a runner that is Electron itself.
   const child = spawn(appExecutable(), ["--remote-debugging-port=0"], {
     stdio: ["ignore", "ignore", "pipe"],
