@@ -215,6 +215,31 @@ void test("a download the page starts is cancelled", LIMIT, async () => {
   }
 });
 
+// document.fonts.check answers true when no face matches at all, so the test loads each face.
+void test(
+  "the page draws its text in IBM Plex, Latin and Arabic, from the app's files",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("fonts"), ENGLISH);
+    try {
+      const found = await app.page.evaluate(async () => {
+        const latin = await document.fonts.load('14px "IBM Plex Sans"', "Apply");
+        const arabic = await document.fonts.load('14px "IBM Plex Sans Arabic"', "اللغة");
+        return {
+          latin: latin.length,
+          arabic: arabic.length,
+          body: getComputedStyle(document.body).fontFamily.split(",")[0],
+        };
+      });
+      assert.ok(found.latin > 0, "no IBM Plex Sans face for Latin text");
+      assert.ok(found.arabic > 0, "no IBM Plex Sans Arabic face for Arabic text");
+      assert.equal(found.body, '"IBM Plex Sans"');
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the page can load its own address again", LIMIT, async () => {
   const app = await startApp(freshFolder("own-address"), ENGLISH);
   try {
