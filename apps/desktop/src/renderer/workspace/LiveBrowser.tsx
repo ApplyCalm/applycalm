@@ -38,8 +38,11 @@ function usePlacement(area: RefObject<HTMLDivElement | null>, onTrouble: () => v
     };
     const watch = new ResizeObserver(place);
     watch.observe(element);
+    // A change of zoom can move the area in the window's pixels and keep its size in the page's.
+    addEventListener("resize", place);
     return () => {
       watch.disconnect();
+      removeEventListener("resize", place);
       window.applycalm.placeBrowser(null).catch(onTrouble);
     };
   }, [area, onTrouble]);
@@ -49,19 +52,26 @@ interface AddressProps {
   /** The tab's address. The field starts from it, and is made again when it changes. */
   readonly shown: string;
   readonly onTrouble: () => void;
+  /** The bridge answered, so a trouble shown before is over. */
+  readonly onAnswer: () => void;
 }
 
 /** The address the person types. It shows the tab's address after each page opens. */
-function LiveAddress({ shown, onTrouble }: AddressProps) {
+function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState(shown);
   const [refused, setRefused] = useState(false);
+  const submit = async () => {
+    const opened = await window.applycalm.openPage(typed);
+    setRefused(!opened);
+    onAnswer();
+  };
   return (
     <form
       className="mx-1 flex min-w-0 flex-1"
       onSubmit={(event) => {
         event.preventDefault();
-        window.applycalm.openPage(typed).then((opened) => setRefused(!opened), onTrouble);
+        submit().catch(onTrouble);
       }}
     >
       <input
@@ -111,6 +121,7 @@ export function LiveBrowserPane() {
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
+  const onAnswer = useCallback(() => setTrouble(false), []);
   const state = useTabState(onTrouble);
   const open = state !== undefined;
   const name = state?.title === undefined || state.title === "" ? t("browser.newTab") : state.title;
@@ -148,7 +159,12 @@ export function LiveBrowserPane() {
             void window.applycalm.reload().catch(onTrouble);
           }}
         />
-        <LiveAddress key={state?.address} shown={state?.address ?? ""} onTrouble={onTrouble} />
+        <LiveAddress
+          key={state?.address}
+          shown={state?.address ?? ""}
+          onTrouble={onTrouble}
+          onAnswer={onAnswer}
+        />
         <DrivingMark agent={false} />
         <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} disabled />
       </div>

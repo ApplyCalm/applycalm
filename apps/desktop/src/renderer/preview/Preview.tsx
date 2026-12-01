@@ -9,7 +9,7 @@ import type { SettingsState } from "../use-settings.ts";
 import { NewWorkspace } from "../workspace/NewWorkspace.tsx";
 import { Workspace } from "../workspace/Workspace.tsx";
 import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data.ts";
-import { NotBuilt } from "../frame/NotBuilt.tsx";
+import { isNotBuilt, NotBuilt } from "../frame/NotBuilt.tsx";
 import { SettingsPage } from "../settings/SettingsPage.tsx";
 import { PERSON, WORKING_ON } from "./data/index.ts";
 import { findEntry } from "./data/profile.ts";
@@ -51,6 +51,7 @@ function MadeUpPage({ route, state }: PreviewProps) {
   if (page === "applications") return <Applications route={route} selectedId={id} state={state} />;
   if (page === "profile") return <ProfilePage route={route} id={id} state={state} />;
   if (page === "cv") return <Cvs route={route} selectedId={id} state={state} />;
+  if (page === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
   return <NotDrawn route={route} current={destinationOf(page)} state={state} />;
 }
 
@@ -58,12 +59,12 @@ function MadeUpPage({ route, state }: PreviewProps) {
 function FirstRun({ route, state }: PreviewProps) {
   const id = route.split("/")[1];
   if (id === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
-  if (id === "applications") return <NotBuilt route={route} current="applications" state={state} />;
+  if (isNotBuilt(id)) return <NotBuilt route={route} current={id} state={state} />;
   return <NewWorkspace route={route} state={state} />;
 }
 
 const MADE_UP: FrameData = { workingOn: WORKING_ON, person: PERSON, base: "#preview/" };
-const FIRST_RUN_PREVIEW: FrameData = { ...FIRST_RUN, base: "#preview/" };
+const FIRST_RUN_PREVIEW: FrameData = { ...FIRST_RUN, base: "#preview/first/" };
 
 /**
  * The preview pages of DESIGN.md step 4, on made-up data, and under first/ the pages of a first

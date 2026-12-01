@@ -4,7 +4,7 @@ import { type BrowserTab, openTab, type TabState } from "@applycalm/browser-engi
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
-import { AddressTextSchema, type Bounds, PlaceSchema } from "../shared/browser.ts";
+import { AddressTextSchema, type Bounds, PlaceSchema, toWindowPixels } from "../shared/browser.ts";
 import { handle } from "./ipc.ts";
 
 /** Answers the page's browser calls. The tab is made when the first page opens. */
@@ -12,6 +12,9 @@ export function serveBrowser(window: BrowserWindow): void {
   let tab: BrowserTab | undefined;
   let bounds: Bounds | undefined;
   let latest: TabState | null = null;
+  // The page sends its own pixels. The window's zoom is read each time, as the person may change it.
+  const placed = () =>
+    bounds === undefined ? undefined : toWindowPixels(bounds, window.webContents.getZoomFactor());
   const send = (state: TabState) => {
     latest = state;
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.tabState, state);
@@ -20,13 +23,13 @@ export function serveBrowser(window: BrowserWindow): void {
     const address = addressToOpen(typed);
     if (address === undefined) return false;
     tab ??= openTab(window, send);
-    tab.place(bounds);
+    tab.place(placed());
     tab.open(address);
     return true;
   });
   handle(window, CHANNELS.placeBrowser, PlaceSchema, (place) => {
     bounds = place ?? undefined;
-    tab?.place(bounds);
+    tab?.place(placed());
   });
   handle(window, CHANNELS.goBack, Schema.Undefined, () => tab?.back());
   handle(window, CHANNELS.goForward, Schema.Undefined, () => tab?.forward());

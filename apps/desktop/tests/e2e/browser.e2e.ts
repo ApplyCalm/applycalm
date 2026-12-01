@@ -3,7 +3,15 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, type RunningApp, setPageSize, startApp, watchFront } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  type RunningApp,
+  setPageSize,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -60,18 +68,17 @@ void test("a person opens a job's page in the tab, and nothing is submitted", LI
     assert.equal(await app.page.getByRole("button", { name: "Back" }).isDisabled(), true);
     assert.equal(await app.page.getByRole("button", { name: "Reload" }).isDisabled(), false);
     // The tab is a page of its own: it fills the page area, and has none of the app's calls.
-    const inside = await tabPage(app).evaluate(() => ({
-      width: innerWidth,
-      height: innerHeight,
-      bridge: "applycalm" in window,
-    }));
     const area = await app.page.locator("[data-part=browser] [data-part=page]").boundingBox();
     const window = await app.page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
     assert.ok(area !== null, "the page area is not on the page");
-    assert.deepEqual(
-      { width: inside.width, height: inside.height },
-      { width: Math.round(area.width), height: Math.round(area.height) },
+    const size = { width: Math.round(area.width), height: Math.round(area.height) };
+    // The title can arrive before the view is placed, so wait for the tab to take its size.
+    await tabPage(app).waitForFunction(
+      ({ width, height }) => innerWidth === width && innerHeight === height,
+      size,
+      { timeout: STEP_MS },
     );
+    const inside = await tabPage(app).evaluate(() => ({ bridge: "applycalm" in window }));
     assert.ok(area.x >= 0 && area.x + area.width <= window.width, "the tab leaves the window");
     assert.ok(area.y >= 0 && area.y + area.height <= window.height, "the tab leaves the window");
     assert.equal(inside.bridge, false, "the site's page can reach the app's calls");

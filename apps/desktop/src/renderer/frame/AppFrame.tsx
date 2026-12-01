@@ -40,7 +40,7 @@ function destinations(t: TFunction, base: string): NavigationItem[] {
     { id: "profile", icon: UserRound, href: `${base}profile` },
     { id: "cv", icon: FileText, href: `${base}cv` },
     { id: "answers", icon: MessagesSquare, href: `${base}answers` },
-    { id: "settings", icon: Settings, href: "#settings" },
+    { id: "settings", icon: Settings, href: `${base}settings` },
   ] as const;
   return items.map((item) => ({ ...item, name: destinationName(t, item.id) }));
 }
