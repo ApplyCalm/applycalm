@@ -29,16 +29,23 @@ function appExecutable(): string {
   return join(pack, arch, "ApplyCalm.app", "Contents", "MacOS", "ApplyCalm");
 }
 
-/** The bundle ID of the app in front, from macOS's lsappinfo. */
+/**
+ * The bundle ID in lsappinfo's answer about one app. An app with no bundle ID answers [ NULL ],
+ * and one that quit after the question which app is in front answers nothing. Neither is the test
+ * app, which always has its bundle ID.
+ */
+export function bundleIdIn(info: string): string {
+  return /bundleID="([^"]*)"/.exec(info)?.[1] ?? "";
+}
+
+/** The bundle ID of the app in front, from macOS's lsappinfo, or "" for an app with none. */
 export function frontBundleId(): string {
   const front = spawnSync("lsappinfo", ["front"], { encoding: "utf8" });
   const asn = front.stdout.trim();
   if (front.status !== 0 || asn === "") throw new Error(`lsappinfo front failed: ${front.stderr}`);
   const info = spawnSync("lsappinfo", ["info", "-only", "bundleid", asn], { encoding: "utf8" });
-  const id = /bundleID="([^"]*)"/.exec(info.stdout)?.[1];
-  if (info.status !== 0 || id === undefined)
-    throw new Error(`lsappinfo info failed: ${info.stdout}`);
-  return id;
+  if (info.status !== 0) throw new Error(`lsappinfo info failed: ${info.stderr}`);
+  return bundleIdIn(info.stdout);
 }
 
 // Chromium prints the DevTools address on stderr once its port is open.
