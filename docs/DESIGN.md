@@ -93,6 +93,19 @@ Each line is a look that nobody chose. Fix a page that matches one before anyone
 
 Taste has no check. The owner approves the design and the first screen of each kind. A change the owner asks for on one screen is made on every screen.
 
+## The references
+
+The owner named these on 2026-12-01:
+
+| Product       | What to take from it                                                          |
+| :------------ | :---------------------------------------------------------------------------- |
+| T3 Code       | The thread list, the work area and the built-in browser                       |
+| Linear        | A list of records with statuses, and an open record beside it                 |
+| Huntr or Teal | What one application row and one open application show                        |
+| Arc or Dia    | A browser with a side panel, for the built-in browser beside the agent's pane |
+
+The pictures and notes of step 2 are not collected yet.
+
 ## The design brief
 
 Not written yet. Step 3 writes it here.
