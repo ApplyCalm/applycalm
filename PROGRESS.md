@@ -40,6 +40,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Built the check against left and right (rule 23, ARCHITECTURE §12.3): `checks/logical-layout.ts` refuses a class such as `ml-2` or `text-left` and a style property such as `margin-left` in `apps/*/src/`. `bun run check:repo` refused three plants.
 - 2026-12-01 Built the check against words in screen code (rule 23): the linter's `react/jsx-no-literals` refuses JSX text, and `checks/screen-text.ts` refuses words written into an attribute a person reads. The owner approved turning off `react-in-jsx-scope`, which React 19's JSX transform does not need.
 - 2026-12-01 Built the message-file half of the check for rule 23: `checks/messages.ts` refuses a key missing from a language, a key English lacks, an empty message, an unused English key and a key built at run time. `bun run check:repo` refused three planted faults.
 - 2026-12-01 Built the app that starts (DESIGN.md step 1) in `apps/desktop`: Electron serves the page from its own `applycalm://` scheme with a strict content security policy, and the page offers the language and the appearance with Base UI, lucide icons and i18next. The main process keeps both in `settings.json`. Five end-to-end tests pass on Electron's Node, and the app never came to the front. Playwright emulates a light scheme on a page it attaches to, so the tests turn that off.
@@ -69,4 +70,3 @@ Each one waits for the owner.
 - 2026-11-30 Each round of the Electron snapshot spike reads only the records it sent, and the run exits with 1 when closing Playwright fails, as CodeRabbit asked on pull request 4.
 - 2026-11-30 The owner chose `WebContentsView` for embedded tabs, after the Electron snapshot spike.
 - 2026-11-30 Ran the Electron snapshot spike: Playwright, in Electron's main process, took an accessibility snapshot of an embedded `WebContentsView` tab through a relay that opens no port and acted on it, in 20 rounds out of 20, with a cross-site iframe and a file upload. Added `electron` 44.11.5 and `playwright-core` 1.65.1, and pinned `@types/node` 26.6.11, as the owner approved. See [spikes/electron-snapshot](./spikes/electron-snapshot/README.md).
-- 2026-11-30 `AGENTS.md` says what an agent without a question tool does with a decision, as the owner chose after CodeRabbit's review.

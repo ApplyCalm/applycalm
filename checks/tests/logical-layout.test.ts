@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { findLayoutFaults } from "../logical-layout.ts";
+
+const tsx = (text: string) => ({ path: "apps/desktop/src/renderer/Panel.tsx", text });
+const css = (text: string) => ({ path: "apps/desktop/src/renderer/styles.css", text });
+const messagesOf = (file: { path: string; text: string }) =>
+  findLayoutFaults([file]).map((finding) => finding.message);
+
+void test("start and end, and symmetric classes, pass", () => {
+  const classes =
+    "ms-2 me-4 ps-1 pe-3 start-0 end-0 text-start border-s rounded-e-md inset-x-0 px-2";
+  assert.deepEqual(messagesOf(tsx(`<div className="${classes}" />`)), []);
+  assert.deepEqual(messagesOf(css("margin-inline-start: 1rem;\ninset-inline-end: 0;")), []);
+});
+
+void test("left and right in a comment pass", () => {
+  assert.deepEqual(messagesOf(tsx("// the list sits left of the browser\nconst a = 1;")), []);
+  assert.deepEqual(messagesOf(css("/* left of the browser */\nmargin-inline: 0;")), []);
+});
+
+void test("a class or a value that names left or right is a fault", () => {
+  for (const name of [
+    "ml-2",
+    "mr-auto",
+    "pl-4",
+    "pr-1",
+    "left-0",
+    "right-2",
+    "border-l",
+    "border-r-2",
+    "rounded-l-md",
+    "rounded-tr",
+    "text-left",
+    "float-right",
+    "md:ml-2",
+    "-mr-1",
+    "left",
+  ]) {
+    assert.deepEqual(messagesOf(tsx(`<div className="flex ${name}" />`)), [
+      `Line 1 names left or right: ${name}`,
+    ]);
+  }
+});
+
+void test("a style property that names left or right is a fault", () => {
+  for (const line of [
+    "margin-left: 4px;",
+    "  left: 0;",
+    "text-align: right;",
+    "border-top-left-radius: 2px;",
+  ]) {
+    assert.deepEqual(messagesOf(css(line)), [`Line 1 names left or right: ${line.trim()}`]);
+  }
+});
+
+void test("a file outside the app's code is not read", () => {
+  assert.deepEqual(findLayoutFaults([{ path: "spikes/x/page.css", text: "left: 0;" }]), []);
+});

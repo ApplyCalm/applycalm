@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { findAgentsFileFaults } from "./agents-file.ts";
 import { printFindings, readList, repositoryFiles, type Finding } from "./lib.ts";
+import { findLayoutFaults, isAppCode } from "./logical-layout.ts";
 import { findMessageFaults, isMessageFile, isSourceFile } from "./messages.ts";
 import { findHookFaults, findLanguageFaults } from "./one-language.ts";
 import { findPinFaults } from "./pins.ts";
@@ -45,6 +46,7 @@ const findings: Finding[] = [
     files.filter(isSourceFile).map((path) => ({ path, text: read(path) })),
   ),
   ...findScreenTextFaults(files.filter(isScreenCode).map((path) => ({ path, text: read(path) }))),
+  ...findLayoutFaults(files.filter(isAppCode).map((path) => ({ path, text: read(path) }))),
   ...findAgentsFileFaults(read("AGENTS.md"), files, scriptNames()),
   ...findMissingListEntries("checks/skip-list.txt", skipList),
   ...findMissingListEntries("checks/judge-paths.txt", judgePaths),
