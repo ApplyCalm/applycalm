@@ -24,7 +24,9 @@ In hand: the pull request from the branch `phase1-start`, with these choices in 
 - Write a salary range's currency by its Arabic name, so no symbol sits in a right-to-left line.
 - Run the renderer's tests on Electron's Node and expect the forms the app shows. CI's Check job has failed since 9577541 on a test that expected the Arabic weekday Bun gives on this Mac, while Electron and Bun on CI both write it with the article.
 
-All five are drawn. The owner approved the design on 2026-12-01, after two more changes that are drawn too: a row of the list beside a record leaves out its location, and "Move to" keeps every status, so the PRD's sentence changed. Step 6 is done. Next: DESIGN.md step 7, on a branch of its own after `design-brief`. It writes the approved design down, moves its frame and parts into `packages/ui`, deletes the preview pages and keeps their screenshots as the approved design.
+All five are drawn. The owner approved the design on 2026-12-01, after two more changes that are drawn too: a row of the list beside a record leaves out its location, and "Move to" keeps every status, so the PRD's sentence changed. Step 6 is done.
+
+Step 7 is under way on the branch `design-build`, after `design-brief`. The owner chose on 2026-12-01 to keep all 96 screenshots of the preview pages in `docs/design/approved/` as lossless WebP, about 8.4 MB, and to keep each preview page until the real screen that replaces it is built. The owner also weighed Tauri and GPUI against Electron's memory that day and kept Electron, with a memory budget for the browser (Next 16). Next: the screenshots, then the checks for left and right and for words in code extended to `packages/*/src`, then the frame, the parts and the tokens moved into `packages/ui`, taking their words from the app.
 
 ## Next
 
@@ -43,6 +45,7 @@ All five are drawn. The owner approved the design on 2026-12-01, after two more 
 13. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them. Claude found this in the council's review of pull request 19.
 14. Once pull request 19 is merged, add the root `package.json` to `checks/judge-paths.txt` in a pull request of its own, as the owner chose on 2026-12-01. Adding it on the branch of 19 would make CI refuse 6f413ad, an earlier commit there that changed the root scripts with app code.
 15. The Workspace test "the feed follows its newest entry until the person scrolls back" failed once in a full end-to-end run, with the newest entry 104 px below the view, and passed in every run since. If it fails again, find out whether the test reads the feed before its resize observer has run.
+16. When the browser is built, keep only the open application's tabs alive, and add a check that fails when the app's idle memory footprint grows past a budget. Ask the owner for the number. The preview build measured 196 MB on 2026-12-01, as Activity Monitor counts it, across four processes with no site open. The owner chose this on 2026-12-01, after weighing Tauri and GPUI ([ARCHITECTURE §1](./docs/ARCHITECTURE.md)).
 
 ## Questions
 

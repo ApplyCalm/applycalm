@@ -59,6 +59,8 @@ For the full list of T3 Code features and which ones ApplyCalm takes, see [T3_FE
 3. An embedded web view can show any site, with its own saved profile, without the framing restrictions an `<iframe>` hits.
 4. Built-in auto-update and OS-level secret storage for later phases.
 
+The owner weighed Tauri and GPUI against Electron's memory on 2026-12-01 and kept Electron. On macOS, Tauri's system web view speaks no Chrome DevTools Protocol and cannot hold an HTTPS request, which §4.2 and guard layer 3 need. GPUI has no web engine, and no right-to-left layout was found for it. The app's memory gets a budget instead (see §4.1).
+
 ---
 
 ## 2. Reference: how T3 Code does it
@@ -376,6 +378,7 @@ Reasoning and raw tool-call history are not carried over. Nothing is lost that m
 - An embedded Electron web view per tab, with a saved session partition (`persist:applycalm-profile-<id>`) so logins survive restarts and stay separate from the user's own browser.
 - Each tab is a `WebContentsView`. The owner chose it on 2026-11-30, after the [Electron snapshot spike](../spikes/electron-snapshot/README.md). A `<webview>` guest was the alternative.
 - Popups and single sign-on windows open as managed child tabs in the same profile, so they are visible and controllable.
+- **A memory budget.** Only the open application's tabs stay alive. A check fails when the app's idle memory footprint grows past the budget the owner sets, chosen on 2026-12-01. The preview build measured 196 MB on that day, across four processes, with no site open.
 
 ### 4.2 Agent access to the page
 
