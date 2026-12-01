@@ -43,13 +43,21 @@ The owner chose on 2026-12-01:
 - Both sign-ins for Codex, as T3 Code offers them: the person's own `~/.codex` for someone who already uses Codex, and OpenAI's Sign in with ChatGPT for everyone else. ApplyCalm then keeps that one token on the machine, so the specs no longer say it never holds an AI credential.
 - Before the first run, tell the person that a personal ChatGPT plan may train on what is sent, with a link to ChatGPT's data controls.
 
-The owner merged pull request 15 on 2026-12-01. Pull request 16, the end-to-end spike, waits for the owner.
+The owner merged pull request 15 on 2026-12-01.
 
-`cross-spawn` 7.0.6 got a critical advisory on 2026-12-01, GHSA-ghv9-86vm-4v8m, which fails the audit job on `main` and on every pull request. The fix is 7.1.0, which `bunfig.toml`'s three-day release age lets in after 18:48 UTC on 2026-12-01. The owner chose to ignore the advisory in the audit step until `bun.lock` moves to 7.1.x. In hand: the pull request that adds that ignore flag.
+The end-to-end spike is done. Its write-up is [spikes/electron-e2e](./spikes/electron-e2e/README.md): a `node:test` file started the packaged app, attached `playwright-core` over its DevTools port as T3 Code's `scripts/smoke-desktop-app.ts` does, and passed 10 times out of 10 under each of three runners, without the app coming to the front.
+
+The owner chose on 2026-12-01:
+
+- Electron's Node runs end-to-end tests, so they need no Node install.
+- Release builds accept `--remote-debugging-port`, as T3 Code's do. How a test run of a release build stays out of the owner's focus is open for Phase 1.
+- `cross-spawn` 7.0.6 got a critical advisory on 2026-12-01, GHSA-ghv9-86vm-4v8m, which failed the audit job on `main` and on every pull request. The fix is 7.1.0, which `bunfig.toml`'s three-day release age lets in after 18:48 UTC on 2026-12-01. The owner first chose to wait for it, then, when pull request 16's audit failed, to ignore the advisory in the audit step until `bun.lock` moves to 7.1.x. The owner merged that ignore flag as pull request 17.
+
+In hand: pull request 16, the end-to-end spike, rebased on `main` after pull request 17, waits for the owner. A job scheduled for 19:00 UTC opens the pull request for Next item 13.
 
 ## Next
 
-1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). An agent can drive the built app with Playwright in one end-to-end test alone. These need the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
+1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
 2. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
 3. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
 4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
@@ -62,6 +70,7 @@ The owner merged pull request 15 on 2026-12-01. Pull request 16, the end-to-end 
 11. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
 12. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
 13. After 18:48 UTC on 2026-12-01, move `bun.lock` to `cross-spawn` 7.1.x in one commit. In a second commit, remove `--ignore=GHSA-ghv9-86vm-4v8m` from the audit step in `.github/workflows/security.yml` and its sentence in `docs/CHECKS.md`. `.github/` is a judge path, so the commit hook refuses the two changes in one commit. A job scheduled for 19:00 UTC opens that pull request.
+14. `spikes/electron-package/build.ts` still names Electron 44.11.5, while its `package.json` has had 45.4.1 since Dependabot moved it. Read the version from `node_modules`, as `spikes/electron-e2e/build.ts` does.
 
 ## Questions
 
@@ -73,6 +82,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Ran the end-to-end spike: one `node:test` file drove the packaged app through its DevTools port with `playwright-core`, 10 times out of 10 under Electron's Node, Bun and Node, and the app never came to the front. The owner chose Electron's Node for end-to-end tests, and chose that release builds accept `--remote-debugging-port`, as T3 Code's do. ENGINEERING, ARCHITECTURE and the ROADMAP say so. The oldest log line moved to `docs/log/2026-11.md`. See [spikes/electron-e2e](./spikes/electron-e2e/README.md).
 - 2026-12-01 The audit step ignores GHSA-ghv9-86vm-4v8m, a critical advisory in `cross-spawn` 7.0.6 published that day, until `bun.lock` moves to 7.1.x, as the owner chose. The fix is too new for `bunfig.toml`'s three-day release age until 18:48 UTC. The oldest log line moved to `docs/log/2026-11.md`.
 - 2026-12-01 Read OpenAI's terms for Codex into ARCHITECTURE §3.5, and ran one round trip with a real model from the owner's `~/.codex` on the owner's ChatGPT plan, with `spikes/codex-lockdown/real-run.ts`. OpenAI's backend accepted ApplyCalm's prompt and the turn completed. The owner chose both Codex sign-ins, as T3 Code offers them, and a training notice before the first run. The README, PRD, SECURITY and ROADMAP say so. The oldest log line moved to `docs/log/2026-11.md`.
 - 2026-12-01 The Codex probe's stand-in home now carries three keys from the owner's own `config.toml`, set to on. With `[tools.update_plan] enabled = true`, the locked thread offered Codex's plan tool, so the lockdown now switches it off on each thread. `control`, `locked`, `own-home` and `cancel` ran again on the scripted model, and the rest matched the earlier runs. The oldest log line moved to `docs/log/2026-11.md`.
@@ -102,4 +112,3 @@ Each one waits for the owner.
 - 2026-11-30 Added the MIT licence, in the name of the ApplyCalm contributors, as the owner chose.
 - 2026-11-30 The owner chose Effect's `McpServer` from `effect/ai` for the tool server, and ACP version 1. Corrected the Effect module paths in the specs to the ones 4.1.6 exports.
 - 2026-11-30 The Effect spike's run script exits with 1 when a step gives the wrong result, as CodeRabbit asked on pull request 2.
-- 2026-11-30 Ran the Effect spike under Bun and Node: OpenCode 2.4.3 driven by an Effect service, a tool built with Effect's `McpServer`, a held tool call as the pause, and cancel. See [spikes/effect-harness](./spikes/effect-harness/README.md).
