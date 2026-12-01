@@ -109,3 +109,14 @@ void test("a shared part is read, and code outside the screens is not", () => {
   const main = { path: "apps/desktop/src/main/main.ts", text: 'const types = { ".svg": "#fff" };' };
   assert.deepEqual(findTokenFaults([main]), []);
 });
+
+// CodeQL found that the pattern for a string of lengths could backtrack on a run of digits that
+// does not end as a length. On Bun each such string cost about 800 ms, so 20 of them outlast the
+// test's time limit.
+void test("runs of digits that are not lengths are read at once", () => {
+  const lines = Array.from({ length: 20 }, (_, index) => {
+    const digits = "9".repeat(30 + index);
+    return `const id${index} = "${digits}x"; const tag${index} = ".${"99.".repeat(30)}x";`;
+  });
+  assert.deepEqual(messagesOf(screen(lines.join("\n"))), []);
+});
