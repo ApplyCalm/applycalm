@@ -143,6 +143,11 @@ Each line is a fault that fails the pass:
 - The branch rules do not ask a pull request to be up to date with `main`. Two pull requests that each pass alone can fail together once both are merged. The `Check` job on `main` shows it.
 - gitleaks is downloaded by version and checksum in the workflow. Dependabot does not update it.
 - The rule against a cast with `as` is checked only where the cast narrows a type unsafely.
+- The checks for rules 18 and 23 match text, so they read no syntax. The council's review of pull request 19 found holes in each, and these are still open:
+  - The screen-text check knows a list of attribute and property names. Words in an attribute it does not list, such as `heading="Profile"`, pass, and so do words in a ternary set to a `label` property.
+  - The message check refuses plural keys such as `jobs_one` and `jobs_other`, which ARCHITECTURE §12.2 asks for. PROGRESS.md has it under Next.
+  - The steady-tests check reads a test's options only when they are written in the call. Options kept in a variable pass.
+  - The layout check refuses a string that is only `left` or `right`, such as a type `"left" | "right"`, because the app names start and end.
 
 ## Exceptions
 

@@ -29,6 +29,7 @@ In hand: the pull request from the branch `phase1-start`, with these choices in 
 10. After 18:48 UTC on 2026-12-01, move `bun.lock` to `cross-spawn` 7.1.x in one commit. In a second commit, remove `--ignore=GHSA-ghv9-86vm-4v8m` from the audit step in `.github/workflows/security.yml` and its sentence in `docs/CHECKS.md`. `.github/` is a judge path, so the commit hook refuses the two changes in one commit. A job scheduled for 19:00 UTC opens that pull request.
 11. Read `APPLYCALM_USER_DATA` and `APPLYCALM_BACKGROUND` only in a test build. A person's build reads them now, so a variable inherited from another program could move the folder that will hold the CV and site sign-ins. Claude found this in the council's review of pull request 19.
 12. Before the browser or the guard ships, look again at two settings of a person's build, from the same review: it accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages, and the `enableCookieEncryption` fuse is off, so the browser's sign-ins would be stored as plain text.
+13. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them. Claude found this in the council's review of pull request 19.
 
 ## Questions
 
