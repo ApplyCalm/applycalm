@@ -26,8 +26,14 @@ async function openApp(
   screen: string,
 ): Promise<{ page: Page; close: () => Promise<void> }> {
   const app = await startApp(freshFolder(name), { language, appearance: "light" });
-  await setPageSize(app.page, USUAL);
-  await openScreen(app.page, screen);
+  // A test closes the app it was given, so one that never reaches the test is closed here.
+  try {
+    await setPageSize(app.page, USUAL);
+    await openScreen(app.page, screen);
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
   return app;
 }
 
