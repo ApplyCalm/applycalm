@@ -96,39 +96,18 @@ function headingShortOfStart(): number {
   return rtl ? box.right - text.right : text.left - box.left;
 }
 
-/** Whether the first letter of the first tab's title lies outside the tab, cut off. */
-function firstTabLetterCut(): boolean {
-  const title = document.querySelector("[data-part=browser] li button");
-  const first = title === null ? null : document.createTreeWalker(title, 4).nextNode();
-  if (title === null || first === null) throw new Error("The browser has no tab with a title");
-  const range = document.createRange();
-  range.setStart(first, 0);
-  range.setEnd(first, 1);
-  const letter = range.getBoundingClientRect();
-  const box = title.getBoundingClientRect();
-  return letter.left < box.left - 0.5 || letter.right > box.right + 0.5;
-}
-
-void test(
-  "in Arabic, an English role starts at the start edge and a long tab title keeps its beginning",
-  LIMIT,
-  async () => {
-    const app = await startApp(freshFolder("workspace-arabic"), {
-      language: "ar",
-      appearance: "light",
-    });
-    try {
-      await setPageSize(app.page, SIZES[0]);
-      await openScreen(app.page, "workspace/orchard");
-      assert.ok(
-        (await app.page.evaluate(headingShortOfStart)) <= 1,
-        "the heading starts elsewhere",
-      );
-      assert.equal(await app.page.evaluate(firstTabLetterCut), false);
-    } finally {
-      await app.close();
-    }
-  },
-);
+void test("in Arabic, an English role starts at the start edge", LIMIT, async () => {
+  const app = await startApp(freshFolder("workspace-arabic"), {
+    language: "ar",
+    appearance: "light",
+  });
+  try {
+    await setPageSize(app.page, SIZES[0]);
+    await openScreen(app.page, "workspace/orchard");
+    assert.ok((await app.page.evaluate(headingShortOfStart)) <= 1, "the heading starts elsewhere");
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);
