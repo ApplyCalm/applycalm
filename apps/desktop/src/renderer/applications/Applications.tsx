@@ -45,9 +45,11 @@ function Initial({ company }: { readonly company: string }) {
 interface RowProps {
   readonly application: Listed;
   readonly selected: boolean;
+  /** The list sits beside a record, so a row leaves out the location and the company reads whole. */
+  readonly narrow: boolean;
 }
 
-function Row({ application, selected }: RowProps) {
+function Row({ application, selected, narrow }: RowProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const working = WORKING_ON.some((candidate) => candidate.id === application.id);
@@ -79,8 +81,12 @@ function Row({ application, selected }: RowProps) {
         <span className="flex items-center gap-3">
           <span className="flex min-w-0 flex-1 items-center gap-2 text-small text-ink-muted">
             <CutText text={application.company} className="min-w-0" />
-            <Dot />
-            <CutText text={application.location} className="min-w-0" />
+            {narrow ? null : (
+              <>
+                <Dot />
+                <CutText text={application.location} className="min-w-0" />
+              </>
+            )}
             <Dot />
             <Icon icon={ROUTE_ICONS[application.route]} />
             <span className="sr-only">{routeWord(t, application.route)}</span>
@@ -96,10 +102,11 @@ interface GroupProps {
   readonly status: Status;
   readonly rows: readonly Listed[];
   readonly selectedId: string | undefined;
+  readonly narrow: boolean;
 }
 
 /** One status's applications, newest first, under the status word and their count. */
-function Group({ status, rows, selectedId }: GroupProps) {
+function Group({ status, rows, selectedId, narrow }: GroupProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const id = useId();
@@ -117,7 +124,11 @@ function Group({ status, rows, selectedId }: GroupProps) {
       <ul className="mt-1 flex flex-col gap-0.5">
         {rows.map((application) => (
           <li key={application.id}>
-            <Row application={application} selected={application.id === selectedId} />
+            <Row
+              application={application}
+              selected={application.id === selectedId}
+              narrow={narrow}
+            />
           </li>
         ))}
       </ul>
@@ -164,6 +175,7 @@ export function Applications({ route, selectedId, state }: ApplicationsProps) {
                   status={group.status}
                   rows={group.rows}
                   selectedId={selectedId}
+                  narrow={kept !== undefined}
                 />
               ))}
             </div>
