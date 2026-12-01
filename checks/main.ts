@@ -4,6 +4,7 @@ import { printFindings, readList, repositoryFiles, type Finding } from "./lib.ts
 import { findMessageFaults, isMessageFile, isSourceFile } from "./messages.ts";
 import { findHookFaults, findLanguageFaults } from "./one-language.ts";
 import { findPinFaults } from "./pins.ts";
+import { findScreenTextFaults, isScreenCode } from "./screen-text.ts";
 import { findProgressFaults } from "./progress.ts";
 
 const read = (path: string): string => readFileSync(path, "utf8");
@@ -43,6 +44,7 @@ const findings: Finding[] = [
     files.filter(isMessageFile).map((path) => ({ path, text: read(path) })),
     files.filter(isSourceFile).map((path) => ({ path, text: read(path) })),
   ),
+  ...findScreenTextFaults(files.filter(isScreenCode).map((path) => ({ path, text: read(path) }))),
   ...findAgentsFileFaults(read("AGENTS.md"), files, scriptNames()),
   ...findMissingListEntries("checks/skip-list.txt", skipList),
   ...findMissingListEntries("checks/judge-paths.txt", judgePaths),
