@@ -72,7 +72,7 @@ function Destinations({ navigation, onPick }: Pick<SidebarProps, "navigation" | 
 
 function Row({ row }: { readonly row: WorkingRow }) {
   return (
-    <span className="min-w-0 flex-1 text-small">
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-small">
       <span className="flex items-baseline gap-2">
         <CutText data-role="" text={row.role} className="min-w-0 flex-1 font-medium text-ink" />
         <span className="shrink-0 text-meta text-ink-muted tabular-nums">{row.when}</span>
@@ -98,14 +98,14 @@ function WorkingOn({ workingOn, onPick }: Pick<SidebarProps, "workingOn" | "onPi
       {workingOn.rows.length === 0 ? (
         <p className="px-2 py-1 text-small text-ink-muted">{workingOn.empty}</p>
       ) : null}
-      <ul className="flex min-h-0 flex-col gap-0.5 overflow-y-auto">
+      <ul className="flex min-h-0 flex-col divide-y divide-line overflow-y-auto">
         {workingOn.rows.map((row) => (
-          <li key={row.id}>
+          <li key={row.id} className="py-0.5">
             <a
               href={row.href}
               onClick={onPick}
               aria-current={row.id === workingOn.openId ? "page" : undefined}
-              className={`${ITEM} h-11 hover:bg-line aria-[current=page]:bg-surface aria-[current=page]:ring-1 aria-[current=page]:ring-line`}
+              className={`${ITEM} h-13 hover:bg-line aria-[current=page]:bg-surface aria-[current=page]:ring-1 aria-[current=page]:ring-line`}
             >
               <Row row={row} />
             </a>
