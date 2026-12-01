@@ -24,7 +24,7 @@ In hand: the pull request from the branch `phase1-start`, with these choices in 
 - Write a salary range's currency by its Arabic name, so no symbol sits in a right-to-left line.
 - Run the renderer's tests on Electron's Node and expect the forms the app shows. CI's Check job has failed since 9577541 on a test that expected the Arabic weekday Bun gives on this Mac, while Electron and Bun on CI both write it with the article.
 
-Next: CI downloads Electron for the renderer's tests, in a commit of its own because `.github/` is a judge path. Then the other four changes, each with a failing test first. Then Claude runs the measured pass again and shows the owner, who approves the design or asks for more changes.
+Next: the other four changes, each with a failing test first. Then Claude runs the measured pass again and shows the owner, who approves the design or asks for more changes.
 
 ## Next
 
@@ -55,6 +55,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 CI's Check job downloads Electron with Electron's own installer before the tests, since the install runs no package's script and the renderer's tests now run on Electron's Node. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The renderer's tests run on Electron's Node, as the owner chose. `bun run test` runs the rest on Bun, then `apps/desktop/scripts/unit.ts`. Two expectations in the format test had matched Bun's ICU on this Mac, not the app's: Electron writes the short Arabic weekday with the article, and a plain space before the Arabic mark of the morning. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The made-up employer's page in the Workspace stays light when the app is dark, as most sites' forms do. It had taken the app's dark colours. The colour tokens are now `@theme inline` in Tailwind, so the page's own light values reach its utilities. A test failed on it before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 Finished DESIGN.md step 5. Beside the T3 Code notes, the Workspace lacked a message from the person and a count on "Working on"; both are drawn. Beside the Linear notes, a row of the list that is not being worked on opens nowhere yet, which goes to the owner with the choice of record. Of the 80 pictures of the last full run, 44 were read, on sheets of four, and the hand-off names the rest. The oldest log line moved to `docs/log/2026-12.md`.
@@ -84,4 +85,3 @@ Each one waits for the owner.
 - 2026-12-01 The message check now refuses an English namespace that Arabic has no file for, an app with English alone, a file that is not an object and an empty object in place of a message. It reads no call inside a comment, and reads `t?.(` and `t (` as calls. The three council reviewers found these. Comment blanking moved to `checks/lib.ts` for every check to share.
 - 2026-12-01 The app reads a system language written with an underscore, such as `ar_EG`, by its base language, as the council found. A unit test gave English for it before the fix.
 - 2026-12-01 The app cancels any download its page starts, as the council asked. Before the fix an end-to-end test saw a download from the page finish.
-- 2026-12-01 The application menu shows the chosen language and changes with it, from the same message files as the page. It has Edit, View and Window, and no Reload or developer tools. Electron's default menu stayed in English under Arabic and gave a person's build both, as the council found. A test builds the menu in both languages on macOS, Windows and Linux.

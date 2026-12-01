@@ -29,6 +29,10 @@ jobs:
           bun-version: "1.4.5"
       - name: Install from the lockfile
         run: bun install --frozen-lockfile --ignore-scripts
+      # The renderer's tests run on Electron's Node. The install above runs no package's script, so
+      # this runs Electron's own installer, which checks the download against the package's checksums.
+      - name: Download Electron for the renderer's tests
+        run: bun apps/desktop/node_modules/electron/install.js
       - name: Format, lint, types, tests and repository rules
         run: bun run check
       - name: Commit rules
