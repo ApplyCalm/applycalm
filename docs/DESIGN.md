@@ -113,7 +113,7 @@ The notes of step 2 are in [design/reference-notes.md](./design/reference-notes.
 
 ## The design brief
 
-Written for step 3 from the [PRD](./PRD.md) and the notes. Step 4 builds it as preview pages, and the owner approves it in step 6. Until then every value here is a proposal.
+Written for step 3 from the [PRD](./PRD.md) and the notes. Step 4 built it as preview pages, and the owner approved it in step 6 on 2026-12-01, with the changes written into it here.
 
 ### Direction
 

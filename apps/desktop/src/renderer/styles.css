@@ -53,7 +53,7 @@
   --shadow-menu: 0 4px 16px var(--shade);
 }
 
-/* The values of the design brief (DESIGN.md), proposals until the owner approves them in step 6. */
+/* The values of the design brief (DESIGN.md), which the owner approved in step 6 on 2026-12-01. */
 /* A site draws its page in its own colours, and most forms are light, so the stand-in stays light. */
 :root,
 [data-site] {
