@@ -113,7 +113,7 @@ The notes of step 2 are in [design/reference-notes.md](./design/reference-notes.
 
 ## The design brief
 
-Written for step 3 from the [PRD](./PRD.md) and the notes. Step 4 built it as preview pages, and the owner approved it in step 6 on 2026-12-01, with the changes written into it here. Later that day the owner chose several CVs and the posting watch. The CVs page, the fit card's choice of CV and the "Posting closed" mark are written here and drawn as preview pages, but each is marked as not yet approved.
+Written for step 3 from the [PRD](./PRD.md) and the notes. Step 4 built it as preview pages, and the owner approved it in step 6 on 2026-12-01, with the changes written into it here. Later that day the owner chose several CVs and the posting watch, and approved the CVs page, the fit card's choice of CV and the "Posting closed" mark as drawn.
 
 ### Direction
 
@@ -166,7 +166,7 @@ One row is 56 px tall and has two lines. From the start edge:
 4. At the end of line 1: when the application last changed, such as "2h" or "Mon", in tabular figures.
 5. At the end of line 2: the next step, in words, only on a row that waits on the person, such as "Question waiting", "CV changes to review" or "Ready since 09:40". Other rows show nothing there, so the rows that need the person stand out.
 
-Not yet approved: on a row whose posting closed before the person applied, line 2 ends its muted facts with "Posting closed" and its icon, after the route. It is not a next step, so the end of line 2 stays empty ([ARCHITECTURE §6.3](./ARCHITECTURE.md)).
+On a row whose posting closed before the person applied, line 2 ends its muted facts with "Posting closed" and its icon, after the route. It is not a next step, so the end of line 2 stays empty. The application keeps its status and stays in that status's group, as the owner chose ([ARCHITECTURE §6.3](./ARCHITECTURE.md)).
 
 The selected row has a fill one step darker than the list, and a row under the pointer has a fill half a step darker.
 
@@ -186,7 +186,7 @@ The agent pane, from the top:
    - the Ready-to-submit card: what was filled, a picture of the form, and "Review the form".
 4. **Message box:** the person writes to the agent. While the agent works, its send button becomes Stop.
 
-Not yet approved:
+The CVs and the posting watch add three things to the agent pane:
 
 - The fit card lists the person's CVs as one choice, each with its language and title. The CV the agent proposes is chosen and marked "Proposed", and its reasons follow the list. Once the person has chosen, the card names the CV.
 - The CV fact names the CV and the version made for this job, such as "Frontend, v1".
@@ -212,11 +212,11 @@ An application that is not in progress opens from its row of the list. Its recor
 
 A section with nothing in it is left out, so an application in the Inbox shows only its job description and its activity. The record offers no action that would change what was sent.
 
-Not yet approved: when the posting closed before the person applied, the header shows "Posting closed" after the status. Activity lists the day the posting closed, whether the person had applied or not.
+When the posting closed before the person applied, the header shows "Posting closed" after the status. Activity lists the day the posting closed, whether the person had applied or not.
 
 ### The CVs page
 
-Not yet approved. The CVs page lists the person's CVs beside the open one, as the Applications list sits beside a record, and opens on the CV used last. "Add CV", with the `Plus` icon, is its main action, in the page header. From the top:
+The CVs page lists the person's CVs beside the open one, as the Applications list sits beside a record, and opens on the CV used last. "Add CV", with the `Plus` icon, is its main action, in the page header. From the top:
 
 1. **A row of the list:** the CV's name on line 1, with when it was last used at its end. Line 2, in the muted colour: its language and its title.
 2. **Header of the open CV:** its name at 20 px and 500, then its title in the muted colour, and the facts as labelled chips: Language, Template and Last used.
@@ -315,10 +315,10 @@ Every page sits in the same frame:
 
 The owner approved the design brief above in step 6 on 2026-12-01, as the preview pages draw it. Step 7 keeps it in three places.
 
-- **The pictures.** `docs/design/approved/` holds the 96 pictures of the preview pages, in English and Arabic, light and dark, at the usual and the smallest size, as lossless WebP. Its README says how they are named. When the owner approves a change, its pictures are replaced. The question card's answer label is in ink, as in every form, by the owner's choice on 2026-12-01.
+- **The pictures.** `docs/design/approved/` holds the 136 pictures of the preview pages, in English and Arabic, light and dark, at the usual and the smallest size, as lossless WebP. Its README says how they are named. When the owner approves a change, its pictures are replaced. The question card's answer label is in ink, as in every form, by the owner's choice on 2026-12-01. The CVs page, the fit card's choice of CV and the "Posting closed" mark joined them when the owner approved them the same day.
 - **The tokens.** `packages/ui/src/styles.css` holds every colour with its light and its dark value, the corners, the five sizes of type, the widths of the panes, the breakpoint and the shadows. It is the one file where a raw value may be written, and it must agree with the tables above. Rule 25's check refuses a colour or a pixel value anywhere else in a screen ([CHECKS.md](./CHECKS.md)).
 - **The frame and the parts.** `packages/ui/src` holds the frame (the sidebar, the person's menu, the page header and the sidebar button) and the parts every screen is built from: the buttons, the text field, the check box, the choice group, the icon and the text parts. They take every word and every item from the app, so the package has no message file and no data of its own.
 
-Each preview page stays until the real screen that replaces it is built. Drawn but not yet approved: the CVs page, the fit card's choice of CV and the "Posting closed" mark (PROGRESS, Next 17 and 19).
+Each preview page stays until the real screen that replaces it is built.
 
-The measured pass's pictures are not the same from one run to the next: a list scrolled to its open row can land 2 or 3 px apart, macOS's scrollbar shows in some pictures and not others, and the Filling icon spins. A comparison with the approved pictures has to allow for those three until the pictures are made repeatable (PROGRESS, Next 20).
+The measured pass's pictures are not the same from one run to the next: a list scrolled to its open row can land 2 or 3 px apart, macOS's scrollbar shows in some pictures and not others, and the Filling icon spins. A comparison with the approved pictures has to allow for those three until the pictures are made repeatable (PROGRESS, Next 18).
