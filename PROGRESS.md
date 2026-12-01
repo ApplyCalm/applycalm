@@ -20,14 +20,13 @@ In hand: the pull request from the branch `phase1-start`, with these choices in 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
 2. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
 3. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
-4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
-5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
-6. Add the OpenSSF Scorecard workflow once the repository has a release to score.
-7. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
-8. When Phase 1 builds the Codex profile, apply the findings in [spikes/codex-lockdown](./spikes/codex-lockdown/README.md), and ask the owner how copied code such as T3's client lives in `packages/`, where rule 11 refuses its `as` casts.
-9. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
-10. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
-11. After 18:48 UTC on 2026-12-01, move `bun.lock` to `cross-spawn` 7.1.x in one commit. In a second commit, remove `--ignore=GHSA-ghv9-86vm-4v8m` from the audit step in `.github/workflows/security.yml` and its sentence in `docs/CHECKS.md`. `.github/` is a judge path, so the commit hook refuses the two changes in one commit. A job scheduled for 19:00 UTC opens that pull request.
+4. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
+5. Add the OpenSSF Scorecard workflow once the repository has a release to score.
+6. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
+7. When Phase 1 builds the Codex profile, apply the findings in [spikes/codex-lockdown](./spikes/codex-lockdown/README.md), and ask the owner how copied code such as T3's client lives in `packages/`, where rule 11 refuses its `as` casts.
+8. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
+9. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
+10. After 18:48 UTC on 2026-12-01, move `bun.lock` to `cross-spawn` 7.1.x in one commit. In a second commit, remove `--ignore=GHSA-ghv9-86vm-4v8m` from the audit step in `.github/workflows/security.yml` and its sentence in `docs/CHECKS.md`. `.github/` is a judge path, so the commit hook refuses the two changes in one commit. A job scheduled for 19:00 UTC opens that pull request.
 
 ## Questions
 
@@ -39,6 +38,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Wrote `docs/decisions/0001-stack.md`: one row per part of ARCHITECTURE §11, with the version a spike or the app has run, taken from `bun.lock` and the spikes' write-ups.
 - 2026-12-01 Built the check for rule 18: `checks/steady-tests.ts` refuses a skipped, focused, unfinished or retried test and a fixed wait in the tests of `apps/` and `packages/`, in their `node:test` forms too. `bun run check:repo` refused two plants.
 - 2026-12-01 Built the check against left and right (rule 23, ARCHITECTURE §12.3): `checks/logical-layout.ts` refuses a class such as `ml-2` or `text-left` and a style property such as `margin-left` in `apps/*/src/`. `bun run check:repo` refused three plants.
 - 2026-12-01 Built the check against words in screen code (rule 23): the linter's `react/jsx-no-literals` refuses JSX text, and `checks/screen-text.ts` refuses words written into an attribute a person reads. The owner approved turning off `react-in-jsx-scope`, which React 19's JSX transform does not need.
@@ -68,4 +68,3 @@ Each one waits for the owner.
 - 2026-11-30 The owner chose: the council's findings for Phase 1 do not block pull request 4, they become requirements in the Phase 1 design, and the council reviews every pull request that changes code from Phase 1.
 - 2026-11-30 Ran the trial council review on pull request 4. The Electron snapshot spike now refuses a round count of 0, never prints a previous run's result, and fails on a duplicate submission. Its README corrects what the spike proved and lists the council's findings for Phase 1.
 - 2026-11-30 Each round of the Electron snapshot spike reads only the records it sent, and the run exits with 1 when closing Playwright fails, as CodeRabbit asked on pull request 4.
-- 2026-11-30 The owner chose `WebContentsView` for embedded tabs, after the Electron snapshot spike.
