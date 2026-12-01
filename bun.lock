@@ -58,6 +58,10 @@
         "electron": "45.4.1",
       },
     },
+    "packages/resume-engine": {
+      "name": "@applycalm/resume-engine",
+      "version": "0.0.1",
+    },
     "packages/ui": {
       "name": "@applycalm/ui",
       "version": "0.0.1",
@@ -138,6 +142,8 @@
     "@applycalm/core": ["@applycalm/core@workspace:packages/core"],
 
     "@applycalm/desktop": ["@applycalm/desktop@workspace:apps/desktop"],
+
+    "@applycalm/resume-engine": ["@applycalm/resume-engine@workspace:packages/resume-engine"],
 
     "@applycalm/ui": ["@applycalm/ui@workspace:packages/ui"],
 
