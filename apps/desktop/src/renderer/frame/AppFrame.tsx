@@ -33,13 +33,13 @@ export function destinationName(t: TFunction, destination: Destination): string 
   return names[destination];
 }
 
-function destinations(t: TFunction): NavigationItem[] {
+function destinations(t: TFunction, base: string): NavigationItem[] {
   const items = [
-    { id: "applications", icon: BriefcaseBusiness, href: "#preview/applications" },
-    { id: "workspace", icon: AppWindow, href: "#preview/workspace" },
-    { id: "profile", icon: UserRound, href: "#preview/profile" },
-    { id: "cv", icon: FileText, href: "#preview/cv" },
-    { id: "answers", icon: MessagesSquare, href: "#preview/answers" },
+    { id: "applications", icon: BriefcaseBusiness, href: `${base}applications` },
+    { id: "workspace", icon: AppWindow, href: `${base}workspace` },
+    { id: "profile", icon: UserRound, href: `${base}profile` },
+    { id: "cv", icon: FileText, href: `${base}cv` },
+    { id: "answers", icon: MessagesSquare, href: `${base}answers` },
     { id: "settings", icon: Settings, href: "#settings" },
   ] as const;
   return items.map((item) => ({ ...item, name: destinationName(t, item.id) }));
@@ -98,10 +98,10 @@ interface AppFrameProps {
 export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { workingOn } = useFrameData();
+  const { workingOn, base } = useFrameData();
   const rows = workingOn.map((application) => ({
     id: application.id,
-    href: `#preview/workspace/${application.id}`,
+    href: `${base}workspace/${application.id}`,
     role: application.role,
     when: sinceShort(application.changed, NOW, language),
     company: application.company,
@@ -110,7 +110,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const sidebar = (onPick?: () => void) => (
     <Sidebar
       product={t("product")}
-      navigation={{ name: t("frame.navigation"), items: destinations(t), current }}
+      navigation={{ name: t("frame.navigation"), items: destinations(t, base), current }}
       workingOn={{
         title: t("frame.workingOn"),
         count: count(workingOn.length, language),

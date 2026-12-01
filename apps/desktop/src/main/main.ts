@@ -9,6 +9,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { SettingsChangeSchema } from "../shared/settings.ts";
 import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME } from "./app-address.ts";
 import { assetPath } from "./asset-path.ts";
+import { serveBrowser } from "./browser.ts";
 import { isMissing } from "./file-errors.ts";
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
@@ -145,6 +146,7 @@ async function start(): Promise<void> {
     }
     return saved;
   });
+  serveBrowser(window);
   await window.loadURL(`${APP_ADDRESS}/index.html`);
 }
 

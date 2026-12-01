@@ -62,7 +62,8 @@ function FirstRun({ route, state }: PreviewProps) {
   return <NewWorkspace route={route} state={state} />;
 }
 
-const MADE_UP: FrameData = { workingOn: WORKING_ON, person: PERSON };
+const MADE_UP: FrameData = { workingOn: WORKING_ON, person: PERSON, base: "#preview/" };
+const FIRST_RUN_PREVIEW: FrameData = { ...FIRST_RUN, base: "#preview/" };
 
 /**
  * The preview pages of DESIGN.md step 4, on made-up data, and under first/ the pages of a first
@@ -71,7 +72,7 @@ const MADE_UP: FrameData = { workingOn: WORKING_ON, person: PERSON };
 export function Preview({ route, state }: PreviewProps) {
   const firstRun = route.split("/")[0] === "first";
   return (
-    <FrameDataContext value={firstRun ? FIRST_RUN : MADE_UP}>
+    <FrameDataContext value={firstRun ? FIRST_RUN_PREVIEW : MADE_UP}>
       {firstRun ? (
         <FirstRun route={route} state={state} />
       ) : (

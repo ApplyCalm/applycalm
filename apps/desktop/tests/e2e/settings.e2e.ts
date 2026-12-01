@@ -6,7 +6,27 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
-import { freshFolder, LIMIT, runSecondCopy, startApp, watchFront } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  openSettings,
+  type RunningApp,
+  runSecondCopy,
+  startApp,
+  watchFront,
+} from "./app.ts";
+
+/** Starts the app and opens its Settings page, closing the app when that fails. */
+async function startOnSettings(userData: string, settings?: Settings): Promise<RunningApp> {
+  const app = await startApp(userData, settings);
+  try {
+    await openSettings(app.page);
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+  return app;
+}
 
 const neverInFront = watchFront();
 
@@ -31,7 +51,7 @@ void test(
   "the appearance control names light, dark and the system's, with one current",
   LIMIT,
   async () => {
-    const app = await startApp(freshFolder("appearance-names"), ENGLISH);
+    const app = await startOnSettings(freshFolder("appearance-names"), ENGLISH);
     try {
       const names = await radios(app.page, "Appearance").allInnerTexts();
       assert.deepEqual(names, ["Light", "Dark", "Follow the system"]);
@@ -44,7 +64,7 @@ void test(
 
 void test("a chosen appearance applies at once and survives a restart", LIMIT, async () => {
   const folder = freshFolder("appearance-restart");
-  const first = await startApp(folder, ENGLISH_LIGHT);
+  const first = await startOnSettings(folder, ENGLISH_LIGHT);
   try {
     const dark = radios(first.page, "Appearance").filter({ hasText: "Dark" });
     await dark.click();
@@ -56,7 +76,7 @@ void test("a chosen appearance applies at once and survives a restart", LIMIT, a
   }
   const saved: unknown = JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"));
   assert.deepEqual(saved, { language: "en", appearance: "dark" });
-  const second = await startApp(folder);
+  const second = await startOnSettings(folder);
   try {
     assert.deepEqual(await checkedNames(second.page, "Appearance"), ["Dark"]);
     assert.equal(await prefersDark(second.page), true);
@@ -67,14 +87,14 @@ void test("a chosen appearance applies at once and survives a restart", LIMIT, a
 
 void test("Arabic turns the page right to left, and survives a restart", LIMIT, async () => {
   const folder = freshFolder("language-restart");
-  const first = await startApp(folder, ENGLISH);
+  const first = await startOnSettings(folder, ENGLISH);
   try {
     await radios(first.page, "Language").filter({ hasText: "العربية" }).click();
     await first.page.locator("html[dir=rtl][lang=ar]").waitFor();
   } finally {
     await first.close();
   }
-  const second = await startApp(folder);
+  const second = await startOnSettings(folder);
   try {
     await second.page.locator("html[dir=rtl][lang=ar]").waitFor();
     assert.deepEqual(await checkedNames(second.page, "اللغة"), ["العربية"]);
@@ -90,7 +110,7 @@ void test("Arabic turns the page right to left, and survives a restart", LIMIT, 
 
 void test("two choices made before the first is saved are both kept", LIMIT, async () => {
   const folder = freshFolder("two-choices");
-  const app = await startApp(folder, ENGLISH_LIGHT);
+  const app = await startOnSettings(folder, ENGLISH_LIGHT);
   try {
     // Both clicks land in one task, so the second comes before the first save returns.
     await app.page.evaluate(() => {
@@ -114,7 +134,7 @@ void test(
   LIMIT,
   async () => {
     const folder = freshFolder("second-copy");
-    const app = await startApp(folder, ENGLISH);
+    const app = await startOnSettings(folder, ENGLISH);
     try {
       assert.equal(await runSecondCopy(folder), 0);
       assert.deepEqual(await checkedNames(app.page, "Language"), ["English"]);
@@ -124,30 +144,35 @@ void test(
   },
 );
 
-void test(
-  "the page reaches no Node and only the two calls the preload gives it",
-  LIMIT,
-  async () => {
-    const app = await startApp(freshFolder("isolation"), ENGLISH);
-    try {
-      const reach = await app.page.evaluate(() => ({
-        require: typeof Reflect.get(globalThis, "require"),
-        process: typeof Reflect.get(globalThis, "process"),
-        bridge: Object.keys(window.applycalm).toSorted(),
-      }));
-      assert.deepEqual(reach, {
-        require: "undefined",
-        process: "undefined",
-        bridge: ["changeSettings", "getSettings"],
-      });
-    } finally {
-      await app.close();
-    }
-  },
-);
+void test("the page reaches no Node and only the calls the preload gives it", LIMIT, async () => {
+  const app = await startOnSettings(freshFolder("isolation"), ENGLISH);
+  try {
+    const reach = await app.page.evaluate(() => ({
+      require: typeof Reflect.get(globalThis, "require"),
+      process: typeof Reflect.get(globalThis, "process"),
+      bridge: Object.keys(window.applycalm).toSorted(),
+    }));
+    assert.deepEqual(reach, {
+      require: "undefined",
+      process: "undefined",
+      bridge: [
+        "changeSettings",
+        "getSettings",
+        "goBack",
+        "goForward",
+        "onTabState",
+        "openPage",
+        "placeBrowser",
+        "reload",
+      ],
+    });
+  } finally {
+    await app.close();
+  }
+});
 
 void test("a file the app does not have is answered with 404", LIMIT, async () => {
-  const app = await startApp(freshFolder("missing-file"), ENGLISH);
+  const app = await startOnSettings(freshFolder("missing-file"), ENGLISH);
   try {
     const status = await app.page.evaluate(async () => (await fetch("./missing.js")).status);
     assert.equal(status, 404);
@@ -162,7 +187,7 @@ void test(
   async () => {
     const folder = freshFolder("damaged");
     writeFileSync(join(folder, "settings.json"), "{ not json");
-    const app = await startApp(folder);
+    const app = await startOnSettings(folder);
     try {
       const setAside = join(folder, "settings.damaged.json");
       await app.page.getByRole("status").filter({ hasText: setAside }).waitFor();
@@ -175,7 +200,7 @@ void test(
 
 // Playwright sends each download to a folder of its own, so a download here never opens a dialog.
 void test("a download the page starts is cancelled", LIMIT, async () => {
-  const app = await startApp(freshFolder("download"), ENGLISH);
+  const app = await startOnSettings(freshFolder("download"), ENGLISH);
   try {
     const download = app.page.waitForEvent("download");
     await app.page.evaluate(() => {
@@ -195,7 +220,7 @@ void test(
   "the page draws its text in IBM Plex, Latin and Arabic, from the app's files",
   LIMIT,
   async () => {
-    const app = await startApp(freshFolder("fonts"), ENGLISH);
+    const app = await startOnSettings(freshFolder("fonts"), ENGLISH);
     try {
       const found = await app.page.evaluate(async () => {
         const latin = await document.fonts.load('14px "IBM Plex Sans"', "Apply");
@@ -216,11 +241,11 @@ void test(
 );
 
 void test("the page can load its own address again", LIMIT, async () => {
-  const app = await startApp(freshFolder("own-address"), ENGLISH);
+  const app = await startOnSettings(freshFolder("own-address"), ENGLISH);
   try {
     await app.page.evaluate(() => location.assign("./index.html?again"));
     await app.page.waitForURL("applycalm://app/index.html?again");
-    await app.page.getByRole("radiogroup").first().waitFor();
+    await app.page.locator("[data-screen]").waitFor();
   } finally {
     await app.close();
   }

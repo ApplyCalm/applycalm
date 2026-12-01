@@ -15,7 +15,7 @@ import type { Application, Tab } from "../preview/model.ts";
 import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { WebPage } from "./WebPage.tsx";
 
-function Tabs({ tabs }: { readonly tabs: readonly Tab[] }) {
+export function Tabs({ tabs }: { readonly tabs: readonly Tab[] }) {
   const { t } = useTranslation();
   return (
     <div className="flex h-10 shrink-0 items-end gap-1 border-b border-line bg-sunken px-2">
@@ -46,7 +46,7 @@ function Tabs({ tabs }: { readonly tabs: readonly Tab[] }) {
 }
 
 /** The signature: who drives the browser, the agent or the person (DESIGN.md). */
-function DrivingMark({ agent }: { readonly agent: boolean }) {
+export function DrivingMark({ agent }: { readonly agent: boolean }) {
   const { t } = useTranslation();
   const look = agent
     ? "border-accent bg-accent-soft text-accent-ink"
@@ -95,8 +95,8 @@ function AddressField() {
   );
 }
 
-/** A tab with no page yet. The app draws it, since the native view opens only with a page. */
-function NoPage() {
+/** A tab with no page on show. The app draws it, since the native view opens only with a page. */
+export function NoPage({ text }: { readonly text?: string }) {
   const { t } = useTranslation();
   return (
     <div
@@ -104,7 +104,7 @@ function NoPage() {
       className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-paper text-ink-muted"
     >
       <Icon icon={Globe} />
-      <p className="text-small">{t("browser.noPage")}</p>
+      <p className="text-small">{text ?? t("browser.noPage")}</p>
     </div>
   );
 }

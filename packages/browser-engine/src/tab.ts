@@ -1,0 +1,124 @@
+// One browser tab: a native view inside the app's window, on the saved profile's session.
+import {
+  type BrowserWindow,
+  type Session,
+  session,
+  type WebContents,
+  WebContentsView,
+} from "electron";
+
+/** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
+export const PROFILE_PARTITION = "persist:applycalm-profile-1";
+
+/** What the page shows of the tab. */
+export interface TabState {
+  readonly address: string;
+  readonly title: string;
+  readonly canGoBack: boolean;
+  readonly canGoForward: boolean;
+  readonly loading: boolean;
+  /** Chromium's description of why the last page did not open, such as ERR_NAME_NOT_RESOLVED. */
+  readonly failed?: string;
+}
+
+/** Where the view sits in the window, in the window's own pixels. */
+export interface Bounds {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface BrowserTab {
+  readonly open: (address: URL) => void;
+  readonly back: () => void;
+  readonly forward: () => void;
+  readonly reload: () => void;
+  /** Shows the view at these bounds, or hides it when the page shows no browser. */
+  readonly place: (bounds: Bounds | undefined) => void;
+}
+
+const locked = new WeakSet<Session>();
+
+// Until ARCHITECTURE §4.5 is built, a site gets no permission and starts no download.
+function lockSession(profile: Session): void {
+  if (locked.has(profile)) return;
+  locked.add(profile);
+  profile.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
+  profile.setPermissionCheckHandler(() => false);
+  profile.on("will-download", (event) => event.preventDefault());
+}
+
+const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:blank";
+
+function stateOf(page: WebContents, failed: string | undefined): TabState {
+  return {
+    address: page.getURL(),
+    title: page.getTitle(),
+    canGoBack: page.navigationHistory.canGoBack(),
+    canGoForward: page.navigationHistory.canGoForward(),
+    loading: page.isLoading(),
+    ...(failed === undefined ? {} : { failed }),
+  };
+}
+
+// Chromium gives -3, ERR_ABORTED, when a newer navigation replaces one, which is no failure.
+const ABORTED = -3;
+
+/** Reports each change of the page to `onState`, and returns the way to report it once more. */
+function follow(page: WebContents, onState: (state: TabState) => void): () => void {
+  let failed: string | undefined;
+  const report = () => onState(stateOf(page, failed));
+  page.on("did-start-navigation", (details) => {
+    if (details.isMainFrame && !details.isSameDocument) failed = undefined;
+  });
+  page.on("did-fail-load", (...failure) => {
+    const [, code, description, , isMainFrame] = failure;
+    if (isMainFrame && code !== ABORTED) failed = description;
+    report();
+  });
+  page.on("did-navigate", report);
+  page.on("did-navigate-in-page", report);
+  page.on("page-title-updated", report);
+  page.on("did-start-loading", report);
+  page.on("did-stop-loading", report);
+  return report;
+}
+
+/** Makes the tab, hidden, in the window. It reports each change of its state to `onState`. */
+export function openTab(window: BrowserWindow, onState: (state: TabState) => void): BrowserTab {
+  lockSession(session.fromPartition(PROFILE_PARTITION));
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: PROFILE_PARTITION,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  view.setVisible(false);
+  window.contentView.addChildView(view);
+  const page = view.webContents;
+  // Popups wait for the managed child tabs of ARCHITECTURE §4.1.
+  page.setWindowOpenHandler(() => ({ action: "deny" }));
+  page.on("will-frame-navigate", (details) => {
+    if (!opens(details.url)) details.preventDefault();
+  });
+  page.on("will-redirect", (details) => {
+    if (!opens(details.url)) details.preventDefault();
+  });
+  const report = follow(page, onState);
+  return {
+    open: (address) => {
+      // Why a page did not open reaches the page as the state's `failed`, from did-fail-load.
+      page.loadURL(address.href).catch(report);
+    },
+    back: () => page.navigationHistory.goBack(),
+    forward: () => page.navigationHistory.goForward(),
+    reload: () => page.reload(),
+    place: (bounds) => {
+      if (bounds !== undefined) view.setBounds(bounds);
+      view.setVisible(bounds !== undefined);
+    },
+  };
+}

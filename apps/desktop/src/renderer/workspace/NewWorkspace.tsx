@@ -6,10 +6,13 @@ import { AppFrame } from "../frame/AppFrame.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
+import { LiveBrowserPane } from "./LiveBrowser.tsx";
 
 interface NewWorkspaceProps {
   readonly route: string;
   readonly state: SettingsState;
+  /** Drives the real tab, where a preview page draws the browser from the design. */
+  readonly live?: boolean;
 }
 
 /** One of the three ways to add a job (PRD, Journey B step 1). */
@@ -44,7 +47,7 @@ function AddJob() {
 }
 
 /** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
-export function NewWorkspace({ route, state }: NewWorkspaceProps) {
+export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) {
   const { t } = useTranslation();
   return (
     <AppFrame screen={route} current="workspace" state={state}>
@@ -59,7 +62,7 @@ export function NewWorkspace({ route, state }: NewWorkspaceProps) {
         <AddJob />
         <Composer working={false} placeholder={t("start.ask")} />
       </div>
-      <NewBrowserPane />
+      {live ? <LiveBrowserPane /> : <NewBrowserPane />}
     </AppFrame>
   );
 }

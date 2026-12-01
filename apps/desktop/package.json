@@ -5,6 +5,7 @@
   "description": "ApplyCalm's desktop app: the Electron shell and its interface.",
   "type": "module",
   "dependencies": {
+    "@applycalm/browser-engine": "workspace:*",
     "@applycalm/ui": "workspace:*",
     "@base-ui/react": "1.9.0",
     "effect": "4.1.6",

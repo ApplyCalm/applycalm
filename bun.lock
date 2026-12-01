@@ -17,6 +17,7 @@
       "name": "@applycalm/desktop",
       "version": "0.0.1",
       "dependencies": {
+        "@applycalm/browser-engine": "workspace:*",
         "@applycalm/ui": "workspace:*",
         "@base-ui/react": "1.9.0",
         "effect": "4.1.6",
@@ -37,6 +38,13 @@
         "playwright-core": "1.65.1",
         "tailwindcss": "4.3.5",
         "vite": "8.4.0",
+      },
+    },
+    "packages/browser-engine": {
+      "name": "@applycalm/browser-engine",
+      "version": "0.0.1",
+      "devDependencies": {
+        "electron": "45.4.1",
       },
     },
     "packages/ui": {
@@ -113,6 +121,8 @@
   },
   "packages": {
     "@agentclientprotocol/sdk": ["@agentclientprotocol/sdk@2.12.0", "", { "peerDependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/server"] }, "sha512-nSkamfY4Lw9/AVBU5G5V9p82ScXhANDMBybQwcPH/9+euUtZm04/VFUMaLj4gLFEXxQEy+QP1VQiKgSRbYVIPg=="],
+
+    "@applycalm/browser-engine": ["@applycalm/browser-engine@workspace:packages/browser-engine"],
 
     "@applycalm/desktop": ["@applycalm/desktop@workspace:apps/desktop"],
 

@@ -1,10 +1,10 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { Appearance, Language } from "../shared/settings.ts";
+import type { Appearance, Language } from "../../shared/settings.ts";
 import { ChoiceGroup } from "@applycalm/ui";
-import type { SettingsState } from "./use-settings.ts";
+import type { SettingsState } from "../use-settings.ts";
 
-interface AppProps {
+interface SettingsBodyProps {
   readonly state: SettingsState;
   /** Where a settings file the app could not read was kept, when that happened at start. */
   readonly setAside: string | undefined;
@@ -22,7 +22,7 @@ function SetAsideNotice({ file }: { readonly file: string }) {
 }
 
 /** The settings themselves: the language and the appearance, and any trouble saving them. */
-export function SettingsBody({ state, setAside }: AppProps) {
+export function SettingsBody({ state, setAside }: SettingsBodyProps) {
   const { t } = useTranslation();
   const { settings, choose, saveFailed } = state;
   return (
@@ -53,19 +53,5 @@ export function SettingsBody({ state, setAside }: AppProps) {
         </p>
       ) : null}
     </>
-  );
-}
-
-export function App({ state, setAside }: AppProps) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex min-h-screen flex-col bg-surface text-ink">
-      <header className="flex items-center border-b border-line px-6 py-3">
-        <h1 className="text-heading font-medium">{t("product")}</h1>
-      </header>
-      <main className="flex flex-col gap-6 px-6 py-6">
-        <SettingsBody state={state} setAside={setAside} />
-      </main>
-    </div>
   );
 }
