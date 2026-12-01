@@ -191,8 +191,13 @@ void test("a file uploads only from the application's own folder", () => {
     "/workspace/applications/orchard-lane-2/cv.pdf",
     "/Users/rana/.ssh/id_ed25519",
     "cv.pdf",
+    "/workspace/applications/orchard-lane",
   ])
     assert.equal(upload(path), "refuse:outside_application_folder", path);
+  assert.equal(upload("/workspace/applications/orchard-lane/..cv.pdf"), "allow");
+  const slashes = { ...CONTEXT, applicationFolder: `${CONTEXT.applicationFolder}///` };
+  const inside = "/workspace/applications/orchard-lane/cv.pdf";
+  assert.equal(verdictOf({ kind: "upload", ref: "e8", path: inside }, FILE, slashes), "allow");
   assert.equal(
     verdictOf(
       { kind: "upload", ref: "e1", path: "/workspace/applications/orchard-lane/cv.pdf" },

@@ -1,6 +1,6 @@
 // Layers 1, 2, 5 and 6 of the action guard for acting on a page (ARCHITECTURE §4.4). It is
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
-import { isAbsolute, normalize, sep } from "node:path";
+import { isAbsolute, relative, sep } from "node:path";
 import { isRestricted } from "./restricted.ts";
 
 /** What the page says about the element an act names, from the snapshot and the page itself. */
@@ -122,8 +122,8 @@ function decideClick(element: Element, playbook: GuardPlaybook | undefined): Act
 /** The caller passes both as real paths, with every link resolved, so a link cannot lead out. */
 function insideFolder(path: string, folder: string): boolean {
   if (!isAbsolute(path)) return false;
-  const root = normalize(folder).replace(/[\\/]+$/, "");
-  return normalize(path).startsWith(`${root}${sep}`);
+  const inside = relative(folder, path);
+  return inside !== "" && !isAbsolute(inside) && inside.split(sep)[0] !== "..";
 }
 
 const NOT_CONFIRMED: ActDecision = { verdict: "handoff", reason: "site_not_confirmed" };
