@@ -178,6 +178,32 @@ export function cutAtStart(): string[] {
   return found;
 }
 
+/**
+ * Each text that takes its direction from its own words, runs the other way from the page, and
+ * stops short of the page's start edge. A field is left out: its text starts where typing does.
+ */
+export function farFromStart(): string[] {
+  const found: string[] = [];
+  const rtl = document.documentElement.dir === "rtl";
+  for (const element of document.body.querySelectorAll<HTMLElement>('[dir="auto"]')) {
+    if (!element.checkVisibility() || element.matches("input, textarea")) continue;
+    const style = getComputedStyle(element);
+    if (style.direction === document.documentElement.dir) continue;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const text = range.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    const gap = rtl
+      ? box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight) - text.right
+      : text.left - box.left - parseFloat(style.borderLeftWidth) - parseFloat(style.paddingLeft);
+    if (gap <= 1) continue;
+    found.push(
+      `${element.tagName.toLowerCase()} "${(element.textContent ?? "").trim().slice(0, 40)}"`,
+    );
+  }
+  return found;
+}
+
 /** Each visible icon's colour, the colour behind it, and whether it is drawn mirrored. */
 export function icons(): IconFacts[] {
   return [...document.querySelectorAll("svg")]
