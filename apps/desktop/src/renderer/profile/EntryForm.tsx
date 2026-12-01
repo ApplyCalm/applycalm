@@ -28,11 +28,7 @@ export function EntryForm({ route, job, entry, state }: EntryFormProps) {
         <PageHeader
           title={t("entry.edit")}
           parent={{ name: t("frame.profile"), href: "#preview/profile" }}
-        >
-          <Button type="submit" kind="main" icon={Check}>
-            {t("entry.save")}
-          </Button>
-        </PageHeader>
+        />
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col gap-5 px-6 py-6">
             <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
@@ -57,6 +53,10 @@ export function EntryForm({ route, job, entry, state }: EntryFormProps) {
               description={t("entry.skillsHint")}
             />
             <CheckboxField label={t("entry.useInCvs")} defaultChecked />
+            {/* Save stands by the fields it saves, not in the header (DESIGN.md, What generic looks like). */}
+            <Button type="submit" kind="main" icon={Check} className="self-start">
+              {t("entry.save")}
+            </Button>
           </div>
         </div>
       </form>
