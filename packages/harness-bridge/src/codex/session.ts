@@ -1,0 +1,124 @@
+// Opens a thread on Codex only under the lockdown (ARCHITECTURE §3.3). No other code of
+// ApplyCalm's starts one. The owner reads every change to this file line by line (rule 28).
+import { execFile } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { Data, Effect, PubSub, Schema } from "effect";
+import { CLIENT_INFO, type CodexClient, initialize, makeCodexClient } from "./client.ts";
+import {
+  Catalog,
+  checkProvider,
+  ConfigAnswer,
+  launchArguments,
+  type LockedThread,
+  lockedAnswer,
+  lockedCatalog,
+  lockedThreadStart,
+  readUserSetup,
+  SkillsAnswer,
+  type UserSetup,
+} from "./lockdown.ts";
+import { startCodex } from "./process.ts";
+
+/** A locked thread, before ApplyCalm has read the person's own Codex setup. */
+export interface ThreadRequest extends Omit<LockedThread, "setup"> {
+  /** The provider and address the person confirmed, when their Codex sends runs elsewhere. */
+  readonly confirmedProvider?: UserSetup["provider"];
+}
+
+const ThreadStarted = Schema.Struct({ thread: Schema.Struct({ id: Schema.String }) });
+
+/** Makes the handshake, reads the person's setup, and starts one locked thread. Answers its id. */
+export const lockThread = (client: CodexClient, request: ThreadRequest) =>
+  Effect.gen(function* () {
+    yield* initialize(client, CLIENT_INFO);
+    // As T3 Code does: read the person's MCP servers and skills, to switch each off by name.
+    const config = yield* client.request(
+      "config/read",
+      { cwd: request.cwd, includeLayers: false },
+      ConfigAnswer,
+    );
+    const skills = yield* client.request("skills/list", { cwds: [request.cwd] }, SkillsAnswer);
+    const setup = readUserSetup(config, skills);
+    yield* checkProvider(setup, request.confirmedProvider);
+    const started = yield* client.request(
+      "thread/start",
+      lockedThreadStart({ ...request, setup }),
+      ThreadStarted,
+    );
+    return started.thread.id;
+  });
+
+/** `codex debug models --bundled` did not run. */
+export class CatalogUnread extends Data.TaggedError("CatalogUnread")<{
+  readonly message: string;
+}> {}
+
+export interface LockedCodex extends ThreadRequest {
+  /** The Codex program: its path, or its name on the PATH that `env` gives. */
+  readonly program: string;
+  /** The whole environment Codex gets. */
+  readonly env: Readonly<Record<string, string>>;
+}
+
+/** Writes the locked catalog for the model into the run folder, and answers its path. */
+export const writeCatalog = (codex: LockedCodex) =>
+  Effect.gen(function* () {
+    const printed = yield* Effect.tryPromise({
+      try: () =>
+        promisify(execFile)(codex.program, ["debug", "models", "--bundled"], {
+          cwd: codex.cwd,
+          env: codex.env,
+          maxBuffer: 64 * 1024 * 1024,
+        }),
+      catch: (error) => new CatalogUnread({ message: String(error) }),
+    });
+    const bundled = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Catalog))(
+      printed.stdout,
+    );
+    const file = join(codex.cwd, "applycalm-catalog.json");
+    const catalog = yield* lockedCatalog(bundled, codex.model);
+    yield* Effect.sync(() => writeFileSync(file, JSON.stringify(catalog)));
+    return file;
+  });
+
+/** Starts Codex locked down, with one locked thread. Both stop when the scope closes. */
+export const startLockedCodex = (codex: LockedCodex) =>
+  Effect.gen(function* () {
+    const catalog = yield* writeCatalog(codex);
+    const transport = yield* startCodex({
+      program: codex.program,
+      args: launchArguments(catalog),
+      cwd: codex.cwd,
+      env: codex.env,
+    });
+    const client = yield* makeCodexClient(transport, lockedAnswer);
+    const threadId = yield* lockThread(client, codex);
+    return { client, threadId };
+  });
+
+const TurnStarted = Schema.Struct({ turn: Schema.Struct({ id: Schema.String }) });
+const TurnCompleted = Schema.Struct({
+  turn: Schema.Struct({ id: Schema.String, status: Schema.String }),
+});
+
+/** Sends the person's text as one turn on the thread, and answers how the turn ended. */
+export const runTurn = (client: CodexClient, threadId: string, text: string) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const events = yield* client.subscribe;
+      const started = yield* client.request(
+        "turn/start",
+        { threadId, input: [{ type: "text", text }] },
+        TurnStarted,
+      );
+      const ended = Effect.gen(function* () {
+        const event = yield* PubSub.take(events);
+        if (event.method !== "turn/completed") return undefined;
+        const { turn } = yield* Schema.decodeUnknownEffect(TurnCompleted)(event.params);
+        return turn.id === started.turn.id ? turn.status : undefined;
+      });
+      return yield* Effect.repeat(ended, { until: (status) => status !== undefined });
+    }),
+  );
