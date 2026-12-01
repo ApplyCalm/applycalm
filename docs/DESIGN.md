@@ -294,4 +294,12 @@ Every page sits in the same frame:
 
 ## The approved design
 
-Not approved yet. Step 7 writes it here.
+The owner approved the design brief above in step 6 on 2026-12-01, as the preview pages draw it. Step 7 keeps it in three places.
+
+- **The pictures.** `docs/design/approved/` holds the 96 pictures of the preview pages, in English and Arabic, light and dark, at the usual and the smallest size, as lossless WebP. Its README says how they are named. When the owner approves a change, its pictures are replaced. The question card's answer label is in ink, as in every form, by the owner's choice on 2026-12-01.
+- **The tokens.** `packages/ui/src/styles.css` holds every colour with its light and its dark value, the corners, the five sizes of type, the widths of the panes, the breakpoint and the shadows. It is the one file where a raw value may be written, and it must agree with the tables above. Rule 25's check refuses a colour or a pixel value anywhere else in a screen ([CHECKS.md](./CHECKS.md)).
+- **The frame and the parts.** `packages/ui/src` holds the frame (the sidebar, the person's menu, the page header and the sidebar button) and the parts every screen is built from: the buttons, the text field, the check box, the choice group, the icon and the text parts. They take every word and every item from the app, so the package has no message file and no data of its own.
+
+Each preview page stays until the real screen that replaces it is built. Not yet drawn or approved: the CVs page, the fit card's choice of CV and the "Posting closed" mark (PROGRESS, Next 17 and 19).
+
+The measured pass's pictures are not the same from one run to the next: a list scrolled to its open row can land 2 or 3 px apart, macOS's scrollbar shows in some pictures and not others, and the Filling icon spins. A comparison with the approved pictures has to allow for those three until the pictures are made repeatable (PROGRESS, Next 20).
