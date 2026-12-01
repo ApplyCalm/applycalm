@@ -48,7 +48,8 @@ export type ActRefusal =
   | "not_a_field"
   | "not_a_choice"
   | "not_a_file_field"
-  | "outside_application_folder";
+  | "outside_application_folder"
+  | "line_break_in_field";
 
 export type ActDecision =
   | { readonly verdict: "allow" }
@@ -91,6 +92,17 @@ function submitsForm(element: Element): boolean {
   return false;
 }
 
+/** An element pressing does something with: a button, a link, or an input that acts as one. */
+function pressable(element: Element): boolean {
+  if (element.tag === "button" || element.tag === "a") return true;
+  return (
+    element.tag === "input" && ["submit", "image", "button", "reset"].includes(element.type ?? "")
+  );
+}
+
+// A line break, typed key by key into a one-line field, presses Enter and can submit its form.
+const LINE_BREAK = /[\n\r\u2028\u2029]/;
+
 /** Layers 1 and 2 for a click. */
 function decideClick(element: Element, playbook: GuardPlaybook | undefined): ActDecision {
   if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name))
@@ -102,10 +114,31 @@ function decideClick(element: Element, playbook: GuardPlaybook | undefined): Act
   return held ? ALLOW : NEEDS_HUMAN;
 }
 
+/** The caller passes both as real paths, with every link resolved, so a link cannot lead out. */
 function insideFolder(path: string, folder: string): boolean {
   if (!isAbsolute(path)) return false;
   const root = normalize(folder).replace(/[\\/]+$/, "");
   return normalize(path).startsWith(`${root}${sep}`);
+}
+
+const NOT_CONFIRMED: ActDecision = { verdict: "handoff", reason: "site_not_confirmed" };
+
+/** Layer 1 for an act that changes a field, before layer 6 asks where its data goes. */
+function fieldRefusal(
+  act: Exclude<Act, { kind: "scroll" | "click" | "press" }>,
+  element: Element,
+): ActDecision | undefined {
+  if (act.kind === "type") {
+    if (!FIELD_ROLES.has(element.role) || pressable(element)) return refuse("not_a_field");
+    return element.tag !== "textarea" && LINE_BREAK.test(act.text)
+      ? refuse("line_break_in_field")
+      : undefined;
+  }
+  if (act.kind === "upload")
+    return element.tag === "input" && element.type === "file"
+      ? undefined
+      : refuse("not_a_file_field");
+  return CHOICE_ROLES.has(element.role) && !pressable(element) ? undefined : refuse("not_a_choice");
 }
 
 function decideOnElement(
@@ -113,23 +146,14 @@ function decideOnElement(
   element: Element,
   context: ActContext,
 ): ActDecision {
-  if (act.kind === "type") {
-    if (!FIELD_ROLES.has(element.role)) return refuse("not_a_field");
-    // Layer 6: profile data goes only to a host the person confirmed for this application.
-    return context.confirmedHosts.includes(context.host)
-      ? ALLOW
-      : { verdict: "handoff", reason: "site_not_confirmed" };
-  }
-  if (act.kind === "select" || act.kind === "check")
-    return CHOICE_ROLES.has(element.role) ? ALLOW : refuse("not_a_choice");
-  if (act.kind === "upload") {
-    if (element.tag !== "input" || element.type !== "file") return refuse("not_a_file_field");
-    return insideFolder(act.path, context.applicationFolder)
-      ? ALLOW
-      : refuse("outside_application_folder");
-  }
   if (act.kind === "press") return MOVING_KEYS.has(act.key) ? ALLOW : NEEDS_HUMAN;
-  return decideClick(element, context.playbook);
+  if (act.kind === "click") return decideClick(element, context.playbook);
+  const refused = fieldRefusal(act, element);
+  if (refused !== undefined) return refused;
+  if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
+    return refuse("outside_application_folder");
+  // Layer 6: what the agent puts in a field goes only to a host the person confirmed.
+  return context.confirmedHosts.includes(context.host) ? ALLOW : NOT_CONFIRMED;
 }
 
 /** Whether the agent may take this act on this element of the page. */
