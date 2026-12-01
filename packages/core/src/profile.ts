@@ -1,5 +1,5 @@
 // The person's profile and its entries: the facts every CV line and answer must cite (PRD).
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 const Lines = Schema.Array(Schema.String);
@@ -45,13 +45,20 @@ export const Entry = Schema.Struct({
   endDate: Schema.NullOr(Month),
   bullets: Lines,
   skills: Lines,
+  /** The person lets the agent cite this entry in a tailored CV. */
+  useInCvs: Schema.Boolean,
 });
 export type Entry = typeof Entry.Type;
 
 export const StoredEntry = Schema.Struct({ id: Schema.Int, ...Entry.fields });
 export type StoredEntry = typeof StoredEntry.Type;
 
-const EntryRow = Schema.Struct({ ...StoredEntry.fields, bullets: LinesJson, skills: LinesJson });
+const EntryRow = Schema.Struct({
+  ...StoredEntry.fields,
+  bullets: LinesJson,
+  skills: LinesJson,
+  useInCvs: Schema.BooleanFromBit,
+});
 const NewEntryRow = EntryRow.mapFields(({ id: _id, ...fields }) => fields);
 
 /** Saves the one profile, in place of the one saved before, with the time it was saved. */
@@ -125,11 +132,40 @@ export const addEntry = (entry: Entry) =>
           end_date: row.endDate,
           verified_bullets_json: row.bullets,
           skills_json: row.skills,
+          use_in_cvs: row.useInCvs,
         })}
         RETURNING id
       `,
     });
     return (yield* add(entry)).id;
+  });
+
+export class EntryNotFound extends Data.TaggedError("EntryNotFound")<{ readonly id: number }> {}
+
+/** Changes the entry with this id in place, or fails when there is none. */
+export const updateEntry = (id: number, entry: Entry) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const update = SqlSchema.findOneOption({
+      Request: EntryRow,
+      Result: Schema.Struct({ id: Schema.Int }),
+      execute: (row) => sql`
+        UPDATE experience_items SET ${sql.update({
+          type: row.type,
+          org: row.org,
+          title: row.title,
+          start_date: row.startDate,
+          end_date: row.endDate,
+          verified_bullets_json: row.bullets,
+          skills_json: row.skills,
+          use_in_cvs: row.useInCvs,
+        })}
+        WHERE id = ${row.id}
+        RETURNING id
+      `,
+    });
+    const updated = yield* update({ id, ...entry });
+    if (Option.isNone(updated)) yield* new EntryNotFound({ id });
   });
 
 /** Every entry, the latest start first, and those with no date last. */
@@ -140,7 +176,7 @@ export const listEntries = Effect.gen(function* () {
     Result: EntryRow,
     execute: () => sql`
       SELECT id, type, org, title, start_date AS startDate, end_date AS endDate,
-        verified_bullets_json AS bullets, skills_json AS skills
+        verified_bullets_json AS bullets, skills_json AS skills, use_in_cvs AS useInCvs
       FROM experience_items
       ORDER BY start_date IS NULL, start_date DESC, id
     `,
