@@ -473,13 +473,14 @@ Stored in `~/Documents/ApplyCalm/` by default, so it is easy to find and back up
 ```text
 ~/Documents/ApplyCalm/
 ├── applycalm.db                        # SQLite index
-├── master-resume.json               # Structured master CV
+├── cvs/
+│   └── frontend-en.json             # One CV: its name, language, title, summary and the entries it shows
 ├── templates/
 │   └── clean-classic.html
 └── applications/
     └── 2026-11-30-example-co-role/
         ├── job.md                   # Archived job description and fit summary
-        ├── resume.json              # Tailored CV
+        ├── resume.json              # The chosen CV, tailored
         ├── resume.pdf               # The PDF that was uploaded
         ├── answers.json             # Every answer entered
         └── pre-submit.png           # Screenshot before the user submitted
@@ -489,8 +490,9 @@ Stored in `~/Documents/ApplyCalm/` by default, so it is easy to find and back up
 
 - **`candidate_profile`**: `id`, `full_name`, `email`, `phone`, `location`, `links_json`, `work_auth_json`, `preferences_json`, `updated_at`
 - **`experience_items`**: `id`, `type` (`role | project | education | certification | achievement`), `org`, `title`, `start_date`, `end_date`, `verified_bullets_json`, `skills_json`
+- **`cvs`**: `id`, `name`, `language`, `title`, `summary`, `entry_ids_json` (the profile entries it shows, in order), `template`, `last_used_at`, `updated_at`
 - **`qa_memory`**: `id`, `question_canonical`, `question_variants_json`, `answer_text`, `category` (`logistics | motivation | compensation | eeo | custom`), `auto_fill`, `updated_at`
-- **`applications`**: `id`, `company`, `role_title`, `source_url`, `apply_url`, `route` (`employer_site | board_only | email`), `ats_type`, `status`, `fit_summary_json`, `workspace_dir`, `applied_at`, `created_at`
+- **`applications`**: `id`, `company`, `role_title`, `source_url`, `apply_url`, `route` (`employer_site | board_only | email`), `ats_type`, `status`, `cv_id` (the CV chosen for this job), `fit_summary_json`, `workspace_dir`, `applied_at`, `created_at`
 - **`confirmed_sites`**: `id`, `application_id`, `domain`, `confirmed_at`
 - **`agent_runs`**: `id`, `application_id`, `harness_id`, `model_label`, `parent_run_id` (set for helpers), `state`, `pause_reason`, `events_json`, `handover_brief_json`, `started_at`, `ended_at`
 - **`thread_state`**: `application_id`, `pinned`, `settled_at`, `snoozed_until`, `archived_at`
@@ -506,9 +508,10 @@ Sensitive values (government ID, date of birth, bank details, passwords) are nev
 
 ## 7. CV engine (`packages/resume-engine`)
 
-1. **Import.** Text is extracted from the PDF or DOCX locally. A harness run turns it into structured entries, returned through `ac_profile_import_propose` and validated with Effect Schema. The user corrects and confirms before anything is saved.
-2. **Tailoring.** The agent proposes structured patches (`replace_summary`, `reorder_skills`, `rewrite_bullet`), each citing the experience entry it draws on. A patch without a valid citation is rejected. The UI shows a word-level before and after, with a switch per change.
-3. **PDF.** The approved CV is merged into a single-column, text-selectable HTML template and printed to PDF with Chromium (`webContents.printToPDF`). No LaTeX or other install.
+1. **Import.** Text is extracted from each PDF or DOCX locally. A harness run turns it into structured entries, returned through `ac_profile_import_propose` and validated with Effect Schema. An entry that two files share is merged into one. The user corrects and confirms before anything is saved. Each file becomes one of the user's CVs, which lists the profile entries it shows, in order.
+2. **Choosing a CV.** For each job the agent compares the user's CVs with the job's requirements and language, and the fit summary proposes one with its reasons. The user confirms it or picks another, and the application keeps the CV it used. The tools that let the agent read the CVs and propose one change the tool definitions of §3.6, so they are a task of their own (AGENTS.md, rule 28).
+3. **Tailoring.** The agent proposes structured patches to the chosen CV (`replace_summary`, `reorder_skills`, `rewrite_bullet`), each citing the experience entry it draws on. A patch without a valid citation is rejected. The UI shows a word-level before and after, with a switch per change.
+4. **PDF.** The approved CV is merged into a single-column, text-selectable HTML template and printed to PDF with Chromium (`webContents.printToPDF`). No LaTeX or other install.
 
 ---
 

@@ -113,7 +113,7 @@ The notes of step 2 are in [design/reference-notes.md](./design/reference-notes.
 
 ## The design brief
 
-Written for step 3 from the [PRD](./PRD.md) and the notes. Step 4 built it as preview pages, and the owner approved it in step 6 on 2026-12-01, with the changes written into it here.
+Written for step 3 from the [PRD](./PRD.md) and the notes. Step 4 built it as preview pages, and the owner approved it in step 6 on 2026-12-01, with the changes written into it here. Later that day the owner chose several CVs, so the CVs page and the fit card's choice of CV are written here but not yet drawn or approved.
 
 ### Direction
 
@@ -175,10 +175,10 @@ In the Workspace's sidebar a row is shorter, 44 px: the role on line 1 and the c
 The agent pane, from the top:
 
 1. **Header:** the role, then the company and the confirmed site's domain in the muted colour. At the end are the status word with its icon, the "Move to" menu of statuses (from Huntr), and the one main action.
-2. **Facts:** a row of labelled chips under the header, as in Linear: Route, Site (confirmed, or "Confirm site"), Deadline, Salary, Location and CV version. A fact the application lacks is left out.
+2. **Facts:** a row of labelled chips under the header, as in Linear: Route, Site (confirmed, or "Confirm site"), Deadline, Salary, Location, and the CV with its version. A fact the application lacks is left out.
 3. **Activity feed**, newest at the bottom. Each step of the agent is a one-line row with its time, as in Linear's tool rows. A finished run folds into one line, such as "Worked for 2 min 14 s", as in T3 Code. Cards sit in the feed where they happened:
    - the site card: the address the agent is about to fill, "This is the employer's site" and "Not this site";
-   - the fit card: strengths that match, real gaps, "Tailor and fill" and "Skip";
+   - the fit card: the CV that best matches the job and why, with a way to pick another, then strengths that match, real gaps, "Tailor and fill" and "Skip";
    - the CV changes: a printed page, with each changed line marked in the margin, a switch for each change, and the profile entry the line comes from;
    - a question card: the question, a suggested draft to edit, "Send answer", and "Save for later applications";
    - the Ready-to-submit card: what was filled, a picture of the form, and "Review the form".
@@ -197,7 +197,7 @@ After the person marks it as applied, the application shows the CV that was sent
 An application that is not in progress opens from its row of the list. Its record shows beside the list, as in Linear's picture 4, and the list narrows to 400 px, or 360 px at the smallest size. A row of the narrowed list leaves out the location, so the company reads whole. The owner chose both on 2026-12-01. From the top:
 
 1. **Header:** the role at 20 px and 500, then the company and the employer's site in the muted colour. Under them, the status word with its icon, which opens "Move to", and the facts as labelled chips: Route, Site, Salary and Location. The weight 600 stays with the role in the Workspace.
-2. **CV sent:** the file and its version.
+2. **CV sent:** the file, the CV it came from and its version.
 3. **Answers given:** each question as the form asked it, and the answer as it was sent.
 4. **Job description:** the copy kept when the job was saved, in its own language.
 5. **Activity:** each event with its day: the job saved, the application sent, and each move to another status.
@@ -232,7 +232,7 @@ The header holds one main action at a time: the one the application's state asks
 | Applications  | `BriefcaseBusiness` | Applications  | الطلبات                                      |
 | Workspace     | `AppWindow`         | Workspace     | مساحة العمل                                  |
 | My profile    | `UserRound`         | My profile    | ملفي الشخصي                                  |
-| CV            | `FileText`          | CV            | السيرة الذاتية                               |
+| CVs           | `FileText`          | CVs           | السير الذاتية                                |
 | Saved answers | `MessagesSquare`    | Saved answers | الإجابات المحفوظة                             |
 | Settings      | `Settings`          | Settings      | الإعدادات                                     |
 
