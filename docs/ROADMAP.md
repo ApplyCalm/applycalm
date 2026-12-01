@@ -46,7 +46,7 @@ Built in three steps, each usable on its own.
 - [ ] Repository set up with Bun workspaces and one pinned Effect 4 version. Done on 2026-11-30: the formatter, the linter, the type check, the repository rules, the commit hooks and the security jobs ([CHECKS.md](./CHECKS.md)). Still to build with the first app code: the merge gates from [ENGINEERING §6](./ENGINEERING.md) that need app code to judge, which are `tests-changed`, `red-check` and coverage.
 - [ ] The design, before any screen is built: references, the design brief, one design on preview pages, the measured pass, and the owner's yes from screenshots ([DESIGN.md](./DESIGN.md)). Light, dark and follow-the-system are in from the first screen.
 - [ ] The checks that need app code, one at a time, each seen to fail on a planted violation: message files, tokens, entry points, the measured pass and a journey for every screen ([CHECKS.md](./CHECKS.md)).
-- [ ] A fake harness and a local server of recorded forms, so end-to-end tests need no AI and no live site.
+- [ ] A fake harness and a local server of made-up forms, so end-to-end tests need no AI and no live site.
 - [ ] Council review on every pull request, run from the author's machine.
 - [ ] Electron shell with one built-in browser tab and a saved profile.
 - [ ] Languages from the first screen: message files for Arabic and English, direction set from the language, logical layout properties only, and lint rules against hardcoded text and left or right styles ([ARCHITECTURE §12](./ARCHITECTURE.md)).
