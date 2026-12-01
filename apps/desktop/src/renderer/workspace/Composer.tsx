@@ -7,9 +7,11 @@ interface ComposerProps {
   readonly working: boolean;
   /** What the empty box asks for, when it is not a message to the agent at work. */
   readonly placeholder?: string;
+  /** Send is off, while no agent is there to read the message. */
+  readonly off?: boolean;
 }
 
-export function Composer({ working, placeholder }: ComposerProps) {
+export function Composer({ working, placeholder, off = false }: ComposerProps) {
   const { t } = useTranslation();
   return (
     <form
@@ -31,7 +33,13 @@ export function Composer({ working, placeholder }: ComposerProps) {
           {t("composer.stop")}
         </Button>
       ) : (
-        <IconButton type="submit" icon={ArrowUp} name={t("composer.send")} kind="main" />
+        <IconButton
+          type="submit"
+          icon={ArrowUp}
+          name={t("composer.send")}
+          kind="main"
+          disabled={off}
+        />
       )}
     </form>
   );

@@ -60,7 +60,7 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
           <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
         </header>
         <AddJob />
-        <Composer working={false} placeholder={t("start.ask")} />
+        <Composer working={false} placeholder={t("start.ask")} off={live} />
       </div>
       {live ? <LiveBrowserPane /> : <NewBrowserPane />}
     </AppFrame>

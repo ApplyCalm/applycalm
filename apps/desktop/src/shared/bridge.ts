@@ -11,6 +11,7 @@ export const CHANNELS = {
   goForward: "browser:forward",
   reload: "browser:reload",
   tabState: "browser:state",
+  getTabState: "browser:get-state",
 } satisfies Record<string, string>;
 
 export interface ApplyCalmBridge {
@@ -27,4 +28,6 @@ export interface ApplyCalmBridge {
   readonly reload: () => Promise<void>;
   /** Calls `listener` with each change of the tab, and returns the way to stop. */
   readonly onTabState: (listener: (state: TabState) => void) => () => void;
+  /** The tab's state now, or undefined before its first page. */
+  readonly getTabState: () => Promise<TabState | undefined>;
 }

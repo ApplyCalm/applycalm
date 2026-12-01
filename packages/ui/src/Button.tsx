@@ -50,7 +50,7 @@ interface IconButtonProps extends ComponentProps<"button"> {
 }
 
 const ICON_KINDS = {
-  main: "bg-accent text-on-accent hover:bg-accent-ink",
+  main: "bg-accent text-on-accent hover:bg-accent-ink disabled:bg-sunken disabled:text-line-strong",
   plain:
     "text-ink-muted hover:bg-sunken hover:text-ink disabled:text-line-strong disabled:hover:bg-transparent",
 } as const;

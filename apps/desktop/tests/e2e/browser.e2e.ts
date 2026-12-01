@@ -1,8 +1,9 @@
 // The built-in browser as a person uses it, against the local form server.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, setPageSize, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, type RunningApp, setPageSize, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -25,44 +26,100 @@ void test("the app opens on a new application, with an address to type into", LI
   }
 });
 
+/** Types the local form's address in the tab's field, and waits until its page has opened. */
+async function openForm(app: RunningApp): Promise<void> {
+  const address = app.page.getByRole("textbox", { name: "Address" });
+  await address.fill(forms.pageUrl("greenhouse"));
+  await address.press("Enter");
+  await app.page.getByRole("button", { name: TITLE }).waitFor();
+}
+
+/** The tab's own page, as the DevTools connection sees it. */
+function tabPage(app: RunningApp): Page {
+  const pages = app.page
+    .context()
+    .browser()
+    ?.contexts()
+    .flatMap((context) => context.pages());
+  const tab = pages?.find((page) => page.url() === forms.pageUrl("greenhouse"));
+  if (tab === undefined) throw new Error("No page of the app shows the tab");
+  return tab;
+}
+
+// These tests keep the real window's size, so the app's page and the tab share its pixels.
 void test("a person opens a job's page in the tab, and nothing is submitted", LIMIT, async () => {
   const app = await startApp(freshFolder("browser-open"), { language: "en", appearance: "light" });
   try {
-    await setPageSize(app.page, { width: 1280, height: 800 });
-    const address = app.page.getByRole("textbox", { name: "Address" });
     const before = forms.requests.length;
-    await address.fill(forms.pageUrl("greenhouse"));
-    await address.press("Enter");
-    await app.page.getByRole("button", { name: TITLE }).waitFor();
+    await openForm(app);
     const seen = forms.requests.slice(before);
     assert.deepEqual(seen.at(0), { method: "GET", path: "/greenhouse", submit: false });
     assert.ok(!seen.some((request) => request.submit), "a request submitted the form");
+    const address = app.page.getByRole("textbox", { name: "Address" });
     assert.equal(await address.inputValue(), forms.pageUrl("greenhouse"));
     assert.equal(await app.page.getByRole("button", { name: "Back" }).isDisabled(), true);
     assert.equal(await app.page.getByRole("button", { name: "Reload" }).isDisabled(), false);
     // The tab is a page of its own: it fills the page area, and has none of the app's calls.
-    const pages = app.page
-      .context()
-      .browser()
-      ?.contexts()
-      .flatMap((context) => context.pages());
-    const tab = pages?.find((page) => page.url() === forms.pageUrl("greenhouse"));
-    assert.ok(tab !== undefined, "no page of the app shows the tab");
-    const inside = await tab.evaluate(() => ({
+    const inside = await tabPage(app).evaluate(() => ({
       width: innerWidth,
       height: innerHeight,
       bridge: "applycalm" in window,
     }));
     const area = await app.page.locator("[data-part=browser] [data-part=page]").boundingBox();
+    const window = await app.page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    assert.ok(area !== null, "the page area is not on the page");
     assert.deepEqual(
       { width: inside.width, height: inside.height },
-      { width: Math.round(area?.width ?? 0), height: Math.round(area?.height ?? 0) },
+      { width: Math.round(area.width), height: Math.round(area.height) },
     );
+    assert.ok(area.x >= 0 && area.x + area.width <= window.width, "the tab leaves the window");
+    assert.ok(area.y >= 0 && area.y + area.height <= window.height, "the tab leaves the window");
     assert.equal(inside.bridge, false, "the site's page can reach the app's calls");
+    const notice = tabPage(app).frameLocator('iframe[title="Privacy notice"]');
+    await notice.getByText("Orchard Lane keeps your application for twelve months.").waitFor();
   } finally {
     await app.close();
   }
 });
+
+void test("the tab keeps its page while the person visits Settings", LIMIT, async () => {
+  const app = await startApp(freshFolder("browser-return"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    await openForm(app);
+    await app.page.evaluate(() => {
+      location.hash = "settings";
+    });
+    await app.page.getByRole("radiogroup", { name: "Language" }).waitFor();
+    await app.page.evaluate(() => {
+      location.hash = "workspace";
+    });
+    await app.page.getByRole("button", { name: TITLE }).waitFor();
+    const address = app.page.getByRole("textbox", { name: "Address" });
+    assert.equal(await address.inputValue(), forms.pageUrl("greenhouse"));
+    assert.equal(await app.page.getByText("No page open").count(), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+void test(
+  "what does nothing yet is off: the message box's Send, and closing or adding a tab",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("browser-off"), { language: "en", appearance: "light" });
+    try {
+      assert.equal(await app.page.getByRole("button", { name: "Send" }).isDisabled(), true);
+      const browser = app.page.locator("[data-part=browser]");
+      assert.equal(await browser.locator('button[aria-label="Close tab"]').isDisabled(), true);
+      assert.equal(await browser.locator('button[aria-label="New tab"]').isDisabled(), true);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("an address the browser may not open is refused, and nothing loads", LIMIT, async () => {
   const app = await startApp(freshFolder("browser-refuse"), {

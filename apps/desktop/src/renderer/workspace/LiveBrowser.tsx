@@ -5,10 +5,18 @@ import { FOCUS, IconButton } from "@applycalm/ui";
 import type { TabState } from "../../shared/browser.ts";
 import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
 
-/** The tab's latest state, from the main process, or undefined before a page opens. */
-function useTabState(): TabState | undefined {
+/**
+ * The tab's latest state, from the main process, or undefined before a page opens. The pane asks
+ * for it on mount, because the tab keeps its page while the person visits another page of the app.
+ */
+function useTabState(onTrouble: () => void): TabState | undefined {
   const [state, setState] = useState<TabState>();
-  useEffect(() => window.applycalm.onTabState(setState), []);
+  useEffect(() => {
+    const stop = window.applycalm.onTabState(setState);
+    // A change that arrives before the answer is newer than the answer.
+    window.applycalm.getTabState().then((now) => setState((seen) => seen ?? now), onTrouble);
+    return stop;
+  }, [onTrouble]);
   return state;
 }
 
@@ -101,9 +109,9 @@ function Placed({ onTrouble }: { readonly onTrouble: () => void }) {
 /** The browser of a new application, driving the real tab through the main process. */
 export function LiveBrowserPane() {
   const { t } = useTranslation();
-  const state = useTabState();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
+  const state = useTabState(onTrouble);
   const open = state !== undefined;
   const name = state?.title === undefined || state.title === "" ? t("browser.newTab") : state.title;
   return (
@@ -112,7 +120,7 @@ export function LiveBrowserPane() {
       aria-label={t("browser.label")}
       className="flex min-w-0 flex-1 flex-col"
     >
-      <Tabs tabs={[{ name, host: "", path: "" }]} />
+      <Tabs tabs={[{ name, host: "", path: "" }]} off />
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
         <IconButton
           icon={ArrowLeft}
