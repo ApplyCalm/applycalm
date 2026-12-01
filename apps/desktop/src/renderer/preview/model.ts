@@ -205,53 +205,7 @@ export interface Application {
   readonly feed: readonly FeedItem[];
 }
 
-/** One thing the person did, as the profile keeps it. A tailored CV line points to one. */
-export interface Entry {
-  readonly id: string;
-  readonly name: string;
-  readonly text: string;
-  readonly skills: readonly string[];
-}
-
-export interface Job {
-  readonly id: string;
-  readonly company: string;
-  readonly role: string;
-  readonly from: number;
-  /** The year the job ended. A job the person still holds has none. */
-  readonly to?: number;
-  readonly entries: readonly Entry[];
-}
-
-export interface Study {
-  readonly what: string;
-  readonly where: string;
-  readonly from: number;
-  readonly to: number;
-}
-
-/** How to reach the person and what an application asks about them, each left out until known. */
-export interface Contact {
-  readonly name: string;
-  readonly headline?: string;
-  readonly email?: string;
-  readonly phone?: string;
-  readonly place?: string;
-  readonly notice?: string;
-  readonly links: readonly string[];
-  /** One line for each country, in the person's words. */
-  readonly rightToWork: readonly string[];
-  readonly languages: readonly string[];
-}
-
-/** The person's profile: the verified source of every line of every CV (PRD, Screens). */
-export interface Profile {
-  /** Undefined until the person saves their contact facts. */
-  readonly contact?: Contact;
-  readonly jobs: readonly Job[];
-  readonly studies: readonly Study[];
-  readonly skills: readonly string[];
-}
+export type { Contact, Entry, Job, Profile, Study } from "../../shared/profile.ts";
 
 /** A line of a CV as it prints, and the profile entry it comes from. */
 export interface CvSheetLine {

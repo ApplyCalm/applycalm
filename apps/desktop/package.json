@@ -6,6 +6,7 @@
   "type": "module",
   "dependencies": {
     "@applycalm/browser-engine": "workspace:*",
+    "@applycalm/core": "workspace:*",
     "@applycalm/ui": "workspace:*",
     "@base-ui/react": "1.9.0",
     "effect": "4.1.6",

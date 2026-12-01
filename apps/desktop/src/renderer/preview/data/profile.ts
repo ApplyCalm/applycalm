@@ -26,24 +26,28 @@ export const PROFILE: Profile = {
           id: "charting-library",
           name: "Charting library",
           text: "Built the charting library behind the analytics dashboard, used by 40,000 accounts.",
+          useInCvs: true,
           skills: ["TypeScript", "React"],
         },
         {
           id: "design-system",
           name: "Design system",
           text: "Led the design system used by four product teams.",
+          useInCvs: true,
           skills: ["React", "Design systems"],
         },
         {
           id: "checkout",
           name: "Checkout",
           text: "Built the checkout and the order history, and moved card entry to the payment provider's hosted fields, which took checkout out of PCI DSS scope for stored card data.",
+          useInCvs: true,
           skills: ["React", "TypeScript"],
         },
         {
           id: "accessibility-audits",
           name: "Accessibility audits",
           text: "Ran accessibility audits of the dashboard against WCAG 2.2 AA, and fixed what they found.",
+          useInCvs: true,
           skills: ["Accessibility"],
         },
       ],
@@ -59,12 +63,14 @@ export const PROFILE: Profile = {
           id: "clinic-booking",
           name: "Clinic booking",
           text: "Built the booking flow for 30 dental clinics, used by 12,000 patients a month.",
+          useInCvs: true,
           skills: ["React", "TypeScript"],
         },
         {
           id: "storefront",
           name: "Storefront",
           text: "Maintained the jQuery storefront for a furniture retailer.",
+          useInCvs: true,
           skills: ["jQuery"],
         },
       ],
@@ -78,11 +84,6 @@ export const PROFILE: Profile = {
 
 /** A first run's profile: nothing saved yet. */
 export const EMPTY_PROFILE: Profile = { jobs: [], studies: [], skills: [] };
-
-/** A job of the profile. */
-export function findJob(id: string): Job | undefined {
-  return PROFILE.jobs.find((job) => job.id === id);
-}
 
 /** An entry of the profile, with the job it belongs to. */
 export function findEntry(id: string): { readonly job: Job; readonly entry: Entry } | undefined {

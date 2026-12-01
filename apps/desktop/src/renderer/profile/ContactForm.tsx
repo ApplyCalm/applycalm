@@ -1,67 +1,96 @@
-import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
-import type { Contact } from "../preview/model.ts";
-import { Button, PageHeader, TextField } from "@applycalm/ui";
+import type { Contact, ContactInput } from "../../shared/profile.ts";
+import { PageHeader, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
+import { readContact } from "./form-values.ts";
+import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";
 
 interface ContactFormProps {
   readonly route: string;
   /** The facts saved before, or undefined when the person gives them for the first time. */
   readonly contact: Contact | undefined;
   readonly state: SettingsState;
+  readonly save: Save<ContactInput>;
+}
+
+/** The facts of one line, two to a line. */
+function ShortFacts({ contact }: { readonly contact: Contact | undefined }) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-5">
+      <TextField name="email" label={t("profile.email")} defaultValue={contact?.email ?? ""} />
+      <TextField name="phone" label={t("profile.phone")} defaultValue={contact?.phone ?? ""} />
+      <TextField name="place" label={t("profile.place")} defaultValue={contact?.place ?? ""} />
+      <TextField name="notice" label={t("profile.notice")} defaultValue={contact?.notice ?? ""} />
+    </div>
+  );
+}
+
+/** The facts of several lines, each in a box with one line for each item. */
+function LineFacts({ contact }: { readonly contact: Contact | undefined }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <TextField
+        name="links"
+        label={t("profile.links")}
+        defaultValue={contact?.links.join("\n") ?? ""}
+        description={t("contact.linksHint")}
+        multiline
+        rows={2}
+      />
+      <TextField
+        name="rightToWork"
+        label={t("profile.rightToWork")}
+        defaultValue={contact?.rightToWork.join("\n") ?? ""}
+        description={t("contact.rightToWorkHint")}
+        multiline
+        rows={2}
+      />
+      <TextField
+        name="languages"
+        label={t("profile.languages")}
+        defaultValue={contact?.languages.join("\n") ?? ""}
+        description={t("contact.languagesHint")}
+        multiline
+        rows={2}
+      />
+    </>
+  );
 }
 
 /** The person's contact facts. Short facts sit two to a line, and a fact of several lines takes a box. */
-export function ContactForm({ route, contact, state }: ContactFormProps) {
+export function ContactForm({ route, contact, state, save }: ContactFormProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
+  const { problems, failed, onSubmit } = useSubmit(readContact, save);
+  const problem = useProblemText();
   return (
     <AppFrame screen={route} current="profile" state={state}>
-      <form className="flex min-w-0 flex-1 flex-col" onSubmit={(event) => event.preventDefault()}>
+      <form noValidate className="flex min-w-0 flex-1 flex-col" onSubmit={onSubmit}>
         <PageHeader
           title={t("contact.title")}
           parent={{ name: t("frame.profile"), href: `${base}profile` }}
         />
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col gap-5 px-6 py-6">
-            <TextField label={t("contact.name")} defaultValue={contact?.name ?? ""} />
             <TextField
+              name="name"
+              label={t("contact.name")}
+              defaultValue={contact?.name ?? ""}
+              error={problem(problems.name)}
+            />
+            <TextField
+              name="headline"
               label={t("contact.headline")}
               defaultValue={contact?.headline ?? ""}
               description={t("contact.headlineHint")}
             />
-            <div className="grid grid-cols-2 gap-x-4 gap-y-5">
-              <TextField label={t("profile.email")} defaultValue={contact?.email ?? ""} />
-              <TextField label={t("profile.phone")} defaultValue={contact?.phone ?? ""} />
-              <TextField label={t("profile.place")} defaultValue={contact?.place ?? ""} />
-              <TextField label={t("profile.notice")} defaultValue={contact?.notice ?? ""} />
-            </div>
-            <TextField
-              label={t("profile.links")}
-              defaultValue={contact?.links.join("\n") ?? ""}
-              description={t("contact.linksHint")}
-              multiline
-              rows={2}
-            />
-            <TextField
-              label={t("profile.rightToWork")}
-              defaultValue={contact?.rightToWork.join("\n") ?? ""}
-              description={t("contact.rightToWorkHint")}
-              multiline
-              rows={2}
-            />
-            <TextField
-              label={t("profile.languages")}
-              defaultValue={contact?.languages.join("\n") ?? ""}
-              description={t("contact.languagesHint")}
-              multiline
-              rows={2}
-            />
-            <Button type="submit" kind="main" icon={Check} className="self-start">
-              {t("contact.save")}
-            </Button>
+            <ShortFacts contact={contact} />
+            <LineFacts contact={contact} />
+            <SaveRow label={t("contact.save")} failed={failed} />
           </div>
         </div>
       </form>

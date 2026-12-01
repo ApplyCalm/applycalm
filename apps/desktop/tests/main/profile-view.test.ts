@@ -1,0 +1,197 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
+import {
+  editedEntry,
+  profileView,
+  roleEntry,
+  storedProfile,
+  workEntry,
+} from "../../src/main/profile-view.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const SAVED: StoredProfile = {
+  fullName: "Rana Example",
+  headline: null,
+  notice: "One month",
+  languages: ["Arabic, native"],
+  email: "rana@example.com",
+  phone: null,
+  location: null,
+  links: [],
+  workAuthorization: ["Can work in Egypt without a visa"],
+  preferences: { remote: "yes" },
+  updatedAt: "2026-12-02T09:30:00.000Z",
+};
+const blank = { startDate: null, endDate: null, bullets: [], skills: [], useInCvs: true };
+const ORCHARD: StoredEntry = {
+  ...blank,
+  id: 1,
+  type: "role",
+  org: "Orchard Lane",
+  title: "Support engineer",
+  startDate: "2023-04",
+};
+const KESTREL: StoredEntry = {
+  ...blank,
+  id: 2,
+  type: "role",
+  org: "Kestrel Maps",
+  title: "Intern",
+  startDate: "2021",
+  endDate: "2022",
+};
+const PAGES: StoredEntry = {
+  ...blank,
+  id: 3,
+  type: "project",
+  org: "Orchard Lane",
+  title: "Help pages",
+  bullets: ["Wrote the help pages for the billing page."],
+  skills: ["Writing"],
+};
+const PRIZE: StoredEntry = {
+  ...blank,
+  id: 4,
+  type: "achievement",
+  org: "Orchard Lane",
+  title: "Support person of the year",
+  skills: ["Writing", "SQL"],
+  useInCvs: false,
+};
+const STUDY: StoredEntry = {
+  ...blank,
+  id: 5,
+  type: "education",
+  org: "Example University",
+  title: "BSc Computer Science",
+  startDate: "2017",
+  endDate: "2021",
+};
+
+void test("before anything is saved, the profile is empty", () => {
+  assert.deepEqual(profileView(undefined, []), { jobs: [], studies: [], skills: [] });
+});
+
+void test("each job holds the entries that share its company, in the order they were added", () => {
+  const view = profileView(SAVED, [ORCHARD, KESTREL, STUDY, PAGES, PRIZE]);
+  assert.deepEqual(view.jobs, [
+    {
+      id: "1",
+      company: "Orchard Lane",
+      role: "Support engineer",
+      from: 2023,
+      entries: [
+        {
+          id: "3",
+          name: "Help pages",
+          text: "Wrote the help pages for the billing page.",
+          skills: ["Writing"],
+          useInCvs: true,
+        },
+        {
+          id: "4",
+          name: "Support person of the year",
+          text: "",
+          skills: ["Writing", "SQL"],
+          useInCvs: false,
+        },
+      ],
+    },
+    { id: "2", company: "Kestrel Maps", role: "Intern", from: 2021, to: 2022, entries: [] },
+  ]);
+  assert.deepEqual(view.studies, [
+    { what: "BSc Computer Science", where: "Example University", from: 2017, to: 2021 },
+  ]);
+  assert.deepEqual(view.skills, ["Writing", "SQL"]);
+});
+
+void test("the contact facts leave out each fact the person did not give", () => {
+  assert.deepEqual(profileView(SAVED, []).contact, {
+    name: "Rana Example",
+    email: "rana@example.com",
+    notice: "One month",
+    links: [],
+    rightToWork: ["Can work in Egypt without a visa"],
+    languages: ["Arabic, native"],
+  });
+});
+
+void test("saving the contact facts keeps an empty fact as none, and the preferences", () => {
+  const input = {
+    name: "Rana Example",
+    headline: "",
+    email: "rana@example.com",
+    phone: "",
+    place: "Cairo",
+    notice: "",
+    links: ["example.com/rana"],
+    rightToWork: [],
+    languages: ["Arabic, native"],
+  };
+  assert.deepEqual(storedProfile(input, SAVED), {
+    fullName: "Rana Example",
+    headline: null,
+    notice: null,
+    languages: ["Arabic, native"],
+    email: "rana@example.com",
+    phone: null,
+    location: "Cairo",
+    links: ["example.com/rana"],
+    workAuthorization: [],
+    preferences: { remote: "yes" },
+  });
+  assert.deepEqual(storedProfile(input, undefined).preferences, {});
+});
+
+void test("a new job is a role row, and one held now has no end", () => {
+  const job = { company: "Orchard Lane", role: "Support engineer", from: "2023", to: null };
+  assert.deepEqual(roleEntry(job), {
+    ...blank,
+    type: "role",
+    org: "Orchard Lane",
+    title: "Support engineer",
+    startDate: "2023",
+  });
+  assert.equal(roleEntry({ ...job, to: "2025" }).endDate, "2025");
+});
+
+void test("an entry is a project row under its job's company, its text one bullet", () => {
+  const input = {
+    jobId: "1",
+    entryId: null,
+    name: "Help pages",
+    text: "Wrote the help pages.",
+    skills: ["Writing"],
+    useInCvs: false,
+  };
+  assert.deepEqual(workEntry(input, ORCHARD), {
+    ...blank,
+    type: "project",
+    org: "Orchard Lane",
+    title: "Help pages",
+    bullets: ["Wrote the help pages."],
+    skills: ["Writing"],
+    useInCvs: false,
+  });
+  assert.deepEqual(workEntry({ ...input, text: "" }, ORCHARD).bullets, []);
+});
+
+void test("an edited entry keeps its kind, its company and its dates", () => {
+  const input = {
+    jobId: "1",
+    entryId: "4",
+    name: "Support person of 2025",
+    text: "Chosen by the support team.",
+    skills: ["Writing"],
+    useInCvs: true,
+  };
+  const { id: _id, ...prize } = PRIZE;
+  assert.deepEqual(editedEntry(input, PRIZE), {
+    ...prize,
+    title: "Support person of 2025",
+    bullets: ["Chosen by the support team."],
+    skills: ["Writing"],
+    useInCvs: true,
+  });
+});

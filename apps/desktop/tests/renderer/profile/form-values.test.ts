@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readContact, readEntry, readJob } from "../../../src/renderer/profile/form-values.ts";
+
+/** A form's fields as the page reads them: a missing field reads as empty. */
+const fields =
+  (values: Record<string, string>) =>
+  (name: string): string =>
+    values[name] ?? "";
+
+// Made-up data only (AGENTS.md, rule 8).
+void test("the contact form trims each fact and keeps one line for each line written", () => {
+  const read = readContact(
+    fields({
+      name: "  Rana Example ",
+      email: "rana@example.com",
+      links: "example.com/rana\n\n  github.com/rana-example  \n",
+      languages: "Arabic, native\r\nEnglish, fluent",
+    }),
+  );
+  assert.deepEqual(read, {
+    input: {
+      name: "Rana Example",
+      headline: "",
+      email: "rana@example.com",
+      phone: "",
+      place: "",
+      notice: "",
+      links: ["example.com/rana", "github.com/rana-example"],
+      rightToWork: [],
+      languages: ["Arabic, native", "English, fluent"],
+    },
+  });
+});
+
+void test("the contact form asks for the name and sends nothing without it", () => {
+  assert.deepEqual(readContact(fields({ name: "   " })), { problems: { name: "required" } });
+});
+
+void test("a job takes its years in Arabic digits as well as Latin ones", () => {
+  const read = readJob(
+    fields({ company: "Orchard Lane", role: "Support", from: "٢٠٢١", to: "2023" }),
+  );
+  assert.deepEqual(read, {
+    input: { company: "Orchard Lane", role: "Support", from: "2021", to: "2023" },
+  });
+});
+
+void test("a job held now has no end, whatever the To field holds", () => {
+  const read = readJob(
+    fields({ company: "Orchard Lane", role: "Support", from: "2021", to: "20", current: "on" }),
+  );
+  assert.deepEqual(read, {
+    input: { company: "Orchard Lane", role: "Support", from: "2021", to: null },
+  });
+});
+
+void test("a job names every problem at once", () => {
+  assert.deepEqual(readJob(fields({ from: "21" })), {
+    problems: { company: "required", role: "required", from: "year", to: "toMissing" },
+  });
+  const backwards = readJob(fields({ company: "A", role: "B", from: "2023", to: "2021" }));
+  assert.deepEqual(backwards, { problems: { to: "toBeforeFrom" } });
+});
+
+void test("an entry splits its skills on commas, the Arabic comma too", () => {
+  const read = readEntry(
+    fields({
+      name: "Help pages",
+      text: " Wrote the help pages. ",
+      skills: "Writing، SQL, ,",
+      use: "on",
+    }),
+    { jobId: "3", entryId: null },
+  );
+  assert.deepEqual(read, {
+    input: {
+      jobId: "3",
+      entryId: null,
+      name: "Help pages",
+      text: "Wrote the help pages.",
+      skills: ["Writing", "SQL"],
+      useInCvs: true,
+    },
+  });
+});
+
+void test("an entry with no name is refused, and an unticked box keeps it out of CVs", () => {
+  assert.deepEqual(readEntry(fields({}), { jobId: "3", entryId: "9" }), {
+    problems: { name: "required" },
+  });
+  const read = readEntry(fields({ name: "Help pages" }), { jobId: "3", entryId: "9" });
+  assert.equal("input" in read && read.input.useInCvs, false);
+});
