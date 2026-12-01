@@ -14,3 +14,4 @@ apps/desktop/tsconfig.json
 packages/ui/tsconfig.json
 packages/browser-engine/tsconfig.json
 packages/core/tsconfig.json
+packages/resume-engine/tsconfig.json
