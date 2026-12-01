@@ -142,6 +142,8 @@ function plantFaults(): void {
   });
   title.dir = "rtl";
   title.append(Object.assign(document.createElement("bdi"), { textContent: "An English title" }));
+  // A short line in the other direction, left at its own start: the page's far edge.
+  add("p", "سطر عربي قصير").dir = "auto";
   const over = add("p", "Over the product's name");
   const brand = document.querySelector("[data-part=brand]")?.getBoundingClientRect();
   Object.assign(over.style, {
@@ -185,6 +187,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
       /^axe button-name/,
       /^Cut off or scrolls sideways: p "A line far too long/,
       /^Cut at its beginning: p "An English title"/,
+      /^Starts at the far edge: p "سطر عربي قصير"/,
       /sits over|Over the product's name" sits/,
       /^More than one current entry/,
       /has a contrast of/,
