@@ -41,3 +41,11 @@ void test("a path with no page answers 404 and is still noted", async () => {
   assert.equal(response.status, 404);
   assert.deepEqual(server.requests.at(-1), { method: "GET", path: "/etc/hosts", submit: false });
 });
+
+void test("the pages for signing in and for links are served, and none is a form", async () => {
+  for (const page of ["sign-in", "account", "popups"] as const) {
+    const response = await fetch(server.pageUrl(page));
+    assert.equal(response.status, 200, page);
+    assert.doesNotMatch(await response.text(), /<form\b/, page);
+  }
+});

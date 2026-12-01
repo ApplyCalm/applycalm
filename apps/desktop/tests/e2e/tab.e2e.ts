@@ -1,0 +1,150 @@
+// What the tab promises a person, and refuses to a site, against the local form server.
+import assert from "node:assert/strict";
+import { createServer } from "node:net";
+import { after, test } from "node:test";
+import type { Page } from "playwright-core";
+import { type PageName, startFormServer } from "../forms/server.ts";
+import { freshFolder, LIMIT, type RunningApp, startApp, watchFront } from "./app.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+const SETTINGS = { language: "en", appearance: "light" } as const;
+
+/** Types `address` in the tab's field, and waits until a page with `title` has opened. */
+async function open(app: RunningApp, address: string, title: string): Promise<void> {
+  const field = app.page.getByRole("textbox", { name: "Address" });
+  await field.fill(address);
+  await field.press("Enter");
+  await app.page.getByRole("button", { name: title }).waitFor();
+}
+
+/** The tab's own page, as the DevTools connection sees it. */
+function tabPage(app: RunningApp, page: PageName): Page {
+  const pages = app.page
+    .context()
+    .browser()
+    ?.contexts()
+    .flatMap((context) => context.pages());
+  const tab = pages?.find((candidate) => candidate.url() === forms.pageUrl(page));
+  if (tab === undefined) throw new Error(`No page of the app shows ${page}`);
+  return tab;
+}
+
+const pageCount = (app: RunningApp): number =>
+  app.page
+    .context()
+    .browser()
+    ?.contexts()
+    .flatMap((context) => context.pages()).length ?? 0;
+
+const gets = (page: PageName): number =>
+  forms.requests.filter((request) => request.method === "GET" && request.path === `/${page}`)
+    .length;
+
+/** A port on the loopback address that nothing listens on. */
+function closedPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close(() => {
+        if (address === null || typeof address === "string") reject(new Error("No port"));
+        else resolve(address.port);
+      });
+    });
+  });
+}
+
+void test("a sign-in is still there after the app restarts", LIMIT, async () => {
+  const folder = freshFolder("tab-sign-in");
+  const first = await startApp(folder, SETTINGS);
+  try {
+    await open(first, forms.pageUrl("sign-in"), "Signed in to Orchard Lane");
+  } finally {
+    await first.close();
+  }
+  const again = await startApp(folder, SETTINGS);
+  try {
+    await open(again, forms.pageUrl("account"), "Orchard Lane account");
+    const said = await tabPage(again, "account").locator("#state").textContent();
+    assert.equal(said, "Signed in");
+  } finally {
+    await again.close();
+  }
+});
+
+void test("a site cannot open a window, a new tab or a file", LIMIT, async () => {
+  const app = await startApp(freshFolder("tab-refuse"), SETTINGS);
+  try {
+    await open(app, forms.pageUrl("popups"), "Orchard Lane links");
+    const tab = tabPage(app, "popups");
+    const before = { pages: pageCount(app), greenhouse: gets("greenhouse") };
+    const opened = await tab.evaluate(() => window.open("/greenhouse") !== null);
+    await tab.getByRole("link", { name: "The job in a new tab" }).click();
+    await tab.getByRole("link", { name: "A file on this computer" }).click();
+    assert.equal(tab.url(), forms.pageUrl("popups"), "the tab left the page");
+    // The address the person can see is the one the server answers with a GET, last of all.
+    await open(app, forms.pageUrl("account"), "Orchard Lane account");
+    assert.equal(opened, false, "window.open gave the site a window");
+    assert.deepEqual({ pages: pageCount(app), greenhouse: gets("greenhouse") }, before);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a site's request for a permission is refused", LIMIT, async () => {
+  const app = await startApp(freshFolder("tab-permission"), SETTINGS);
+  try {
+    await open(app, forms.pageUrl("popups"), "Orchard Lane links");
+    const answers = await tabPage(app, "popups").evaluate(async () => ({
+      notification: await Notification.requestPermission(),
+      camera: (await navigator.permissions.query({ name: "camera" })).state,
+    }));
+    assert.deepEqual(answers, { notification: "denied", camera: "denied" });
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a page that does not open says so in the page area", LIMIT, async () => {
+  const app = await startApp(freshFolder("tab-fail"), SETTINGS);
+  try {
+    const field = app.page.getByRole("textbox", { name: "Address" });
+    await field.fill(`http://127.0.0.1:${await closedPort()}/`);
+    await field.press("Enter");
+    await app.page.getByText("This page did not open").waitFor();
+  } finally {
+    await app.close();
+  }
+});
+
+void test("back, forward and reload move between two pages", LIMIT, async () => {
+  const app = await startApp(freshFolder("tab-history"), SETTINGS);
+  try {
+    await open(
+      app,
+      forms.pageUrl("greenhouse"),
+      "Job Application for Support Engineer at Orchard Lane",
+    );
+    await open(app, forms.pageUrl("account"), "Orchard Lane account");
+    await app.page.getByRole("button", { name: "Back" }).click();
+    await app.page
+      .getByRole("button", { name: "Job Application for Support Engineer at Orchard Lane" })
+      .waitFor();
+    await app.page.getByRole("button", { name: "Forward" }).click();
+    await app.page.getByRole("button", { name: "Orchard Lane account" }).waitFor();
+    const before = gets("account");
+    const loaded = tabPage(app, "account").waitForEvent("load");
+    await app.page.getByRole("button", { name: "Reload" }).click();
+    await loaded;
+    assert.ok(gets("account") > before, "reload asked the server for no page");
+  } finally {
+    await app.close();
+  }
+});
+
+void test("the app never came to the front while the tests ran", neverInFront);
