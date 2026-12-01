@@ -25,6 +25,7 @@ DESIGN.md steps 1 to 5 are done and merged, in pull requests 18 to 20: the app t
 - Run the renderer's tests on Electron's Node and expect the forms the app shows. CI's Check job has failed since 9577541 on a test that expected the Arabic weekday Bun gives on this Mac, while Electron and Bun on CI both write it with the article.
 
 All five are drawn. The owner approved the design on 2026-12-01, after two more changes that are drawn too: a row of the list beside a record leaves out its location, and "Move to" keeps every status, so the PRD's sentence changed. Step 6 is done.
+The branches `phase1-start`, `app-that-starts` and `design-brief` are merged, and with them DESIGN.md steps 1 to 6: the app that starts, the checks that need app code, the brief and the approved design. Choices of the owner from then that still hold: a `settings.json` the app cannot read is renamed `settings.damaged.json` and the app starts from the defaults; a test run never shows the app's window; Arabic text stays at 14 px; and the renderer's tests run on Electron's Node.
 
 Step 7 is done, and so are the CVs page, the fit card's choice of CV and the "Posting closed" mark: pull requests 21 to 24 are merged. The approved design and its 136 pictures are in DESIGN.md and `docs/design/approved/`, and the measured pass fails on a picture that differs from them. The owner's choices on the way are in the specs: several CVs on one profile, the posting watch, every T3 Code feature that serves job applications (`docs/T3_FEATURES.md`, rule 29), rule 25's check (CHECKS.md), `@applycalm/ui` (`approved-dependencies.txt`), and Electron kept with a memory budget for the browser (Next 14).
 
@@ -93,6 +94,8 @@ Each one waits for the owner.
 5. Keep or change the shapes Claude gave the profile's storage on 2026-12-02, where ARCHITECTURE §6.2 names a column and not what it holds. `links_json` is a list of addresses. `work_auth_json` is a list of lines, one for each country, in the person's words. `preferences_json` maps a name to a value, both text, and `languages_json` is a list of names. A date is a year or a year and a month, such as 2023 or 2023-04, and an entry with no end date is one the person still holds, or one with a single date. Entries list the latest start first, and those with no date last. The profile's id is always 1, because a person keeps one profile.
 
 6. Say yes or no to two dependencies for CV import (ARCHITECTURE §7, step 1), which reads text from a PDF or DOCX on the person's computer (AGENTS.md, rule 12). Claude recommends `pdfjs-dist`, Mozilla's PDF.js, for PDF text, and `mammoth` for DOCX text, each pinned to its current version with a line in `approved-dependencies.txt`. Neither sends a file anywhere. Without them, import cannot be built, so the CVs screen would need a form to write a CV by hand first.
+
+7. Say whether a CV may show an entry whose "use in CVs" is off. `addCv` keeps any entry of the profile today, as ARCHITECTURE §6.2 says nothing more. Claude recommends refusing one, so the agent never cites, in a tailored CV, an entry the person kept out of CVs.
 
 ## Log
 
