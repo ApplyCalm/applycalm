@@ -13,7 +13,7 @@ The owner chose on 2026-12-01:
 - The design's references are T3 Code, Linear, Huntr or Teal, and Arc or Dia ([DESIGN.md](./docs/DESIGN.md)).
 - An agent in Claude Code follows `.agents/skills/pstack-unslop/SKILL.md`, because Claude Code on this machine lists no `pstack:unslop` skill.
 
-In hand: the pull request from the branch `phase1-start`, with these choices in the specs, the tests in `checks/tests` on `node:test`, and the package spike reading Electron's version from `node_modules`. Next comes DESIGN.md step 1, the app that starts, on a branch of its own.
+In hand: the pull request from the branch `phase1-start`, with these choices in the specs, the tests in `checks/tests` on `node:test`, and the package spike reading Electron's version from `node_modules`. DESIGN.md step 1, the app that starts, is in hand on the branch `app-that-starts`. Its first commit is the lint rule against Bun in shipped code (rule 27).
 
 ## Next
 
@@ -40,6 +40,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Built the check for rule 27: three lint rules refuse a `bun` or `bun:` import, the `Bun` global and `globalThis.Bun` under `apps/*/src/` and `packages/*/src/`. `bun run lint` refused a planted file in `apps/desktop/src/`.
 - 2026-12-01 The tests in `checks/tests` import `node:test` and `node:assert/strict` in place of `bun:test`, as the owner chose for every test file. All 35 pass under `bun test` and under Electron's Node with `electron --test`.
 - 2026-12-01 `spikes/electron-package/build.ts` reads Electron's version from `node_modules`, as `spikes/electron-e2e/build.ts` does, and no longer names 44.11.5. It packaged and ran the spike with Electron 45.4.1.
 - 2026-12-01 The owner chose to start Phase 1 step 1 while three Phase 0 items wait, chose Base UI as the component set, approved the packages for the app that starts, named T3 Code, Linear, Huntr or Teal, and Arc or Dia as the design's references, and had agents in Claude Code follow the repository's copy of `pstack-unslop`. ARCHITECTURE §11, the ROADMAP and DESIGN.md say so.
@@ -69,4 +70,3 @@ Each one waits for the owner.
 - 2026-11-30 Copied `humanizer`, pstack's `unslop` and Damir Sokolovsky's `unslop` into `.agents/skills`, for Codex and Gemini CLI. `ui-ux-pro-max` was left out, because it runs on Python.
 - 2026-11-30 The formatter skips the copied skill folders in `.agents/skills/`, as the owner approved.
 - 2026-11-30 The owner kept the seven days in `SECURITY.md`, said yes to copying the skills, and chose to send the Anthropic questions later.
-- 2026-11-30 `AGENTS.md` asks agents to put every decision to the owner with their question tool, as the owner asked.
