@@ -9,6 +9,7 @@ import { CLIENT_INFO, type CodexClient, initialize, makeCodexClient } from "./cl
 import {
   Catalog,
   checkProvider,
+  checkServers,
   ConfigAnswer,
   launchArguments,
   type LockedThread,
@@ -42,6 +43,7 @@ export const lockThread = (client: CodexClient, request: ThreadRequest) =>
     const skills = yield* client.request("skills/list", { cwds: [request.cwd] }, SkillsAnswer);
     const setup = readUserSetup(config, skills);
     yield* checkProvider(setup, request.confirmedProvider);
+    yield* checkServers(setup);
     const started = yield* client.request(
       "thread/start",
       lockedThreadStart({ ...request, setup }),

@@ -10,6 +10,8 @@ import {
   ModelNotInCatalog,
   ProviderNotConfirmed,
   readUserSetup,
+  checkServers,
+  ServerNameTaken,
 } from "../../src/codex/lockdown.ts";
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
@@ -102,4 +104,18 @@ void test("ApplyCalm declines a command, a file change and permissions, and refu
   const permissions = await run(lockedAnswer("item/permissions/requestApproval", {}));
   assert.deepEqual(permissions, { permissions: {} });
   assert.ok((await failure(lockedAnswer("made-up/request", {}))) instanceof Declined);
+});
+
+const servers = (names: string[]) =>
+  readUserSetup(
+    { config: { mcp_servers: Object.fromEntries(names.map((name) => [name, {}])) } },
+    { data: [] },
+  );
+
+// ApplyCalm's answers trust the name `applycalm`. A person's own server by that name would share
+// it with ApplyCalm's in the thread's settings, so no thread starts.
+void test("no thread starts when the person has an MCP server of their own named applycalm", async () => {
+  await run(checkServers(servers(["made-up-server"])));
+  const taken = await failure(checkServers(servers(["made-up-server", "applycalm"])));
+  assert.ok(taken instanceof ServerNameTaken, String(taken));
 });
