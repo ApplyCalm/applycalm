@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane account</title>
+  </head>
+  <body>
+    <p id="state">Signed out</p>
+    <script>
+      if (document.cookie.split("; ").includes("session=made-up-session")) {
+        document.getElementById("state").textContent = "Signed in";
+      }
+    </script>
+  </body>
+</html>

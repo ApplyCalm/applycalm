@@ -18,8 +18,13 @@ export interface FormServer {
   readonly close: () => Promise<void>;
 }
 
-// Each page with the path its form posts to. The path must match the page's `action`.
-const PAGES = { greenhouse: { action: "/applications" } };
+// Each page, with the path its form posts to when it has one. The path must match its `action`.
+const PAGES = {
+  greenhouse: { action: "/applications" },
+  "sign-in": {},
+  account: {},
+  popups: {},
+} satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 
 const HTML = { "content-type": "text/html; charset=utf-8" };
@@ -34,7 +39,9 @@ async function readPages(): Promise<ReadonlyMap<string, string>> {
   return new Map(await Promise.all(Object.keys(PAGES).map(read)));
 }
 
-const actions: ReadonlySet<string> = new Set(Object.values(PAGES).map((page) => page.action));
+const actions: ReadonlySet<string> = new Set(
+  Object.values(PAGES).flatMap((page) => ("action" in page ? [page.action] : [])),
+);
 
 function listen(server: Server): Promise<number> {
   return new Promise((resolve, reject) => {
