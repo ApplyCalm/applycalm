@@ -1,5 +1,5 @@
 import { Building2, LayoutList, type LucideIcon, Mail, Plus } from "lucide-react";
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Frame } from "../frame/Frame.tsx";
 import { PageHeader } from "../frame/PageHeader.tsx";
@@ -52,8 +52,14 @@ function Row({ application, selected }: RowProps) {
   // list only selects it.
   const working = WORKING_ON.some((candidate) => candidate.id === application.id);
   const page = working ? "workspace" : "applications";
+  const row = useRef<HTMLAnchorElement>(null);
+  // A row opened from elsewhere may sit below the fold, and the page must show it.
+  useEffect(() => {
+    if (selected) row.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
   return (
     <a
+      ref={row}
       href={`#preview/${page}/${application.id}`}
       aria-current={selected ? "true" : undefined}
       className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-line ${FOCUS}`}
