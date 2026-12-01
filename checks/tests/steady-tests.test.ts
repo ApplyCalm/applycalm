@@ -51,3 +51,43 @@ void test("a test helper is read too, and other code is not", () => {
   assert.deepEqual(messagesOf("await sleep(5);", "checks/tests/progress.test.ts"), []);
   assert.deepEqual(messagesOf("await sleep(5);", "apps/desktop/src/main/main.ts"), []);
 });
+
+void test("a test file written in TSX is read", () => {
+  assert.equal(
+    messagesOf('test.skip("draws", () => {});', "apps/desktop/tests/ui/App.test.tsx").length,
+    1,
+  );
+});
+
+void test("options over several lines, and a skip through any test context, are faults", () => {
+  assert.deepEqual(messagesOf('test("saves", {\n  skip: true,\n}, () => {});'), [
+    'Line 1 skips, focuses or leaves a test unfinished: test("saves", {',
+  ]);
+  assert.deepEqual(messagesOf('test("saves", (context) => {\n  context.skip("not here");\n});'), [
+    'Line 2 skips, focuses or leaves a test unfinished: context.skip("not here");',
+  ]);
+});
+
+void test("test data that looks like options passes", () => {
+  const data =
+    'const page = { skip: 10, take: 5 };\nconst task = { todo: "Write CV" };\nconst run = { retries: 0 };';
+  assert.deepEqual(messagesOf(data), []);
+  assert.deepEqual(messagesOf('test("saves", { skip: false }, () => {});'), []);
+});
+
+void test("a fixed wait written another way is a fault", () => {
+  for (const line of [
+    "await setTimeout(300);",
+    "await Bun.sleep(500);",
+    "await scheduler.wait(50);",
+  ]) {
+    assert.deepEqual(messagesOf(line), [`Line 1 retries or waits a fixed time: ${line}`]);
+  }
+  assert.deepEqual(messagesOf("await new Promise((resolve) =>\n  setTimeout(resolve, 300),\n);"), [
+    "Line 1 retries or waits a fixed time: await new Promise((resolve) =>",
+  ]);
+});
+
+void test("a skip or a wait inside a comment passes", () => {
+  assert.deepEqual(messagesOf('// test.skip("saves")\n/* await sleep(5); */'), []);
+});
