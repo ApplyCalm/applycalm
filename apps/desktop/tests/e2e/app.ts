@@ -36,12 +36,27 @@ export async function setPageSize(
   });
 }
 
-/** Opens one preview page and waits until it is drawn in its own fonts. */
+/**
+ * Waits until every face the page's text uses has loaded. Leaving the page earlier cancels a
+ * load, and the cancelled request reads as a failed one. Laying the page out starts each load.
+ */
+async function fontsLoaded(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.body.getBoundingClientRect();
+    return document.fonts.ready.then(() => undefined);
+  });
+}
+
+/** Opens one preview page afresh and waits until it is drawn in its own fonts. */
 export async function openScreen(page: Page, screen: string): Promise<void> {
+  const drawn = page.locator(`[data-screen="${screen}"]`);
+  await fontsLoaded(page);
   await page.goto(`applycalm://app/index.html#preview/${screen}`);
+  await drawn.waitFor();
+  await fontsLoaded(page);
   await page.reload();
-  await page.locator(`[data-screen="${screen}"]`).waitFor();
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await drawn.waitFor();
+  await fontsLoaded(page);
 }
 
 /** An empty folder of its own under dist/e2e, for one test's app data or pictures. */

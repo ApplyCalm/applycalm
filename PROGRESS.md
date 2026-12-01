@@ -35,6 +35,7 @@ In hand: the pull request from the branch `phase1-start`, with these choices in 
 13. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them. Claude found this in the council's review of pull request 19.
 14. Once pull request 19 is merged, add the root `package.json` to `checks/judge-paths.txt` in a pull request of its own, as the owner chose on 2026-12-01. Adding it on the branch of 19 would make CI refuse 6f413ad, an earlier commit there that changed the root scripts with app code.
 15. When the owner reads the Arabic text, include money ranges. CLDR writes Orchard Lane's salary in Arabic as `55,000–65,000 UK£`, and a right-to-left line shows it as `£UK 65,000–55,000`.
+16. The Workspace test "the feed follows its newest entry until the person scrolls back" failed once in a full end-to-end run, with the newest entry 104 px below the view, and passed in every run since. If it fails again, find out whether the test reads the feed before its resize observer has run.
 
 ## Questions
 
@@ -46,6 +47,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 The end-to-end tests wait for the page's fonts before they leave or reload a preview page. A reload had cancelled a font load, and the run failed on it as a failed request for a Plex Sans file. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 Drew the Applications list as a preview page at `#preview/applications`. The groups come in the brief's order with their counts, and an empty group is left out. Each 56 px row shows the company's initial, the role, the company, the place and the route, and a row that waits on the person names its next step, such as "Ready since 10:52 AM". A role or a company in the other language starts at the page's start edge and is cut at its own end, in the list and the sidebar. `applications.e2e.ts` failed on each of these before the page was drawn. The role test also failed on `text-align: match-parent`, which Chromium drops; it knows only `-webkit-match-parent`. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 A margin note on the CV, "From" and the profile entry, reads in the app's language and direction over a CV in the other language. In the English app over Waha's Arabic CV, "From" came last, and a test saw it 170 px from the note's start before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The measured pass reports text an ellipsis cuts at its beginning, as a right-to-left line did to the English tab titles. A planted fault went unreported before the rule. With the tab titles' fix taken out for one run, the pass named every tab title in Arabic. The oldest log line moved to `docs/log/2026-12.md`.
@@ -75,4 +77,3 @@ Each one waits for the owner.
 - 2026-12-01 Built the app that starts (DESIGN.md step 1) in `apps/desktop`: Electron serves the page from its own `applycalm://` scheme with a strict content security policy, and the page offers the language and the appearance with Base UI, lucide icons and i18next. The main process keeps both in `settings.json`. Five end-to-end tests pass on Electron's Node, and the app never came to the front. Playwright emulates a light scheme on a page it attaches to, so the tests turn that off.
 - 2026-12-01 Built the IPC half of the check for rule 26: under `apps/*/src/`, the linter refuses `ipcMain` outside `apps/desktop/src/main/ipc.ts`, the one file that registers handlers, each with a schema. `bun run lint` refused a planted file.
 - 2026-12-01 Added `apps/desktop/tsconfig.json`, the desktop app's type-check settings. It keeps the root's strict options and adds the DOM, React's JSX and JSON imports. It is a judge path.
-- 2026-12-01 Built the check for rule 27: three lint rules refuse a `bun` or `bun:` import, the `Bun` global and `globalThis.Bun` under `apps/*/src/` and `packages/*/src/`. `bun run lint` refused a planted file in `apps/desktop/src/`.
