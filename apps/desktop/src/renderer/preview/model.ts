@@ -72,6 +72,8 @@ export type FeedItem =
       readonly live?: boolean;
     }
   | { readonly kind: "agent"; readonly at: Date; readonly text: Local }
+  /** A message the person wrote to the agent, in whichever language they wrote it. */
+  | { readonly kind: "person"; readonly at: Date; readonly text: string }
   | {
       readonly kind: "site";
       readonly at: Date;

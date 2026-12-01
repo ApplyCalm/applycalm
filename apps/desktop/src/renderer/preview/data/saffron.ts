@@ -44,6 +44,11 @@ export const saffron: Application = {
   },
   feed: [
     {
+      kind: "person",
+      at: at(10, 40),
+      text: "Apply to this one. They will care about payments, so lead with the checkout work at Lumen Atlas.",
+    },
+    {
       kind: "run",
       at: at(10, 41),
       seconds: 52,

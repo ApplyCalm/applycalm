@@ -127,6 +127,7 @@
     "cv": "السيرة"
   },
   "feed": {
+    "yourMessage": "رسالتك",
     "worked": "عمل لمدة {{duration}}",
     "working": "يعمل منذ {{duration}}",
     "openedJob": "فتح صفحة الوظيفة",

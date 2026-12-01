@@ -10,7 +10,7 @@ import {
 import type { TFunction } from "i18next";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { sinceShort } from "../format.ts";
+import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { NOW, WORKING_ON } from "../preview/data/index.ts";
 import type { Application } from "../preview/model.ts";
@@ -101,11 +101,13 @@ function Row({ application }: { readonly application: Application }) {
 
 function WorkingOn({ openId, onPick }: Pick<SidebarProps, "openId" | "onPick">) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const labelId = useId();
   return (
     <nav aria-labelledby={labelId} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
-      <p id={labelId} className="px-2 pb-1 text-small font-medium text-ink-muted">
-        {t("frame.workingOn")}
+      <p id={labelId} className="flex gap-2 px-2 pb-1 text-small font-medium text-ink-muted">
+        <span>{t("frame.workingOn")}</span>
+        <span className="font-normal tabular-nums">{count(WORKING_ON.length, language)}</span>
       </p>
       <ul className="flex min-h-0 flex-col gap-0.5 overflow-y-auto">
         {WORKING_ON.map((application) => (
