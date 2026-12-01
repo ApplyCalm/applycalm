@@ -59,6 +59,9 @@
     "workingOn": "Working on",
     "showSidebar": "Show the sidebar"
   },
+  "applications": {
+    "addJob": "Add job"
+  },
   "preview": {
     "notDrawn": "This page is not drawn yet."
   },
@@ -180,6 +183,7 @@
     "site": "Site to confirm",
     "fit": "Fit to review",
     "question": "Question waiting",
-    "cvChanges": "CV to review"
+    "cvChanges": "CV to review",
+    "readySince": "Ready since {{time}}"
   }
 }

@@ -23,6 +23,8 @@ const SCREENS = [
   "workspace/tallbird",
   "workspace/orchard",
   "workspace/waha",
+  "applications",
+  "applications/pebblestone",
 ] as const;
 const LANGUAGES = ["en", "ar"] as const;
 const shots = freshFolder("shots");

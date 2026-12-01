@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { SidebarButton } from "../frame/Frame.tsx";
 import type { Application, Status } from "../preview/model.ts";
 import { Button, FOCUS } from "../ui/Button.tsx";
+import { Dot } from "../ui/Dot.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { Facts } from "./Facts.tsx";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
@@ -106,7 +107,7 @@ export function AgentHeader({ application }: { readonly application: Application
           </h1>
           <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
             <bdi>{application.company}</bdi>
-            <span aria-hidden="true" className="size-1 rounded-full bg-line-strong" />
+            <Dot />
             <bdi dir="ltr">{application.site}</bdi>
           </p>
         </div>

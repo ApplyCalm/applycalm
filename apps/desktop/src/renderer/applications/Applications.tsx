@@ -1,0 +1,167 @@
+import { Building2, LayoutList, type LucideIcon, Mail, Plus } from "lucide-react";
+import { useId } from "react";
+import { useTranslation } from "react-i18next";
+import { Frame, SidebarButton } from "../frame/Frame.tsx";
+import { destinationName } from "../frame/Sidebar.tsx";
+import { count, sinceShort } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import { APPLICATIONS, NOW, WORKING_ON } from "../preview/data/index.ts";
+import type { Listed, Route, Status } from "../preview/model.ts";
+import { Button, FOCUS } from "../ui/Button.tsx";
+import { CutText } from "../ui/CutText.tsx";
+import { Dot } from "../ui/Dot.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import type { SettingsState } from "../use-settings.ts";
+import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
+import { NextStep } from "./NextStep.tsx";
+
+const ROUTE_ICONS: Record<Route, LucideIcon> = {
+  site: Building2,
+  board: LayoutList,
+  email: Mail,
+};
+
+/** The first letter as a reader sees it, so a letter with a mark stays whole. */
+function firstLetter(text: string): string {
+  const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text);
+  for (const { segment } of letters) return segment;
+  return "";
+}
+
+/** The company's initial on a square from the neutrals. The app fetches no logos (DESIGN.md). */
+function Initial({ company }: { readonly company: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-8 shrink-0 place-items-center rounded-control border border-line bg-raised text-small font-medium text-ink-muted"
+    >
+      {firstLetter(company)}
+    </span>
+  );
+}
+
+interface RowProps {
+  readonly application: Listed;
+  readonly selected: boolean;
+}
+
+function Row({ application, selected }: RowProps) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  // An application in progress opens in the Workspace. The preview draws no other one, so the
+  // list only selects it.
+  const working = WORKING_ON.some((candidate) => candidate.id === application.id);
+  const page = working ? "workspace" : "applications";
+  return (
+    <a
+      href={`#preview/${page}/${application.id}`}
+      aria-current={selected ? "true" : undefined}
+      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-line ${FOCUS}`}
+    >
+      <Initial company={application.company} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-baseline gap-3">
+          <CutText
+            data-role=""
+            text={application.role}
+            className="min-w-0 flex-1 text-body font-medium"
+          />
+          <span className="shrink-0 text-meta text-ink-muted tabular-nums">
+            {sinceShort(application.changed, NOW, language)}
+          </span>
+        </span>
+        <span className="flex items-center gap-3">
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-small text-ink-muted">
+            <CutText text={application.company} className="min-w-0" />
+            <Dot />
+            <CutText text={application.location} className="min-w-0" />
+            <Dot />
+            <Icon icon={ROUTE_ICONS[application.route]} className="size-3.5" />
+            <span className="sr-only">{routeWord(t, application.route)}</span>
+          </span>
+          <NextStep application={application} />
+        </span>
+      </span>
+    </a>
+  );
+}
+
+interface GroupProps {
+  readonly status: Status;
+  readonly rows: readonly Listed[];
+  readonly selectedId: string | undefined;
+}
+
+/** One status's applications, newest first, under the status word and their count. */
+function Group({ status, rows, selectedId }: GroupProps) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const id = useId();
+  const mark = statusMark(status);
+  return (
+    <section aria-labelledby={id}>
+      <h2
+        id={id}
+        className="flex h-8 items-center gap-2 rounded-control bg-sunken px-3 text-small font-medium"
+      >
+        <Icon icon={mark.icon} className={mark.tone} />
+        <span>{statusWord(t, status)}</span>
+        <span className="text-ink-muted tabular-nums">{count(rows.length, language)}</span>
+      </h2>
+      <ul className="mt-1 flex flex-col gap-0.5">
+        {rows.map((application) => (
+          <li key={application.id}>
+            <Row application={application} selected={application.id === selectedId} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+interface ApplicationsProps {
+  readonly route: string;
+  readonly selectedId: string | undefined;
+  readonly state: SettingsState;
+}
+
+/**
+ * The Applications list, grouped by status as in Linear: the groups that wait on the person
+ * first, and an empty group left out (DESIGN.md, A row of the Applications list).
+ */
+export function Applications({ route, selectedId, state }: ApplicationsProps) {
+  const { t } = useTranslation();
+  const groups = STATUSES.map((status) => ({
+    status,
+    rows: APPLICATIONS.filter((application) => application.status === status).toSorted(
+      (a, b) => b.changed.getTime() - a.changed.getTime(),
+    ),
+  })).filter((group) => group.rows.length > 0);
+  return (
+    <Frame screen={route} current="applications" state={state}>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
+          <SidebarButton />
+          <h1 className="min-w-0 flex-1 text-heading font-medium">
+            {destinationName(t, "applications")}
+          </h1>
+          <Button kind="main" icon={Plus}>
+            {t("applications.addJob")}
+          </Button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="flex flex-col gap-4 p-4">
+            {groups.map((group) => (
+              <Group
+                key={group.status}
+                status={group.status}
+                rows={group.rows}
+                selectedId={selectedId}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </Frame>
+  );
+}
