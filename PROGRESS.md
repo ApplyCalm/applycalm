@@ -24,7 +24,7 @@ In hand: the pull request from the branch `phase1-start`, with these choices in 
 - Write a salary range's currency by its Arabic name, so no symbol sits in a right-to-left line.
 - Run the renderer's tests on Electron's Node and expect the forms the app shows. CI's Check job has failed since 9577541 on a test that expected the Arabic weekday Bun gives on this Mac, while Electron and Bun on CI both write it with the article.
 
-Next: a full end-to-end run, then the owner sees the pages again and approves the design or asks for more changes, each with a failing test first. Then Claude runs the measured pass again and shows the owner, who approves the design or asks for more changes.
+All five are drawn, and the owner saw them on 2026-12-01. The owner approved the design once two more changes are made: while a record is open, a row of the list leaves out its location, so the company reads whole; and "Move to" keeps every status, so the PRD's sentence about later statuses changes to match. Next: those two changes, then DESIGN.md step 7, which writes the approved design down, moves its frame and parts into `packages/ui` and deletes the preview pages.
 
 ## Next
 
