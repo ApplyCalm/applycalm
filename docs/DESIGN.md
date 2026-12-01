@@ -194,7 +194,7 @@ After the person marks it as applied, the application shows the CV that was sent
 
 ### The record of an application
 
-An application that is not in progress opens from its row of the list. Its record shows beside the list, as in Linear's picture 4, and the list narrows to 400 px, or 360 px at the smallest size. The owner chose this on 2026-12-01. From the top:
+An application that is not in progress opens from its row of the list. Its record shows beside the list, as in Linear's picture 4, and the list narrows to 400 px, or 360 px at the smallest size. A row of the narrowed list leaves out the location, so the company reads whole. The owner chose both on 2026-12-01. From the top:
 
 1. **Header:** the role at 20 px and 500, then the company and the employer's site in the muted colour. Under them, the status word with its icon, which opens "Move to", and the facts as labelled chips: Route, Site, Salary and Location. The weight 600 stays with the role in the Workspace.
 2. **CV sent:** the file and its version.

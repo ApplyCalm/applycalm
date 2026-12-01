@@ -143,6 +143,30 @@ void test(
   },
 );
 
+void test("while a record is open, a row of the list leaves out its location", LIMIT, async () => {
+  const app = await openList("applications-narrow", "applications");
+  try {
+    const list = app.page.locator("[data-part=list]");
+    const full = (await list.textContent()) ?? "";
+    const missing = APPLICATIONS.filter((application) => !full.includes(application.location));
+    assert.deepEqual(
+      missing.map((application) => application.id),
+      [],
+      "the full list",
+    );
+    await openScreen(app.page, "applications/saltmarsh");
+    const narrow = (await list.textContent()) ?? "";
+    const shown = APPLICATIONS.filter((application) => narrow.includes(application.location));
+    assert.deepEqual(
+      shown.map((application) => application.id),
+      [],
+      "beside the record",
+    );
+  } finally {
+    await app.close();
+  }
+});
+
 /** How far each role, in the list and the sidebar, stops short of the page's start edge. */
 function rolesShortOfStart(): Record<string, number> {
   const rtl = getComputedStyle(document.body).direction === "rtl";
