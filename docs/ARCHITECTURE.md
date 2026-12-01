@@ -468,10 +468,10 @@ Later, for systems that publish a public job feed, a scheduled scout can list ne
 
 ### 6.1 Workspace folder
 
-Stored in Electron's app data folder, beside `settings.json`, as the owner chose on 2026-12-02. On macOS that is `~/Library/Application Support/ApplyCalm/`.
+Stored in Electron's app data folder, beside `settings.json`, as the owner chose on 2026-12-02, in a `workspace` folder of its own, because Electron's docs advise keeping an app's files apart from Chromium's own folders there. By Electron's docs, the app data folder on macOS is `~/Library/Application Support/ApplyCalm/`, from the app's `productName`.
 
 ```text
-<app data folder>/
+<app data folder>/workspace/
 ├── applycalm.db                        # SQLite index
 ├── cvs/
 │   └── frontend-en.json             # One CV: its name, language, title, summary and the entries it shows
