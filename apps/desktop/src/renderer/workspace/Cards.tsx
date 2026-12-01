@@ -16,6 +16,7 @@ import { useLanguage } from "../i18n.ts";
 import type { FeedItem, Local } from "../preview/model.ts";
 import { Button, FOCUS } from "../ui/Button.tsx";
 import { CheckboxField } from "../ui/CheckboxField.tsx";
+import { ContentText } from "../ui/ContentText.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { When } from "./When.tsx";
 
@@ -103,9 +104,9 @@ function Answered({ item }: { readonly item: Item<"question"> }) {
   const language = useLanguage();
   return (
     <>
-      <p dir="auto" className="mt-3 border-s-2 border-line-strong ps-3 text-body">
-        {item.draft}
-      </p>
+      <div className="mt-3 border-s-2 border-line-strong ps-3">
+        <ContentText className="text-body">{item.draft}</ContentText>
+      </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 text-small text-ink-muted">
         {item.sentAt === undefined
           ? null
@@ -151,9 +152,7 @@ export function QuestionCard({ item }: { readonly item: Item<"question"> }) {
   return (
     <article className={CARD}>
       <h2 className={HEADING}>{t("question.title")}</h2>
-      <p dir="auto" className="mt-2 text-body">
-        {item.question}
-      </p>
+      <ContentText className="mt-2 text-body">{item.question}</ContentText>
       {item.sentAt === undefined ? <AnswerForm item={item} /> : <Answered item={item} />}
     </article>
   );

@@ -10,6 +10,7 @@ import { PROFILE } from "../preview/data/profile.ts";
 import type { Job } from "../preview/model.ts";
 import type { Language } from "../../shared/settings.ts";
 import { Button, FOCUS } from "../ui/Button.tsx";
+import { ContentText } from "../ui/ContentText.tsx";
 import { Dot } from "../ui/Dot.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import type { SettingsState } from "../use-settings.ts";
@@ -107,9 +108,7 @@ function JobEntries({ job }: { readonly job: Job }) {
               <p className="text-body font-medium">
                 <bdi>{entry.name}</bdi>
               </p>
-              <p dir="auto" className="text-small text-ink-muted">
-                {entry.text}
-              </p>
+              <ContentText className="text-small text-ink-muted">{entry.text}</ContentText>
               <Chips names={entry.skills} />
             </div>
             <a
