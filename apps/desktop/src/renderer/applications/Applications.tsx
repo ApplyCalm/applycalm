@@ -4,13 +4,14 @@ import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import { APPLICATIONS, NOW, WORKING_ON } from "../preview/data/index.ts";
+import { APPLICATIONS, NOW, SETTLED, WORKING_ON } from "../preview/data/index.ts";
 import { findKept } from "../preview/data/others.ts";
 import type { Listed, Route, Status } from "../preview/model.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
 import { NextStep } from "./NextStep.tsx";
+import { closedBeforeApplying, PostingMark } from "./PostingMark.tsx";
 import { ApplicationRecord } from "./Record.tsx";
 
 const ROUTE_ICONS: Record<Route, LucideIcon> = {
@@ -45,16 +46,33 @@ interface RowProps {
   readonly narrow: boolean;
 }
 
+/**
+ * A row opened from elsewhere may sit below the fold, and the page must show it. Before the
+ * fonts are in, the list can be laid out a pixel off, so the row is scrolled to after them.
+ */
+function useShownWhenSelected(selected: boolean) {
+  const row = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (!selected) return undefined;
+    let shown = true;
+    const scroll = async () => {
+      await document.fonts.ready;
+      if (shown) row.current?.scrollIntoView({ block: "nearest" });
+    };
+    void scroll();
+    return () => {
+      shown = false;
+    };
+  }, [selected]);
+  return row;
+}
+
 function Row({ application, selected, narrow }: RowProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const working = WORKING_ON.some((candidate) => candidate.id === application.id);
+  const working = [...WORKING_ON, ...SETTLED].some((candidate) => candidate.id === application.id);
   const page = working ? "workspace" : "applications";
-  const row = useRef<HTMLAnchorElement>(null);
-  // A row opened from elsewhere may sit below the fold, and the page must show it.
-  useEffect(() => {
-    if (selected) row.current?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+  const row = useShownWhenSelected(selected);
   return (
     <a
       ref={row}
@@ -86,6 +104,12 @@ function Row({ application, selected, narrow }: RowProps) {
             <Dot />
             <Icon icon={ROUTE_ICONS[application.route]} />
             <span className="sr-only">{routeWord(t, application.route)}</span>
+            {closedBeforeApplying(application) ? (
+              <>
+                <Dot />
+                <PostingMark />
+              </>
+            ) : null}
           </span>
           <NextStep application={application} />
         </span>

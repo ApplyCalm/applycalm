@@ -57,6 +57,12 @@ export function statusMark(status: Status): { readonly icon: LucideIcon; readonl
   return MARKS[status];
 }
 
+/** A CV's language, named in the app's language. */
+export function languageName(t: TFunction, language: "en" | "ar"): string {
+  const names = { en: t("cvs.english"), ar: t("cvs.arabic") };
+  return names[language];
+}
+
 export function routeWord(t: TFunction, route: Route): string {
   const words: Record<Route, string> = {
     site: t("route.site"),

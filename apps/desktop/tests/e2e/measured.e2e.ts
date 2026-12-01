@@ -15,7 +15,8 @@ const SIZES = [
   { name: "usual", width: 1280, height: 800 },
   { name: "smallest", width: 960, height: 640 },
 ] as const;
-// The Workspace opens on the application ready to submit. Each other one shows another card waiting.
+// The Workspace opens on the application ready to submit. Each other one shows another card
+// waiting, and Brightwater a posting that closed. The CVs page opens on the CV used last.
 const SCREENS = [
   "workspace",
   "workspace/kestrel",
@@ -23,12 +24,17 @@ const SCREENS = [
   "workspace/tallbird",
   "workspace/orchard",
   "workspace/waha",
+  "workspace/brightwater",
   "applications",
   "applications/pebblestone",
   "applications/saltmarsh",
   "applications/rimal",
+  "applications/quillmark",
+  "applications/copperleaf",
   "profile",
   "profile/clinic-booking",
+  "cv",
+  "cv/frontend",
 ] as const;
 const LANGUAGES = ["en", "ar"] as const;
 const shots = freshFolder("shots");

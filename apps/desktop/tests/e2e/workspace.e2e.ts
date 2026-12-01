@@ -9,7 +9,15 @@ const SIZES = [
   { width: 1280, height: 800 },
   { width: 960, height: 640 },
 ] as const;
-const APPLICATIONS = ["fernbrook", "kestrel", "saffron", "tallbird", "orchard", "waha"] as const;
+const APPLICATIONS = [
+  "fernbrook",
+  "kestrel",
+  "saffron",
+  "tallbird",
+  "orchard",
+  "waha",
+  "brightwater",
+] as const;
 
 interface FeedPlace {
   /** How far the feed is scrolled from its top. */
@@ -208,6 +216,37 @@ void test("the Working on heading counts its applications", LIMIT, async () => {
     await app.close();
   }
 });
+
+void test(
+  "an application whose posting closed leaves Working on, and asks nothing of the person",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("workspace-closed"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await setPageSize(app.page, SIZES[0]);
+      await openScreen(app.page, "workspace/brightwater");
+      const rows = await app.page
+        .locator("[data-part=sidebar] a[href^='#preview/workspace/']")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+      assert.equal(rows.length, WORKING_ON.length);
+      assert.ok(!rows.includes("#preview/workspace/brightwater"), "it is still in Working on");
+      assert.equal(
+        await app.page.locator("h1").textContent(),
+        "Frontend Engineer, Customer Portal",
+      );
+      const header = app.page.locator("[data-part=agent] header");
+      assert.equal(await header.locator("[data-posting]").textContent(), "Posting closed");
+      assert.equal(await header.locator("button.bg-accent").count(), 0, "a main action");
+      const newest = app.page.locator("[data-part=feed] > ol > li:last-child");
+      assert.match((await newest.textContent()) ?? "", /The posting closed/);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "an employer's page keeps its own light colours when the app is dark",

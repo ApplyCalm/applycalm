@@ -1,5 +1,5 @@
 import { AppFrame } from "../frame/AppFrame.tsx";
-import { FIRST_OPEN, WORKING_ON } from "../preview/data/index.ts";
+import { FIRST_OPEN, SETTLED, WORKING_ON } from "../preview/data/index.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { BrowserPane } from "./BrowserPane.tsx";
@@ -14,7 +14,9 @@ interface WorkspaceProps {
 
 /** The working screen: the agent pane and the browser, side by side (DESIGN.md, Panes). */
 export function Workspace({ route, openId, state }: WorkspaceProps) {
-  const application = WORKING_ON.find((candidate) => candidate.id === openId) ?? FIRST_OPEN;
+  // A settled application left Working on, and still opens from its row of the list.
+  const application =
+    [...WORKING_ON, ...SETTLED].find((candidate) => candidate.id === openId) ?? FIRST_OPEN;
   return (
     <AppFrame screen={route} current="workspace" openId={application.id} state={state}>
       <div

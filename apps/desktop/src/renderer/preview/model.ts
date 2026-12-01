@@ -83,6 +83,10 @@ export type FeedItem =
   | {
       readonly kind: "fit";
       readonly at: Date;
+      /** The CV the agent proposes for the job, or the one the person chose. */
+      readonly cv: string;
+      /** Why the agent proposes that CV. */
+      readonly reasons: readonly Local[];
       readonly strengths: readonly Local[];
       readonly gaps: readonly Local[];
       readonly chosen: boolean;
@@ -112,7 +116,15 @@ export type FeedItem =
       readonly fromSaved: number;
       readonly answered: number;
       readonly file: string;
-    };
+    }
+  /** ApplyCalm found the posting closed before the person applied, and the agent stopped. */
+  | { readonly kind: "closed"; readonly at: Date };
+
+/** The CV an application uses: the person's CV it came from and the version made for the job. */
+export interface UsedCv {
+  readonly from: string;
+  readonly version: number;
+}
 
 export interface Field {
   readonly name: string;
@@ -147,6 +159,8 @@ export interface Listed {
   readonly status: Status;
   readonly changed: Date;
   readonly waiting?: Waiting;
+  /** When ApplyCalm found the job's posting closed (ARCHITECTURE §6.3). */
+  readonly postingClosed?: Date;
 }
 
 /** Something that happened to an application, as its record keeps it. */
@@ -164,7 +178,7 @@ export interface Kept extends Listed {
   readonly site?: string;
   readonly siteConfirmed: boolean;
   readonly salary?: Money;
-  readonly cv?: { readonly file: string; readonly version: string };
+  readonly cv?: UsedCv & { readonly file: string };
   readonly answers: readonly { readonly question: string; readonly answer: string }[];
   readonly job: { readonly language: "en" | "ar"; readonly text: readonly string[] };
   readonly events: readonly RecordEvent[];
@@ -183,7 +197,8 @@ export interface Application {
   readonly deadline?: Date;
   readonly salary?: Money;
   readonly location: string;
-  readonly cvVersion?: string;
+  readonly cv?: UsedCv;
+  readonly postingClosed?: Date;
   readonly agentDriving: boolean;
   readonly tabs: readonly Tab[];
   readonly page: WebPage;
@@ -228,4 +243,26 @@ export interface Profile {
   readonly jobs: readonly Job[];
   readonly studies: readonly Study[];
   readonly skills: readonly string[];
+}
+
+/** A line of a CV as it prints, and the profile entry it comes from. */
+export interface CvSheetLine {
+  readonly entry: string;
+  readonly text: string;
+}
+
+/** One of the person's CVs, built on the one profile (ARCHITECTURE §6.2). */
+export interface Cv {
+  readonly id: string;
+  readonly name: string;
+  readonly language: "en" | "ar";
+  /** The headline under the person's name: the CV's title (ARCHITECTURE §6.2). */
+  readonly headline: string;
+  readonly summary: string;
+  /** The profile entries it shows, in its order, under its own headings. */
+  readonly sections: readonly {
+    readonly heading: string;
+    readonly lines: readonly CvSheetLine[];
+  }[];
+  readonly lastUsed: Date;
 }

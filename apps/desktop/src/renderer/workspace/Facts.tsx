@@ -1,13 +1,16 @@
+import type { TFunction } from "i18next";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { dayMonth, moneyRange } from "../format.ts";
+import { count, dayMonth, moneyRange } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import type { Application } from "../preview/model.ts";
+import { cvOf } from "../preview/data/cvs.ts";
+import type { Application, UsedCv } from "../preview/model.ts";
+import type { Language } from "../../shared/settings.ts";
 import { Icon } from "@applycalm/ui";
 import { routeWord } from "./words.ts";
 
-function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {
+export function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {
   return (
     <div className="flex h-6 items-center gap-1.5 rounded-chip border border-line px-2 text-small">
       <dt className="text-ink-muted">{name}</dt>
@@ -19,8 +22,13 @@ function Fact({ name, children }: { readonly name: string; readonly children: Re
 /** What the chips read. An application sent by email or through a job board has no site. */
 type FactsOf = Pick<
   Application,
-  "route" | "siteConfirmed" | "deadline" | "salary" | "location" | "cvVersion"
+  "route" | "siteConfirmed" | "deadline" | "salary" | "location" | "cv"
 > & { readonly site?: string };
+
+/** The CV an application uses and the version made for it, such as "Frontend, v1". */
+export function cvVersion(t: TFunction, cv: UsedCv, language: Language): string {
+  return t("facts.cvVersion", { cv: cvOf(cv.from).name, version: count(cv.version, language) });
+}
 
 /** The application's facts as labelled chips, as in Linear. A fact it lacks is left out. */
 export function Facts({ application }: { readonly application: FactsOf }) {
@@ -52,9 +60,10 @@ export function Facts({ application }: { readonly application: FactsOf }) {
       <Fact name={t("facts.location")}>
         <bdi>{application.location}</bdi>
       </Fact>
-      {application.cvVersion === undefined ? null : (
+      {application.cv === undefined ? null : (
         <Fact name={t("facts.cv")}>
-          <bdi>{application.cvVersion}</bdi>
+          {/* The app's own words around the CV's name, so they keep the app's direction. */}
+          <span data-cv-version="">{cvVersion(t, application.cv, language)}</span>
         </Fact>
       )}
     </dl>

@@ -65,6 +65,14 @@ export const orchard: Application = {
       kind: "fit",
       at: at(9, 47),
       chosen: false,
+      cv: "payments",
+      reasons: [
+        {
+          en: "It leads with the checkout and the order history you built, which this job owns",
+          ar: "تبدأ بصفحة الدفع وسجل الطلبات اللذين بنيتِهما، وهما من عمل هذه الوظيفة",
+        },
+        { en: "It is in English, like the posting", ar: "مكتوبة بالإنجليزية، مثل الإعلان" },
+      ],
       strengths: [
         {
           en: "Built a checkout and an order history at Lumen Atlas",

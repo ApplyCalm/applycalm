@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@applycalm/ui";
 import { Applications } from "../applications/Applications.tsx";
+import { Cvs } from "../cvs/Cvs.tsx";
 import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
 import { EntryForm } from "../profile/EntryForm.tsx";
 import { Profile } from "../profile/Profile.tsx";
@@ -27,7 +28,7 @@ function NotDrawn({ route, current, state }: PreviewProps & { readonly current: 
 }
 
 function destinationOf(page: string | undefined): Destination {
-  if (page === "cv" || page === "answers") return page;
+  if (page === "answers") return page;
   return "workspace";
 }
 
@@ -44,5 +45,6 @@ export function Preview({ route, state }: PreviewProps) {
   if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;
   if (page === "applications") return <Applications route={route} selectedId={id} state={state} />;
   if (page === "profile") return <ProfilePage route={route} id={id} state={state} />;
+  if (page === "cv") return <Cvs route={route} selectedId={id} state={state} />;
   return <NotDrawn route={route} current={destinationOf(page)} state={state} />;
 }
