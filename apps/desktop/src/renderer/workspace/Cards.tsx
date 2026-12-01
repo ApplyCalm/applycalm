@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { clock, count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { FeedItem, Local } from "../preview/model.ts";
-import { Button, CheckboxField, ContentText, FOCUS, Icon } from "@applycalm/ui";
+import { Button, CheckboxField, ContentText, Icon, TextField } from "@applycalm/ui";
 import { When } from "./When.tsx";
 
 const CARD = "rounded-card border border-line bg-raised p-4";
@@ -122,18 +122,9 @@ function Answered({ item }: { readonly item: Item<"question"> }) {
 function AnswerForm({ item }: { readonly item: Item<"question"> }) {
   const { t } = useTranslation();
   return (
-    <form onSubmit={(event) => event.preventDefault()}>
-      <label htmlFor="answer" className={`mt-3 block ${SUBHEADING}`}>
-        {t("question.answer")}
-      </label>
-      <textarea
-        id="answer"
-        dir="auto"
-        rows={5}
-        defaultValue={item.draft}
-        className={`mt-1 block w-full resize-y rounded-control border border-line-strong bg-surface px-3 py-2 text-body ${FOCUS}`}
-      />
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+    <form onSubmit={(event) => event.preventDefault()} className="mt-3 flex flex-col gap-3">
+      <TextField label={t("question.answer")} defaultValue={item.draft} multiline rows={5} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <CheckboxField label={t("question.save")} />
         <Button type="submit" kind="main" icon={Send} pointing>
           {t("question.send")}

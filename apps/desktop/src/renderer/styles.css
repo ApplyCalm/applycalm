@@ -5,8 +5,9 @@
    element, not ::after, so the accessibility scanner can still read the colours behind the text. */
 .fold {
   position: absolute;
-  top: -1px;
-  inset-inline-end: -1px;
+  /* A quarter of a spacing step is 1 px, so the corner covers the card's border. */
+  top: calc(var(--spacing) * -0.25);
+  inset-inline-end: calc(var(--spacing) * -0.25);
   width: calc(var(--spacing) * 5);
   height: calc(var(--spacing) * 5);
   border-start-end-radius: var(--radius-card);
