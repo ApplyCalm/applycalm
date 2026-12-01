@@ -67,3 +67,52 @@ void test("a file that is not an object of messages is a fault", () => {
     ['The key "product" holds no text.'],
   );
 });
+
+const profile = (language: string, text: string): TextFile => ({
+  path: `apps/desktop/locales/${language}/profile.json`,
+  text,
+});
+
+void test("an English namespace that another language has no file for is a fault", () => {
+  const files = [en(english), ar(arabic), profile("en", '{ "title": "Profile" }')];
+  const code = source('t("product"); t("settings.label"); t("profile:title");');
+  assert.deepEqual(messagesOf(files, [code]), [
+    'The language "ar" has no file for the namespace "profile".',
+  ]);
+});
+
+void test("an app with English alone is a fault, because Arabic ships from the first version", () => {
+  assert.deepEqual(messagesOf([en(english)], [uses]), [
+    'The language "ar" has no file for the namespace "app".',
+  ]);
+});
+
+void test("a file whose top level is not an object is a fault", () => {
+  assert.deepEqual(messagesOf([en(english), ar('"اللغة"')], [uses]), [
+    "The file holds no object of messages.",
+  ]);
+});
+
+const withEmpty = (text: string) => text.replace(/ }$/, ', "later": {} }');
+
+void test("an empty object in place of a message is a fault", () => {
+  const code = source('t("product"); t("settings.label"); t("later");');
+  assert.deepEqual(messagesOf([en(withEmpty(english)), ar(withEmpty(arabic))], [code]), [
+    'The key "later" holds no text.',
+    'The key "later" holds no text.',
+  ]);
+});
+
+void test("a call written in a comment is not a call", () => {
+  const code = source('t("product"); t("settings.label"); // t(key) t("fake")\n/* t(name) */');
+  assert.deepEqual(messagesOf([en(english), ar(arabic)], [code]), []);
+});
+
+void test("a call written t?.( or t ( is still a call", () => {
+  const spaced = source('t ("product"); t?.("settings.label");');
+  assert.deepEqual(messagesOf([en(english), ar(arabic)], [spaced]), []);
+  const built = source('t("product"); t("settings.label"); t?.(key);');
+  assert.deepEqual(messagesOf([en(english), ar(arabic)], [built]), [
+    "A key is built at run time. Name each key whole, in quotes.",
+  ]);
+});

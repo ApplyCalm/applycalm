@@ -43,6 +43,23 @@ export function isDocument(path: string): boolean {
   return /\.(md|txt)$/.test(path) || path.startsWith("docs/") || path === ".gitignore";
 }
 
+const blank = (comment: string): string => comment.replaceAll(/[^\n]/g, " ");
+
+/** Blanks out comments and keeps every offset and line, so a match still points at its line. */
+export function withoutComments(text: string): string {
+  return text
+    .replaceAll(/\/\*[\s\S]*?\*\//g, blank)
+    .replaceAll(
+      /(^|\s)(\/\/[^\n]*)/gm,
+      (_all, before: string, comment: string) => before + blank(comment),
+    );
+}
+
+/** The line, counted from 1, that holds the character at `offset`. */
+export function lineOf(text: string, offset: number): number {
+  return text.slice(0, offset).split("\n").length;
+}
+
 export function printFindings(findings: readonly Finding[]): void {
   for (const finding of findings) {
     console.error(`${finding.file}: [${finding.check}] ${finding.message}\n  Fix: ${finding.fix}`);
