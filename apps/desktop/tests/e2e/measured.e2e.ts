@@ -25,6 +25,8 @@ const SCREENS = [
   "first",
   "first/settings",
   "first/applications",
+  "first/profile",
+  "first/profile/contact",
   "workspace/kestrel",
   "workspace/saffron",
   "workspace/tallbird",
@@ -39,6 +41,9 @@ const SCREENS = [
   "applications/copperleaf",
   "profile",
   "profile/clinic-booking",
+  "profile/contact",
+  "profile/new-job",
+  "profile/lumen-atlas/new",
   "cv",
   "cv/frontend",
 ] as const;

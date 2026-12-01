@@ -45,6 +45,7 @@ In hand on the branch `mcp-tools`, after `codex-lockdown`: ApplyCalm's MCP tool 
 In hand on the branch `import-tool`, after `mcp-tools`: `ac_profile_import_propose`, the tool through which the agent hands back what it found in the person's CV files, as the owner chose on 2026-12-02, before the import screen. Its definition is for the owner to read line by line (rule 28). It is served alone, by `startImportTools`, to the run of one import, and passes a checked proposal on to that run. Next: the import run that reads the files, starts Codex with this tool and shows the proposal on the approved review page.
 
 In hand on the branch `codex-0173`, after `import-tool`: Codex on this machine updated itself to 0.173.0, and the record scripts refuse any version but the pinned one. The owner chose on 2026-12-02 to probe the lockdown again on 0.173.0 with the scripted model, and to move the pin in a pull request of its own (rule 28). `scripts/record-lockdown.ts` ran on 0.173.0: every built-in tool was refused, no canary reached the model and the turn ended with no fault. The three sessions are recorded again from 0.173.0.
+In hand on the branch `profile-storage`, after `core-storage`: My profile on real storage. The owner chose on 2026-12-02 how its rows map (ARCHITECTURE §6.2), and to draw four states first: the empty profile, the contact facts form, the new-job form and the new-entry form. They are drawn as preview pages at `#preview/first/profile`, `#preview/first/profile/contact`, `#preview/profile/contact`, `#preview/profile/new-job` and `#preview/profile/lumen-atlas/new`. My profile itself changes: "Add job" is its main action, a job adds its entries with "Add entry", and the contact facts have an Edit. The pictures wait for the owner's yes. Then the screens are wired to SQLite over IPC.
 
 ## Next
 
@@ -65,6 +66,8 @@ In hand on the branch `codex-0173`, after `import-tool`: Codex on this machine u
 15. As a task of its own, which the owner reads line by line (AGENTS.md, rule 28), give the agent the tools to read the user's CVs and propose one for a job ([ARCHITECTURE §7](./docs/ARCHITECTURE.md)).
 16. Build ARCHITECTURE §4.5 for the person's tab: popups as managed child tabs, downloads into the application's `downloads` folder, and a form posted to a new window. Today the tab refuses all three.
 17. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
+18. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
+19. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
 
 ## Questions
 

@@ -62,7 +62,8 @@ void test("in Arabic, each language the person speaks is a line of its own", LIM
   try {
     await setPageSize(app.page, USUAL);
     await openScreen(app.page, "profile");
-    assert.deepEqual(await app.page.locator("dl li").allTextContents(), PROFILE.languages);
+    const languages = app.page.locator("dl > div").filter({ hasText: "اللغات" }).locator("li");
+    assert.deepEqual(await languages.allTextContents(), PROFILE.contact?.languages);
   } finally {
     await app.close();
   }
