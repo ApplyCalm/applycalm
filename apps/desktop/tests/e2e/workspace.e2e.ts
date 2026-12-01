@@ -46,6 +46,16 @@ function changeFeed(growth: number): Promise<FeedPlace> {
   });
 }
 
+/** Scrolls the feed to `top`, as a person does, and waits for its scroll event. */
+function scrollFeedTo(top: number): Promise<void> {
+  const feed = document.querySelector("[data-part=feed]");
+  if (!(feed instanceof HTMLElement)) return Promise.reject(new Error("The page has no feed"));
+  return new Promise((resolve) => {
+    feed.addEventListener("scroll", () => resolve(), { once: true });
+    feed.scrollTop = top;
+  });
+}
+
 void test("each activity feed opens on its newest entry", LIMIT, async () => {
   const app = await startApp(freshFolder("workspace-feed"), {
     language: "en",
@@ -92,6 +102,25 @@ void test(
     }
   },
 );
+
+// The place the feed put itself was read as its own scroll, even after the person had left it.
+void test("a feed follows again once the person scrolls back to its end", LIMIT, async () => {
+  const app = await startApp(freshFolder("workspace-return"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    await setPageSize(app.page, SIZES[0]);
+    await openScreen(app.page, "workspace/tallbird");
+    const { top: end } = await app.page.evaluate(changeFeed, 0);
+    await app.page.evaluate(scrollFeedTo, 0);
+    await app.page.evaluate(scrollFeedTo, end);
+    const grown = await app.page.evaluate(changeFeed, 240);
+    assert.ok(grown.below <= 0, `the newest entry ends ${grown.below} px below the view`);
+  } finally {
+    await app.close();
+  }
+});
 
 /**
  * Grows the newest entry by 120 px, then by 200 px more just after the feed has followed the
