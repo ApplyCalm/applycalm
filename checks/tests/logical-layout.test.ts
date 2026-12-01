@@ -58,6 +58,12 @@ void test("a file outside the app's code is not read", () => {
   assert.deepEqual(findLayoutFaults([{ path: "spikes/x/page.css", text: "left: 0;" }]), []);
 });
 
+void test("a shared part's code and style sheet in a package are read", () => {
+  const part = { path: "packages/ui/src/Button.tsx", text: '<b className="ml-2" />' };
+  const sheet = { path: "packages/ui/src/tokens.css", text: ".fold { left: 0; }" };
+  assert.equal(findLayoutFaults([part, sheet]).length, 2);
+});
+
 void test("left and right in code outside a string pass", () => {
   const code =
     "const left = rect.left;\nconst [first, right] = pair;\nconst width = `${rect.right}px`;";

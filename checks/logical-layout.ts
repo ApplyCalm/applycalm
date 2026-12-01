@@ -2,7 +2,7 @@ import { lineOf, withoutComments, type Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 
 // ARCHITECTURE §12.3: layout uses start and end, so Arabic mirrors it. These name a side instead.
-const appCode = /^apps\/[^/]+\/src\/.*\.(tsx?|css)$/;
+const appCode = /^(apps|packages)\/[^/]+\/src\/.*\.(tsx?|css)$/;
 const suffix = String.raw`(?:-[\w.\[\]/%]+)`;
 const sideClass = new RegExp(
   String.raw`(?<![\w-])(?:[\w\[\]&@.]+:)*!?-?(?:` +
