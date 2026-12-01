@@ -12,3 +12,4 @@ spikes/tsconfig.json
 bunfig.toml
 apps/desktop/tsconfig.json
 packages/ui/tsconfig.json
+packages/browser-engine/tsconfig.json
