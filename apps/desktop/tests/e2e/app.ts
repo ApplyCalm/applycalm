@@ -1,9 +1,11 @@
 // Starts the packaged test build in the background and attaches Playwright over its DevTools
 // port, as T3 Code's scripts/smoke-desktop-app.ts does (spikes/electron-e2e).
+import assert from "node:assert/strict";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { env } from "node:process";
+import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, type Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
@@ -13,6 +15,14 @@ export const BUNDLE_ID = "com.applycalm.desktop.test";
 export const STEP_MS = 30_000;
 // Bun's node:test gives each test and hook 5 s unless told otherwise.
 export const LIMIT = { timeout: 120_000 };
+
+/** An empty folder of its own under dist/e2e, for one test's app data or pictures. */
+export function freshFolder(name: string): string {
+  const folder = join(desktop, "dist", "e2e", name);
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  return folder;
+}
 
 export interface RunningApp {
   readonly page: Page;
@@ -46,6 +56,31 @@ export function frontBundleId(): string {
   const info = spawnSync("lsappinfo", ["info", "-only", "bundleid", asn], { encoding: "utf8" });
   if (info.status !== 0) throw new Error(`lsappinfo info failed: ${info.stderr}`);
   return bundleIdIn(info.stdout);
+}
+
+/**
+ * Samples the app in front while one test file runs, and gives the check for the file's last
+ * test: the test app never came to the front (AGENTS.md rule 1).
+ */
+export function watchFront(): () => void {
+  const fronts: string[] = [];
+  const errors: string[] = [];
+  let sampler: NodeJS.Timeout | undefined;
+  before(() => {
+    sampler = setInterval(() => {
+      try {
+        fronts.push(frontBundleId());
+      } catch (error) {
+        errors.push(String(error));
+      }
+    }, 100);
+  }, LIMIT);
+  after(() => clearInterval(sampler), LIMIT);
+  return () => {
+    assert.deepEqual(errors, []);
+    assert.ok(fronts.length > 0, "the sampler took no samples");
+    assert.equal(fronts.filter((id) => id === BUNDLE_ID).length, 0);
+  };
 }
 
 // Chromium prints the DevTools address on stderr once its port is open.
