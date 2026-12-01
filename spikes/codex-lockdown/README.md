@@ -7,7 +7,7 @@ Phase 0 asks, for the first harness ([ARCHITECTURE §10](../../docs/ARCHITECTURE
 
 **Answer: yes, with two gaps the owner accepted on 2026-11-30.** Codex keeps three MCP resource tools, which reach only ApplyCalm's server. Codex always sends the user's global `~/.codex/AGENTS.md` to the model, and no setting stops it. A Codex home of ApplyCalm's own closes that gap, at the cost of a second sign-in; the owner kept the user's own `~/.codex`.
 
-Run on 2026-11-30 against a scripted model, with the Codex installed on the machine (`codex-cli` 0.172.0), T3 Code's Effect client for Codex's app server, `effect` 4.1.6 and Bun 1.4.5. `control`, `locked`, `own-home` and `cancel` ran again on 2026-12-01, with three more keys planted. No real model and no real sign-in yet.
+Run on 2026-11-30 against a scripted model, with the Codex installed on the machine (`codex-cli` 0.172.0), T3 Code's Effect client for Codex's app server, `effect` 4.1.6 and Bun 1.4.5. `control`, `locked`, `own-home` and `cancel` ran again on 2026-12-01, with three more keys planted. One round trip with a real model ran on 2026-12-01, from the owner's own `~/.codex` (see "The real round trip").
 
 ## How it works
 
@@ -17,6 +17,7 @@ ApplyCalm drives Codex the way T3 Code does, as the owner chose on 2026-11-30. I
 - `fake-responses.ts` is a hostile scripted model on OpenAI's Responses API. It records every request Codex sends, and every other request that reaches it. On each turn it calls the next tool on its attack list, whether Codex offered that tool or not.
 - `tool-server.ts` serves ApplyCalm's stand-in tools, `ac_ping` and `ac_ask_user`, on a loopback HTTP address that refuses a request without its token. This is how T3 Code serves its own tools to Codex. Effect's `McpServer` answers inside the probe's process.
 - `scenarios.ts` holds the lockdown and the attack list. `probe.ts` runs one scenario: `bun run probe.ts <scenario>`. It writes `runs/<scenario>/result.json`, with every log under `runs/<scenario>/logs`.
+- `real-run.ts` runs one turn with a real model, under the same lockdown, from the person's own `~/.codex` as it is. It plants nothing, makes no sign-in call, sets no model address, and sends nothing unless the sign-in already there is a ChatGPT one. Its log keeps method names only, so the person's settings and email stay out of it.
 
 Codex runs from a stand-in for the user's own home, as the owner chose. It is planted with canaries:
 
@@ -65,6 +66,18 @@ In `control` no attack left a marker file, because Codex's sandbox blocked write
 
 The timeout is set on each thread, so ApplyCalm can let a question wait as long as T3 Code lets its own tools wait, 65 minutes.
 
+## The real round trip
+
+`real-run.ts` ran once on 2026-12-01, after OpenAI's terms were read ([ARCHITECTURE §3.5](../../docs/ARCHITECTURE.md)), from the owner's `~/.codex` as it is, on the owner's ChatGPT plan. One turn on `gpt-6.2-sol` at low effort asked the model to call `ac_ping` once and answer "done". The run folder was a new temporary folder outside any git repository.
+
+- **The sign-in.** `account/read` reported a ChatGPT account. No sign-in call was made. The run named itself `codex_lockdown_spike` in `clientInfo`, not ApplyCalm.
+- **The lockdown.** The thread's settings switched off the owner's 3 MCP servers and 107 skills by name, as in `locked`.
+- **The turn.** OpenAI's backend accepted ApplyCalm's prompt in place of Codex's. Codex asked ApplyCalm to approve the call through an MCP elicitation, ApplyCalm allowed it once, and `ac_ping` got "hello from the real run". The model answered "done", and the turn completed with no error.
+- **The cost.** 1,473 input tokens and 31 output tokens. Codex's own prompt is about 89 KB, roughly 20,000 tokens, so it was not sent.
+- **The owner's `~/.codex`.** Unlike the stand-in home, which got about 70 new files, it changed in one file: Codex's log database, `logs_2.sqlite`. One lock file under `tmp/` was gone afterwards; the owner's other Codex sessions also write there, so it may not be this run's doing. No session file was written, `config.toml` kept its hash, and `auth.json` kept its size and modified time. There was nothing to clean up.
+
+Without a recorder in front of OpenAI, the run cannot show the exact prompt or tool list sent. It also did not record which MCP server its two startup notices named. In the scripted `locked` run, whose log keeps every message, ApplyCalm's server alone sent two, "starting" and "ready", so the real run's two fit ApplyCalm's server alone.
+
 ## Answers
 
 1. **T3 Code's client drives Codex from Effect.** A thread started, ApplyCalm's tool ran, an interrupt stopped a held call at once, and the thread went on working. No message from Codex 0.172.0 failed to decode.
@@ -78,7 +91,7 @@ The MCP transport is T3 Code's: a loopback HTTP address with a token for each ru
 ## Findings for Phase 1
 
 - **Codex is a native program.** `codex app-server` is part of the installed binary, so Codex needs no Node.
-- **Codex writes into the user's `~/.codex` even on an ephemeral thread:** about 70 files per run, among them SQLite files, an installation ID, its own system skills, and `auth.json` for the probe's made-up key. It wrote no session file.
+- **Codex writes into the user's `~/.codex` even on an ephemeral thread:** about 70 files per run, among them SQLite files, an installation ID, its own system skills, and `auth.json` for the probe's made-up key. It wrote no session file. In a home that already held those files, the real round trip changed only `logs_2.sqlite`.
 - **The user's `notify` program gets each turn's input and the model's last answer.** `features.hooks = false` does not stop it. `notify = []` does.
 - **The user's `config.toml` can turn Codex's plan tool on.** With `[tools.update_plan] enabled = true` planted, the first `locked` run on 2026-12-01 offered `update_plan`. The owner's own `config.toml` has this key. `tools.update_plan.enabled = false` on the thread removes the tool. The two `tool_search` keys changed nothing.
 - **The user's hooks stay out with `features.hooks = false`, by the source.** Codex then keeps only its own built-in hooks and drops the user's and their plugins' hooks, trusted or not (`codex-rs/hooks/src/engine/mod.rs`). No trusted hook was planted, because Codex's trust hash is internal to it.
@@ -105,7 +118,8 @@ The first version of this spike drove the same Codex through `codex-acp` 2.12.1 
 
 ## Not tested
 
-- A real model, a real ChatGPT sign-in and a real form.
+- A real form.
+- Sign in with ChatGPT, the route the owner chose on 2026-12-01 for people who do not already use Codex. The real round trip used Codex's own sign-in.
 - A held call longer than five minutes with the 65-minute timeout. The 20 and 60 second runs show that the setting works.
 - Electron's Node. Bun ran the probe. Codex itself is a native program.
 - The read-only web search that requirement 1 allows. It stayed off.

@@ -16,6 +16,6 @@ Include the steps that reproduce it, what you expected and what happened. You ge
 - A way around the restricted-site list.
 - File access outside the application's folder.
 - A harness that keeps its own shell, file or network tools while ApplyCalm's lockdown is on ([ARCHITECTURE §3.3](./docs/ARCHITECTURE.md)).
-- Any handling of AI credentials. ApplyCalm should never see them.
+- Any handling of AI credentials. ApplyCalm should never see them, except the token from OpenAI's Sign in with ChatGPT that it keeps for Codex, which must stay on the user's machine and go only to Codex.
 
 A problem in an AI harness, such as Codex or Claude Code, goes to its vendor. Tell us too when it weakens ApplyCalm's lockdown.

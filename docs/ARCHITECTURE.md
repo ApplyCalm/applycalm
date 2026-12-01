@@ -205,7 +205,10 @@ One report to test: the `pi-shell-acp` README says that a large custom prompt on
 - **Install** downloads the pinned release, verifies the checksum, and runs it unmodified. ApplyCalm does not patch or repackage any harness, and bundles none in its own installer.
 - **Agents published only as npm packages** need Node to run. Codex is not one: its app server is part of the native Codex program. Developers have Node. For the release for everyone there are two candidates: run the pinned package with the Node inside Electron, or support only harnesses that ship a binary. This is decided in Phase 2.
 - **Claude Code.** The `claude-agent-acp` archive holds two files: the ACP program, and a copy of the Claude Code program. It comes from the ACP project's releases, not from Anthropic. Anthropic's condition is that Claude Code is "installed and run as published by Anthropic" (3.5). The ACP program can instead run a Claude Code that the user installed from Anthropic, through `CLAUDE_CODE_EXECUTABLE`. In that mode it passes the session's MCP servers on the command line, where other users of the same machine can read them, so ApplyCalm's server must carry no secret there. Which of the two ways is acceptable is part of the question to Anthropic.
-- **Sign-in.** An ACP agent lists its own sign-in methods. ApplyCalm shows every method the agent lists and hides none. The flow completes in the vendor's own page or program. ApplyCalm shows no login form of its own for any AI account, and does not read, copy or store the resulting tokens. Codex runs from the person's own `~/.codex` (owner, 2026-11-30), so a sign-in the person made in Codex is used as it is.
+- **Sign-in.** An ACP agent lists its own sign-in methods. ApplyCalm shows every method the agent lists and hides none. The flow completes in the vendor's own page or program. ApplyCalm shows no login form of its own for any AI account. For an ACP agent it does not read, copy or store the resulting tokens.
+- **Codex sign-in.** Codex has two ways in, as T3 Code offers them, chosen by the owner on 2026-12-01 after reading OpenAI's terms (3.5):
+  - A person who already uses Codex keeps their own `~/.codex` (owner, 2026-11-30), and a sign-in they made in Codex is used as it is.
+  - Everyone else uses OpenAI's Sign in with ChatGPT, in OpenAI's own page. ApplyCalm keeps the token on the machine, under the person's control, and gives it only to the Codex it starts, as T3 Code's managed Codex does. This is the one AI credential ApplyCalm holds. Where it is kept is decided with the Phase 2 sign-in.
 - **Billing.** The user's account pays the vendor directly. ApplyCalm does not pay for, proxy or resell usage.
 
 ### 3.5 Vendor terms checklist
@@ -264,7 +267,42 @@ What this means for ApplyCalm's Claude profile:
 
 **Decided on 2026-11-30:** send these questions now. Phase 1 uses Codex only, since the owner dropped OpenCode the same day. Claude Code is added in Phase 2 if the answer allows it, in the form the answer allows.
 
-**Codex and Antigravity:** not yet checked.
+**Codex, as read on 2026-12-01** (OpenAI's Codex docs, Sign in with ChatGPT docs and terms, Terms of Use, Usage Policies and help pages):
+
+- **Launching Codex.** The app-server doc says: "Use it when you want a deep integration inside your own product: authentication, conversation history, approvals, and streamed agent events" ([app-server](https://learn.chatgpt.com/docs/app-server)). OpenAI calls the app server "the first-class integration method we maintain moving forward" ([engineering post, 4 February 2026](https://openai.com/index/unlocking-the-codex-harness/)). The program is Apache-2.0. No page asks for an unmodified binary or forbids hiding a sign-in method.
+- **Codex's own sign-in through the app server.** The app-server doc's section "Auth endpoints" says: "If you’ve built a local or open-source application using Codex app-server authentication, you can continue using it, though we recommend migrating to Sign in with ChatGPT so users have greater control over and visibility into their usage." It adds: "App-server authentication has never been permitted for commercial or hosted services."
+- **Sign in with ChatGPT: who may use it.** The pages disagree:
+  - The cookbook ([28 September 2026](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt)) says plan usage "is available to open-source projects, personal projects that run locally, and selected private apps". A paid or hosted app joins a waitlist first.
+  - The quickstart says: "Sign in with ChatGPT is currently available to selected commercial partners through a limited trial. ChatGPT plan usage is available to all open-source partners and selected private clients" ([quickstart](https://developers.openai.com/siwc/quickstart)).
+  - The page on requesting a client ID says it is "offered to a select group of commercial partners", and a help article says "We’ve launched with a limited set of partners" ([help](https://help.openai.com/en/articles/20001410-sign-in-with-chatgpt)).
+  - The open-source sign-in page describes the registration T3 Code uses: the first sign-in sends `client_id=dynamic_agent_client` with the app's own name, and OpenAI issues a client ID for that install ([sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)). No page says plainly whether a new open-source app OpenAI has not listed qualifies.
+
+  OpenAI's own page lists T3 Code among its open-source integrations ([Sign in with ChatGPT](https://learn.chatgpt.com/docs/sign-in-with-chatgpt)).
+
+- **Sign in with ChatGPT: its terms** ([effective 4 November 2026](https://openai.com/policies/sign-in-with-chatgpt-terms/)):
+  - "Any persistent storage of Authentication Tokens must be local and under the user’s control".
+  - "Users must be able to use their ChatGPT plan through SIWC without paying you".
+  - "Use the user’s plan only for the application they connected".
+  - "Use your app’s own name during sign-in and activation".
+  - Personal data is processed only "in accordance with a legally adequate privacy notice that is presented to users before processing their data".
+
+  The quickstart also asks for the button to "use approved OpenAI branding". The app-server doc asks each client to name itself in `clientInfo.name`.
+
+- **Allowance.** For Codex's own sign-in used through another app, no page says. On the Sign in with ChatGPT route there is no separate allowance: "App usage counts toward your existing plan limits", a Plus plan's five-hour limit "is shared across all apps", and "Usage rates may differ between an app and ChatGPT." An API key bills at API rates instead.
+- **Prompt and tools.** No policy page speaks to replacing Codex's instructions or switching its tools off. The docs list the settings for both, and the protocol declares `baseInstructions` without comment. In the real round trip on 2026-12-01, OpenAI's backend accepted ApplyCalm's prompt with Codex's own ChatGPT sign-in ([spike](../spikes/codex-lockdown/README.md)). The Sign in with ChatGPT route sends to the Responses API with an OAuth token instead, and was not run.
+- **Training.** "When you use Codex with a personal ChatGPT account, your ChatGPT model-training preference applies to your Codex conversations". Business, Enterprise, Edu and the API are not used for training by default ([help page](https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance)). On Free, Plus and Pro "data sharing is enabled by default" ([data controls](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt)).
+- **Naming.** An app may "truthfully identify the OpenAI technology you use", but its own name, logo and description "should be free of OpenAI’s brands" ([brand guidelines](https://openai.com/brand/)).
+- **Hiring.** The Usage Policies ([effective 20 November 2026](https://openai.com/policies/usage-policies/)) restrict "automation of high-stakes actions in sensitive areas without human review", including "submissions", and list employment. In ApplyCalm's reading, the person pressing Submit (section 4) is that human review.
+
+What this means for ApplyCalm's Codex profile. The owner chose the first two on 2026-12-01; the third follows from [PRD §6.6](./PRD.md) and the terms above.
+
+1. Both sign-ins (3.4): the person's own `~/.codex` for someone who already uses Codex, and Sign in with ChatGPT for everyone else. If ApplyCalm is ever paid or hosted, the first one is not allowed.
+2. Before the first run, the person is told what goes to OpenAI, that a personal plan may train on it, and where ChatGPT's data controls are.
+3. `clientInfo.name` is ApplyCalm's own name, and the Codex card names Codex in plain text, with no OpenAI logo. This clashes with the quickstart's "approved OpenAI branding" on the Sign in with ChatGPT button, which is settled with the Phase 2 sign-in.
+
+Before Phase 2 builds Sign in with ChatGPT, these are open: whether ApplyCalm qualifies, where the token is kept, which Codex home it is given to, and the button's branding ([roadmap](./ROADMAP.md), open decisions).
+
+**Antigravity:** not yet checked.
 
 ### 3.6 ApplyCalm's MCP tool server
 

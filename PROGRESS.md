@@ -34,22 +34,31 @@ The owner chose on 2026-11-30:
 - Turn six style rules of the linter off for the copy of T3's client.
 - Real runs on the owner's ChatGPT plan, from the owner's `~/.codex` as it is.
 
-The owner merged pull request 12, with the Codex spike, on 2026-12-01. In hand, on the `codex-terms` branch: item 1 under Next, OpenAI's terms for Codex and one round trip with a real model.
+The owner merged pull request 12, with the Codex spike, on 2026-12-01.
+
+OpenAI's terms for Codex are read, and are in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md). OpenAI allows Codex's own sign-in through the app server for a local or open-source app, recommends its Sign in with ChatGPT instead, and never allows the former for a commercial or hosted service. One round trip with a real model ran from the owner's `~/.codex` on the owner's ChatGPT plan: OpenAI's backend accepted ApplyCalm's prompt, `ac_ping` ran after ApplyCalm's approval, and only Codex's log database changed in `~/.codex`.
+
+The owner chose on 2026-12-01:
+
+- Both sign-ins for Codex, as T3 Code offers them: the person's own `~/.codex` for someone who already uses Codex, and OpenAI's Sign in with ChatGPT for everyone else. ApplyCalm then keeps that one token on the machine, so the specs no longer say it never holds an AI credential.
+- Before the first run, tell the person that a personal ChatGPT plan may train on what is sent, with a link to ChatGPT's data controls.
+
+In hand, on the `codex-terms` branch: the pull request for this work, waiting for the owner.
 
 ## Next
 
-1. Finish the Phase 0 items for Codex: read OpenAI's terms for Codex against [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md), then run one round trip with a real model from the owner's `~/.codex` as it is, on an ephemeral thread. Check only the key names in that `config.toml`, send no slash prompt, and plan the cleanup before the run. Make no `account/login/start` call and set no `openai_base_url`: the probe's login wrote `auth.json`, and against the real home it would replace the owner's sign-in.
-2. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). An agent can drive the built app with Playwright in one end-to-end test alone. These need the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
-3. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
-4. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
-5. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
-6. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
-7. Move the tests in `checks/tests` from `bun:test` to `node:test`, as the owner chose for every test file on 2026-11-30. `checks/` is a judge path, so this is a commit of its own.
-8. When Phase 1 builds the lint rules for rule 18, make them catch the `node:test` forms of a skipped or focused test: `test.skip`, `test.only`, `{ skip: true }`, `{ only: true }` and `t.skip()`.
-9. Add the OpenSSF Scorecard workflow once the repository has a release to score.
-10. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
-11. When Phase 1 builds the Codex profile, apply the findings in [spikes/codex-lockdown](./spikes/codex-lockdown/README.md), and ask the owner how copied code such as T3's client lives in `packages/`, where rule 11 refuses its `as` casts.
-12. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
+1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). An agent can drive the built app with Playwright in one end-to-end test alone. These need the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
+2. In the Phase 1 design, answer each council finding under "Findings for Phase 1" in [spikes/electron-snapshot](./spikes/electron-snapshot/README.md). The answers go into ARCHITECTURE §4 in a pull request of their own, which the owner reads line by line. The owner chose this on 2026-11-30.
+3. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
+4. Write `docs/decisions/0001-stack.md` from [ARCHITECTURE §11](./docs/ARCHITECTURE.md): one row per part with its checked version.
+5. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
+6. Move the tests in `checks/tests` from `bun:test` to `node:test`, as the owner chose for every test file on 2026-11-30. `checks/` is a judge path, so this is a commit of its own.
+7. When Phase 1 builds the lint rules for rule 18, make them catch the `node:test` forms of a skipped or focused test: `test.skip`, `test.only`, `{ skip: true }`, `{ only: true }` and `t.skip()`.
+8. Add the OpenSSF Scorecard workflow once the repository has a release to score.
+9. Remove `--ignore=GHSA-g3hv-75wg-m249` from the audit step in `.github/workflows/security.yml` once `electron-builder` depends on `minimatch` 11.0.1 or later.
+10. When Phase 1 builds the Codex profile, apply the findings in [spikes/codex-lockdown](./spikes/codex-lockdown/README.md), and ask the owner how copied code such as T3's client lives in `packages/`, where rule 11 refuses its `as` casts.
+11. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
+12. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
 
 ## Questions
 
@@ -61,6 +70,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-01 Read OpenAI's terms for Codex into ARCHITECTURE §3.5, and ran one round trip with a real model from the owner's `~/.codex` on the owner's ChatGPT plan, with `spikes/codex-lockdown/real-run.ts`. OpenAI's backend accepted ApplyCalm's prompt and the turn completed. The owner chose both Codex sign-ins, as T3 Code offers them, and a training notice before the first run. The README, PRD, SECURITY and ROADMAP say so. The oldest log line moved to `docs/log/2026-11.md`.
 - 2026-12-01 The Codex probe's stand-in home now carries three keys from the owner's own `config.toml`, set to on. With `[tools.update_plan] enabled = true`, the locked thread offered Codex's plan tool, so the lockdown now switches it off on each thread. `control`, `locked`, `own-home` and `cancel` ran again on the scripted model, and the rest matched the earlier runs. The oldest log line moved to `docs/log/2026-11.md`.
 - 2026-12-01 Rebased pull request 12 on `main`. Dependabot moved the other two spikes to Electron 45.4.1 before pull request 9 was merged, and the merged `bun.lock` had no entry for the storage spike's Electron 44.11.5, so the install step failed on `main`. `bun.lock` now has that entry. The oldest log line moved to `docs/log/2026-11.md`.
 - 2026-11-30 Rebuilt the Codex spike on T3 Code's client for `codex app-server`, with Codex 0.172.0 and a scripted model. From the person's own `~/.codex`, every built-in tool was refused and the user's setup stayed out except their global `AGENTS.md`, which the owner accepted. A cancel stopped a held call, and a tool timeout set on the thread let a question wait. The specs now say Codex runs through its app server and ApplyCalm's tools are served over loopback HTTP with a token per run. See [spikes/codex-lockdown](./spikes/codex-lockdown/README.md).
@@ -90,4 +100,3 @@ Each one waits for the owner.
 - 2026-11-30 The Effect spike's run script exits with 1 when a step gives the wrong result, as CodeRabbit asked on pull request 2.
 - 2026-11-30 Ran the Effect spike under Bun and Node: OpenCode 2.4.3 driven by an Effect service, a tool built with Effect's `McpServer`, a held tool call as the pause, and cancel. See [spikes/effect-harness](./spikes/effect-harness/README.md).
 - 2026-11-30 The owner decided that the OpenCode profile declares ApplyCalm's MCP server in the run's config with `codemode: false`.
-- 2026-11-30 The owner installed CodeRabbit. Its first review, on pull request 1, read `.coderabbit.yaml` and found nothing to change.
