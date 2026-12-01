@@ -37,7 +37,7 @@ Do these seven steps in order, before any screen of the product is built. They a
    - Run the passes and the checklist of `unslop:unslop`.
    - Read every screenshot against "What generic looks like" below.
 6. **Show the owner** the screenshots, each beside its reference, in Arabic and English, in light and dark. Change what the owner asks until the owner says yes. Nothing is built on a design the owner has not approved.
-7. **Write the approved design down here, then build it.** Its values become the tokens. Its frame and parts move into `packages/ui`. The preview pages are deleted, and their screenshots are kept as the approved design.
+7. **Write the approved design down here, then build it.** Its values become the tokens. Its frame and parts move into `packages/ui`. The preview pages' screenshots are kept in `docs/design/approved/` as the approved design, as lossless WebP. Each preview page stays until the real screen that replaces it is built, and is deleted then. The owner chose both on 2026-12-01.
 
 ## Every screen after
 
