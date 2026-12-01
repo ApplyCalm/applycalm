@@ -119,6 +119,7 @@ The first version of this spike drove the same Codex through `codex-acp` 2.12.1 
 ## Not tested
 
 - A real form.
+- A real model asked to use a shell, a file or the network. The scripted model tried each built-in tool, offered or not, and Codex refused them; the real round trip asked only for `ac_ping`.
 - Sign in with ChatGPT, the route the owner chose on 2026-12-01 for people who do not already use Codex. The real round trip used Codex's own sign-in.
 - A held call longer than five minutes with the 65-minute timeout. The 20 and 60 second runs show that the setting works.
 - Electron's Node. Bun ran the probe. Codex itself is a native program.
