@@ -3,8 +3,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { type Cause, Effect, Queue, Schema, Stream } from "effect";
-import { CodexGone, type Transport } from "../../src/codex/client.ts";
+import { type Cause, Effect, Queue, Schema, type Scope, Stream } from "effect";
+import {
+  type Answerer,
+  type CodexClient,
+  CodexGone,
+  makeCodexClient,
+  type Transport,
+} from "../../src/codex/client.ts";
 
 const Line = Schema.Struct({
   from: Schema.Literals(["applycalm", "codex"]),
@@ -69,3 +75,24 @@ export const replaySession = (session: readonly Line[]) =>
     };
     return replay;
   });
+
+/**
+ * Runs `body` with a client on the recorded session `name`, answering Codex's requests with
+ * `answer`, and checks the client sent every message the recording holds.
+ */
+export const onSession = <A, E>(
+  name: string,
+  body: (client: CodexClient) => Effect.Effect<A, E, Scope.Scope>,
+  answer?: Answerer,
+) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession(readSession(name));
+        const client = yield* makeCodexClient(replay.transport, answer);
+        const result = yield* body(client);
+        yield* replay.finished;
+        return result;
+      }),
+    ),
+  );

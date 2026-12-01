@@ -7,6 +7,8 @@ import { CodexGone, type Transport } from "./client.ts";
 export interface CodexCommand {
   /** The Codex program: its path, or its name on the PATH that `env` gives. */
   readonly program: string;
+  /** What follows the program: `app-server` and the settings Codex reads at launch. */
+  readonly args: readonly string[];
   /** A folder made for the run, never the person's home or workspace (ARCHITECTURE §3.3). */
   readonly cwd: string;
   /** The whole environment Codex gets. Nothing of ApplyCalm's own is passed on. */
@@ -16,12 +18,12 @@ export interface CodexCommand {
 // Enough of Codex's error output to say why it stopped, without keeping all of it.
 const KEPT_ERROR_TEXT = 2000;
 
-/** Starts `codex app-server`, and stops it when the scope closes. */
+/** Starts Codex's app server, and stops it when the scope closes. */
 export const startCodex = (command: CodexCommand): Effect.Effect<Transport, never, Scope.Scope> =>
   Effect.gen(function* () {
     const child = yield* Effect.acquireRelease(
       Effect.sync(() =>
-        spawn(command.program, ["app-server"], {
+        spawn(command.program, command.args, {
           cwd: command.cwd,
           env: command.env,
           stdio: ["pipe", "pipe", "pipe"],

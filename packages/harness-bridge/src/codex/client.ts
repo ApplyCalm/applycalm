@@ -1,6 +1,6 @@
 // ApplyCalm's client for Codex's app server (ARCHITECTURE §3.1). It sends requests and reads
 // their answers. It starts no thread: the lockdown that every thread needs is a task of its own.
-import { Data, Deferred, Effect, Schema, type Scope, Stream } from "effect";
+import { Data, Deferred, Effect, PubSub, Schema, type Scope, Stream } from "effect";
 import { type Incoming, readMessage, type Reply } from "./wire.ts";
 
 /** Codex stopped answering: its process ended, or it sent what the client cannot read. */
@@ -13,10 +13,26 @@ export class CodexRefused extends Data.TaggedError("CodexRefused")<{
   readonly message: string;
 }> {}
 
+/** ApplyCalm will not do what Codex asked. Codex gets an error answer. */
+export class Declined extends Data.TaggedError("Declined")<{ readonly message: string }> {}
+
+/** How the client answers a request Codex makes of it, such as an approval. */
+export type Answerer = (method: string, params: unknown) => Effect.Effect<unknown, Declined>;
+
+// With no answerer, the client refuses every request (ARCHITECTURE §3.3, item 4).
+const refuseAll: Answerer = (method) =>
+  Effect.fail(new Declined({ message: `ApplyCalm answers no ${method}` }));
+
 /** One line each way: what the client writes to Codex, and what Codex writes back. */
 export interface Transport {
   readonly send: (line: string) => Effect.Effect<void, CodexGone>;
   readonly lines: Stream.Stream<string, CodexGone>;
+}
+
+/** Something Codex tells the client without being asked, such as a turn's progress. */
+export interface CodexEvent {
+  readonly method: string;
+  readonly params: unknown;
 }
 
 export interface CodexClient {
@@ -30,6 +46,8 @@ export interface CodexClient {
   readonly notify: (method: string) => Effect.Effect<void, CodexGone>;
   /** Waits until Codex stops, and says why. */
   readonly stopped: Effect.Effect<CodexGone>;
+  /** Hears what Codex tells the client from now on, until the scope closes. */
+  readonly subscribe: Effect.Effect<PubSub.Subscription<CodexEvent>, never, Scope.Scope>;
 }
 
 interface Waiting {
@@ -42,6 +60,9 @@ interface Session {
   readonly waiting: Map<number | string, Waiting>;
   stopped: CodexGone | undefined;
   readonly ended: Deferred.Deferred<CodexGone>;
+  readonly events: PubSub.PubSub<CodexEvent>;
+  readonly reply: (message: unknown) => Effect.Effect<void, CodexGone>;
+  readonly answer: Answerer;
   nextId: number;
 }
 
@@ -74,14 +95,28 @@ const settle = (session: Session, reply: Reply): Effect.Effect<void, CodexGone> 
   return Effect.asVoid(Deferred.succeed(request.answer, reply.result));
 };
 
-const handle = (session: Session, message: Incoming): Effect.Effect<void, CodexGone> => {
-  // No call of this client reads a notification yet. A turn's events come with the lockdown.
-  if (!("id" in message)) return Effect.void;
+const handle = (
+  session: Session,
+  message: Incoming,
+): Effect.Effect<void, CodexGone, Scope.Scope> => {
+  if (!("id" in message)) {
+    return Effect.asVoid(
+      PubSub.publish(session.events, { method: message.method, params: message.params }),
+    );
+  }
   if ("method" in message) {
-    return Effect.fail(
-      new CodexGone({
-        message: `Codex asked ${message.method}, which this client does not answer yet`,
+    const { id } = message;
+    return session.answer(message.method, message.params).pipe(
+      Effect.matchEffect({
+        onSuccess: (result) => session.reply({ id, result }),
+        onFailure: (declined) =>
+          session.reply({ id, error: { code: -32000, message: declined.message } }),
       }),
+      // An answer can wait on the person, so it runs beside the reader. A reply that cannot be
+      // sent means Codex is gone, which the reader reports.
+      Effect.ignore,
+      Effect.forkScoped,
+      Effect.asVoid,
     );
   }
   return settle(session, message);
@@ -111,10 +146,21 @@ const requestOn =
 /** A client on `transport`. It reads Codex's output until the scope closes. */
 export const makeCodexClient = (
   transport: Transport,
+  answer: Answerer = refuseAll,
 ): Effect.Effect<CodexClient, never, Scope.Scope> =>
   Effect.gen(function* () {
     const ended = yield* Deferred.make<CodexGone>();
-    const session: Session = { waiting: new Map(), stopped: undefined, ended, nextId: 0 };
+    const events = yield* PubSub.unbounded<CodexEvent>();
+    const reply = (message: unknown) => transport.send(`${JSON.stringify(message)}\n`);
+    const session: Session = {
+      waiting: new Map(),
+      stopped: undefined,
+      ended,
+      events,
+      reply,
+      answer,
+      nextId: 0,
+    };
     const stop = (gone: CodexGone) => stopSession(session, gone);
     yield* transport.lines.pipe(
       Stream.runForEach(receive(session)),
@@ -132,6 +178,7 @@ export const makeCodexClient = (
       request: requestOn(session, transport),
       notify,
       stopped: Deferred.await(ended),
+      subscribe: PubSub.subscribe(events),
     };
     return client;
   });
