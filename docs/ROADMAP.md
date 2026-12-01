@@ -54,12 +54,13 @@ Built in three steps, each usable on its own.
 - [ ] Action guard, layers 1, 2, 4 and 5 (including the restricted-site list), with the first recorded-form tests.
 - [ ] The Codex client and the Codex profile, locked down as in [ARCHITECTURE §3.3](./ARCHITECTURE.md), with the lockdown probe as a test.
 - [ ] ApplyCalm's MCP tool server with the profile, question, playbook, browser and handoff tools.
-- [ ] Profile entered by hand in a simple form. The existing CV file is uploaded as it is.
+- [ ] Profile entered by hand in a simple form. The existing CV files are uploaded as they are, one or several.
 - [ ] Greenhouse playbook checked against live forms.
 
 ### Step 2: Tailoring
 
-- [ ] CV import into structured entries, confirmed by the user.
+- [ ] Import of one or more CVs into the profile's entries, each kept as one of the user's CVs, confirmed by the user.
+- [ ] For each job the agent proposes the CV that matches it best, and the user confirms or picks another.
 - [ ] Tailoring patches with citations, and the before-and-after view with a switch per change.
 - [ ] One left-to-right and one right-to-left template, printed to PDF.
 - [ ] The application language follows the job posting, separately from the interface language.

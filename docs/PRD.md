@@ -76,7 +76,7 @@ Sending more applications does not get more interviews. The published data we fo
 
    A card appears only for a harness whose vendor terms have been checked and allow it (see [ARCHITECTURE §3.5](./ARCHITECTURE.md)).
 
-3. **Add your CV.** Drop a PDF or DOCX. The agent extracts it into editable cards (contact, work history, education, skills, links). The user corrects and confirms.
+3. **Add your CVs.** Drop one or more PDF or DOCX files. The agent extracts each into editable cards (contact, work history, education, skills, links) and merges an entry that two files share. The user corrects and confirms. Each file is kept as one of the user's CVs, built on the one profile: a name, a title, a summary, a language, and the profile entries it shows, in its order. The owner chose several CVs from the first version on 2026-12-01.
 4. **Preferences.** Interface language (Arabic or English, preselected from the system), target roles, locations or remote, work authorization, salary range (optional).
 5. **Workspace.** Ready to add a job.
 
@@ -93,12 +93,12 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
    - **Job board only**: go to Journey C1.
    - **Email**: go to Journey C2.
 3. **Confirm the site.** For each application, ApplyCalm shows the address of the site it is about to fill and asks the user to confirm it is the real employer. Personal data is typed only into a site confirmed for that application.
-4. **Fit summary.** A plain-English card: strengths that match, real gaps, and a **Tailor and fill** or **Skip** choice.
-5. **Tailored CV with a visual diff.** Before and after, with each change switchable on or off. Approving builds the PDF.
+4. **Fit summary.** A plain-English card: the CV that best matches the job, with the reasons (the requirements it covers and the job's language) and a way to pick another CV, then strengths that match, real gaps, and a **Tailor and fill** or **Skip** choice. The agent proposes the CV and the user confirms it, as the owner chose on 2026-12-01.
+5. **The chosen CV, tailored, with a visual diff.** Before and after, with each change switchable on or off. Approving builds the PDF.
 6. **Guided filling.** The form fills in the built-in browser while the user watches. A status pill shows who is driving, with **Take control** always available.
 7. **Questions.** When the form asks something the profile and saved answers do not cover, the agent pauses and shows a question card with a suggested draft. The user answers once and can save the answer for future applications.
 8. **Handoff.** The agent stops and hands the tab to the user when it meets a login, a verification code, a CAPTCHA, a sensitive field, or the end of the form. At the end it saves a summary and screenshot, marks the application **Ready to submit**, and the user reviews and presses Submit.
-9. **Tracking.** After submission the application moves to **Applied**, with the CV that was sent, the answers given and an archived copy of the job description. On a site whose playbook records the request that submits an application ([ARCHITECTURE §4](./ARCHITECTURE.md), layer 3), ApplyCalm sees the user's Submit and moves the application itself. Everywhere else the user presses **Mark as applied**. A **Move to** menu moves an application to any other status, such as Interview, Offer or Archived, or back to an earlier one. The owner chose every status on 2026-12-01, after seeing the design. The owner chose this on 2026-12-01.
+9. **Tracking.** After submission the application moves to **Applied**, with the CV that was sent and the CV it came from, the answers given and an archived copy of the job description. On a site whose playbook records the request that submits an application ([ARCHITECTURE §4](./ARCHITECTURE.md), layer 3), ApplyCalm sees the user's Submit and moves the application itself. Everywhere else the user presses **Mark as applied**. A **Move to** menu moves an application to any other status, such as Interview, Offer or Archived, or back to an earlier one. The owner chose every status on 2026-12-01, after seeing the design. The owner chose this on 2026-12-01.
 
 ### Journey C: Other ways to apply
 
@@ -116,14 +116,14 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
 
 ## 5. Screens
 
-| Screen            | Purpose                          | Key elements                                                                                                                                                                                  |
-| :---------------- | :------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Applications**  | Overview of the search           | List first, board view later. Statuses: Inbox, In progress, Needs you, Ready to submit, Applied, Interview, Offer, Archived                                                                   |
-| **Workspace**     | Where an application is prepared | Left: activity feed, fit card, CV diff, question cards. Right: built-in browser with address bar, tabs and the driving indicator                                                              |
-| **My profile**    | The verified source of truth     | Contact, links, work authorization, experience entries, education, skills                                                                                                                     |
-| **CV**            | Master CV and template           | Live PDF preview. One template at first                                                                                                                                                       |
-| **Saved answers** | Answers to recurring questions   | Searchable, editable, deletable                                                                                                                                                               |
-| **Settings**      | AI connection and data           | Which harness is connected and its sign-in state, install or switch harness, the advanced switch **Run this AI with my own setup**, confirmed sites, export and backup, phone pairing (later) |
+| Screen            | Purpose                           | Key elements                                                                                                                                                                                  |
+| :---------------- | :-------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Applications**  | Overview of the search            | List first, board view later. Statuses: Inbox, In progress, Needs you, Ready to submit, Applied, Interview, Offer, Archived                                                                   |
+| **Workspace**     | Where an application is prepared  | Left: activity feed, fit card, CV diff, question cards. Right: built-in browser with address bar, tabs and the driving indicator                                                              |
+| **My profile**    | The verified source of truth      | Contact, links, work authorization, experience entries, education, skills                                                                                                                     |
+| **CVs**           | The user's CVs and their template | Each CV with its name, language and last use. One opens with a live PDF preview and the profile entries it shows, in order. One template at first                                             |
+| **Saved answers** | Answers to recurring questions    | Searchable, editable, deletable                                                                                                                                                               |
+| **Settings**      | AI connection and data            | Which harness is connected and its sign-in state, install or switch harness, the advanced switch **Run this AI with my own setup**, confirmed sites, export and backup, phone pairing (later) |
 
 ---
 

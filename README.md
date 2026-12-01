@@ -14,7 +14,7 @@ ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for
 
 1. **You pick a job.** Paste a link, or name a company and role.
 2. **The agent finds a way to apply.** It looks for the employer's own application page first.
-3. **It tailors your CV and shows you the changes.** You approve or reject each one.
+3. **It picks one of your CVs, tailors it and shows you the changes.** It proposes the CV that fits the job best, and you can pick another. You approve or reject each change.
 4. **It fills the form in a browser you can see.** When it meets a question it cannot answer from your profile, it asks you once and remembers the answer.
 5. **It stops before Submit.** You read the form and press Submit yourself.
 
