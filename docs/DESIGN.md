@@ -104,9 +104,9 @@ The owner named these on 2026-12-01:
 | Huntr or Teal | What one application row and one open application show                        |
 | Arc or Dia    | A browser with a side panel, for the built-in browser beside the agent's pane |
 
-The notes of step 2 are in [design/reference-notes.md](./design/reference-notes.md): 13 pictures from the vendors' help pages, docs and release notes, each counted and named with its source page. The pictures stay out of the repository, as the owner chose on 2026-12-01. The notes found four gaps:
+The notes of step 2 are in [design/reference-notes.md](./design/reference-notes.md): 14 pictures from the vendors' help pages, docs and release notes, each counted and named with its source page. The pictures stay out of the repository, as the owner chose on 2026-12-01. The notes found four gaps:
 
-- T3 Code's one picture is the hero of its README, which is a marketing picture, and no picture shows its built-in browser.
+- T3 Code's README picture is a marketing picture. The owner pointed to a second picture, from T3 Code's site, which shows one window in use. No picture shows T3 Code's built-in browser, so Dia's pictures stand in for it.
 - No Dia picture shows a page and the chat side panel together.
 - Huntr shows applications as cards on a board, and an open application as a window over the board, not a pane beside a list.
 - Only one Linear picture shows a list beside an open record.
