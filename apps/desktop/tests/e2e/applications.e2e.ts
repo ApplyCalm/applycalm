@@ -86,6 +86,8 @@ void test("an application chosen in the list is its one selected row", LIMIT, as
       await selected.locator("[data-role]").textContent(),
       "Frontend Engineer, Payments",
     );
+    const box = await selected.boundingBox();
+    assert.ok(box !== null && box.y >= 0 && box.y + box.height <= 800, "the row is out of view");
   } finally {
     await app.close();
   }
