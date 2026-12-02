@@ -13,7 +13,8 @@
     "./runs": "./src/runs.ts",
     "./run-events": "./src/run-events.ts",
     "./tailor": "./src/tailor.ts",
-    "./fit": "./src/fit.ts"
+    "./fit": "./src/fit.ts",
+    "./fill": "./src/fill.ts"
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "4.1.6",
