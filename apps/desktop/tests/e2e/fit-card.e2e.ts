@@ -133,63 +133,67 @@ async function toFitCard(page: Page, say: Say) {
   return fitCard(page, say);
 }
 
-void test(
-  "in en, the fit card proposes a CV after the person's yes, and the header's Tailor and fill keeps the one picked",
-  LIMIT,
-  async () => {
-    const app = await appWith("fit-tailor-en", "en", [IMPORT_TURN, { calls: CALLS }, FIT_TURN]);
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await importCvs(page);
-      const card = await toFitCard(page, say);
-      const support = card.getByRole("radio", { name: /Support/ });
-      assert.equal(await support.getAttribute("aria-checked"), "true");
-      await card.getByText(say("fit.proposed"), { exact: true }).waitFor();
-      // The person picks Maps on the card, and the header's main action sends that one.
-      await card.getByRole("radio", { name: /Maps/ }).click();
-      await page
-        .locator("header")
-        .getByRole("button", { name: say("fit.tailor") })
-        .click();
-      await card.getByText(say("fit.chosen"), { exact: true }).waitFor({ timeout: STEP_MS });
-      await card.locator("[data-cv]").getByText("Maps").waitFor();
-      assert.deepEqual((await kindsShown(page)).slice(-2), ["fit", "cvChoice"]);
-      const used = await page.evaluate(() => window.applycalm.listCvs());
-      assert.deepEqual(
-        used.map((cv) => [cv.name, cv.lastUsedAt !== null]),
-        [
-          ["Maps", true],
-          ["Support", false],
-        ],
-      );
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, the fit card proposes a CV after the person's yes, and the header's Tailor and fill keeps the one picked`,
+    LIMIT,
+    async () => {
+      const turns = [IMPORT_TURN, { calls: CALLS }, FIT_TURN];
+      const app = await appWith(`fit-tailor-${language}`, language, turns);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await importCvs(page);
+        const card = await toFitCard(page, say);
+        const support = card.getByRole("radio", { name: /Support/ });
+        assert.equal(await support.getAttribute("aria-checked"), "true");
+        await card.getByText(say("fit.proposed"), { exact: true }).waitFor();
+        // The person picks Maps on the card, and the header's main action sends that one.
+        await card.getByRole("radio", { name: /Maps/ }).click();
+        await page
+          .locator("header")
+          .getByRole("button", { name: say("fit.tailor") })
+          .click();
+        await card.getByText(say("fit.chosen"), { exact: true }).waitFor({ timeout: STEP_MS });
+        await card.locator("[data-cv]").getByText("Maps").waitFor();
+        assert.deepEqual((await kindsShown(page)).slice(-2), ["fit", "cvChoice"]);
+        const used = await page.evaluate(() => window.applycalm.listCvs());
+        assert.deepEqual(
+          used.map((cv) => [cv.name, cv.lastUsedAt !== null]),
+          [
+            ["Maps", true],
+            ["Support", false],
+          ],
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
-void test(
-  "in ar, the fit card proposes a CV after the person's yes, and Skip moves the application to Archived",
-  LIMIT,
-  async () => {
-    const app = await appWith("fit-skip-ar", "ar", [IMPORT_TURN, { calls: CALLS }, FIT_TURN]);
-    const say = messagesOf("ar");
-    try {
-      const { page } = app;
-      await importCvs(page);
-      const card = await toFitCard(page, say);
-      await card.getByRole("button", { name: say("fit.skip") }).click();
-      await card.getByText(say("fit.skipped"), { exact: true }).waitFor({ timeout: STEP_MS });
-      assert.equal(await card.getByRole("radio").count(), 0);
-      assert.deepEqual((await kindsShown(page)).slice(-2), ["fit", "skip"]);
-      const [skipped] = await page.evaluate(() => window.applycalm.listApplications());
-      assert.equal(skipped?.status, "archived");
-    } finally {
-      await app.close();
-    }
-  },
-);
+  void test(
+    `in ${language}, the fit card proposes a CV after the person's yes, and Skip moves the application to Archived`,
+    LIMIT,
+    async () => {
+      const turns = [IMPORT_TURN, { calls: CALLS }, FIT_TURN];
+      const app = await appWith(`fit-skip-${language}`, language, turns);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await importCvs(page);
+        const card = await toFitCard(page, say);
+        await card.getByRole("button", { name: say("fit.skip") }).click();
+        await card.getByText(say("fit.skipped"), { exact: true }).waitFor({ timeout: STEP_MS });
+        assert.equal(await card.getByRole("radio").count(), 0);
+        assert.deepEqual((await kindsShown(page)).slice(-2), ["fit", "skip"]);
+        const [skipped] = await page.evaluate(() => window.applycalm.listApplications());
+        assert.equal(skipped?.status, "archived");
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 /** The first turn on a job board: no site to confirm, so it asks nothing. */
 const BOARD_TURN = {
