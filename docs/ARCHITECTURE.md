@@ -386,7 +386,7 @@ Reasoning and raw tool-call history are not carried over. Nothing is lost that m
 ### 4.2 Agent access to the page
 
 - The engine attaches to the tab through the Chrome DevTools Protocol and exposes two operations to the tool server: snapshot and act.
-- Snapshots are accessibility trees with element references, which are cheaper than screenshots and survive markup changes better than CSS selectors.
+- Snapshots are accessibility trees with element references, which are cheaper than screenshots and survive markup changes better than CSS selectors. A snapshot is the whole tree, with no limit on its length, as the owner chose on 2026-12-02, until the live-site checks measure real forms.
 - `playwright-core` is the intended driver, connected over a relay as T3 Code does. The Phase 0 spike showed that Playwright, in the main process, attaches to an embedded `WebContentsView` tab this way, and that the relay can be an in-process transport object with no socket ([spikes/electron-snapshot](../spikes/electron-snapshot/README.md)). The fallback is to implement snapshot and act directly on CDP.
 - **The relay is not an open port.** If a loopback socket is needed, it uses a random port and an unguessable per-run path, accepts one connection, and closes when the run ends. It is never reachable from the harness.
 
@@ -440,7 +440,7 @@ Every other click, and pressing Enter inside a form, is refused and turned into 
 
 **Layer 4: no approval token.** The agent is never given a way to click Submit "after approval". The user presses the button, on the desktop or later on the phone.
 
-**Layer 5: the restricted-site list.** On listed sites (LinkedIn and Indeed to start) `ac_browser_navigate`, `ac_browser_snapshot` and `ac_browser_act` return an error. The list is compiled into the app. Playbooks and settings cannot change it.
+**Layer 5: the restricted-site list.** On listed sites (LinkedIn and Indeed to start) `ac_browser_navigate`, `ac_browser_snapshot` and `ac_browser_act` return an error. The list is compiled into the app. Playbooks and settings cannot change it. A frame from a listed site inside another site's page is left out of a snapshot, with one line in its place that says so, as the owner chose on 2026-12-02.
 
 **Layer 6: where personal data may go.** `ac_browser_act` types profile data only into a domain the user confirmed for this application.
 

@@ -24,6 +24,7 @@ const PAGES = {
   "sign-in": {},
   account: {},
   popups: {},
+  employer: {},
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 
@@ -57,6 +58,9 @@ function listen(server: Server): Promise<number> {
 export async function startFormServer(): Promise<FormServer> {
   const pages = await readPages();
   const requests: FormRequest[] = [];
+  // The employer's page frames the board from localhost, a different site from 127.0.0.1, so
+  // Chromium puts the form in a frame of its own process, as a real embedded board is.
+  let board = "";
   const server = createServer((request, response) => {
     const method = request.method ?? "";
     const path = new URL(request.url ?? "/", "http://form.invalid").pathname;
@@ -67,9 +71,10 @@ export async function startFormServer(): Promise<FormServer> {
     const page = method === "GET" ? pages.get(path) : undefined;
     if (submit) response.writeHead(200, HTML).end(RECEIVED);
     else if (page === undefined) response.writeHead(404).end();
-    else response.writeHead(200, HTML).end(page);
+    else response.writeHead(200, HTML).end(page.replaceAll("{{board}}", board));
   });
   const port = await listen(server);
+  board = `http://localhost:${port}`;
   return {
     pageUrl: (page) => `http://127.0.0.1:${port}/${page}`,
     requests,
