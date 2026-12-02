@@ -40,6 +40,7 @@ const ROLE: Entry = {
   bullets: ["Answered 40 tickets a week about the billing page"],
   skills: ["SQL", "Zendesk"],
   useInCvs: true,
+  roleId: null,
 };
 
 const STUDY: Entry = {
@@ -51,6 +52,7 @@ const STUDY: Entry = {
   bullets: [],
   skills: [],
   useInCvs: true,
+  roleId: null,
 };
 
 const PRIZE: Entry = {
@@ -62,6 +64,7 @@ const PRIZE: Entry = {
   bullets: [],
   skills: [],
   useInCvs: false,
+  roleId: null,
 };
 
 // 2026-12-02 at 09:30 UTC, so a saved profile's time is known.
@@ -182,4 +185,47 @@ void test("editing an entry that is not there fails, and adds nothing", () =>
     const missing = await run(storageLayer(folder), Effect.flip(updateEntry(7, ROLE)));
     assert.deepEqual(missing, new EntryNotFound({ id: 7 }));
     assert.equal(await run(storageLayer(folder), count("experience_items")), 0);
+  }));
+
+void test("an entry keeps the job it was saved under, by the job's id", () =>
+  inFolder(async (folder) => {
+    const [first, second] = await run(
+      storageLayer(folder),
+      Effect.all([addEntry(ROLE), addEntry({ ...ROLE, title: "Senior Support Engineer" })]),
+    );
+    const help: Entry = { ...PRIZE, type: "project", title: "Help pages", roleId: second };
+    const id = await run(storageLayer(folder), addEntry(help));
+    const entries = await run(storageLayer(folder), listEntries);
+    assert.deepEqual(
+      entries.find((entry) => entry.id === id),
+      { id, ...help },
+    );
+    assert.notEqual(first, second);
+  }));
+
+void test("an entry cannot point at a job that is not there", () =>
+  inFolder(async (folder) => {
+    await assert.rejects(run(storageLayer(folder), addEntry({ ...PRIZE, roleId: 99 })), (error) =>
+      /FOREIGN KEY constraint failed/.test(inspect(error, { depth: 4 })),
+    );
+  }));
+
+void test("the id an edit names is the row it changes, whatever id the entry carries", () =>
+  inFolder(async (folder) => {
+    const [role, prize] = await run(
+      storageLayer(folder),
+      Effect.all([addEntry(ROLE), addEntry(PRIZE)]),
+    );
+    const [, stored] = await run(storageLayer(folder), listEntries);
+    const other = { ...PRIZE, id: prize, title: "Support person of the decade" };
+    assert.equal(stored?.id, prize);
+    await run(storageLayer(folder), updateEntry(role, other));
+    const after = await run(storageLayer(folder), listEntries);
+    assert.deepEqual(
+      after.map((entry) => [entry.id, entry.title]),
+      [
+        [role, "Support person of the decade"],
+        [prize, "Support person of the year"],
+      ],
+    );
   }));

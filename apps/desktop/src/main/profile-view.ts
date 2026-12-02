@@ -67,21 +67,21 @@ function studiesOf(rows: readonly StoredEntry[]): Study[] {
   });
 }
 
+/** The kinds of row My profile shows as a job's entries. */
+const isWork = (row: StoredEntry): boolean => row.type === "project" || row.type === "achievement";
+
 /**
- * What My profile shows. An entry belongs to the latest job at its company, as the owner chose
- * on 2026-12-02, and keeps the order it was added in.
+ * What My profile shows. An entry belongs to the job it was saved under, by the job's id, as the
+ * owner chose on 2026-12-02, and keeps the order it was added in.
  */
 export function profileView(
   saved: StoredProfile | undefined,
   rows: readonly StoredEntry[],
 ): Profile {
   const roles = rows.filter((row) => row.type === "role");
-  const work = rows
-    .filter((row) => row.type === "project" || row.type === "achievement")
-    .toSorted((a, b) => a.id - b.id);
-  const owner = (row: StoredEntry) => roles.find((role) => role.org === row.org);
+  const work = rows.filter(isWork).toSorted((a, b) => a.id - b.id);
   const jobs = roles.map((role) =>
-    jobOf(role, work.filter((row) => owner(row) === role).map(entryOf)),
+    jobOf(role, work.filter((row) => row.roleId === role.id).map(entryOf)),
   );
   const skills = [...new Set(rows.flatMap((row) => row.skills))];
   const view = { jobs, studies: studiesOf(rows), skills };
@@ -116,18 +116,23 @@ export const roleEntry = (input: JobInput): Row => ({
   bullets: [],
   skills: [],
   useInCvs: true,
+  roleId: null,
 });
 
-/** An entry is a project row under its job's company, with its text as its one bullet. */
+// My profile shows an entry's bullets one to a line, so each line the form sends is a bullet.
+const bulletsOf = (text: string): string[] => text.split("\n").filter((line) => line.trim() !== "");
+
+/** An entry is a project row under its job, with each line of its text a bullet. */
 export const workEntry = (input: EntryInput, job: StoredEntry): Row => ({
   type: "project",
   org: job.org,
   title: input.name,
   startDate: null,
   endDate: null,
-  bullets: input.text === "" ? [] : [input.text],
+  bullets: bulletsOf(input.text),
   skills: input.skills,
   useInCvs: input.useInCvs,
+  roleId: job.id,
 });
 
 /** An entry changed in the form. It keeps its kind, company and dates, which the form does not show. */
@@ -136,8 +141,27 @@ export function editedEntry(input: EntryInput, before: StoredEntry): Row {
   return {
     ...kept,
     title: input.name,
-    bullets: input.text === "" ? [] : [input.text],
+    bullets: bulletsOf(input.text),
     skills: input.skills,
     useInCvs: input.useInCvs,
   };
+}
+
+/**
+ * The job an entry form names, and the entry it edits: one saved under that job, or none for a new
+ * entry. Answers with the id the profile does not hold when either is not there.
+ */
+export function entryToSave(
+  rows: readonly StoredEntry[],
+  ids: Pick<EntryInput, "jobId" | "entryId">,
+):
+  | { readonly job: StoredEntry; readonly before: StoredEntry | undefined }
+  | { readonly missing: string } {
+  const job = rows.find((row) => row.type === "role" && String(row.id) === ids.jobId);
+  if (job === undefined) return { missing: ids.jobId };
+  if (ids.entryId === null) return { job, before: undefined };
+  const before = rows.find(
+    (row) => isWork(row) && String(row.id) === ids.entryId && row.roleId === job.id,
+  );
+  return before === undefined ? { missing: ids.entryId } : { job, before };
 }

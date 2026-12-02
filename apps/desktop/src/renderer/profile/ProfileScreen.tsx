@@ -2,28 +2,13 @@ import { useEffect, useState } from "react";
 import type { Profile as ProfileData } from "../../shared/profile.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Profile } from "./Profile.tsx";
-import { ProfilePages, type ProfileSaves } from "./ProfilePages.tsx";
+import { ProfilePages } from "./ProfilePages.tsx";
+import { profileSaves } from "./saves.ts";
 
 type Loaded = { readonly profile: ProfileData } | { readonly failed: true } | undefined;
 
-// After a save the page goes back to My profile, which reads the profile again.
-const backToProfile = () => {
-  location.hash = "#profile";
-};
-
-const SAVES: ProfileSaves = {
-  contact: async (input) => {
-    await window.applycalm.saveContact(input);
-    backToProfile();
-  },
-  job: async (input) => {
-    await window.applycalm.addJob(input);
-    backToProfile();
-  },
-  entry: async (input) => {
-    await window.applycalm.saveEntry(input);
-    backToProfile();
-  },
+const visit = (address: string) => {
+  location.hash = address;
 };
 
 /** My profile as the main process keeps it in the workspace's SQLite file. */
@@ -59,6 +44,13 @@ export function ProfileScreen({
     );
   const path = route.split("/").slice(1);
   return (
-    <ProfilePages route={route} path={path} state={state} profile={loaded.profile} saves={SAVES} />
+    <ProfilePages
+      route={route}
+      path={path}
+      state={state}
+      profile={loaded.profile}
+      // Root gives each address its own screen, so the form is open while the address is its own.
+      saves={profileSaves(window.applycalm, () => location.hash === `#${route}`, visit)}
+    />
   );
 }

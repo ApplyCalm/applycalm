@@ -6,6 +6,7 @@ import { SqlClient } from "effect/sql";
 import profile from "./migrations/0001_profile.ts";
 import profileScreen from "./migrations/0002_profile_screen.ts";
 import entryUseInCvs from "./migrations/0003_entry_use_in_cvs.ts";
+import entryRole from "./migrations/0004_entry_role.ts";
 
 export const DATABASE_FILE = "applycalm.db";
 
@@ -13,6 +14,7 @@ const migrations = SqliteMigrator.fromRecord({
   "0001_profile": profile,
   "0002_profile_screen": profileScreen,
   "0003_entry_use_in_cvs": entryUseInCvs,
+  "0004_entry_role": entryRole,
 });
 
 // Every connection checks foreign keys and writes ahead, as T3 Code's server sets them.

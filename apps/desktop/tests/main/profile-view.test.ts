@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import {
   editedEntry,
+  entryToSave,
   profileView,
   roleEntry,
   storedProfile,
@@ -23,7 +24,14 @@ const SAVED: StoredProfile = {
   preferences: { remote: "yes" },
   updatedAt: "2026-12-02T09:30:00.000Z",
 };
-const blank = { startDate: null, endDate: null, bullets: [], skills: [], useInCvs: true };
+const blank = {
+  startDate: null,
+  endDate: null,
+  bullets: [],
+  skills: [],
+  useInCvs: true,
+  roleId: null,
+};
 const ORCHARD: StoredEntry = {
   ...blank,
   id: 1,
@@ -47,8 +55,9 @@ const PAGES: StoredEntry = {
   type: "project",
   org: "Orchard Lane",
   title: "Help pages",
-  bullets: ["Wrote the help pages for the billing page."],
+  bullets: ["Wrote the help pages for the billing page.", "Cut the tickets about refunds."],
   skills: ["Writing"],
+  roleId: 1,
 };
 const PRIZE: StoredEntry = {
   ...blank,
@@ -58,6 +67,7 @@ const PRIZE: StoredEntry = {
   title: "Support person of the year",
   skills: ["Writing", "SQL"],
   useInCvs: false,
+  roleId: 1,
 };
 const STUDY: StoredEntry = {
   ...blank,
@@ -68,14 +78,28 @@ const STUDY: StoredEntry = {
   startDate: "2017",
   endDate: "2021",
 };
+/** The same company again, after a promotion, with no entries of its own yet. */
+const SENIOR: StoredEntry = {
+  ...ORCHARD,
+  id: 6,
+  title: "Senior support engineer",
+  startDate: "2025",
+};
 
 void test("before anything is saved, the profile is empty", () => {
   assert.deepEqual(profileView(undefined, []), { jobs: [], studies: [], skills: [] });
 });
 
-void test("each job holds the entries that share its company, in the order they were added", () => {
-  const view = profileView(SAVED, [ORCHARD, KESTREL, STUDY, PAGES, PRIZE]);
+void test("each job holds the entries saved under it, in the order they were added", () => {
+  const view = profileView(SAVED, [SENIOR, ORCHARD, KESTREL, STUDY, PAGES, PRIZE]);
   assert.deepEqual(view.jobs, [
+    {
+      id: "6",
+      company: "Orchard Lane",
+      role: "Senior support engineer",
+      from: 2025,
+      entries: [],
+    },
     {
       id: "1",
       company: "Orchard Lane",
@@ -85,7 +109,7 @@ void test("each job holds the entries that share its company, in the order they 
         {
           id: "3",
           name: "Help pages",
-          text: "Wrote the help pages for the billing page.",
+          text: "Wrote the help pages for the billing page.\nCut the tickets about refunds.",
           skills: ["Writing"],
           useInCvs: true,
         },
@@ -156,12 +180,12 @@ void test("a new job is a role row, and one held now has no end", () => {
   assert.equal(roleEntry({ ...job, to: "2025" }).endDate, "2025");
 });
 
-void test("an entry is a project row under its job's company, its text one bullet", () => {
+void test("an entry is a project row under its job, each line of its text a bullet", () => {
   const input = {
     jobId: "1",
     entryId: null,
     name: "Help pages",
-    text: "Wrote the help pages.",
+    text: "Wrote the help pages.\n\n  \nCut the tickets about refunds.",
     skills: ["Writing"],
     useInCvs: false,
   };
@@ -170,9 +194,10 @@ void test("an entry is a project row under its job's company, its text one bulle
     type: "project",
     org: "Orchard Lane",
     title: "Help pages",
-    bullets: ["Wrote the help pages."],
+    bullets: ["Wrote the help pages.", "Cut the tickets about refunds."],
     skills: ["Writing"],
     useInCvs: false,
+    roleId: 1,
   });
   assert.deepEqual(workEntry({ ...input, text: "" }, ORCHARD).bullets, []);
 });
@@ -194,4 +219,24 @@ void test("an edited entry keeps its kind, its company and its dates", () => {
     skills: ["Writing"],
     useInCvs: true,
   });
+});
+
+void test("saving an entry's text unchanged keeps its bullets as they were", () => {
+  const shown = profileView(SAVED, [ORCHARD, PAGES]).jobs[0]?.entries[0];
+  assert.ok(shown !== undefined);
+  const input = { jobId: "1", entryId: "3", ...shown };
+  assert.deepEqual(editedEntry(input, PAGES).bullets, PAGES.bullets);
+});
+
+void test("an edit names an entry saved under the job it names, and nothing else", () => {
+  const rows = [SENIOR, ORCHARD, KESTREL, STUDY, PAGES, PRIZE];
+  const edit = (jobId: string, entryId: string | null) => entryToSave(rows, { jobId, entryId });
+  assert.deepEqual(edit("1", "3"), { job: ORCHARD, before: PAGES });
+  assert.deepEqual(edit("6", null), { job: SENIOR, before: undefined });
+  assert.deepEqual(edit("6", "3"), { missing: "3" });
+  assert.deepEqual(edit("2", "4"), { missing: "4" });
+  assert.deepEqual(edit("1", "5"), { missing: "5" });
+  assert.deepEqual(edit("1", "2"), { missing: "2" });
+  assert.deepEqual(edit("3", null), { missing: "3" });
+  assert.deepEqual(edit("9", "3"), { missing: "9" });
 });
