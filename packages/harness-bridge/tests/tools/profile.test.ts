@@ -17,7 +17,8 @@ const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 async function withServer(body: (server: ToolServer, folder: string) => Promise<void>) {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, "tools-"));
-  const server = await startApplyCalmTools(folder);
+  // The profile tools read no application, so the run names one the workspace does not hold.
+  const server = await startApplyCalmTools(folder, 1);
   try {
     await body(server, folder);
   } finally {
@@ -99,11 +100,11 @@ void test("a request without the run's token, or with another, is refused", () =
     assert.equal(await statusWithout(server, "Bearer not-the-token"), 401);
   }));
 
-void test("the server offers the two profile tools, and nothing else", () =>
+void test("the server offers the two profile tools and ac_job_record, and nothing else", () =>
   withServer(async (server) => {
     const reply = await (await connect(server)).call("tools/list", {});
     const names = Schema.decodeUnknownSync(ToolList)(reply.result).tools.map((tool) => tool.name);
-    assert.deepEqual(names.toSorted(), ["ac_experience_search", "ac_profile_get"]);
+    assert.deepEqual(names.toSorted(), ["ac_experience_search", "ac_job_record", "ac_profile_get"]);
   }));
 
 void test("ac_profile_get gives the profile as the person saved it", () =>
