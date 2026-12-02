@@ -316,25 +316,25 @@ The harness reaches ApplyCalm only through one MCP server, named `applycalm`, st
 - **Transport:** a loopback HTTP address with a random token per run, as T3 Code serves its own tools to Codex. A request without the token is refused. Chosen by the owner on 2026-11-30, after the [Codex spike](../spikes/codex-lockdown/README.md), in place of MCP over the ACP connection. ApplyCalm names the server, its token and its tool timeout in the thread's settings for Codex, and when it opens the session for an ACP agent.
 - **Scope:** every call carries the run's application ID. Tools refuse work outside that application.
 
-| Tool                                             | Purpose                                                                                                        |
-| :----------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
-| `ac_profile_get()`                               | Contact details, preferences, work authorization, links                                                        |
-| `ac_experience_search(query)`                    | Search the user's verified experience entries                                                                  |
-| `ac_qa_lookup(question)`                         | Find a saved answer                                                                                            |
-| `ac_ask_user(question, draft?, saveable?)`       | Pause and show a question card                                                                                 |
-| `ac_profile_import_propose(cvs, entries)`        | Return one CV for each file the import read, and the entries the files hold, for the user to confirm           |
-| `ac_playbook_get(url)`                           | The playbook matching this site, if any                                                                        |
-| `ac_job_record(company, role, description, fit)` | Save the job description and fit summary for this application                                                  |
-| `ac_route_propose(kind, url?, evidence)`         | Propose how to apply: employer site, job board only, or email                                                  |
-| `ac_site_confirm(domain)`                        | Ask the user to confirm a site is the real employer                                                            |
-| `ac_resume_propose_diff(patches)`                | Propose CV edits, each citing an experience entry ID                                                           |
-| `ac_resume_wait_approval()`                      | Wait for the user's decision, then build the PDF                                                               |
-| `ac_browser_navigate(tabId, target)`             | Open a page: the job link the user gave, a link from the current snapshot, or a site's home address (see §4.4) |
-| `ac_browser_snapshot(tabId)`                     | Accessibility tree of the page, with element references                                                        |
-| `ac_browser_act(tabId, action)`                  | Type, select, check, upload, scroll, and guarded clicks (see §4)                                               |
-| `ac_handoff(tabId, reason, message)`             | Stop and hand the tab to the user                                                                              |
-| `ac_pack_prepare()`                              | Build the prepared pack for a job-board-only application                                                       |
-| `ac_email_draft(to, subject, body)`              | Open a draft in the user's mail app                                                                            |
+| Tool                                             | Purpose                                                                                                                                                                                                 |
+| :----------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ac_profile_get()`                               | Contact details, preferences, work authorization, links                                                                                                                                                 |
+| `ac_experience_search(query)`                    | Search the user's verified experience entries                                                                                                                                                           |
+| `ac_qa_lookup(question)`                         | Find a saved answer                                                                                                                                                                                     |
+| `ac_ask_user(question, draft?, saveable?)`       | Pause and show a question card                                                                                                                                                                          |
+| `ac_profile_import_propose(cvs, entries)`        | Return one CV for each file the import read, and the entries the files hold, for the user to confirm                                                                                                    |
+| `ac_playbook_get(url)`                           | The playbook matching this site, if any                                                                                                                                                                 |
+| `ac_job_record(company, role, description, fit)` | Save the job description and fit summary for this application. The fit holds the strengths that match and the real gaps, and the CV to propose comes from the CV tool, as the owner chose on 2026-12-02 |
+| `ac_route_propose(kind, url?, evidence)`         | Propose how to apply: employer site, job board only, or email                                                                                                                                           |
+| `ac_site_confirm(domain)`                        | Ask the user to confirm a site is the real employer                                                                                                                                                     |
+| `ac_resume_propose_diff(patches)`                | Propose CV edits, each citing an experience entry ID                                                                                                                                                    |
+| `ac_resume_wait_approval()`                      | Wait for the user's decision, then build the PDF                                                                                                                                                        |
+| `ac_browser_navigate(tabId, target)`             | Open a page: the job link the user gave, a link from the current snapshot, or a site's home address (see §4.4)                                                                                          |
+| `ac_browser_snapshot(tabId)`                     | Accessibility tree of the page, with element references                                                                                                                                                 |
+| `ac_browser_act(tabId, action)`                  | Type, select, check, upload, scroll, and guarded clicks (see §4)                                                                                                                                        |
+| `ac_handoff(tabId, reason, message)`             | Stop and hand the tab to the user                                                                                                                                                                       |
+| `ac_pack_prepare()`                              | Build the prepared pack for a job-board-only application                                                                                                                                                |
+| `ac_email_draft(to, subject, body)`              | Open a draft in the user's mail app                                                                                                                                                                     |
 
 Tools added in later phases:
 
@@ -508,7 +508,7 @@ Stored in Electron's app data folder, beside `settings.json`, as the owner chose
 │   └── clean-classic.html
 └── applications/
     └── 2026-11-30-example-co-role/
-        ├── job.md                   # Archived job description and fit summary
+        ├── job.md                   # Archived job description, after the job and fit summary as JSON
         ├── resume.json              # The chosen CV, tailored
         ├── resume.pdf               # The PDF that was uploaded
         ├── answers.json             # Every answer entered
