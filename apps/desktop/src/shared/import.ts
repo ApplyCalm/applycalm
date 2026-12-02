@@ -7,9 +7,12 @@ export const CV_FILES_MAX = 10;
 /** The largest file read, 10 MiB: a CV of text is far smaller, and a scan is refused anyway. */
 export const CV_FILE_BYTES_MAX = 10 * 1024 * 1024;
 
+/** How much of a file past the size limit is read: enough to tell a PDF. */
+export const HEAD_BYTES = 8;
+
 const FileName = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(255));
 
-/** A file the person dropped, with its bytes. One past the size limit is sent by its size alone. */
+/** A file the person dropped, with its bytes. One past the limit is sent by its size and head. */
 export const DroppedFileSchema = Schema.Union([
   Schema.Struct({
     name: FileName,
@@ -20,6 +23,7 @@ export const DroppedFileSchema = Schema.Union([
   Schema.Struct({
     name: FileName,
     size: Schema.Number.check(Schema.isGreaterThan(CV_FILE_BYTES_MAX)),
+    head: Schema.Uint8Array.check(Schema.makeFilter((bytes) => bytes.byteLength <= HEAD_BYTES)),
   }),
 ]);
 export const DroppedFilesSchema = Schema.Array(DroppedFileSchema).check(
@@ -30,7 +34,8 @@ export type DroppedFile = typeof DroppedFileSchema.Type;
 
 /**
  * Where a file is: read, a PDF that holds only pictures of text, one that would not open, one that
- * is not a PDF or DOCX, one past the size limit, or one past the limit of files.
+ * is not a PDF or DOCX, one past the size limit, one past the limit of files, or a second file of
+ * a name the import holds.
  */
 export const CvFileStateSchema = Schema.Literals([
   "read",
@@ -39,6 +44,7 @@ export const CvFileStateSchema = Schema.Literals([
   "notCv",
   "tooBig",
   "tooMany",
+  "added",
 ]);
 export type CvFileState = typeof CvFileStateSchema.Type;
 
