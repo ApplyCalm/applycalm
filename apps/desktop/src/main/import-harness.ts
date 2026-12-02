@@ -2,24 +2,34 @@
 // fake harness the end-to-end tests name, so a test never starts a real model (ENGINEERING §2.2).
 import { readFile } from "node:fs/promises";
 import { codexHarness } from "@applycalm/harness-bridge/codex/harness";
-import { type FakeCall, FakeCallSchema, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { FakeCallSchema, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { Schema } from "effect";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 
-const parseCalls = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(FakeCallSchema)));
+const Calls = Schema.Array(FakeCallSchema);
+/** One turn of the fake: its calls, then the end of the turn, or a wait until it is stopped. */
+const FakeTurnSchema = Schema.Struct({ calls: Calls, waits: Schema.optionalKey(Schema.Boolean) });
+export type FakeTurn = typeof FakeTurnSchema.Type;
+/** The calls every turn makes, or each turn in order, the last one again after that. */
+const FakeScript = Schema.Union([
+  Calls,
+  Schema.Struct({ turns: Schema.NonEmptyArray(FakeTurnSchema) }),
+]);
+const parseScript = Schema.decodeUnknownSync(Schema.fromJsonString(FakeScript));
 
 /**
- * The calls of the fake harness, from the file the end-to-end tests name, in a test build only.
+ * The turns of the fake harness, from the file the end-to-end tests name, in a test build only.
  * A person's build ignores the variable, so no other program can swap their Codex for a fake.
  */
-export async function fakeCalls(
+export async function fakeTurns(
   env: Readonly<Record<string, string | undefined>>,
   testBuild: boolean,
-): Promise<readonly FakeCall[] | undefined> {
+): Promise<readonly [FakeTurn, ...FakeTurn[]] | undefined> {
   const file = testBuild ? env["APPLYCALM_FAKE_HARNESS"] : undefined;
   if (file === undefined || file === "") return undefined;
-  return parseCalls(await readFile(file, "utf8"));
+  const script = parseScript(await readFile(file, "utf8"));
+  return "turns" in script ? script.turns : [{ calls: script }];
 }
 
 /** The app's environment as Codex takes it: every variable that is set. */
@@ -31,13 +41,21 @@ export function codexEnv(
   );
 }
 
-/** The harness of each run: the fake when `calls` is given, otherwise the `codex` on the PATH. */
+/**
+ * The harness of each turn: the fake's next turn when `turns` is given, otherwise the `codex`
+ * on the PATH.
+ */
 export function importHarness(
-  calls: readonly FakeCall[] | undefined,
+  turns: readonly [FakeTurn, ...FakeTurn[]] | undefined,
   env: Readonly<Record<string, string>>,
 ): (confirmed: ConfirmedProvider | undefined) => Harness<unknown> {
+  let made = 0;
   return (confirmed) => {
-    if (calls !== undefined) return fakeHarness(calls);
+    if (turns !== undefined) {
+      const { calls, waits = false } = turns[Math.min(made, turns.length - 1)] ?? turns[0];
+      made += 1;
+      return fakeHarness(calls, { waits });
+    }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
     return codexHarness({ program: "codex", env, ...provider });
   };
