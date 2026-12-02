@@ -5,7 +5,15 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { listEntries } from "./profile.ts";
-import { append, changeApplication, noAskWaiting, RunNotFound, runsOf } from "./runs.ts";
+import {
+  append,
+  atWork,
+  changeApplication,
+  confirmedHosts,
+  noAskWaiting,
+  RunNotFound,
+  runsOf,
+} from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -20,6 +28,14 @@ export type CvProposal = typeof CvProposal.Type;
 
 /** The application's job is not recorded yet, so there is no fit to show the CV with. */
 export class JobNotRecorded extends Data.TaggedError("JobNotRecorded")<{ readonly id: number }> {}
+
+/** The run has proposed no route yet, so the CV would have no way to be sent. */
+export class NoRouteYet extends Data.TaggedError("NoRouteYet")<{ readonly id: number }> {}
+
+/** The route is on the employer's site, whose host the person has not confirmed yet. */
+export class SiteNotConfirmed extends Data.TaggedError("SiteNotConfirmed")<{
+  readonly id: number;
+}> {}
 
 /** A fit card of the application still waits on the person. */
 export class FitOpen extends Data.TaggedError("FitOpen")<{ readonly id: number }> {}
@@ -74,6 +90,37 @@ const recordedApplication = (id: number) =>
     return application;
   });
 
+const Routed = Schema.Struct({
+  route: Schema.NullOr(Schema.String),
+  address: Schema.NullOr(Schema.String),
+});
+
+/** Fails unless the person confirmed the host of the employer's page at `address`. */
+const siteConfirmed = (application: number, address: string | null) =>
+  Effect.gen(function* () {
+    const host = address === null ? undefined : URL.parse(address)?.hostname;
+    const confirmed = yield* confirmedHosts(application);
+    if (host === undefined || !confirmed.includes(host))
+      yield* new SiteNotConfirmed({ id: application });
+  });
+
+/**
+ * Fails until `application` has a route, and on the employer's site until the person confirmed the
+ * host of its address, so the card comes after the site question (PRD, Journey B steps 3 and 4).
+ */
+const routeReady = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOne({
+      Request: Schema.Int,
+      Result: Routed,
+      execute: (key) => sql`SELECT route, apply_url AS address FROM applications WHERE id = ${key}`,
+    });
+    const { route, address } = yield* find(application);
+    if (route === null) yield* new NoRouteYet({ id: application });
+    else if (route === "employer_site") yield* siteConfirmed(application, address);
+  });
+
 /** The fit card of `application` that waits on the person, in whichever run proposed it. */
 const waitingFit = (application: number) =>
   Effect.gen(function* () {
@@ -104,9 +151,11 @@ export const proposeCv = (id: number, { cv, reasons }: CvProposal) =>
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     const proposing = Effect.gen(function* () {
+      yield* atWork(id);
       const application = yield* recordedApplication(id);
       yield* cvExists(cv);
       yield* noAskWaiting(application);
+      yield* routeReady(application);
       if ((yield* waitingFit(application)) !== undefined) yield* new FitOpen({ id: application });
       yield* append(id, [{ kind: "fit", cv, reasons, at: happened }]);
       yield* changeApplication(application, { status: "needs_you" });
