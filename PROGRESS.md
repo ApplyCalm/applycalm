@@ -2,13 +2,13 @@
 
 ## Now
 
-Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 0 items wait for the owner (Next 1). Every other Phase 0 item has a written answer in the [roadmap](./docs/ROADMAP.md) and `spikes/`.
+Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 0 items wait for the owner (Next 1); the others have written answers in the [roadmap](./docs/ROADMAP.md) and `spikes/`.
 
 The owner's choices of 2026-12-01 for the app are in the specs, `approved-dependencies.txt` and DESIGN.md. An agent in Claude Code follows `.agents/skills/pstack-unslop/SKILL.md`, because Claude Code on this machine lists no `pstack:unslop` skill.
 
-DESIGN.md's steps, the CVs page, the fit card's choice of CV and the "Posting closed" mark are merged, in pull requests 18 to 24, with the owner's choices in the specs. The approved pictures are in `docs/design/approved/`, and the measured pass fails on a picture that differs from them.
+DESIGN.md's steps and the approved pictures in `docs/design/approved/` are merged (pull requests 18 to 24). The measured pass fails on a picture that differs from them.
 
-Merged into `main` by 2026-12-02, with the log under `docs/log/`: the local form server, the first browser tab, storage in `packages/core`, the Codex client and its lockdown pinned to Codex 0.173.0, ApplyCalm's MCP tool server with the profile and import tools, My profile on SQLite, CV import drawn, the CV engine, the action guard's decision (39) and home addresses only on a named host (43), both the owner's to read line by line, and printing a CV to PDF and DOCX (48), with the owner's choices in ARCHITECTURE §3.4 and §7. The owner asked on 2026-12-02 that Claude merge each stack by folding it into its lowest pull request and rebasing that onto `main`.
+Merged into `main` by 2026-12-02, with the log under `docs/log/`: the form server, the first tab, core storage, the Codex client and its lockdown (Codex 0.173.0), the MCP tool server, My profile, CV import drawn, the CV engine, the guard's decision (39), home addresses on a named host (43) and printing a CV (48). The owner asked on 2026-12-02 that Claude merge each stack by folding it into its lowest pull request and rebasing that onto `main`.
 
 On `cv-import-run` (51), after `main`: CV import on Codex, with the states and in-place Edit the owner approved on 2026-12-02. On `cvs-page` (56), after it: the live CVs page, its 32 pictures approved the same day. The owner chose to merge 51, then 56 rebased, then 55 (Effect 4.1.7).
 
@@ -16,7 +16,7 @@ After it: Edit and Remove for all of My profile (`profile-more`, 57), the applic
 
 The browser tools are on a stack of their own after `main`, pull requests 60 to 66, from the relay and the snapshot to `ac_browser_act`. Each is the owner's to read line by line (rule 28), with the owner's choices in ARCHITECTURE §3.6, §4.4 and §4.5.
 
-On `run-base`, after `job-record`: `browser-act-tool` merged in with no pull request of its own, as the owner chose on 2026-12-02. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`. On that stack, the run a job link starts, with the owner's choices in ARCHITECTURE §3.6 and §5: the runs in core (`run-storage`, 68), `ac_route_propose` and `ac_site_confirm`, the owner's to read line by line (`route-site-tools`, 69), the run's undrawn states, whose 48 pictures wait for the owner, so the measured pass fails on them (`run-drawn`, 70), and the live run up to the site card (`job-run`, 71). The owner said that night to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 and 11. On `fit-storage`, after `job-run`: the fit card's CV in core. On `cv-tools` (73), after it: `ac_resume_list` and `ac_resume_propose`, the owner's to read line by line. On `fit-run`, after it: the live fit card, with the fit turn's prompt, the owner's to read line by line, and two drawn states whose pictures wait for the owner (Questions 12). Next: tailoring with the PDF save, which starts after Tailor and fill.
+On `run-base`, after `job-record`: `browser-act-tool` merged in with no pull request of its own, as the owner chose on 2026-12-02. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`. On that stack, the run a job link starts, with the owner's choices in ARCHITECTURE §3.6 and §5: the runs in core (`run-storage`, 68), `ac_route_propose` and `ac_site_confirm`, the owner's to read line by line (`route-site-tools`, 69), the run's undrawn states, whose 48 pictures wait for the owner, so the measured pass fails on them (`run-drawn`, 70), and the live run up to the site card (`job-run`, 71). The owner said that night to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 and 11. On `fit-storage` (72), after `job-run`: the fit card's CV in core. On `cv-tools` (73), after it: `ac_resume_list` and `ac_resume_propose`, the owner's to read line by line. On `fit-run` (74), after it: the live fit card, with the fit turn's prompt, the owner's to read line by line, and two drawn states whose pictures wait for the owner (Questions 12). Next: tailoring with the PDF save, which starts after Tailor and fill.
 
 ## Next
 
@@ -65,6 +65,9 @@ On `run-base`, after `job-record`: `browser-act-tool` merged in with no pull req
 43. Tell the page when a workspace tool changes a run's feed. Today the page reads the run again on each browser call and when the turn ends, so "Read the job description" or a route shows at the next of those.
 44. Test the path of `job-run.ts` no test runs: a turn whose start fails, which ends its run. Making a step of the start fail needs a stand-in for the tab or the disk, which rule 19 does not allow, so it may need the owner's word.
 45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one. A link sent just before the person leaves the new application still opens its Workspace when the answer comes; CodeRabbit found both on pull request 71. And list the person's applications under Working on in the live sidebar.
+46. As a task of its own, which the owner reads line by line (rule 28), give the fit turn only the tools it needs, the profile and CV tools. Today only its prompt stops it typing into a field of the site the person confirmed.
+47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
+48. Keep the measured pass inside its 120 s limit as end-to-end files grow: on 2026-12-03 its light run took 104 s, and once timed out.
 
 ## Questions
 
