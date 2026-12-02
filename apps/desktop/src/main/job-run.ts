@@ -240,14 +240,24 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const stoppedByPerson = new WeakSet<Fiber.Fiber<string, unknown>>();
   const runs: Runs = { options, working, asked, stoppedByPerson, readerFor };
 
-  // Turns start one at a time, so a second press cannot start a turn the first one misses.
+  // Turns start one at a time, so a second press cannot start a turn the first one misses, and
+  // `when` is asked just before the turn starts, after every turn queued before it.
   let starting: Promise<unknown> = Promise.resolve();
-  const runTurn = async (scope: TurnScope) => {
-    const begun = starting.then(() => begin(runs, scope));
+  const queued = async (scope: TurnScope, when: () => boolean) => {
+    const begun = starting.then(() => (when() ? begin(runs, scope) : undefined));
     starting = Promise.allSettled([begun]);
-    return finish(runs, scope, await begun);
+    const started = await begun;
+    if (started === undefined) return false;
+    return finish(runs, scope, started);
   };
-  const next: NextTurns = { workspace, folder: options.folder, changed, runTurn };
+  const next: NextTurns = {
+    workspace,
+    folder: options.folder,
+    changed,
+    runTurn: (scope) => queued(scope, () => true),
+    // A turn that ended well left `working`, so any turn there now started after it.
+    runIfIdle: (scope) => queued(scope, () => working.size === 0),
+  };
   const kept = async (application: number, change: Parameters<Workspace>[0]) => {
     await workspace(change);
     changed(application);
