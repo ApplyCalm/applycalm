@@ -1,7 +1,8 @@
 // The Workspace's application from the run a job link started, in the shapes the approved parts
-// draw (DESIGN.md): the link the person sent, then each run's line, words, site card and notes.
+// draw (DESIGN.md): the link the person sent, then each run's line, words, site card, fit card and
+// notes.
 import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
-import type { Application, FeedItem, StepRow } from "../preview/model.ts";
+import type { Application, FeedItem, Local, StepRow } from "../preview/model.ts";
 
 const date = (iso: string) => new Date(iso);
 
@@ -33,9 +34,29 @@ function lineOf(run: JobRun, now: Date): FeedItem {
   return { kind: "run", at: started, seconds, steps: stepsOf(run), ...live };
 }
 
+// The agent's words are in the person's language, so both languages show them as written.
+const asWritten = (text: string): Local => ({ en: text, ar: text });
+
+/** The fit card of the CV the agent proposed, with the job's fit and every CV of the person's. */
+function fitCard(event: Extract<FeedEvent, { kind: "fit" }>, view: JobView): FeedItem {
+  return {
+    kind: "fit",
+    at: date(event.at),
+    cv: String(event.cv),
+    cvs: view.cvs.map(({ id, name, language, title }) => ({ id, name, language, headline: title })),
+    reasons: event.reasons.map(asWritten),
+    strengths: (view.fit?.strengths ?? []).map(asWritten),
+    gaps: (view.fit?.gaps ?? []).map(asWritten),
+    chosen: false,
+  };
+}
+
 /** What one event adds to the feed, besides the run's line. An answer changes its card instead. */
-function noteOf(event: FeedEvent, version: string): FeedItem[] {
+function noteOf(event: FeedEvent, view: JobView): FeedItem[] {
   const at = date(event.at);
+  const version = view.codexVersion;
+  if (event.kind === "fit") return [fitCard(event, view)];
+  if (event.kind === "noCv") return [{ kind: "ended", at, reason: "noCv", version }];
   if (event.kind === "agent")
     return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
   if (event.kind === "site")
@@ -43,6 +64,28 @@ function noteOf(event: FeedEvent, version: string): FeedItem[] {
   if (event.kind === "ended") return [{ kind: "ended", at, reason: event.reason, version }];
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
   return [];
+}
+
+type FitAnswer = { readonly cv: string; readonly chosen: true } | { readonly skipped: true };
+
+/** The person's choice, or Skip, settles the latest fit card that waits. */
+function settled(items: readonly FeedItem[], answer: FitAnswer): FeedItem[] {
+  const at = items.findLastIndex(
+    (item) => item.kind === "fit" && !item.chosen && item.skipped === undefined,
+  );
+  return items.map((item, index) =>
+    index === at && item.kind === "fit" ? { ...item, ...answer } : item,
+  );
+}
+
+/** What an event does to the feed so far: settles a card, or adds its note. */
+function withEvent(items: FeedItem[], event: FeedEvent, view: JobView, last?: FeedEvent) {
+  if (event.kind === "siteAnswer") return answered(items, event.confirmed);
+  if (event.kind === "cvChoice") return settled(items, { cv: String(event.cv), chosen: true });
+  if (event.kind === "skip") return settled(items, { skipped: true });
+  // The question about a provider stays only while nothing came after it.
+  if (event.kind === "provider" && event !== last) return items;
+  return [...items, ...noteOf(event, view)];
 }
 
 /** The answer folds the latest card that waits into one line. */
@@ -60,15 +103,22 @@ function feedOf(view: JobView, now: Date): FeedItem[] {
       ? []
       : [{ kind: "person", at: date(first), text: view.application.sourceUrl }];
   const last = view.runs.at(-1)?.events.at(-1);
-  return view.runs.reduce<FeedItem[]>((items, run) => {
-    const withLine = [...items, lineOf(run, now)];
-    return run.events.reduce<FeedItem[]>((kept, event) => {
-      if (event.kind === "siteAnswer") return answered(kept, event.confirmed);
-      // The question about a provider stays only while nothing came after it.
-      if (event.kind === "provider" && event !== last) return kept;
-      return [...kept, ...noteOf(event, view.codexVersion)];
-    }, withLine);
-  }, sent);
+  return view.runs.reduce<FeedItem[]>(
+    (items, run) =>
+      run.events.reduce<FeedItem[]>(
+        (kept, event) => withEvent(kept, event, view, last),
+        [...items, lineOf(run, now)],
+      ),
+    sent,
+  );
+}
+
+/** Whether the latest fit card waits on the person's choice. */
+function fitWaits(view: JobView): boolean {
+  const cards = view.runs
+    .flatMap((run) => run.events)
+    .filter((event) => ["fit", "cvChoice", "skip"].includes(event.kind));
+  return cards.at(-1)?.kind === "fit";
 }
 
 /** The site the latest card asked about, and whether the person confirmed it, if they did. */
@@ -119,6 +169,7 @@ export function applicationOf(view: JobView, newApplication: string, now: Date):
     role: application.role ?? newApplication,
     company: application.company ?? "",
     ...siteOf(view),
+    ...(fitWaits(view) ? { waiting: "fit" as const } : {}),
     ...(application.route === null ? {} : { route: application.route }),
     ...(application.location === null ? {} : { location: application.location }),
     status: application.status,

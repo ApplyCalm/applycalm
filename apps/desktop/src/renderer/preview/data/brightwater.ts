@@ -1,6 +1,7 @@
 // Made-up: an application whose posting closed while the agent wrote its CV, so it settled and
 // left Working on (ARCHITECTURE §6.3).
 import type { Application } from "../model.ts";
+import { CVS } from "./cvs.ts";
 import { at } from "./time.ts";
 
 const POSTING = "jobs.lever.co/brightwater/5c1e9a7d";
@@ -57,6 +58,7 @@ export const brightwater: Application = {
       kind: "fit",
       at: at(10, 6),
       chosen: true,
+      cvs: CVS,
       cv: "frontend",
       reasons: [
         {
