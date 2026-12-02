@@ -13,7 +13,7 @@ import { addRunEvent, answerSite, confirmedHosts, endRun, startRun } from "@appl
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
-import { startRunTools } from "@applycalm/harness-bridge/tools/server";
+import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { Effect, Fiber } from "effect";
 import type { ProviderStore } from "./codex-provider.ts";
@@ -96,6 +96,14 @@ function browserRun(options: JobRunOptions, reader: PageReader, scope: TurnRun):
   };
 }
 
+/** A turn that started: its run, its folder, its tool server and the fiber of the harness. */
+interface Begun {
+  readonly run: number;
+  readonly cwd: string;
+  readonly tools: ToolServer;
+  readonly fiber: Fiber.Fiber<string, unknown>;
+}
+
 /** A turn at work: its scope, its run in the workspace and the folder made for it. */
 interface TurnRun extends TurnScope {
   readonly run: number;
@@ -118,6 +126,71 @@ export interface JobRuns {
   ) => Promise<void>;
 }
 
+/** What every turn of the runs shares. */
+interface Runs {
+  readonly options: JobRunOptions;
+  /** The fiber of each application's turn at work. */
+  readonly working: Map<number, Fiber.Fiber<string, unknown>>;
+  /** The provider each application's last turn asked about. */
+  readonly asked: Map<number, ConfirmedProvider>;
+  /** The turns the person stopped, where any other turn stopped was stopped for a newer one. */
+  readonly stoppedByPerson: WeakSet<Fiber.Fiber<string, unknown>>;
+  readonly readerFor: (application: number) => Promise<PageReader>;
+}
+
+/** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
+async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
+  const { options, working } = runs;
+  const { workspace, changed } = options;
+  await Promise.all([...working.values()].map((fiber) => stopFiber(fiber)));
+  const run = await workspace(startRun(scope.application, "codex"));
+  changed(scope.application);
+  const made: { cwd?: string; tools?: ToolServer } = {};
+  try {
+    const cwd = await mkdtemp(join(options.runs, "job-"));
+    made.cwd = cwd;
+    const reader = await runs.readerFor(scope.application);
+    const tools = await startRunTools(
+      { folder: options.folder, application: scope.application, run },
+      browserRun(options, reader, { ...scope, run, cwd }),
+    );
+    made.tools = tools;
+    const harness = options.harness(await options.providers.read());
+    const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
+    const fiber = Effect.runFork(harness.runTurn({ ...scope.turn, cwd, server }));
+    working.set(scope.application, fiber);
+    return { run, cwd, tools, fiber };
+  } catch (error) {
+    await workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
+    await made.tools?.stop();
+    if (made.cwd !== undefined) await rm(made.cwd, { recursive: true, force: true });
+    changed(scope.application);
+    throw error;
+  }
+}
+
+/** Waits for the turn's end and keeps it. An error of the app's own ends the run, then rises. */
+async function finish(runs: Runs, scope: TurnScope, { run, cwd, tools, fiber }: Begun) {
+  const { workspace, changed } = runs.options;
+  try {
+    const exit = await Effect.runPromise(Fiber.await(fiber));
+    const ended = await ending(
+      () => turnEnd(exit, { byPerson: runs.stoppedByPerson.has(fiber) }),
+      () => workspace(endRun(run, "failed")),
+    );
+    if (ended.state === "failed" && ended.provider !== undefined) {
+      runs.asked.set(scope.application, ended.provider);
+    }
+    await workspace(endRun(run, ended.state, ended.note));
+  } finally {
+    // A newer turn of the application may have started since, and it stays at work.
+    if (runs.working.get(scope.application) === fiber) runs.working.delete(scope.application);
+    await tools.stop();
+    await rm(cwd, { recursive: true, force: true });
+    changed(scope.application);
+  }
+}
+
 /** The runs of every application, one turn at a time, since the app has one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
@@ -132,42 +205,15 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     reading = { application, reader: pageReaderFor(options.tab()) };
     return reading.reader;
   };
+  const stoppedByPerson = new WeakSet<Fiber.Fiber<string, unknown>>();
+  const runs: Runs = { options, working, asked, stoppedByPerson, readerFor };
 
-  const stopAll = () => Promise.all([...working.values()].map((fiber) => stopFiber(fiber)));
-
+  // Turns start one at a time, so a second press cannot start a turn the first one misses.
+  let starting: Promise<unknown> = Promise.resolve();
   const runTurn = async (scope: TurnScope) => {
-    await stopAll();
-    const run = await workspace(startRun(scope.application, "codex"));
-    changed(scope.application);
-    const cwd = await mkdtemp(join(options.runs, "job-"));
-    const turnRun = { ...scope, run, cwd };
-    const tools = await startRunTools(
-      { folder: options.folder, application: scope.application, run },
-      browserRun(options, await readerFor(scope.application), turnRun),
-    );
-    let fiber: Fiber.Fiber<string, unknown> | undefined;
-    try {
-      const harness = options.harness(await options.providers.read());
-      const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
-      fiber = Effect.runFork(harness.runTurn({ ...scope.turn, cwd, server }));
-      working.set(scope.application, fiber);
-      const exit = await Effect.runPromise(Fiber.await(fiber));
-      // An error of the app's own ends the run as failed, then rises.
-      const ended = await ending(
-        () => turnEnd(exit),
-        () => workspace(endRun(run, "failed")),
-      );
-      if (ended.state === "failed" && ended.provider !== undefined) {
-        asked.set(scope.application, ended.provider);
-      }
-      await workspace(endRun(run, ended.state, ended.note));
-    } finally {
-      // A newer turn of the application may have started since, and it stays at work.
-      if (working.get(scope.application) === fiber) working.delete(scope.application);
-      await tools.stop();
-      await rm(cwd, { recursive: true, force: true });
-      changed(scope.application);
-    }
+    const begun = starting.then(() => begin(runs, scope));
+    starting = Promise.allSettled([begun]);
+    await finish(runs, scope, await begun);
   };
 
   return {
@@ -175,7 +221,9 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     runTurn,
     stop: async (application) => {
       const fiber = working.get(application);
-      if (fiber !== undefined) await stopFiber(fiber);
+      if (fiber === undefined) return;
+      stoppedByPerson.add(fiber);
+      await stopFiber(fiber);
     },
     working: (application) => working.has(application),
     asked: (application) => asked.get(application),

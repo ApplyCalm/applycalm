@@ -34,15 +34,23 @@ function failedWith(error: unknown): TurnEnd {
   return { state: "failed", note: { kind: "ended", reason } };
 }
 
-/** The run's end for the turn that ended as `exit`, with Codex's word for how, such as completed. */
-export function turnEnd(exit: Exit.Exit<string, unknown>): TurnEnd {
+/**
+ * The run's end for the turn that ended as `exit`, with Codex's word for how, such as completed.
+ * An interrupt is the person's Stop when `byPerson`, and otherwise the app's, for another turn.
+ */
+export function turnEnd(
+  exit: Exit.Exit<string, unknown>,
+  { byPerson }: { readonly byPerson: boolean } = { byPerson: false },
+): TurnEnd {
   if (Exit.isSuccess(exit)) {
     return exit.value === "completed"
       ? { state: "ended" }
       : { state: "failed", note: { kind: "ended", reason: "stopped" } };
   }
   if (Cause.hasInterruptsOnly(exit.cause)) {
-    return { state: "ended", note: { kind: "ended", reason: "byPerson" } };
+    return byPerson
+      ? { state: "ended", note: { kind: "ended", reason: "byPerson" } }
+      : { state: "failed", note: { kind: "ended", reason: "stopped" } };
   }
   const error = Cause.findErrorOption(exit.cause);
   if (Option.isSome(error)) return failedWith(error.value);
