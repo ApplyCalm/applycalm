@@ -6,6 +6,7 @@ import { type Browser, chromium, type Page } from "playwright-core";
 import { isRestricted } from "./guard/restricted.ts";
 import { linksOf, withElement } from "./links.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
+import { onLoadWithoutDocument } from "./stopped.ts";
 
 export interface Snapshot {
   readonly address: string;
@@ -23,7 +24,10 @@ export interface PageReader {
   readonly snapshot: () => Promise<SnapshotResult>;
   /** Each link of the last read of the tab's page, by its ref, with the address it points to. */
   readonly links: () => ReadonlyMap<string, string>;
-  /** Every host a link of this reader's reads pointed to (ARCHITECTURE §4.4, layer 1). */
+  /**
+   * Every host a link of this reader's reads pointed to (ARCHITECTURE §4.4, layer 1). They are
+   * the hosts of one application, so a run makes one reader for each application.
+   */
   readonly namedHosts: () => readonly string[];
   /** Ends the reader and Playwright's connection. The tab stays open, and the person keeps using it. */
   readonly close: () => Promise<void>;
@@ -59,12 +63,15 @@ function followDocument(page: WebContents, onNewDocument: () => void) {
   page.on("dom-ready", there);
   page.on("did-stop-loading", there);
   page.on("did-fail-load", failed);
+  // A load that leaves no new document leaves the one there.
+  const unfollow = onLoadWithoutDocument(page, there);
   const wait = () => (ready ? Promise.resolve() : new Promise<void>((wake) => waiting.push(wake)));
   const stop = () => {
     page.off("did-start-navigation", started);
     page.off("dom-ready", there);
     page.off("did-stop-loading", there);
     page.off("did-fail-load", failed);
+    unfollow();
     there();
   };
   return { wait, stop };
