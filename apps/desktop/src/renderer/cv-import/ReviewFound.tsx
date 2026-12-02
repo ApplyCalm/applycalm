@@ -285,6 +285,19 @@ function NameField({ fields, change, problems }: FieldsProps) {
   );
 }
 
+/** What the review holds and asks. Until the review has Edit, it asks only for unticking. */
+function FoundIntro({ editHref }: { readonly editHref: string | undefined }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-body">
+        {editHref === undefined ? t("import.foundUntick") : t("import.found")}
+      </p>
+      <p className="text-small text-ink-muted">{t("import.leftOut")}</p>
+    </div>
+  );
+}
+
 interface ReviewFoundProps extends FieldsProps {
   readonly review: ImportReview;
   /** Where an entry's Edit goes, or undefined while the review has no Edit. */
@@ -297,10 +310,7 @@ export function ReviewFound({ review, editHref, ...state }: ReviewFoundProps) {
   const { fields, change } = state;
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-1">
-        <p className="text-body">{t("import.found")}</p>
-        <p className="text-small text-ink-muted">{t("import.leftOut")}</p>
-      </div>
+      <FoundIntro editHref={editHref} />
       <Section title={t("import.cvs")}>
         <ul className="flex flex-col gap-3">
           {review.cvs.map((cv, at) => (
