@@ -10,6 +10,7 @@
     "./tools/server": "./src/tools/server.ts"
   },
   "dependencies": {
+    "@applycalm/browser-engine": "workspace:*",
     "@applycalm/core": "workspace:*",
     "effect": "4.1.6"
   },
