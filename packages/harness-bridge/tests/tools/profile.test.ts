@@ -8,7 +8,8 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { startApplyCalmTools, type ToolServer } from "../../src/tools/server.ts";
-import { connect, statusWithout } from "./mcp.ts";
+import { connect } from "../../src/mcp-client.ts";
+import { statusWithout } from "./mcp.ts";
 
 const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 

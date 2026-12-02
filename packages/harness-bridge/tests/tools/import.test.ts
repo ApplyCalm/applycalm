@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Option, Schema } from "effect";
 import type { ImportProposal } from "../../src/tools/import.ts";
 import { startImportTools, type ToolServer } from "../../src/tools/server.ts";
-import { connect } from "./mcp.ts";
+import { connect } from "../../src/mcp-client.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ENGLISH = "rana-support.pdf";

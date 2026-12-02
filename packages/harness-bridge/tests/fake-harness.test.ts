@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect } from "effect";
+import { fakeHarness } from "../src/fake-harness.ts";
+import type { HarnessTurn } from "../src/harness.ts";
+import type { ImportProposal } from "../src/tools/import.ts";
+import { startImportTools } from "../src/tools/server.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const FILE = "rana-support.pdf";
+const PROPOSAL: ImportProposal = {
+  cvs: [
+    {
+      file: FILE,
+      language: "en",
+      name: "Support",
+      title: "Support engineer",
+      summary: "",
+      contact: { fullName: "Rana Example", email: null, phone: null, location: null, links: [] },
+      entryIds: ["orchard"],
+    },
+  ],
+  entries: [
+    {
+      id: "orchard",
+      type: "role",
+      org: "Orchard Lane",
+      title: "Support engineer",
+      startDate: "2021",
+      endDate: null,
+      bullets: ["Answered billing questions for 2,000 shops."],
+      skills: ["Writing"],
+      files: [FILE],
+    },
+  ],
+};
+
+/** One turn of `calls` on an import of FILE, with every proposal the tool server passed on. */
+async function turnOf(calls: Parameters<typeof fakeHarness>[0]) {
+  const received: ImportProposal[] = [];
+  const tools = await startImportTools({ files: [FILE], propose: (p) => received.push(p) });
+  try {
+    const turn: HarnessTurn = {
+      cwd: "/stand-in/run",
+      prompt: "APPLYCALM_PROMPT",
+      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+      task: "APPLYCALM_TASK",
+      server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
+    };
+    const status = await Effect.runPromise(fakeHarness(calls).runTurn(turn));
+    return { status, received };
+  } finally {
+    await tools.stop();
+  }
+}
+
+void test("the fake harness calls ApplyCalm's tools over the run's server, as Codex does", async () => {
+  const { status, received } = await turnOf([
+    { name: "ac_profile_import_propose", arguments: PROPOSAL },
+  ]);
+  assert.equal(status, "completed");
+  assert.deepEqual(received, [PROPOSAL]);
+});
+
+void test("a proposal the tool refuses reaches nothing, and the turn still ends", async () => {
+  const unread = { ...PROPOSAL, cvs: [{ ...PROPOSAL.cvs[0], file: "other.pdf" }] };
+  const { status, received } = await turnOf([
+    { name: "ac_profile_import_propose", arguments: unread },
+  ]);
+  assert.equal(status, "completed");
+  assert.deepEqual(received, []);
+});
+
+void test("a turn with no tool call ends with nothing handed back", async () => {
+  const { status, received } = await turnOf([]);
+  assert.equal(status, "completed");
+  assert.deepEqual(received, []);
+});
