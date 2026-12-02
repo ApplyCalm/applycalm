@@ -1,0 +1,35 @@
+// The person's applications as the main process lists them for the Applications page (PRD,
+// Screens), in the page's own words for each status and route.
+import { Schema } from "effect";
+
+export const ListedApplicationSchema = Schema.Struct({
+  id: Schema.String,
+  /** Empty until the agent reads the job. */
+  company: Schema.NullOr(Schema.String),
+  role: Schema.NullOr(Schema.String),
+  location: Schema.NullOr(Schema.String),
+  /** The link the person gave, if they gave one. */
+  sourceUrl: Schema.NullOr(Schema.String),
+  /** Empty until the agent finds the way to apply. */
+  route: Schema.NullOr(Schema.Literals(["site", "board", "email"])),
+  status: Schema.Literals([
+    "inbox",
+    "inProgress",
+    "needsYou",
+    "ready",
+    "applied",
+    "interview",
+    "offer",
+    "archived",
+  ]),
+  /** When the application last changed. */
+  changedAt: Schema.String,
+  /** When ApplyCalm found the job's posting closed (ARCHITECTURE §6.3). */
+  postingClosedAt: Schema.NullOr(Schema.String),
+});
+export type ListedApplication = typeof ListedApplicationSchema.Type;
+
+/** Every application, the one changed last first. */
+export const parseListedApplications = Schema.decodeUnknownSync(
+  Schema.Array(ListedApplicationSchema),
+);

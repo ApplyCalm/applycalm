@@ -79,6 +79,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 3, name: "entry_use_in_cvs" },
       { migration_id: 4, name: "entry_role" },
       { migration_id: 5, name: "cvs" },
+      { migration_id: 6, name: "applications" },
     ]);
   }));
 
@@ -102,4 +103,28 @@ void test("the file is in WAL mode and checks its foreign keys", () =>
     const [journal, keys] = await run(storageLayer(folder), settings);
     assert.deepEqual(journal, [{ journal_mode: "wal" }]);
     assert.deepEqual(keys, [{ foreign_keys: 1 }]);
+  }));
+
+void test("the migrations make the applications table, with the columns of §6.2", () =>
+  inFolder(async (folder) => {
+    assert.deepEqual(await run(storageLayer(folder), columns("applications")), [
+      "id",
+      "company",
+      "role_title",
+      "source_url",
+      "apply_url",
+      "route",
+      "ats_type",
+      "status",
+      "cv_id",
+      "posting_state",
+      "posting_checked_at",
+      "posting_closed_at",
+      "fit_summary_json",
+      "workspace_dir",
+      "applied_at",
+      "created_at",
+      "location",
+      "updated_at",
+    ]);
   }));
