@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@applycalm/ui";
 import { Applications } from "../applications/Applications.tsx";
@@ -23,7 +24,8 @@ import {
   NO_NAME_REVIEW,
   REVIEW,
 } from "./data/import.ts";
-import { PERSON, WORKING_ON } from "./data/index.ts";
+import { previewCvsView } from "./data/cvs-view.ts";
+import { NOW, PERSON, WORKING_ON } from "./data/index.ts";
 import { EMPTY_PROFILE, PROFILE } from "./data/profile.ts";
 
 interface PreviewProps {
@@ -76,6 +78,16 @@ function importView(part: string | undefined): ImportView {
   return (part === undefined ? undefined : IMPORT_VIEWS[part]) ?? { step: "choose" };
 }
 
+/** The CVs page on Maya's CVs. The view stays the same object while the address does. */
+function PreviewCvs({ route, id, state }: PreviewProps & { readonly id: string | undefined }) {
+  const { i18n } = useTranslation();
+  const view = useMemo(
+    () => previewCvsView(id, (language) => i18n.getFixedT(language)),
+    [id, i18n],
+  );
+  return <Cvs route={route} view={view} now={NOW} state={state} />;
+}
+
 function MadeUpPage({ route, state }: PreviewProps) {
   const [page, id, part] = route.split("/");
   if (page === "cv" && id === "import") {
@@ -92,7 +104,7 @@ function MadeUpPage({ route, state }: PreviewProps) {
   if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;
   if (page === "applications") return <Applications route={route} selectedId={id} state={state} />;
   if (page === "profile") return <ProfilePage route={route} state={state} profile={PROFILE} />;
-  if (page === "cv") return <Cvs route={route} selectedId={id} state={state} />;
+  if (page === "cv") return <PreviewCvs route={route} id={id} state={state} />;
   if (page === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
   return <NotDrawn route={route} current={destinationOf(page)} state={state} />;
 }

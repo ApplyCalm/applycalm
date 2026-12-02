@@ -1,11 +1,10 @@
 import { FileText } from "lucide-react";
 import { type ReactNode, useId } from "react";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { ContactChoice, ImportReview, ReviewGroup } from "../../shared/import-review.ts";
 import { useLanguage } from "../i18n.ts";
 import { years } from "../profile/Profile.tsx";
-import { languageName } from "../workspace/words.ts";
+import { cvLanguageName } from "../workspace/words.ts";
 import { ChoiceGroup, Dot, Icon, TextField } from "@applycalm/ui";
 import type { Fields } from "../profile/form-values.ts";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
@@ -21,11 +20,6 @@ function Section({ title, children }: { readonly title: string; readonly childre
       {children}
     </section>
   );
-}
-
-/** The CV's language by name: English and Arabic from the message files, any other by its code. */
-function cvLanguage(t: TFunction, code: string): string {
-  return code === "en" || code === "ar" ? languageName(t, code) : code;
 }
 
 /** What the review's fields hold, how a change reaches the page, and each CV name left empty. */
@@ -52,7 +46,7 @@ function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
         <Icon icon={FileText} />
         <bdi className="min-w-0 truncate">{t("import.fromFile", { file: cv.file })}</bdi>
         <Dot />
-        <span className="shrink-0">{cvLanguage(t, cv.language)}</span>
+        <span className="shrink-0">{cvLanguageName(t, cv.language)}</span>
       </p>
       <div className="grid grid-cols-2 gap-3">
         <TextField

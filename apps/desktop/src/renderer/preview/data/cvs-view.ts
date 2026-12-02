@@ -1,0 +1,92 @@
+// Made-up: the CVs page's data from Maya's CVs, as a preview page draws it. "cv/empty" has no CV,
+// and "cv/unused" opens a CV no application has used yet.
+import type { TFunction } from "i18next";
+import type { PrintableCv, PrintableEntry } from "@applycalm/resume-engine/print";
+import type { CvItem, CvsView, OpenCv } from "../../cvs/view.ts";
+import type { Cv } from "../model.ts";
+import { CVS, PRINTED_NAME } from "./cvs.ts";
+import { findEntry } from "./profile.ts";
+import { EMAIL, PHONE } from "./time.ts";
+
+type MadeUpCv = Omit<Cv, "lastUsed">;
+
+const UNUSED: MadeUpCv = {
+  id: "support",
+  name: "Support tools",
+  language: "en",
+  headline: "Frontend engineer, support tools",
+  summary: "Frontend engineer who builds the screens support teams use all day.",
+  sections: [
+    {
+      heading: "Corvid Studio · Frontend engineer · 2019 to 2022",
+      lines: [
+        { entry: "clinic-booking", text: "Built the booking flow for a chain of dental clinics." },
+        { entry: "storefront", text: "Maintained the jQuery storefront for a furniture retailer." },
+      ],
+    },
+  ],
+};
+
+const BY_LAST_USE = CVS.toSorted((a, b) => b.lastUsed.getTime() - a.lastUsed.getTime());
+
+function entryOf(id: string) {
+  const found = findEntry(id);
+  if (found === undefined) throw new Error(`The profile has no entry "${id}"`);
+  return found;
+}
+
+/** A job as the template prints it, from a heading that reads "Company · Role · years". */
+function jobOf(section: MadeUpCv["sections"][number]): PrintableEntry {
+  const [org = "", title = "", dates = ""] = section.heading.split(" · ");
+  return { title, org, dates, bullets: section.lines.map((line) => line.text) };
+}
+
+function printableOf(cv: MadeUpCv, t: TFunction): PrintableCv {
+  const lines = cv.sections.flatMap((section) => section.lines);
+  return {
+    language: cv.language,
+    direction: cv.language === "ar" ? "rtl" : "ltr",
+    name: PRINTED_NAME[cv.language],
+    title: cv.headline,
+    contact: [EMAIL, PHONE],
+    summary: cv.summary,
+    skillsHeading: t("cvSheet.skills"),
+    skills: [...new Set(lines.flatMap((line) => entryOf(line.entry).entry.skills))],
+    sections: [{ heading: t("cvSheet.experience"), entries: cv.sections.map(jobOf) }],
+  };
+}
+
+const itemOf = (cv: MadeUpCv, lastUsed: Date | undefined): CvItem => ({
+  id: cv.id,
+  name: cv.name,
+  language: cv.language,
+  title: cv.headline,
+  lastUsed,
+});
+
+function openOf(cv: MadeUpCv, lastUsed: Date | undefined, t: TFunction): OpenCv {
+  const entries = cv.sections.flatMap((section) =>
+    section.lines.map((line) => {
+      const { job, entry } = entryOf(line.entry);
+      return { id: entry.id, name: entry.name, org: job.company };
+    }),
+  );
+  return { ...itemOf(cv, lastUsed), entries, printable: printableOf(cv, t) };
+}
+
+/** The page a preview address names: no CV, a CV not used yet, or the CV it names or used last. */
+export function previewCvsView(
+  id: string | undefined,
+  wordsIn: (language: Cv["language"]) => TFunction,
+): CvsView {
+  if (id === "empty") return { cvs: [], open: undefined };
+  const used = BY_LAST_USE.map((cv) => itemOf(cv, cv.lastUsed));
+  if (id === "unused")
+    return {
+      cvs: [...used, itemOf(UNUSED, undefined)],
+      open: openOf(UNUSED, undefined, wordsIn("en")),
+    };
+  const open = BY_LAST_USE.find((cv) => cv.id === id) ?? BY_LAST_USE[0];
+  if (open === undefined) throw new Error("The preview has no CV");
+  return { cvs: used, open: openOf(open, open.lastUsed, wordsIn(open.language)) };
+}
