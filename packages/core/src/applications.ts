@@ -187,3 +187,18 @@ export const recordJob = (workspace: string, id: number, job: JobRecord) =>
     yield* sql`UPDATE applications SET ${sql.update(columns)} WHERE id = ${id}`;
     return dir;
   });
+
+/** The folder of application `id` in the workspace, or null before its job is recorded. */
+export const applicationFolder = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ workspaceDir: Schema.NullOr(Schema.String) }),
+      execute: (key) =>
+        sql`SELECT workspace_dir AS workspaceDir FROM applications WHERE id = ${key}`,
+    });
+    const found = yield* find(id);
+    if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
+    return found.value.workspaceDir;
+  });
