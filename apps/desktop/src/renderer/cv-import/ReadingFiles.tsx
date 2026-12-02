@@ -1,29 +1,53 @@
 import { Check, CircleAlert, FileText, LoaderCircle, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { kilobytes } from "../format.ts";
+import { CV_FILE_BYTES_MAX, CV_FILES_MAX } from "../../shared/import.ts";
+import { count, kilobytes, megabytes } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { FILES, type ImportFile, type ReadState } from "../preview/data/import.ts";
 import { Button, CutText, Dot, Icon } from "@applycalm/ui";
 
+const DONE = { icon: Check, className: "text-success" };
+const FAILED = { icon: CircleAlert, className: "text-danger" };
 const MARKS: Record<ReadState, { readonly icon: LucideIcon; readonly className: string }> = {
-  read: { icon: Check, className: "text-success" },
+  read: DONE,
   sorting: { icon: LoaderCircle, className: "animate-spin text-accent motion-reduce:animate-none" },
-  pictures: { icon: CircleAlert, className: "text-danger" },
+  pictures: FAILED,
+  unopened: FAILED,
+  notCv: FAILED,
+  tooBig: FAILED,
+  tooMany: FAILED,
 };
 
-/** Where the file is: a word with its mark, never a colour alone (DESIGN.md, Standing rules). */
-function FileState({ state }: { readonly state: ReadState }) {
+/** The words for each state, and for a file that cannot be used, what the person can do. */
+function useStateWords() {
   const { t } = useTranslation();
+  const language = useLanguage();
   const words: Record<ReadState, string> = {
     read: t("import.read"),
     sorting: t("import.sorting"),
     pictures: t("import.pictures"),
+    unopened: t("import.unopened"),
+    notCv: t("import.notCv"),
+    tooBig: t("import.tooBig"),
+    tooMany: t("import.tooMany"),
   };
+  const help: Partial<Record<ReadState, string>> = {
+    pictures: t("import.picturesHelp"),
+    unopened: t("import.unopenedHelp"),
+    notCv: t("import.notCvHelp"),
+    tooBig: t("import.tooBigHelp", { size: megabytes(CV_FILE_BYTES_MAX / 1024 / 1024, language) }),
+    tooMany: t("import.tooManyHelp", { limit: count(CV_FILES_MAX, language) }),
+  };
+  return { words, help };
+}
+
+/** Where the file is: a word with its mark, never a colour alone (DESIGN.md, Standing rules). */
+function FileState({ state, word }: { readonly state: ReadState; readonly word: string }) {
   const mark = MARKS[state];
   return (
     <span className="flex shrink-0 items-center gap-1.5 text-small">
       <Icon icon={mark.icon} className={mark.className} />
-      {words[state]}
+      {word}
     </span>
   );
 }
@@ -31,7 +55,8 @@ function FileState({ state }: { readonly state: ReadState }) {
 function FileRow({ file }: { readonly file: ImportFile }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const failed = file.state === "pictures";
+  const { words, help } = useStateWords();
+  const failed = help[file.state];
   return (
     <li className="flex flex-col gap-2 px-4 py-3">
       <div className="flex items-center gap-3">
@@ -44,33 +69,37 @@ function FileRow({ file }: { readonly file: ImportFile }) {
         <span className="flex min-w-0 flex-1 flex-col">
           <CutText text={file.name} className="text-body font-medium" />
           <span className="flex items-center gap-2 text-small text-ink-muted">
-            <span>{file.kind}</span>
-            <Dot />
+            {file.kind === undefined ? null : (
+              <>
+                <span>{file.kind}</span>
+                <Dot />
+              </>
+            )}
             <span className="tabular-nums">{kilobytes(file.kilobytes, language)}</span>
           </span>
         </span>
-        <FileState state={file.state} />
+        <FileState state={file.state} word={words[file.state]} />
       </div>
-      {failed ? (
+      {failed === undefined ? null : (
         <div role="alert" className="flex items-start gap-3 ps-11">
-          <p className="flex-1 text-small text-ink-muted">{t("import.picturesHelp")}</p>
+          <p className="flex-1 text-small text-ink-muted">{failed}</p>
           <Button kind="plain" aria-label={t("import.removeFile", { file: file.name })}>
             {t("import.remove")}
           </Button>
         </div>
-      ) : null}
+      )}
     </li>
   );
 }
 
 /** The files the person chose, each with how far ApplyCalm and the agent have come with it. */
-export function ReadingFiles() {
+export function ReadingFiles({ files = FILES }: { readonly files?: readonly ImportFile[] }) {
   const { t } = useTranslation();
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-heading font-medium">{t("import.files")}</h2>
       <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-raised">
-        {FILES.map((file) => (
+        {files.map((file) => (
           <FileRow key={file.name} file={file} />
         ))}
       </ul>
