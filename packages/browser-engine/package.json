@@ -5,7 +5,9 @@
   "description": "ApplyCalm's built-in browser: its tabs and the action guard's decision, and later the snapshot and the act.",
   "type": "module",
   "exports": {
+    "./act": "./src/act.ts",
     "./address": "./src/address.ts",
+    "./elements": "./src/elements.ts",
     "./navigate": "./src/navigate.ts",
     "./relay": "./src/relay.ts",
     "./snapshot": "./src/snapshot.ts",

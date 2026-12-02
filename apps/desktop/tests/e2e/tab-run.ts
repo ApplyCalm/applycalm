@@ -3,6 +3,7 @@
 // it. It writes what it read to the file the test names.
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Target } from "@applycalm/browser-engine/guard/navigate";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import {
@@ -14,6 +15,7 @@ import { openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
 import { startBrowserTools } from "../../../../packages/harness-bridge/src/tools/server.ts";
 import { connect } from "../../../../packages/harness-bridge/tests/tools/mcp.ts";
+import { actAsAgent } from "./tab-act.ts";
 
 const SIZE = { width: 1000, height: 800 };
 
@@ -183,8 +185,9 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
     whileParsing: await navigateWhileParsing(reader, tab.page, page),
     fromStillLoading: await navigateFromStillLoading(reader, tab.page, page),
   };
+  const acted = await actAsAgent(reader, tab.page, page, join(dirname(result), "act"));
   await reader.close();
   const still = { read: slow.read, loading: slow.loading };
-  const read = { blank, employer, widget, tools, still, navigated };
+  const read = { blank, employer, widget, tools, still, navigated, acted };
   writeFileSync(result, `${JSON.stringify(read)}\n`);
 }
