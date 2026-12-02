@@ -55,6 +55,8 @@ export interface CvLine {
     /** The profile entry the line comes from. */
     readonly source: string;
     readonly kept: boolean;
+    /** The change's place in a live tailoring's list, by which the person keeps it. */
+    readonly index?: number;
   };
 }
 

@@ -6,6 +6,7 @@ import { directionOf } from "../../shared/settings.ts";
 import { clock } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
+import { useCvKeep } from "./cv-keep.ts";
 import { Button, FOCUS } from "@applycalm/ui";
 
 type CvItem = Extract<FeedItem, { kind: "cv" }>;
@@ -17,14 +18,15 @@ const REMOVED = "text-danger line-through decoration-danger";
 const DROPPED = "text-ink-muted line-through decoration-line-strong";
 
 function Marked({ line, change }: { readonly line: CvLine; readonly change: Change }) {
-  const added = change.kept ? ADDED : DROPPED;
+  // no-underline would take a dropped line's strike away too, so only a kept line has it.
+  const added = change.kept ? `no-underline ${ADDED}` : DROPPED;
   const removed = change.kept ? REMOVED : "";
-  if (change.kind === "added") return <ins className={`no-underline ${added}`}>{line.text}</ins>;
+  if (change.kind === "added") return <ins className={added}>{line.text}</ins>;
   if (change.kind === "removed") return <del className={removed}>{line.text}</del>;
   return (
     <>
       <del className={`block ${removed}`}>{line.was}</del>
-      <ins className={`block no-underline ${added}`}>{line.text}</ins>
+      <ins className={`block ${added}`}>{line.text}</ins>
     </>
   );
 }
@@ -39,10 +41,16 @@ function Keep({
   readonly line: string;
 }) {
   const { t } = useTranslation();
-  const [kept, setKept] = useState(change.kept);
+  const live = useCvKeep();
+  const [own, setOwn] = useState(change.kept);
   if (approved) {
     return <span className="text-ink-muted">{change.kept ? t("cv.kept") : t("cv.dropped")}</span>;
   }
+  const { index } = change;
+  const [kept, setKept] =
+    live === undefined || index === undefined
+      ? [own, setOwn]
+      : [change.kept, (keep: boolean) => live.keep(index, keep)];
   return (
     <Switch.Root
       checked={kept}
@@ -60,18 +68,25 @@ function Line({ line, approved }: { readonly line: CvLine; readonly approved: bo
   const { t } = useTranslation();
   const language = useLanguage();
   const id = useId();
+  const live = useCvKeep();
   if (line.change === undefined) return <li>{line.text}</li>;
+  // On the live card the person's switch keeps or drops the change, and its marks follow.
+  const { index } = line.change;
+  const change =
+    live === undefined || index === undefined || approved
+      ? line.change
+      : { ...line.change, kept: live.kept(index) };
   return (
     <li className="-ms-3 border-s-2 border-accent ps-2.5">
       <span id={id}>
-        <Marked line={line} change={line.change} />
+        <Marked line={line} change={change} />
       </span>
       <span className="mt-1 flex items-center justify-between gap-3">
         {/* The note is the app's own words, so it reads in the app's language over any CV. */}
         <span data-note="" lang={language} dir={directionOf(language)} className="text-accent">
-          {t("cv.from", { entry: line.change.source })}
+          {t("cv.from", { entry: change.source })}
         </span>
-        <Keep change={line.change} approved={approved} line={id} />
+        <Keep change={change} approved={approved} line={id} />
       </span>
     </li>
   );
@@ -84,6 +99,7 @@ function Line({ line, approved }: { readonly line: CvLine; readonly approved: bo
 export function CvChanges({ item }: { readonly item: CvItem }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const live = useCvKeep();
   const approved = item.approvedAt !== undefined;
   const unchanged = item.sections.every((section) =>
     section.lines.every((line) => line.change === undefined),
@@ -119,13 +135,19 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
           </section>
         ))}
       </div>
-      {item.saveFailed === true && !approved ? (
+      {(item.saveFailed === true || live?.failed === true) && !approved ? (
         <p role="alert" className="text-small text-danger">
           {t("cv.saveFailed")}
         </p>
       ) : null}
       {approved ? null : (
-        <Button kind="main" icon={FileCheck} className="self-end">
+        <Button
+          kind="main"
+          icon={FileCheck}
+          className="self-end"
+          onClick={live?.approve}
+          disabled={live?.saving === true}
+        >
           {t("workspace.approveCv")}
         </Button>
       )}

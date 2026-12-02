@@ -19,16 +19,28 @@ const contact = {
   phone: null,
   location: null,
 };
-/** The one job both CVs show, and its only line. */
-export const LUMEN_LINE = "Built the map renderer couriers use in 12 cities.";
-/** What the import's agent hands back: a CV for each file, both showing one job. */
-const IMPORTED = {
+/** The one job both CVs show, in each CV language, as the profile keeps it. */
+export const LUMEN = {
+  en: {
+    org: "Lumen Atlas",
+    title: "Frontend engineer",
+    line: "Built the map renderer couriers use in 12 cities.",
+  },
+  ar: {
+    org: "أطلس لومن",
+    title: "مهندسة واجهات",
+    line: "بنيت محرك الخرائط الذي يستخدمه السعاة في 12 مدينة.",
+  },
+};
+
+/** What the import's agent hands back: a CV in `language` for each file, both showing one job. */
+const imported = (language: "en" | "ar") => ({
   cvs: [
     ["maps.pdf", "Maps", "Map front-end engineer"],
     ["support.pdf", "Support", "Support engineer"],
   ].map(([cvFile, name, title]) => ({
     file: cvFile,
-    language: "en",
+    language,
     name,
     title,
     summary: "",
@@ -39,18 +51,22 @@ const IMPORTED = {
     {
       id: "lumen",
       type: "role",
-      org: "Lumen Atlas",
-      title: "Frontend engineer",
+      org: LUMEN[language].org,
+      title: LUMEN[language].title,
       startDate: "2021-03",
       endDate: null,
-      bullets: [LUMEN_LINE],
+      bullets: [LUMEN[language].line],
       skills: ["TypeScript", "WebGL"],
       files: FILES,
     },
   ],
-};
+});
 export const REASONS = ["It leads with the support work this job asks for"];
-export const IMPORT_TURN = { calls: [{ name: "ac_profile_import_propose", arguments: IMPORTED }] };
+/** The import, whose CVs are in `language`. */
+export const importTurn = (language: "en" | "ar") => ({
+  calls: [{ name: "ac_profile_import_propose", arguments: imported(language) }],
+});
+export const IMPORT_TURN = importTurn("en");
 /** The fit turn, which proposes Support, the second CV. */
 export const FIT_TURN = {
   calls: [
@@ -64,10 +80,10 @@ export async function appWith(
   name: string,
   language: "en" | "ar",
   turns: readonly object[],
-): Promise<RunningApp> {
+): Promise<RunningApp & { readonly userData: string }> {
   const userData = freshFolder(name);
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-  return startApp(userData, { language, appearance: "light" });
+  return { ...(await startApp(userData, { language, appearance: "light" })), userData };
 }
 
 /** Imports the two CVs through the page's own bridge, as CV import's Save keeps them. */

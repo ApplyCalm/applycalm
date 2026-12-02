@@ -158,6 +158,7 @@ void test("the page reaches no Node and only the calls the preload gives it", LI
       bridge: [
         "addCvFiles",
         "answerSite",
+        "approveCv",
         "changeSettings",
         "chooseCv",
         "chooseCvFiles",

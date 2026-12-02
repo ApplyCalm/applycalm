@@ -29,6 +29,20 @@ export const cvSkills = (shown: readonly { readonly skills: readonly string[] }[
   ...new Set(shown.flatMap((entry) => entry.skills)),
 ];
 
+/** A CV as tailoring changes it: its summary, the skills it prints and each entry's bullets. */
+export const tailorableOf = (
+  summary: string,
+  shown: readonly {
+    readonly id: number;
+    readonly bullets: readonly string[];
+    readonly skills: readonly string[];
+  }[],
+) => ({
+  summary,
+  skills: cvSkills(shown),
+  entries: shown.map((entry) => ({ id: entry.id, bullets: entry.bullets })),
+});
+
 /** The CV the person chose for `application`, by its id. */
 const chosenCv = (application: number) =>
   Effect.gen(function* () {
@@ -62,11 +76,7 @@ export const tailoringOf = (application: number) =>
     const shown = cv.entryIds.flatMap((entry) => entries.filter((held) => held.id === entry));
     return {
       cv: id,
-      tailorable: {
-        summary: cv.summary,
-        skills: cvSkills(shown),
-        entries: shown.map((entry) => ({ id: entry.id, bullets: entry.bullets })),
-      },
+      tailorable: tailorableOf(cv.summary, shown),
       citable: entries.filter((entry) => entry.useInCvs).map((entry) => entry.id),
     };
   });

@@ -14,6 +14,7 @@ import {
 import { Schema } from "effect";
 import type { i18n } from "i18next";
 import { endWorkingRuns } from "@applycalm/core/runs";
+import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { SettingsChangeSchema } from "../shared/settings.ts";
 import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
@@ -21,6 +22,7 @@ import { assetPath } from "./asset-path.ts";
 import { serveApplications } from "./applications-ipc.ts";
 import { serveBrowser } from "./browser.ts";
 import { providerStore } from "./codex-provider.ts";
+import { facesIn } from "./cv-fonts.ts";
 import { importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
 import { serveCvs } from "./cvs-ipc.ts";
@@ -161,14 +163,26 @@ async function runSetup() {
 
 type RunSetup = Awaited<ReturnType<typeof runSetup>> & { readonly tab: () => WebContents };
 
+/** What prints the tailored CV: each CV language's words and the CV faces. */
+interface PrintSetup {
+  readonly messages: i18n;
+  readonly faces: () => Promise<FontFile[]>;
+}
+
 /** The runs job links start, on the app's tab, which tell the page when a feed changes. */
-function serveJobRuns(window: BrowserWindow, workspace: Workspace, setup: RunSetup): void {
+function serveJobRuns(
+  window: BrowserWindow,
+  workspace: Workspace,
+  setup: RunSetup,
+  print: PrintSetup,
+): void {
   const folder = join(app.getPath("userData"), "workspace");
   const changed = (application: number) => {
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, String(application));
   };
   const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed });
-  serveJobs(window, { runs, workspace, providers: setup.providers });
+  const files = { workspace, folder, ...print };
+  serveJobs(window, { runs, workspace, providers: setup.providers, files, changed });
 }
 
 async function start(): Promise<void> {
@@ -202,11 +216,12 @@ async function start(): Promise<void> {
   serveProfile(window, workspace);
   const setup = { ...(await runSetup()), tab };
   serveCvImport(window, text, importFlow({ ...setup, workspace }));
-  serveCvs(window, { workspace, messages: text, fonts: join(here, "fonts") });
+  const faces = facesIn(join(here, "fonts"));
+  serveCvs(window, { workspace, messages: text, faces });
   serveApplications(window, workspace);
   // A run the app left at work when it last quit has no turn any more.
   await workspace(endWorkingRuns);
-  serveJobRuns(window, workspace, setup);
+  serveJobRuns(window, workspace, setup, { messages: text, faces });
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 

@@ -9,6 +9,7 @@ const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
 const SHOWN_FORM = "apply.workable.example/kestrel-maps/j/frontend-maps";
 const HOST = "apply.workable.example";
 const NEW = "New application";
+const WORDS = { newApplication: NEW, language: "en" } as const;
 const at = (second: number) => `2026-12-03T09:20:${String(second).padStart(2, "0")}.000Z`;
 const NOW = new Date(at(30));
 
@@ -30,6 +31,7 @@ const view = (runs: readonly JobRun[], working = false, application = unread): J
   codexVersion: "0.173.0",
   fit: null,
   cvs: [],
+  tailored: null,
 });
 const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
   state,
@@ -47,7 +49,7 @@ const ask: FeedEvent = { kind: "site", address: FORM, domain: HOST, at: at(20) }
 const sent = { kind: "person", at: new Date(at(0)), text: LINK };
 
 void test("a run at work before it read the job is a new application, with the link sent first", () => {
-  const shown = applicationOf(view([run([opened], "working")], true), NEW, NOW);
+  const shown = applicationOf(view([run([opened], "working")], true), WORDS, NOW);
   assert.deepEqual([shown.role, shown.company, shown.route], [NEW, "", undefined]);
   assert.deepEqual([shown.agentDriving, shown.agentReads], [true, true]);
   assert.deepEqual(shown.feed, [
@@ -69,7 +71,7 @@ void test("a run at work before it read the job is a new application, with the l
 });
 
 void test("a site ask waits on the person, with the address's host and path and its host", () => {
-  const waiting = applicationOf(view([run([opened, ask])]), NEW, NOW);
+  const waiting = applicationOf(view([run([opened, ask])]), WORDS, NOW);
   assert.deepEqual([waiting.waiting, waiting.site, waiting.siteConfirmed], ["site", HOST, false]);
   assert.deepEqual(waiting.feed.at(-1), {
     kind: "site",
@@ -81,7 +83,7 @@ void test("a site ask waits on the person, with the address's host and path and 
 
 void test("the person's answer folds the card into one line, and only a yes keeps the site", () => {
   const answer = (confirmed: boolean): FeedEvent => ({ kind: "siteAnswer", confirmed, at: at(22) });
-  const refused = applicationOf(view([run([opened, ask, answer(false)])]), NEW, NOW);
+  const refused = applicationOf(view([run([opened, ask, answer(false)])]), WORDS, NOW);
   assert.deepEqual([refused.waiting, refused.site], [undefined, undefined]);
   assert.deepEqual(refused.feed.at(-1), {
     kind: "site",
@@ -90,13 +92,13 @@ void test("the person's answer folds the card into one line, and only a yes keep
     domain: HOST,
     answer: "no",
   });
-  const confirmed = applicationOf(view([run([opened, ask, answer(true)])]), NEW, NOW);
+  const confirmed = applicationOf(view([run([opened, ask, answer(true)])]), WORDS, NOW);
   assert.deepEqual([confirmed.site, confirmed.siteConfirmed], [HOST, true]);
 });
 
 void test("a run that ended early says why, with the version of Codex a refusal names", () => {
   const ended: FeedEvent = { kind: "ended", reason: "signedOut", at: at(2) };
-  const shown = applicationOf(view([run([ended], "failed")]), NEW, NOW);
+  const shown = applicationOf(view([run([ended], "failed")]), WORDS, NOW);
   assert.deepEqual(shown.feed.at(-1), {
     kind: "ended",
     at: new Date(at(2)),
@@ -109,13 +111,13 @@ void test("a run that ended early says why, with the version of Codex a refusal 
 void test("the question about another provider shows only while it is the last word", () => {
   const asks: FeedEvent = { kind: "provider", provider: "https://llm.example/v1", at: at(1) };
   const first = run([asks], "failed");
-  const waiting = applicationOf(view([first]), NEW, NOW);
+  const waiting = applicationOf(view([first]), WORDS, NOW);
   assert.deepEqual(waiting.feed.at(-1), {
     kind: "provider",
     at: new Date(at(1)),
     provider: "https://llm.example/v1",
   });
-  const answered = applicationOf(view([first, run([], "working")], true), NEW, NOW);
+  const answered = applicationOf(view([first, run([], "working")], true), WORDS, NOW);
   assert.equal(
     answered.feed.some((item) => item.kind === "provider"),
     false,
@@ -130,7 +132,7 @@ void test("a job the agent read shows its role, company, place and route", () =>
     location: "Lisbon or remote",
     route: "site",
   };
-  const shown = applicationOf(view([], false, read), NEW, NOW);
+  const shown = applicationOf(view([], false, read), WORDS, NOW);
   assert.deepEqual(
     [shown.role, shown.company, shown.location, shown.route],
     ["Frontend Engineer, Maps", "Kestrel Maps", "Lisbon or remote", "site"],
@@ -148,7 +150,7 @@ const proposed: FeedEvent = { kind: "fit", cv: 4, reasons: ["It leads with maps"
 const withFit = (runs: readonly JobRun[]): JobView => ({ ...view(runs), fit: FIT, cvs: CVS });
 
 void test("a proposed CV shows on the fit card with the job's fit and every CV, and waits", () => {
-  const shown = applicationOf(withFit([run([opened, proposed])]), NEW, NOW);
+  const shown = applicationOf(withFit([run([opened, proposed])]), WORDS, NOW);
   assert.equal(shown.waiting, "fit");
   assert.deepEqual(shown.feed.at(-1), {
     kind: "fit",
@@ -167,7 +169,7 @@ void test("a proposed CV shows on the fit card with the job's fit and every CV, 
 
 void test("the person's choice names the CV they kept, and Skip settles the card with none", () => {
   const choice: FeedEvent = { kind: "cvChoice", cv: 3, at: at(26) };
-  const chose = applicationOf(withFit([run([proposed, choice])]), NEW, NOW);
+  const chose = applicationOf(withFit([run([proposed, choice])]), WORDS, NOW);
   assert.equal(chose.waiting, undefined);
   const card = chose.feed.at(-1);
   assert.deepEqual(card?.kind === "fit" && [card.cv, card.chosen, card.skipped], [
@@ -176,7 +178,7 @@ void test("the person's choice names the CV they kept, and Skip settles the card
     undefined,
   ]);
   const skip: FeedEvent = { kind: "skip", at: at(26) };
-  const skipped = applicationOf(withFit([run([proposed, skip])]), NEW, NOW);
+  const skipped = applicationOf(withFit([run([proposed, skip])]), WORDS, NOW);
   assert.equal(skipped.waiting, undefined);
   const last = skipped.feed.at(-1);
   assert.deepEqual(last?.kind === "fit" && [last.cv, last.chosen, last.skipped], [
@@ -188,11 +190,112 @@ void test("the person's choice names the CV they kept, and Skip settles the card
 
 void test("with no CV to propose, the feed says so, with Try again", () => {
   const none: FeedEvent = { kind: "noCv", at: at(27) };
-  const shown = applicationOf(view([run([opened, none])]), NEW, NOW);
+  const shown = applicationOf(view([run([opened, none])]), WORDS, NOW);
   assert.deepEqual(shown.feed.at(-1), {
     kind: "ended",
     at: new Date(at(27)),
     reason: "noCv",
     version: "0.173.0",
+  });
+});
+
+const SUMMARY = "Frontend engineer who builds the map renderers couriers read.";
+const BULLET = "Built the WebGL map renderer couriers read in 12 cities.";
+const WAS = "Built the map renderer couriers use in 12 cities.";
+const TAILORED: JobView["tailored"] = {
+  language: "en",
+  name: "Rana Example",
+  headline: "Map front-end engineer",
+  sections: [
+    {
+      heading: "Summary",
+      lines: [
+        { text: SUMMARY, change: { index: 0, sources: ["Lumen Atlas · Frontend engineer"] } },
+      ],
+    },
+    {
+      heading: "Lumen Atlas · Frontend engineer · 2021 to now",
+      lines: [
+        {
+          text: BULLET,
+          was: WAS,
+          change: { index: 2, sources: ["Lumen Atlas · Frontend engineer", "Lumen Atlas · Maps"] },
+        },
+        { text: "Led the design system." },
+      ],
+    },
+  ],
+};
+const choice: FeedEvent = { kind: "cvChoice", cv: 3, at: at(26) };
+const tailor: FeedEvent = { kind: "tailor", cv: 3, patches: [], at: at(28) };
+const tailoredRuns = (last: readonly FeedEvent[]): JobView => ({
+  ...withFit([run([proposed, choice]), run([tailor, ...last])]),
+  tailored: TAILORED,
+});
+const cardOf = (shown: ReturnType<typeof applicationOf>) =>
+  shown.feed.findLast((item) => item.kind === "cv");
+
+void test("a tailoring's changes show on the CV card, each kept until the person drops it, and wait on them", () => {
+  const shown = applicationOf(tailoredRuns([]), WORDS, NOW);
+  assert.equal(shown.waiting, "cvChanges");
+  const line = shown.feed.at(-2);
+  assert.deepEqual(line?.kind === "run" && line.steps, [{ at: new Date(at(28)), step: "wroteCv" }]);
+  assert.deepEqual(cardOf(shown), {
+    kind: "cv",
+    at: new Date(at(28)),
+    language: "en",
+    name: "Rana Example",
+    headline: "Map front-end engineer",
+    sections: [
+      {
+        heading: "Summary",
+        lines: [
+          {
+            text: SUMMARY,
+            change: {
+              kind: "added",
+              index: 0,
+              source: "Lumen Atlas · Frontend engineer",
+              kept: true,
+            },
+          },
+        ],
+      },
+      {
+        heading: "Lumen Atlas · Frontend engineer · 2021 to now",
+        lines: [
+          {
+            text: BULLET,
+            was: WAS,
+            change: {
+              kind: "rewritten",
+              index: 2,
+              source: "Lumen Atlas · Frontend engineer and Lumen Atlas · Maps",
+              kept: true,
+            },
+          },
+          { text: "Led the design system." },
+        ],
+      },
+    ],
+  });
+});
+
+void test("the person's approval marks each change kept or dropped, with its time, and the run saved the PDF", () => {
+  const approved: FeedEvent = { kind: "tailorApproved", kept: [2], file: "resume.pdf", at: at(29) };
+  const shown = applicationOf(tailoredRuns([approved]), WORDS, NOW);
+  assert.equal(shown.waiting, undefined);
+  const card = cardOf(shown);
+  assert.equal(card?.kind === "cv" && card.approvedAt?.toISOString(), at(29));
+  const kept = card?.kind === "cv" ? card.sections.flatMap((section) => section.lines) : [];
+  assert.deepEqual(
+    kept.map((line) => line.change?.kept),
+    [false, true, undefined],
+  );
+  const line = shown.feed.findLast((item) => item.kind === "run");
+  assert.deepEqual(line?.kind === "run" && line.steps.at(-1), {
+    at: new Date(at(29)),
+    step: "savedPdf",
+    detail: "resume.pdf",
   });
 });

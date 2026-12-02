@@ -397,6 +397,7 @@
     "providerOnce": "لا يسأل ApplyCalm مجدداً إلا إذا تغيّر هذا الإعداد."
   },
   "cvSheet": {
+    "summary": "الملخص",
     "experience": "الخبرة",
     "education": "التعليم",
     "certifications": "الشهادات",
