@@ -4,7 +4,7 @@ ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for
 
 ApplyCalm starts Codex through Codex's own app server, as T3 Code does, and other harnesses through the open Agent Client Protocol. By default, ApplyCalm switches off the harness's own shell, file and network tools and exposes only ApplyCalm's MCP tools. An advanced setting lets a user run a harness with their own tools and skills. It is off by default, and with it on the submission guarantee covers ApplyCalm's browser only.
 
-This is the design, and not all of it is built yet. The Codex client, its lockdown and ApplyCalm's MCP tool server are Phase 1 work, and the advanced setting is Phase 2. The [roadmap](./ROADMAP.md) says which parts are done.
+Not all of this is built yet. The Codex client, its lockdown and ApplyCalm's MCP tool server are in `packages/harness-bridge`, with the profile and CV import tools so far. The Agent Client Protocol client and the advanced setting are not built. The [roadmap](./ROADMAP.md) lists what is still to come.
 
 You sign in to the harness yourself through its vendor's own sign-in, and ApplyCalm never resells usage. The one AI credential ApplyCalm keeps is the token from OpenAI's Sign in with ChatGPT, for a person who does not already use Codex. It stays on your computer and goes only to Codex.
 
