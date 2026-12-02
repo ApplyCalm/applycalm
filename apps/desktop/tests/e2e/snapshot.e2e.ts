@@ -62,6 +62,18 @@ const readResult = Schema.decodeUnknownSync(
       board: Schema.Record(Schema.String, Schema.Unknown),
       consent: Schema.Record(Schema.String, Schema.Unknown),
     }),
+    owned: Schema.Struct({
+      consent: Schema.Struct({
+        check: Schema.Unknown,
+        afterAgent: Schema.Number,
+        mayBefore: Schema.Unknown,
+        afterClick: Schema.Number,
+        late: Schema.Unknown,
+        mayAfter: Schema.Unknown,
+        afterSecondClick: Schema.Number,
+      }),
+      employer: Schema.Record(Schema.String, Schema.Union([Schema.Number, Schema.Boolean])),
+    }),
   }),
 );
 const text = Schema.decodeUnknownSync(Schema.String);
@@ -400,6 +412,33 @@ void test(
     assert.match(tree, /radio "Phone" \[checked\]/);
     assert.match(tree, /radio "Email" \[ref=/);
     assert.ok(Schema.decodeUnknownSync(Schema.Number)(consent["scrolled"]) > 0);
+  },
+);
+
+void test(
+  "the person's click or key outside the agent's acts gives them the tab, in a frame from another site too",
+  LIMIT,
+  async () => {
+    const { owned } = await readInHost(freshFolder("tab-owner"), forms.pageUrl("employer"));
+    // The agent's own act clicks the box, which is no input of the person's.
+    assert.deepEqual(owned.consent.check, ACTED);
+    assert.equal(owned.consent.afterAgent, 0);
+    assert.deepEqual(owned.consent.mayBefore, {});
+    // The person's click gives them the tab once, and the agent acts and moves it no more.
+    assert.equal(owned.consent.afterClick, 1);
+    assert.deepEqual(owned.consent.late, { refused: "The tab is the person's now." });
+    assert.deepEqual(owned.consent.mayAfter, { refused: "The tab is the person's now." });
+    assert.equal(owned.consent.afterSecondClick, 1);
+    // A key, and a click that focused a field of the board's frame from localhost, each give the
+    // tab to the person. Input after the agent handed it over, or after the watch stopped, takes
+    // nothing.
+    assert.deepEqual(owned.employer, {
+      key: 1,
+      inFrame: 1,
+      focused: true,
+      afterHandOver: 0,
+      afterStop: 0,
+    });
   },
 );
 
