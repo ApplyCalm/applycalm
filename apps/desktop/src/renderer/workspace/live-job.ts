@@ -1,8 +1,16 @@
 // The Workspace's application from the run a job link started, in the shapes the approved parts
-// draw (DESIGN.md): the link the person sent, then each run's line, words, site card, fit card and
-// notes.
-import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
-import type { Application, FeedItem, Local, StepRow } from "../preview/model.ts";
+// draw (DESIGN.md): the link the person sent, then each run's line, words, site card, fit card,
+// tailored CV and notes.
+import type { FeedEvent, JobRun, JobView, TailoredCv } from "../../shared/job.ts";
+import type { Language } from "../../shared/settings.ts";
+import { listed } from "../format.ts";
+import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
+
+/** What the feed takes from the page: the name of a job not read yet, and the page's language. */
+export interface FeedWords {
+  readonly newApplication: string;
+  readonly language: Language;
+}
 
 const date = (iso: string) => new Date(iso);
 
@@ -12,18 +20,18 @@ const hostAndPath = (address: string) => {
   return url === null ? address : `${url.host}${url.pathname}`;
 };
 
-const stepsOf = (run: JobRun): StepRow[] =>
-  run.events.flatMap((event) =>
-    event.kind === "step"
-      ? [
-          {
-            at: date(event.at),
-            step: event.step,
-            ...(event.detail === undefined ? {} : { detail: event.detail }),
-          },
-        ]
-      : [],
-  );
+/** The step an event of the run shows on its line, if it shows one. */
+function stepOf(event: FeedEvent): StepRow[] {
+  const at = date(event.at);
+  if (event.kind === "tailor") return [{ at, step: "wroteCv" }];
+  if (event.kind === "tailorApproved") return [{ at, step: "savedPdf", detail: event.file }];
+  if (event.kind !== "step") return [];
+  return [
+    { at, step: event.step, ...(event.detail === undefined ? {} : { detail: event.detail }) },
+  ];
+}
+
+const stepsOf = (run: JobRun): StepRow[] => run.events.flatMap(stepOf);
 
 /** One run's line: how long it worked, with its steps, live while it works. */
 function lineOf(run: JobRun, now: Date): FeedItem {
@@ -51,11 +59,76 @@ function fitCard(event: Extract<FeedEvent, { kind: "fit" }>, view: JobView): Fee
   };
 }
 
+/** The tailored CV's card, each change kept until the person drops it on the card. */
+function cvCard(at: Date, card: TailoredCv, language: Language): FeedItem {
+  const sections: CvSection[] = card.sections.map(({ heading, lines }) => ({
+    heading,
+    lines: lines.map(({ text, was, change }) => ({
+      text,
+      ...(was === undefined ? {} : { was }),
+      ...(change === undefined
+        ? {}
+        : {
+            change: {
+              kind: was === undefined ? "added" : "rewritten",
+              index: change.index,
+              source: listed(change.sources, language),
+              kept: true,
+            },
+          }),
+    })),
+  }));
+  const { name, headline } = card;
+  return {
+    kind: "cv",
+    at,
+    language: card.language === "ar" ? "ar" : "en",
+    name,
+    headline,
+    sections,
+  };
+}
+
+type CvLines = CvSection["lines"];
+
+/** The lines with each change marked kept when the person kept it, by its place, or dropped. */
+const keptIn = (lines: CvLines, kept: readonly number[]): CvLines =>
+  lines.map((line) =>
+    line.change === undefined
+      ? line
+      : { ...line, change: { ...line.change, kept: kept.includes(line.change.index ?? -1) } },
+  );
+
+/** The person's approval settles the card that waits: each change kept or dropped, at its time. */
+function approvedCv(items: readonly FeedItem[], at: Date, kept: readonly number[]): FeedItem[] {
+  return items.map((item) =>
+    item.kind === "cv" && item.approvedAt === undefined
+      ? {
+          ...item,
+          approvedAt: at,
+          sections: item.sections.map((section) => ({
+            ...section,
+            lines: keptIn(section.lines, kept),
+          })),
+        }
+      : item,
+  );
+}
+
+/** What the feed is built from: the view, the page's language and the latest event. */
+interface Feeding {
+  readonly view: JobView;
+  readonly language: Language;
+  readonly last: FeedEvent | undefined;
+}
+
 /** What one event adds to the feed, besides the run's line. An answer changes its card instead. */
-function noteOf(event: FeedEvent, view: JobView): FeedItem[] {
+function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   const at = date(event.at);
   const version = view.codexVersion;
   if (event.kind === "fit") return [fitCard(event, view)];
+  if (event.kind === "tailor")
+    return view.tailored === null ? [] : [cvCard(at, view.tailored, language)];
   if (event.kind === "noCv") return [{ kind: "ended", at, reason: "noCv", version }];
   if (event.kind === "agent")
     return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
@@ -79,13 +152,14 @@ function settled(items: readonly FeedItem[], answer: FitAnswer): FeedItem[] {
 }
 
 /** What an event does to the feed so far: settles a card, or adds its note. */
-function withEvent(items: FeedItem[], event: FeedEvent, view: JobView, last?: FeedEvent) {
+function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
   if (event.kind === "siteAnswer") return answered(items, event.confirmed);
   if (event.kind === "cvChoice") return settled(items, { cv: String(event.cv), chosen: true });
   if (event.kind === "skip") return settled(items, { skipped: true });
+  if (event.kind === "tailorApproved") return approvedCv(items, date(event.at), event.kept);
   // The question about a provider stays only while nothing came after it.
-  if (event.kind === "provider" && event !== last) return items;
-  return [...items, ...noteOf(event, view)];
+  if (event.kind === "provider" && event !== feeding.last) return items;
+  return [...items, ...noteOf(event, feeding)];
 }
 
 /** The answer folds the latest card that waits into one line. */
@@ -96,17 +170,17 @@ function answered(items: readonly FeedItem[], confirmed: boolean): FeedItem[] {
   );
 }
 
-function feedOf(view: JobView, now: Date): FeedItem[] {
+function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
   const first = view.runs[0]?.startedAt ?? view.application.changedAt;
   const sent: FeedItem[] =
     view.application.sourceUrl === null
       ? []
       : [{ kind: "person", at: date(first), text: view.application.sourceUrl }];
-  const last = view.runs.at(-1)?.events.at(-1);
+  const feeding = { view, language, last: view.runs.at(-1)?.events.at(-1) };
   return view.runs.reduce<FeedItem[]>(
     (items, run) =>
       run.events.reduce<FeedItem[]>(
-        (kept, event) => withEvent(kept, event, view, last),
+        (kept, event) => withEvent(kept, event, feeding),
         [...items, lineOf(run, now)],
       ),
     sent,
@@ -120,6 +194,13 @@ function fitWaits(view: JobView): boolean {
     .filter((event) => ["fit", "cvChoice", "skip"].includes(event.kind));
   return cards.at(-1)?.kind === "fit";
 }
+
+/** Whether the tailored CV waits on the person's approval. */
+const cvWaits = (view: JobView): boolean =>
+  view.runs
+    .flatMap((run) => run.events)
+    .findLast((event) => event.kind === "tailor" || event.kind === "tailorApproved")?.kind ===
+  "tailor";
 
 /** The site the latest card asked about, and whether the person confirmed it, if they did. */
 function siteOf(view: JobView): Pick<Application, "site" | "siteConfirmed" | "waiting"> {
@@ -160,16 +241,17 @@ export function restrictedApplication(
 
 /**
  * The application `view` holds, as the Workspace draws it at `now`. A job the agent has not read
- * goes by `newApplication`, with no company.
+ * goes by the words' `newApplication`, with no company.
  */
-export function applicationOf(view: JobView, newApplication: string, now: Date): Application {
+export function applicationOf(view: JobView, words: FeedWords, now: Date): Application {
   const { application, working } = view;
   return {
     id: application.id,
-    role: application.role ?? newApplication,
+    role: application.role ?? words.newApplication,
     company: application.company ?? "",
     ...siteOf(view),
     ...(fitWaits(view) ? { waiting: "fit" as const } : {}),
+    ...(cvWaits(view) ? { waiting: "cvChanges" as const } : {}),
     ...(application.route === null ? {} : { route: application.route }),
     ...(application.location === null ? {} : { location: application.location }),
     status: application.status,
@@ -178,6 +260,6 @@ export function applicationOf(view: JobView, newApplication: string, now: Date):
     agentDriving: working,
     ...(working ? { agentReads: true } : {}),
     tabs: [],
-    feed: feedOf(view, now),
+    feed: feedOf(view, words.language, now),
   };
 }

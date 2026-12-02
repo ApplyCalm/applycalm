@@ -73,3 +73,8 @@ export function megabytes(value: number, language: Language): string {
 export function kilobytes(value: number, language: Language): string {
   return new Intl.NumberFormat(language, { style: "unit", unit: "kilobyte" }).format(value);
 }
+
+/** Names joined as the language joins a list, such as "A, B and C". */
+export function listed(names: readonly string[], language: Language): string {
+  return new Intl.ListFormat(language, { type: "conjunction" }).format(names);
+}

@@ -1,67 +1,172 @@
-// Tailoring through the real app (ARCHITECTURE §7, step 3): the person's Tailor and fill starts a
-// turn that proposes changes to the CV they chose, and the changes that pass the CV engine's
-// checks wait on the person. Claude chose these while the owner was away (PROGRESS, Questions 13).
+// Tailoring in the real app (ARCHITECTURE §7, steps 3 and 4): Tailor and fill starts a turn whose
+// checked changes wait on the card, and Approve CV saves the CV with those kept, as a PDF a reader
+// gets whole and a DOCX for Arabic. Claude chose these while the owner was away (Questions 13).
 import assert from "node:assert/strict";
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
+import { textOf } from "@applycalm/resume-engine/extract";
+import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
-import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
+import { appWith, FIT_TURN, importCvs, importTurn, LUMEN, toFitCard } from "./fit-steps.ts";
 import { firstTurnCalls, runsShown, untilKind } from "./job-steps.ts";
-import { messagesOf } from "./messages.ts";
+import { messagesOf, type Say } from "./messages.ts";
+import { assertInOrder } from "./read-back.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
 
 const FORM = forms.pageUrl("greenhouse");
 const PAGES = { link: forms.pageUrl("employer"), form: FORM };
-/** The changes the tailoring turn keeps, each drawn from the one job both CVs show, entry 1. */
-const KEPT = [
-  {
-    kind: "replace_summary",
-    text: "Frontend engineer who builds the map renderers couriers read.",
-    cites: [1],
+/** A new summary and a line rewritten, in each CV language, both drawn from entry 1, the job. */
+const WRITTEN = {
+  en: {
+    summary: "Frontend engineer who builds the map renderers couriers read.",
+    line: "Built the WebGL map renderer couriers read in 12 cities.",
   },
+  ar: {
+    summary: "مهندسة واجهات تبني محركات الخرائط التي يقرؤها السعاة.",
+    line: "بنيت محرك خرائط بتقنية WebGL يقرؤه السعاة في 12 مدينة.",
+  },
+};
+/** The changes the tailoring turn keeps, the skills' new order among them. */
+const changes = (language: "en" | "ar") => [
+  { kind: "replace_summary", text: WRITTEN[language].summary, cites: [1] },
   { kind: "reorder_skills", skills: ["WebGL", "TypeScript"], cites: [1] },
-  {
-    kind: "rewrite_bullet",
-    entry: 1,
-    bullet: 0,
-    text: "Built the WebGL map renderer couriers read in 12 cities.",
-    cites: [1],
-  },
+  { kind: "rewrite_bullet", entry: 1, bullet: 0, text: WRITTEN[language].line, cites: [1] },
 ];
 /** A change to a line the CV does not have, which the CV engine rejects. */
 const REJECTED = { kind: "rewrite_bullet", entry: 1, bullet: 4, text: "Led a team.", cites: [1] };
-const TAILOR_TURN = {
-  calls: [{ name: "ac_resume_propose_diff", arguments: { patches: [...KEPT, REJECTED] } }],
-};
-const TURNS = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, FIT_TURN, TAILOR_TURN];
+const turnsIn = (language: "en" | "ar") => [
+  importTurn(language),
+  { calls: firstTurnCalls(FORM) },
+  FIT_TURN,
+  {
+    calls: [
+      {
+        name: "ac_resume_propose_diff",
+        arguments: { patches: [...changes(language), REJECTED] },
+      },
+    ],
+  },
+];
+
+/** The folder of the one application the app holds. */
+function applicationFolder(userData: string): string {
+  const root = join(userData, "workspace", "applications");
+  const [dir] = readdirSync(root);
+  if (dir === undefined) throw new Error("The workspace holds no application folder");
+  return join(root, dir);
+}
+
+/** Goes from the job link to the tailored CV's card, past the fit card's Tailor and fill. */
+async function toCvCard(page: Page, say: Say, summary: string) {
+  await importCvs(page);
+  const fit = await toFitCard(page, say, PAGES);
+  await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+  // The card is the innermost section with its heading: the feed around it is a section too.
+  const card = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: say("cv.title") }) })
+    .last();
+  await card.getByText(summary).waitFor({ timeout: STEP_MS });
+  return card;
+}
 
 void test(
   "Tailor and fill runs the tailoring turn, and the changes that pass the checks wait on the person",
   LIMIT,
   async () => {
-    const app = await appWith("tailor-kept", "en", TURNS);
+    const app = await appWith("tailor-kept", "en", turnsIn("en"));
     const say = messagesOf("en");
     try {
       const { page } = app;
-      await importCvs(page);
-      const card = await toFitCard(page, say, PAGES);
-      await card.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+      await toCvCard(page, say, WRITTEN.en.summary);
       await untilKind(page, "tailor");
       const events = (await runsShown(page)).flatMap((run) => run.events);
       const tailored = events.find((event) => event.kind === "tailor");
       assert.deepEqual(tailored?.kind === "tailor" ? [tailored.cv, tailored.patches] : [], [
         2,
-        KEPT,
+        changes("en"),
       ]);
       const [application] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(application?.status, "needsYou");
+      await page
+        .locator("header")
+        .getByRole("button", { name: say("workspace.approveCv") })
+        .waitFor();
     } finally {
       await app.close();
     }
   },
 );
+
+/** What the saved CV reads as: the PDF's text, or for an Arabic CV the DOCX's, which reads whole. */
+async function readBack(folder: string, language: "en" | "ar"): Promise<string> {
+  const pdf = new Uint8Array(readFileSync(join(folder, "resume.pdf")));
+  assert.equal(Buffer.from(pdf.subarray(0, 5)).toString("latin1"), "%PDF-");
+  if (language === "en") return textOf({ kind: "pdf", bytes: pdf });
+  return textOf({ kind: "docx", bytes: new Uint8Array(readFileSync(join(folder, "resume.docx"))) });
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, the person drops a change on the card, and Approve CV saves the CV with the others`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`tailor-approve-${language}`, language, turnsIn(language));
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        const card = await toCvCard(page, say, WRITTEN[language].summary);
+        // The skills' switch, which its line describes: the order before, then the new one.
+        await card.getByRole("switch", { description: /WebGL · TypeScript$/ }).click();
+        // Its new line is struck through then, as the card draws a change the person dropped.
+        const dropped = card.locator("ins", { hasText: "WebGL · TypeScript" });
+        const struck = await dropped.evaluate((ins) => getComputedStyle(ins).textDecorationLine);
+        assert.equal(struck, "line-through");
+        await page
+          .locator("header")
+          .getByRole("button", { name: say("workspace.approveCv") })
+          .click();
+        await card.getByText(say("cv.dropped"), { exact: true }).waitFor({ timeout: STEP_MS });
+        const folder = applicationFolder(app.userData);
+        const text = await readBack(folder, language);
+        // The kept changes print, and the skills keep their order, since the person dropped it.
+        const { summary, line } = WRITTEN[language];
+        assertInOrder(text, ["Rana Example", summary, line, "TypeScript", "WebGL"]);
+        assert.equal(text.includes(LUMEN[language].line), false);
+        const [application] = await page.evaluate(() => window.applycalm.listApplications());
+        assert.equal(application?.status, "inProgress");
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("Approve CV that saves no PDF says so, and the next press saves it", LIMIT, async () => {
+  const app = await appWith("tailor-not-saved", "en", turnsIn("en"));
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    const card = await toCvCard(page, say, WRITTEN.en.summary);
+    // A folder where the PDF goes, so the save fails as a full disk or a locked file would.
+    const blocked = join(applicationFolder(app.userData), "resume.pdf");
+    mkdirSync(blocked);
+    const approve = card.getByRole("button", { name: say("workspace.approveCv") });
+    await approve.click();
+    await card.getByRole("alert").getByText(say("cv.saveFailed")).waitFor({ timeout: STEP_MS });
+    rmSync(blocked, { recursive: true });
+    await approve.click();
+    await card.getByText(say("cv.kept"), { exact: true }).first().waitFor({ timeout: STEP_MS });
+    assert.equal(await card.getByRole("alert").count(), 0);
+    assertInOrder(await readBack(applicationFolder(app.userData), "en"), [WRITTEN.en.summary]);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);
 

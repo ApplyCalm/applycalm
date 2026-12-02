@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { JobView } from "../../shared/job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { useLanguage } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { Composer } from "./Composer.tsx";
+import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { Feed } from "./Feed.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
@@ -78,6 +80,12 @@ interface LiveWorkspaceProps {
   readonly state: SettingsState;
 }
 
+/** The places of the changes the tailored CV's card offers, which Approve CV keeps or drops. */
+const offeredBy = (view: JobView | undefined): number[] =>
+  view?.tailored?.sections.flatMap((section) =>
+    section.lines.flatMap((line) => (line.change === undefined ? [] : [line.change.index])),
+  ) ?? [];
+
 /** The Workspace of an application a job link started: its run's feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const { t } = useTranslation();
@@ -85,34 +93,39 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const now = useNow(view?.working === true);
   const actions = useMemo(() => actionsFor(id), [id]);
   const pick = useFitPickOf(id);
-  const application =
-    view === undefined ? undefined : applicationOf(view, t("start.newApplication"), now);
+  const language = useLanguage();
+  const offered = useMemo(() => offeredBy(view), [view]);
+  const keep = useCvKeepOf(id, offered);
+  const words = { newApplication: t("start.newApplication"), language };
+  const application = view === undefined ? undefined : applicationOf(view, words, now);
   return (
     <RunActionsContext value={actions}>
       <FitPickContext value={pick}>
-        <AppFrame screen={route} current="workspace" openId={id} state={state}>
-          <div
-            data-part="agent"
-            className="flex w-agent-narrow shrink-0 flex-col border-e border-line wide:w-agent"
-          >
-            {application === undefined ? (
-              <div className="flex-1" />
-            ) : (
-              <>
-                <AgentHeader application={application} />
-                <Feed key={id} application={application} />
-              </>
-            )}
-            <Composer
-              working={view?.working === true}
-              off
-              onStop={() => {
-                void window.applycalm.stopJob(id);
-              }}
-            />
-          </div>
-          <LiveBrowserPane agent={view?.working === true} />
-        </AppFrame>
+        <CvKeepContext value={keep}>
+          <AppFrame screen={route} current="workspace" openId={id} state={state}>
+            <div
+              data-part="agent"
+              className="flex w-agent-narrow shrink-0 flex-col border-e border-line wide:w-agent"
+            >
+              {application === undefined ? (
+                <div className="flex-1" />
+              ) : (
+                <>
+                  <AgentHeader application={application} />
+                  <Feed key={id} application={application} />
+                </>
+              )}
+              <Composer
+                working={view?.working === true}
+                off
+                onStop={() => {
+                  void window.applycalm.stopJob(id);
+                }}
+              />
+            </div>
+            <LiveBrowserPane agent={view?.working === true} />
+          </AppFrame>
+        </CvKeepContext>
       </FitPickContext>
     </RunActionsContext>
   );

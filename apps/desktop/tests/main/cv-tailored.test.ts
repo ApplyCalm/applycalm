@@ -1,0 +1,151 @@
+// The tailored CV's card and its printed form (ARCHITECTURE §7, step 3), from the CV as the profile
+// holds it now and the changes a tailoring turn kept. Claude chose these while the owner was away.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { StoredCv } from "@applycalm/core/cvs";
+import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
+import type { Patch } from "@applycalm/resume-engine/patches";
+import type { CvWords } from "../../src/main/cv-printable.ts";
+import { type CvSource, tailoredCard, tailoredPrint } from "../../src/main/cv-tailored.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const PROFILE: StoredProfile = {
+  fullName: "Maya Haddad",
+  headline: "Frontend engineer",
+  notice: null,
+  languages: [],
+  email: "maya@example.com",
+  phone: null,
+  location: null,
+  links: [],
+  workAuthorization: [],
+  preferences: {},
+  updatedAt: "2026-12-03T09:00:00.000Z",
+};
+const LUMEN: StoredEntry = {
+  id: 1,
+  type: "role",
+  org: "Lumen Atlas",
+  title: "Senior frontend engineer",
+  startDate: "2022-03",
+  endDate: null,
+  bullets: ["Leads the web team."],
+  skills: ["React"],
+  useInCvs: true,
+  roleId: null,
+};
+const CHARTS: StoredEntry = {
+  ...LUMEN,
+  id: 3,
+  type: "project",
+  title: "Charting library",
+  bullets: ["Built the charts behind the dashboard."],
+  skills: ["TypeScript", "React"],
+  roleId: 1,
+};
+const cv = (entryIds: number[], summary = "Seven years of web apps."): StoredCv => ({
+  id: 1,
+  name: "Frontend",
+  language: "en",
+  title: "Senior frontend engineer",
+  summary,
+  entryIds,
+  template: "classic",
+  lastUsedAt: null,
+  updatedAt: "2026-12-03T09:00:00.000Z",
+});
+const WORDS: CvWords = {
+  summary: "Summary",
+  experience: "Experience",
+  education: "Education",
+  certifications: "Certifications",
+  otherEntries: "Other experience",
+  skills: "Skills",
+  years: (from, to) => `${from} to ${to}`,
+  toNow: (from) => `${from} to now`,
+};
+const SOURCE: CvSource = {
+  cv: cv([1, 3]),
+  profile: PROFILE,
+  entries: [LUMEN, CHARTS],
+  words: WORDS,
+};
+
+const SUMMARY = "Seven years of web apps, four on the charts of a map dashboard.";
+const BULLET = "Built the dashboard's charts in TypeScript.";
+const PATCHES: readonly Patch[] = [
+  { kind: "replace_summary", text: SUMMARY, cites: [1] },
+  { kind: "rewrite_bullet", entry: 3, bullet: 0, text: BULLET, cites: [3] },
+  { kind: "reorder_skills", skills: ["TypeScript", "React"], cites: [3] },
+];
+const LUMEN_NAME = "Lumen Atlas · Senior frontend engineer";
+const CHARTS_NAME = "Lumen Atlas · Charting library";
+
+void test("the card shows the CV as it prints, each change on the line it rewrites, with the entries it draws on", () => {
+  assert.deepEqual(tailoredCard(SOURCE, PATCHES), {
+    language: "en",
+    name: "Maya Haddad",
+    headline: "Senior frontend engineer",
+    sections: [
+      {
+        heading: "Summary",
+        lines: [
+          {
+            text: SUMMARY,
+            was: "Seven years of web apps.",
+            change: { index: 0, sources: [LUMEN_NAME] },
+          },
+        ],
+      },
+      {
+        heading: "Skills",
+        lines: [
+          {
+            text: "TypeScript · React",
+            was: "React · TypeScript",
+            change: { index: 2, sources: [CHARTS_NAME] },
+          },
+        ],
+      },
+      {
+        heading: "Lumen Atlas · Senior frontend engineer · 2022 to now",
+        lines: [
+          { text: "Leads the web team." },
+          {
+            text: BULLET,
+            was: "Built the charts behind the dashboard.",
+            change: { index: 1, sources: [CHARTS_NAME] },
+          },
+        ],
+      },
+    ],
+  });
+});
+
+void test("a summary the CV did not have is added, with no line before it", () => {
+  const card = tailoredCard({ ...SOURCE, cv: cv([1, 3], "") }, PATCHES.slice(0, 1));
+  assert.deepEqual(card.sections[0], {
+    heading: "Summary",
+    lines: [{ text: SUMMARY, change: { index: 0, sources: [LUMEN_NAME] } }],
+  });
+});
+
+void test("a change that no longer fits the CV, as after its entry left the profile, shows nowhere", () => {
+  const card = tailoredCard({ ...SOURCE, cv: cv([1]), entries: [LUMEN] }, PATCHES);
+  const changed = card.sections.flatMap((section) =>
+    section.lines.flatMap((line) => (line.change === undefined ? [] : [line.change.index])),
+  );
+  assert.deepEqual(changed, [0]);
+});
+
+void test("the printed CV takes the changes the person kept, and no other", () => {
+  const printed = tailoredPrint(SOURCE, PATCHES, [1, 2]);
+  assert.equal(printed.summary, "Seven years of web apps.");
+  assert.deepEqual(printed.skills, ["TypeScript", "React"]);
+  assert.deepEqual(printed.sections[0]?.entries[0]?.bullets, ["Leads the web team.", BULLET]);
+});
+
+void test("a kept change that no longer fits the CV is refused, and nothing prints", () => {
+  const gone = { ...SOURCE, cv: cv([1]), entries: [LUMEN] };
+  assert.throws(() => tailoredPrint(gone, PATCHES, [0, 1]), /change 1/);
+});

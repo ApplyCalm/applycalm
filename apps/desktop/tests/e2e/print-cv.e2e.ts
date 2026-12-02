@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { textOf } from "@applycalm/resume-engine/extract";
 import { freshFolder, LIMIT } from "./app.ts";
 import { PRINT_CVS, type PrintCvName } from "./print-cvs.ts";
+import { assertInOrder } from "./read-back.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const electron: unknown = createRequire(join(here, "..", "..", "package.json"))("electron");
@@ -35,17 +36,6 @@ const pageCount = (pdf: Uint8Array) =>
       .toString("latin1")
       .matchAll(/\/Type\s*\/Page(?!s)/g),
   ].length;
-
-/** Every line in the text, in this order, however the reader broke or spaced them. */
-function assertInOrder(text: string, lines: readonly string[]) {
-  const flat = text.replace(/\s+/g, " ");
-  let from = 0;
-  for (const line of lines) {
-    const at = flat.indexOf(line, from);
-    assert.ok(at >= from, `"${line}" is missing or out of order`);
-    from = at + line.length;
-  }
-}
 
 void test(
   "an English CV prints as text a reader gets whole and in order, over two pages",
