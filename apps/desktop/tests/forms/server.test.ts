@@ -49,3 +49,16 @@ void test("the pages for signing in and for links are served, and none is a form
     assert.doesNotMatch(await response.text(), /<form\b/, page);
   }
 });
+
+void test("the employer's page holds the application form in a frame from another site", async () => {
+  const response = await fetch(server.pageUrl("employer"));
+  const page = await response.text();
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(page, /<form\b/);
+  const frame = /<iframe\b[^>]*\bsrc="([^"]+)"/.exec(page)?.[1] ?? "";
+  const board = new URL(frame);
+  const employer = new URL(server.pageUrl("employer"));
+  assert.equal(board.hostname, "localhost");
+  assert.equal(board.port, employer.port);
+  assert.equal(board.pathname, "/greenhouse");
+});
