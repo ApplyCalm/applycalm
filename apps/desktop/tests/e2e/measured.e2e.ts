@@ -56,6 +56,7 @@ const SCREENS = [
   "cv/import/review",
   "cv/import/no-name",
   "cv/import/failed",
+  "cv/import/edit",
 ] as const;
 const LANGUAGES = ["en", "ar"] as const;
 const shots = freshFolder("shots");

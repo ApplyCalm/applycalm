@@ -15,6 +15,7 @@ import { isNotBuilt, NotBuilt } from "../frame/NotBuilt.tsx";
 import { SettingsPage } from "../settings/SettingsPage.tsx";
 import {
   CODEX_VERSION,
+  EDITED_ENTRY,
   FILES,
   OTHER_PROVIDER,
   PROBLEM_FILES,
@@ -66,6 +67,7 @@ const IMPORT_VIEWS: Readonly<Record<string, ImportView>> = {
   refused: { step: "refused", files: READY_FILES, reason: "signedOut", version: CODEX_VERSION },
   nothing: { step: "nothing", files: READY_FILES },
   review: { step: "review", review: REVIEW },
+  edit: { step: "review", review: REVIEW },
   "no-name": { step: "review", review: NO_NAME_REVIEW },
   failed: { step: "failed", files: READY_FILES },
 };
@@ -81,7 +83,8 @@ function MadeUpPage({ route, state }: PreviewProps) {
       <ImportPage
         route={route}
         view={importView(part)}
-        editHref="#preview/cv/import/review"
+        canEdit
+        opened={part === "edit" ? EDITED_ENTRY : undefined}
         state={state}
       />
     );

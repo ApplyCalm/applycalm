@@ -12,8 +12,15 @@ const KINDS: Record<ButtonKind, string> = {
 
 export const FOCUS = "outline-accent focus-visible:outline-2 focus-visible:outline-offset-2";
 
+/** "small" is the size of an Edit beside a row, as My profile's links to its forms are. */
+const SIZES = {
+  usual: "h-9 gap-2 px-3 text-body font-medium",
+  small: "h-8 gap-1.5 px-2 text-small",
+} as const;
+
 interface ButtonProps extends ComponentProps<"button"> {
   readonly kind?: ButtonKind;
+  readonly size?: keyof typeof SIZES;
   readonly icon?: LucideIcon;
   /** The icon points along the line, so it is mirrored in Arabic. */
   readonly pointing?: boolean;
@@ -22,6 +29,7 @@ interface ButtonProps extends ComponentProps<"button"> {
 /** A button with words, and an icon when it is a main action (DESIGN.md, Standing rules). */
 export function Button({
   kind = "quiet",
+  size = "usual",
   icon,
   pointing = false,
   children,
@@ -32,7 +40,7 @@ export function Button({
     <button
       type="button"
       {...rest}
-      className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-control px-3 text-body font-medium ${FOCUS} ${KINDS[kind]} ${className}`}
+      className={`inline-flex shrink-0 items-center rounded-control ${SIZES[size]} ${FOCUS} ${KINDS[kind]} ${className}`}
     >
       {icon === undefined ? null : <Icon icon={icon} pointing={pointing} />}
       {children}

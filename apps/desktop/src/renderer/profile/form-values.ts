@@ -32,7 +32,7 @@ const linesOf = (text: string): string[] =>
     .filter((line) => line !== "");
 
 // A person writing Arabic separates a list with "،" as often as with ",".
-const skillsOf = (text: string): string[] =>
+export const skillsOf = (text: string): string[] =>
   text
     .split(/[,،]/)
     .map((skill) => skill.trim())

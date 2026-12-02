@@ -1,26 +1,14 @@
-import { Files, FileText, Pencil } from "lucide-react";
+import { FileText } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import type {
-  ContactChoice,
-  ImportReview,
-  ReviewEntry,
-  ReviewGroup,
-} from "../../shared/import-review.ts";
+import type { ContactChoice, ImportReview, ReviewGroup } from "../../shared/import-review.ts";
 import { useLanguage } from "../i18n.ts";
 import { years } from "../profile/Profile.tsx";
 import { languageName } from "../workspace/words.ts";
-import {
-  CheckboxField,
-  ChoiceGroup,
-  ContentText,
-  Dot,
-  FOCUS,
-  Icon,
-  TextField,
-} from "@applycalm/ui";
+import { ChoiceGroup, Dot, Icon, TextField } from "@applycalm/ui";
 import type { Fields } from "../profile/form-values.ts";
+import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
 import { FIELD } from "./view.ts";
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
@@ -85,70 +73,6 @@ function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
   );
 }
 
-/** Where the agent found the entry: both files, merged into one, or one of them. */
-function Source({ files }: { readonly files: readonly string[] }) {
-  const { t } = useTranslation();
-  const [only] = files;
-  const both = files.length > 1 || only === undefined;
-  return (
-    <span className="flex min-w-0 items-center gap-1.5 text-small text-ink-muted">
-      <Icon icon={both ? Files : FileText} />
-      <bdi className="min-w-0 truncate">
-        {both ? t("import.bothFiles") : t("import.onlyIn", { file: only })}
-      </bdi>
-    </span>
-  );
-}
-
-interface FoundRowProps extends Omit<FieldsProps, "problems"> {
-  readonly entry: ReviewEntry;
-  /** The name the row shows: the entry's title, or for a new job's own lines, words about them. */
-  readonly name: string;
-  readonly editHref: string | undefined;
-}
-
-function FoundRow({ entry, name, editHref, fields, change }: FoundRowProps) {
-  const { t } = useTranslation();
-  const keep = FIELD.keep(entry.id);
-  return (
-    <li data-entry={name} className="flex items-start gap-4 px-4 py-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-body font-medium">
-          <CheckboxField
-            label={name}
-            defaultChecked={fields(keep) === "on"}
-            onCheckedChange={(checked) => change(keep, checked ? "on" : "")}
-          />
-        </span>
-        <div className="flex flex-col gap-1 ps-6">
-          <ContentText className="text-small text-ink-muted">{entry.text}</ContentText>
-          <ul className="flex flex-wrap gap-1">
-            {entry.skills.map((skill) => (
-              <li
-                key={skill}
-                className="rounded-chip border border-line px-1.5 text-meta text-ink-muted"
-              >
-                <bdi>{skill}</bdi>
-              </li>
-            ))}
-          </ul>
-          <Source files={entry.files} />
-        </div>
-      </div>
-      {editHref === undefined ? null : (
-        <a
-          href={editHref}
-          aria-label={t("profile.editEntry", { entry: name })}
-          className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2 text-small text-ink hover:bg-sunken ${FOCUS}`}
-        >
-          <Icon icon={Pencil} />
-          {t("profile.edit")}
-        </a>
-      )}
-    </li>
-  );
-}
-
 /** The year of a month the files give, as YYYY or YYYY-MM. */
 const yearOf = (month: string): number => Number(month.slice(0, 4));
 
@@ -170,7 +94,7 @@ function JobYears({ group }: { readonly group: ReviewGroup }) {
 
 interface FoundJobProps extends Omit<FieldsProps, "problems"> {
   readonly group: ReviewGroup;
-  readonly editHref: string | undefined;
+  readonly editing: EntryEditing | undefined;
 }
 
 /** A job's heading: where, the role, its years, and whether My profile holds it. */
@@ -211,7 +135,9 @@ function FoundJobEntries({ group, ...rest }: FoundJobProps) {
             key={entry.id}
             entry={entry}
             name={
-              entry.type === "role" ? t("import.jobDetails", { role: group.role }) : entry.title
+              entry.type === "role"
+                ? t("import.jobDetails", { role: group.role })
+                : rest.fields(FIELD.entryName(entry.id))
             }
             {...rest}
           />
@@ -256,7 +182,7 @@ function ContactChoiceField({ choice, fields, change }: ContactChoiceProps) {
 interface GroupsProps extends Omit<FieldsProps, "problems"> {
   readonly title: string;
   readonly groups: readonly ReviewGroup[];
-  readonly editHref: string | undefined;
+  readonly editing: EntryEditing | undefined;
 }
 
 /** A section of found entries, each under its heading, or nothing when it has none. */
@@ -286,12 +212,12 @@ function NameField({ fields, change, problems }: FieldsProps) {
 }
 
 /** What the review holds and asks. Until the review has Edit, it asks only for unticking. */
-function FoundIntro({ editHref }: { readonly editHref: string | undefined }) {
+function FoundIntro({ editing }: { readonly editing: EntryEditing | undefined }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-1">
       <p className="text-body">
-        {editHref === undefined ? t("import.foundUntick") : t("import.found")}
+        {editing === undefined ? t("import.foundUntick") : t("import.found")}
       </p>
       <p className="text-small text-ink-muted">{t("import.leftOut")}</p>
     </div>
@@ -300,17 +226,17 @@ function FoundIntro({ editHref }: { readonly editHref: string | undefined }) {
 
 interface ReviewFoundProps extends FieldsProps {
   readonly review: ImportReview;
-  /** Where an entry's Edit goes, or undefined while the review has no Edit. */
-  readonly editHref: string | undefined;
+  /** Which entry is open for editing, or undefined while the review has no Edit. */
+  readonly editing: EntryEditing | undefined;
 }
 
 /** What the agent found in the files, for the person to check before anything is saved. */
-export function ReviewFound({ review, editHref, ...state }: ReviewFoundProps) {
+export function ReviewFound({ review, editing, ...state }: ReviewFoundProps) {
   const { t } = useTranslation();
   const { fields, change } = state;
   return (
     <div className="flex flex-col gap-8">
-      <FoundIntro editHref={editHref} />
+      <FoundIntro editing={editing} />
       <Section title={t("import.cvs")}>
         <ul className="flex flex-col gap-3">
           {review.cvs.map((cv, at) => (
@@ -334,14 +260,14 @@ export function ReviewFound({ review, editHref, ...state }: ReviewFoundProps) {
       <Groups
         title={t("profile.experience")}
         groups={review.groups.filter((group) => group.role !== "")}
-        editHref={editHref}
+        editing={editing}
         fields={fields}
         change={change}
       />
       <Groups
         title={t("import.otherEntries")}
         groups={review.groups.filter((group) => group.role === "")}
-        editHref={editHref}
+        editing={editing}
         fields={fields}
         change={change}
       />

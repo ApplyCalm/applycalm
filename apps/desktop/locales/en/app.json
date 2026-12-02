@@ -335,6 +335,8 @@
     "cvName": "Name",
     "cvTitle": "Title",
     "cvFieldOf": "for the CV from {{file}}",
+    "entryFieldOf": "of the entry {{entry}}",
+    "done": "Done",
     "fromFile": "From {{file}}",
     "fullNameChoice": "Full name: the files give two",
     "emailChoice": "Email: the files give two",

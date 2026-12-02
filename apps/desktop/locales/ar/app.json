@@ -335,6 +335,8 @@
     "cvName": "الاسم",
     "cvTitle": "المسمّى",
     "cvFieldOf": "للسيرة الذاتية من {{file}}",
+    "entryFieldOf": "للبند {{entry}}",
+    "done": "تم",
     "fromFile": "من {{file}}",
     "fullNameChoice": "الاسم الكامل: في الملفين اسمان",
     "emailChoice": "البريد الإلكتروني: في الملفين عنوانان",
