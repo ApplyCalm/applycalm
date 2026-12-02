@@ -14,10 +14,21 @@ import {
   FitOpen,
   JobNotRecorded,
   NoFitProposed,
+  NoRouteYet,
   proposeCv,
+  SiteNotConfirmed,
 } from "../src/fit.ts";
 import { addEntry, type Entry } from "../src/profile.ts";
-import { askSite, proposeRoute, runsOf, SiteAskOpen, startRun } from "../src/runs.ts";
+import {
+  answerSite,
+  askSite,
+  endRun,
+  proposeRoute,
+  RunEnded,
+  runsOf,
+  SiteAskOpen,
+  startRun,
+} from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, plain, run } from "./folder.ts";
 
@@ -56,6 +67,9 @@ const cvOf = (name: string, entryIds: readonly number[]): Cv => ({
   template: "clean-classic",
 });
 const REASONS = ["It leads with the map renderer, which this job owns", "It is in English"];
+const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
+const HOST = "apply.workable.example";
+const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
 
 // 2026-12-03 at 09:30 UTC, then a minute at a time, so each saved time is known.
 const NOW = Date.UTC(2026, 11, 3, 9, 30);
@@ -70,11 +84,12 @@ const atTime = <A, E>(
 const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   run(storageLayer(folder), Effect.flip(effect));
 
-/** An application whose job is recorded, a run of it, and two CVs, at NOW. */
-const recorded = async (folder: string) => {
+/** An application whose job is recorded, a run of it, and two CVs, at NOW, routed when `routed`. */
+const recorded = async (folder: string, routed = true) => {
   const application = await atTime(folder, NOW, addApplication(KESTREL));
   await atTime(folder, NOW, recordJob(folder, application, JOB));
   const runId = await atTime(folder, NOW, startRun(application, "codex"));
+  if (routed) await atTime(folder, NOW, proposeRoute(runId, BOARD));
   const role = await atTime(folder, NOW, addEntry(ROLE));
   const maps = await atTime(folder, NOW, addCv(cvOf("Maps", [role])));
   const support = await atTime(folder, NOW, addCv(cvOf("Support", [role])));
@@ -113,9 +128,12 @@ void test("a proposal keeps the CV and why in the run's feed, and the fit card w
     const { application, runId, support } = await recorded(folder);
     await atTime(folder, NOW + MINUTE, proposeCv(runId, { cv: support, reasons: REASONS }));
     const [kept] = await run(storageLayer(folder), runsOf(application));
-    assert.deepEqual(kept?.events, [
-      { kind: "fit", cv: support, reasons: REASONS, at: iso(NOW + MINUTE) },
-    ]);
+    assert.deepEqual(kept?.events.at(-1), {
+      kind: "fit",
+      cv: support,
+      reasons: REASONS,
+      at: iso(NOW + MINUTE),
+    });
     assert.deepEqual(await columns(folder), [{ status: "needs_you", cv: null }]);
   }));
 
@@ -130,8 +148,8 @@ void test("a CV that is not the person's, or a job not read yet, is refused, and
     assert.ok(early instanceof JobNotRecorded);
     const runs = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(
-      runs.flatMap((kept) => kept.events),
-      [],
+      runs.flatMap((kept) => kept.events).map((event) => event.kind),
+      ["agent"],
     );
   }));
 
@@ -157,6 +175,30 @@ const inSecond = async (folder: string) => {
   await atTime(folder, NOW, askSite(runId, "apply.workable.example"));
   return { application, runId };
 };
+
+void test("a proposal waits for a route, and on the employer's site for the person's yes", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder, false);
+    const proposal = { cv: maps, reasons: REASONS };
+    assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof NoRouteYet);
+    const onSite = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
+    await atTime(folder, NOW, proposeRoute(runId, onSite));
+    assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof SiteNotConfirmed);
+    await atTime(folder, NOW, askSite(runId, HOST));
+    assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof SiteAskOpen);
+    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+    await atTime(folder, NOW + MINUTE, proposeCv(runId, proposal));
+    const [kept] = await run(storageLayer(folder), runsOf(application));
+    assert.equal(kept?.events.at(-1)?.kind, "fit");
+  }));
+
+void test("a run that ended proposes no CV", () =>
+  inFolder(async (folder) => {
+    const { runId, maps } = await recorded(folder);
+    await atTime(folder, NOW, endRun(runId, "ended"));
+    const late = await failure(folder, proposeCv(runId, { cv: maps, reasons: REASONS }));
+    assert.ok(late instanceof RunEnded);
+  }));
 
 void test("the person's choice sets the application's CV, marks it used, and the agent works on", () =>
   inFolder(async (folder) => {

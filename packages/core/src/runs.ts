@@ -108,6 +108,18 @@ export type RouteProposal = typeof RouteProposal.Type;
 
 export class RunNotFound extends Data.TaggedError("RunNotFound")<{ readonly id: number }> {}
 
+/** The run has ended, so a call of its agent still in flight changes nothing more. */
+export class RunEnded extends Data.TaggedError("RunEnded")<{ readonly id: number }> {}
+
+/** Fails unless run `id` is at work, as every call of its agent needs. The person's answers do not. */
+export const atWork = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [row] = yield* sql<{ state: string }>`SELECT state FROM agent_runs WHERE id = ${id}`;
+    if (row === undefined) yield* new RunNotFound({ id });
+    else if (row.state !== "working") yield* new RunEnded({ id });
+  });
+
 /** A route on the employer's site names no page with the form. */
 export class RouteNeedsAddress extends Data.TaggedError("RouteNeedsAddress")<{
   readonly id: number;
@@ -183,7 +195,9 @@ export const addRunEvent = (id: number, event: RunEventInput) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
-    yield* sql.withTransaction(append(id, [{ ...event, at: happened }]));
+    yield* sql.withTransaction(
+      Effect.andThen(atWork(id), append(id, [{ ...event, at: happened }])),
+    );
   });
 
 /**
@@ -262,6 +276,7 @@ export const proposeRoute = (id: number, route: RouteProposal) =>
       return [step];
     });
     const proposing = Effect.gen(function* () {
+      yield* atWork(id);
       yield* noAskWaiting((yield* routeOf(id)).application);
       const application = yield* append(id, [...(yield* found), said]);
       yield* changeApplication(application, { route: route.kind, apply_url: route.url ?? null });
@@ -313,6 +328,7 @@ export const askSite = (id: number, domain: string) =>
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     const asking = Effect.gen(function* () {
+      yield* atWork(id);
       const { application, address, host } = yield* routedSite(id, domain);
       yield* noAskWaiting(application);
       yield* append(id, [{ kind: "site", address, domain: host, at: happened }]);
