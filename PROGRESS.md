@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before: the runs in core (`run-storage`, 68), `ac_route_propose` and `ac_site_confirm` (`route-site-tools`, 69), the run's undrawn states (`run-drawn`, 70), the live run up to the site card (`job-run`, 71), the fit card's CV in core (`fit-storage`, 72), `ac_resume_list` and `ac_resume_propose` (`cv-tools`, 73) and the live fit card (`fit-run`, 74). The owner reads 69, 73 and 74's fit prompt line by line (rule 28). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 12. The 64 pictures of 70 and 74 wait for the owner, so the measured pass fails on them.
 
-Now: CodeRabbit's three findings on 74. A run proposes no CV once the person answered the card, and `ac_resume_propose` says so in words the owner reads line by line (rule 28). The app's own fit turn never stops a turn the person started since, and the fit card's journeys run in both languages. Next: tailoring with the PDF save, which starts after Tailor and fill.
+Next: tailoring with the PDF save, which starts after Tailor and fill.
 
 ## Next
 
@@ -64,6 +64,7 @@ Now: CodeRabbit's three findings on 74. A run proposes no CV once the person ans
 46. As a task of its own, which the owner reads line by line (rule 28), give the fit turn only the tools it needs, the profile and CV tools. Today only its prompt stops it typing into a field of the site the person confirmed.
 47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
 48. Keep the measured pass inside its 120 s limit as end-to-end files grow: on 2026-12-03 its light run took 104 s, and once timed out.
+49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it. No test makes that happen on cue (CodeRabbit, pull request 74).
 
 ## Questions
 
@@ -84,6 +85,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-03 CodeRabbit's three findings on pull request 74: a job takes one CV proposal, so one after Skip no longer moves the application back out of Archived, and `ac_resume_propose` tells the agent the person already answered; ApplyCalm's own fit turn starts only when no turn is at work, so it never stops one the person started since; and both fit journeys run in English and Arabic. The tests of the first failed first; no test makes the second happen on cue (Next 49). The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-03 The live fit card: after the person's yes on the site card, or a first turn that ends on a job board or email route, a turn proposes one of the person's CVs, and the card offers them all. Tailor and fill, on the card or in the header, keeps the CV picked, and Skip moves the application to Archived. With no CV, the feed says so, with Try again, which goes on with the turn that is due.
 - 2026-12-03 `ac_resume_propose` says what to do before the route and before the person's yes on the employer's site, and `ac_job_record` refuses a record that arrives after its run ended, so nothing is kept after "You stopped the agent". Each test failed first. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-03 `ac_resume_list` and `ac_resume_propose` on each run's tool server: the agent reads the person's CVs without the entries kept out of CVs, and proposes one with its reasons once the job is recorded, which answers at once and leaves the card to the person. A CV that is not the person's, a job not read yet and a second proposal while a card waits are refused with words the agent can act on. Each test failed first. The oldest log line moved to `docs/log/2026-12.md`.
@@ -110,4 +112,3 @@ Each one waits for the owner.
 - 2026-12-02: Every key press asks layer 6 on `guard-keys`, as the owner chose: ArrowDown on a radio of a site nobody confirmed had ticked the next one.
 - 2026-12-02: The owner's answers in the act engine (#64): an upload names a file by its path inside the application's folder, and a dropdown the page draws itself goes to the person.
 - 2026-12-02: The engine's part of `ac_browser_act` on `browser-act`: an act on an element of the latest read, only when the guard allows it, shown on the board's filled form against every way to submit it.
-- 2026-12-02 The agent opens a page in the application's tab with `ac_browser_navigate`: the job link, a link of its latest read by ref, or a named site's home address. The tool is not read-only, so Codex asks and ApplyCalm allows its own server. It takes no tab id until child tabs come, as the owner chose. A test failed first. The oldest log line moved to `docs/log/2026-12.md`.
