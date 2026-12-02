@@ -346,6 +346,9 @@ void test(
     });
     assert.deepEqual(consent["unread"], { refused: "not_read" });
     assert.deepEqual(consent["stale"], { refused: "unknown_element" });
+    // Every key press asks where it lands, as the owner chose on 2026-12-02, so no radio moved.
+    assert.deepEqual(consent["arrow"], { handoff: "site_not_confirmed" });
+    assert.doesNotMatch(text(consent["afterArrow"]), /radio "[^"]*" \[checked\]/);
     for (const done of ["agree", "phone", "scroll"]) assert.deepEqual(consent[done], ACTED, done);
     // A dropdown that is not a <select> needs clicks, so it goes to the person, as the owner chose
     // on 2026-12-02.
