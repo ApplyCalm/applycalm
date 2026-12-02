@@ -17,6 +17,8 @@ interface NewWorkspaceProps {
   readonly state: SettingsState;
   /** Drives the real tab, where a preview page draws the browser from the design. */
   readonly live?: boolean;
+  /** The link on a restricted site the page opens on, as the preview draws it. */
+  readonly refusedAt?: Refused;
 }
 
 /** One of the three ways to add a job (PRD, Journey B step 1). */
@@ -51,7 +53,7 @@ function AddJob() {
 }
 
 /** A link on a restricted site starts no run: the feed says so and asks for the job. */
-interface Refused {
+export interface Refused {
   readonly link: string;
   readonly site: string;
   readonly at: Date;
@@ -65,9 +67,9 @@ async function startJob(sent: string, refuse: (refused: Refused) => void): Promi
 }
 
 /** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
-export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) {
+export function NewWorkspace({ route, state, live = false, refusedAt }: NewWorkspaceProps) {
   const { t } = useTranslation();
-  const [refused, setRefused] = useState<Refused>();
+  const [refused, setRefused] = useState<Refused | undefined>(refusedAt);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
       <div

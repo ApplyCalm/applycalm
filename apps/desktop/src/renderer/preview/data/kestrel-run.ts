@@ -50,6 +50,13 @@ const ANSWERED: FeedItem = {
 /** After Not this site: no site, and no route, which the person's no withdrew. */
 const { site: _asked, waiting: _asking, route: _withdrawn, ...read } = kestrel;
 
+/** A link on LinkedIn, which starts no run, so the page stays on the new application. */
+export const KESTREL_REFUSED = {
+  link: "https://www.linkedin.com/jobs/view/4012345678",
+  site: "linkedin.com",
+  at: at(11, 9),
+};
+
 export const KESTREL_RUN: Readonly<Record<string, RunState>> = {
   reading: {
     unread: true,
@@ -85,16 +92,6 @@ export const KESTREL_RUN: Readonly<Record<string, RunState>> = {
       status: "inProgress",
       changed: at(11, 14),
       feed: [...kestrel.feed.slice(0, -1), ANSWERED],
-    },
-  },
-  restricted: {
-    unread: true,
-    application: {
-      ...blank,
-      feed: [
-        { kind: "person", at: at(11, 9), text: "https://www.linkedin.com/jobs/view/4012345678" },
-        { kind: "restricted", at: at(11, 9), site: "LinkedIn" },
-      ],
     },
   },
   provider: {
