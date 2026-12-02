@@ -1,0 +1,109 @@
+// Runs the desktop app for development, as T3 Code's desktop dev mode does:
+//   bun run desktop:dev
+// Vite serves the page with hot reload. Bun bundles the main process and the preload script into
+// apps/desktop/dist/dev, and Electron restarts when their code changes. The dev app keeps its data
+// in a folder of its own, "ApplyCalm Dev", apart from a person's build.
+import { type ChildProcess, spawn } from "node:child_process";
+import { mkdirSync, rmSync, watch, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+
+const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
+const out = join(desktop, "dist", "dev");
+const src = (path: string) => join(desktop, "src", path);
+const electron: unknown = createRequire(join(desktop, "package.json"))("electron");
+if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
+const electronBinary = electron;
+
+async function bundleMain(): Promise<boolean> {
+  const define = { APPLYCALM_TEST_BUILD: "false", APPLYCALM_DEV_BUILD: "true" };
+  const results = await Promise.all([
+    Bun.build({
+      entrypoints: [src("main/main.ts")],
+      outdir: out,
+      naming: "main.js",
+      target: "node",
+      format: "esm",
+      external: ["electron"],
+      define,
+    }),
+    // A sandboxed preload cannot import, so it is one CommonJS file.
+    Bun.build({
+      entrypoints: [src("preload/preload.ts")],
+      outdir: out,
+      naming: "preload.cjs",
+      target: "node",
+      format: "cjs",
+      external: ["electron"],
+    }),
+  ]);
+  for (const log of results.flatMap((result) => result.logs)) console.error(log);
+  return results.every((result) => result.success);
+}
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+const manifest = { name: "applycalm", productName: "ApplyCalm", type: "module", main: "main.js" };
+writeFileSync(join(out, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+
+// Vite takes the next free port when its own is taken.
+const page = await createServer({
+  configFile: join(desktop, "vite.config.ts"),
+  root: src("renderer"),
+  server: { host: "127.0.0.1" },
+});
+await page.listen();
+const pageAddress = page.resolvedUrls?.local[0];
+if (pageAddress === undefined) throw new Error("Vite's dev server gave no address");
+
+let app: ChildProcess | undefined;
+let restarting = false;
+
+function startApp(): void {
+  // Electron started as Node would run no window.
+  const { ELECTRON_RUN_AS_NODE: _asNode, ...inherited } = process.env;
+  const env = { ...inherited, APPLYCALM_DEV_URL: pageAddress };
+  const started = spawn(electronBinary, [join(out, "main.js")], { stdio: "inherit", env });
+  started.on("exit", () => {
+    if (app !== started) return;
+    app = undefined;
+    // The person closed the app: the dev run ends with it.
+    if (!restarting) void stop();
+  });
+  app = started;
+}
+
+async function stop(): Promise<void> {
+  app?.kill();
+  await page.close();
+  process.exit(0);
+}
+
+async function restart(): Promise<void> {
+  restarting = true;
+  const running = app;
+  if (running !== undefined) {
+    const exited = new Promise((done) => running.once("exit", done));
+    running.kill();
+    await exited;
+  }
+  if (await bundleMain()) startApp();
+  else console.error("The main process did not build. Save a fix to try again.");
+  restarting = false;
+}
+
+let pending: ReturnType<typeof setTimeout> | undefined;
+for (const folder of ["main", "preload", "shared"]) {
+  watch(src(folder), { recursive: true }, () => {
+    clearTimeout(pending);
+    pending = setTimeout(() => void restart(), 150);
+  });
+}
+process.on("SIGINT", () => void stop());
+process.on("SIGTERM", () => void stop());
+
+if (!(await bundleMain())) throw new Error("The main process did not build");
+startApp();
+console.log(`ApplyCalm runs in dev mode. The page is served from ${pageAddress}`);

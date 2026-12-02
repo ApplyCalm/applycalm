@@ -21,6 +21,7 @@ Ask every decision with your question tool (`AskUserQuestion` in Claude Code). N
 | `bun run fmt`           | Formats every file. Run it before `bun run check`                                                         |
 | `bun run test`          | Runs the tests alone                                                                                      |
 | `bun run desktop:build` | Builds the desktop app into `apps/desktop/dist/pack`                                                      |
+| `bun run desktop:dev`   | Runs the desktop app for development: the page with hot reload, and the main process restarted on change  |
 | `bun run desktop:e2e`   | Builds a test copy of the desktop app and runs its end-to-end tests on Electron's Node, in the background |
 
 Work on a branch and open a pull request. The branch rules on `main` refuse a direct push, a force push and a pull request with a failing check. The pull request is merged by rebase, so every commit keeps its message. The owner merges. An agent never merges.
