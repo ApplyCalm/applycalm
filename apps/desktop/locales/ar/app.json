@@ -370,5 +370,14 @@
     "providerAsk": "ترسل إعدادات Codex عمله، ومعه نص ملفاتك، إلى {{provider}} لا إلى OpenAI. أترسل هذا الاستيراد إلى هناك؟",
     "providerYes": "الإرسال إلى هناك",
     "providerOnce": "لا يسأل ApplyCalm مجدداً إلا إذا تغيّر هذا الإعداد."
+  },
+  "cvSheet": {
+    "experience": "الخبرة",
+    "education": "التعليم",
+    "certifications": "الشهادات",
+    "otherEntries": "خبرات أخرى",
+    "skills": "المهارات",
+    "years": "{{from}} إلى {{to}}",
+    "toNow": "{{from}} حتى الآن"
   }
 }

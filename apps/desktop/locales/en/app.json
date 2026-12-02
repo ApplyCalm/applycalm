@@ -370,5 +370,14 @@
     "providerAsk": "Your Codex settings send its runs, with the text of your files, to {{provider}}, not to OpenAI. Send this import there?",
     "providerYes": "Send it there",
     "providerOnce": "ApplyCalm asks again only if this setting changes."
+  },
+  "cvSheet": {
+    "experience": "Experience",
+    "education": "Education",
+    "certifications": "Certifications",
+    "otherEntries": "Other experience",
+    "skills": "Skills",
+    "years": "{{from}} to {{to}}",
+    "toNow": "{{from}} to now"
   }
 }
