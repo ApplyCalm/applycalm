@@ -173,9 +173,12 @@ void test(
     );
     assert.deepEqual(navigated["stale"], { refused: "unknown_link" });
     assert.deepEqual(navigated["notARef"], { refused: "unknown_link" });
-    // The link redirects to the restricted site, which is refused once the tab lands there.
+    // The link redirects to the restricted site. The tab stops the redirect before any request
+    // reaches that site, and stays on the links page, as the owner chose on 2026-12-02.
     assert.deepEqual(navigated["toLinkedIn"], { refused: "restricted_site" });
     assert.ok(forms.requests.some((request) => request.path === "/to-linkedin"));
+    assert.ok(!forms.requests.some((request) => request.path === "/company/orchard-lane"));
+    assert.equal(navigated["afterLinkedIn"], links);
     assert.match(JSON.stringify(navigated["toDownload"]), /^\{"failed":".+"\}$/);
     assert.deepEqual(navigated["namedHome"], { failed: "ERR_NAME_NOT_RESOLVED" });
     assert.deepEqual(navigated["unnamedHome"], { refused: "unnamed_host" });
