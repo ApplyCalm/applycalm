@@ -84,13 +84,16 @@ export function structureFaults(found: Structure): string[] {
   return faults;
 }
 
-/** The frame names the product in its sidebar, which hides behind its button in a narrow window. */
+/**
+ * The frame names the product in its sidebar, which hides behind its button in a narrow window,
+ * and under an open dialog's backdrop, as the owner chose on 2026-12-02.
+ */
 export function nameFaults(
   runs: readonly TextRun[],
   product: string,
-  sidebarHidden: boolean,
+  sidebarCovered: boolean,
 ): string[] {
-  if (sidebarHidden || runs.some((run) => run.text === product)) return [];
+  if (sidebarCovered || runs.some((run) => run.text === product)) return [];
   return [`Nothing names the product ${product}`];
 }
 
@@ -246,7 +249,11 @@ export async function measure(page: Page): Promise<string[]> {
   const found = await page.evaluate(structure);
   const axe = await axeFindings(page);
   return [
-    ...nameFaults(runs, "ApplyCalm", found.navigation === 0 && found.sidebarButton),
+    ...nameFaults(
+      runs,
+      "ApplyCalm",
+      (found.navigation === 0 && found.sidebarButton) || found.dialog,
+    ),
     ...textFaults(runs),
     ...overlapFaults(runs),
     ...structureFaults(found),

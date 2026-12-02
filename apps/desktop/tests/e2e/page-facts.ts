@@ -41,6 +41,8 @@ export interface Structure {
   readonly navigation: number;
   /** The frame's button that shows the sidebar when the window is too narrow for it. */
   readonly sidebarButton: boolean;
+  /** A modal dialog shows, and its backdrop covers the frame. */
+  readonly dialog: boolean;
   readonly parts: readonly Part[];
   readonly width: number;
 }
@@ -143,7 +145,10 @@ export function structure(): Structure {
     });
   const sidebarButton =
     document.querySelector("[data-part=sidebar-button]")?.checkVisibility() ?? false;
-  return { headings, crowded, forms, navigation, sidebarButton, parts, width: innerWidth };
+  const dialog = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].some((shown) =>
+    shown.checkVisibility(),
+  );
+  return { headings, crowded, forms, navigation, sidebarButton, dialog, parts, width: innerWidth };
 }
 
 /** Every element whose content is cut off or scrolls sideways, apart from an ellipsis. */
