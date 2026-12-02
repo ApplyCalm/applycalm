@@ -50,7 +50,7 @@ export const waha: Application = {
         { at: at(11, 3), step: "readJob" },
       ],
     },
-    { kind: "site", at: at(11, 3), address: "jobs.wahatech.jo", confirmed: true },
+    { kind: "site", at: at(11, 3), address: "jobs.wahatech.jo", answer: "yes" },
     {
       kind: "run",
       at: at(11, 4),

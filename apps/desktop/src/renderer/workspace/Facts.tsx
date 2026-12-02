@@ -30,13 +30,25 @@ export function cvVersion(t: TFunction, cv: UsedCv, language: Language): string 
   return t("facts.cvVersion", { cv: cvOf(cv.from).name, version: count(cv.version, language) });
 }
 
-/** The application's facts as labelled chips, as in Linear. A fact it lacks is left out. */
+/** Whether the application has any fact to show yet. A run that has not read the job has none. */
+function anyFact(application: FactsOf): boolean {
+  const { route, site, deadline, salary, location, cv } = application;
+  return [route, site, deadline, salary, location, cv].some((fact) => fact !== undefined);
+}
+
+/**
+ * The application's facts as labelled chips, as in Linear. A fact it lacks is left out, and with
+ * no fact at all the row is left out, so the header keeps no empty gap.
+ */
 export function Facts({ application }: { readonly application: FactsOf }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  if (!anyFact(application)) return null;
   return (
     <dl aria-label={t("workspace.facts")} className="flex flex-wrap gap-1.5">
-      <Fact name={t("facts.route")}>{routeWord(t, application.route)}</Fact>
+      {application.route === undefined ? null : (
+        <Fact name={t("facts.route")}>{routeWord(t, application.route)}</Fact>
+      )}
       {application.site === undefined ? null : (
         <Fact name={t("facts.site")}>
           {application.siteConfirmed ? (
@@ -57,9 +69,11 @@ export function Facts({ application }: { readonly application: FactsOf }) {
           <bdi className="tabular-nums">{moneyRange(application.salary, language)}</bdi>
         </Fact>
       )}
-      <Fact name={t("facts.location")}>
-        <bdi>{application.location}</bdi>
-      </Fact>
+      {application.location === undefined ? null : (
+        <Fact name={t("facts.location")}>
+          <bdi>{application.location}</bdi>
+        </Fact>
+      )}
       {application.cv === undefined ? null : (
         <Fact name={t("facts.cv")}>
           {/* The app's own words around the CV's name, so they keep the app's direction. */}

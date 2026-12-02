@@ -47,7 +47,7 @@ void test("every CV an application names is one of the person's CVs", () => {
 
 void test("the CV proposed or sent for a job is in the job's language", () => {
   const proposed = fitCards.filter(
-    ({ application, item }) => findCv(item.cv)?.language !== application.page.language,
+    ({ application, item }) => findCv(item.cv)?.language !== application.page?.language,
   );
   const sent = OTHERS.filter(
     (kept) => kept.cv !== undefined && findCv(kept.cv.from)?.language !== kept.job.language,

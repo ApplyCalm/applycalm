@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookmarkPlus,
+  BookOpen,
   Globe,
   Hand,
   PenLine,
@@ -51,9 +52,16 @@ export function Tabs({ tabs, off = false }: TabsProps) {
   );
 }
 
+interface DrivingProps {
+  readonly agent: boolean;
+  /** The agent drives only to read, before it fills any form. */
+  readonly reads?: boolean;
+}
+
 /** The signature: who drives the browser, the agent or the person (DESIGN.md). */
-export function DrivingMark({ agent }: { readonly agent: boolean }) {
+export function DrivingMark({ agent, reads = false }: DrivingProps) {
   const { t } = useTranslation();
+  const agentWords = reads ? t("browser.agentReading") : t("browser.agentDriving");
   const look = agent
     ? "border-accent bg-accent-soft text-accent-ink"
     : "border-line-strong bg-raised text-ink";
@@ -62,8 +70,8 @@ export function DrivingMark({ agent }: { readonly agent: boolean }) {
       role="status"
       className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-small font-medium ${look}`}
     >
-      <Icon icon={agent ? PenLine : Hand} />
-      {agent ? t("browser.agentDriving") : t("browser.personDriving")}
+      <Icon icon={agent ? (reads ? BookOpen : PenLine) : Hand} />
+      {agent ? agentWords : t("browser.personDriving")}
     </span>
   );
 }
@@ -151,13 +159,19 @@ export function BrowserPane({ application }: { readonly application: Application
       aria-label={t("browser.label")}
       className="flex min-w-0 flex-1 flex-col"
     >
-      <Tabs tabs={application.tabs} />
+      <Tabs
+        tabs={
+          application.tabs.length === 0
+            ? [{ name: t("browser.newTab"), host: "", path: "" }]
+            : application.tabs
+        }
+      />
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
         <IconButton icon={ArrowLeft} pointing name={t("browser.back")} />
         <IconButton icon={ArrowRight} pointing name={t("browser.forward")} />
         <IconButton icon={RotateCw} name={t("browser.reload")} />
         {current === undefined ? <span className="flex-1" /> : <Address tab={current} />}
-        <DrivingMark agent={agent} />
+        <DrivingMark agent={agent} reads={application.agentReads === true} />
         {agent || took ? (
           <Button
             className="h-8"
@@ -171,7 +185,7 @@ export function BrowserPane({ application }: { readonly application: Application
         ) : null}
         <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} />
       </div>
-      <WebPage page={application.page} />
+      {application.page === undefined ? <NoPage /> : <WebPage page={application.page} />}
     </section>
   );
 }

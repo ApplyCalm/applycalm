@@ -62,7 +62,7 @@ export const fernbrook: Application = {
         { at: at(9, 13), step: "readJob" },
       ],
     },
-    { kind: "site", at: at(9, 13), address: "job-boards.greenhouse.io", confirmed: true },
+    { kind: "site", at: at(9, 13), address: "job-boards.greenhouse.io", answer: "yes" },
     {
       kind: "run",
       at: at(9, 14),

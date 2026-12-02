@@ -43,7 +43,7 @@ export const orchard: Application = {
         { at: at(9, 42), step: "readJob" },
       ],
     },
-    { kind: "site", at: at(9, 42), address: "orchardlane.io", confirmed: true },
+    { kind: "site", at: at(9, 42), address: "orchardlane.io", answer: "yes" },
     {
       kind: "run",
       at: at(9, 45),
