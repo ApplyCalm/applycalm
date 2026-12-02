@@ -53,6 +53,15 @@ export const RunEvent = Schema.Union([
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
+  /** The CV the agent proposes for the job, and why, which the fit card shows (fit.ts). */
+  Schema.Struct({
+    kind: Schema.Literal("fit"),
+    cv: Schema.Int,
+    reasons: Schema.Array(Schema.String),
+    ...at,
+  }),
+  /** The CV the person chose on the fit card. */
+  Schema.Struct({ kind: Schema.Literal("cvChoice"), cv: Schema.Int, ...at }),
   Schema.Struct({ ...Ended.fields, ...at }),
   Schema.Struct({ ...AsksProvider.fields, ...at }),
 ]);
@@ -151,7 +160,7 @@ export const endRun = (id: number, state: "ended" | "failed", note?: RunEndNote)
 const Kept = Schema.Struct({ application: Schema.Int, events: EventsJson });
 
 /** Adds `events` to run `id`, and answers with the run's application. Run it in a transaction. */
-const append = (id: number, events: readonly RunEvent[]) =>
+export const append = (id: number, events: readonly RunEvent[]) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOneOption({
@@ -216,12 +225,16 @@ const waitingAsk = (application: number) =>
   });
 
 /** Fails while a site ask of `application` waits on the person. */
-const noAskWaiting = (application: number) =>
+export const noAskWaiting = (application: number) =>
   Effect.gen(function* () {
     if ((yield* waitingAsk(application)) !== undefined) yield* new SiteAskOpen({ id: application });
   });
 
-const changeApplication = (application: number, columns: Record<string, string | null>) =>
+/** Changes `columns` of the application, with the time it changed. */
+export const changeApplication = (
+  application: number,
+  columns: Record<string, string | number | null>,
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const changed = { ...columns, updated_at: yield* now };
