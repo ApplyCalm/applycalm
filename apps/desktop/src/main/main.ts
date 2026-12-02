@@ -178,7 +178,7 @@ async function start(): Promise<void> {
   const workspace = openWorkspace(join(app.getPath("userData"), "workspace"));
   serveProfile(window, workspace);
   serveCvImport(window, text, await openImportFlow(workspace));
-  serveCvs(window, join(here, "fonts"));
+  serveCvs(window, { workspace, messages: text, fonts: join(here, "fonts") });
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 

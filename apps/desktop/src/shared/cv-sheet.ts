@@ -6,29 +6,33 @@ const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 const Lines = (max: number, each: number) =>
   Schema.Array(Text(each)).check(Schema.isMaxLength(max));
 
+// A job prints its own lines and those of every entry under it, so its bounds hold a whole import.
 const PrintableEntrySchema = Schema.Struct({
-  title: Text(200),
-  org: Text(200),
+  title: Text(500),
+  org: Text(500),
   dates: Text(100),
-  bullets: Lines(60, 1000),
+  bullets: Lines(1000, 2000),
 });
 
-/** What the page may ask the main process to draw: bounded, so one call cannot hold it up. */
+/**
+ * A CV as the main process lists it and the page sends it back to be drawn: bounded, so one call
+ * cannot hold the main process up, with room for any CV an import can save.
+ */
 export const PrintableCvSchema = Schema.Struct({
   language: Text(35),
   direction: Schema.Literals(["ltr", "rtl"]),
-  name: Text(200),
-  title: Text(200),
-  contact: Lines(20, 300),
-  summary: Text(3000),
+  name: Text(500),
+  title: Text(500),
+  contact: Lines(50, 500),
+  summary: Text(10_000),
   skillsHeading: Text(100),
-  skills: Lines(100, 100),
+  skills: Lines(1000, 200),
   sections: Schema.Array(
     Schema.Struct({
       heading: Text(100),
-      entries: Schema.Array(PrintableEntrySchema).check(Schema.isMaxLength(200)),
+      entries: Schema.Array(PrintableEntrySchema).check(Schema.isMaxLength(500)),
     }),
-  ).check(Schema.isMaxLength(20)),
+  ).check(Schema.isMaxLength(10)),
 });
 
 /** A PNG picture of the printed page, as a data address the page's policy lets an image load. */

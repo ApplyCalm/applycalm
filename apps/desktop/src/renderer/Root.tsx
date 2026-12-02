@@ -2,6 +2,7 @@ import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { type ReactNode, useEffect, useState } from "react";
 import { directionOf, type Settings } from "../shared/settings.ts";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
+import { CvsScreen } from "./cvs/CvsScreen.tsx";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { isNotBuilt, NotBuilt } from "./frame/NotBuilt.tsx";
 import { usePerson } from "./frame/use-person.ts";
@@ -32,6 +33,7 @@ interface PageProps {
 function AppPage({ route, state, setAside }: PageProps) {
   if (route === "settings") return <SettingsPage route={route} state={state} setAside={setAside} />;
   if (route === "cv/import") return <ImportScreen route={route} state={state} />;
+  if (route === "cv" || route.startsWith("cv/")) return <CvsScreen route={route} state={state} />;
   if (isNotBuilt(route)) return <NotBuilt route={route} current={route} state={state} />;
   if (route === "profile" || route.startsWith("profile/"))
     return <ProfileScreen key={route} route={route} state={state} />;
