@@ -106,6 +106,8 @@ export type FeedItem =
       readonly headline: string;
       readonly sections: readonly CvSection[];
       readonly approvedAt?: Date;
+      /** Approve CV was pressed, and the PDF was not saved. */
+      readonly saveFailed?: true;
     }
   | {
       readonly kind: "question";
