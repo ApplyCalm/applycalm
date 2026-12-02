@@ -136,10 +136,14 @@ async function perform(
   return ACTED;
 }
 
-/** Playwright's first line on why the act failed, without the name of its call. */
-function failedAct(cause: unknown): ActResult {
+/**
+ * Playwright's first line on why the act failed, without the name of its call, and with the
+ * folder's real path left out, so no path of the person's home reaches the provider.
+ */
+function failedAct(cause: unknown, folder: string): ActResult {
   if (!(cause instanceof Error)) throw cause;
-  return { failed: (cause.message.split("\n")[0] ?? "").replace(/^[\w.]+: /, "") };
+  const line = (cause.message.split("\n")[0] ?? "").replace(/^[\w.]+: /, "");
+  return { failed: folder === "" ? line : line.replaceAll(folder, "the application's folder") };
 }
 
 interface OnElement {
@@ -162,7 +166,9 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return { handoff: decision.reason };
-  return perform(element, control, on.act, on.folder).catch(failedAct);
+  return perform(element, control, on.act, on.folder).catch((cause: unknown) =>
+    failedAct(cause, on.folder),
+  );
 }
 
 async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Promise<ActResult> {
@@ -174,9 +180,10 @@ async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Pro
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   // A wheel turn scrolls as the person would, with no code run on the page.
-  return tab.mouse
-    .wheel(0, direction === "down" ? SCROLL_PX : -SCROLL_PX)
-    .then(() => ACTED, failedAct);
+  return tab.mouse.wheel(0, direction === "down" ? SCROLL_PX : -SCROLL_PX).then(
+    () => ACTED,
+    (cause: unknown) => failedAct(cause, ""),
+  );
 }
 
 /**
