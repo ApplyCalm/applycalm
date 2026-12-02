@@ -20,7 +20,7 @@ export type SnapshotResult =
 
 export interface PageReader {
   readonly snapshot: () => Promise<SnapshotResult>;
-  /** Ends Playwright's connection. The tab stays open, and the person keeps using it. */
+  /** Ends the reader and Playwright's connection. The tab stays open, and the person keeps using it. */
   readonly close: () => Promise<void>;
 }
 
@@ -28,25 +28,39 @@ export interface PageReader {
 const ABORTED = -3;
 
 /**
- * Ends once the tab's page has loaded, failed to, or has its document. Playwright that connects
- * while the first document commits waits on a world the page discarded, as T3 Code found.
+ * Follows whether the tab's document is there to read: from a new page's start until its document
+ * is parsed, its load fails or the tab stops loading. Playwright that connects while a document
+ * commits waits on a world the page discarded, as T3 Code found. A page whose picture never
+ * answers never stops loading, so the wait ends at its document. Returns the wait and its end.
  */
-function settled(page: WebContents): Promise<void> {
-  if (!page.isLoading()) return Promise.resolve();
-  return new Promise((resolve) => {
-    const failed = (_event: unknown, code: number) => {
-      if (code !== ABORTED) done();
-    };
-    const done = () => {
-      page.off("dom-ready", done);
-      page.off("did-stop-loading", done);
-      page.off("did-fail-load", failed);
-      resolve();
-    };
-    page.on("dom-ready", done);
-    page.on("did-stop-loading", done);
-    page.on("did-fail-load", failed);
-  });
+function followDocument(page: WebContents) {
+  // A page whose main response is in has committed its document, or does so at once.
+  let ready = !page.isLoading() || !page.isWaitingForResponse();
+  const waiting: (() => void)[] = [];
+  const there = () => {
+    ready = true;
+    for (const wake of waiting.splice(0)) wake();
+  };
+  const started = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
+    if (details.isMainFrame && !details.isSameDocument) ready = false;
+  };
+  const failed = (...failure: [unknown, number, string, string, boolean]) => {
+    const [, code, , , isMainFrame] = failure;
+    if (isMainFrame && code !== ABORTED) there();
+  };
+  page.on("did-start-navigation", started);
+  page.on("dom-ready", there);
+  page.on("did-stop-loading", there);
+  page.on("did-fail-load", failed);
+  const wait = () => (ready ? Promise.resolve() : new Promise<void>((wake) => waiting.push(wake)));
+  const stop = () => {
+    page.off("did-start-navigation", started);
+    page.off("dom-ready", there);
+    page.off("did-stop-loading", there);
+    page.off("did-fail-load", failed);
+    there();
+  };
+  return { wait, stop };
 }
 
 interface Connection {
@@ -162,6 +176,8 @@ async function readStill(tab: Page, left: number): Promise<SnapshotResult> {
  * restricted, so a restricted site is never touched, and again after anything ends the connection.
  */
 export function pageReaderFor(page: WebContents): PageReader {
+  const document = followDocument(page);
+  let closed = false;
   let connection: Promise<Connection> | undefined;
   const forget = () => {
     connection = undefined;
@@ -174,13 +190,16 @@ export function pageReaderFor(page: WebContents): PageReader {
   };
   return {
     snapshot: async () => {
-      await settled(page);
+      if (closed) throw new Error("The page reader is closed");
+      await document.wait();
       const before = refusalAt(page.getURL());
       if (before !== undefined) return { refused: before };
       const { tab } = await (connection ?? connected());
       return readStill(tab, READS);
     },
     close: async () => {
+      closed = true;
+      document.stop();
       const ending = connection;
       connection = undefined;
       if (ending !== undefined) await (await ending).browser.close();
