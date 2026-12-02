@@ -63,7 +63,10 @@
     "notBuilt": "This page is not built yet."
   },
   "applications": {
-    "addJob": "Add job"
+    "addJob": "Add job",
+    "intro": "Each application is one job. The agent finds where to apply, tailors a CV and fills the form, and you press Submit.",
+    "none": "No applications yet. Add a job by its link, or by its company and role.",
+    "readFailed": "Your applications could not be read. Restart ApplyCalm to try again."
   },
   "record": {
     "cvSent": "CV sent",

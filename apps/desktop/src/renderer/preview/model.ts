@@ -154,8 +154,10 @@ export interface Listed {
   readonly id: string;
   readonly role: string;
   readonly company: string;
-  readonly location: string;
-  readonly route: Route;
+  /** Left out until the agent reads where the job is. */
+  readonly location?: string;
+  /** Left out until the agent finds the way to apply. */
+  readonly route?: Route;
   readonly status: Status;
   readonly changed: Date;
   readonly waiting?: Waiting;
@@ -174,6 +176,9 @@ export type RecordEvent =
  * given, the job description as it was saved, and what happened (PRD, Journey B step 9).
  */
 export interface Kept extends Listed {
+  /** A record keeps a job the agent has read, so it names the job's place and route. */
+  readonly location: string;
+  readonly route: Route;
   /** The employer's site, when the application goes through one. */
   readonly site?: string;
   readonly siteConfirmed: boolean;

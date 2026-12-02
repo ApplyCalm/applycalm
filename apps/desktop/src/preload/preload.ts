@@ -1,5 +1,6 @@
 // Runs in the page's sandbox before the page. It hands the page these calls and nothing else.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import { parseListedApplications } from "../shared/applications.ts";
 import { CHANNELS, type ApplyCalmBridge } from "../shared/bridge.ts";
 import { parseTabState } from "../shared/browser.ts";
 import { parseSheetPicture } from "../shared/cv-sheet.ts";
@@ -57,6 +58,8 @@ const bridge: ApplyCalmBridge = {
     parseSaveResult(await ipcRenderer.invoke(CHANNELS.saveCvImport, input)),
   listCvs: async () => parseCvRows(await ipcRenderer.invoke(CHANNELS.listCvs)),
   cvSheet: async (cv) => parseSheetPicture(await ipcRenderer.invoke(CHANNELS.cvSheet, cv)),
+  listApplications: async () =>
+    parseListedApplications(await ipcRenderer.invoke(CHANNELS.listApplications)),
 };
 
 contextBridge.exposeInMainWorld("applycalm", bridge);

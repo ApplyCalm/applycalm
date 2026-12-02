@@ -47,7 +47,7 @@ for (const language of ["en", "ar"] as const) {
           (await sidebar.locator("[data-part=person]").textContent())?.trim(),
           words.you,
         );
-        await openScreen(app.page, "first/applications");
+        await openScreen(app.page, "first/answers");
         assert.match(
           (await app.page.locator("main, body").first().textContent()) ?? "",
           new RegExp(words.notBuilt.replace(".", "\\.")),

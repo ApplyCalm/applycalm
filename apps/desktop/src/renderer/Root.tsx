@@ -1,6 +1,7 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { type ReactNode, useEffect, useState } from "react";
 import { directionOf, type Settings } from "../shared/settings.ts";
+import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
@@ -29,10 +30,12 @@ interface PageProps {
   readonly setAside: string | undefined;
 }
 
-/** The app's own pages. Until it keeps applications, it opens on a new one (DESIGN.md). */
+/** The app's own pages. It opens on a new application (DESIGN.md). */
 function AppPage({ route, state, setAside }: PageProps) {
   if (route === "settings") return <SettingsPage route={route} state={state} setAside={setAside} />;
   if (route === "cv/import") return <ImportScreen route={route} state={state} />;
+  if (route === "applications" || route.startsWith("applications/"))
+    return <ApplicationsScreen route={route} state={state} />;
   if (route === "cv" || route.startsWith("cv/")) return <CvsScreen route={route} state={state} />;
   if (isNotBuilt(route)) return <NotBuilt route={route} current={route} state={state} />;
   if (route === "profile" || route.startsWith("profile/"))

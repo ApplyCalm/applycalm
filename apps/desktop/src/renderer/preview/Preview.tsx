@@ -7,7 +7,7 @@ import type { ImportView } from "../cv-import/view.ts";
 import { Cvs } from "../cvs/Cvs.tsx";
 import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
 import { NO_SAVES, ProfilePages } from "../profile/ProfilePages.tsx";
-import type { Profile as ProfileData } from "./model.ts";
+import type { Listed, Profile as ProfileData } from "./model.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewWorkspace } from "../workspace/NewWorkspace.tsx";
 import { Workspace } from "../workspace/Workspace.tsx";
@@ -25,12 +25,19 @@ import {
   REVIEW,
 } from "./data/import.ts";
 import { previewCvsView } from "./data/cvs-view.ts";
-import { NOW, PERSON, WORKING_ON } from "./data/index.ts";
+import { APPLICATIONS, NOW, PERSON, SETTLED, WORKING_ON } from "./data/index.ts";
+import { findKept } from "./data/others.ts";
 import { EMPTY_PROFILE, PROFILE } from "./data/profile.ts";
 
 interface PreviewProps {
   readonly route: string;
   readonly state: SettingsState;
+}
+
+/** An application in progress opens in the Workspace, and any other in its record. */
+function previewHref(application: Listed): string {
+  const working = [...WORKING_ON, ...SETTLED].some((candidate) => candidate.id === application.id);
+  return `#preview/${working ? "workspace" : "applications"}/${application.id}`;
 }
 
 /** A destination whose preview page is not drawn yet, inside the frame. */
@@ -102,7 +109,18 @@ function MadeUpPage({ route, state }: PreviewProps) {
   }
   if (page === "workspace" && id === "new") return <NewWorkspace route={route} state={state} />;
   if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;
-  if (page === "applications") return <Applications route={route} selectedId={id} state={state} />;
+  if (page === "applications")
+    return (
+      <Applications
+        route={route}
+        applications={APPLICATIONS}
+        now={NOW}
+        selectedId={id}
+        kept={findKept(id)}
+        hrefOf={previewHref}
+        state={state}
+      />
+    );
   if (page === "profile") return <ProfilePage route={route} state={state} profile={PROFILE} />;
   if (page === "cv") return <PreviewCvs route={route} id={id} state={state} />;
   if (page === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
@@ -115,6 +133,10 @@ function FirstRun({ route, state }: PreviewProps) {
   if (id === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
   if (id === "profile") return <ProfilePage route={route} state={state} profile={EMPTY_PROFILE} />;
   if (id === "cv") return <PreviewCvs route={route} id="empty" state={state} />;
+  if (id === "applications")
+    return (
+      <Applications route={route} applications={[]} now={NOW} hrefOf={previewHref} state={state} />
+    );
   if (isNotBuilt(id)) return <NotBuilt route={route} current={id} state={state} />;
   return <NewWorkspace route={route} state={state} />;
 }
