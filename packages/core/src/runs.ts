@@ -51,9 +51,17 @@ export const StoredRun = Schema.Struct({
 export type StoredRun = typeof StoredRun.Type;
 
 const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
-const webAddress = line(2000).check(
-  Schema.makeFilter((text: string) => /^https?:\/\//.test(text) && URL.canParse(text)),
-);
+/** A web page's address with no user name or password, which would make its host read as another. */
+const isWebAddress = (text: string) => {
+  const parsed = URL.parse(text);
+  return (
+    parsed !== null &&
+    /^https?:$/.test(parsed.protocol) &&
+    parsed.username === "" &&
+    parsed.password === ""
+  );
+};
+const webAddress = line(2000).check(Schema.makeFilter(isWebAddress));
 const evidence = line(1000);
 
 /** How the agent proposes to apply (ac_route_propose). Only the employer's site needs an address. */
@@ -73,6 +81,12 @@ export class RunNotFound extends Data.TaggedError("RunNotFound")<{ readonly id: 
 export class SiteNotRouted extends Data.TaggedError("SiteNotRouted")<{ readonly domain: string }> {}
 
 export class NoSiteAsked extends Data.TaggedError("NoSiteAsked")<{ readonly id: number }> {}
+
+/** A site ask of the application still waits on the person, whose card names its address. */
+export class SiteAskOpen extends Data.TaggedError("SiteAskOpen")<{ readonly id: number }> {}
+
+/** The person answered about a site the waiting ask does not name, as a card left from before. */
+export class AskChanged extends Data.TaggedError("AskChanged")<{ readonly domain: string }> {}
 
 /** Starts a run of application `application` on harness `harness`, and answers with its id. */
 export const startRun = (application: number, harness: string) =>
@@ -147,6 +161,25 @@ export const runsOf = (application: number) =>
     return yield* findAll(application);
   });
 
+/** The site ask of `application` that waits on the person, in whichever run asked it. */
+const waitingAsk = (application: number) =>
+  Effect.gen(function* () {
+    const runs = yield* runsOf(application);
+    const asks = runs.flatMap((run) =>
+      run.events.flatMap((event) =>
+        event.kind === "site" || event.kind === "siteAnswer" ? [{ run: run.id, event }] : [],
+      ),
+    );
+    const last = asks.at(-1);
+    return last?.event.kind === "site" ? { run: last.run, ask: last.event } : undefined;
+  });
+
+/** Fails while a site ask of `application` waits on the person. */
+const noAskWaiting = (application: number) =>
+  Effect.gen(function* () {
+    if ((yield* waitingAsk(application)) !== undefined) yield* new SiteAskOpen({ id: application });
+  });
+
 const changeApplication = (application: number, columns: Record<string, string | null>) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -156,7 +189,7 @@ const changeApplication = (application: number, columns: Record<string, string |
 
 /**
  * Keeps the route run `id` found for its application. The feed shows the employer's page it found,
- * if any, and the agent's evidence in its own words.
+ * if any, and the agent's evidence in its own words. While a site ask waits, the route stays.
  */
 export const proposeRoute = (id: number, route: RouteProposal) =>
   Effect.gen(function* () {
@@ -167,6 +200,7 @@ export const proposeRoute = (id: number, route: RouteProposal) =>
         ? [{ kind: "step", step: "foundApplyPage", detail: route.url, at: happened }]
         : [];
     const proposing = Effect.gen(function* () {
+      yield* noAskWaiting((yield* routeOf(id)).application);
       const application = yield* append(id, [
         ...found,
         { kind: "agent", text: route.evidence, at: happened },
@@ -221,32 +255,36 @@ export const askSite = (id: number, domain: string) =>
     const happened = yield* now;
     const asking = Effect.gen(function* () {
       const { application, address, host } = yield* routedSite(id, domain);
+      yield* noAskWaiting(application);
       yield* append(id, [{ kind: "site", address, domain: host, at: happened }]);
       yield* changeApplication(application, { status: "needs_you" });
     });
     yield* sql.withTransaction(asking);
   });
 
-/** The application's latest run and the site its feed asks about with no answer yet. */
-const openAsk = (application: number) =>
+/** The waiting ask of `application`, when it names the host the person's card showed. */
+const askShown = (application: number, domain: string) =>
   Effect.gen(function* () {
-    const runs = yield* runsOf(application);
-    const latest = runs.at(-1);
-    const last = latest?.events.findLast((event) => event.kind.startsWith("site"));
-    if (latest !== undefined && last?.kind === "site") return { run: latest.id, ask: last };
-    return yield* new NoSiteAsked({ id: application });
+    const waiting = yield* waitingAsk(application);
+    if (waiting === undefined) return yield* new NoSiteAsked({ id: application });
+    if (waiting.ask.domain === domain.toLowerCase()) return waiting;
+    return yield* new AskChanged({ domain });
   });
 
 /**
- * Keeps the person's answer to the open site ask of `application`. Only a yes confirms the host,
- * for this application only. Either way the agent works on (ARCHITECTURE §5, step 5).
+ * Keeps the person's answer to the waiting site ask of `application`, about `domain`, the host its
+ * card showed. Only a yes confirms the host, for this application only. Either way the agent works
+ * on (ARCHITECTURE §5, step 5).
  */
-export const answerSite = (application: number, confirmed: boolean) =>
+export const answerSite = (
+  application: number,
+  { domain, confirmed }: { readonly domain: string; readonly confirmed: boolean },
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     const answering = Effect.gen(function* () {
-      const open = yield* openAsk(application);
+      const open = yield* askShown(application, domain);
       if (confirmed) {
         const row = {
           application_id: application,
