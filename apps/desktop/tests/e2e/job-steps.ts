@@ -1,0 +1,64 @@
+// What the end-to-end tests of a job's run share: the job the fake harness records, its first
+// turn's calls, the person's steps on the page, and the application's runs as the workspace keeps
+// them.
+import type { Page } from "playwright-core";
+import { STEP_MS } from "./app.ts";
+import type { Say } from "./messages.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+export const JOB = {
+  company: "Orchard Lane",
+  role: "Garden Planner Engineer",
+  description: "We make planning software for community gardens.",
+  fit: { strengths: ["Five years of front-end work"], gaps: [] },
+};
+
+/** The first turn: open and read the job, keep it, propose the form at `form`, and ask about it. */
+export const firstTurnCalls = (form: string) => [
+  { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } },
+  { name: "ac_browser_snapshot", arguments: {} },
+  { name: "ac_job_record", arguments: JOB },
+  {
+    name: "ac_route_propose",
+    arguments: {
+      kind: "employer_site",
+      url: form,
+      evidence: "Orchard Lane's careers page frames this form.",
+    },
+  },
+  { name: "ac_site_confirm", arguments: { domain: new URL(form).hostname } },
+];
+
+/** Sends `text` from the composer of the new application. */
+export async function send(page: Page, say: Say, text: string): Promise<void> {
+  await page.getByRole("textbox", { name: say("composer.label") }).fill(text);
+  await page.getByRole("button", { name: say("composer.send") }).click();
+}
+
+/** Waits for the site card that asks about the address of `form`. */
+export async function siteCard(page: Page, say: Say, form: string) {
+  const card = page.locator("article").filter({ hasText: say("site.question") });
+  const { host, pathname } = new URL(form);
+  await card.getByText(`${host}${pathname}`).waitFor({ timeout: STEP_MS });
+  return card;
+}
+
+/** The application the page shows, by its id. */
+export const shownId = (page: Page) => /workspace\/(\d+)/.exec(page.url())?.[1] ?? "";
+
+/** The runs of the application the page shows, read from the workspace. */
+export const runsShown = async (page: Page) => {
+  const view = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
+  return view.runs;
+};
+
+/** How each run of the application the page shows ended, or that it works. */
+export const endings = async (page: Page) =>
+  (await runsShown(page)).map((run) => {
+    const last = run.events.at(-1);
+    return last?.kind === "ended" ? `${run.state}: ${last.reason}` : run.state;
+  });
+
+/** The kinds of the events of the application the page shows, the last ones last. */
+export const kindsShown = async (page: Page) =>
+  (await runsShown(page)).flatMap((run) => run.events.map((event) => event.kind));

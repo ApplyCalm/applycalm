@@ -76,15 +76,17 @@ async function again(services: JobServices, id: number): Promise<void> {
 }
 
 /**
- * Keeps the person's answer. A yes goes on to the turn that is due, the fit turn; after "Not this
- * site" the agent looks again (ARCHITECTURE §5).
+ * Keeps the person's answer. A yes goes on to the turn that is due, the fit turn, unless a turn is
+ * at work: that one goes on to it when it ends well. After "Not this site" the agent looks again
+ * (ARCHITECTURE §5).
  */
 async function answer(services: JobServices, { application, ...given }: SiteAnswer) {
   const id = Number(application);
   const { link, asked } = await linkOf(services, id);
   await services.runs.answerSite(id, given);
-  if (given.confirmed) void services.runs.goOn(id, link);
-  else if (asked !== undefined)
+  if (given.confirmed) {
+    if (!services.runs.working(id)) void services.runs.goOn(id, link);
+  } else if (asked !== undefined)
     void services.runs.turnThenFit({ application: id, link, turn: lookAgainTurn(link, asked) });
 }
 
