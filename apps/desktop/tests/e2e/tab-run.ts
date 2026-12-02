@@ -92,6 +92,8 @@ async function navigateAsAgent(reader: PageReader, tab: WebContents, links: stri
     await go({ kind: "job-link" });
     return go({ kind: "snapshot-link", ref: await linkRef(reader, name) });
   };
+  const toLinkedIn = await open("Our page on LinkedIn");
+  const afterLinkedIn = tab.getURL();
   return {
     toJob,
     toApply,
@@ -101,7 +103,8 @@ async function navigateAsAgent(reader: PageReader, tab: WebContents, links: stri
     unnamedHome,
     quoted: await open("Job #12: Support Engineer"),
     framed: await open("Support Engineer, on the board"),
-    toLinkedIn: await open("Our page on LinkedIn"),
+    toLinkedIn,
+    afterLinkedIn,
     toDownload: await open("A sample CV"),
   };
 }
