@@ -8,7 +8,7 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { addApplication, recordJob, type NewApplication } from "../src/applications.ts";
 import { addCv } from "../src/cvs.ts";
-import { handOff, keepAttached, keepFilled } from "../src/fill.ts";
+import { handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { addEntry, type Entry, type Profile, saveProfile } from "../src/profile.ts";
 import {
@@ -198,5 +198,28 @@ void test("a handoff for another reason waits on the person, and the fill turn i
     };
     await atTime(folder, NOW + MINUTE, handOff(fill, next));
     assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
+void test("a run counts as handed over only once its agent handed the tab to the person", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, keepFilled(fill, { field: "Email", value: "rana@example.com" }));
+    assert.equal(await inStore(folder, handedOver(fill)), false);
+    const next = { reason: "button_needs_human" as const, message: "Press Next." };
+    await atTime(folder, NOW + MINUTE, handOff(fill, next));
+    assert.equal(await inStore(folder, handedOver(fill)), true);
+  }));
+
+void test("a fill turn the person took control of keeps why it ended, and the fill turn is due again", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const took = { kind: "ended" as const, reason: "tookControl" as const };
+    await atTime(folder, NOW + MINUTE, endRun(fill, "ended", took));
+    assert.deepEqual(await lastEvents(folder, application, 1), [
+      { ...took, at: iso(NOW + MINUTE) },
+    ]);
     assert.equal(await inStore(folder, dueTurn(application)), "fill");
   }));
