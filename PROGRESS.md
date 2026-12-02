@@ -40,7 +40,7 @@ In hand on the branch `profile-storage`, after `core-storage`: My profile on rea
 
 In hand on the branch `frame-name`, after `profile-storage`: the frame's person menu shows the first name from My profile, and "You" until the person saves one.
 
-In hand on the branch `draw-import`, after `frame-name`: the CV import, drawn before it is built, as the owner chose on 2026-12-02. Three preview pages show its states on made-up data: `#preview/cv/import` before any file, `#preview/cv/import/reading` with one file read, one being sorted and one scan that holds only pictures, and `#preview/cv/import/review` with what the agent found, for the person to check before anything is saved. Next: read the measured pass's pictures, then show them to the owner.
+In hand on the branch `draw-import`, after `frame-name`: the CV import, drawn before it is built, as the owner chose on 2026-12-02. Three preview pages show its states on made-up data: `#preview/cv/import` before any file, `#preview/cv/import/reading` with one file read, one being sorted and one scan that holds only pictures, and `#preview/cv/import/review` with what the agent found, for the person to check before anything is saved. The owner approved its 24 pictures on 2026-12-02, and they joined `docs/design/approved/`. Next: build the real screen, the file dialog and the IPC that reads the files.
 
 ## Next
 
@@ -79,6 +79,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 The owner approved the 24 pictures of CV import, and they joined `docs/design/approved/cv/import`.
 - 2026-12-02 Drew CV import before building it, as the owner chose: the page before any file, the files being read, with a scan that holds only pictures, and what the agent found, to check before Save.
 - 2026-12-02 The frame's person menu shows the first word of the name saved in My profile, with its first letter, and "You" until there is one.
 - 2026-12-02 Answered CodeRabbit's review of My profile: an entry keeps its job's id, an edit must name an entry of the job it names, each line of an entry's text is a bullet and text saved unchanged keeps its bullets, a double click saves once, a save ends without moving a person who left, an over-long text says so under its field, and the profile journey runs in Arabic too.
@@ -108,4 +109,3 @@ Each one waits for the owner.
 - 2026-12-01 The feed keeps following its newest entry when it grows again before its own scroll event arrives. That event had read the taller feed as the person scrolling back, so the feed stopped short, once by 1430 px in an Arabic run of the measured pass. It explains the flaky test of Next 14, which is gone from Next. A test failed on it before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 A person's build ignores `APPLYCALM_USER_DATA` and `APPLYCALM_BACKGROUND`, so a variable another program left set cannot move the folder that will hold the CV. The build script sets `APPLYCALM_TEST_BUILD` in the bundle, and only a test build reads the two. A unit test failed before the change. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The owner approved the CVs page, the fit card's choice of CV and the "Posting closed" mark, and kept a closed posting's application in its status's group. The brief drops "not yet approved", and `docs/design/approved/` now holds 136 pictures, each one decoding to the same pixels as the measured pass's PNG. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-01 Drew the CVs page, the fit card's choice of CV and the "Posting closed" mark as preview pages on made-up data, with three CVs, one of them in Arabic, and a posting that closed before and after the person applied. The brief marks each as not yet approved. The oldest log line moved to `docs/log/2026-12.md`.
