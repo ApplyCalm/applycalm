@@ -1,0 +1,133 @@
+// ac_route_propose and ac_site_confirm over MCP, as Codex calls them, on a real workspace folder
+// (ARCHITECTURE §3.6 and §5). The server is one run's, so its calls change that run's application.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { addApplication, listApplications } from "@applycalm/core/applications";
+import { confirmedHosts, runsOf, startRun } from "@applycalm/core/runs";
+import { storageLayer } from "@applycalm/core/storage";
+import { Effect, Schema } from "effect";
+import type { SqlClient } from "effect/sql";
+import { connect } from "../../src/mcp-client.ts";
+import { serveTools, type ToolServer, workspaceTools } from "../../src/tools/server.ts";
+
+const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+
+const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
+
+// Made-up data only (AGENTS.md, rule 8). The person pasted a link, so the job is not read yet.
+const UNREAD = {
+  company: null,
+  roleTitle: null,
+  location: null,
+  sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
+  status: "in_progress" as const,
+};
+const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
+const HOST = "apply.workable.example";
+const EVIDENCE = "Kestrel Maps' careers page links to this form on Workable.";
+const ON_SITE = { kind: "employer_site", url: FORM, evidence: EVIDENCE };
+
+interface Run {
+  readonly server: ToolServer;
+  readonly folder: string;
+  readonly application: number;
+  readonly other: number;
+}
+
+/** A workspace with two applications, and the tool server of a run of the second one. */
+async function withRun(body: (run: Run) => Promise<void>) {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, "route-"));
+  const other = await store(folder, addApplication(UNREAD));
+  const application = await store(folder, addApplication(UNREAD));
+  const run = await store(folder, startRun(application, "codex"));
+  const server = await serveTools(workspaceTools({ folder, application, run }));
+  try {
+    await body({ server, folder, application, other });
+  } finally {
+    await server.stop();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+const CallResult = Schema.Struct({
+  isError: Schema.Boolean,
+  structuredContent: Schema.optionalKey(Schema.Unknown),
+  content: Schema.Array(
+    Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) }),
+  ),
+});
+
+/** The tool's answer, or undefined when its input broke the schema and MCP refused it. */
+async function call(server: ToolServer, name: string, args: object) {
+  const reply = await (await connect(server)).call("tools/call", { name, arguments: args });
+  return reply.result === undefined
+    ? undefined
+    : Schema.decodeUnknownSync(CallResult)(reply.result);
+}
+
+const routes = async (folder: string) =>
+  (await store(folder, listApplications)).map((row) => [row.id, row.route, row.status]);
+const eventsOf = async (folder: string, application: number) =>
+  (await store(folder, runsOf(application))).flatMap((run) =>
+    run.events.map((event) => event.kind),
+  );
+
+void test("ac_route_propose keeps the route for the run's application only, and the feed shows it", () =>
+  withRun(async ({ server, folder, application, other }) => {
+    const result = await call(server, "ac_route_propose", ON_SITE);
+    assert.equal(result?.isError, false);
+    assert.deepEqual(result?.structuredContent, { saved: true });
+    assert.deepEqual(await routes(folder), [
+      [application, "employer_site", "in_progress"],
+      [other, null, "in_progress"],
+    ]);
+    assert.deepEqual(await eventsOf(folder, application), ["step", "agent"]);
+  }));
+
+void test("a route to a restricted site, or with no web address, is refused and kept nowhere", () =>
+  withRun(async ({ server, folder, application }) => {
+    const linkedin = { ...ON_SITE, url: "https://www.linkedin.com/jobs/view/1" };
+    const refused = await call(server, "ac_route_propose", linkedin);
+    assert.equal(refused?.isError, true);
+    assert.match(refused?.content[0]?.text ?? "", /LinkedIn/);
+    for (const wrong of [
+      { kind: "employer_site", evidence: EVIDENCE },
+      { ...ON_SITE, url: "mailto:jobs@kestrel.example" },
+      { ...ON_SITE, evidence: "" },
+    ]) {
+      const result = await call(server, "ac_route_propose", wrong);
+      assert.ok(result === undefined || result.isError, JSON.stringify(wrong));
+    }
+    assert.deepEqual(
+      (await routes(folder)).map((row) => row[1]),
+      [null, null],
+    );
+    assert.deepEqual(await eventsOf(folder, application), []);
+  }));
+
+void test("ac_site_confirm asks about the route's host and answers at once, confirming nothing", () =>
+  withRun(async ({ server, folder, application }) => {
+    await call(server, "ac_route_propose", ON_SITE);
+    const result = await call(server, "ac_site_confirm", { domain: HOST });
+    assert.equal(result?.isError, false);
+    assert.deepEqual(result?.structuredContent, { asked: true });
+    assert.equal((await routes(folder))[0]?.[2], "needs_you");
+    assert.deepEqual(await eventsOf(folder, application), ["step", "agent", "site"]);
+    assert.deepEqual(await store(folder, confirmedHosts(application)), []);
+  }));
+
+void test("ac_site_confirm for another host, or before a route, says why and asks nothing", () =>
+  withRun(async ({ server, folder, application }) => {
+    const early = await call(server, "ac_site_confirm", { domain: HOST });
+    assert.equal(early?.isError, true);
+    assert.match(early?.content[0]?.text ?? "", /ac_route_propose/);
+    await call(server, "ac_route_propose", ON_SITE);
+    const other = await call(server, "ac_site_confirm", { domain: "kestrelmaps.example" });
+    assert.equal(other?.isError, true);
+    assert.deepEqual(await eventsOf(folder, application), ["step", "agent"]);
+  }));

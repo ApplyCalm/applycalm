@@ -16,7 +16,7 @@ import {
 import { openTab } from "@applycalm/browser-engine/tab";
 import { Schema } from "effect";
 import { BrowserWindow, type WebContents } from "electron";
-import { startBrowserTools } from "../../../../packages/harness-bridge/src/tools/server.ts";
+import { browserTools, serveTools } from "../../../../packages/harness-bridge/src/tools/server.ts";
 import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
 import { actAsAgent } from "./tab-act.ts";
 
@@ -54,11 +54,13 @@ const refIn = (tree: string, role: string, name: string) =>
  * board's form, whose site is confirmed.
  */
 async function askAsAgent(reader: PageReader, tab: WebContents, account: string, page: string) {
-  const server = await startBrowserTools({
-    snapshot: reader.snapshot,
-    navigate: (target) => navigateTab(tab, reader, page, target),
-    act: (action) => actTab(reader, { folder: "", confirmedHosts: ["localhost"] }, action),
-  });
+  const server = await serveTools(
+    browserTools({
+      snapshot: reader.snapshot,
+      navigate: (target) => navigateTab(tab, reader, page, target),
+      act: (action) => actTab(reader, { folder: "", confirmedHosts: ["localhost"] }, action),
+    }),
+  );
   try {
     const agent = await connect(server);
     const read = { name: "ac_browser_snapshot", arguments: {} };
