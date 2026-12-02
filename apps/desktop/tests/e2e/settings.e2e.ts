@@ -156,8 +156,10 @@ void test("the page reaches no Node and only the calls the preload gives it", LI
       require: "undefined",
       process: "undefined",
       bridge: [
+        "addCvFiles",
         "addJob",
         "changeSettings",
+        "chooseCvFiles",
         "getProfile",
         "getSettings",
         "getTabState",
@@ -167,8 +169,10 @@ void test("the page reaches no Node and only the calls the preload gives it", LI
         "openPage",
         "placeBrowser",
         "reload",
+        "removeCvFile",
         "saveContact",
         "saveEntry",
+        "startCvImport",
       ],
     });
   } finally {

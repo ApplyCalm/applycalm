@@ -1,0 +1,103 @@
+// The files of one CV import, read in the main process (ARCHITECTURE §7, step 1). The page sees
+// each file's name, kind, size and state. The text stays here, for the agent's run.
+import { type CvKind, textOf } from "@applycalm/resume-engine/extract";
+import { CV_FILES_MAX, type CvFileRow, type CvFileState } from "../shared/import.ts";
+
+/** A file the import read, with the text the agent will sort into CVs and entries. */
+export interface ReadCvText {
+  readonly name: string;
+  readonly text: string;
+}
+
+interface Kept {
+  readonly row: CvFileRow;
+  readonly text: string | undefined;
+}
+
+export interface CvImport {
+  /** Reads each file in turn, and gives every file of the import so far. */
+  readonly add: (files: readonly { name: string; bytes: Uint8Array }[]) => Promise<CvFileRow[]>;
+  /** Turns away a file past the size limit without reading it, and gives every file so far. */
+  readonly addTooBig: (name: string, size: number) => Promise<CvFileRow[]>;
+  readonly remove: (id: string) => CvFileRow[];
+  /** Every file of the import so far. */
+  readonly list: () => CvFileRow[];
+  /** The text of every file that was read, in the order the person added them. */
+  readonly texts: () => ReadCvText[];
+}
+
+const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d];
+const ZIP = [0x50, 0x4b, 0x03, 0x04];
+const startsWith = (bytes: Uint8Array, mark: readonly number[]) =>
+  mark.every((byte, at) => bytes[at] === byte);
+
+/** The kind of a file by its first bytes, since its name may say anything. */
+export function kindOf(bytes: Uint8Array): CvKind | undefined {
+  if (startsWith(bytes, PDF)) return "pdf";
+  if (startsWith(bytes, ZIP)) return "docx";
+  return undefined;
+}
+
+// PDF.js's errors for a PDF that is damaged or locked with a password. Any other error, such as a
+// missing worker, is the app's own and rises. mammoth reads only the bytes it is given, so a DOCX
+// that fails is the file's fault.
+const BROKEN_PDF: ReadonlySet<string> = new Set(["InvalidPDFException", "PasswordException"]);
+
+const isBrokenFile = (kind: CvKind, error: unknown) =>
+  kind === "docx" || (error instanceof Error && BROKEN_PDF.has(error.name));
+
+interface Outcome {
+  readonly state: CvFileState;
+  readonly text: string | undefined;
+}
+
+async function readOne(kind: CvKind, bytes: Uint8Array): Promise<Outcome> {
+  try {
+    const text = await textOf({ kind, bytes });
+    return text.trim() === "" ? { state: "pictures", text: undefined } : { state: "read", text };
+  } catch (error) {
+    if (!isBrokenFile(kind, error)) throw error;
+    return { state: "unopened", text: undefined };
+  }
+}
+
+/** A new import with no files yet. */
+export function openCvImport(): CvImport {
+  const kept: Kept[] = [];
+  let next = 1;
+  const rows = () => kept.map((file) => file.row);
+  const keep = (row: Omit<CvFileRow, "id">, text?: string) => {
+    kept.push({ row: { id: String(next++), ...row }, text });
+  };
+  const readCount = () => kept.filter((file) => file.text !== undefined).length;
+
+  async function addFile({ name, bytes }: { name: string; bytes: Uint8Array }) {
+    const kind = kindOf(bytes);
+    const size = bytes.byteLength;
+    if (kind === undefined) return keep({ name, size, state: "notCv" });
+    if (readCount() >= CV_FILES_MAX) return keep({ name, kind, size, state: "tooMany" });
+    const { state, text } = await readOne(kind, bytes);
+    keep({ name, kind, size, state }, text);
+  }
+
+  return {
+    add: async (files) => {
+      for (const file of files) await addFile(file);
+      return rows();
+    },
+    addTooBig: (name, size) => {
+      keep({ name, size, state: "tooBig" });
+      return Promise.resolve(rows());
+    },
+    remove: (id) => {
+      const at = kept.findIndex((file) => file.row.id === id);
+      if (at >= 0) kept.splice(at, 1);
+      return rows();
+    },
+    list: rows,
+    texts: () =>
+      kept.flatMap((file) =>
+        file.text === undefined ? [] : [{ name: file.row.name, text: file.text }],
+      ),
+  };
+}

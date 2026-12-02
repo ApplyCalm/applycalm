@@ -314,6 +314,7 @@
     "sorting": "Sorting into entries",
     "pictures": "Holds only pictures",
     "picturesHelp": "This PDF holds pictures of text, which ApplyCalm cannot read. Save it again as a PDF with text, or add it as a DOCX.",
+    "fileKinds": "PDF or DOCX files",
     "remove": "Remove",
     "removeFile": "Remove {{file}}",
     "sortingNote": "The agent is sorting the files it read into entries.",

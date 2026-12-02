@@ -1,5 +1,6 @@
 // What the preload script gives the page, and the IPC channels behind it.
 import type { Bounds, TabState } from "./browser.ts";
+import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { ContactInput, EntryInput, JobInput, Profile } from "./profile.ts";
 import type { LoadedSettings, Settings, SettingsChange } from "./settings.ts";
 
@@ -17,6 +18,10 @@ export const CHANNELS = {
   saveContact: "profile:save-contact",
   addJob: "profile:add-job",
   saveEntry: "profile:save-entry",
+  startCvImport: "import:start",
+  chooseCvFiles: "import:choose",
+  addCvFiles: "import:add",
+  removeCvFile: "import:remove",
 } satisfies Record<string, string>;
 
 export interface ApplyCalmBridge {
@@ -43,4 +48,12 @@ export interface ApplyCalmBridge {
   readonly addJob: (input: JobInput) => Promise<string>;
   /** Adds or changes an entry under its job and answers with the profile as saved. */
   readonly saveEntry: (input: EntryInput) => Promise<Profile>;
+  /** Starts a CV import with no files, setting aside any earlier one. */
+  readonly startCvImport: () => Promise<void>;
+  /** Opens the system's file dialog, reads what the person chose, and answers with every file. */
+  readonly chooseCvFiles: () => Promise<readonly CvFileRow[]>;
+  /** Reads the files the person dropped and answers with every file of the import. */
+  readonly addCvFiles: (files: readonly DroppedFile[]) => Promise<readonly CvFileRow[]>;
+  /** Takes a file out of the import and answers with the files left. */
+  readonly removeCvFile: (id: string) => Promise<readonly CvFileRow[]>;
 }
