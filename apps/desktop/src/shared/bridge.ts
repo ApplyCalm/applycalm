@@ -5,7 +5,7 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvRow } from "./cvs.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
-import type { JobView, SiteAnswer, StartJobResult } from "./job.ts";
+import type { CvChoice, JobView, SiteAnswer, StartJobResult } from "./job.ts";
 import type {
   CertificationInput,
   ContactInput,
@@ -49,6 +49,8 @@ export const CHANNELS = {
   tryJobAgain: "job:try-again",
   confirmJobProvider: "job:provider",
   answerSite: "job:answer-site",
+  chooseCv: "job:choose-cv",
+  skipJob: "job:skip",
   jobChanged: "job:changed",
 } satisfies Record<string, string>;
 
@@ -114,6 +116,10 @@ export interface ApplyCalmBridge {
   readonly confirmJobProvider: (application: string) => Promise<void>;
   /** Keeps the person's answer on the site card. */
   readonly answerSite: (answer: SiteAnswer) => Promise<void>;
+  /** Keeps the CV the person chose on the fit card. */
+  readonly chooseCv: (choice: CvChoice) => Promise<void>;
+  /** The person's Skip on the fit card, which archives the application. */
+  readonly skipJob: (application: string) => Promise<void>;
   /** Calls `listener` with each application whose feed changed, and returns the way to stop. */
   readonly onJobChanged: (listener: (application: string) => void) => () => void;
 }

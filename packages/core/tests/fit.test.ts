@@ -13,6 +13,7 @@ import {
   CvProposal,
   dueTurn,
   FitOpen,
+  jobFit,
   JobNotRecorded,
   NoFitProposed,
   NoRouteYet,
@@ -304,13 +305,15 @@ void test("with no CV to propose, the application's last run says so, at the tim
     assert.deepEqual(second?.events, [{ kind: "noCv", at: iso(NOW + MINUTE) }]);
   }));
 
-void test("the recorded job reads back from its folder as the agent kept it, and not before", () =>
+void test("the recorded job and its fit read back as the agent kept them, and not before", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(KESTREL));
     const early = await failure(folder, recordedJob(folder, application));
     assert.ok(early instanceof JobNotRecorded);
+    assert.equal(await run(storageLayer(folder), jobFit(application)), null);
     // A posting's text may hold the lines that frame the file's data.
     const job = { ...JOB, description: "About us\n---\n\nWe draw maps.\n" };
     await atTime(folder, NOW, recordJob(folder, application, job));
     assert.deepEqual(await run(storageLayer(folder), recordedJob(folder, application)), job);
+    assert.deepEqual(await run(storageLayer(folder), jobFit(application)), job.fit);
   }));

@@ -12,6 +12,7 @@ import type { Application, Status } from "../preview/model.ts";
 import { Button, Dot, FOCUS, Icon, SidebarButton } from "@applycalm/ui";
 import { closedBeforeApplying, PostingMark } from "../applications/PostingMark.tsx";
 import { Facts } from "./Facts.tsx";
+import { useFitPick, useRunActions } from "./run-actions.ts";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
 
 /** The current status, which opens "Move to", the menu of every status (from Huntr). */
@@ -59,6 +60,23 @@ export function StatusMenu({ status }: { readonly status: Status }) {
   );
 }
 
+/** Tailor and fill while the fit card waits, with the CV picked on the card. */
+function TailorAction({ application }: { readonly application: Application }) {
+  const { t } = useTranslation();
+  const actions = useRunActions();
+  const card = application.feed.findLast((item) => item.kind === "fit");
+  const [chosen] = useFitPick(card?.kind === "fit" ? card.cv : "");
+  return (
+    <Button
+      kind="main"
+      icon={FilePen}
+      onClick={actions === undefined ? undefined : () => actions.chooseCv(chosen)}
+    >
+      {t("fit.tailor")}
+    </Button>
+  );
+}
+
 /** The one main action the application's state asks for, or none while the agent works. */
 function MainAction({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
@@ -86,11 +104,7 @@ function MainAction({ application }: { readonly application: Application }) {
         {t("workspace.goToQuestion")}
       </Button>
     );
-  return (
-    <Button kind="main" icon={FilePen}>
-      {t("fit.tailor")}
-    </Button>
-  );
+  return <TailorAction application={application} />;
 }
 
 /** The company and the employer's site under the role, each once the agent has found it. */
