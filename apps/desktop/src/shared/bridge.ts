@@ -5,6 +5,7 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvRow } from "./cvs.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
+import type { JobView, SiteAnswer, StartJobResult } from "./job.ts";
 import type {
   CertificationInput,
   ContactInput,
@@ -42,6 +43,13 @@ export const CHANNELS = {
   listCvs: "cvs:list",
   cvSheet: "cvs:sheet",
   listApplications: "applications:list",
+  startJob: "job:start",
+  getJob: "job:get",
+  stopJob: "job:stop",
+  tryJobAgain: "job:try-again",
+  confirmJobProvider: "job:provider",
+  answerSite: "job:answer-site",
+  jobChanged: "job:changed",
 } satisfies Record<string, string>;
 
 export interface ApplyCalmBridge {
@@ -94,4 +102,18 @@ export interface ApplyCalmBridge {
   readonly cvSheet: (cv: PrintableCv) => Promise<string>;
   /** Every application, the one changed last first. */
   readonly listApplications: () => Promise<readonly ListedApplication[]>;
+  /** Starts the run of the job link the person sent, in a new application. */
+  readonly startJob: (sent: string) => Promise<StartJobResult>;
+  /** An application and its runs, for the Workspace's feed. */
+  readonly getJob: (application: string) => Promise<JobView>;
+  /** The person's Stop: the turn at work ends. */
+  readonly stopJob: (application: string) => Promise<void>;
+  /** Runs the application's first turn again. */
+  readonly tryJobAgain: (application: string) => Promise<void>;
+  /** Keeps the provider the last turn asked about, as the person confirmed it, and runs again. */
+  readonly confirmJobProvider: (application: string) => Promise<void>;
+  /** Keeps the person's answer on the site card. */
+  readonly answerSite: (answer: SiteAnswer) => Promise<void>;
+  /** Calls `listener` with each application whose feed changed, and returns the way to stop. */
+  readonly onJobChanged: (listener: (application: string) => void) => () => void;
 }

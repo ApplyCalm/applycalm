@@ -122,8 +122,11 @@ function Placed({ onTrouble }: { readonly onTrouble: () => void }) {
   return <div ref={area} data-part="page" className="min-h-0 flex-1 bg-paper" />;
 }
 
-/** The browser of a new application, driving the real tab through the main process. */
-export function LiveBrowserPane() {
+/**
+ * The real tab, through the main process. While a run works, the agent drives it, only to read
+ * until the person confirms a site.
+ */
+export function LiveBrowserPane({ agent = false }: { readonly agent?: boolean }) {
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
@@ -171,7 +174,7 @@ export function LiveBrowserPane() {
           onTrouble={onTrouble}
           onAnswer={onAnswer}
         />
-        <DrivingMark agent={false} />
+        <DrivingMark agent={agent} reads={agent} />
         <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} disabled />
       </div>
       <PageArea state={state} trouble={trouble} onTrouble={onTrouble} />

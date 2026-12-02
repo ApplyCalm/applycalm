@@ -1,11 +1,15 @@
+import { addressToOpen } from "@applycalm/browser-engine/address";
 import { BookmarkPlus, Building2, Link } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
+import { Feed } from "./Feed.tsx";
+import { restrictedApplication } from "./live-job.ts";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 
 interface NewWorkspaceProps {
@@ -46,9 +50,24 @@ function AddJob() {
   );
 }
 
+/** A link on a restricted site starts no run: the feed says so and asks for the job. */
+interface Refused {
+  readonly link: string;
+  readonly site: string;
+  readonly at: Date;
+}
+
+/** Sends the job link, and opens the Workspace of the application it started. */
+async function startJob(sent: string, refuse: (refused: Refused) => void): Promise<void> {
+  const result = await window.applycalm.startJob(sent);
+  if (result.kind === "started") location.hash = `workspace/${result.application}`;
+  if (result.kind === "restricted") refuse({ link: sent, site: result.site, at: new Date() });
+}
+
 /** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
 export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) {
   const { t } = useTranslation();
+  const [refused, setRefused] = useState<Refused>();
   return (
     <AppFrame screen={route} current="workspace" state={state}>
       <div
@@ -59,8 +78,25 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
           <SidebarButton />
           <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
         </header>
-        <AddJob />
-        <Composer working={false} placeholder={t("start.ask")} off={live} />
+        {refused === undefined ? (
+          <AddJob />
+        ) : (
+          <Feed
+            application={restrictedApplication(refused, t("start.newApplication"), refused.at)}
+          />
+        )}
+        <Composer
+          working={false}
+          placeholder={t("start.ask")}
+          {...(live
+            ? {
+                canSend: (text: string) => addressToOpen(text.trim()) !== undefined,
+                onSend: (text: string) => {
+                  void startJob(text, setRefused);
+                },
+              }
+            : {})}
+        />
       </div>
       {live ? <LiveBrowserPane /> : <NewBrowserPane />}
     </AppFrame>
