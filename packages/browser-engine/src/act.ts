@@ -2,7 +2,7 @@
 // it (ARCHITECTURE §4.4 and §4.5). A change here is the owner's to read line by line (AGENTS.md,
 // rule 28).
 import { realpath, stat } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, join, normalize, relative, sep } from "node:path";
 import type { ElementHandle, Page } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import { type Act, type ActRefusal, decideAct, type Element as Control } from "./guard/act.ts";
@@ -60,13 +60,19 @@ interface Resolved {
   readonly folder: string;
 }
 
-/** `act` with its file's real path, or nothing when an upload names no regular file. */
-async function resolve(act: Act, folder: string): Promise<Resolved | undefined> {
+type Unresolved = { readonly refused: "not_a_file" | "outside_application_folder" };
+
+/** `act` with its file's real path, or why an upload names no file of the folder. */
+async function resolve(act: Act, folder: string): Promise<Resolved | Unresolved> {
   if (act.kind !== "upload") return { act, folder };
   // The agent names a file by its path in the folder, so no path of the person's home reaches the
-  // provider, as the owner chose on 2026-12-02. The guard then asks where the file really is.
-  const file = await realFile(join(folder, act.path));
-  if (file === undefined) return undefined;
+  // provider, as the owner chose on 2026-12-02. A path out of it is refused before the disk is
+  // asked, so no answer tells whether a file there exists. The guard asks where a link leads.
+  const named = normalize(act.path);
+  if (isAbsolute(named) || named.split(sep)[0] === "..")
+    return { refused: "outside_application_folder" };
+  const file = await realFile(join(folder, named));
+  if (file === undefined) return { refused: "not_a_file" };
   return { act: { ...act, path: file }, folder: await realpath(folder) };
 }
 
@@ -194,7 +200,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
   const done = await reader.inRead(async (tab, seen) => {
     // The file is resolved in the act's own turn, so little time passes before Chromium opens it.
     const resolved = await resolve(asked, scope.folder);
-    if (resolved === undefined) return { refused: "not_a_file" } satisfies ActResult;
+    if ("refused" in resolved) return resolved;
     const { act, folder } = resolved;
     // The tab may have moved to a restricted site since its latest read.
     const away = refusalAt(tab.url());
