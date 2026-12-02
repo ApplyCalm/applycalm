@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
+import { CodexGone } from "../src/codex/client.ts";
 import { ProviderNotConfirmed } from "../src/codex/lockdown.ts";
-import { fakeHarness } from "../src/fake-harness.ts";
+import { type FakeEnd, fakeHarness } from "../src/fake-harness.ts";
 import type { HarnessTurn } from "../src/harness.ts";
 import type { ImportProposal } from "../src/tools/import.ts";
 import { startImportTools } from "../src/tools/server.ts";
@@ -36,8 +37,11 @@ const PROPOSAL: ImportProposal = {
   ],
 };
 
-/** One turn of `calls` on an import of FILE, with every proposal the tool server passed on. */
-async function turnOf(calls: Parameters<typeof fakeHarness>[0]) {
+/**
+ * One turn of `calls` on an import of FILE, ending as `end` says: how it ended, or the error it
+ * failed with, and every proposal the tool server passed on.
+ */
+async function turnOf(calls: Parameters<typeof fakeHarness>[0], end: FakeEnd = {}) {
   const received: ImportProposal[] = [];
   const tools = await startImportTools({ files: [FILE], propose: (p) => received.push(p) });
   try {
@@ -48,7 +52,12 @@ async function turnOf(calls: Parameters<typeof fakeHarness>[0]) {
       task: "APPLYCALM_TASK",
       server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
     };
-    const status = await Effect.runPromise(fakeHarness(calls).runTurn(turn));
+    const status = await Effect.runPromise(
+      Effect.match(fakeHarness(calls, end).runTurn(turn), {
+        onFailure: (error) => error,
+        onSuccess: (ended) => ended,
+      }),
+    );
     return { status, received };
   } finally {
     await tools.stop();
@@ -76,6 +85,16 @@ void test("a turn with no tool call ends with nothing handed back", async () => 
   const { status, received } = await turnOf([]);
   assert.equal(status, "completed");
   assert.deepEqual(received, []);
+});
+
+void test("a fake turn can stop as Codex stops mid-turn, after its calls reached the tools", async () => {
+  const stopped = new CodexGone({ message: "Codex stopped" });
+  const { status, received } = await turnOf(
+    [{ name: "ac_profile_import_propose", arguments: PROPOSAL }],
+    { stops: stopped },
+  );
+  assert.equal(status, stopped);
+  assert.deepEqual(received, [PROPOSAL]);
 });
 
 void test("a fake turn can fail as Codex fails, before it calls a tool", async () => {
