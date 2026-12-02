@@ -78,3 +78,15 @@ export const handOff = (
     });
     yield* sql.withTransaction(handing);
   });
+
+/** Whether run `id`'s agent has given the tab to the person, after which the run may not act. */
+export const handedOver = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ id: number }>`
+      SELECT agent_runs.id FROM agent_runs, json_each(agent_runs.events_json) AS event
+      WHERE agent_runs.id = ${id} AND json_extract(event.value, '$.kind') = 'handoff'
+      LIMIT 1
+    `;
+    return rows.length > 0;
+  });
