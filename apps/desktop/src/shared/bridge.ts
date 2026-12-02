@@ -1,5 +1,6 @@
 // What the preload script gives the page, and the IPC channels behind it.
 import type { Bounds, TabState } from "./browser.ts";
+import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
 import type { ContactInput, EntryInput, JobInput, Profile } from "./profile.ts";
@@ -26,6 +27,7 @@ export const CHANNELS = {
   findCvEntries: "import:find",
   confirmCodexProvider: "import:provider",
   saveCvImport: "import:save",
+  cvSheet: "cvs:sheet",
 } satisfies Record<string, string>;
 
 export interface ApplyCalmBridge {
@@ -66,4 +68,6 @@ export interface ApplyCalmBridge {
   readonly confirmCodexProvider: () => Promise<FindResult>;
   /** Saves what the person kept of the review. */
   readonly saveCvImport: (input: ImportSave) => Promise<SaveResult>;
+  /** A picture of the CV's printed page, drawn from the print template, as a data address. */
+  readonly cvSheet: (cv: PrintableCv) => Promise<string>;
 }

@@ -1,8 +1,22 @@
 import { BrowserWindow, session, type Session } from "electron";
+import { Schema } from "effect";
 import { cvHtml, type FontFile, type PrintableCv } from "@applycalm/resume-engine/print";
 
 // No "persist:" prefix, so the print session keeps nothing on disk.
 const PRINT_SESSION = "cv-print";
+
+// An A4 page is 210 mm by 297 mm, which is 794 by 1123 CSS pixels. The sheet's picture is drawn
+// at twice that, so its text stays sharp on a dense screen.
+const A4_WIDTH = 794;
+const A4_HEIGHT = 1123;
+const SHEET_SCALE = 2;
+// On screen the page has no @page margins, so the picture takes the print margins as padding.
+const SHEET_MARGINS = "body { padding: 16mm 18mm; }";
+
+const parseLayout = Schema.decodeUnknownSync(
+  Schema.Struct({ cssContentSize: Schema.Struct({ height: Schema.Number }) }),
+);
+const parseShot = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.String }));
 
 /** The session the print window loads in: the page itself, and nothing from any address. */
 function printSession(): Session {
@@ -22,10 +36,12 @@ function closed(window: BrowserWindow): Promise<void> {
   });
 }
 
-/** The CV printed to PDF in a hidden window with no script, from a page that holds its fonts. */
-export async function printCv(cv: PrintableCv, fonts: readonly FontFile[]): Promise<Uint8Array> {
+/** A hidden window with no script, in the print session, showing the CV's page and its fonts. */
+async function cvWindow(cv: PrintableCv, fonts: readonly FontFile[]): Promise<BrowserWindow> {
   const window = new BrowserWindow({
     show: false,
+    width: A4_WIDTH,
+    useContentSize: true,
     webPreferences: {
       javascript: false,
       sandbox: true,
@@ -36,11 +52,61 @@ export async function printCv(cv: PrintableCv, fonts: readonly FontFile[]): Prom
   try {
     const page = Buffer.from(cvHtml(cv, fonts)).toString("base64");
     await window.loadURL(`data:text/html;base64,${page}`);
+    return window;
+  } catch (error) {
+    await closed(window);
+    throw error;
+  }
+}
+
+/** The CV printed to PDF in a hidden window with no script, from a page that holds its fonts. */
+export async function printCv(cv: PrintableCv, fonts: readonly FontFile[]): Promise<Uint8Array> {
+  const window = await cvWindow(cv, fonts);
+  try {
     const pdf = await window.webContents.printToPDF({
       preferCSSPageSize: true,
       printBackground: false,
     });
     return new Uint8Array(pdf);
+  } finally {
+    await closed(window);
+  }
+}
+
+/**
+ * A PNG picture of the CV's whole page, as a data address, drawn in the same hidden window. Its
+ * ground is clear, so the sheet's paper colour shows behind the text. The page runs no script, so
+ * DevTools measures it and takes the picture.
+ */
+export async function sheetPicture(cv: PrintableCv, fonts: readonly FontFile[]): Promise<string> {
+  const window = await cvWindow(cv, fonts);
+  try {
+    await window.webContents.insertCSS(SHEET_MARGINS);
+    const devtools = window.webContents.debugger;
+    devtools.attach("1.3");
+    try {
+      await devtools.sendCommand("Emulation.setDefaultBackgroundColorOverride", {
+        color: { r: 0, g: 0, b: 0, a: 0 },
+      });
+      // The screen's own pixel ratio would scale the picture again, so every screen draws it alike.
+      // A clip beyond the window shifts a right-to-left page, so the window takes the CV's height.
+      const viewport = (height: number) =>
+        devtools.sendCommand("Emulation.setDeviceMetricsOverride", {
+          width: A4_WIDTH,
+          height,
+          deviceScaleFactor: SHEET_SCALE,
+          mobile: false,
+        });
+      await viewport(A4_HEIGHT);
+      const layout = parseLayout(await devtools.sendCommand("Page.getLayoutMetrics"));
+      await viewport(Math.ceil(layout.cssContentSize.height));
+      const shot = parseShot(
+        await devtools.sendCommand("Page.captureScreenshot", { format: "png" }),
+      );
+      return `data:image/png;base64,${shot.data}`;
+    } finally {
+      devtools.detach();
+    }
   } finally {
     await closed(window);
   }
