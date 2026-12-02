@@ -20,7 +20,8 @@ const SIZES = [
 // waiting, Brightwater a posting that closed, and "new" no application yet. Kestrel's run shows
 // the states drawn on 2026-12-02, which the owner has not seen yet: at work before it read the
 // job, Codex not signed in, the person's Stop, the site the person turned down, a link on a
-// restricted site, and the question about another provider. The CVs page opens
+// restricted site, and the question about another provider; and, drawn on 2026-12-03, no CV to
+// propose after the person's yes, and the fit card the person skipped. The CVs page opens
 // on the CV used last, "unused" opens a CV no application has used, and "empty" has none. A row
 // of My profile opens its form, and "remove" after it opens the dialog that asks first.
 const SCREENS = [
@@ -38,6 +39,8 @@ const SCREENS = [
   "workspace/kestrel/refused",
   "workspace/kestrel/restricted",
   "workspace/kestrel/provider",
+  "workspace/kestrel/nocv",
+  "workspace/kestrel/skipped",
   "workspace/saffron",
   "workspace/tallbird",
   "workspace/orchard",
