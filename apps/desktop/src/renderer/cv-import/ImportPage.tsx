@@ -4,11 +4,15 @@ import { useFrameData } from "../frame/frame-data.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Button, PageHeader } from "@applycalm/ui";
 import { ChooseFiles } from "./ChooseFiles.tsx";
+import { PROBLEM_FILES } from "../preview/data/import.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
 
-/** How far the import has come: no file yet, files being read, or what was found to check. */
-export type ImportStep = "choose" | "reading" | "review";
+/**
+ * How far the import has come: no file yet, files being read, files that cannot be used, or what
+ * was found to check.
+ */
+export type ImportStep = "choose" | "reading" | "problems" | "review";
 
 interface ImportPageProps {
   readonly route: string;
@@ -18,6 +22,7 @@ interface ImportPageProps {
 
 function StepBody({ step }: { readonly step: ImportStep }) {
   if (step === "reading") return <ReadingFiles />;
+  if (step === "problems") return <ReadingFiles files={PROBLEM_FILES} />;
   if (step === "review") return <ReviewFound />;
   return <ChooseFiles />;
 }

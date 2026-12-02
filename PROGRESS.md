@@ -43,7 +43,7 @@ In hand on the branch `cv-pdf`, from `main`: printing a CV to PDF (ARCHITECTURE 
 
 In hand on the branch `cv-docx`, after `cv-pdf`: the CV engine writes a CV as a DOCX with its own code, as the owner chose on 2026-12-02. Paragraphs, headings and bullets carry Word's own styles, an Arabic CV's paragraphs run right to left, and Node's zlib makes the zip. A test reads the DOCX back with mammoth, every line in order, Arabic too. The owner approved its two pictures the same day.
 
-In hand on the branch `cv-files`, after `cv-docx`: CV import's files (ARCHITECTURE §7, step 1). The main process owns the file dialog, takes dropped files as bytes the page sends, checks each is a PDF or DOCX by its first bytes, reads its text with the CV engine and keeps that text for the agent. The page gets each file's name, kind, size and state only.
+In hand on the branch `cv-files`, after `cv-docx`: CV import's files (ARCHITECTURE §7, step 1). The main process owns the file dialog, takes dropped files as bytes the page sends, checks each is a PDF or DOCX by its first bytes, reads its text with the CV engine and keeps that text for the agent. The page gets each file's name, kind, size and state only. The owner approved the import's pictures of the files it cannot use, under `cv/import/problems`. Next: the real import page.
 
 ## Next
 
@@ -94,6 +94,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 CV import's list shows each file it cannot use, with why and what to do: a file that did not open, one that is not a PDF or DOCX, one over 10 MB and one past the tenth. The owner approved their eight pictures, and the measured pass now compares them. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 CV import's files are read in the main process: a file dialog the main process owns, dropped files sent as bytes and checked by a schema, each judged by its first bytes, its text kept for the agent and only its state shown to the page. Up to 10 files of 10 MB, as the owner chose. The end-to-end test found pdf.js failing in the bundled main process for want of its worker file, so the CV engine now hands pdf.js its worker in the same bundle. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 A test checks that a tab parts each piece of a DOCX line, after the Arabic line's phone and email had swapped with spaces while every test passed. It fails with the tab removed. macOS textutil read both DOCX samples exactly. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The CV engine writes a CV as a DOCX with its own code: Word's own styles, a real bullet list, right-to-left Arabic paragraphs, tabs between the parts of a line so bidi keeps each in its place, and a ZIP from Node's zlib. mammoth reads every line back in order, every Arabic word as written; with escaping, direction or the control-character filter removed, a test failed. The owner approved its pictures. The oldest log line moved to `docs/log/2026-12.md`.
@@ -123,4 +124,3 @@ Each one waits for the owner.
 - 2026-12-02 Built the CV engine's tailoring in `packages/resume-engine`: it checks the agent's patches against the profile, applies the ones the person keeps in any order, and splits a line into the words a change keeps, removes and adds. The shapes Claude chose wait under Questions 6.
 - 2026-12-02 Added the CV engine's type-check settings, `packages/resume-engine/tsconfig.json`, as a judge path, like the storage package's.
 - 2026-12-02 A home address opens only on the scheme's own port, since a port the agent chose could carry data, as an automated security review found.
-- 2026-12-02 The guard opens a home address only on a host the job link, a snapshot's link or a confirmed site already named, or a site above one, as the owner chose after a security review. ARCHITECTURE §4.4 says so.
