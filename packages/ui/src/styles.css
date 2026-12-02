@@ -58,8 +58,10 @@
 
 /* The values of the design brief (DESIGN.md), which the owner approved in step 6 on 2026-12-01. */
 /* A site draws its page in its own colours, and most forms are light, so the stand-in stays light. */
+/* A CV's sheet is a printed page, which stays light in dark mode too. */
 :root,
-[data-site] {
+[data-site],
+[data-paper] {
   color-scheme: light;
   --surface: #f7f6f2;
   --sunken: #efede7;

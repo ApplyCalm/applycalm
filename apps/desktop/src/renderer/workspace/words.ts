@@ -63,6 +63,11 @@ export function languageName(t: TFunction, language: "en" | "ar"): string {
   return names[language];
 }
 
+/** A CV's language by name: English and Arabic from the message files, any other by its code. */
+export function cvLanguageName(t: TFunction, code: string): string {
+  return code === "en" || code === "ar" ? languageName(t, code) : code;
+}
+
 export function routeWord(t: TFunction, route: Route): string {
   const words: Record<Route, string> = {
     site: t("route.site"),
