@@ -43,7 +43,7 @@ export const brightwater: Application = {
         { at: at(10, 3), step: "readJob" },
       ],
     },
-    { kind: "site", at: at(10, 3), address: "jobs.lever.co", confirmed: true },
+    { kind: "site", at: at(10, 3), address: "jobs.lever.co", answer: "yes" },
     {
       kind: "run",
       at: at(10, 4),

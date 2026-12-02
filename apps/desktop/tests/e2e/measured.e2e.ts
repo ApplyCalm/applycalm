@@ -17,7 +17,10 @@ const SIZES = [
   { name: "smallest", width: 960, height: 640 },
 ] as const;
 // The Workspace opens on the application ready to submit. Each other one shows another card
-// waiting, Brightwater a posting that closed, and "new" no application yet. The CVs page opens
+// waiting, Brightwater a posting that closed, and "new" no application yet. Kestrel's run shows
+// the states drawn on 2026-12-02, which the owner has not seen yet: at work before it read the
+// job, Codex not signed in, the person's Stop, the site the person turned down, a link on a
+// restricted site, and the question about another provider. The CVs page opens
 // on the CV used last, "unused" opens a CV no application has used, and "empty" has none. A row
 // of My profile opens its form, and "remove" after it opens the dialog that asks first.
 const SCREENS = [
@@ -29,6 +32,12 @@ const SCREENS = [
   "first/profile",
   "first/profile/contact",
   "workspace/kestrel",
+  "workspace/kestrel/reading",
+  "workspace/kestrel/failed",
+  "workspace/kestrel/stopped",
+  "workspace/kestrel/refused",
+  "workspace/kestrel/restricted",
+  "workspace/kestrel/provider",
   "workspace/saffron",
   "workspace/tallbird",
   "workspace/orchard",

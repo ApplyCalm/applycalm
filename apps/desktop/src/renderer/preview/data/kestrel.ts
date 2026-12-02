@@ -54,6 +54,6 @@ export const kestrel: Application = {
         ar: "موقع الوظائف وصفحة الوظائف لدى Kestrel Maps يشيران كلاهما إلى هذا النموذج على Workable، لذلك أظنه نموذج جهة العمل. تحقّقي من العنوان قبل أن أملأه.",
       },
     },
-    { kind: "site", at: at(11, 12), address: FORM, confirmed: false },
+    { kind: "site", at: at(11, 12), address: FORM },
   ],
 };

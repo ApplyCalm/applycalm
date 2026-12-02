@@ -49,7 +49,7 @@ export const tallbird: Application = {
         { at: at(10, 13), step: "readJob" },
       ],
     },
-    { kind: "site", at: at(10, 13), address: "careers.tallbirdhealth.com", confirmed: true },
+    { kind: "site", at: at(10, 13), address: "careers.tallbirdhealth.com", answer: "yes" },
     {
       kind: "run",
       at: at(10, 14),
