@@ -417,9 +417,9 @@ _Moving between pages._ `ac_browser_navigate` accepts only three kinds of target
 
 - the job link the user supplied for this application,
 - a link element from the current snapshot, which ApplyCalm follows by loading its address, never by clicking it, so no script on the page runs as a result,
-- a bare site address with no path or query, to reach an employer's home page.
+- a bare site address with no path or query, to reach an employer's home page, on a host that the application has already named: the job link's host, a host a link of a snapshot of this application points to, a site the person confirmed, or a site above one of these, such as `orchard-lane.example` above `careers.orchard-lane.example`.
 
-The agent cannot compose an arbitrary address. This stops a hijacked model from sending profile data out inside a link. Reading pages this way is allowed on any site that is not restricted, with or without a playbook, which is how the agent finds an employer's careers page.
+The agent cannot compose an arbitrary address. This stops a hijacked model from sending profile data out inside a link, or inside a host name it made up, whose lookup alone would carry the data out. The owner chose the named hosts on 2026-12-02, after a security review. Reading pages this way is allowed on any site that is not restricted, with or without a playbook, which is how the agent finds an employer's careers page.
 
 _Acting on a page._ `ac_browser_act` accepts only:
 

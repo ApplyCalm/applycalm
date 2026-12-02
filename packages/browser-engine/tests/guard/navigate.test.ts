@@ -10,6 +10,7 @@ const PAGE: PageLinks = {
     ["e5", "https://www.linkedin.com/company/orchard-lane"],
     ["e6", "javascript:alert(1)"],
   ]),
+  namedHosts: ["apply.kestrel-maps.example"],
 };
 
 const opens = (decision: ReturnType<typeof decideNavigate>) =>
@@ -67,8 +68,30 @@ void test("a restricted site is refused, however the agent reaches it", () => {
 });
 
 void test("a site whose name only ends like a restricted one is not restricted", () => {
+  const named = { ...PAGE, namedHosts: ["notlinkedin.com"] };
   assert.equal(
-    opens(decideNavigate({ kind: "site-home", address: "https://notlinkedin.com/" }, PAGE)),
+    opens(decideNavigate({ kind: "site-home", address: "https://notlinkedin.com/" }, named)),
     "https://notlinkedin.com/",
   );
+});
+
+void test("a home address opens only on a host the application has already named", () => {
+  // The job link's host, a host of the current snapshot, one named earlier, and a site above each.
+  for (const address of [
+    "https://jobs.example.com/",
+    "https://example.com/",
+    "https://orchard-lane.example/",
+    "https://apply.kestrel-maps.example/",
+    "https://kestrel-maps.example/",
+  ])
+    assert.equal(home(address), address, address);
+  // A host the agent made up could carry profile data out in the lookup of its name.
+  for (const address of [
+    "https://rana-example-com.attacker.example/",
+    "https://attacker.example/",
+    "https://www.orchard-lane.example/",
+    "https://lane.example/",
+    "https://orchard-lane.example.attacker.example/",
+  ])
+    assert.equal(home(address), "unnamed_host", address);
 });
