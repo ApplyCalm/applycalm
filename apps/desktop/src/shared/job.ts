@@ -32,6 +32,24 @@ export const StartResultSchema = Schema.Union([
 ]);
 export type StartJobResult = typeof StartResultSchema.Type;
 
+const cites = { cites: Schema.Array(Schema.Int) };
+/** A change to the chosen CV that a tailoring turn kept, as core keeps it. */
+export const PatchSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("replace_summary"), text: Schema.String, ...cites }),
+  Schema.Struct({
+    kind: Schema.Literal("reorder_skills"),
+    skills: Schema.Array(Schema.String),
+    ...cites,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("rewrite_bullet"),
+    entry: Schema.Int,
+    bullet: Schema.Int,
+    text: Schema.String,
+    ...cites,
+  }),
+]);
+
 const at = { at: Schema.String };
 /** One event of a run's feed, as core keeps it. */
 export const FeedEventSchema = Schema.Union([
@@ -58,6 +76,18 @@ export const FeedEventSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("cvChoice"), cv: Schema.Int, ...at }),
   Schema.Struct({ kind: Schema.Literal("skip"), ...at }),
   Schema.Struct({ kind: Schema.Literal("noCv"), ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("tailor"),
+    cv: Schema.Int,
+    patches: Schema.Array(PatchSchema),
+    ...at,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("tailorApproved"),
+    kept: Schema.Array(Schema.Int),
+    file: Schema.String,
+    ...at,
+  }),
   Schema.Struct({
     kind: Schema.Literal("ended"),
     reason: Schema.Literals([

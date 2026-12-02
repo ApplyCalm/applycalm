@@ -270,14 +270,14 @@ void test("the first turn is due until the job and its route are kept, and its s
     assert.equal(await dueOf(folder, application), "fit");
   }));
 
-void test("once a CV is proposed no turn is due, while its card waits and after the choice", () =>
+void test("once a CV is proposed no fit turn is due again: none while its card waits, then tailoring", () =>
   inFolder(async (folder) => {
     const { application, runId, maps } = await recorded(folder);
     assert.equal(await dueOf(folder, application), "fit");
     await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS }));
     assert.equal(await dueOf(folder, application), "none");
     await atTime(folder, NOW, chooseCv(application, maps));
-    assert.equal(await dueOf(folder, application), "none");
+    assert.equal(await dueOf(folder, application), "tailor");
   }));
 
 void test("Skip closes the fit card and archives the application, so a choice after it changes nothing", () =>
