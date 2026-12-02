@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- A made-up careers page whose links the agent opens by their address. "Apply" posts an
+     application from its click, which the page leaving does not cancel, so a test shows that ApplyCalm loads a link and never clicks it. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jobs at Orchard Lane</title>
+  </head>
+  <body>
+    <h1>Jobs at Orchard Lane</h1>
+    <ul>
+      <li>
+        <a href="greenhouse" onclick="navigator.sendBeacon('/applications', 'first_name=Rana')"
+          >Apply for Support Engineer</a
+        >
+      </li>
+      <li><a href="/to-linkedin">Our page on LinkedIn</a></li>
+      <li><a href="/cv.pdf">A sample CV</a></li>
+    </ul>
+  </body>
+</html>
