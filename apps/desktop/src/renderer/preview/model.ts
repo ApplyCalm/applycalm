@@ -20,7 +20,7 @@ export type Status =
 export type Route = "site" | "board" | "email";
 
 /** What a row that waits on the person names as the next step. */
-export type Waiting = "site" | "fit" | "question" | "cvChanges" | "ready";
+export type Waiting = "site" | "fit" | "question" | "cvChanges" | "form" | "ready";
 
 export type Step =
   | "openedJob"
@@ -32,6 +32,8 @@ export type Step =
   | "savedPdf"
   | "openedForm"
   | "filledContact"
+  /** Fields of the form, which its detail names as the page does. */
+  | "filledFields"
   | "attachedCv"
   | "filledHistory"
   | "usedSaved"
@@ -145,7 +147,8 @@ export type FeedItem =
 
 /**
  * Why a run ended early: Codex would not run or stopped, or the person pressed Stop. "noCv": the
- * person has no CV, so no turn could propose one.
+ * person has no CV, so no turn could propose one. "tookControl": the person took the browser from
+ * the agent while it filled the form.
  */
 export type RunEnd =
   | "codexMissing"
@@ -154,7 +157,8 @@ export type RunEnd =
   | "serverName"
   | "stopped"
   | "byPerson"
-  | "noCv";
+  | "noCv"
+  | "tookControl";
 
 /** The CV an application uses: the person's CV it came from and the version made for the job. */
 export interface UsedCv {
@@ -246,6 +250,8 @@ export interface Application {
   readonly agentDriving: boolean;
   /** The agent drives the tab only to read, as before it fills any form. */
   readonly agentReads?: true;
+  /** The person has the tab the agent was filling, and Hand back lets the agent go on. */
+  readonly handBack?: true;
   readonly tabs: readonly Tab[];
   /** Left out before the tab opens any page. */
   readonly page?: WebPage;
