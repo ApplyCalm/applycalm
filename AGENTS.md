@@ -1,5 +1,7 @@
 @README.md
 
+@docs/DEVELOPERS.md
+
 ## Start here
 
 Read `PROGRESS.md`. Its part "Now" names the task in hand and the next action.

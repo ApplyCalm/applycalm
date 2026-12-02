@@ -18,7 +18,7 @@ If a job exists only on a job board, ApplyCalm prepares a tailored CV and drafte
 
 ## Promises
 
-- You press Submit. The agent has no way to submit an application. ApplyCalm enforces this in code and tests it before every release, with no setting to turn it off.
+- You press Submit. The agent has no way to submit an application. ApplyCalm enforces this in code, in layers, and tests it. An advanced setting lets you run your AI with its own tools and skills. It is off by default, and with it on this promise covers ApplyCalm's browser only.
 - Your data stays on your computer. ApplyCalm stores your profile, CVs, saved answers, logins and history in a folder on your computer. It runs no server and asks for no account. When the agent works on an application, the text it needs goes to the AI provider you chose, and ApplyCalm explains this before the first run.
 - Every tailored line comes from your real experience. Each proposed CV edit points to an entry in your profile, and you review every change. When the agent does not know a fact, it pauses and asks you.
 - ApplyCalm respects each site's rules. The agent never reads or acts on LinkedIn or Indeed, never solves CAPTCHAs, and never disguises the browser. It prepares one application at a time and runs no background crawling.
@@ -30,7 +30,7 @@ ApplyCalm is for anyone looking for a job, including people who never use a term
 
 ## Status
 
-ApplyCalm is in development and has no release yet. Most of the early prototypes are finished, with three items still open in the [roadmap](./docs/ROADMAP.md). Work has started on Phase 1, where you paste a Greenhouse job link, watch the form fill, answer questions and stop before Submit. Repository checks and development tools are in place, and the application flow, CV tailoring and tracking are in progress. There are no release dates. Each phase ends when its exit test passes.
+ApplyCalm is in development and has no release yet. Work has started on Phase 1, where you paste a Greenhouse job link, watch the form fill, answer questions and stop before Submit. The [roadmap](./docs/ROADMAP.md) shows what is done and what comes next. There are no release dates. Each phase ends when its exit test passes.
 
 The website `applycalm.com` is registered, with no site yet.
 
