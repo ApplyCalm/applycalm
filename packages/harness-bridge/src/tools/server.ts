@@ -7,6 +7,7 @@ import { Layer } from "effect";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
+import { jobHandlers, JobToolkit } from "./job.ts";
 import { profileHandlers, ProfileToolkit } from "./profile.ts";
 
 export interface ToolServer {
@@ -96,11 +97,16 @@ export function startImportTools(run: ImportRun): Promise<ToolServer> {
   return serveTools(McpServer.toolkit(ImportToolkit).pipe(Layer.provide(importHandlers(run))));
 }
 
-/** The tools of one run, on the workspace's SQLite file in `folder`. */
-export function startApplyCalmTools(folder: string): Promise<ToolServer> {
+/**
+ * The tools of one application's run, on the workspace in `folder`. Each call works on that
+ * application only (ARCHITECTURE §3.6).
+ */
+export function startApplyCalmTools(folder: string, applicationId: number): Promise<ToolServer> {
   return serveTools(
-    McpServer.toolkit(ProfileToolkit).pipe(
-      Layer.provide(profileHandlers),
+    Layer.mergeAll(
+      McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
+      McpServer.toolkit(JobToolkit).pipe(Layer.provide(jobHandlers(folder, applicationId))),
+    ).pipe(
       // A workspace file that will not open is a defect, not an answer a tool gives.
       Layer.provide(Layer.orDie(storageLayer(folder))),
     ),
