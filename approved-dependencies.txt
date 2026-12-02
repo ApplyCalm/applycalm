@@ -35,3 +35,4 @@ axe-core: the accessibility scanner of the measured pass (DESIGN.md step 5). The
 @applycalm/core: the app's own storage in packages/core (ARCHITECTURE §6). The owner chose on 2026-12-02 to put My profile and the tool server on it.
 pdfjs-dist: Mozilla's PDF.js, which reads the text of a CV the person imports as a PDF, on their computer (ARCHITECTURE §7). The owner approved it on 2026-12-02.
 mammoth: reads the text of a CV the person imports as a DOCX, on their computer (ARCHITECTURE §7). The owner approved it on 2026-12-02.
+@applycalm/resume-engine: the app's own CV engine in packages/resume-engine (ARCHITECTURE §7). The desktop app prints its CV template. The owner approved it on 2026-12-02.
