@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@applycalm/ui";
 import { Applications } from "../applications/Applications.tsx";
-import { ImportPage, type ImportStep } from "../cv-import/ImportPage.tsx";
+import { ImportPage } from "../cv-import/ImportPage.tsx";
+import type { ImportView } from "../cv-import/view.ts";
 import { Cvs } from "../cvs/Cvs.tsx";
 import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
 import { NO_SAVES, ProfilePages } from "../profile/ProfilePages.tsx";
@@ -12,6 +13,14 @@ import { Workspace } from "../workspace/Workspace.tsx";
 import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data.ts";
 import { isNotBuilt, NotBuilt } from "../frame/NotBuilt.tsx";
 import { SettingsPage } from "../settings/SettingsPage.tsx";
+import {
+  CODEX_VERSION,
+  FILES,
+  OTHER_PROVIDER,
+  PROBLEM_FILES,
+  READY_FILES,
+  REVIEW,
+} from "./data/import.ts";
 import { PERSON, WORKING_ON } from "./data/index.ts";
 import { EMPTY_PROFILE, PROFILE } from "./data/profile.ts";
 
@@ -47,24 +56,32 @@ function ProfilePage({ route, state, profile }: PreviewProps & { readonly profil
   );
 }
 
-const IMPORT_STEPS: readonly ImportStep[] = [
-  "ready",
-  "problems",
-  "reading",
-  "provider",
-  "refused",
-  "nothing",
-  "review",
-];
+/** Each step of CV import on made-up data, by the address after "cv/import/". */
+const IMPORT_VIEWS: Readonly<Record<string, ImportView>> = {
+  ready: { step: "ready", files: READY_FILES },
+  problems: { step: "ready", files: PROBLEM_FILES },
+  reading: { step: "reading", files: FILES },
+  provider: { step: "provider", files: READY_FILES, provider: OTHER_PROVIDER },
+  refused: { step: "refused", files: READY_FILES, reason: "signedOut", version: CODEX_VERSION },
+  nothing: { step: "nothing", files: READY_FILES },
+  review: { step: "review", review: REVIEW },
+};
 
-function importStep(part: string | undefined): ImportStep {
-  return IMPORT_STEPS.find((step) => step === part) ?? "choose";
+function importView(part: string | undefined): ImportView {
+  return (part === undefined ? undefined : IMPORT_VIEWS[part]) ?? { step: "choose" };
 }
 
 function MadeUpPage({ route, state }: PreviewProps) {
   const [page, id, part] = route.split("/");
   if (page === "cv" && id === "import") {
-    return <ImportPage route={route} step={importStep(part)} state={state} />;
+    return (
+      <ImportPage
+        route={route}
+        view={importView(part)}
+        editHref="#preview/cv/import/review"
+        state={state}
+      />
+    );
   }
   if (page === "workspace" && id === "new") return <NewWorkspace route={route} state={state} />;
   if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;

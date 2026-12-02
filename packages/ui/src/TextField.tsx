@@ -14,6 +14,10 @@ interface TextFieldProps {
   readonly name?: string;
   /** What is wrong with the value, shown in place of the description. */
   readonly error?: string | undefined;
+  /** Words read aloud after the label, which tell this field from another of the same label. */
+  readonly detail?: string;
+  /** Called with the text after each change. */
+  readonly onChange?: (value: string) => void;
 }
 
 const BOX = `w-full rounded-control border border-line-strong bg-surface px-3 text-body data-invalid:border-danger ${FOCUS}`;
@@ -27,19 +31,31 @@ export function TextField({
   rows = 4,
   name,
   error,
+  detail,
+  onChange,
 }: TextFieldProps) {
+  const change = (value: string) => onChange?.(value);
   return (
     <Field.Root name={name} invalid={error !== undefined} className="flex flex-col gap-1">
-      <Field.Label className="text-small font-medium">{label}</Field.Label>
+      <Field.Label className="text-small font-medium">
+        {label}
+        {detail === undefined ? null : <span className="sr-only"> {detail}</span>}
+      </Field.Label>
       {multiline ? (
         <Field.Control
           dir="auto"
           defaultValue={defaultValue}
+          onValueChange={change}
           render={<textarea rows={rows} />}
           className={`${BOX} resize-y py-2`}
         />
       ) : (
-        <Field.Control dir="auto" defaultValue={defaultValue} className={`${BOX} h-9`} />
+        <Field.Control
+          dir="auto"
+          defaultValue={defaultValue}
+          onValueChange={change}
+          className={`${BOX} h-9`}
+        />
       )}
       {error === undefined ? null : (
         <Field.Error match className="text-small text-danger">

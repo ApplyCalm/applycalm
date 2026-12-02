@@ -7,12 +7,13 @@ import {
   type LucideIcon,
   X,
 } from "lucide-react";
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { CV_FILE_BYTES_MAX, CV_FILES_MAX } from "../../shared/import.ts";
 import { count, kilobytes, megabytes } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import { FILES, type ImportFile, type ReadState } from "../preview/data/import.ts";
 import { Button, CutText, Dot, Icon, IconButton } from "@applycalm/ui";
+import type { ImportActions, ImportFile, ReadState } from "./view.ts";
 
 const DONE = { icon: Check, className: "text-success" };
 const FAILED = { icon: CircleAlert, className: "text-danger" };
@@ -63,15 +64,34 @@ function FileState({ state, word }: { readonly state: ReadState; readonly word: 
   );
 }
 
+/** The file's kind and size, each left out when ApplyCalm does not know it. */
+function FileFacts({ file }: { readonly file: ImportFile }) {
+  const language = useLanguage();
+  const facts = [
+    file.kind,
+    file.kilobytes === undefined ? undefined : kilobytes(file.kilobytes, language),
+  ].filter((fact) => fact !== undefined);
+  return (
+    <span className="flex items-center gap-2 text-small text-ink-muted">
+      {facts.map((fact, at) => (
+        <Fragment key={fact}>
+          {at > 0 ? <Dot /> : null}
+          <span className="tabular-nums">{fact}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
 interface FileRowProps {
   readonly file: ImportFile;
   /** Before Find entries, when the person can still take a file out. */
   readonly ready: boolean;
+  readonly remove: (() => void) | undefined;
 }
 
-function FileRow({ file, ready }: FileRowProps) {
+function FileRow({ file, ready, remove }: FileRowProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
   const { words, help } = useStateWords();
   const failed = help[file.state];
   return (
@@ -85,25 +105,25 @@ function FileRow({ file, ready }: FileRowProps) {
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <CutText text={file.name} className="text-body font-medium" />
-          <span className="flex items-center gap-2 text-small text-ink-muted">
-            {file.kind === undefined ? null : (
-              <>
-                <span>{file.kind}</span>
-                <Dot />
-              </>
-            )}
-            <span className="tabular-nums">{kilobytes(file.kilobytes, language)}</span>
-          </span>
+          <FileFacts file={file} />
         </span>
         <FileState state={file.state} word={words[file.state]} />
         {ready && failed === undefined ? (
-          <IconButton icon={X} name={t("import.removeFile", { file: file.name })} />
+          <IconButton
+            icon={X}
+            name={t("import.removeFile", { file: file.name })}
+            onClick={remove}
+          />
         ) : null}
       </div>
       {failed === undefined ? null : (
         <div role="alert" className="flex items-start gap-3 ps-11">
           <p className="flex-1 text-small text-ink-muted">{failed}</p>
-          <Button kind="plain" aria-label={t("import.removeFile", { file: file.name })}>
+          <Button
+            kind="plain"
+            aria-label={t("import.removeFile", { file: file.name })}
+            onClick={remove}
+          >
             {t("import.remove")}
           </Button>
         </div>
@@ -113,26 +133,32 @@ function FileRow({ file, ready }: FileRowProps) {
 }
 
 interface ReadingFilesProps {
-  readonly files?: readonly ImportFile[];
+  readonly files: readonly ImportFile[];
   /** The files are read and the agent waits for Find entries. */
   readonly ready?: boolean;
+  readonly actions: ImportActions | undefined;
 }
 
 /** The files the person chose, each with how far ApplyCalm and the agent have come with it. */
-export function ReadingFiles({ files = FILES, ready = false }: ReadingFilesProps) {
+export function ReadingFiles({ files, ready = false, actions }: ReadingFilesProps) {
   const { t } = useTranslation();
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-heading font-medium">{t("import.files")}</h2>
       <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-raised">
         {files.map((file) => (
-          <FileRow key={file.id} file={file} ready={ready} />
+          <FileRow
+            key={file.id}
+            file={file}
+            ready={ready}
+            remove={actions === undefined ? undefined : () => actions.remove(file.id)}
+          />
         ))}
       </ul>
       {ready ? (
         <div className="flex items-start gap-3">
           <p className="flex-1 text-small text-ink-muted">{t("import.readyNote")}</p>
-          <Button kind="quiet" icon={FilePlus}>
+          <Button kind="quiet" icon={FilePlus} onClick={actions?.choose}>
             {t("import.addFiles")}
           </Button>
         </div>

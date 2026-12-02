@@ -1,0 +1,79 @@
+// What the CV import page shows at each step, and what its buttons do. The preview pages pass
+// made-up data and no actions; the live screen passes the main process's answers.
+import type { RefusedReason } from "../../shared/import.ts";
+import type { ImportReview, ImportSave } from "../../shared/import-review.ts";
+
+/** Where a file is: read, being sorted, or a file that cannot be used, and why. */
+export type ReadState =
+  | "read"
+  | "sorting"
+  | "pictures"
+  | "unopened"
+  | "notCv"
+  | "tooBig"
+  | "tooMany"
+  | "added";
+
+export interface ImportFile {
+  readonly id: string;
+  readonly name: string;
+  /** Left out for a file that is neither. */
+  readonly kind?: "PDF" | "DOCX";
+  /** Left out for a file that never opened. */
+  readonly kilobytes?: number;
+  readonly state: ReadState;
+}
+
+/**
+ * How far the import has come: no file yet, files read and waiting for Find entries, the agent's
+ * run, the question about another provider, a run Codex refused or that found nothing, or what the
+ * agent found.
+ */
+export type ImportView =
+  | { readonly step: "choose" }
+  | { readonly step: "ready"; readonly files: readonly ImportFile[] }
+  | { readonly step: "reading"; readonly files: readonly ImportFile[] }
+  | { readonly step: "provider"; readonly files: readonly ImportFile[]; readonly provider: string }
+  | {
+      readonly step: "refused";
+      readonly files: readonly ImportFile[];
+      readonly reason: Exclude<RefusedReason, "provider">;
+      readonly version: string;
+    }
+  | { readonly step: "nothing"; readonly files: readonly ImportFile[] }
+  | { readonly step: "review"; readonly review: ImportReview };
+
+/** What the page's buttons do. The preview pages pass none, so their buttons do nothing. */
+export interface ImportActions {
+  /** Opens the system's file dialog. */
+  readonly choose: () => void;
+  readonly drop: (files: readonly File[]) => void;
+  readonly remove: (id: string) => void;
+  readonly find: () => void;
+  readonly confirmProvider: () => void;
+  /** Saves what the person kept of the review. */
+  readonly save: (input: ImportSave) => void;
+}
+
+/** The steps whose main action is Find entries. */
+export const BEFORE_RUN: ReadonlySet<ImportView["step"]> = new Set(["ready", "refused", "nothing"]);
+
+/** The names of the review's fields, by which Save reads what the person left in each. */
+export const FIELD = {
+  cvName: (at: number) => `cv-${at}-name`,
+  cvTitle: (at: number) => `cv-${at}-title`,
+  contact: (field: string) => `contact-${field}`,
+  keep: (id: string) => `keep-${id}`,
+} as const;
+
+/** The review's fields as they start: what the agent found, the first of each fact, every entry ticked. */
+export function startingFields(review: ImportReview): Readonly<Record<string, string>> {
+  return Object.fromEntries([
+    ...review.cvs.flatMap((cv, at) => [
+      [FIELD.cvName(at), cv.name],
+      [FIELD.cvTitle(at), cv.title],
+    ]),
+    ...review.contact.map((choice) => [FIELD.contact(choice.field), choice.choices[0] ?? ""]),
+    ...review.groups.flatMap((group) => group.entries.map((entry) => [FIELD.keep(entry.id), "on"])),
+  ]);
+}
