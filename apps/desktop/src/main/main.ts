@@ -13,6 +13,7 @@ import { serveBrowser } from "./browser.ts";
 import { providerStore } from "./codex-provider.ts";
 import { type ImportFlow, importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
+import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { isMissing } from "./file-errors.ts";
 import { codexEnv, fakeCalls, importHarness } from "./import-harness.ts";
@@ -177,6 +178,7 @@ async function start(): Promise<void> {
   const workspace = openWorkspace(join(app.getPath("userData"), "workspace"));
   serveProfile(window, workspace);
   serveCvImport(window, text, await openImportFlow(workspace));
+  serveCvs(window, join(here, "fonts"));
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 
