@@ -39,7 +39,7 @@ On the branch `coderabbit-stacks`, from `main`: CodeRabbit reviews stacked pull 
 
 In hand on the branch `feed-anchor`, after `main`: Claude merged pull request 24 on 2026-12-02, as the owner asked, after answering CodeRabbit's two findings on it. One of them holds: with scroll anchoring off for the whole feed, a change above the entry a person reads back to moves that entry. The feed now turns anchoring back on while the person reads back, and keeps it off while it follows.
 
-In hand on the branch `desktop-dev`, from `main`: `bun run desktop:dev`, a dev mode with hot reload, which the owner asked for on 2026-12-02 while CV import was in hand on `cv-import-run`. Its restarts now run one at a time, after CodeRabbit's review.
+In hand on the branch `desktop-dev`, from `main`: `bun run desktop:dev`, a dev mode with hot reload, which the owner asked for on 2026-12-02 while CV import was in hand on `cv-import-run`. Its first build and its restarts now run one at a time, after CodeRabbit's review.
 
 ## Next
 
@@ -85,7 +85,7 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-02 Dev mode restarts the app one build at a time, after CodeRabbit found that two quick saves could leave a stale Electron running. The oldest log line moved to `docs/log/2026-12.md`.
+- 2026-12-02 Dev mode builds and restarts the app one build at a time, its first build too, after CodeRabbit found that two quick saves could leave a stale Electron running. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 `bun run desktop:dev` runs the app with hot reload, as T3 Code's dev mode does, as the owner asked: Vite serves the page, and Electron restarts when the main process changes. Only a dev build loads its page from a dev server, only one on this machine, and keeps its data in `ApplyCalm Dev`. A hidden check loaded the dev page, saw IPC answer it, and saw a stylesheet change arrive without a reload. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The test that a person's place holds when an entry above them grows moved to `feed-reading.e2e.ts`, since the Workspace's test file passed 400 lines once both stacks were in `main`.
 - 2026-12-02 An entry the person reads back to stays put when an entry above it grows, as CodeRabbit found on pull request 24: the feed turns scroll anchoring back on once the person scrolls back from its end, and keeps it off while it follows. The new end-to-end test failed with the entry moved 200 px before the fix. The oldest log line moved to `docs/log/2026-12.md`.
