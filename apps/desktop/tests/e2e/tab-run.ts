@@ -36,19 +36,35 @@ const addWidget = (account: string) => `new Promise((loaded) => {
 })`;
 
 /** What the agent gets from the tool server: its tools, then a read here and on `account`. */
-async function askAsAgent(reader: PageReader, tab: WebContents, account: string) {
-  const server = await startBrowserTools({ snapshot: reader.snapshot });
+/**
+ * What the agent gets from the tool server: its tools, a read here and on `account`, then the job
+ * link `page` opened, a ref no read showed and an address the agent wrote itself.
+ */
+async function askAsAgent(reader: PageReader, tab: WebContents, account: string, page: string) {
+  const server = await startBrowserTools({
+    snapshot: reader.snapshot,
+    navigate: (target) => navigateTab(tab, reader, page, target),
+  });
   try {
     const agent = await connect(server);
     const read = { name: "ac_browser_snapshot", arguments: {} };
+    const navigate = (target: object) =>
+      agent.call("tools/call", { name: "ac_browser_navigate", arguments: { target } });
     const listed = await agent.call("tools/list", {});
     const onEmployer = await agent.call("tools/call", read);
     await tab.loadURL(account);
     const onRestricted = await agent.call("tools/call", read);
+    const toJob = await navigate({ kind: "job-link" });
+    const toUnknown = await navigate({ kind: "snapshot-link", ref: "e999" });
+    const written = new URL("/agent-wrote-this?name=Rana", page).href;
+    const toWritten = await navigate({ kind: "address", address: written });
     return {
       listed: listed.result,
       onEmployer: onEmployer.result,
       onRestricted: onRestricted.result,
+      toJob: toJob.result,
+      toUnknown: toUnknown.result,
+      toWritten,
     };
   } finally {
     await server.stop();
@@ -160,7 +176,7 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   const employer = await reader.snapshot();
   await tab.page.executeJavaScript(addWidget(account));
   const widget = await reader.snapshot();
-  const tools = await askAsAgent(reader, tab.page, account);
+  const tools = await askAsAgent(reader, tab.page, account, page);
   const slow = await readStillLoading(reader, tab.page, new URL("/slow", page).href);
   const navigated = {
     ...(await navigateAsAgent(reader, tab.page, new URL("/links", page).href)),
