@@ -220,4 +220,22 @@ void test(
   },
 );
 
+void test(
+  "on a page that never ends loading, an address that leaves no new page answers, and the tab is read after",
+  LIMIT,
+  async () => {
+    const { navigated } = await readInHost(
+      freshFolder("snapshot-no-page"),
+      forms.pageUrl("employer"),
+    );
+    const slow = forms.pageUrl("slow");
+    const mail = forms.pageUrl("mail-us");
+    assert.deepEqual(navigated["fromStillLoading"], {
+      file: { opened: { refused: "download" }, read: slow },
+      linkedIn: { opened: { refused: "restricted_site" }, read: slow },
+      mail: { opened: { opened: { address: mail, title: "Mail us" } } },
+    });
+  },
+);
+
 void test("the host never came to the front while the tests ran", neverInFront);
