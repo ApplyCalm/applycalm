@@ -1,0 +1,124 @@
+// What the end-to-end tests of the fit card and of tailoring share: two CVs imported through the
+// page's own bridge, the fit turn that proposes one of them, and the person's way to its card.
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Page } from "playwright-core";
+import { fakeHarnessFile, freshFolder, type RunningApp, startApp, STEP_MS } from "./app.ts";
+import { send, siteCard } from "./job-steps.ts";
+import type { Say } from "./messages.ts";
+
+// Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test file under two names.
+const packages = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "packages");
+const CV_PDF = [...readFileSync(join(packages, "resume-engine", "tests", "fixtures", "cv.pdf"))];
+const FILES = ["maps.pdf", "support.pdf"];
+const contact = {
+  fullName: "Rana Example",
+  email: "rana@example.com",
+  phone: null,
+  location: null,
+};
+/** The one job both CVs show, and its only line. */
+export const LUMEN_LINE = "Built the map renderer couriers use in 12 cities.";
+/** What the import's agent hands back: a CV for each file, both showing one job. */
+const IMPORTED = {
+  cvs: [
+    ["maps.pdf", "Maps", "Map front-end engineer"],
+    ["support.pdf", "Support", "Support engineer"],
+  ].map(([cvFile, name, title]) => ({
+    file: cvFile,
+    language: "en",
+    name,
+    title,
+    summary: "",
+    contact: { ...contact, links: [] },
+    entryIds: ["lumen"],
+  })),
+  entries: [
+    {
+      id: "lumen",
+      type: "role",
+      org: "Lumen Atlas",
+      title: "Frontend engineer",
+      startDate: "2021-03",
+      endDate: null,
+      bullets: [LUMEN_LINE],
+      skills: ["TypeScript", "WebGL"],
+      files: FILES,
+    },
+  ],
+};
+export const REASONS = ["It leads with the support work this job asks for"];
+export const IMPORT_TURN = { calls: [{ name: "ac_profile_import_propose", arguments: IMPORTED }] };
+/** The fit turn, which proposes Support, the second CV. */
+export const FIT_TURN = {
+  calls: [
+    { name: "ac_resume_list", arguments: {} },
+    { name: "ac_resume_propose", arguments: { cv: 2, reasons: REASONS } },
+  ],
+};
+
+/** The app in `language`, whose fake harness runs `turns` in order, the last one again. */
+export async function appWith(
+  name: string,
+  language: "en" | "ar",
+  turns: readonly object[],
+): Promise<RunningApp> {
+  const userData = freshFolder(name);
+  writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+  return startApp(userData, { language, appearance: "light" });
+}
+
+/** Imports the two CVs through the page's own bridge, as CV import's Save keeps them. */
+export async function importCvs(page: Page): Promise<void> {
+  const saved = await page.evaluate(
+    async ({ names, bytes }) => {
+      await window.applycalm.startCvImport();
+      await window.applycalm.addCvFiles(
+        names.map((name) => ({ name, bytes: new Uint8Array(bytes) })),
+      );
+      await window.applycalm.findCvEntries();
+      return window.applycalm.saveCvImport({
+        cvs: [
+          { file: "maps.pdf", name: "Maps", title: "Map front-end engineer" },
+          { file: "support.pdf", name: "Support", title: "Support engineer" },
+        ],
+        contact: {},
+        keep: ["lumen"],
+      });
+    },
+    { names: FILES, bytes: CV_PDF },
+  );
+  assert.deepEqual(saved, { kind: "saved" });
+  // The turns' scripts name Support, and the job both show, by the ids the workspace gives them.
+  const cvs = await page.evaluate(() => window.applycalm.listCvs());
+  assert.deepEqual(
+    Object.fromEntries(cvs.map((cv) => [cv.name, [cv.id, cv.entries.map((entry) => entry.id)]])),
+    { Maps: ["1", ["1"]], Support: ["2", ["1"]] },
+  );
+}
+
+/** Waits for the fit card the fit turn shows. */
+export async function fitCard(page: Page, say: Say) {
+  const card = page.locator("article").filter({ hasText: say("fit.title") });
+  await card.getByText(REASONS[0] ?? "").waitFor({ timeout: STEP_MS });
+  return card;
+}
+
+/** The job link the person sends, and the form its first turn asks about. */
+export interface JobPages {
+  readonly link: string;
+  readonly form: string;
+}
+
+/** Sends the job link, confirms the form's site, and waits for the fit card the next turn shows. */
+export async function toFitCard(page: Page, say: Say, { link, form }: JobPages) {
+  await send(page, say, link);
+  await (
+    await siteCard(page, say, form)
+  )
+    .getByRole("button", { name: say("site.confirm") })
+    .click();
+  return fitCard(page, say);
+}
