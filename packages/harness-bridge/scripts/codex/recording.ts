@@ -8,7 +8,7 @@ import { Effect, Stream } from "effect";
 import type { Transport } from "../../src/codex/client.ts";
 
 // The version whose lockdown was probed (ARCHITECTURE §3.2). Another one is refused.
-const PINNED = "codex-cli 0.172.0";
+const PINNED = "codex-cli 0.173.0";
 
 /** The whole environment Codex gets: a stand-in home inside the repository, never ~/.codex. */
 export const standInEnv = (home: string) => ({

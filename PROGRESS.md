@@ -44,6 +44,8 @@ In hand on the branch `mcp-tools`, after `codex-lockdown`: ApplyCalm's MCP tool 
 
 In hand on the branch `import-tool`, after `mcp-tools`: `ac_profile_import_propose`, the tool through which the agent hands back what it found in the person's CV files, as the owner chose on 2026-12-02, before the import screen. Its definition is for the owner to read line by line (rule 28). It is served alone, by `startImportTools`, to the run of one import, and passes a checked proposal on to that run. Next: the import run that reads the files, starts Codex with this tool and shows the proposal on the approved review page.
 
+In hand on the branch `codex-0173`, after `import-tool`: Codex on this machine updated itself to 0.173.0, and the record scripts refuse any version but the pinned one. The owner chose on 2026-12-02 to probe the lockdown again on 0.173.0 with the scripted model, and to move the pin in a pull request of its own (rule 28). `scripts/record-lockdown.ts` ran on 0.173.0: every built-in tool was refused, no canary reached the model and the turn ended with no fault. The three sessions are recorded again from 0.173.0.
+
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
@@ -76,6 +78,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 Probed the Codex lockdown again on Codex 0.173.0, which this machine updated to, with the scripted model: it held, so the pin moved to 0.173.0 and the three recorded sessions were recorded again from it.
 - 2026-12-02 Added `ac_profile_import_propose`: one CV for each file the import read, with each file's contact facts, and the entries the files hold, each naming its files. It refuses a file the run did not read, a repeated file or id, an entry a CV lists but the proposal lacks, and a second proposal.
 - 2026-12-02 ApplyCalm's MCP tool server serves `ac_profile_get` and `ac_experience_search` from the workspace's SQLite file, on a loopback HTTP address that refuses a request without the run's new token. Tests call it over HTTP as Codex does.
 - 2026-12-02 The lockdown refuses to start a thread when the person has an MCP server of their own named `applycalm`, which ApplyCalm's answers trust. The record script now checks what Codex answered each attack, and a replay that waits for a message fails after ten seconds instead of hanging. The oldest log line moved to `docs/log/2026-12.md`.
@@ -105,4 +108,3 @@ Each one waits for the owner.
 - 2026-12-01 The feed lands on the same pixel every run. Chromium's scroll anchoring followed text that a late font moved inside its lines, and pulled the feed 1 to 1.5 px back from its end in some runs, so 5 to 7 pictures of the measured pass differed between two runs. Gemini named it in a council of GPT, Gemini and Claude. The feed now turns anchoring off and takes the whole pixel at or before its end. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The feed keeps following its newest entry when it grows again before its own scroll event arrives. That event had read the taller feed as the person scrolling back, so the feed stopped short, once by 1430 px in an Arabic run of the measured pass. It explains the flaky test of Next 14, which is gone from Next. A test failed on it before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 A person's build ignores `APPLYCALM_USER_DATA` and `APPLYCALM_BACKGROUND`, so a variable another program left set cannot move the folder that will hold the CV. The build script sets `APPLYCALM_TEST_BUILD` in the bundle, and only a test build reads the two. A unit test failed before the change. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-01 The owner approved the CVs page, the fit card's choice of CV and the "Posting closed" mark, and kept a closed posting's application in its status's group. The brief drops "not yet approved", and `docs/design/approved/` now holds 136 pictures, each one decoding to the same pixels as the measured pass's PNG. The oldest log line moved to `docs/log/2026-12.md`.

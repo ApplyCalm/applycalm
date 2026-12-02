@@ -4,11 +4,11 @@ import { Effect, PubSub, Schema } from "effect";
 import { CLIENT_INFO, CodexGone, CodexRefused, initialize } from "../../src/codex/client.ts";
 import { onSession } from "./replay.ts";
 
-void test("the client makes the handshake Codex 0.172.0 recorded, and reads its answer", async () => {
+void test("the client makes the handshake Codex 0.173.0 recorded, and reads its answer", async () => {
   const answer = await onSession("handshake", (client) => initialize(client, CLIENT_INFO));
   assert.equal(answer.platformFamily, "unix");
   // Codex names itself first, then the client and its version.
-  assert.match(answer.userAgent, /^applycalm\/0\.172\.0 .*\(applycalm; 0\.0\.1\)$/);
+  assert.match(answer.userAgent, /^applycalm\/0\.173\.0 .*\(applycalm; 0\.0\.1\)$/);
 });
 
 void test("Codex's error answer fails the request, with the method and Codex's message", async () => {
