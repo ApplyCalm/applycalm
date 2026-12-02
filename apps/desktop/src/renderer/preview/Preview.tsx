@@ -48,7 +48,7 @@ function ProfilePage({ route, state, profile }: PreviewProps & { readonly profil
 }
 
 function importStep(part: string | undefined): ImportStep {
-  if (part === "reading" || part === "review") return part;
+  if (part === "reading" || part === "problems" || part === "review") return part;
   return "choose";
 }
 

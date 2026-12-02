@@ -1,11 +1,20 @@
 // Made-up data for the CV import pages (AGENTS.md, rule 8): Maya adds an older design CV, in English
 // and in Arabic, and a scan that holds only pictures of text.
 
-export type ReadState = "read" | "sorting" | "pictures";
+/** Where a file is: read, being sorted, or a file that cannot be used, and why. */
+export type ReadState =
+  | "read"
+  | "sorting"
+  | "pictures"
+  | "unopened"
+  | "notCv"
+  | "tooBig"
+  | "tooMany";
 
 export interface ImportFile {
   readonly name: string;
-  readonly kind: "PDF" | "DOCX";
+  /** Left out for a file that is neither. */
+  readonly kind?: "PDF" | "DOCX";
   readonly kilobytes: number;
   readonly state: ReadState;
 }
@@ -17,6 +26,15 @@ export const FILES: readonly ImportFile[] = [
   { name: ENGLISH_FILE, kind: "PDF", kilobytes: 184, state: "read" },
   { name: ARABIC_FILE, kind: "DOCX", kilobytes: 41, state: "sorting" },
   { name: "cv-scan-2017.pdf", kind: "PDF", kilobytes: 2256, state: "pictures" },
+];
+
+/** Each way a file can fail, beside one that was read, for the page of those states. */
+export const PROBLEM_FILES: readonly ImportFile[] = [
+  { name: ENGLISH_FILE, kind: "PDF", kilobytes: 184, state: "read" },
+  { name: "cv-2019-old.pdf", kind: "PDF", kilobytes: 96, state: "unopened" },
+  { name: "portfolio-notes.pages", kilobytes: 812, state: "notCv" },
+  { name: "cv-with-photos.pdf", kind: "PDF", kilobytes: 14_336, state: "tooBig" },
+  { name: "cv-eleventh.docx", kind: "DOCX", kilobytes: 38, state: "tooMany" },
 ];
 
 /** A CV the import keeps, one for each file it read. */
