@@ -18,7 +18,10 @@ const Said = Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String 
 export const RunEventInput = Schema.Union([Step, Said]);
 export type RunEventInput = typeof RunEventInput.Type;
 
-/** Why a run ended before its work was done: Codex would not run or stopped, or the person's Stop. */
+/**
+ * Why a run ended before its work was done: Codex would not run or stopped, the person's Stop, or
+ * the person's Take control of the tab while the agent filled (ARCHITECTURE §4.3).
+ */
 export const RunEndReason = Schema.Literals([
   "codexMissing",
   "codexVersion",
@@ -26,6 +29,7 @@ export const RunEndReason = Schema.Literals([
   "serverName",
   "stopped",
   "byPerson",
+  "tookControl",
 ]);
 export type RunEndReason = typeof RunEndReason.Type;
 
