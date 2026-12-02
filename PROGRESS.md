@@ -16,15 +16,8 @@ The owner chose on 2026-12-01:
 - The typeface is IBM Plex Sans Arabic with IBM Plex Sans. The app may add `@fontsource/ibm-plex-sans-arabic` and `@fontsource/ibm-plex-sans` 5.3.0, OFL-1.1, each going into `approved-dependencies.txt` in the commit that first uses it.
 - The root `package.json` becomes a judge path (Next 11).
 
-DESIGN.md steps 1 to 5 are done and merged, in pull requests 18 to 20: the app that starts, the design brief, and the preview pages on made-up data with their measured pass. The specs keep what the owner chose on the way: what happens to a damaged `settings.json` (ARCHITECTURE), how an application becomes Applied (the PRD), `axe-core` for the measured pass (`approved-dependencies.txt`), and test runs that never show the window (AGENTS.md, rule 1). In step 6 the owner saw each page beside its references on 2026-12-01 and chose:
+DESIGN.md steps 1 to 5 are done and merged, in pull requests 18 to 20: the app that starts, the design brief, and the preview pages on made-up data with their measured pass. The specs keep what the owner chose on the way: what happens to a damaged `settings.json` (ARCHITECTURE), how an application becomes Applied (the PRD), `axe-core` for the measured pass (`approved-dependencies.txt`), and test runs that never show the window (AGENTS.md, rule 1). In step 6 the owner saw each page beside its references and approved the design on 2026-12-01, with the changes it asked for drawn.
 
-- Draw an applied application's record beside the list, as in Linear's picture 4, so every row of the list opens. My profile and its entry form stay.
-- Put "Save entry" under the form's fields.
-- Keep Arabic text at 14 px, as the brief says.
-- Write a salary range's currency by its Arabic name, so no symbol sits in a right-to-left line.
-- Run the renderer's tests on Electron's Node and expect the forms the app shows. CI's Check job has failed since 9577541 on a test that expected the Arabic weekday Bun gives on this Mac, while Electron and Bun on CI both write it with the article.
-
-All five are drawn. The owner approved the design on 2026-12-01, after two more changes that are drawn too: a row of the list beside a record leaves out its location, and "Move to" keeps every status, so the PRD's sentence changed. Step 6 is done.
 The branches `phase1-start`, `app-that-starts` and `design-brief` are merged, and with them DESIGN.md steps 1 to 6: the app that starts, the checks that need app code, the brief and the approved design. Choices of the owner from then that still hold: a `settings.json` the app cannot read is renamed `settings.damaged.json` and the app starts from the defaults; a test run never shows the app's window; Arabic text stays at 14 px; and the renderer's tests run on Electron's Node.
 
 Step 7 is done, and so are the CVs page, the fit card's choice of CV and the "Posting closed" mark: pull requests 21 to 24 are merged. The approved design and its 136 pictures are in DESIGN.md and `docs/design/approved/`, and the measured pass fails on a picture that differs from them. The owner's choices on the way are in the specs: several CVs on one profile, the posting watch, every T3 Code feature that serves job applications (`docs/T3_FEATURES.md`, rule 29), rule 25's check (CHECKS.md), `@applycalm/ui` (`approved-dependencies.txt`), and Electron kept with a memory budget for the browser (Next 12).
@@ -38,8 +31,6 @@ In hand on the branch `home-hosts`, after `action-guard`: a home address opens o
 On the branch `coderabbit-stacks`, from `main`: CodeRabbit reviews stacked pull requests too, as the owner chose on 2026-12-01. Until it is merged, each open stacked pull request gets one `@coderabbitai review` comment.
 
 In hand on the branch `feed-anchor`, after `main`: Claude merged pull request 24 on 2026-12-02, as the owner asked, after answering CodeRabbit's two findings on it. One of them holds: with scroll anchoring off for the whole feed, a change above the entry a person reads back to moves that entry. The feed now turns anchoring back on while the person reads back, and keeps it off while it follows.
-
-Merged into `main` with pull request 54 on 2026-12-02, as the owner asked: dev mode loads its page from the dev server again, and an end-to-end test starts the dev build hidden and fails without it.
 
 Merged into `main` with pull request 48 on 2026-12-02: printing a CV to PDF from the approved template, the DOCX writer, and CV import's files read in the main process. The owner's choices for them are in ARCHITECTURE §3.4 and §7, and the work they leave is under Next 27 to 31.
 
@@ -96,6 +87,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 CV import's review heads a job My profile holds with My profile's title and dates, where it showed the file's, since Save adds the new entries to the job My profile holds. CodeRabbit found it on pull request 51. The new test failed first; an older test that expected the file's spelling for a held job now expects My profile's. Step 6's finished detail and the merge of pull request 54 left Now. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 CV import runs on the main process's calls: Add CVs on the CVs placeholder opens it, the page adds dropped or chosen files, runs Find entries, asks the provider question and saves what the review keeps, then opens My profile. Every app an end-to-end test starts runs the fake harness. A new test drops a made-up CV in English and in Arabic, unticks an entry, saves, and finds the rest in My profile; it failed first on the missing Add CVs button. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The end-to-end tests attach to the app only once DevTools announces its window's page. Playwright never reports a page Electron opens after Playwright attached, so a test that attached first waited 30 s and failed: once in the settings test, once in the CV import test, and in 7 of 12 starts of a loop. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 CV import's review shows education, certificates and an entry under no job in a section of their own after Experience, each under its organisation, as the owner chose. When no file and no profile gives the person's name, the review asks for it and Save waits for it; the save keeps the written name, and refuses one that would replace a name a file gave. A step that fails in the app says so, and that nothing was saved. The owner approved their 16 pictures, which the measured pass now compares. The oldest log line moved to `docs/log/2026-12.md`.
@@ -125,4 +117,3 @@ Each one waits for the owner.
 - 2026-12-02 The test that a person's place holds when an entry above them grows moved to `feed-reading.e2e.ts`, since the Workspace's test file passed 400 lines once both stacks were in `main`.
 - 2026-12-02 An entry the person reads back to stays put when an entry above it grows, as CodeRabbit found on pull request 24: the feed turns scroll anchoring back on once the person scrolls back from its end, and keeps it off while it follows. The new end-to-end test failed with the entry moved 200 px before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 Rebuilt the end of PROGRESS.md, which rebasing the stacks left with three Log headings and Questions items inside the Log: one Questions list, one Log of 30 lines, the older lines in `docs/log/2026-12.md`, and Next and the guard's branch rebased onto `main`.
-- 2026-12-02 Rebased the CV engine's patches and its reading of PDF and DOCX text onto `main`, after My profile merged, with both sides of the type-check, the judge paths and the approved dependencies kept.
