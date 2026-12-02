@@ -217,13 +217,22 @@ async function stop(child: ChildProcess, browser: Browser | undefined): Promise<
   if (!stopped) child.kill("SIGKILL");
 }
 
+/**
+ * The calls the fake harness makes in the app on `userData` (ENGINEERING §2.2). Every app a test
+ * starts runs the fake, so no test reaches the person's own Codex.
+ */
+export const fakeHarnessFile = (userData: string): string => join(userData, "fake-harness.json");
+
 function backgroundEnv(userData: string): NodeJS.ProcessEnv {
+  // A fake that makes no call, unless the test gave it calls of its own.
+  if (!existsSync(fakeHarnessFile(userData))) writeFileSync(fakeHarnessFile(userData), "[]\n");
   // Only what the app needs: no ELECTRON_RUN_AS_NODE from a runner that is Electron itself.
   return {
     PATH: env["PATH"] ?? "",
     HOME: env["HOME"] ?? "",
     APPLYCALM_BACKGROUND: "1",
     APPLYCALM_USER_DATA: userData,
+    APPLYCALM_FAKE_HARNESS: fakeHarnessFile(userData),
   };
 }
 
