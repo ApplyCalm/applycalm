@@ -105,25 +105,6 @@ const BOARD_TURN = {
   ],
 };
 
-void test(
-  "a first turn that ends on a job board goes straight on to the fit card, with no site to confirm",
-  LIMIT,
-  async () => {
-    const app = await appWith("fit-board", "en", [IMPORT_TURN, BOARD_TURN, FIT_TURN]);
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await importCvs(page);
-      await send(page, say, LINK);
-      await fitCard(page, say);
-      assert.equal((await kindsShown(page)).includes("site"), false);
-      assert.deepEqual(await endings(page), ["ended", "ended"]);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
 /** Stops the turn at work with the composer's Stop, then presses Try again on the note. */
 async function stopThenTryAgain(page: Page, say: Say): Promise<void> {
   await page.getByRole("button", { name: say("composer.stop") }).click({ timeout: STEP_MS });
@@ -131,60 +112,102 @@ async function stopThenTryAgain(page: Page, say: Say): Promise<void> {
   await page.getByRole("button", { name: say("run.tryAgain") }).click();
 }
 
-void test(
-  "Try again after a Stop in the fit turn proposes the CV, and reads the job and asks about the site no more",
-  LIMIT,
-  async () => {
-    const stopped = { calls: FIT_TURN.calls.slice(0, 1), waits: true };
-    const app = await appWith("fit-stop", "en", [IMPORT_TURN, { calls: CALLS }, stopped, FIT_TURN]);
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await importCvs(page);
-      await send(page, say, LINK);
-      await (
-        await siteCard(page, say, FORM)
-      )
-        .getByRole("button", { name: say("site.confirm") })
-        .click();
-      await stopThenTryAgain(page, say);
-      await fitCard(page, say);
-      assert.equal((await kindsShown(page)).filter((kind) => kind === "site").length, 1);
-      assert.deepEqual(await endings(page), ["ended", "ended: byPerson", "ended"]);
-    } finally {
-      await app.close();
-    }
-  },
-);
+/** Reads the runs until the first turn has ended and the fit turn works, so Stop stops that one. */
+async function untilFitWorks(page: Page): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  const works = async (): Promise<void> => {
+    if ((await endings(page)).join() === "ended,working") return;
+    if (Date.now() > deadline) throw new Error("The fit turn was not at work in time");
+    await works();
+  };
+  await works();
+}
 
-void test(
-  "a yes while the first turn still works stops nothing, and Try again goes on to the fit card",
-  LIMIT,
-  async () => {
-    const working = { calls: CALLS, waits: true };
-    const app = await appWith("fit-yes-working", "en", [IMPORT_TURN, working, FIT_TURN]);
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await importCvs(page);
-      await send(page, say, LINK);
-      await page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
-      // While a turn works, the page shows only what the browser tools changed (PROGRESS, Next
-      // 43), so the site card is not drawn yet.
-      await untilKind(page, "site");
-      const domain = new URL(FORM).hostname;
-      await page.evaluate((answer) => window.applycalm.answerSite({ ...answer, confirmed: true }), {
-        application: shownId(page),
-        domain,
-      });
-      await stopThenTryAgain(page, say);
-      await fitCard(page, say);
-      assert.deepEqual(await endings(page), ["ended: byPerson", "ended"]);
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a first turn that ends on a job board goes straight on to the fit card, with no site to confirm`,
+    LIMIT,
+    async () => {
+      const turns = [IMPORT_TURN, BOARD_TURN, FIT_TURN];
+      const app = await appWith(`fit-board-${language}`, language, turns);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await importCvs(page);
+        await send(page, say, LINK);
+        await fitCard(page, say);
+        assert.equal((await kindsShown(page)).includes("site"), false);
+        assert.deepEqual(await endings(page), ["ended", "ended"]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `in ${language}, Try again after a Stop in the fit turn proposes the CV, and reads the job and asks about the site no more`,
+    LIMIT,
+    async () => {
+      const stopped = { calls: FIT_TURN.calls.slice(0, 1), waits: true };
+      const turns = [IMPORT_TURN, { calls: CALLS }, stopped, FIT_TURN];
+      const app = await appWith(`fit-stop-${language}`, language, turns);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await importCvs(page);
+        await send(page, say, LINK);
+        await (
+          await siteCard(page, say, FORM)
+        )
+          .getByRole("button", { name: say("site.confirm") })
+          .click();
+        await untilFitWorks(page);
+        await stopThenTryAgain(page, say);
+        await fitCard(page, say);
+        assert.equal((await kindsShown(page)).filter((kind) => kind === "site").length, 1);
+        assert.deepEqual(await endings(page), ["ended", "ended: byPerson", "ended"]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `in ${language}, a yes while the first turn still works stops nothing, and Try again goes on to the fit card`,
+    LIMIT,
+    async () => {
+      const working = { calls: CALLS, waits: true };
+      const app = await appWith(`fit-yes-working-${language}`, language, [
+        IMPORT_TURN,
+        working,
+        FIT_TURN,
+      ]);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await importCvs(page);
+        await send(page, say, LINK);
+        await page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
+        // While a turn works, the page shows only what the browser tools changed (PROGRESS, Next
+        // 43), so the site card is not drawn yet.
+        await untilKind(page, "site");
+        const domain = new URL(FORM).hostname;
+        await page.evaluate(
+          (answer) => window.applycalm.answerSite({ ...answer, confirmed: true }),
+          {
+            application: shownId(page),
+            domain,
+          },
+        );
+        await stopThenTryAgain(page, say);
+        await fitCard(page, say);
+        assert.deepEqual(await endings(page), ["ended: byPerson", "ended"]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);
 
