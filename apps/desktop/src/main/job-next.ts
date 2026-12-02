@@ -14,13 +14,23 @@ export interface NextTurns {
   readonly changed: (application: number) => void;
   /** Runs one turn to its end, and answers whether it ended with its work done. */
   readonly runTurn: (scope: TurnScope) => Promise<boolean>;
+  /**
+   * Runs a turn ApplyCalm starts by itself, as `runTurn` does, only when no turn is at work, so it
+   * never stops a turn the person started since. Answers false when it did not start.
+   */
+  readonly runIfIdle: (scope: TurnScope) => Promise<boolean>;
 }
 
 /**
- * After a turn that ended well: the fit turn when it is due, or, with no CV, the note that says
- * so. A fit turn leads to no other turn, so no turn starts itself again.
+ * The fit turn when it is due, run by `run`, or, with no CV, the note that says so. A fit turn
+ * leads to no other turn, so no turn starts itself again.
  */
-async function fitAfter(next: NextTurns, application: number, link: string): Promise<void> {
+async function fitAfter(
+  next: NextTurns,
+  application: number,
+  link: string,
+  run: NextTurns["runTurn"],
+): Promise<void> {
   const due = await next.workspace(dueTurn(application));
   if (due === "noCv") {
     await next.workspace(noteNoCv(application));
@@ -28,12 +38,13 @@ async function fitAfter(next: NextTurns, application: number, link: string): Pro
   }
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
-  await next.runTurn({ application, link, turn: fitTurn(job) });
+  await run({ application, link, turn: fitTurn(job) });
 }
 
 /** Runs a first or look-again turn, then the fit turn when that one ended well and it is due. */
 export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<void> {
-  if (await next.runTurn(scope)) await fitAfter(next, scope.application, scope.link);
+  if (await next.runTurn(scope))
+    await fitAfter(next, scope.application, scope.link, next.runIfIdle);
 }
 
 /**
@@ -43,5 +54,5 @@ export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<vo
 export async function goOn(next: NextTurns, application: number, link: string): Promise<void> {
   const due = await next.workspace(dueTurn(application));
   if (due === "job") await turnThenFit(next, { application, link, turn: jobTurn(link) });
-  else await fitAfter(next, application, link);
+  else await fitAfter(next, application, link, next.runTurn);
 }
