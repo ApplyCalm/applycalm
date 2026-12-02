@@ -11,6 +11,7 @@ import {
   ScanSearch,
   Send,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,8 +32,8 @@ import {
 import { When } from "./When.tsx";
 import { languageName } from "./words.ts";
 
-const CARD = "rounded-card border border-line bg-raised p-4";
-const HEADING = "text-heading font-medium";
+export const CARD = "rounded-card border border-line bg-raised p-4";
+export const HEADING = "text-heading font-medium";
 const SUBHEADING = "text-small font-medium text-ink-muted";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
@@ -40,12 +41,13 @@ type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 /** The address the agent is about to fill, which the person confirms once per application. */
 export function SiteCard({ item }: { readonly item: Item<"site"> }) {
   const { t } = useTranslation();
-  if (item.confirmed) {
+  if (item.answer !== undefined) {
+    const yes = item.answer === "yes";
     return (
       <p className="flex items-center gap-2 text-small">
         <When at={item.at} />
-        <Icon icon={Check} className="text-success" />
-        <span className="shrink-0">{t("site.confirmed")}</span>
+        <Icon icon={yes ? Check : X} className={yes ? "text-success" : "text-ink-muted"} />
+        <span className="shrink-0">{yes ? t("site.confirmed") : t("site.refused")}</span>
         <bdi className="min-w-0 truncate text-ink-muted">{item.address}</bdi>
       </p>
     );

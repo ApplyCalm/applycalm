@@ -78,7 +78,8 @@ export type FeedItem =
       readonly kind: "site";
       readonly at: Date;
       readonly address: string;
-      readonly confirmed: boolean;
+      /** The person's answer: yes confirms the site, and no sends the agent to look again. */
+      readonly answer?: "yes" | "no";
     }
   | {
       readonly kind: "fit";
@@ -118,7 +119,22 @@ export type FeedItem =
       readonly file: string;
     }
   /** ApplyCalm found the posting closed before the person applied, and the agent stopped. */
-  | { readonly kind: "closed"; readonly at: Date };
+  | { readonly kind: "closed"; readonly at: Date }
+  /** The run ended before its work was done. The words for Codex name the version it needs. */
+  | { readonly kind: "ended"; readonly at: Date; readonly reason: RunEnd; readonly version: string }
+  /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
+  | { readonly kind: "provider"; readonly at: Date; readonly provider: string }
+  /** The job link is on a restricted site, so no run starts, and ApplyCalm asks for the job. */
+  | { readonly kind: "restricted"; readonly at: Date; readonly site: string };
+
+/** Why a run ended early: Codex would not run or stopped, or the person pressed Stop. */
+export type RunEnd =
+  | "codexMissing"
+  | "codexVersion"
+  | "signedOut"
+  | "serverName"
+  | "stopped"
+  | "byPerson";
 
 /** The CV an application uses: the person's CV it came from and the version made for the job. */
 export interface UsedCv {
@@ -193,20 +209,26 @@ export interface Application {
   readonly id: string;
   readonly role: string;
   readonly company: string;
-  readonly site: string;
+  /** The employer's site, once the agent found it. */
+  readonly site?: string;
   readonly siteConfirmed: boolean;
-  readonly route: Route;
+  /** Left out until the agent finds the way to apply. */
+  readonly route?: Route;
   readonly status: Status;
   readonly changed: Date;
   readonly waiting?: Waiting;
   readonly deadline?: Date;
   readonly salary?: Money;
-  readonly location: string;
+  /** Left out until the agent reads where the job is. */
+  readonly location?: string;
   readonly cv?: UsedCv;
   readonly postingClosed?: Date;
   readonly agentDriving: boolean;
+  /** The agent drives the tab only to read, as before it fills any form. */
+  readonly agentReads?: true;
   readonly tabs: readonly Tab[];
-  readonly page: WebPage;
+  /** Left out before the tab opens any page. */
+  readonly page?: WebPage;
   readonly feed: readonly FeedItem[];
 }
 
