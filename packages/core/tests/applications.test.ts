@@ -170,3 +170,12 @@ void test("a record for an application that is not there fails, and writes nothi
     );
     assert.deepEqual(await keptJob(folder), []);
   }));
+
+void test("a recorded job replaces the company and role the person typed, as the owner chose", () =>
+  inFolder(async (folder) => {
+    const typed = { ...UNREAD, company: "Kestrel", roleTitle: "Frontend dev" };
+    const id = await run(storageLayer(folder), addApplication(typed));
+    await run(storageLayer(folder), recordJob(folder, id, JOB));
+    const [saved] = await run(storageLayer(folder), listApplications);
+    assert.deepEqual([saved?.company, saved?.roleTitle], [JOB.company, JOB.role]);
+  }));
