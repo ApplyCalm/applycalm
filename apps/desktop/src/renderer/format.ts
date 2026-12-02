@@ -64,3 +64,8 @@ export function moneyRange(money: Money, language: Language): string {
 export function year(value: number, language: Language): string {
   return new Intl.NumberFormat(language, { useGrouping: false }).format(value);
 }
+
+/** A file's size, such as "184 kB", in the language's own form. */
+export function kilobytes(value: number, language: Language): string {
+  return new Intl.NumberFormat(language, { style: "unit", unit: "kilobyte" }).format(value);
+}
