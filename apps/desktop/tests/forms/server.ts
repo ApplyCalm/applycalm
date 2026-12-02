@@ -25,6 +25,7 @@ const PAGES = {
   account: {},
   popups: {},
   employer: {},
+  slow: {},
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 
@@ -69,6 +70,9 @@ export async function startFormServer(): Promise<FormServer> {
     // The body is read to its end so the sender sees a finished request.
     request.resume();
     const page = method === "GET" ? pages.get(path) : undefined;
+    // The slow page's picture is never answered, so the page never ends loading. The server's
+    // close ends the request.
+    if (path === "/never") return;
     if (submit) response.writeHead(200, HTML).end(RECEIVED);
     else if (page === undefined) response.writeHead(404).end();
     else response.writeHead(200, HTML).end(page.replaceAll("{{board}}", board));
