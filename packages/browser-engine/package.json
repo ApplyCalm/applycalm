@@ -13,7 +13,8 @@
     "./snapshot": "./src/snapshot.ts",
     "./tab": "./src/tab.ts",
     "./guard/act": "./src/guard/act.ts",
-    "./guard/navigate": "./src/guard/navigate.ts"
+    "./guard/navigate": "./src/guard/navigate.ts",
+    "./guard/restricted": "./src/guard/restricted.ts"
   },
   "dependencies": {
     "effect": "4.1.6",

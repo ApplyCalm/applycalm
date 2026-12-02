@@ -10,6 +10,7 @@ import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { jobHandlers, JobToolkit } from "./job.ts";
 import { profileHandlers, ProfileToolkit } from "./profile.ts";
+import { routeHandlers, RouteToolkit } from "./route.ts";
 
 export interface ToolServer {
   readonly url: string;
@@ -98,23 +99,32 @@ export function startImportTools(run: ImportRun): Promise<ToolServer> {
   return serveTools(McpServer.toolkit(ImportToolkit).pipe(Layer.provide(importHandlers(run))));
 }
 
-/** The browser tools of one run, on the tab `run` reads (ARCHITECTURE §4.4). */
-export function startBrowserTools(run: BrowserRun): Promise<ToolServer> {
-  return serveTools(McpServer.toolkit(BrowserToolkit).pipe(Layer.provide(browserHandlers(run))));
+/** What one run's server works on: the workspace in `folder`, and the application and run. */
+export interface RunScope {
+  readonly folder: string;
+  readonly application: number;
+  readonly run: number;
 }
 
-/**
- * The tools of one application's run, on the workspace in `folder`. Each call works on that
- * application only (ARCHITECTURE §3.6).
- */
-export function startApplyCalmTools(folder: string, applicationId: number): Promise<ToolServer> {
-  return serveTools(
-    Layer.mergeAll(
-      McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
-      McpServer.toolkit(JobToolkit).pipe(Layer.provide(jobHandlers(folder, applicationId))),
-    ).pipe(
-      // A workspace file that will not open is a defect, not an answer a tool gives.
-      Layer.provide(Layer.orDie(storageLayer(folder))),
-    ),
+/** The run's tools that work on the workspace: the profile, the job, the route and the site. */
+export const workspaceTools = ({ folder, application, run }: RunScope) =>
+  Layer.mergeAll(
+    McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
+    McpServer.toolkit(JobToolkit).pipe(Layer.provide(jobHandlers(folder, application, run))),
+    McpServer.toolkit(RouteToolkit).pipe(Layer.provide(routeHandlers(run))),
+  ).pipe(
+    // A workspace file that will not open is a defect, not an answer a tool gives.
+    Layer.provide(Layer.orDie(storageLayer(folder))),
   );
+
+/** The run's browser tools, on the tab `run` reads (ARCHITECTURE §4.4). */
+export const browserTools = (run: BrowserRun) =>
+  McpServer.toolkit(BrowserToolkit).pipe(Layer.provide(browserHandlers(run)));
+
+/**
+ * Every tool of one application's run, on one server. Each call works on that application only
+ * (ARCHITECTURE §3.6).
+ */
+export function startRunTools(scope: RunScope, browser: BrowserRun): Promise<ToolServer> {
+  return serveTools(Layer.mergeAll(workspaceTools(scope), browserTools(browser)));
 }
