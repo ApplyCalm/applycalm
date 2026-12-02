@@ -15,6 +15,7 @@
     "./harness": "./src/harness.ts",
     "./tools/import": "./src/tools/import.ts",
     "./tools/import-task": "./src/tools/import-task.ts",
+    "./tools/job-task": "./src/tools/job-task.ts",
     "./tools/server": "./src/tools/server.ts"
   },
   "dependencies": {
