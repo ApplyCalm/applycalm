@@ -151,11 +151,18 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
   const unread = await act({ kind: "type", ref: boardRef, text: "x" });
   const agree = await refOf(reader, "checkbox", "I agree to the privacy notice");
   const stale = await act({ kind: "type", ref: boardRef, text: "x" });
+  // An arrow key on a radio would tick the next one, here on a site nobody confirmed.
+  const email = await refOf(reader, "radio", "Email");
+  const nowhere = { folder: "", confirmedHosts: [] };
+  const arrow = await actTab(reader, nowhere, { kind: "press", ref: email, key: "ArrowDown" });
+  const afterArrow = await treeOf(reader);
   const scrolled: Promise<unknown> = tab.executeJavaScript(SCROLLED);
   return {
     opened,
     unread,
     stale,
+    arrow,
+    afterArrow,
     agree: await act({ kind: "check", ref: agree, checked: true }),
     phone: await act({ kind: "check", ref: await refOf(reader, "radio", "Phone"), checked: true }),
     country: await act({
