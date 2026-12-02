@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- A made-up page whose own script, while the page is parsed, moves the tab to an email address,
+     which the tab does not open. Chromium stops parsing the page as the move starts, and its
+     picture is never answered, so the page never ends loading either. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mail us</title>
+    <script>
+      location.href = "mailto:jobs@orchard-lane.example";
+    </script>
+  </head>
+  <body>
+    <p>Mail us</p>
+    <img src="/never" alt="" />
+  </body>
+</html>

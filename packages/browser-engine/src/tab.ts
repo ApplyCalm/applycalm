@@ -30,6 +30,8 @@ export interface Bounds {
 }
 
 export interface BrowserTab {
+  /** The tab's page, which the agent reads through the relay (snapshot.ts). */
+  readonly page: WebContents;
   readonly open: (address: URL) => void;
   readonly back: () => void;
   readonly forward: () => void;
@@ -109,6 +111,7 @@ export function openTab(window: BrowserWindow, onState: (state: TabState) => voi
   });
   const report = follow(page, onState);
   return {
+    page,
     open: (address) => {
       // Why a page did not open reaches the page as the state's `failed`, from did-fail-load.
       page.loadURL(address.href).catch(report);

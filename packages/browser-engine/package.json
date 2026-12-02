@@ -5,10 +5,19 @@
   "description": "ApplyCalm's built-in browser: its tabs and the action guard's decision, and later the snapshot and the act.",
   "type": "module",
   "exports": {
+    "./act": "./src/act.ts",
     "./address": "./src/address.ts",
+    "./elements": "./src/elements.ts",
+    "./navigate": "./src/navigate.ts",
+    "./relay": "./src/relay.ts",
+    "./snapshot": "./src/snapshot.ts",
     "./tab": "./src/tab.ts",
     "./guard/act": "./src/guard/act.ts",
     "./guard/navigate": "./src/guard/navigate.ts"
+  },
+  "dependencies": {
+    "effect": "4.1.6",
+    "playwright-core": "1.65.1"
   },
   "devDependencies": {
     "electron": "45.4.1"

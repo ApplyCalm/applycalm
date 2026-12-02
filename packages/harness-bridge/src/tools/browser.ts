@@ -1,0 +1,163 @@
+// The browser tools of ARCHITECTURE §4.4: the snapshot, moving between pages and acting on a page.
+// A change here is the owner's to read line by line (AGENTS.md, rule 28).
+import type { ActResult } from "@applycalm/browser-engine/act";
+import type { Act } from "@applycalm/browser-engine/guard/act";
+import type { NavigateResult } from "@applycalm/browser-engine/navigate";
+import type { Target } from "@applycalm/browser-engine/guard/navigate";
+import type { SnapshotResult } from "@applycalm/browser-engine/snapshot";
+import { Effect, Schema } from "effect";
+import { Tool, Toolkit } from "effect/ai";
+
+/** Why the tool could not read the page, in words the agent can act on. */
+const ToolFailure = Schema.Struct({ message: Schema.String });
+
+const BrowserSnapshot = Tool.make("ac_browser_snapshot", {
+  description:
+    "Read the page the application's tab shows, as an accessibility tree: one line per element, with its role, its name and a ref, such as e12, or f1e3 for an element in a frame. A frame from a restricted site shows as one line and is not read. Read again after the page changes. Fails on a restricted site (LinkedIn, Indeed), when the tab shows no page, and when the page keeps changing while it is read.",
+  parameters: Tool.EmptyParams,
+  success: Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String }),
+  failure: ToolFailure,
+  failureMode: "return",
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+/** The three targets of §4.4, layer 1. The agent names one and never writes a page's address. */
+const NavigateTarget = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("job-link") }),
+  Schema.Struct({ kind: Schema.Literal("snapshot-link"), ref: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("site-home"), address: Schema.String }),
+]);
+
+// The tab changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
+const BrowserNavigate = Tool.make("ac_browser_navigate", {
+  description:
+    "Open a page in the application's tab. The target is one of three kinds: job-link, the job link the person gave; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a restricted site (LinkedIn, Indeed), on a ref the latest read does not show as a link, on a home address with a path or on a host no page of this application named, and on an address that answers with a file.",
+  parameters: Schema.Struct({ target: NavigateTarget }),
+  success: Schema.Struct({ address: Schema.String, title: Schema.String }),
+  failure: ToolFailure,
+  failureMode: "return",
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+/** The acts of §4.4, layer 1, each on an element by the ref of the latest read, but a scroll. */
+const BrowserAction = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("type"), ref: Schema.String, text: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("select"), ref: Schema.String, option: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("check"), ref: Schema.String, checked: Schema.Boolean }),
+  Schema.Struct({ kind: Schema.Literal("upload"), ref: Schema.String, path: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("scroll"), direction: Schema.Literals(["up", "down"]) }),
+  Schema.Struct({ kind: Schema.Literal("click"), ref: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("press"), ref: Schema.String, key: Schema.String }),
+]);
+
+// The page changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
+const BrowserAct = Tool.make("ac_browser_act", {
+  description:
+    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a list by its value or label; check, a box or a choice, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button; press, a key on an element. Text goes in with no key pressed. ApplyCalm never submits a form: a click, Enter, Space and a choice in a list the page draws itself go to the person. Acts on a field happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a restricted site (LinkedIn, Indeed), on a ref the latest read does not show, and on an element that does not take that act.",
+  parameters: Schema.Struct({ action: BrowserAction }),
+  success: Schema.Struct({ acted: Schema.Literal(true) }),
+  failure: ToolFailure,
+  failureMode: "return",
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+export const BrowserToolkit = Toolkit.make(BrowserSnapshot, BrowserNavigate, BrowserAct);
+
+/** The tab of one run, which the tools read, move and act on. */
+export interface BrowserRun {
+  readonly snapshot: () => Promise<SnapshotResult>;
+  readonly navigate: (target: Target) => Promise<NavigateResult>;
+  readonly act: (action: Act) => Promise<ActResult>;
+}
+
+const RESTRICTED =
+  "The tab shows a restricted site, LinkedIn or Indeed, which ApplyCalm does not read or act on. Look for the employer's own page.";
+
+const REFUSALS = {
+  restricted_site: RESTRICTED,
+  no_page: "The tab shows no page yet.",
+  page_changed: "The page kept changing while it was read. Read it again.",
+} as const;
+
+const NAVIGATE_REFUSALS = {
+  restricted_site: `${RESTRICTED} The tab stays on the page it was on.`,
+  unknown_link:
+    "The latest read shows no link with that ref. Read the page again and name a link from it.",
+  not_web: "That link does not lead to a web page.",
+  not_a_home_address:
+    "A site's home address has a scheme and a host only, such as https://orchard-lane.example, with no path, query or port.",
+  unnamed_host:
+    "No page of this application named that host. Open the job link, or a link of a read that leads there.",
+  download: "That address answers with a file to download, which ApplyCalm does not save yet.",
+} as const;
+
+const ACT_REFUSALS = {
+  restricted_site: RESTRICTED,
+  no_page: "The tab shows no page yet.",
+  not_read:
+    "The page has not been read since it opened. Read it, then name an element from that read.",
+  unknown_element:
+    "The latest read shows no element with that ref. Read the page again and name an element from it.",
+  not_a_field: "That element is not a text field. Type only into a field of the latest read.",
+  not_a_choice:
+    "That element is not a list, a box or a choice. Choose or tick only in one of those.",
+  not_a_file_field: "That element is not a file field. Upload only to a file field of the form.",
+  outside_application_folder:
+    "That file is outside the application's folder. Name a file by its path in the folder, such as cv.pdf.",
+  not_a_file:
+    "The application's folder holds no file at that path. Name a file by its path in the folder, such as cv.pdf.",
+  in_downloads:
+    "That file came from a page into the downloads folder, and ApplyCalm does not upload it. Use a file the person gave.",
+  line_break_in_field:
+    "A line break in a one-line field would press Enter. Type one line, or use a text box for several.",
+  no_such_option:
+    "That list has no option with that value or label. Name one the latest read shows.",
+} as const;
+
+const HANDOFFS = {
+  button_needs_human:
+    "This is for the person: ApplyCalm never clicks a button, presses Enter or Space, or chooses in a list the page draws itself. Tell the person in the chat what to do there, and go on with the other fields.",
+  site_not_confirmed:
+    "The person has not confirmed this site for the application, so ApplyCalm puts nothing in its fields. Ask the person to confirm the site.",
+} as const;
+
+/** What the act did, or why it did not, in words the agent can act on. */
+function acted(result: ActResult) {
+  if ("acted" in result) return Effect.succeed(result);
+  if ("refused" in result) return Effect.fail({ message: ACT_REFUSALS[result.refused] });
+  if ("handoff" in result) return Effect.fail({ message: HANDOFFS[result.handoff] });
+  return Effect.fail({ message: `The act did not happen: ${result.failed}` });
+}
+
+/** The page that opened, or why none did, in words the agent can act on. */
+function opened(result: NavigateResult) {
+  if ("opened" in result) return Effect.succeed(result.opened);
+  if ("refused" in result) return Effect.fail({ message: NAVIGATE_REFUSALS[result.refused] });
+  return Effect.fail({ message: `The page did not open: ${result.failed}.` });
+}
+
+/** The handlers, on the tab of `run`. A read, move or act that fails for any other reason is a defect. */
+export const browserHandlers = (run: BrowserRun) =>
+  BrowserToolkit.toLayer({
+    ac_browser_snapshot: () =>
+      Effect.flatMap(
+        Effect.promise(() => run.snapshot()),
+        (result) =>
+          "read" in result
+            ? Effect.succeed(result.read)
+            : Effect.fail({ message: REFUSALS[result.refused] }),
+      ),
+    ac_browser_navigate: ({ target }) =>
+      Effect.flatMap(
+        Effect.promise(() => run.navigate(target)),
+        opened,
+      ),
+    ac_browser_act: ({ action }) =>
+      Effect.flatMap(
+        Effect.promise(() => run.act(action)),
+        acted,
+      ),
+  });

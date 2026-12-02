@@ -1,0 +1,217 @@
+// What tab-host.ts runs once Electron is ready: the app's tab in a window that never shows, read
+// through the relay, and then by an agent through ApplyCalm's tool server, over MCP as Codex calls
+// it. It writes what it read to the file the test names.
+import { once } from "node:events";
+import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { actTab } from "@applycalm/browser-engine/act";
+import { elementsOf } from "@applycalm/browser-engine/elements";
+import type { Target } from "@applycalm/browser-engine/guard/navigate";
+import { navigateTab } from "@applycalm/browser-engine/navigate";
+import {
+  type PageReader,
+  pageReaderFor,
+  type SnapshotResult,
+} from "@applycalm/browser-engine/snapshot";
+import { openTab } from "@applycalm/browser-engine/tab";
+import { Schema } from "effect";
+import { BrowserWindow, type WebContents } from "electron";
+import { startBrowserTools } from "../../../../packages/harness-bridge/src/tools/server.ts";
+import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
+import { actAsAgent } from "./tab-act.ts";
+
+const SIZE = { width: 1000, height: 800 };
+
+interface Run {
+  /** The employer's page the tab opens. */
+  readonly page: string;
+  /** The file the run writes what it read to. */
+  readonly result: string;
+  /** A restricted site's host, which tab-host.ts maps to the local form server. */
+  readonly restricted: string;
+}
+
+/** Adds a frame from the restricted site, as an "Apply with LinkedIn" widget, and waits for it. */
+const addWidget = (account: string) => `new Promise((loaded) => {
+  const frame = document.createElement("iframe");
+  frame.title = "Apply with LinkedIn";
+  frame.onload = () => loaded(true);
+  frame.src = ${JSON.stringify(account)};
+  document.body.append(frame);
+})`;
+
+const readTree = Schema.decodeUnknownSync(
+  Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) }),
+);
+
+/** The ref of the element with this role and name in a tree, or "" when it shows none. */
+const refIn = (tree: string, role: string, name: string) =>
+  [...elementsOf(tree)].find(([, seen]) => seen.role === role && seen.name === name)?.[0] ?? "";
+
+/**
+ * What the agent gets from the tool server: its tools, a read here and on `account`, then the job
+ * link `page` opened, a ref no read showed and an address the agent wrote itself, and acts on the
+ * board's form, whose site is confirmed.
+ */
+async function askAsAgent(reader: PageReader, tab: WebContents, account: string, page: string) {
+  const server = await startBrowserTools({
+    snapshot: reader.snapshot,
+    navigate: (target) => navigateTab(tab, reader, page, target),
+    act: (action) => actTab(reader, { folder: "", confirmedHosts: ["localhost"] }, action),
+  });
+  try {
+    const agent = await connect(server);
+    const read = { name: "ac_browser_snapshot", arguments: {} };
+    const navigate = (target: object) =>
+      agent.call("tools/call", { name: "ac_browser_navigate", arguments: { target } });
+    const listed = await agent.call("tools/list", {});
+    const onEmployer = await agent.call("tools/call", read);
+    await tab.loadURL(account);
+    const onRestricted = await agent.call("tools/call", read);
+    const toJob = await navigate({ kind: "job-link" });
+    const toUnknown = await navigate({ kind: "snapshot-link", ref: "e999" });
+    const written = new URL("/agent-wrote-this?name=Rana", page).href;
+    const toWritten = await navigate({ kind: "address", address: written });
+    const act = (action: object) =>
+      agent.call("tools/call", { name: "ac_browser_act", arguments: { action } });
+    const tree = readTree((await agent.call("tools/call", read)).result).structuredContent.tree;
+    const first = refIn(tree, "textbox", "First name *");
+    const typed = await act({ kind: "type", ref: first, text: "Rana" });
+    const clicked = await act({ kind: "click", ref: refIn(tree, "button", "Submit application") });
+    const unknown = await act({ kind: "type", ref: "e9999", text: "Rana" });
+    const hovered = await act({ kind: "hover", ref: first });
+    return {
+      typed: typed.result,
+      clicked: clicked.result,
+      unknown: unknown.result,
+      hovered,
+      listed: listed.result,
+      onEmployer: onEmployer.result,
+      onRestricted: onRestricted.result,
+      toJob: toJob.result,
+      toUnknown: toUnknown.result,
+      toWritten,
+    };
+  } finally {
+    await server.stop();
+  }
+}
+
+/**
+ * Reads a page that never ends loading, once its document is there, as the agent reads a page
+ * the person opened a while ago whose tracking picture still hangs.
+ */
+async function readStillLoading(reader: PageReader, tab: WebContents, slow: string) {
+  const parsed = once(tab, "dom-ready");
+  // The load ends only when the next page replaces it, which the result notes.
+  const load = tab.loadURL(slow).then(
+    () => "loaded",
+    (cause: unknown) => String(cause),
+  );
+  await parsed;
+  const read = await reader.snapshot();
+  return { read, loading: tab.isLoading(), load };
+}
+
+/** The ref of the link named `name` in a new read of the tab, or "" when it has none. */
+async function linkRef(reader: PageReader, name: string): Promise<string> {
+  const read = await reader.snapshot();
+  const tree = "read" in read ? read.read.tree : "";
+  return new RegExp(`link "${name}" \\[ref=([a-z0-9]+)\\]`).exec(tree)?.[1] ?? "";
+}
+
+/** What the agent gets when it opens the job link, and then links of that page, by their refs. */
+async function navigateAsAgent(reader: PageReader, tab: WebContents, links: string) {
+  const go = (target: Target) => navigateTab(tab, reader, links, target);
+  const toJob = await go({ kind: "job-link" });
+  const linkedIn = await linkRef(reader, "Our page on LinkedIn");
+  const apply = await linkRef(reader, "Apply for Support Engineer");
+  const toApply = await go({ kind: "snapshot-link", ref: apply });
+  // The board's page has not been read, so a ref of the links page names nothing on it.
+  const stale = await go({ kind: "snapshot-link", ref: linkedIn });
+  const notARef = await go({ kind: "snapshot-link", ref: "e1 >> text=Apply" });
+  // The links page named careers.orchard-lane.example, and so the site above it, which no
+  // name resolves to here.
+  const namedHome = await go({ kind: "site-home", address: "http://orchard-lane.example/" });
+  const unnamedHome = await go({ kind: "site-home", address: "http://made-up.example/" });
+  const open = async (name: string) => {
+    await go({ kind: "job-link" });
+    return go({ kind: "snapshot-link", ref: await linkRef(reader, name) });
+  };
+  const toLinkedIn = await open("Our page on LinkedIn");
+  const afterLinkedIn = tab.getURL();
+  return {
+    toJob,
+    toApply,
+    stale,
+    notARef,
+    namedHome,
+    unnamedHome,
+    quoted: await open("Job #12: Support Engineer"),
+    framed: await open("Support Engineer, on the board"),
+    toLinkedIn,
+    afterLinkedIn,
+    toDownload: await open("A sample CV"),
+  };
+}
+
+/** What the agent gets when it opens a page while the one the tab shows is still being parsed. */
+async function navigateWhileParsing(reader: PageReader, tab: WebContents, page: string) {
+  const committed = once(tab, "did-navigate");
+  void tab.loadURL(new URL("/parsing", page).href);
+  await committed;
+  return navigateTab(tab, reader, new URL("/after-parsing", page).href, { kind: "job-link" });
+}
+
+/** The address of a read, or why there is none. */
+const addressRead = (read: SnapshotResult) => ("read" in read ? read.read.address : read);
+
+/**
+ * What the agent gets on a page that never ends loading, the person's page with a hung picture,
+ * when it opens an address that leaves no new page: a file and a redirect the tab stops, each read
+ * after, and a page whose own script tries an email address while it is parsed.
+ */
+async function navigateFromStillLoading(reader: PageReader, tab: WebContents, page: string) {
+  const go = async (path: string) => {
+    const parsed = once(tab, "dom-ready");
+    void tab.loadURL(new URL("/slow", page).href);
+    await parsed;
+    return navigateTab(tab, reader, new URL(path, page).href, { kind: "job-link" });
+  };
+  const read = async () => addressRead(await reader.snapshot());
+  return {
+    file: { opened: await go("/cv.pdf"), read: await read() },
+    linkedIn: { opened: await go("/to-linkedin"), read: await read() },
+    // A read of the page that stopped half parsed waits in Playwright, under Next in PROGRESS.md.
+    mail: { opened: await go("/mail-us") },
+  };
+}
+
+export async function readTab({ page, result, restricted }: Run): Promise<void> {
+  const window = new BrowserWindow({
+    show: false,
+    ...SIZE,
+    webPreferences: { backgroundThrottling: false },
+  });
+  const tab = openTab(window, () => undefined);
+  tab.place({ x: 0, y: 0, ...SIZE });
+  const reader = pageReaderFor(tab.page);
+  const account = `http://${restricted}:${new URL(page).port}/account`;
+  const blank = await reader.snapshot();
+  await tab.page.loadURL(page);
+  const employer = await reader.snapshot();
+  await tab.page.executeJavaScript(addWidget(account));
+  const widget = await reader.snapshot();
+  const tools = await askAsAgent(reader, tab.page, account, page);
+  const slow = await readStillLoading(reader, tab.page, new URL("/slow", page).href);
+  const navigated = {
+    ...(await navigateAsAgent(reader, tab.page, new URL("/links", page).href)),
+    whileParsing: await navigateWhileParsing(reader, tab.page, page),
+    fromStillLoading: await navigateFromStillLoading(reader, tab.page, page),
+  };
+  const acted = await actAsAgent(reader, tab.page, page, join(dirname(result), "act"));
+  await reader.close();
+  const still = { read: slow.read, loading: slow.loading };
+  const read = { blank, employer, widget, tools, still, navigated, acted };
+  writeFileSync(result, `${JSON.stringify(read)}\n`);
+}

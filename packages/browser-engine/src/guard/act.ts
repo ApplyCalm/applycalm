@@ -151,13 +151,14 @@ function decideOnElement(
   element: Element,
   context: ActContext,
 ): ActDecision {
-  if (act.kind === "press") return MOVING_KEYS.has(act.key) ? ALLOW : NEEDS_HUMAN;
   if (act.kind === "click") return decideClick(element, context.playbook);
-  const refused = fieldRefusal(act, element);
+  if (act.kind === "press" && !MOVING_KEYS.has(act.key)) return NEEDS_HUMAN;
+  const refused = act.kind === "press" ? undefined : fieldRefusal(act, element);
   if (refused !== undefined) return refused;
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
-  // Layer 6: what the agent puts in a field goes only to a host the person confirmed.
+  // Layer 6: what the agent puts in a field goes only to a host the person confirmed. A moving
+  // key can change a radio or a number, so it asks too, as the owner chose on 2026-12-02.
   return context.confirmedHosts.includes(context.host) ? ALLOW : NOT_CONFIRMED;
 }
 

@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- A made-up employer's careers page that holds its application form in a frame from the
+     application system's own site, as an employer that embeds a Greenhouse board does. The server
+     writes the board's address, on another host of this machine, in place of {{board}}. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Careers at Orchard Lane</title>
+    <style>
+      body {
+        font: 16px system-ui;
+        margin: 24px auto;
+        max-width: 760px;
+      }
+      iframe {
+        border: 1px solid #999;
+        height: 900px;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Careers at Orchard Lane</h1>
+    <p>We make planning software for community gardens.</p>
+    <iframe title="Application form" src="{{board}}/greenhouse"></iframe>
+  </body>
+</html>
