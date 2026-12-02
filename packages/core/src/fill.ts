@@ -1,0 +1,80 @@
+// Filling the form on the employer's site (PRD, Journey B steps 6 and 8): what ApplyCalm saw the
+// agent fill, and the handoff that gives the tab to the person (ARCHITECTURE §4.3). Claude chose
+// these while the owner was away (PROGRESS, Questions 14).
+import { Clock, Effect } from "effect";
+import { SqlClient } from "effect/sql";
+import { listEntries, loadProfile } from "./profile.ts";
+import type { PauseReason, RunEvent } from "./run-events.ts";
+import { append, atWork, changeApplication } from "./runs.ts";
+
+const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
+
+/** A value as a fact is compared: its words in lower case, with single spaces. */
+const plainOf = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** The profile's facts a field may take: its contact lines, each part of the name, and each place. */
+const profileFacts = Effect.gen(function* () {
+  const profile = yield* loadProfile;
+  const entries = yield* listEntries;
+  const name = profile?.fullName ?? "";
+  const lines = [
+    name,
+    ...name.split(/\s+/),
+    profile?.email,
+    profile?.phone,
+    profile?.location,
+    profile?.notice,
+    profile?.headline,
+    ...(profile?.links ?? []),
+    ...(profile?.workAuthorization ?? []),
+    ...(profile?.languages ?? []),
+    ...Object.values(profile?.preferences ?? {}),
+    ...entries.flatMap((entry) => [entry.org, entry.title]),
+  ];
+  return new Set(lines.flatMap((line) => (line ? [plainOf(line)] : [])));
+});
+
+/** Adds `event` to run `id` while it is at work, at the time it happened. */
+const keep = (id: number, event: (at: string) => RunEvent) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    yield* sql.withTransaction(Effect.andThen(atWork(id), append(id, [event(happened)])));
+  });
+
+/** Keeps that run `id`'s agent filled the field `field` with `value`, and whether it is a fact. */
+export const keepFilled = (
+  id: number,
+  { field, value }: { readonly field: string; readonly value: string },
+) =>
+  Effect.gen(function* () {
+    const facts = yield* profileFacts;
+    const from = facts.has(plainOf(value)) ? "profile" : "other";
+    yield* keep(id, (at) => ({ kind: "filled", field, from, at }));
+  });
+
+/** Keeps that run `id`'s agent attached `file`, of the application's folder, to the field `field`. */
+export const keepAttached = (
+  id: number,
+  { field, file }: { readonly field: string; readonly file: string },
+) => keep(id, (at) => ({ kind: "attached", field, file, at }));
+
+/**
+ * Keeps that run `id`'s agent gave the tab to the person for `reason`. A form ready to submit makes
+ * the application ready; any other reason waits on the person.
+ */
+export const handOff = (
+  id: number,
+  { reason, message }: { readonly reason: PauseReason; readonly message: string },
+) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    const handing = Effect.gen(function* () {
+      yield* atWork(id);
+      const application = yield* append(id, [{ kind: "handoff", reason, message, at: happened }]);
+      const status = reason === "ready_to_submit" ? "ready" : "needs_you";
+      yield* changeApplication(application, { status });
+    });
+    yield* sql.withTransaction(handing);
+  });

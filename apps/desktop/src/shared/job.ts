@@ -98,6 +98,32 @@ export const FeedEventSchema = Schema.Union([
     ...at,
   }),
   Schema.Struct({
+    kind: Schema.Literal("filled"),
+    field: Schema.String,
+    from: Schema.Literals(["profile", "other"]),
+    ...at,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("attached"),
+    field: Schema.String,
+    file: Schema.String,
+    ...at,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("handoff"),
+    reason: Schema.Literals([
+      "ready_to_submit",
+      "captcha_or_verification",
+      "login_required",
+      "unknown_question",
+      "sensitive_field",
+      "button_needs_human",
+      "site_not_confirmed",
+    ]),
+    message: Schema.String,
+    ...at,
+  }),
+  Schema.Struct({
     kind: Schema.Literal("ended"),
     reason: Schema.Literals([
       "codexMissing",
