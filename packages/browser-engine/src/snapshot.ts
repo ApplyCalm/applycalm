@@ -15,7 +15,8 @@ export interface Snapshot {
 
 export type SnapshotResult =
   | { readonly read: Snapshot }
-  | { readonly refused: "restricted_site" | "no_page" };
+  /** `page_changed`: a frame moved or went while the page was read, so nothing of it is given. */
+  | { readonly refused: "restricted_site" | "no_page" | "page_changed" };
 
 export interface PageReader {
   readonly snapshot: () => Promise<SnapshotResult>;
@@ -81,17 +82,19 @@ const FRAME_LINE = /^( *)- iframe\b.*\[ref=([a-z0-9]+)\]/;
 
 /**
  * The tree with each frame from a restricted site left out, with all it holds (layer 5 of
- * ARCHITECTURE §4.4). `siteOf` gives the host of the page in the frame a ref names.
+ * ARCHITECTURE §4.4). `siteOf` gives the host of the page in the frame a ref names, or nothing
+ * when that frame is gone, and then no tree is given at all.
  */
 export async function withoutRestrictedFrames(
   tree: string,
-  siteOf: (ref: string) => Promise<string>,
-): Promise<string> {
+  siteOf: (ref: string) => Promise<string | undefined>,
+): Promise<string | undefined> {
   const lines = tree.split("\n");
   const refs = lines.flatMap((line) => FRAME_LINE.exec(line)?.[2] ?? []);
   const sites = new Map(
     await Promise.all(refs.map(async (ref) => [ref, await siteOf(ref)] as const)),
   );
+  if ([...sites.values()].includes(undefined)) return undefined;
   const kept: string[] = [];
   let droppedAt: number | undefined;
   for (const line of lines) {
@@ -106,15 +109,52 @@ export async function withoutRestrictedFrames(
   return kept.join("\n");
 }
 
-/** The host of the page in the frame `ref` names, or "" when the frame holds no page. */
-async function frameSiteOf(tab: Page, ref: string): Promise<string> {
+/**
+ * The host of the page in the frame `ref` names, "" for a frame the page wrote itself, such as
+ * about:blank, or nothing when the frame is gone.
+ */
+async function frameSiteOf(tab: Page, ref: string): Promise<string | undefined> {
   const frame = await tab.locator(`aria-ref=${ref}`).elementHandle();
-  if (frame === null) return "";
+  if (frame === null) return undefined;
   try {
-    return hostOf((await frame.contentFrame())?.url() ?? "");
+    const page = await frame.contentFrame();
+    return page === null ? undefined : hostOf(page.url());
   } finally {
     await frame.dispose();
   }
+}
+
+/** Every frame's address, so a read can tell that none moved while it ran. */
+const framesOf = (tab: Page) =>
+  tab
+    .frames()
+    .map((frame) => frame.url())
+    .join("\n");
+
+/**
+ * One read of `tab`, or nothing when a frame moved, went or came while it ran. Playwright meets
+ * each frame of a page it has just connected to during its first read, so that read changes the
+ * frames it knows.
+ */
+async function readOnce(tab: Page): Promise<SnapshotResult | undefined> {
+  const frames = framesOf(tab);
+  const tree = await withoutRestrictedFrames(await tab.ariaSnapshot({ mode: "ai" }), (ref) =>
+    frameSiteOf(tab, ref),
+  );
+  // The page may have moved to another site while it was read.
+  const address = tab.url();
+  const after = refusalAt(address);
+  if (after !== undefined) return { refused: after };
+  if (tree === undefined || framesOf(tab) !== frames) return undefined;
+  return { read: { address, title: await tab.title(), tree } };
+}
+
+/** Reads until the frames hold still, at most this many times. */
+const READS = 3;
+
+async function readStill(tab: Page, left: number): Promise<SnapshotResult> {
+  if (left === 0) return { refused: "page_changed" };
+  return (await readOnce(tab)) ?? readStill(tab, left - 1);
 }
 
 /**
@@ -138,14 +178,7 @@ export function pageReaderFor(page: WebContents): PageReader {
       const before = refusalAt(page.getURL());
       if (before !== undefined) return { refused: before };
       const { tab } = await (connection ?? connected());
-      const tree = await withoutRestrictedFrames(await tab.ariaSnapshot({ mode: "ai" }), (ref) =>
-        frameSiteOf(tab, ref),
-      );
-      // The page may have moved to another site while it was read.
-      const address = tab.url();
-      const after = refusalAt(address);
-      if (after !== undefined) return { refused: after };
-      return { read: { address, title: await tab.title(), tree } };
+      return readStill(tab, READS);
     },
     close: async () => {
       const ending = connection;

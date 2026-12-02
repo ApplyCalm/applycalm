@@ -75,3 +75,10 @@ void test("text that only looks like a frame's line is not taken for one", async
     tree,
   );
 });
+
+/** The sites of SITES, with the widget's frame gone. */
+const widgetGone = (ref: string) => Promise.resolve(ref === "e4" ? undefined : SITES[ref]);
+
+void test("a frame whose site cannot be found fails the read, and nothing of the tree is given", async () => {
+  assert.equal(await withoutRestrictedFrames(TREE, widgetGone), undefined);
+});
