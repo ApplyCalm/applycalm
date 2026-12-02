@@ -22,6 +22,25 @@ const Said = Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String 
 export const RunEventInput = Schema.Union([Step, Said]);
 export type RunEventInput = typeof RunEventInput.Type;
 
+/** Why a run ended before its work was done: Codex would not run or stopped, or the person's Stop. */
+export const RunEndReason = Schema.Literals([
+  "codexMissing",
+  "codexVersion",
+  "signedOut",
+  "serverName",
+  "stopped",
+  "byPerson",
+]);
+export type RunEndReason = typeof RunEndReason.Type;
+
+const Ended = Schema.Struct({ kind: Schema.Literal("ended"), reason: RunEndReason });
+/** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
+const AsksProvider = Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String });
+
+/** What a run that ends early keeps as its last event, for the feed. */
+export const RunEndNote = Schema.Union([Ended, AsksProvider]);
+export type RunEndNote = typeof RunEndNote.Type;
+
 const at = { at: Schema.String };
 export const RunEvent = Schema.Union([
   Schema.Struct({ ...Step.fields, ...at }),
@@ -34,6 +53,8 @@ export const RunEvent = Schema.Union([
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
+  Schema.Struct({ ...Ended.fields, ...at }),
+  Schema.Struct({ ...AsksProvider.fields, ...at }),
 ]);
 export type RunEvent = typeof RunEvent.Type;
 const EventsJson = Schema.fromJsonString(Schema.Array(RunEvent));
@@ -115,12 +136,16 @@ export const startRun = (application: number, harness: string) =>
     return (yield* start(application)).id;
   });
 
-/** Ends run `id` as it ended. */
-export const endRun = (id: number, state: "ended" | "failed") =>
+/** Ends run `id` as it ended, keeping `note`, why it ended early, as its last event. */
+export const endRun = (id: number, state: "ended" | "failed", note?: RunEndNote) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const ended = yield* now;
-    yield* sql`UPDATE agent_runs SET ${sql.update({ state, ended_at: ended })} WHERE id = ${id}`;
+    const ending = Effect.gen(function* () {
+      if (note !== undefined) yield* append(id, [{ ...note, at: ended }]);
+      yield* sql`UPDATE agent_runs SET ${sql.update({ state, ended_at: ended })} WHERE id = ${id}`;
+    });
+    yield* sql.withTransaction(ending);
   });
 
 const Kept = Schema.Struct({ application: Schema.Int, events: EventsJson });
