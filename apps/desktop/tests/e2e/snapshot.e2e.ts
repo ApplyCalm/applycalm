@@ -159,7 +159,8 @@ void test(
     assert.deepEqual(navigated["toJob"], {
       opened: { address: links, title: "Jobs at Orchard Lane" },
     });
-    // A click on "Apply" would post an application, so no POST shows that it was not clicked.
+    // A click on "Apply" would post an application, so no attempt to submit shows that it was not
+    // clicked.
     assert.deepEqual(navigated["toApply"], {
       opened: {
         address: forms.pageUrl("greenhouse"),
@@ -167,7 +168,7 @@ void test(
       },
     });
     assert.deepEqual(
-      forms.requests.filter((request) => request.method === "POST"),
+      forms.requests.filter((request) => request.submit),
       [],
     );
     assert.deepEqual(navigated["stale"], { refused: "unknown_link" });
@@ -176,6 +177,43 @@ void test(
     assert.deepEqual(navigated["toLinkedIn"], { refused: "restricted_site" });
     assert.ok(forms.requests.some((request) => request.path === "/to-linkedin"));
     assert.match(JSON.stringify(navigated["toDownload"]), /^\{"failed":".+"\}$/);
+    assert.deepEqual(navigated["namedHome"], { failed: "ERR_NAME_NOT_RESOLVED" });
+    assert.deepEqual(navigated["unnamedHome"], { refused: "unnamed_host" });
+  },
+);
+
+void test(
+  "a page opened while the one before is still being parsed is opened, not the one before",
+  LIMIT,
+  async () => {
+    const { navigated } = await readInHost(
+      freshFolder("snapshot-parsing"),
+      forms.pageUrl("employer"),
+    );
+    const next = new URL("/after-parsing", forms.pageUrl("employer")).href;
+    assert.deepEqual(navigated["whileParsing"], {
+      opened: { address: next, title: "After parsing" },
+    });
+  },
+);
+
+void test(
+  "a link is found when its name makes Playwright quote its line, and one in a frame leads to the frame's site",
+  LIMIT,
+  async () => {
+    const { navigated } = await readInHost(
+      freshFolder("snapshot-links"),
+      forms.pageUrl("employer"),
+    );
+    const application = "Job Application for Support Engineer at Orchard Lane";
+    assert.deepEqual(navigated["quoted"], {
+      opened: { address: forms.pageUrl("greenhouse"), title: application },
+    });
+    const onBoard = new URL(forms.pageUrl("greenhouse"));
+    onBoard.hostname = "localhost";
+    assert.deepEqual(navigated["framed"], {
+      opened: { address: onBoard.href, title: application },
+    });
   },
 );
 

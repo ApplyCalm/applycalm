@@ -2,7 +2,7 @@
 // application system's structure, and notes every request, so a test can show that no
 // attempt to submit reached the site. It runs on Electron's Node, so it uses no Bun API.
 import { readFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 
 /** One request the server received. `submit` is true for a POST to a form's action. */
@@ -27,10 +27,16 @@ const PAGES = {
   employer: {},
   slow: {},
   links: {},
+  openings: {},
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 
 const HTML = { "content-type": "text/html; charset=utf-8" };
+// A page still being parsed when the tab moves on: it says when its document is parsed, which
+// happens only once the next page is asked for.
+const PARSING = `<!doctype html><title>Still parsing</title>
+<script>addEventListener("DOMContentLoaded", () => navigator.sendBeacon("/parsed"))</script><p>`;
+const AFTER_PARSING = "<!doctype html><title>After parsing</title><p>The next page</p>";
 const RECEIVED = "<!doctype html><title>Application received</title><p>Application received</p>";
 
 async function readPages(): Promise<ReadonlyMap<string, string>> {
@@ -63,6 +69,7 @@ export async function startFormServer(): Promise<FormServer> {
   // The employer's page frames the board from localhost, a different site from 127.0.0.1, so
   // Chromium puts the form in a frame of its own process, as a real embedded board is.
   let board = "";
+  const held: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const server = createServer((request, response) => {
     const method = request.method ?? "";
     const path = new URL(request.url ?? "/", "http://form.invalid").pathname;
@@ -74,9 +81,28 @@ export async function startFormServer(): Promise<FormServer> {
     // The slow page's picture is never answered, so the page never ends loading. The server's
     // close ends the request.
     if (path === "/never") return;
+    // The old page ends once the next one is asked for, and the next one is answered only once
+    // the old page is parsed, so the old page's events come while the next page loads.
+    if (path === "/parsing") {
+      held.parsing = response.writeHead(200, HTML);
+      held.parsing.write(PARSING);
+      return;
+    }
+    if (path === "/after-parsing") {
+      held.next = response;
+      held.parsing?.end("</p>");
+      return;
+    }
+    if (path === "/parsed") {
+      response.writeHead(204).end();
+      held.next?.writeHead(200, HTML).end(AFTER_PARSING);
+      return;
+    }
     // A link of the links page that leads on to a restricted site, which tests map to this server.
     if (path === "/to-linkedin") {
-      response.writeHead(302, { location: `http://www.linkedin.com:${port}/account` }).end();
+      response
+        .writeHead(302, { location: `http://www.linkedin.com:${port}/company/orchard-lane` })
+        .end();
       return;
     }
     if (path === "/cv.pdf") {
