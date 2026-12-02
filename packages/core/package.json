@@ -9,7 +9,8 @@
     "./storage": "./src/storage.ts",
     "./profile": "./src/profile.ts",
     "./remove": "./src/remove.ts",
-    "./applications": "./src/applications.ts"
+    "./applications": "./src/applications.ts",
+    "./runs": "./src/runs.ts"
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "4.1.6",

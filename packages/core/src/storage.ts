@@ -9,6 +9,7 @@ import entryUseInCvs from "./migrations/0003_entry_use_in_cvs.ts";
 import entryRole from "./migrations/0004_entry_role.ts";
 import cvs from "./migrations/0005_cvs.ts";
 import applications from "./migrations/0006_applications.ts";
+import runs from "./migrations/0007_runs.ts";
 
 export const DATABASE_FILE = "applycalm.db";
 
@@ -19,6 +20,7 @@ const migrations = SqliteMigrator.fromRecord({
   "0004_entry_role": entryRole,
   "0005_cvs": cvs,
   "0006_applications": applications,
+  "0007_runs": runs,
 });
 
 // Every connection checks foreign keys and writes ahead, as T3 Code's server sets them.

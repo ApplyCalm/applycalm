@@ -80,6 +80,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 4, name: "entry_role" },
       { migration_id: 5, name: "cvs" },
       { migration_id: 6, name: "applications" },
+      { migration_id: 7, name: "runs" },
     ]);
   }));
 
@@ -126,5 +127,28 @@ void test("the migrations make the applications table, with the columns of §6.2
       "created_at",
       "location",
       "updated_at",
+    ]);
+  }));
+
+void test("the migrations make the agent_runs and confirmed_sites tables, with the columns of §6.2", () =>
+  inFolder(async (folder) => {
+    assert.deepEqual(await run(storageLayer(folder), columns("agent_runs")), [
+      "id",
+      "application_id",
+      "harness_id",
+      "model_label",
+      "parent_run_id",
+      "state",
+      "pause_reason",
+      "events_json",
+      "handover_brief_json",
+      "started_at",
+      "ended_at",
+    ]);
+    assert.deepEqual(await run(storageLayer(folder), columns("confirmed_sites")), [
+      "id",
+      "application_id",
+      "domain",
+      "confirmed_at",
     ]);
   }));
