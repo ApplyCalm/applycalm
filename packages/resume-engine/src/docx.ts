@@ -21,10 +21,10 @@ const ESCAPES: Record<string, string> = {
   '"': "&quot;",
   "'": "&apos;",
 };
-// XML 1.0 allows no control character but tab, line feed and carriage return, and Word refuses a
-// file with one. A stray one pasted from another file carries no meaning, so it is left out.
+// XML 1.0 allows no control character but tab, line feed and carriage return, nor U+FFFE and
+// U+FFFF, and Word refuses a file with one. A stray one carries no meaning, so it is left out.
 // oxlint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
+const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
 
 const xml = (value: string): string =>
   value.replace(CONTROL, "").replace(/[&<>"']/g, (mark) => ESCAPES[mark] ?? "");
@@ -40,16 +40,40 @@ interface Run {
   readonly grey?: boolean;
 }
 
-/** One run of text, right to left when its first letter is Arabic, as in the PDF's lines. */
-function runXml({ text, bold = false, grey = false }: Run): string {
+// A Latin phrase inside an Arabic line, such as "React Native": Word's w:rtl must not cover it.
+const LATIN_PHRASE = /[A-Za-z\u00C0-\u024F](?:[\w\u00C0-\u024F .,'&+#/-]*[\w\u00C0-\u024F+#])?/g;
+const ARABIC_LETTER = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+
+/** The text cut where it changes script, so each run has one direction. */
+function byScript(text: string): string[] {
+  if (!ARABIC_LETTER.test(text)) return [text];
+  const parts: string[] = [];
+  let from = 0;
+  for (const latin of text.matchAll(LATIN_PHRASE)) {
+    if (latin.index > from) parts.push(text.slice(from, latin.index));
+    parts.push(latin[0]);
+    from = latin.index + latin[0].length;
+  }
+  if (from < text.length) parts.push(text.slice(from));
+  return parts;
+}
+
+/** The runs of one piece of text, each right to left when its first letter is Arabic. */
+function runXml(run: Run): string {
+  // Three spaces make the PDF's 8 pt gap. The tab after them, to a stop 1 mm on, ends the segment.
+  if (run.text === GAP) return '<w:r><w:t xml:space="preserve">   </w:t><w:tab/></w:r>';
+  return byScript(run.text)
+    .map((text) => oneRun({ ...run, text }))
+    .join("");
+}
+
+function oneRun({ text, bold = false, grey = false }: Run): string {
   const properties = [
     bold ? "<w:b/><w:bCs/>" : "",
     grey ? `<w:color w:val="${GREY}"/>` : "",
     directionOf(text) === "rtl" ? "<w:rtl/>" : "",
   ].join("");
   const rPr = properties === "" ? "" : `<w:rPr>${properties}</w:rPr>`;
-  // Three spaces make the PDF's 8 pt gap. The tab after them, to a stop 1 mm on, ends the segment.
-  if (text === GAP) return '<w:r><w:t xml:space="preserve">   </w:t><w:tab/></w:r>';
   return `<w:r>${rPr}<w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
 }
 

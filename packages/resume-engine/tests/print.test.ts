@@ -67,7 +67,7 @@ void test("every line of the CV is on the page, in its order", () => {
 void test("text from the profile is shown as text, never read as markup", () => {
   const hostile = '<script>alert(1)</script></style><img src="https://example.com/x.png">';
   const html = cvHtml({ ...CV, summary: hostile, contact: [`"${hostile}`] }, FONTS);
-  assert.doesNotMatch(html, /<script|<img|<\/style><img/);
+  assert.doesNotMatch(html, /<script|<img|<\/style><img/i);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
 });
 
