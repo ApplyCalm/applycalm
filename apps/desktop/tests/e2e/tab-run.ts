@@ -5,7 +5,11 @@ import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import type { Target } from "@applycalm/browser-engine/guard/navigate";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
-import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
+import {
+  type PageReader,
+  pageReaderFor,
+  type SnapshotResult,
+} from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
 import { startBrowserTools } from "../../../../packages/harness-bridge/src/tools/server.ts";
@@ -117,6 +121,30 @@ async function navigateWhileParsing(reader: PageReader, tab: WebContents, page: 
   return navigateTab(tab, reader, new URL("/after-parsing", page).href, { kind: "job-link" });
 }
 
+/** The address of a read, or why there is none. */
+const addressRead = (read: SnapshotResult) => ("read" in read ? read.read.address : read);
+
+/**
+ * What the agent gets on a page that never ends loading, the person's page with a hung picture,
+ * when it opens an address that leaves no new page: a file and a redirect the tab stops, each read
+ * after, and a page whose own script tries an email address while it is parsed.
+ */
+async function navigateFromStillLoading(reader: PageReader, tab: WebContents, page: string) {
+  const go = async (path: string) => {
+    const parsed = once(tab, "dom-ready");
+    void tab.loadURL(new URL("/slow", page).href);
+    await parsed;
+    return navigateTab(tab, reader, new URL(path, page).href, { kind: "job-link" });
+  };
+  const read = async () => addressRead(await reader.snapshot());
+  return {
+    file: { opened: await go("/cv.pdf"), read: await read() },
+    linkedIn: { opened: await go("/to-linkedin"), read: await read() },
+    // A read of the page that stopped half parsed waits in Playwright, under Next in PROGRESS.md.
+    mail: { opened: await go("/mail-us") },
+  };
+}
+
 export async function readTab({ page, result, restricted }: Run): Promise<void> {
   const window = new BrowserWindow({
     show: false,
@@ -137,6 +165,7 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   const navigated = {
     ...(await navigateAsAgent(reader, tab.page, new URL("/links", page).href)),
     whileParsing: await navigateWhileParsing(reader, tab.page, page),
+    fromStillLoading: await navigateFromStillLoading(reader, tab.page, page),
   };
   await reader.close();
   const still = { read: slow.read, loading: slow.loading };
