@@ -177,6 +177,16 @@ export const addRunEvent = (id: number, event: RunEventInput) =>
     yield* sql.withTransaction(append(id, [{ ...event, at: happened }]));
   });
 
+/**
+ * Ends every run still at work as failed, with Codex stopped as why. Run it when the app starts:
+ * a run the app left at work, as when it quit mid-turn, has no turn any more.
+ */
+export const endWorkingRuns = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ id: number }>`SELECT id FROM agent_runs WHERE state = 'working'`;
+  for (const { id } of rows) yield* endRun(id, "failed", { kind: "ended", reason: "stopped" });
+});
+
 /** The application's runs, the first first. */
 export const runsOf = (application: number) =>
   Effect.gen(function* () {
