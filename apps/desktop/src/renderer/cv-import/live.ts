@@ -7,8 +7,8 @@ import {
   HEAD_BYTES,
 } from "../../shared/import.ts";
 import type { FindResult, ImportReview, ImportSave } from "../../shared/import-review.ts";
-import type { Fields } from "../profile/form-values.ts";
-import { FIELD, type ImportFile, type ImportView } from "./view.ts";
+import { type Fields, linesOf, skillsOf } from "../profile/form-values.ts";
+import { FIELD, type ImportFile, type ImportView, startingFields } from "./view.ts";
 
 const KINDS = { pdf: "PDF", docx: "DOCX" } as const;
 
@@ -46,6 +46,25 @@ export type SaveRead =
   | { readonly input: ImportSave }
   | { readonly problems: Readonly<Record<string, "required">> };
 
+type Edit = NonNullable<ImportSave["edits"]>[number];
+
+const entryFields = (id: string) => [
+  FIELD.entryName(id),
+  FIELD.entryText(id),
+  FIELD.entrySkills(id),
+];
+
+/** Each kept entry whose fields differ from what the agent found, in the person's words. */
+function editsOf(review: ImportReview, get: Fields, keep: readonly string[]): Edit[] {
+  const start = startingFields(review);
+  return keep.flatMap((id) => {
+    if (entryFields(id).every((name) => get(name) === start[name])) return [];
+    const title = get(FIELD.entryName(id)).trim();
+    const bullets = linesOf(get(FIELD.entryText(id)));
+    return [{ id, title, bullets, skills: skillsOf(get(FIELD.entrySkills(id))) }];
+  });
+}
+
 /** What Save sends from the review's fields, or each name left empty, by its field. */
 export function readSave(review: ImportReview, get: Fields): SaveRead {
   const cvs = review.cvs.map((cv, at) => ({
@@ -54,9 +73,16 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
     title: get(FIELD.cvTitle(at)).trim(),
   }));
   const fullName = get(FIELD.fullName).trim();
+  const entries = review.groups.flatMap((group) => group.entries);
+  const keep = entries.filter((entry) => get(FIELD.keep(entry.id)) === "on");
+  // A new job's own lines take the job's title, so only another entry can lose its name.
+  const unnamed = keep.filter(
+    (entry) => entry.type !== "role" && get(FIELD.entryName(entry.id)).trim() === "",
+  );
   const missing = [
     ...cvs.flatMap((cv, at) => (cv.name === "" ? [FIELD.cvName(at)] : [])),
     ...(review.nameMissing && fullName === "" ? [FIELD.fullName] : []),
+    ...unnamed.map((entry) => FIELD.entryName(entry.id)),
   ];
   if (missing.length > 0)
     return { problems: Object.fromEntries(missing.map((field) => [field, "required"])) };
@@ -67,7 +93,7 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
     }),
     ...(review.nameMissing ? [["fullName", fullName]] : []),
   ]);
-  const ids = review.groups.flatMap((group) => group.entries.map((entry) => entry.id));
-  const keep = ids.filter((id) => get(FIELD.keep(id)) === "on");
-  return { input: { cvs, contact, keep } };
+  const ids = keep.map((entry) => entry.id);
+  const edits = editsOf(review, get, ids);
+  return { input: { cvs, contact, keep: ids, ...(edits.length === 0 ? {} : { edits }) } };
 }

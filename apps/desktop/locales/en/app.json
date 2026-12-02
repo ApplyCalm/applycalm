@@ -329,7 +329,6 @@
     "removeFile": "Remove {{file}}",
     "sortingNote": "The agent is sorting the files it read into entries.",
     "found": "The agent found these in your files. Untick an entry to leave it out, and edit one that is wrong.",
-    "foundUntick": "The agent found these in your files. Untick an entry to leave it out.",
     "leftOut": "Entries already in My profile are left out.",
     "cvs": "CVs to keep",
     "cvName": "Name",
