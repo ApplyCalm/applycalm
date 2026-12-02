@@ -41,7 +41,7 @@ In hand on the branch `draw-import`, after `frame-name`: the CV import, drawn be
 
 In hand on the branch `resume-patches`, after `main`: the CV engine's tailoring of ARCHITECTURE §7, in `packages/resume-engine`, the package the README plans. It checks each change the agent proposes to a CV against the profile, rejects one with no valid citation, applies the changes the person keeps, and splits a line into the words a change adds and removes. Claude started it on 2026-12-02 while the owner slept, as the owner asked. Its 16 tests pass, and `bun run check` type-checks the package. Nothing in the app uses it yet: the tool that carries the agent's patches, the CV screen's switches and the stored `resume.json` come after it. The shapes Claude chose wait under Questions 6.
 
-In hand on the branch `cv-import-text`, after `resume-patches`: the first step of CV import, ARCHITECTURE §7 step 1. It reads the text of a PDF with PDF.js and of a DOCX with mammoth, which the owner approved on 2026-12-02, on the person's computer.
+In hand on the branch `cv-import-text`, after `resume-patches`: the first step of CV import, ARCHITECTURE §7 step 1. It reads the text of a PDF with PDF.js and of a DOCX with mammoth, which the owner approved on 2026-12-02, on the person's computer. An Arabic line of a PDF comes back in reading order, with its spaces and plain letters, since PDF.js gives it from left to right in presentation forms. Its tests pass under Bun and on Electron's Node. Nothing in the app calls it yet: the dialog that picks the files, and `ac_profile_import_propose`, which changes the tool definitions (rule 28), come next.
 
 ## Next
 
@@ -107,6 +107,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 The CV engine reads the text of a PDF or DOCX CV on the person's computer, Arabic lines of a PDF in reading order.
 - 2026-12-02 Added `pdfjs-dist` 6.5.438 and `mammoth` 1.13.0 to `packages/resume-engine`, pinned, as the owner approved for CV import.
 - 2026-12-02 Built the CV engine's tailoring in `packages/resume-engine`: it checks the agent's patches against the profile, applies the ones the person keeps in any order, and splits a line into the words a change keeps, removes and adds. The shapes Claude chose wait under Questions 6.
 - 2026-12-02 Added the CV engine's type-check settings, `packages/resume-engine/tsconfig.json`, as a judge path, like the storage package's.
@@ -136,4 +137,3 @@ Each one waits for the owner.
 - 2026-12-01 The owner approved the CVs page, the fit card's choice of CV and the "Posting closed" mark, and kept a closed posting's application in its status's group. The brief drops "not yet approved", and `docs/design/approved/` now holds 136 pictures, each one decoding to the same pixels as the measured pass's PNG. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 Drew the CVs page, the fit card's choice of CV and the "Posting closed" mark as preview pages on made-up data, with three CVs, one of them in Arabic, and a posting that closed before and after the person applied. The brief marks each as not yet approved. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The Ready card's file name starts at the page's start edge in Arabic, as the role does, through `CutText`. The wider far-edge rule found it. Its pictures in `docs/design/approved/` change when the owner approves the next design. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-01 The measured pass's far-edge rule now reads a `bdi`, which takes its direction from its text as `dir="auto"` does, and skips an element with no text. It found the Ready card's file name at the far edge in Arabic, in pictures the owner approved. The next commit fixes it. The oldest log line moved to `docs/log/2026-12.md`.
