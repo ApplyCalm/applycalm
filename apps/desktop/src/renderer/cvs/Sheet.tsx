@@ -26,6 +26,8 @@ export function Sheet({ printable, name }: SheetProps) {
   const language = useLanguage();
   const own = { lang: language, dir: directionOf(language) };
   const [drawn, setDrawn] = useState<Drawn | undefined>(undefined);
+  // The CV whose picture the page has decoded and shows, which ends the sheet's busy state.
+  const [decoded, setDecoded] = useState<PrintableCv | undefined>(undefined);
   useEffect(() => {
     let open = true;
     const draw = async () => {
@@ -44,13 +46,14 @@ export function Sheet({ printable, name }: SheetProps) {
     };
   }, [printable]);
   const shown = drawn?.of === printable ? drawn : undefined;
+  const busy = shown === undefined || ("picture" in shown && decoded !== printable);
   return (
     <div
       data-paper=""
       data-sheet=""
       lang={printable.language}
       dir={printable.direction}
-      aria-busy={shown === undefined}
+      aria-busy={busy}
       className="min-h-40 overflow-hidden rounded-sheet bg-paper shadow-sheet"
     >
       {shown === undefined ? null : "picture" in shown ? (
@@ -58,6 +61,7 @@ export function Sheet({ printable, name }: SheetProps) {
           {...own}
           src={shown.picture}
           alt={t("cvs.sheet", { name })}
+          onLoad={() => setDecoded(printable)}
           className="block h-auto w-full"
         />
       ) : (
