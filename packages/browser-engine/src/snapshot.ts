@@ -85,7 +85,9 @@ async function connect(page: WebContents): Promise<Connection> {
   return { browser, tab };
 }
 
-const hostOf = (address: string) => (URL.canParse(address) ? new URL(address).hostname : "");
+// A host's name, without the dot a fully written name ends with, as the guard reads it.
+const hostOf = (address: string) =>
+  URL.canParse(address) ? new URL(address).hostname.replace(/\.$/, "") : "";
 
 /** Why the agent may not read the page at `address`, if it may not. */
 export function refusalAt(address: string): "restricted_site" | "no_page" | undefined {
@@ -156,13 +158,14 @@ async function readOnce(tab: Page): Promise<Read | undefined> {
   const tree = await withoutRestrictedFrames(await tab.ariaSnapshot({ mode: "ai" }), (ref) =>
     frameSiteOf(tab, ref),
   );
+  if (tree === undefined || framesOf(tab) !== frames) return undefined;
   // Links come from the tree as given, so a restricted site's frame names none.
-  const links = tree === undefined ? undefined : await linksOf(tab, tree);
+  const links = await linksOf(tab, tree);
   // The page may have moved to another site while it was read.
   const address = tab.url();
   const after = refusalAt(address);
   if (after !== undefined) return { result: { refused: after }, links: new Map() };
-  if (tree === undefined || links === undefined || framesOf(tab) !== frames) return undefined;
+  if (links === undefined || framesOf(tab) !== frames) return undefined;
   return { result: { read: { address, title: await tab.title(), tree } }, links };
 }
 
@@ -214,8 +217,7 @@ export function pageReaderFor(page: WebContents): PageReader {
       const read = await readStill(tab, READS);
       // A page that came while the read ran is not the one its links were taken from.
       links = documents === reading ? read.links : new Map();
-      for (const address of read.links.values())
-        if (hostOf(address) !== "") named.add(hostOf(address));
+      for (const address of links.values()) if (hostOf(address) !== "") named.add(hostOf(address));
       return read.result;
     },
     links: () => links,

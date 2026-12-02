@@ -2,9 +2,9 @@
 // (ARCHITECTURE §4.4, layer 1). ApplyCalm loads a link's address and never clicks it.
 import { type ElementHandle, errors, type Page } from "playwright-core";
 
-// A link's own line in Playwright's tree. Its name is quoted before its ref, and text on a page
-// cannot start a line of its own.
-const LINK_LINE = /^ *- link\b.*\[ref=([a-z0-9]+)\]/;
+// A link's own line in Playwright's tree, in single quotes when its name holds ": ", " #", a brace
+// or a backtick. Its name is quoted before its ref, and text on a page cannot start a line.
+const LINK_LINE = /^ *- '?link\b.*\[ref=([a-z0-9]+)\]/;
 
 /** The refs of the links in `tree`, in the order the tree shows them. */
 export const linkRefsOf = (tree: string): string[] =>
@@ -47,18 +47,24 @@ async function addressOf(link: ElementHandle): Promise<string | undefined> {
   return new URL(href, frame.url()).href;
 }
 
+// Links are looked up this many at a time, so each one's time limit starts near its own turn.
+const BATCH = 100;
+
 /** Each link of `tree` with its address, or nothing when one of them went while it was read. */
 export async function linksOf(
   tab: Page,
   tree: string,
 ): Promise<ReadonlyMap<string, string> | undefined> {
-  const found = await Promise.all(
-    linkRefsOf(tree).map(async (ref) => [ref, await withElement(tab, ref, addressOf)] as const),
-  );
+  const refs = linkRefsOf(tree);
   const links = new Map<string, string>();
-  for (const [ref, lookup] of found) {
-    if (lookup.gone) return undefined;
-    if (lookup.value !== undefined) links.set(ref, lookup.value);
+  for (let start = 0; start < refs.length; start += BATCH) {
+    const batch = refs.slice(start, start + BATCH);
+    const found = await Promise.all(batch.map((ref) => withElement(tab, ref, addressOf)));
+    for (const [index, lookup] of found.entries()) {
+      if (lookup.gone) return undefined;
+      const ref = batch[index];
+      if (ref !== undefined && lookup.value !== undefined) links.set(ref, lookup.value);
+    }
   }
   return links;
 }
