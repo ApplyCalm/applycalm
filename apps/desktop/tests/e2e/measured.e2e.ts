@@ -47,8 +47,12 @@ const SCREENS = [
   "cv",
   "cv/frontend",
   "cv/import",
-  "cv/import/reading",
+  "cv/import/ready",
   "cv/import/problems",
+  "cv/import/reading",
+  "cv/import/provider",
+  "cv/import/refused",
+  "cv/import/nothing",
   "cv/import/review",
 ] as const;
 const LANGUAGES = ["en", "ar"] as const;

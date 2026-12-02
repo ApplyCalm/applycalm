@@ -47,9 +47,18 @@ function ProfilePage({ route, state, profile }: PreviewProps & { readonly profil
   );
 }
 
+const IMPORT_STEPS: readonly ImportStep[] = [
+  "ready",
+  "problems",
+  "reading",
+  "provider",
+  "refused",
+  "nothing",
+  "review",
+];
+
 function importStep(part: string | undefined): ImportStep {
-  if (part === "reading" || part === "problems" || part === "review") return part;
-  return "choose";
+  return IMPORT_STEPS.find((step) => step === part) ?? "choose";
 }
 
 function MadeUpPage({ route, state }: PreviewProps) {

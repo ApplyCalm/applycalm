@@ -20,15 +20,7 @@ import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { type ImportFileText, importTurn } from "@applycalm/harness-bridge/tools/import-task";
 import { startImportTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect, Result } from "effect";
-
-/** Why Codex would not run, in words the page has for each. */
-export type RefusedReason =
-  | "codexMissing"
-  | "codexVersion"
-  | "signedOut"
-  | "provider"
-  | "serverName"
-  | "stopped";
+import type { RefusedReason } from "../shared/import.ts";
 
 export type FindOutcome =
   | { readonly kind: "found"; readonly proposal: ImportProposal }

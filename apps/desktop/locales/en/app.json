@@ -322,6 +322,8 @@
     "tooBigHelp": "This file is over {{size}}. A CV of text is far smaller, so save it again without pictures.",
     "tooMany": "Over the limit",
     "tooManyHelp": "One import takes up to {{limit}} files. Add this one in another import.",
+    "added": "Added already",
+    "addedHelp": "A file of this name is in this import already, so this one was not read. Remove one of the two.",
     "fileKinds": "PDF or DOCX files",
     "remove": "Remove",
     "removeFile": "Remove {{file}}",
@@ -338,6 +340,25 @@
     "knownJob": "In My profile",
     "newJob": "New job",
     "newSkills": "New skills",
-    "save": "Save to My profile"
+    "save": "Save to My profile",
+    "find": "Find entries",
+    "addFiles": "Add files",
+    "readyNote": "Find entries sends the text of these files to Codex, which runs on your own Codex account. Nothing is saved until you press Save.",
+    "refusedTitle": "Codex did not run",
+    "refused": {
+      "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex {{version}}, then press Find entries again.",
+      "codexVersion": "ApplyCalm works with Codex {{version}}, and this computer has another version. Install {{version}}, then press Find entries again.",
+      "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Find entries again.",
+      "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Find entries again.",
+      "stopped": "Codex stopped before it finished, and nothing was saved. Press Find entries to try again."
+    },
+    "nothing": "The agent found no entries in these files",
+    "nothingHelp": "Check that each file holds your CV as text, or add your entries in My profile.",
+    "openProfile": "Open My profile",
+    "jobDetails": "Your work as {{role}}",
+    "providerTitle": "Codex sends its work to another provider",
+    "providerAsk": "Your Codex settings send its runs, with the text of your files, to {{provider}}, not to OpenAI. Send this import there?",
+    "providerYes": "Send it there",
+    "providerOnce": "ApplyCalm asks again only if this setting changes."
   }
 }
