@@ -117,14 +117,14 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
 
 ## 5. Screens
 
-| Screen            | Purpose                           | Key elements                                                                                                                                                                                  |
-| :---------------- | :-------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Applications**  | Overview of the search            | List first, board view later. Statuses: Inbox, In progress, Needs you, Ready to submit, Applied, Interview, Offer, Archived                                                                   |
-| **Workspace**     | Where an application is prepared  | Left: activity feed, fit card, CV diff, question cards. Right: built-in browser with address bar, tabs and the driving indicator                                                              |
-| **My profile**    | The verified source of truth      | Contact, links, work authorization, experience entries, education, skills                                                                                                                     |
-| **CVs**           | The user's CVs and their template | Each CV with its name, language and last use. One opens with a live PDF preview and the profile entries it shows, in order. One template at first                                             |
-| **Saved answers** | Answers to recurring questions    | Searchable, editable, deletable                                                                                                                                                               |
-| **Settings**      | AI connection and data            | Which harness is connected and its sign-in state, install or switch harness, the advanced switch **Run this AI with my own setup**, confirmed sites, export and backup, phone pairing (later) |
+| Screen            | Purpose                           | Key elements                                                                                                                                                                                    |
+| :---------------- | :-------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Applications**  | Overview of the search            | List first, board view later. Statuses: Inbox, In progress, Needs you, Ready to submit, Applied, Interview, Offer, Archived                                                                     |
+| **Workspace**     | Where an application is prepared  | Left: activity feed, fit card, CV diff, question cards. Right: built-in browser with address bar, tabs and the driving indicator                                                                |
+| **My profile**    | The verified source of truth      | Contact, links, work authorization, experience entries, education, skills                                                                                                                       |
+| **CVs**           | The user's CVs and their template | Each CV with its name, language and last use. One opens with a picture of its printed page, as the owner chose on 2026-12-02, and the profile entries it shows, in order. One template at first |
+| **Saved answers** | Answers to recurring questions    | Searchable, editable, deletable                                                                                                                                                                 |
+| **Settings**      | AI connection and data            | Which harness is connected and its sign-in state, install or switch harness, the advanced switch **Run this AI with my own setup**, confirmed sites, export and backup, phone pairing (later)   |
 
 ---
 
