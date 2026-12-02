@@ -5,6 +5,7 @@
   "description": "ApplyCalm's storage: the SQLite file in the workspace folder, its migrations and its queries.",
   "type": "module",
   "exports": {
+    "./cvs": "./src/cvs.ts",
     "./storage": "./src/storage.ts",
     "./profile": "./src/profile.ts"
   },

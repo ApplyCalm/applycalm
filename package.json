@@ -13,7 +13,7 @@
     "fmt:check": "oxfmt --check",
     "lint": "oxlint --type-aware --deny-warnings",
     "typecheck": "tsc --noEmit && tsc --noEmit -p spikes && tsc --noEmit -p apps/desktop && tsc --noEmit -p packages/ui && tsc --noEmit -p packages/browser-engine && tsc --noEmit -p packages/core && tsc --noEmit -p packages/harness-bridge && tsc --noEmit -p packages/resume-engine",
-    "test": "bun test --path-ignore-patterns 'apps/desktop/tests/renderer/**' --path-ignore-patterns 'packages/core/**' --path-ignore-patterns 'packages/harness-bridge/**' && bun apps/desktop/scripts/unit.ts && bun packages/core/scripts/test.ts && bun packages/harness-bridge/scripts/test.ts",
+    "test": "bun test --path-ignore-patterns 'apps/desktop/tests/renderer/**' --path-ignore-patterns 'apps/desktop/tests/storage/**' --path-ignore-patterns 'packages/core/**' --path-ignore-patterns 'packages/harness-bridge/**' && bun apps/desktop/scripts/unit.ts && bun packages/core/scripts/test.ts && bun packages/harness-bridge/scripts/test.ts",
     "check:repo": "bun checks/main.ts",
     "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run test && bun run check:repo",
     "desktop:build": "bun apps/desktop/scripts/build.ts",

@@ -49,3 +49,26 @@ export const ImportReviewSchema = Schema.Struct({
   newSkills: Schema.Array(Schema.String),
 });
 export type ImportReview = typeof ImportReviewSchema.Type;
+
+const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
+
+/** What the person keeps of the review when they press Save: names, choices and ticked entries. */
+export const ImportSaveSchema = Schema.Struct({
+  cvs: Schema.Array(
+    Schema.Struct({
+      file: Text(255),
+      name: Text(100).check(Schema.isNonEmpty()),
+      title: Text(200),
+    }),
+  ).check(Schema.isMaxLength(10)),
+  /** For each fact the files gave differently, the one the person chose. */
+  contact: Schema.Struct({
+    fullName: Schema.optionalKey(Text(200)),
+    email: Schema.optionalKey(Text(320)),
+    phone: Schema.optionalKey(Text(50)),
+    location: Schema.optionalKey(Text(200)),
+  }),
+  /** The ids of the entries the person left ticked. */
+  keep: Schema.Array(Text(64)).check(Schema.isMaxLength(500)),
+});
+export type ImportSave = typeof ImportSaveSchema.Type;
