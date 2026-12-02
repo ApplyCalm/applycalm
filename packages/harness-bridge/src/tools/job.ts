@@ -1,6 +1,7 @@
 // The tool that keeps the job an application is for (ARCHITECTURE §3.6). A change here is the
 // owner's to read line by line (AGENTS.md, rule 28).
 import { JobRecord, recordJob } from "@applycalm/core/applications";
+import { addRunEvent } from "@applycalm/core/runs";
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
@@ -20,16 +21,18 @@ export const JobToolkit = Toolkit.make(JobRecordTool);
 const SAVED: { readonly saved: true } = { saved: true };
 
 /**
- * The handler for application `id`, whose folder is made in `workspace`, on the SQLite file the
- * server opened. A record that fails for any reason, such as an application that is gone, is a defect.
+ * The handler for application `id`'s run `run`, whose folder is made in `workspace`, on the SQLite
+ * file the server opened. The run's feed shows that the job was read. A record that fails for any
+ * reason, such as an application that is gone, is a defect.
  */
-export const jobHandlers = (workspace: string, id: number) =>
+export const jobHandlers = (workspace: string, id: number, run: number) =>
   JobToolkit.toLayer(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       return {
         ac_job_record: (job) =>
           recordJob(workspace, id, job).pipe(
+            Effect.andThen(addRunEvent(run, { kind: "step", step: "readJob" })),
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.orDie,
             Effect.as(SAVED),
