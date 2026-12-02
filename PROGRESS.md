@@ -85,6 +85,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 "Not this site" withdraws the route that named the site, so the agent looks again from no route, and a yes keeps it. The test failed first. Claude chose it while the owner was away (Questions 9). The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The owner's second answers for the run: Stop is built now and ends the Codex turn, a failed run shows the reason and Try again, a job's run shares CV import's answer about another provider, and a run from a company and role uses web search (Next 41). The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 `ac_route_propose` and `ac_site_confirm` on one run's tool server, with the profile, job and browser tools: a route to LinkedIn or Indeed, a route with no page and an ask for another host are refused with words the agent can act on, an ask answers at once and confirms nothing, and `ac_job_record` adds "read the job" to the feed. Each test failed first. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 A route's fields are one object, as MCP takes a tool's parameters, and a route on the employer's site with no page is refused. The test failed first. The oldest log line moved to `docs/log/2026-12.md`.
@@ -114,4 +115,3 @@ Each one waits for the owner.
 - 2026-12-02 My profile adds education and certifications, edits a job, shows what an import saved under no job, and removes any row once a dialog has named what goes and the CVs that lose it. A job's entries go with it, and each CV loses the removed rows, in one transaction. The owner approved its 72 pictures. Next 18 is built and gone, with the references after it fixed. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The measured pass's name check skips a page under an open dialog, whose backdrop covers the sidebar's "ApplyCalm", as the owner approved; the dialog keeps its dim backdrop. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 A CV's sheet stays busy until its picture has loaded, so the measured pass cannot shoot it half drawn, and a test holds that a sheet taller than a GPU texture comes back whole, inked to its last line. Next 27 is built and gone, with the references after it fixed. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-02 The Add job test waits for the new application's screen before it reads the heading, since one full run read the old page's heading in Arabic. The oldest log line moved to `docs/log/2026-12.md`.

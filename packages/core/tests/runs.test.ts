@@ -178,6 +178,8 @@ void test("the person's yes confirms the host for that application only", () =>
     await atTime(folder, NOW + MINUTE, answerSite(application, { domain: HOST, confirmed: true }));
     assert.deepEqual(await run(storageLayer(folder), confirmedHosts(application)), [HOST]);
     assert.deepEqual(await run(storageLayer(folder), confirmedHosts(other.application)), []);
+    const routes = await applyUrl(folder);
+    assert.deepEqual(routes[0], { route: "employer_site", applyUrl: FORM });
     const [kept] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(kept?.events.at(-1), {
       kind: "siteAnswer",
@@ -188,13 +190,15 @@ void test("the person's yes confirms the host for that application only", () =>
     assert.equal(saved.find((each) => each.id === application)?.status, "in_progress");
   }));
 
-void test("Not this site keeps the answer and confirms nothing", () =>
+void test("Not this site keeps the answer, confirms nothing and withdraws the route", () =>
   inFolder(async (folder) => {
     const { application, runId } = await started(folder);
     await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
     await atTime(folder, NOW, askSite(runId, HOST));
     await atTime(folder, NOW + MINUTE, answerSite(application, { domain: HOST, confirmed: false }));
     assert.deepEqual(await run(storageLayer(folder), confirmedHosts(application)), []);
+    // The agent looks again, so the route that named the site it turned down is not kept.
+    assert.deepEqual(await applyUrl(folder), [{ route: null, applyUrl: null }]);
     const [kept] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(kept?.events.at(-1), {
       kind: "siteAnswer",
