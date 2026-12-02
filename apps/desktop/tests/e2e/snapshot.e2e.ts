@@ -366,8 +366,11 @@ void test(
     assert.deepEqual(board["uploadLink"], { refused: "outside_application_folder" });
     assert.deepEqual(board["uploadDownload"], { refused: "in_downloads" });
     assert.deepEqual(board["uploadFolder"], { refused: "not_a_file" });
+    // A path out of the folder is refused before the disk is asked, so the answer never tells
+    // the agent whether a file there exists.
     assert.deepEqual(board["uploadUp"], { refused: "outside_application_folder" });
-    assert.deepEqual(board["uploadAbsolute"], { refused: "not_a_file" });
+    assert.deepEqual(board["uploadUpMissing"], { refused: "outside_application_folder" });
+    assert.deepEqual(board["uploadAbsolute"], { refused: "outside_application_folder" });
     // A ref the latest read did not show names nothing, and no selector reaches a locator.
     assert.deepEqual(board["selector"], { refused: "unknown_element" });
     assert.deepEqual(board["notInRead"], { refused: "unknown_element" });
