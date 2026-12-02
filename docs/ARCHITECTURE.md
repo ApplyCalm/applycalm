@@ -665,7 +665,7 @@ A user can run ApplyCalm in Arabic and apply in English, or the reverse.
 
 ### 12.4 Application content
 
-- **CV templates:** one template, which takes the CV's direction. Chromium draws Arabic correctly in a PDF, but the text a program reads back from it is wrong in places. Tested on 2026-12-02, pdftotext read 18 of 48 Arabic words wrong and pdf.js 14: a ligature such as لا reads reversed (إطالق for إطلاق), and a letter with a shadda moves (مطّو رة for مطوّرة). Turning ligatures off, a tagged PDF and the macOS Arabic fonts did not fix it. The owner chose that day to ship English printing and spike a fix for the Arabic PDF's text.
+- **CV templates:** one template, which takes the CV's direction. Chromium writes Arabic into the PDF correctly by the PDF spec, and macOS PDFKit reads every word back. pdftotext (Poppler) and pdf.js read about a third of the words back wrong: they reverse a ligature such as لا and move a shadda. Every change to the PDF that helps one reader breaks another ([spikes/arabic-pdf](../spikes/arabic-pdf/README.md)). The owner chose on 2026-12-02 to print Arabic CVs unchanged and to save a DOCX beside each, written by ApplyCalm's own code, since a DOCX holds the letters themselves.
 - **Profile entries** are stored in the language the user wrote them in. A CV tailored into another language is a translation, shown in the same diff for review.
 - **Saved answers** carry a language. Reusing an answer in another language means the agent proposes a translation and the user approves it.
 - **Agent brief and playbooks** are written in English, with an explicit instruction naming the conversation language and the application language. Playbooks stay in English so contributors anywhere can read them.
