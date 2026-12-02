@@ -39,6 +39,8 @@ On the branch `coderabbit-stacks`, from `main`: CodeRabbit reviews stacked pull 
 
 In hand on the branch `feed-anchor`, after `main`: Claude merged pull request 24 on 2026-12-02, as the owner asked, after answering CodeRabbit's two findings on it. One of them holds: with scroll anchoring off for the whole feed, a change above the entry a person reads back to moves that entry. The feed now turns anchoring back on while the person reads back, and keeps it off while it follows.
 
+In hand on the branch `cv-pdf`, from `main`: printing a CV to PDF (ARCHITECTURE §7, step 4), from a one-column template whose fonts are inside the page, in a hidden window with no script, no network and a session kept in memory. A test reads the PDF's text back. The owner chose on 2026-12-02: approve the template, with each job's dates straight after its organisation so application systems read a job as one line; ship English printing now; spike a fix for Arabic PDFs, whose text Chromium maps back wrong; later make the CVs page's sheet draw this template; and study career-ops, crediting what ApplyCalm takes.
+
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
@@ -67,6 +69,10 @@ In hand on the branch `feed-anchor`, after `main`: Claude merged pull request 24
 24. As a task of its own, which the owner reads line by line (AGENTS.md, rule 28), give the agent `ac_resume_propose_diff`, which parses its patches with a schema and answers with `checkPatches`' accepted and rejected lists. Then wire the CV screen's switches to `applyPatches` and its before and after to `wordDiff`, and save the result as the application's `resume.json`.
 25. Put the action guard behind the browser tools: the relay and snapshot of ARCHITECTURE §4.2, `ac_browser_navigate`, `ac_browser_snapshot` and `ac_browser_act` on the tool server, and layer 3's network hold once a playbook records a submitting request. The act layer resolves an upload's path and the application's folder to real paths before it asks the guard, so a link inside the folder cannot lead out. Each changes the guard or a tool definition, so each is its own task (rule 28).
 26. Teach the PROGRESS check to refuse a heading that appears twice. Rebasing the stacks on 2026-12-02 kept both sides of each conflict, which left `main` with three Log headings and Questions items inside the Log, and the check passed, because it counts dated lines and only asks that each heading appears.
+27. Spike a fix for Arabic PDFs, as the owner chose on 2026-12-02: Chromium draws Arabic right, but pdf.js and pdftotext read about a third of its words back wrong (ARCHITECTURE §12.4). Try rewriting the PDF's text after Chromium prints it, and ask before adding a package. Until then, only English printing ships.
+28. Make the CVs page's sheet draw the print template, so the CV a person sees is the one they send, as the owner chose on 2026-12-02.
+29. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
+30. When the first screen saves a CV as a PDF: copy `CV_FACES` into the build's `fonts` folder and read them from there in the main process, check the screen's input with a schema (rule 26), and add the Latin Extended faces with their Unicode ranges, so a name such as Şükrü prints in IBM Plex Sans.
 
 ## Questions
 
@@ -83,6 +89,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 The main process prints a CV to PDF from the approved template, in a hidden window with scripts off and a session that refuses every address. An end-to-end test prints it in real Electron and reads it back: every line of a two-page English CV in order, a hostile entry as plain text, and the Arabic face embedded. Each test failed with the Arabic face or the escaping removed. A job's dates now follow its organisation, and the page carries the person's name as its title. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The test that a person's place holds when an entry above them grows moved to `feed-reading.e2e.ts`, since the Workspace's test file passed 400 lines once both stacks were in `main`.
 - 2026-12-02 An entry the person reads back to stays put when an entry above it grows, as CodeRabbit found on pull request 24: the feed turns scroll anchoring back on once the person scrolls back from its end, and keeps it off while it follows. The new end-to-end test failed with the entry moved 200 px before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 Rebuilt the end of PROGRESS.md, which rebasing the stacks left with three Log headings and Questions items inside the Log: one Questions list, one Log of 30 lines, the older lines in `docs/log/2026-12.md`, and Next and the guard's branch rebased onto `main`.
@@ -112,4 +119,3 @@ Each one waits for the owner.
 - 2026-12-02 The guard reads a tag and its type without regard to case, as HTML does, and counts a button of a type HTML does not know as one that submits its form.
 - 2026-12-02 After an automated security review, the guard refuses a button that calls itself a checkbox or an option, refuses a line break typed into a one-line field, and hands the tab over when the agent chooses, ticks or uploads on a host the person did not confirm. The review's point on home addresses waits under Questions.
 - 2026-12-02 The action guard's decision is built as a pure function in `packages/browser-engine`: which page the agent may open and which act it may take, for layers 1, 2, 5 and 6 of ARCHITECTURE §4.4. A test tries every submit control against every kind of playbook, and fails when the guard is broken on purpose.
-- 2026-12-02 The profile keeps the approved screen's headline, notice period and languages, in a second migration, and the database lives in Electron's app data folder, as the owner chose. ARCHITECTURE §6.1 and §6.2 say so. A test opens a file the first migration left with a profile in it, and the profile loads with the new fields empty. Without the languages column's default, that test fails. The oldest log line moved to `docs/log/2026-12.md`.
