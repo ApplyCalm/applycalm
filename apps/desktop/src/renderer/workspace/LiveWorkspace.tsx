@@ -8,7 +8,7 @@ import { Composer } from "./Composer.tsx";
 import { Feed } from "./Feed.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
-import { type RunActions, RunActionsContext } from "./run-actions.ts";
+import { type FitPick, FitPickContext, type RunActions, RunActionsContext } from "./run-actions.ts";
 
 /** Application `id` and its runs, read again each time the main process says its feed changed. */
 function useJob(id: string): JobView | undefined {
@@ -52,7 +52,25 @@ const actionsFor = (application: string): RunActions => ({
   sendToProvider: () => {
     void window.applycalm.confirmJobProvider(application);
   },
+  chooseCv: (cv) => {
+    void window.applycalm.chooseCv({ application, cv });
+  },
+  skip: () => {
+    void window.applycalm.skipJob(application);
+  },
 });
+
+/** The CV picked on application `id`'s fit card, which the card and the header share. */
+function useFitPickOf(id: string): FitPick {
+  const [picked, setPicked] = useState<{ readonly application: string; readonly cv: string }>();
+  return useMemo(
+    () => ({
+      picked: picked?.application === id ? picked.cv : undefined,
+      pick: (cv) => setPicked({ application: id, cv }),
+    }),
+    [id, picked],
+  );
+}
 
 interface LiveWorkspaceProps {
   readonly route: string;
@@ -66,33 +84,36 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const view = useJob(id);
   const now = useNow(view?.working === true);
   const actions = useMemo(() => actionsFor(id), [id]);
+  const pick = useFitPickOf(id);
   const application =
     view === undefined ? undefined : applicationOf(view, t("start.newApplication"), now);
   return (
     <RunActionsContext value={actions}>
-      <AppFrame screen={route} current="workspace" openId={id} state={state}>
-        <div
-          data-part="agent"
-          className="flex w-agent-narrow shrink-0 flex-col border-e border-line wide:w-agent"
-        >
-          {application === undefined ? (
-            <div className="flex-1" />
-          ) : (
-            <>
-              <AgentHeader application={application} />
-              <Feed key={id} application={application} />
-            </>
-          )}
-          <Composer
-            working={view?.working === true}
-            off
-            onStop={() => {
-              void window.applycalm.stopJob(id);
-            }}
-          />
-        </div>
-        <LiveBrowserPane agent={view?.working === true} />
-      </AppFrame>
+      <FitPickContext value={pick}>
+        <AppFrame screen={route} current="workspace" openId={id} state={state}>
+          <div
+            data-part="agent"
+            className="flex w-agent-narrow shrink-0 flex-col border-e border-line wide:w-agent"
+          >
+            {application === undefined ? (
+              <div className="flex-1" />
+            ) : (
+              <>
+                <AgentHeader application={application} />
+                <Feed key={id} application={application} />
+              </>
+            )}
+            <Composer
+              working={view?.working === true}
+              off
+              onStop={() => {
+                void window.applycalm.stopJob(id);
+              }}
+            />
+          </div>
+          <LiveBrowserPane agent={view?.working === true} />
+        </AppFrame>
+      </FitPickContext>
     </RunActionsContext>
   );
 }

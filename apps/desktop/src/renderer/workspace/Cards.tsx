@@ -14,11 +14,10 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { clock, count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import { CVS, cvOf } from "../preview/data/cvs.ts";
 import type { FeedItem, Local } from "../preview/model.ts";
 import {
   Button,
@@ -30,9 +29,9 @@ import {
   Icon,
   TextField,
 } from "@applycalm/ui";
-import { useRunActions } from "./run-actions.ts";
+import { useFitPick, useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
-import { languageName } from "./words.ts";
+import { cvLanguageName } from "./words.ts";
 
 export const CARD = "rounded-card border border-line bg-raised p-4";
 export const HEADING = "text-heading font-medium";
@@ -107,15 +106,20 @@ function Reasons({ reasons }: { readonly reasons: readonly Local[] }) {
   );
 }
 
+interface CvChoiceProps {
+  readonly item: Item<"fit">;
+  readonly chosen: string;
+  readonly choose: (cv: string) => void;
+}
+
 /**
  * The person's CVs as one choice, the one the agent proposes chosen at first, and why it
  * proposes that one. "Tailor and fill" confirms the choice (PRD, Journey B step 4).
  */
-function CvChoice({ item }: { readonly item: Item<"fit"> }) {
+function CvChoice({ item, chosen, choose }: CvChoiceProps) {
   const { t } = useTranslation();
-  const [chosen, setChosen] = useState(item.cv);
   const label = useId();
-  const proposed = cvOf(item.cv);
+  const proposed = item.cvs.find((cv) => cv.id === item.cv);
   return (
     <>
       <h3 id={label} className={`mt-3 ${SUBHEADING}`}>
@@ -124,10 +128,10 @@ function CvChoice({ item }: { readonly item: Item<"fit"> }) {
       <RadioGroup
         aria-labelledby={label}
         value={chosen}
-        onValueChange={(value) => setChosen(value)}
+        onValueChange={(value) => choose(value)}
         className="mt-1 flex flex-col gap-1"
       >
-        {CVS.map((cv) => (
+        {item.cvs.map((cv) => (
           <Radio.Root
             key={cv.id}
             value={cv.id}
@@ -144,7 +148,7 @@ function CvChoice({ item }: { readonly item: Item<"fit"> }) {
                 ) : null}
               </span>
               <span className="flex min-w-0 items-center gap-2 text-small text-ink-muted">
-                <span className="shrink-0">{languageName(t, cv.language)}</span>
+                <span className="shrink-0">{cvLanguageName(t, cv.language)}</span>
                 <Dot />
                 <CutText text={cv.headline} className="min-w-0" />
               </span>
@@ -152,21 +156,25 @@ function CvChoice({ item }: { readonly item: Item<"fit"> }) {
           </Radio.Root>
         ))}
       </RadioGroup>
-      <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.why", { cv: proposed.name })}</h3>
+      {proposed === undefined ? null : (
+        <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.why", { cv: proposed.name })}</h3>
+      )}
       <Reasons reasons={item.reasons} />
     </>
   );
 }
 
 /** The CV the person chose for the job, once the card is settled. */
-function ChosenCv({ cv }: { readonly cv: string }) {
+function ChosenCv({ item }: { readonly item: Item<"fit"> }) {
   const { t } = useTranslation();
+  const chosen = item.cvs.find((cv) => cv.id === item.cv);
+  if (chosen === undefined) return null;
   return (
     <p className="mt-3 flex items-center gap-2 text-body">
       <Icon icon={FileText} className="text-ink-muted" />
       <span className="text-small text-ink-muted">{t("fit.cv")}</span>
       <bdi data-cv="" className="font-medium">
-        {cvOf(cv).name}
+        {chosen.name}
       </bdi>
     </p>
   );
@@ -184,9 +192,27 @@ function FitAnswer({ skipped }: { readonly skipped: boolean }) {
 }
 
 /** The CV part of the card: the choice while the card waits, the chosen CV, or none after Skip. */
-function FitCv({ item }: { readonly item: Item<"fit"> }) {
-  if (item.skipped === true) return null;
-  return item.chosen ? <ChosenCv cv={item.cv} /> : <CvChoice item={item} />;
+function FitCv(props: CvChoiceProps) {
+  if (props.item.skipped === true) return null;
+  return props.item.chosen ? <ChosenCv item={props.item} /> : <CvChoice {...props} />;
+}
+
+/** Tailor and fill, with the CV the person kept, and Skip. */
+function FitButtons({ chosen }: { readonly chosen: string }) {
+  const { t } = useTranslation();
+  const actions = useRunActions();
+  return (
+    <div className="mt-4 flex flex-wrap gap-2">
+      <Button
+        kind="main"
+        icon={FilePen}
+        onClick={actions === undefined ? undefined : () => actions.chooseCv(chosen)}
+      >
+        {t("fit.tailor")}
+      </Button>
+      <Button onClick={actions?.skip}>{t("fit.skip")}</Button>
+    </div>
+  );
 }
 
 /**
@@ -196,24 +222,16 @@ function FitCv({ item }: { readonly item: Item<"fit"> }) {
 export function FitCard({ item }: { readonly item: Item<"fit"> }) {
   const { t } = useTranslation();
   const skipped = item.skipped === true;
+  const [chosen, choose] = useFitPick(item.cv);
   return (
     <article className={CARD}>
       <h2 className={HEADING}>{t("fit.title")}</h2>
-      <FitCv item={item} />
+      <FitCv item={item} chosen={chosen} choose={choose} />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.strengths")}</h3>
       <Points points={item.strengths} good />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.gaps")}</h3>
       <Points points={item.gaps} good={false} />
-      {item.chosen || skipped ? (
-        <FitAnswer skipped={skipped} />
-      ) : (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button kind="main" icon={FilePen}>
-            {t("fit.tailor")}
-          </Button>
-          <Button>{t("fit.skip")}</Button>
-        </div>
-      )}
+      {item.chosen || skipped ? <FitAnswer skipped={skipped} /> : <FitButtons chosen={chosen} />}
     </article>
   );
 }
