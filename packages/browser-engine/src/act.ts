@@ -1,0 +1,202 @@
+// Acts on an element of the tab's latest read, as the agent asks, only when the action guard allows
+// it (ARCHITECTURE §4.4 and §4.5). A change here is the owner's to read line by line (AGENTS.md,
+// rule 28).
+import { realpath, stat } from "node:fs/promises";
+import { isAbsolute, join, relative, sep } from "node:path";
+import type { ElementHandle, Page } from "playwright-core";
+import type { Seen } from "./elements.ts";
+import { type Act, type ActRefusal, decideAct, type Element as Control } from "./guard/act.ts";
+import { withElement } from "./links.ts";
+import { hostOf, type PageReader, refusalAt } from "./snapshot.ts";
+
+/** What one application allows its acts. */
+export interface ActScope {
+  /** The application's own folder, the one place a file may be uploaded from. */
+  readonly folder: string;
+  /** The hosts the person confirmed as the employer's for this application. */
+  readonly confirmedHosts: readonly string[];
+}
+
+/**
+ * `not_read`: the tab's page has not been read since it came. `not_a_file`: an upload names no
+ * regular file. `in_downloads`: the file came from a page (§4.5). `not_a_list`: a choice from an
+ * element that is not a <select>. `no_such_option`: the <select> has no option of that value or label.
+ */
+type EngineRefusal =
+  | "no_page"
+  | "not_read"
+  | "not_a_file"
+  | "in_downloads"
+  | "not_a_list"
+  | "no_such_option";
+
+export type ActResult =
+  | { readonly acted: true }
+  | { readonly refused: ActRefusal | EngineRefusal }
+  /** The tab goes to the person, with the reason of ARCHITECTURE §4.3. */
+  | { readonly handoff: "button_needs_human" | "site_not_confirmed" }
+  /** Playwright's words for why the act did not happen, such as a field that never showed. */
+  | { readonly failed: string };
+
+const ACTED: ActResult = { acted: true };
+// How long an act waits for its element to show and be ready, before it fails.
+const ACT_MS = 5000;
+// A scroll moves the page this far, most of a screen of the tab.
+const SCROLL_PX = 600;
+
+const isMissing = (cause: unknown) =>
+  cause instanceof Error &&
+  "code" in cause &&
+  (cause.code === "ENOENT" || cause.code === "ENOTDIR");
+
+/** The file's real path, every link followed, or nothing when it is not a regular file. */
+async function realFile(path: string): Promise<string | undefined> {
+  try {
+    const real = await realpath(path);
+    return (await stat(real)).isFile() ? real : undefined;
+  } catch (cause) {
+    if (isMissing(cause)) return undefined;
+    throw cause;
+  }
+}
+
+/** The act, with the real path of the file an upload names, and the folder's real path. */
+interface Resolved {
+  readonly act: Act;
+  readonly folder: string;
+}
+
+/** `act` with its file's real path, or nothing when an upload names no regular file. */
+async function resolve(act: Act, folder: string): Promise<Resolved | undefined> {
+  // The guard refuses a path that is not absolute, which would be read against this process's folder.
+  if (act.kind !== "upload" || !isAbsolute(act.path)) return { act, folder };
+  const file = await realFile(act.path);
+  if (file === undefined) return undefined;
+  return { act: { ...act, path: file }, folder: await realpath(folder) };
+}
+
+function inDownloads(file: string, folder: string): boolean {
+  const inside = relative(join(folder, "downloads"), file);
+  return !isAbsolute(inside) && inside.split(sep)[0] !== "..";
+}
+
+/**
+ * The parts of an element the engine reads on the page. The engine compiles without the page's
+ * types, and the tests with them, so every node has the name this asks for.
+ */
+interface PageNode {
+  readonly nodeName: string;
+  readonly form?: unknown;
+  readonly options?: ArrayLike<{ readonly value: string; readonly label: string }>;
+}
+
+/** What the guard reads of an element: the read's role and name, and its tag, type and form. */
+async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
+  const { tag, inForm } = await element.evaluate((node: PageNode) => ({
+    tag: node.nodeName,
+    // The form a control belongs to, by its form attribute or the form around it.
+    inForm: node.form !== undefined && node.form !== null,
+  }));
+  const type = await element.getAttribute("type");
+  return { ...seen, tag, inForm, ...(type === null ? {} : { type }) };
+}
+
+type ElementAct = Exclude<Act, { kind: "scroll" }>;
+
+/** Chooses the option of a <select> whose value or label the agent named, as T3 Code does. */
+async function choose(element: ElementHandle, control: Control, option: string) {
+  if (control.tag.toLowerCase() !== "select") return { refused: "not_a_list" } satisfies ActResult;
+  const options = await element.evaluate((node: PageNode) =>
+    Array.from(node.options ?? [], ({ value, label }) => ({ value, label: label.trim() })),
+  );
+  const match =
+    options.find(({ value }) => value === option) ??
+    options.find(({ label }) => label === option.trim());
+  if (match === undefined) return { refused: "no_such_option" } satisfies ActResult;
+  await element.selectOption({ value: match.value }, { timeout: ACT_MS });
+  return ACTED;
+}
+
+/** The act the guard allowed. Text is filled with no key, so no key can press a button. */
+async function perform(
+  element: ElementHandle,
+  control: Control,
+  act: ElementAct,
+  folder: string,
+): Promise<ActResult> {
+  const timeout = { timeout: ACT_MS };
+  if (act.kind === "select") return choose(element, control, act.option);
+  if (act.kind === "upload" && inDownloads(act.path, folder)) return { refused: "in_downloads" };
+  if (act.kind === "type") await element.fill(act.text, timeout);
+  else if (act.kind === "check") await element.setChecked(act.checked, timeout);
+  else if (act.kind === "press") await element.press(act.key, timeout);
+  else if (act.kind === "upload") await element.setInputFiles(act.path, timeout);
+  // ApplyCalm reads no playbook yet, so the guard allows no click.
+  else return { handoff: "button_needs_human" };
+  return ACTED;
+}
+
+/** Playwright's first line on why the act failed, without the name of its call. */
+function failedAct(cause: unknown): ActResult {
+  if (!(cause instanceof Error)) throw cause;
+  return { failed: (cause.message.split("\n")[0] ?? "").replace(/^[\w.]+: /, "") };
+}
+
+interface OnElement {
+  readonly act: ElementAct;
+  readonly seen: Seen;
+  readonly confirmedHosts: readonly string[];
+  readonly folder: string;
+}
+
+async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActResult> {
+  const frame = await element.ownerFrame();
+  if (frame === null) return { refused: "unknown_element" };
+  const control = await controlOf(element, on.seen);
+  // Layer 6 reads the site of the frame that holds the element, not the tab's (§4.5).
+  const decision = decideAct(on.act, control, {
+    host: hostOf(frame.url()),
+    confirmedHosts: on.confirmedHosts,
+    playbook: undefined,
+    applicationFolder: on.folder,
+  });
+  if (decision.verdict === "refuse") return { refused: decision.reason };
+  if (decision.verdict === "handoff") return { handoff: decision.reason };
+  return perform(element, control, on.act, on.folder).catch(failedAct);
+}
+
+async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Promise<ActResult> {
+  const decision = decideAct({ kind: "scroll", direction }, undefined, {
+    host: hostOf(tab.url()),
+    confirmedHosts: scope.confirmedHosts,
+    playbook: undefined,
+    applicationFolder: scope.folder,
+  });
+  if (decision.verdict === "refuse") return { refused: decision.reason };
+  // A wheel turn scrolls as the person would, with no code run on the page.
+  return tab.mouse
+    .wheel(0, direction === "down" ? SCROLL_PX : -SCROLL_PX)
+    .then(() => ACTED, failedAct);
+}
+
+/**
+ * Takes `act` on the tab `reader` reads. A ref names an element only when the latest read showed
+ * it, so the agent's text never reaches a locator (§4.5). An upload reads the file's real path.
+ */
+export async function actTab(reader: PageReader, scope: ActScope, asked: Act): Promise<ActResult> {
+  const resolved = await resolve(asked, scope.folder);
+  if (resolved === undefined) return { refused: "not_a_file" };
+  const { act, folder } = resolved;
+  const done = await reader.inRead(async (tab, seen) => {
+    // The tab may have moved to a restricted site since its latest read.
+    const away = refusalAt(tab.url());
+    if (away !== undefined) return { refused: away } satisfies ActResult;
+    if (act.kind === "scroll") return scroll(tab, act.direction, scope);
+    const shown = seen.get(act.ref);
+    if (shown === undefined) return { refused: "unknown_element" } satisfies ActResult;
+    const on = { act, seen: shown, confirmedHosts: scope.confirmedHosts, folder };
+    const found = await withElement(tab, act.ref, (element) => actOnElement(element, on));
+    return found.gone ? ({ refused: "unknown_element" } satisfies ActResult) : found.value;
+  });
+  return done ?? { refused: "not_read" };
+}

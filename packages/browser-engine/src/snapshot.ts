@@ -3,6 +3,7 @@
 // restricted (layer 5 of §4.4).
 import type { WebContents } from "electron";
 import { type Browser, chromium, type Page } from "playwright-core";
+import { elementsOf, type Seen } from "./elements.ts";
 import { isRestricted } from "./guard/restricted.ts";
 import { linksOf, withElement } from "./links.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
@@ -29,6 +30,14 @@ export interface PageReader {
    * the hosts of one application, so a run makes one reader for each application.
    */
   readonly namedHosts: () => readonly string[];
+  /**
+   * Runs `use` on the tab with the elements its latest read showed, by ref, once every read and
+   * act before it has ended. Gives nothing when the tab's page has not been read since it came, so
+   * no ref names an element of it. It never connects Playwright.
+   */
+  readonly inRead: <A>(
+    use: (tab: Page, seen: ReadonlyMap<string, Seen>) => Promise<A>,
+  ) => Promise<A | undefined>;
   /** Ends the reader and Playwright's connection. The tab stays open, and the person keeps using it. */
   readonly close: () => Promise<void>;
 }
@@ -93,7 +102,7 @@ async function connect(page: WebContents): Promise<Connection> {
 }
 
 // A host's name, without the dot a fully written name ends with, as the guard reads it.
-const hostOf = (address: string) =>
+export const hostOf = (address: string) =>
   URL.canParse(address) ? new URL(address).hostname.replace(/\.$/, "") : "";
 
 /** Why the agent may not read the page at `address`, if it may not. */
@@ -195,13 +204,23 @@ async function readStill(tab: Page, left: number): Promise<Read> {
  */
 export function pageReaderFor(page: WebContents): PageReader {
   let links: ReadonlyMap<string, string> = new Map();
+  // The elements of the latest read of the page the tab shows, or nothing before it is read.
+  let seen: ReadonlyMap<string, Seen> | undefined;
   const named = new Set<string>();
   let documents = 0;
   // A new page's refs name nothing until it is read.
   const document = followDocument(page, () => {
     documents += 1;
     links = new Map();
+    seen = undefined;
   });
+  // Reads and acts take turns, so an act names an element of the read before it.
+  let turns: Promise<unknown> = Promise.resolve();
+  const inTurn = <A>(step: () => Promise<A>): Promise<A> => {
+    const turn = turns.then(step);
+    turns = Promise.allSettled([turn]);
+    return turn;
+  };
   let closed = false;
   let connection: Promise<Connection> | undefined;
   const forget = () => {
@@ -213,20 +232,29 @@ export function pageReaderFor(page: WebContents): PageReader {
     void made.then(({ browser }) => browser.on("disconnected", forget), forget);
     return made;
   };
+  const read = async (): Promise<SnapshotResult> => {
+    if (closed) throw new Error("The page reader is closed");
+    await document.wait();
+    const before = refusalAt(page.getURL());
+    if (before !== undefined) return { refused: before };
+    const { tab } = await (connection ?? connected());
+    const reading = documents;
+    const { result, links: found } = await readStill(tab, READS);
+    // A page that came while the read ran is not the one its links and refs were taken from.
+    const kept = documents === reading;
+    links = kept ? found : new Map();
+    seen = kept && "read" in result ? elementsOf(result.read.tree) : undefined;
+    for (const address of links.values()) if (hostOf(address) !== "") named.add(hostOf(address));
+    return result;
+  };
   return {
-    snapshot: async () => {
-      if (closed) throw new Error("The page reader is closed");
-      await document.wait();
-      const before = refusalAt(page.getURL());
-      if (before !== undefined) return { refused: before };
-      const { tab } = await (connection ?? connected());
-      const reading = documents;
-      const read = await readStill(tab, READS);
-      // A page that came while the read ran is not the one its links were taken from.
-      links = documents === reading ? read.links : new Map();
-      for (const address of links.values()) if (hostOf(address) !== "") named.add(hostOf(address));
-      return read.result;
-    },
+    snapshot: () => inTurn(read),
+    inRead: (use) =>
+      inTurn(async () => {
+        const [open, shown] = [connection, seen];
+        if (closed || open === undefined || shown === undefined) return undefined;
+        return use((await open).tab, shown);
+      }),
     links: () => links,
     namedHosts: () => [...named],
     close: async () => {
