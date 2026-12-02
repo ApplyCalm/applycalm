@@ -6,6 +6,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Layer } from "effect";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
+import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { profileHandlers, ProfileToolkit } from "./profile.ts";
 
 export interface ToolServer {
@@ -88,6 +89,11 @@ export function serveTools(
       });
     });
   });
+}
+
+/** The tool of one import, which takes the agent's proposal for the files `run` names. */
+export function startImportTools(run: ImportRun): Promise<ToolServer> {
+  return serveTools(McpServer.toolkit(ImportToolkit).pipe(Layer.provide(importHandlers(run))));
 }
 
 /** The tools of one run, on the workspace's SQLite file in `folder`. */

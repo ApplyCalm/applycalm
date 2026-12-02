@@ -321,7 +321,7 @@ The harness reaches ApplyCalm only through one MCP server, named `applycalm`, st
 | `ac_experience_search(query)`                    | Search the user's verified experience entries                                                                  |
 | `ac_qa_lookup(question)`                         | Find a saved answer                                                                                            |
 | `ac_ask_user(question, draft?, saveable?)`       | Pause and show a question card                                                                                 |
-| `ac_profile_import_propose(entries)`             | Return the structured entries extracted from the user's CV, for the user to confirm                            |
+| `ac_profile_import_propose(cvs, entries)`        | Return one CV for each file the import read, and the entries the files hold, for the user to confirm           |
 | `ac_playbook_get(url)`                           | The playbook matching this site, if any                                                                        |
 | `ac_job_record(company, role, description, fit)` | Save the job description and fit summary for this application                                                  |
 | `ac_route_propose(kind, url?, evidence)`         | Propose how to apply: employer site, job board only, or email                                                  |
@@ -521,7 +521,7 @@ ApplyCalm follows each job's posting, as T3 Code follows a pull request, and the
 
 ## 7. CV engine (`packages/resume-engine`)
 
-1. **Import.** Text is extracted from each PDF or DOCX locally. A harness run turns it into structured entries, returned through `ac_profile_import_propose` and validated with Effect Schema. An entry that two files share is merged into one. The user corrects and confirms before anything is saved. Each file becomes one of the user's CVs, which lists the profile entries it shows, in order.
+1. **Import.** Text is extracted from each PDF or DOCX locally. A harness run turns it into structured entries, returned through `ac_profile_import_propose` and validated with Effect Schema. An entry that two files share is merged into one, and names both files. The tool refuses a file the run did not read, two CVs for one file, two entries with one id and a CV that lists an entry the proposal does not hold, and takes one proposal for each run. Each file's contact facts come back apart, so ApplyCalm, and not the agent, finds where two files differ and which entries My profile already holds. The user corrects and confirms before anything is saved. Each file becomes one of the user's CVs, which lists the profile entries it shows, in order.
 2. **Choosing a CV.** For each job the agent compares the user's CVs with the job's requirements and language, and the fit summary proposes one with its reasons. The user confirms it or picks another, and the application keeps the CV it used. The tools that let the agent read the CVs and propose one change the tool definitions of §3.6, so they are a task of their own (AGENTS.md, rule 28).
 3. **Tailoring.** The agent proposes structured patches to the chosen CV (`replace_summary`, `reorder_skills`, `rewrite_bullet`), each citing the experience entry it draws on. A patch without a valid citation is rejected. The UI shows a word-level before and after, with a switch per change.
 4. **PDF.** The approved CV is merged into a single-column, text-selectable HTML template and printed to PDF with Chromium (`webContents.printToPDF`). No LaTeX or other install.
