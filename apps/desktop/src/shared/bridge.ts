@@ -1,6 +1,7 @@
 // What the preload script gives the page, and the IPC channels behind it.
 import type { Bounds, TabState } from "./browser.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
+import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
 import type { ContactInput, EntryInput, JobInput, Profile } from "./profile.ts";
 import type { LoadedSettings, Settings, SettingsChange } from "./settings.ts";
 
@@ -22,6 +23,9 @@ export const CHANNELS = {
   chooseCvFiles: "import:choose",
   addCvFiles: "import:add",
   removeCvFile: "import:remove",
+  findCvEntries: "import:find",
+  confirmCodexProvider: "import:provider",
+  saveCvImport: "import:save",
 } satisfies Record<string, string>;
 
 export interface ApplyCalmBridge {
@@ -56,4 +60,10 @@ export interface ApplyCalmBridge {
   readonly addCvFiles: (files: readonly DroppedFile[]) => Promise<readonly CvFileRow[]>;
   /** Takes a file out of the import and answers with the files left. */
   readonly removeCvFile: (id: string) => Promise<readonly CvFileRow[]>;
+  /** Runs the agent on the files the import read, and answers with what it found. */
+  readonly findCvEntries: () => Promise<FindResult>;
+  /** Keeps the provider the last run asked about, as the person confirmed it, and finds again. */
+  readonly confirmCodexProvider: () => Promise<FindResult>;
+  /** Saves what the person kept of the review. */
+  readonly saveCvImport: (input: ImportSave) => Promise<SaveResult>;
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
+import { ProviderNotConfirmed } from "../src/codex/lockdown.ts";
 import { fakeHarness } from "../src/fake-harness.ts";
 import type { HarnessTurn } from "../src/harness.ts";
 import type { ImportProposal } from "../src/tools/import.ts";
@@ -75,4 +76,19 @@ void test("a turn with no tool call ends with nothing handed back", async () => 
   const { status, received } = await turnOf([]);
   assert.equal(status, "completed");
   assert.deepEqual(received, []);
+});
+
+void test("a fake turn can fail as Codex fails, before it calls a tool", async () => {
+  const refusal = new ProviderNotConfirmed({ name: null, address: "https://llm.example.com/v1" });
+  const turn: HarnessTurn = {
+    cwd: "/stand-in/run",
+    prompt: "APPLYCALM_PROMPT",
+    compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+    task: "APPLYCALM_TASK",
+    server: { url: "http://127.0.0.1:9/mcp", authorization: "Bearer none", toolTimeoutSec: 60 },
+  };
+  const failed = await Effect.runPromise(
+    Effect.flip(fakeHarness([], { fails: refusal }).runTurn(turn)),
+  );
+  assert.equal(failed, refusal);
 });

@@ -10,8 +10,10 @@ import {
   DroppedFilesSchema,
   RowIdSchema,
 } from "../shared/import.ts";
+import { ImportSaveSchema } from "../shared/import-review.ts";
 import { addChosen } from "./cv-chosen.ts";
 import { type CvImport, openCvImport } from "./cv-files.ts";
+import type { ImportFlow } from "./cv-import-flow.ts";
 import { handle } from "./ipc.ts";
 
 async function addDropped(run: CvImport, files: readonly DroppedFile[]): Promise<CvFileRow[]> {
@@ -22,11 +24,17 @@ async function addDropped(run: CvImport, files: readonly DroppedFile[]): Promise
 }
 
 /** Serves one CV import at a time, which the page starts afresh each time it opens. */
-export function serveCvImport(window: BrowserWindow, text: i18n): void {
+export function serveCvImport(window: BrowserWindow, text: i18n, flow: ImportFlow): void {
   let run = openCvImport();
   handle(window, CHANNELS.startCvImport, Schema.Undefined, () => {
     run = openCvImport();
+    flow.reset();
   });
+  handle(window, CHANNELS.findCvEntries, Schema.Undefined, () => flow.find(run.texts()));
+  handle(window, CHANNELS.confirmCodexProvider, Schema.Undefined, () =>
+    flow.confirmProvider(run.texts()),
+  );
+  handle(window, CHANNELS.saveCvImport, ImportSaveSchema, flow.save);
   handle(window, CHANNELS.addCvFiles, DroppedFilesSchema, (files) => addDropped(run, files));
   handle(window, CHANNELS.removeCvFile, RowIdSchema, (id) => run.remove(id));
   handle(window, CHANNELS.chooseCvFiles, Schema.Undefined, async () => {

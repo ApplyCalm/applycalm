@@ -1,5 +1,5 @@
 // The desktop app's main process: one window that shows the interface from the app's own files.
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, Menu, nativeTheme, protocol, session } from "electron";
@@ -10,15 +10,19 @@ import { SettingsChangeSchema } from "../shared/settings.ts";
 import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
 import { assetPath } from "./asset-path.ts";
 import { serveBrowser } from "./browser.ts";
+import { providerStore } from "./codex-provider.ts";
+import { type ImportFlow, importFlow } from "./cv-import-flow.ts";
+import { serveCvImport } from "./cv-import-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { isMissing } from "./file-errors.ts";
+import { codexEnv, fakeCalls, importHarness } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { menuTemplate } from "./menu.ts";
-import { serveCvImport } from "./cv-import-ipc.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
+import { openWorkspace, type Workspace } from "./workspace.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const RENDERER = join(here, "renderer");
@@ -129,6 +133,20 @@ function openWindow(): BrowserWindow {
   return window;
 }
 
+/** CV import's runs, each in a folder of its own under the app's data folder. */
+async function openImportFlow(workspace: Workspace): Promise<ImportFlow> {
+  const data = app.getPath("userData");
+  const runs = join(data, "runs");
+  await mkdir(runs, { recursive: true });
+  const calls = await fakeCalls(process.env, APPLYCALM_TEST_BUILD);
+  return importFlow({
+    harness: importHarness(calls, codexEnv(process.env)),
+    runs,
+    providers: providerStore(join(data, "codex-provider.json")),
+    workspace,
+  });
+}
+
 async function start(): Promise<void> {
   const file = join(app.getPath("userData"), "settings.json");
   const loaded = await readSettings(file, app.getPreferredSystemLanguages());
@@ -156,8 +174,9 @@ async function start(): Promise<void> {
     return saved;
   });
   serveBrowser(window);
-  serveProfile(window, join(app.getPath("userData"), "workspace"));
-  serveCvImport(window, text);
+  const workspace = openWorkspace(join(app.getPath("userData"), "workspace"));
+  serveProfile(window, workspace);
+  serveCvImport(window, text, await openImportFlow(workspace));
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 

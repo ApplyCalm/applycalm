@@ -1,6 +1,7 @@
 // What the page shows of the agent's proposal, set beside My profile by the main process, which and
 // not the agent finds where the files differ and what My profile holds (ARCHITECTURE §7, step 1).
 import { Schema } from "effect";
+import { RefusedReasonSchema } from "./import.ts";
 
 /** A file the import keeps as a CV, with the name and title the agent read from it. */
 export const ReviewCvSchema = Schema.Struct({
@@ -72,3 +73,29 @@ export const ImportSaveSchema = Schema.Struct({
   keep: Schema.Array(Text(64)).check(Schema.isMaxLength(500)),
 });
 export type ImportSave = typeof ImportSaveSchema.Type;
+
+/** What Find entries came to, for the page. */
+export const FindResultSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("found"), review: ImportReviewSchema }),
+  Schema.Struct({ kind: Schema.Literal("nothing") }),
+  /** Codex would not run, with the version of Codex ApplyCalm runs, which some reasons name. */
+  Schema.Struct({
+    kind: Schema.Literal("refused"),
+    reason: RefusedReasonSchema,
+    version: Schema.String,
+  }),
+  /** The person's Codex sends runs to another provider, named here, which they have not confirmed. */
+  Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String }),
+]);
+export type FindResult = typeof FindResultSchema.Type;
+export const parseFindResult = Schema.decodeUnknownSync(FindResultSchema);
+
+/** What Save came to: saved, refused (nothing to save, or a choice the review did not offer). */
+export const SaveResultSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("saved") }),
+  Schema.Struct({ kind: Schema.Literal("refused") }),
+  /** No file and no profile gives the person's name, which every CV starts with. */
+  Schema.Struct({ kind: Schema.Literal("noName") }),
+]);
+export type SaveResult = typeof SaveResultSchema.Type;
+export const parseSaveResult = Schema.decodeUnknownSync(SaveResultSchema);

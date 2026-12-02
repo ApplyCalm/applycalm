@@ -46,8 +46,14 @@ void test("a turn that hands nothing back says so", async () => {
 });
 
 void test("a turn that fails before it hands anything back is not called empty", async () => {
-  const outcome = await findEntries(FILES, fakeHarness([], "failed"), runs());
+  const outcome = await findEntries(FILES, fakeHarness([], { ended: "failed" }), runs());
   assert.deepEqual(outcome, { kind: "refused", reason: "stopped" });
+});
+
+void test("a run Codex refuses over the person's provider names that provider", async () => {
+  const provider = { name: "corp", address: "https://llm.example.com/v1" };
+  const harness = fakeHarness([], { fails: new ProviderNotConfirmed(provider) });
+  assert.deepEqual(await findEntries(FILES, harness, runs()), { kind: "provider", provider });
 });
 
 void test("each way Codex can refuse a run has a reason the page can show", () => {
