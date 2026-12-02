@@ -77,6 +77,15 @@ void test("a job's new company name reaches the entries saved under it, and no o
   );
 });
 
+void test("a job an import saved with no start year takes a new company name and stays undated", async () => {
+  const folder = fresh();
+  const id = await run(folder, addEntry({ ...ROLE, startDate: null }));
+  const job = { jobId: String(id), company: "Orchard Lane Ltd", role: ROLE.title, from: null };
+  assert.equal(await run(folder, saveJob({ ...job, to: null })), String(id));
+  const [saved] = await run(folder, listEntries);
+  assert.deepEqual([saved?.org, saved?.startDate], ["Orchard Lane Ltd", null]);
+});
+
 void test("an entry under no job is edited in place and stays under no job", async () => {
   const folder = fresh();
   const id = await run(folder, addEntry(under(null, "Refund tickets")));

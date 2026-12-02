@@ -66,10 +66,14 @@ export function ConfirmDialog({
         <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-(--shade)" />
         <AlertDialog.Popup
           ref={hold}
-          className="fixed inset-0 z-50 m-auto flex h-fit w-full max-w-md flex-col gap-3 rounded-card border border-line bg-raised p-5 text-ink shadow-menu outline-none"
+          className="fixed inset-0 z-50 m-auto flex h-fit max-h-full w-full max-w-md flex-col gap-3 rounded-card border border-line bg-raised p-5 text-ink shadow-menu outline-none"
         >
           <AlertDialog.Title className="text-heading font-medium">{title}</AlertDialog.Title>
-          <AlertDialog.Description render={<div />} className="flex flex-col gap-3 text-body">
+          {/* A long list scrolls here, so the title and both actions stay in the window. */}
+          <AlertDialog.Description
+            render={<div />}
+            className="flex min-h-0 flex-col gap-3 overflow-y-auto text-body"
+          >
             {children}
           </AlertDialog.Description>
           <div className="mt-2 flex justify-end gap-2">
