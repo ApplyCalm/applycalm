@@ -106,9 +106,9 @@ export function frontBundleId(): string {
 
 /**
  * Samples the app in front while one test file runs, and gives the check for the file's last
- * test: the test app never came to the front (AGENTS.md rule 1).
+ * test: the test app, or the app of `bundleId`, never came to the front (AGENTS.md rule 1).
  */
-export function watchFront(): () => void {
+export function watchFront(bundleId: string = BUNDLE_ID): () => void {
   const fronts: string[] = [];
   const errors: string[] = [];
   let sampler: NodeJS.Timeout | undefined;
@@ -125,7 +125,7 @@ export function watchFront(): () => void {
   return () => {
     assert.deepEqual(errors, []);
     assert.ok(fronts.length > 0, "the sampler took no samples");
-    assert.equal(fronts.filter((id) => id === BUNDLE_ID).length, 0);
+    assert.equal(fronts.filter((id) => id === bundleId).length, 0);
   };
 }
 

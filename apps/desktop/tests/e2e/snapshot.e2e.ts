@@ -1,0 +1,84 @@
+// The relay and the snapshot on a real tab (ARCHITECTURE §4.2 and §4.5), as the owner chose on
+// 2026-12-02: an employer's page from the local form server, whose application form sits in a
+// frame from another site. tab-host.ts runs the tab in an Electron of its own, never shown.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { RESTRICTED_FRAME } from "@applycalm/browser-engine/snapshot";
+import { Schema } from "effect";
+import { startFormServer } from "../forms/server.ts";
+import { freshFolder, LIMIT, watchFront } from "./app.ts";
+
+// The bundle ID of Electron's own app, which runs tab-host.ts.
+const neverInFront = watchFront("com.github.Electron");
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+
+const Read = Schema.Struct({
+  read: Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String }),
+});
+const readResult = Schema.decodeUnknownSync(
+  Schema.Struct({ blank: Schema.Unknown, employer: Read, widget: Read }),
+);
+
+/** Runs tab-host.ts on `address`, and gives what it read. */
+async function readInHost(folder: string, address: string) {
+  const electron: unknown = createRequire(import.meta.url)("electron");
+  if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
+  const result = join(folder, "result.json");
+  // The tests run on Electron's Node. The host runs as Electron itself.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => key !== "ELECTRON_RUN_AS_NODE"),
+  );
+  const child = spawn(electron, [join(import.meta.dirname, "tab-host.ts")], {
+    stdio: "inherit",
+    env: {
+      ...env,
+      APPLYCALM_USER_DATA: join(folder, "user-data"),
+      APPLYCALM_TAB_URL: address,
+      APPLYCALM_RESULT: result,
+    },
+  });
+  const code = await new Promise<number | null>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", resolve);
+  });
+  assert.equal(code, 0, "tab-host.ts failed");
+  return readResult(JSON.parse(readFileSync(result, "utf8")));
+}
+
+void test(
+  "the agent reads an employer's page through the relay, its framed form with refs",
+  LIMIT,
+  async () => {
+    const employer = forms.pageUrl("employer");
+    const result = await readInHost(freshFolder("snapshot-employer"), employer);
+    assert.deepEqual(result.blank, { refused: "no_page" });
+    const { address, title, tree } = result.employer.read;
+    assert.equal(address, employer);
+    assert.equal(title, "Careers at Orchard Lane");
+    assert.match(tree, /heading "Careers at Orchard Lane" \[level=1\] \[ref=e\d+\]/);
+    // The board's form is in the frame, so its fields carry a frame's refs.
+    for (const field of ["First name", "Last name", "Email"])
+      assert.match(tree, new RegExp(`textbox "${field}.*" \\[ref=f\\d+e\\d+\\]`), field);
+    assert.match(tree, /button "Submit application" \[ref=f\d+e\d+\]/);
+    // A frame from a restricted site is left out, as the owner chose on 2026-12-02. It loaded
+    // from the local server, so it had text to leave out.
+    const withWidget = result.widget.read.tree;
+    assert.ok(forms.requests.some((request) => request.path === "/account"));
+    assert.ok(withWidget.split("\n").some((line) => line.trim() === `- ${RESTRICTED_FRAME}`));
+    assert.doesNotMatch(withWidget, /Signed (in|out)/);
+    assert.match(withWidget, /textbox "First name.*" \[ref=f\d+e\d+\]/);
+    assert.deepEqual(
+      forms.requests.filter((request) => request.submit),
+      [],
+    );
+  },
+);
+
+void test("the host never came to the front while the tests ran", neverInFront);
