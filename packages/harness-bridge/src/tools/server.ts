@@ -12,6 +12,7 @@ import { jobHandlers, JobToolkit } from "./job.ts";
 import { profileHandlers, ProfileToolkit } from "./profile.ts";
 import { resumeHandlers, ResumeToolkit } from "./resume.ts";
 import { routeHandlers, RouteToolkit } from "./route.ts";
+import { type TailorRun, tailorHandlers, TailorToolkit } from "./tailor.ts";
 
 export interface ToolServer {
   readonly url: string;
@@ -98,6 +99,11 @@ export function serveTools(
 /** The tool of one import, which takes the agent's proposal for the files `run` names. */
 export function startImportTools(run: ImportRun): Promise<ToolServer> {
   return serveTools(McpServer.toolkit(ImportToolkit).pipe(Layer.provide(importHandlers(run))));
+}
+
+/** The tool of one tailoring, which takes the agent's changes to the CV `run` names. */
+export function startTailorTools(run: TailorRun): Promise<ToolServer> {
+  return serveTools(McpServer.toolkit(TailorToolkit).pipe(Layer.provide(tailorHandlers(run))));
 }
 
 /** What one run's server works on: the workspace in `folder`, and the application and run. */
