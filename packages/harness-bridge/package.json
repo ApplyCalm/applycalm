@@ -16,6 +16,7 @@
     "./tools/import": "./src/tools/import.ts",
     "./tools/import-task": "./src/tools/import-task.ts",
     "./tools/job-task": "./src/tools/job-task.ts",
+    "./tools/browser": "./src/tools/browser.ts",
     "./tools/server": "./src/tools/server.ts"
   },
   "dependencies": {

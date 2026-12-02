@@ -157,11 +157,14 @@ void test("the page reaches no Node and only the calls the preload gives it", LI
       process: "undefined",
       bridge: [
         "addCvFiles",
+        "answerSite",
         "changeSettings",
         "chooseCvFiles",
         "confirmCodexProvider",
+        "confirmJobProvider",
         "cvSheet",
         "findCvEntries",
+        "getJob",
         "getProfile",
         "getSettings",
         "getTabState",
@@ -169,6 +172,7 @@ void test("the page reaches no Node and only the calls the preload gives it", LI
         "goForward",
         "listApplications",
         "listCvs",
+        "onJobChanged",
         "onTabState",
         "openPage",
         "placeBrowser",
@@ -182,6 +186,9 @@ void test("the page reaches no Node and only the calls the preload gives it", LI
         "saveJob",
         "saveStudy",
         "startCvImport",
+        "startJob",
+        "stopJob",
+        "tryJobAgain",
       ],
     });
   } finally {

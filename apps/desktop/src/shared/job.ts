@@ -1,0 +1,81 @@
+// The run a job link starts, as the page shows it, and what the page sends about it (ARCHITECTURE
+// §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
+import { Schema } from "effect";
+import { ListedApplicationSchema } from "./applications.ts";
+
+/** What the person sent from the composer: a job link, as far as the page can tell. */
+export const SentLinkSchema = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000));
+
+/** An application, by the id the Applications page knows it by. */
+export const ApplicationIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
+
+/** The person's answer on the site card, about the host the card showed. */
+export const SiteAnswerSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  domain: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(253)),
+  confirmed: Schema.Boolean,
+});
+export type SiteAnswer = typeof SiteAnswerSchema.Type;
+
+export const StartResultSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("started"), application: ApplicationIdSchema }),
+  /** The link's site, which the agent never opens, by its host with no www. */
+  Schema.Struct({ kind: Schema.Literal("restricted"), site: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("notLink") }),
+]);
+export type StartJobResult = typeof StartResultSchema.Type;
+
+const at = { at: Schema.String };
+/** One event of a run's feed, as core keeps it. */
+export const FeedEventSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("step"),
+    step: Schema.Literals(["openedJob", "readJob", "foundApplyPage"]),
+    detail: Schema.optionalKey(Schema.String),
+    ...at,
+  }),
+  Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String, ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("site"),
+    address: Schema.String,
+    domain: Schema.String,
+    ...at,
+  }),
+  Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("ended"),
+    reason: Schema.Literals([
+      "codexMissing",
+      "codexVersion",
+      "signedOut",
+      "serverName",
+      "stopped",
+      "byPerson",
+    ]),
+    ...at,
+  }),
+  Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String, ...at }),
+]);
+export type FeedEvent = typeof FeedEventSchema.Type;
+
+export const JobRunSchema = Schema.Struct({
+  state: Schema.Literals(["working", "ended", "failed"]),
+  startedAt: Schema.String,
+  endedAt: Schema.NullOr(Schema.String),
+  events: Schema.Array(FeedEventSchema),
+});
+export type JobRun = typeof JobRunSchema.Type;
+
+/** An application and its runs, the first first, and whether a turn is at work now. */
+export const JobViewSchema = Schema.Struct({
+  application: ListedApplicationSchema,
+  runs: Schema.Array(JobRunSchema),
+  working: Schema.Boolean,
+  /** The version of Codex ApplyCalm runs, which a refusal names. */
+  codexVersion: Schema.String,
+});
+export type JobView = typeof JobViewSchema.Type;
+
+export const parseStartResult = Schema.decodeUnknownSync(StartResultSchema);
+export const parseJobView = Schema.decodeUnknownSync(JobViewSchema);
+export const parseApplicationId = Schema.decodeUnknownSync(ApplicationIdSchema);
