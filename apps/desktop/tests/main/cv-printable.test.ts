@@ -1,0 +1,214 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { StoredCv } from "@applycalm/core/cvs";
+import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
+import { cvWords, type CvWords, printableCv } from "../../src/main/cv-printable.ts";
+import { startMainI18n } from "../../src/main/main-i18n.ts";
+
+// Made-up data only (AGENTS.md, rule 8): Maya's profile and one of her CVs.
+const PROFILE: StoredProfile = {
+  fullName: "Maya Haddad",
+  headline: "Frontend engineer",
+  notice: null,
+  languages: [],
+  email: "maya@example.com",
+  phone: "+44 7700 900481",
+  location: null,
+  links: ["https://example.com/maya"],
+  workAuthorization: [],
+  preferences: {},
+  updatedAt: "2026-12-02T09:00:00.000Z",
+};
+
+const entry = (fields: Partial<StoredEntry> & Pick<StoredEntry, "id">): StoredEntry => ({
+  type: "project",
+  org: "",
+  title: "",
+  startDate: null,
+  endDate: null,
+  bullets: [],
+  skills: [],
+  useInCvs: true,
+  roleId: null,
+  ...fields,
+});
+
+const LUMEN = entry({
+  id: 1,
+  type: "role",
+  org: "Lumen Atlas",
+  title: "Senior frontend engineer",
+  startDate: "2022-03",
+  bullets: ["Leads the web team."],
+  skills: ["React"],
+});
+const CORVID = entry({
+  id: 2,
+  type: "role",
+  org: "Corvid Studio",
+  title: "Frontend engineer",
+  startDate: "2019",
+  endDate: "2022",
+});
+const CHARTS = entry({
+  id: 3,
+  org: "Lumen Atlas",
+  title: "Charting library",
+  bullets: ["Built the charts behind the dashboard."],
+  skills: ["TypeScript", "React"],
+  roleId: 1,
+});
+const KIT = entry({
+  id: 4,
+  type: "achievement",
+  org: "Corvid Studio",
+  title: "Shared kit",
+  roleId: 2,
+});
+const DEGREE = entry({
+  id: 5,
+  type: "education",
+  org: "University of Leeds",
+  title: "BSc Computer Science",
+  startDate: "2015",
+  endDate: "2018",
+});
+const AWS = entry({
+  id: 6,
+  type: "certification",
+  org: "Example Cloud",
+  title: "Cloud practitioner",
+  startDate: "2021-06",
+});
+const TALK = entry({
+  id: 7,
+  org: "Frontend North",
+  title: "Conference talk",
+  bullets: ["Spoke on charts."],
+});
+const ENTRIES = [LUMEN, CORVID, CHARTS, KIT, DEGREE, AWS, TALK];
+
+const cv = (entryIds: number[]): StoredCv => ({
+  id: 1,
+  name: "Frontend",
+  language: "en",
+  title: "Senior frontend engineer",
+  summary: "Seven years of web apps.",
+  entryIds,
+  template: "classic",
+  lastUsedAt: null,
+  updatedAt: "2026-12-02T09:00:00.000Z",
+});
+
+const WORDS: CvWords = {
+  experience: "Experience",
+  education: "Education",
+  certifications: "Certifications",
+  otherEntries: "Other experience",
+  skills: "Skills",
+  years: (from, to) => `${from} to ${to}`,
+  toNow: (from) => `${from} to now`,
+};
+
+void test("a CV prints each job with its own lines and then its entries' lines, in the CV's order", () => {
+  const printed = printableCv(cv([3, 1, 4, 5, 6, 7]), PROFILE, ENTRIES, WORDS);
+  assert.deepEqual(printed.sections, [
+    {
+      heading: "Experience",
+      entries: [
+        {
+          title: "Senior frontend engineer",
+          org: "Lumen Atlas",
+          dates: "2022 to now",
+          bullets: ["Leads the web team.", "Built the charts behind the dashboard."],
+        },
+        // The CV does not list Corvid's own lines, so its job shows its kit only, by name.
+        {
+          title: "Frontend engineer",
+          org: "Corvid Studio",
+          dates: "2019 to 2022",
+          bullets: ["Shared kit"],
+        },
+      ],
+    },
+    {
+      heading: "Education",
+      entries: [
+        {
+          title: "BSc Computer Science",
+          org: "University of Leeds",
+          dates: "2015 to 2018",
+          bullets: [],
+        },
+      ],
+    },
+    {
+      heading: "Certifications",
+      entries: [{ title: "Cloud practitioner", org: "Example Cloud", dates: "2021", bullets: [] }],
+    },
+    {
+      heading: "Other experience",
+      entries: [
+        {
+          title: "Conference talk",
+          org: "Frontend North",
+          dates: "",
+          bullets: ["Spoke on charts."],
+        },
+      ],
+    },
+  ]);
+});
+
+void test("a CV prints the person's name and contact facts, its own title and summary, and its entries' skills once", () => {
+  const printed = printableCv(cv([1, 3]), PROFILE, ENTRIES, WORDS);
+  assert.deepEqual(
+    {
+      language: printed.language,
+      direction: printed.direction,
+      name: printed.name,
+      title: printed.title,
+      contact: printed.contact,
+      summary: printed.summary,
+      skillsHeading: printed.skillsHeading,
+      skills: printed.skills,
+    },
+    {
+      language: "en",
+      direction: "ltr",
+      name: "Maya Haddad",
+      title: "Senior frontend engineer",
+      contact: ["maya@example.com", "+44 7700 900481", "https://example.com/maya"],
+      summary: "Seven years of web apps.",
+      skillsHeading: "Skills",
+      skills: ["React", "TypeScript"],
+    },
+  );
+});
+
+void test("an Arabic CV prints right to left, and a section with no entry is left out", () => {
+  const printed = printableCv({ ...cv([5]), language: "ar" }, PROFILE, ENTRIES, WORDS);
+  assert.equal(printed.direction, "rtl");
+  assert.deepEqual(
+    printed.sections.map((section) => section.heading),
+    ["Education"],
+  );
+});
+
+void test("a CV that lists an entry the profile no longer holds fails, naming it", () => {
+  assert.throws(() => printableCv(cv([1, 99]), PROFILE, ENTRIES, WORDS), /99/);
+});
+
+void test("a CV's words come from its language's message file, and English's for a language with none", async () => {
+  const messages = await startMainI18n("en");
+  const arabic = cvWords(messages, "ar");
+  assert.deepEqual(
+    [arabic.experience, arabic.skills, arabic.years("2019", "2022"), arabic.toNow("2022")],
+    ["الخبرة", "المهارات", "2019 إلى 2022", "2022 حتى الآن"],
+  );
+  const french = cvWords(messages, "fr");
+  assert.deepEqual(
+    [french.experience, french.years("2019", "2022")],
+    ["Experience", "2019 to 2022"],
+  );
+});
