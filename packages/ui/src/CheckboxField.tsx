@@ -9,10 +9,17 @@ interface CheckboxFieldProps {
   readonly defaultChecked?: boolean;
   /** The name it is sent under when the form is read, with the value "on" when checked. */
   readonly name?: string;
+  /** Called with whether it is checked after each change. */
+  readonly onCheckedChange?: (checked: boolean) => void;
 }
 
 /** A check box with its label after it. */
-export function CheckboxField({ label, defaultChecked = false, name }: CheckboxFieldProps) {
+export function CheckboxField({
+  label,
+  defaultChecked = false,
+  name,
+  onCheckedChange,
+}: CheckboxFieldProps) {
   const id = useId();
   return (
     <span className="flex items-center gap-2 text-small">
@@ -20,6 +27,7 @@ export function CheckboxField({ label, defaultChecked = false, name }: CheckboxF
         id={id}
         name={name}
         defaultChecked={defaultChecked}
+        onCheckedChange={(checked) => onCheckedChange?.(checked)}
         className={`grid size-4 shrink-0 place-items-center rounded-chip border border-line-strong bg-surface data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent ${FOCUS}`}
       >
         <Checkbox.Indicator>

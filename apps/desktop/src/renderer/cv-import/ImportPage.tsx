@@ -1,87 +1,130 @@
 import { FileSearch } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { ImportReview } from "../../shared/import-review.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
+import type { Fields } from "../profile/form-values.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Button, PageHeader } from "@applycalm/ui";
 import { ChooseFiles } from "./ChooseFiles.tsx";
-import {
-  CODEX_VERSION,
-  OTHER_PROVIDER,
-  PROBLEM_FILES,
-  READY_FILES,
-} from "../preview/data/import.ts";
+import { readSave } from "./live.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
 import { NothingFound, ProviderQuestion, RunRefused } from "./RunNotice.tsx";
-
-/**
- * How far the import has come: no file yet, files read and waiting for Find entries, files that
- * cannot be used, the agent's run, a run Codex refused or that found nothing, or what was found.
- */
-export type ImportStep =
-  | "choose"
-  | "ready"
-  | "problems"
-  | "reading"
-  | "provider"
-  | "refused"
-  | "nothing"
-  | "review";
-
-/** The steps whose main action is Find entries. */
-const BEFORE_RUN: ReadonlySet<ImportStep> = new Set(["ready", "problems", "refused", "nothing"]);
+import { BEFORE_RUN, type ImportActions, type ImportView, startingFields } from "./view.ts";
 
 interface ImportPageProps {
   readonly route: string;
-  readonly step: ImportStep;
+  readonly view: ImportView;
+  /** What the buttons do, or undefined on a preview page, whose buttons do nothing. */
+  readonly actions?: ImportActions;
+  /** Where a found entry's Edit goes, or undefined while the review has no Edit. */
+  readonly editHref?: string;
   readonly state: SettingsState;
 }
 
-function StepBody({ step }: { readonly step: ImportStep }) {
-  if (step === "reading") return <ReadingFiles />;
-  if (step === "ready") return <ReadingFiles files={READY_FILES} ready />;
-  if (step === "problems") return <ReadingFiles files={PROBLEM_FILES} ready />;
-  if (step === "review") return <ReviewFound />;
-  if (step === "choose") return <ChooseFiles />;
+interface Edits {
+  readonly review: ImportReview;
+  readonly values: Readonly<Record<string, string>>;
+}
+
+/** The review's fields as the person left them, each starting as the agent found it. */
+function useReviewFields(review: ImportReview | undefined) {
+  const [edits, setEdits] = useState<Edits | undefined>(undefined);
+  const [problems, setProblems] = useState<Readonly<Record<string, "required">>>({});
+  const start = review === undefined ? {} : startingFields(review);
+  const values = edits?.review === review ? (edits?.values ?? {}) : {};
+  const fields: Fields = (name) => values[name] ?? start[name] ?? "";
+  const change = (name: string, value: string) => {
+    if (review === undefined) return;
+    setEdits((before) => ({
+      review,
+      values: { ...(before?.review === review ? before.values : {}), [name]: value },
+    }));
+  };
+  return { fields, change, problems, setProblems };
+}
+
+type ReviewState = ReturnType<typeof useReviewFields>;
+
+interface StepProps {
+  readonly view: ImportView;
+  readonly actions: ImportActions | undefined;
+  readonly editHref: string | undefined;
+  readonly fields: ReviewState;
+}
+
+function StepBody({ view, actions, editHref, fields }: StepProps) {
+  if (view.step === "choose") return <ChooseFiles actions={actions} />;
+  if (view.step === "review")
+    return (
+      <ReviewFound
+        review={view.review}
+        editHref={editHref}
+        fields={fields.fields}
+        change={fields.change}
+        problems={fields.problems}
+      />
+    );
+  const ready = view.step !== "reading";
+  const files = <ReadingFiles files={view.files} ready={ready} actions={actions} />;
+  if (view.step === "ready" || view.step === "reading") return files;
   return (
     <div className="flex flex-col gap-6">
-      <RunNotice step={step} />
-      <ReadingFiles files={READY_FILES} ready />
+      <RunNotice view={view} actions={actions} />
+      {files}
     </div>
   );
 }
 
-function RunNotice({ step }: { readonly step: ImportStep }) {
-  if (step === "provider") return <ProviderQuestion provider={OTHER_PROVIDER} />;
-  if (step === "refused") return <RunRefused reason="signedOut" version={CODEX_VERSION} />;
+function RunNotice({ view, actions }: Pick<StepProps, "view" | "actions">) {
+  if (view.step === "provider")
+    return <ProviderQuestion provider={view.provider} confirm={actions?.confirmProvider} />;
+  if (view.step === "refused") return <RunRefused reason={view.reason} version={view.version} />;
   return <NothingFound />;
 }
 
-function MainAction({ step }: { readonly step: ImportStep }) {
+/** Find entries needs a file that was read, so with none the page offers only Add files. */
+const canFind = (view: ImportView): boolean =>
+  BEFORE_RUN.has(view.step) && "files" in view && view.files.some((file) => file.state === "read");
+
+function MainAction({ view, actions, fields }: Omit<StepProps, "editHref">) {
   const { t } = useTranslation();
-  if (step === "review") return <Button kind="main">{t("import.save")}</Button>;
-  if (!BEFORE_RUN.has(step)) return null;
+  if (view.step === "review") {
+    const save = () => {
+      const read = readSave(view.review, fields.fields);
+      fields.setProblems("problems" in read ? read.problems : {});
+      if ("input" in read) actions?.save(read.input);
+    };
+    return (
+      <Button kind="main" onClick={save}>
+        {t("import.save")}
+      </Button>
+    );
+  }
+  if (!canFind(view)) return null;
   return (
-    <Button kind="main" icon={FileSearch}>
+    <Button kind="main" icon={FileSearch} onClick={actions?.find}>
       {t("import.find")}
     </Button>
   );
 }
 
 /** Adding CVs from files: the person's PDF or DOCX files become CVs and profile entries. */
-export function ImportPage({ route, step, state }: ImportPageProps) {
+export function ImportPage({ route, view, actions, editHref, state }: ImportPageProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
+  const fields = useReviewFields(view.step === "review" ? view.review : undefined);
   return (
     <AppFrame screen={route} current="cv" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("import.title")} parent={{ name: t("frame.cv"), href: `${base}cv` }}>
-          <MainAction step={step} />
+          <MainAction view={view} actions={actions} fields={fields} />
         </PageHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col px-6 py-6">
-            <StepBody step={step} />
+            <StepBody view={view} actions={actions} editHref={editHref} fields={fields} />
           </div>
         </div>
       </div>

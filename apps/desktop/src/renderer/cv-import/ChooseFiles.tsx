@@ -1,18 +1,29 @@
 import { FileUp } from "lucide-react";
+import type { DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { Button, Icon } from "@applycalm/ui";
+import type { ImportActions } from "./view.ts";
+
+// The page takes the drop, so the window never opens a dropped file as a page.
+const take = (event: DragEvent) => event.preventDefault();
 
 /** Before any file: where to drop the CVs, the button that does the same, and what happens next. */
-export function ChooseFiles() {
+export function ChooseFiles({ actions }: { readonly actions: ImportActions | undefined }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const steps = [t("import.stepRead"), t("import.stepSort"), t("import.stepCheck")];
+  const drop = (event: DragEvent) => {
+    event.preventDefault();
+    actions?.drop([...event.dataTransfer.files]);
+  };
   return (
     <div className="flex flex-col gap-8">
       <div
         data-part="drop"
+        onDragOver={take}
+        onDrop={drop}
         className="flex flex-col items-center gap-3 rounded-sheet border border-dashed border-line-strong bg-raised px-6 py-10 text-center"
       >
         <span
@@ -24,7 +35,7 @@ export function ChooseFiles() {
         <p className="text-heading font-medium">{t("import.drop")}</p>
         <p className="max-w-md text-small text-ink-muted">{t("import.dropHint")}</p>
         {/* A button does what dropping does, so no one needs to drag (WCAG 2.2, 2.5.7). */}
-        <Button kind="main" icon={FileUp}>
+        <Button kind="main" icon={FileUp} onClick={actions?.choose}>
           {t("import.choose")}
         </Button>
       </div>
