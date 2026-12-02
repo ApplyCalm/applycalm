@@ -10,6 +10,7 @@ import {
   askSite,
   confirmedHosts,
   endRun,
+  endWorkingRuns,
   AskChanged,
   NoSiteAsked,
   RouteNeedsAddress,
@@ -131,6 +132,26 @@ void test("a run that waits for the person's word on another provider keeps its 
     await atTime(folder, NOW + MINUTE, endRun(runId, "failed", { kind: "provider", provider }));
     const [asked] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(asked?.events, [{ kind: "provider", provider, at: iso(NOW + MINUTE) }]);
+  }));
+
+void test("at start, a run the app left at work ends as stopped, and a run that ended stays", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    const done = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, endRun(done, "ended"));
+    await atTime(folder, NOW + 2 * MINUTE, endWorkingRuns);
+    const [left, ended] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(
+      [left?.id, left?.state, left?.endedAt],
+      [runId, "failed", iso(NOW + 2 * MINUTE)],
+    );
+    assert.deepEqual(left?.events, [
+      { kind: "ended", reason: "stopped", at: iso(NOW + 2 * MINUTE) },
+    ]);
+    assert.deepEqual(
+      [ended?.state, ended?.endedAt, ended?.events],
+      ["ended", iso(NOW + MINUTE), []],
+    );
   }));
 
 void test("each application lists only its own runs, the first first", () =>
