@@ -2,7 +2,7 @@
 // 2026-12-02: an employer's page from the local form server, whose application form sits in a
 // frame from another site. tab-host.ts runs the tab in an Electron of its own, never shown.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -15,16 +15,33 @@ import { freshFolder, LIMIT, watchFront } from "./app.ts";
 // The bundle ID of Electron's own app, which runs tab-host.ts.
 const neverInFront = watchFront("com.github.Electron");
 const forms = await startFormServer();
+// A host still running when the tests end, such as one that hung, is stopped with them.
+const hosts = new Set<ChildProcess>();
 after(async () => {
+  for (const host of hosts) host.kill("SIGKILL");
   await forms.close();
 });
 
 const Read = Schema.Struct({
   read: Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String }),
 });
+const Called = Schema.Struct({
+  isError: Schema.Boolean,
+  structuredContent: Schema.optionalKey(Schema.Unknown),
+  content: Schema.Array(Schema.Struct({ type: Schema.String, text: Schema.String })),
+});
+const Tools = Schema.Struct({
+  listed: Schema.Struct({
+    tools: Schema.Array(Schema.Struct({ name: Schema.String, annotations: Schema.Unknown })),
+  }),
+  onEmployer: Called,
+  onRestricted: Called,
+});
 const readResult = Schema.decodeUnknownSync(
-  Schema.Struct({ blank: Schema.Unknown, employer: Read, widget: Read }),
+  Schema.Struct({ blank: Schema.Unknown, employer: Read, widget: Read, tools: Tools }),
 );
+const Page = Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String });
+const Failure = Schema.fromJsonString(Schema.Struct({ message: Schema.String }));
 
 /** Runs tab-host.ts on `address`, and gives what it read. */
 async function readInHost(folder: string, address: string) {
@@ -44,10 +61,12 @@ async function readInHost(folder: string, address: string) {
       APPLYCALM_RESULT: result,
     },
   });
+  hosts.add(child);
   const code = await new Promise<number | null>((resolve, reject) => {
     child.once("error", reject);
     child.once("exit", resolve);
   });
+  hosts.delete(child);
   assert.equal(code, 0, "tab-host.ts failed");
   return readResult(JSON.parse(readFileSync(result, "utf8")));
 }
@@ -78,6 +97,36 @@ void test(
       forms.requests.filter((request) => request.submit),
       [],
     );
+  },
+);
+
+void test(
+  "the agent reads the page with ac_browser_snapshot, and is refused on a restricted site",
+  LIMIT,
+  async () => {
+    const employer = forms.pageUrl("employer");
+    const { tools } = await readInHost(freshFolder("snapshot-tool"), employer);
+    // Codex asks the person before a tool that is not read-only (ARCHITECTURE §3.6).
+    assert.deepEqual(tools.listed.tools, [
+      {
+        name: "ac_browser_snapshot",
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: true,
+        },
+      },
+    ]);
+    assert.equal(tools.onEmployer.isError, false);
+    const page = Schema.decodeUnknownSync(Page)(tools.onEmployer.structuredContent);
+    assert.equal(page.address, employer);
+    assert.equal(page.title, "Careers at Orchard Lane");
+    assert.match(page.tree, /textbox "First name.*" \[ref=f\d+e\d+\]/);
+    assert.ok(page.tree.split("\n").some((line) => line.trim() === `- ${RESTRICTED_FRAME}`));
+    assert.equal(tools.onRestricted.isError, true);
+    const refused = Schema.decodeUnknownSync(Failure)(tools.onRestricted.content[0]?.text);
+    assert.match(refused.message, /restricted site/);
   },
 );
 

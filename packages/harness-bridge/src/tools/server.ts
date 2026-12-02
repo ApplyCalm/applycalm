@@ -6,6 +6,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Layer } from "effect";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
+import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { jobHandlers, JobToolkit } from "./job.ts";
 import { profileHandlers, ProfileToolkit } from "./profile.ts";
@@ -95,6 +96,11 @@ export function serveTools(
 /** The tool of one import, which takes the agent's proposal for the files `run` names. */
 export function startImportTools(run: ImportRun): Promise<ToolServer> {
   return serveTools(McpServer.toolkit(ImportToolkit).pipe(Layer.provide(importHandlers(run))));
+}
+
+/** The browser tools of one run, on the tab `run` reads (ARCHITECTURE §4.4). */
+export function startBrowserTools(run: BrowserRun): Promise<ToolServer> {
+  return serveTools(McpServer.toolkit(BrowserToolkit).pipe(Layer.provide(browserHandlers(run))));
 }
 
 /**
