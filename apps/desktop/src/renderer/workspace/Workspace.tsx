@@ -1,5 +1,10 @@
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { FrameDataContext, useFrameData } from "../frame/frame-data.ts";
 import { FIRST_OPEN, SETTLED, WORKING_ON } from "../preview/data/index.ts";
+import { KESTREL_RUN, type RunState } from "../preview/data/kestrel-run.ts";
+import type { Application } from "../preview/model.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { BrowserPane } from "./BrowserPane.tsx";
@@ -9,25 +14,40 @@ import { Feed } from "./Feed.tsx";
 interface WorkspaceProps {
   readonly route: string;
   readonly openId: string | undefined;
+  /** A state of Kestrel's run no approved picture showed, such as "reading". */
+  readonly variant?: string | undefined;
   readonly state: SettingsState;
 }
 
+/** The application as the page shows it. A job not read yet goes by "New application". */
+function shown({ application, unread }: RunState, t: TFunction): Application {
+  return unread ? { ...application, role: t("start.newApplication"), company: "" } : application;
+}
+
 /** The working screen: the agent pane and the browser, side by side (DESIGN.md, Panes). */
-export function Workspace({ route, openId, state }: WorkspaceProps) {
+export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
+  const { t } = useTranslation();
+  const frame = useFrameData();
   // A settled application left Working on, and still opens from its row of the list.
-  const application =
+  const opened =
     [...WORKING_ON, ...SETTLED].find((candidate) => candidate.id === openId) ?? FIRST_OPEN;
+  const drawn = opened.id === "kestrel" && variant !== undefined ? KESTREL_RUN[variant] : undefined;
+  const application = drawn === undefined ? opened : shown(drawn, t);
+  // Its row in Working on shows the same state.
+  const workingOn = frame.workingOn.map((row) => (row.id === application.id ? application : row));
   return (
-    <AppFrame screen={route} current="workspace" openId={application.id} state={state}>
-      <div
-        data-part="agent"
-        className="flex w-agent-narrow shrink-0 flex-col border-e border-line wide:w-agent"
-      >
-        <AgentHeader application={application} />
-        <Feed key={application.id} application={application} />
-        <Composer working={application.agentDriving} />
-      </div>
-      <BrowserPane key={application.id} application={application} />
-    </AppFrame>
+    <FrameDataContext value={{ ...frame, workingOn }}>
+      <AppFrame screen={route} current="workspace" openId={application.id} state={state}>
+        <div
+          data-part="agent"
+          className="flex w-agent-narrow shrink-0 flex-col border-e border-line wide:w-agent"
+        >
+          <AgentHeader application={application} />
+          <Feed key={application.id} application={application} />
+          <Composer working={application.agentDriving} />
+        </div>
+        <BrowserPane key={application.id} application={application} />
+      </AppFrame>
+    </FrameDataContext>
   );
 }

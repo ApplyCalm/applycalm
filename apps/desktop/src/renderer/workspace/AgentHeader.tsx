@@ -93,6 +93,18 @@ function MainAction({ application }: { readonly application: Application }) {
   );
 }
 
+/** The company and the employer's site under the role, each once the agent has found it. */
+function CompanyLine({ company, site }: { readonly company: string; readonly site?: string }) {
+  if (company === "" && site === undefined) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
+      {company === "" ? null : <bdi>{company}</bdi>}
+      {company === "" || site === undefined ? null : <Dot />}
+      {site === undefined ? null : <bdi dir="ltr">{site}</bdi>}
+    </p>
+  );
+}
+
 /** The open application's header: role, company and site, status, main action and facts. */
 export function AgentHeader({ application }: { readonly application: Application }) {
   return (
@@ -103,11 +115,10 @@ export function AgentHeader({ application }: { readonly application: Application
           <h1 className="text-title leading-snug font-semibold">
             <bdi>{application.role}</bdi>
           </h1>
-          <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
-            <bdi>{application.company}</bdi>
-            <Dot />
-            <bdi dir="ltr">{application.site}</bdi>
-          </p>
+          <CompanyLine
+            company={application.company}
+            {...(application.site === undefined ? {} : { site: application.site })}
+          />
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">

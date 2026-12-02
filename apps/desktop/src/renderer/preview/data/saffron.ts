@@ -57,7 +57,7 @@ export const saffron: Application = {
         { at: at(10, 42), step: "readJob" },
       ],
     },
-    { kind: "site", at: at(10, 42), address: "jobs.lever.co", confirmed: true },
+    { kind: "site", at: at(10, 42), address: "jobs.lever.co", answer: "yes" },
     {
       kind: "run",
       at: at(10, 43),

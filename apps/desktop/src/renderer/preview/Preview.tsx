@@ -108,7 +108,8 @@ function MadeUpPage({ route, state }: PreviewProps) {
     );
   }
   if (page === "workspace" && id === "new") return <NewWorkspace route={route} state={state} />;
-  if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;
+  if (page === "workspace")
+    return <Workspace route={route} openId={id} variant={part} state={state} />;
   if (page === "applications")
     return (
       <Applications

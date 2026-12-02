@@ -189,7 +189,8 @@
     "question": "Is this the employer's site?",
     "confirm": "This is the employer's site",
     "reject": "Not this site",
-    "confirmed": "Employer's site confirmed"
+    "confirmed": "Employer's site confirmed",
+    "refused": "Not the employer's site"
   },
   "fit": {
     "title": "How you fit",
@@ -252,6 +253,7 @@
     "reload": "Reload",
     "address": "Address",
     "agentDriving": "Agent is filling",
+    "agentReading": "Agent is reading",
     "personDriving": "You have control",
     "takeControl": "Take control",
     "handBack": "Hand back",
@@ -426,5 +428,22 @@
     "final": "This cannot be undone.",
     "confirm": "Remove",
     "cancel": "Keep"
+  },
+  "run": {
+    "ended": {
+      "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex {{version}}, then press Try again.",
+      "codexVersion": "ApplyCalm works with Codex {{version}}, and this computer has another version. Install {{version}}, then press Try again.",
+      "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Try again.",
+      "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Try again.",
+      "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
+      "byPerson": "You stopped the agent. What it saved is kept. Press Try again to go on."
+    },
+    "tryAgain": "Try again",
+    "providerAsk": "Your Codex settings send its runs, with the job and your profile, to {{provider}}, not to OpenAI. Send this run there?",
+    "restricted": {
+      "title": "ApplyCalm does not open {{site}}",
+      "body": "{{site}} does not allow automated tools, so the agent stays off this link. Name the company and the role, and the agent looks for the employer's own page.",
+      "find": "Find the job"
+    }
   }
 }
