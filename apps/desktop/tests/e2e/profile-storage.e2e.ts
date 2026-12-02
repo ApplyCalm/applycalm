@@ -1,105 +1,124 @@
-// My profile on the real SQLite file: a person fills it in, edits it, and finds it after a restart.
+// My profile on the real SQLite file: a person fills it in, edits it, and finds it after a restart,
+// in English and in Arabic (ENGINEERING §2.3).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
+import { year } from "../../src/renderer/format.ts";
 import { freshFolder, LIMIT, setPageSize, startApp, STEP_MS, watchFront } from "./app.ts";
+import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
 const ENGLISH = { language: "en", appearance: "light" } as const;
 const USUAL = { width: 1280, height: 800 } as const;
 
-async function openProfile(page: Page): Promise<void> {
-  await page.locator("[data-part=sidebar]").getByRole("link", { name: "My profile" }).click();
+async function openProfile(page: Page, say: Say): Promise<void> {
+  await page
+    .locator("[data-part=sidebar]")
+    .getByRole("link", { name: say("frame.profile") })
+    .click();
   await page.locator('[data-screen="profile"]').waitFor({ timeout: STEP_MS });
 }
 
 const main = (page: Page) => page.locator("[data-screen]");
 
 // Made-up data only (AGENTS.md, rule 8).
-async function addContact(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Add contact facts" }).click();
-  await page.getByRole("button", { name: "Save contact facts" }).click();
-  await page.getByText("Fill this in").waitFor({ timeout: STEP_MS });
-  await page.getByLabel("Full name").fill("Rana Example");
-  await page.getByLabel("Email").fill("rana@example.com");
-  await page.getByLabel("Languages").fill("Arabic, native\nEnglish, fluent");
-  await page.getByRole("button", { name: "Save contact facts" }).click();
+async function addContact(page: Page, say: Say): Promise<void> {
+  await page.getByRole("button", { name: say("profile.addContact") }).click();
+  await page.getByRole("button", { name: say("contact.save") }).click();
+  await page.getByText(say("form.required")).waitFor({ timeout: STEP_MS });
+  await page.getByLabel(say("contact.name")).fill("Rana Example");
+  await page.getByLabel(say("profile.email")).fill("rana@example.com");
+  await page.getByLabel(say("profile.languages")).fill("Arabic, native\nEnglish, fluent");
+  await page.getByRole("button", { name: say("contact.save") }).click();
   await page.locator('[data-screen="profile"]').getByText("Rana Example").waitFor();
 }
 
-async function addJob(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Add job" }).click();
-  await page.getByLabel("Company").fill("Orchard Lane");
-  await page.getByLabel("Role").fill("Support engineer");
-  await page.getByLabel("From").fill("٢٠٢١");
-  await page.getByRole("button", { name: "Save job" }).click();
-  await page.getByText("Write the year you left, or tick I work here now").waitFor();
-  await page.getByRole("checkbox", { name: "I work here now" }).click();
-  await page.getByRole("button", { name: "Save job" }).click();
-  await page.locator('[data-screen="profile"]').getByText("2021 to now").waitFor();
+async function addJob(page: Page, say: Say, from: string): Promise<void> {
+  await page.getByRole("button", { name: say("profile.addJob") }).click();
+  await page.getByLabel(say("job.company")).fill("Orchard Lane");
+  await page.getByLabel(say("job.role")).fill("Support engineer");
+  await page.getByLabel(say("job.from")).fill("٢٠٢١");
+  await page.getByRole("button", { name: say("job.save") }).click();
+  await page.getByText(say("job.toMissing")).waitFor();
+  await page.getByRole("checkbox", { name: say("job.current") }).click();
+  await page.getByRole("button", { name: say("job.save") }).click();
+  await page.locator('[data-screen="profile"]').getByText(say("profile.toNow", { from })).waitFor();
 }
 
-async function addEntry(page: Page): Promise<void> {
-  await page.getByRole("link", { name: "Add entry to Orchard Lane" }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Help pages");
-  await page.getByLabel("What you did").fill("Wrote the help pages for the billing page.");
-  await page.getByLabel("Skills").fill("Writing، SQL");
-  await page.getByRole("button", { name: "Save entry" }).click();
+/** Saved with a double click, which must still keep one entry. */
+async function addEntry(page: Page, say: Say): Promise<void> {
+  await page
+    .getByRole("link", { name: say("profile.addEntryTo", { company: "Orchard Lane" }) })
+    .click();
+  await page.getByLabel(say("entry.name"), { exact: true }).fill("Help pages");
+  await page.getByLabel(say("entry.text")).fill("Wrote the help pages.\nCut the refund tickets.");
+  await page.getByLabel(say("entry.skills")).fill("Writing، SQL");
+  await page.getByRole("button", { name: say("entry.save") }).dblclick();
   await page.locator('[data-entry="Orchard Lane · Help pages"]').waitFor({ timeout: STEP_MS });
+  assert.equal(await page.locator('[data-entry="Orchard Lane · Help pages"]').count(), 1);
 }
 
-async function editEntry(page: Page): Promise<void> {
-  await page.getByRole("link", { name: "Edit Help pages" }).click();
-  const name = page.getByLabel("Name", { exact: true });
+async function editEntry(page: Page, say: Say): Promise<void> {
+  await page.getByRole("link", { name: say("profile.editEntry", { entry: "Help pages" }) }).click();
+  const name = page.getByLabel(say("entry.name"), { exact: true });
   assert.equal(await name.inputValue(), "Help pages");
   await name.fill("Billing help pages");
-  await page
-    .getByRole("checkbox", { name: "Let the agent use this entry in tailored CVs" })
-    .click();
-  await page.getByRole("button", { name: "Save entry" }).click();
+  await page.getByRole("checkbox", { name: say("entry.useInCvs") }).click();
+  await page.getByRole("button", { name: say("entry.save") }).click();
   await page.locator('[data-entry="Orchard Lane · Billing help pages"]').waitFor();
 }
 
-void test(
-  "a person fills in My profile, edits an entry, and finds it all after a restart",
-  LIMIT,
-  async () => {
-    const folder = freshFolder("profile-storage");
-    const first = await startApp(folder, ENGLISH);
-    try {
-      await setPageSize(first.page, USUAL);
-      await openProfile(first.page);
-      await main(first.page).getByText("No contact facts yet").waitFor();
-      await addContact(first.page);
-      await addJob(first.page);
-      await addEntry(first.page);
-      await editEntry(first.page);
-    } finally {
-      await first.close();
-    }
-    const again = await startApp(folder);
-    try {
-      await setPageSize(again.page, USUAL);
-      await openProfile(again.page);
-      const page = main(again.page);
-      await page.getByText("Rana Example").waitFor({ timeout: STEP_MS });
-      const text = (await page.textContent()) ?? "";
-      for (const fact of ["rana@example.com", "English, fluent", "Support engineer", "2021 to now"])
-        assert.match(text, new RegExp(fact), fact);
-      assert.deepEqual(
-        await page.locator('[data-entry="Orchard Lane · Billing help pages"] li').allTextContents(),
-        ["Writing", "SQL"],
-      );
-      await again.page.getByRole("link", { name: "Edit Billing help pages" }).click();
-      const use = again.page.getByRole("checkbox", {
-        name: "Let the agent use this entry in tailored CVs",
-      });
-      assert.equal(await use.getAttribute("aria-checked"), "false");
-    } finally {
-      await again.close();
-    }
-  },
-);
+async function checkAfterRestart(page: Page, say: Say, from: string): Promise<void> {
+  await openProfile(page, say);
+  const shown = main(page);
+  await shown.getByText("Rana Example").waitFor({ timeout: STEP_MS });
+  const text = (await shown.textContent()) ?? "";
+  for (const fact of ["rana@example.com", "English, fluent", "Support engineer"])
+    assert.match(text, new RegExp(fact), fact);
+  assert.match(text, new RegExp(say("profile.toNow", { from })));
+  const entry = shown.locator('[data-entry="Orchard Lane · Billing help pages"]');
+  assert.deepEqual(await entry.locator("li").allTextContents(), ["Writing", "SQL"]);
+  assert.match(
+    (await entry.textContent()) ?? "",
+    /Wrote the help pages\.\s*Cut the refund tickets\./,
+  );
+  await page
+    .getByRole("link", { name: say("profile.editEntry", { entry: "Billing help pages" }) })
+    .click();
+  const use = page.getByRole("checkbox", { name: say("entry.useInCvs") });
+  assert.equal(await use.getAttribute("aria-checked"), "false");
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `a person fills in My profile, edits an entry, and finds it all after a restart, in ${language}`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const from = year(2021, language);
+      const folder = freshFolder(`profile-storage-${language}`);
+      const first = await startApp(folder, { language, appearance: "light" });
+      try {
+        await setPageSize(first.page, USUAL);
+        await openProfile(first.page, say);
+        await main(first.page).getByText(say("profile.noContact")).waitFor();
+        await addContact(first.page, say);
+        await addJob(first.page, say, from);
+        await addEntry(first.page, say);
+        await editEntry(first.page, say);
+      } finally {
+        await first.close();
+      }
+      const again = await startApp(folder);
+      try {
+        await setPageSize(again.page, USUAL);
+        await checkAfterRestart(again.page, say, from);
+      } finally {
+        await again.close();
+      }
+    },
+  );
+}
 
 void test("the main process refuses a profile message that fails its check", LIMIT, async () => {
   const app = await startApp(freshFolder("profile-refused"), ENGLISH);
@@ -132,8 +151,9 @@ void test("the main process refuses a profile message that fails its check", LIM
       return settled.map((result) => result.status);
     });
     assert.deepEqual(refused, ["rejected", "rejected", "rejected"]);
-    await openProfile(app.page);
-    await main(app.page).getByText("No contact facts yet").waitFor();
+    const say = messagesOf("en");
+    await openProfile(app.page, say);
+    await main(app.page).getByText(say("profile.noContact")).waitFor();
     assert.equal(await main(app.page).getByText("No jobs yet", { exact: false }).count(), 1);
   } finally {
     await app.close();

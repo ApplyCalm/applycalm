@@ -7,6 +7,8 @@ const Named = Line.check(Schema.isNonEmpty());
 const Lines = Schema.Array(Line).check(Schema.isMaxLength(50));
 /** A year in Latin digits. The form turns Arabic digits into these before it sends. */
 const Year = Schema.String.check(Schema.isPattern(/^\d{4}$/));
+/** The most an entry's text may hold, which the form checks before it sends. */
+export const ENTRY_TEXT_MAX = 4000;
 /** A row's id, as the page holds it. */
 const Id = Schema.String.check(Schema.isPattern(/^\d{1,15}$/));
 
@@ -92,7 +94,7 @@ export const EntryInputSchema = Schema.Struct({
   /** The entry to change, or null for a new one under the job. */
   entryId: Schema.NullOr(Id),
   name: Named,
-  text: Schema.String.check(Schema.isMaxLength(4000)),
+  text: Schema.String.check(Schema.isMaxLength(ENTRY_TEXT_MAX)),
   skills: Lines,
   useInCvs: Schema.Boolean,
 });
