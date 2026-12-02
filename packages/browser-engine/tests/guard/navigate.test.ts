@@ -41,6 +41,8 @@ void test("a site's home address opens, and an address with a path, a query or a
     "https://orchard-lane.example/?name=Rana",
     "https://orchard-lane.example/#rana@example.com",
     "https://rana:secret@orchard-lane.example/",
+    "https://orchard-lane.example:4711/",
+    "http://orchard-lane.example:8080/",
     "file:///etc/passwd",
     "orchard-lane.example",
   ])
