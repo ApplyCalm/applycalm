@@ -9,6 +9,7 @@
     "./address": "./src/address.ts",
     "./elements": "./src/elements.ts",
     "./navigate": "./src/navigate.ts",
+    "./owner": "./src/owner.ts",
     "./relay": "./src/relay.ts",
     "./snapshot": "./src/snapshot.ts",
     "./tab": "./src/tab.ts",
