@@ -67,18 +67,27 @@ export function linkToRun(sent: string): { readonly link: string } | StartResult
   return { link: address.href };
 }
 
-/** The tab's tools for one turn: what they open and read joins the run's feed. */
+/**
+ * The tab's tools for one turn: what they open and read joins the run's feed. A call still in
+ * flight when its turn ends, as at the person's Stop, acts and records nothing after the end.
+ */
 function browserRun(options: JobRunOptions, reader: PageReader, scope: TurnRun): BrowserRun {
   const { workspace, folder, changed } = options;
-  const { application, link, run, cwd } = scope;
+  const { application, link, run, cwd, ended } = scope;
+  const atWork = () => {
+    if (ended.aborted) throw new Error("The turn has ended.");
+  };
   return {
     snapshot: async () => {
+      atWork();
       const read = await reader.snapshot();
       changed(application);
       return read;
     },
     navigate: async (target) => {
+      atWork();
       const result = await navigateTab(options.tab(), reader, link, target);
+      atWork();
       if (target.kind === "job-link" && "opened" in result) {
         const detail = shown(result.opened.address);
         await workspace(addRunEvent(run, { kind: "step", step: "openedJob", detail }));
@@ -91,6 +100,7 @@ function browserRun(options: JobRunOptions, reader: PageReader, scope: TurnRun):
       const dir = await workspace(applicationFolder(application));
       const hosts = await workspace(confirmedHosts(application));
       const scopeOfAct = { folder: dir === null ? cwd : join(folder, dir), confirmedHosts: hosts };
+      atWork();
       return actTab(reader, scopeOfAct, action);
     },
   };
@@ -102,12 +112,16 @@ interface Begun {
   readonly cwd: string;
   readonly tools: ToolServer;
   readonly fiber: Fiber.Fiber<string, unknown>;
+  /** Ends the turn for its tools, before its end is kept. */
+  readonly turnOver: AbortController;
 }
 
 /** A turn at work: its scope, its run in the workspace and the folder made for it. */
 interface TurnRun extends TurnScope {
   readonly run: number;
   readonly cwd: string;
+  /** Aborted once the turn has ended. */
+  readonly ended: AbortSignal;
 }
 
 export interface JobRuns {
@@ -146,21 +160,25 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
   const run = await workspace(startRun(scope.application, "codex"));
   changed(scope.application);
   const made: { cwd?: string; tools?: ToolServer } = {};
+  const turnOver = new AbortController();
   try {
     const cwd = await mkdtemp(join(options.runs, "job-"));
     made.cwd = cwd;
     const reader = await runs.readerFor(scope.application);
     const tools = await startRunTools(
       { folder: options.folder, application: scope.application, run },
-      browserRun(options, reader, { ...scope, run, cwd }),
+      browserRun(options, reader, { ...scope, run, cwd, ended: turnOver.signal }),
     );
     made.tools = tools;
     const harness = options.harness(await options.providers.read());
     const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
     const fiber = Effect.runFork(harness.runTurn({ ...scope.turn, cwd, server }));
     working.set(scope.application, fiber);
-    return { run, cwd, tools, fiber };
+    // The page learns the turn is at work, so it shows Stop.
+    changed(scope.application);
+    return { run, cwd, tools, fiber, turnOver };
   } catch (error) {
+    turnOver.abort();
     await workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
     await made.tools?.stop();
     if (made.cwd !== undefined) await rm(made.cwd, { recursive: true, force: true });
@@ -170,10 +188,12 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
 }
 
 /** Waits for the turn's end and keeps it. An error of the app's own ends the run, then rises. */
-async function finish(runs: Runs, scope: TurnScope, { run, cwd, tools, fiber }: Begun) {
+async function finish(runs: Runs, scope: TurnScope, begun: Begun) {
+  const { run, cwd, tools, fiber } = begun;
   const { workspace, changed } = runs.options;
   try {
     const exit = await Effect.runPromise(Fiber.await(fiber));
+    begun.turnOver.abort();
     const ended = await ending(
       () => turnEnd(exit, { byPerson: runs.stoppedByPerson.has(fiber) }),
       () => workspace(endRun(run, "failed")),

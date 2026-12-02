@@ -9,31 +9,34 @@ export const FakeCallSchema = Schema.Struct({ name: Schema.String, arguments: Sc
 export type FakeCall = typeof FakeCallSchema.Type;
 
 /**
- * How a fake turn ends: as Codex says a turn ended, failing as Codex fails before a turn, or
- * failing after its calls, as Codex fails when it stops mid-turn.
+ * How a fake turn ends: as Codex says a turn ended, failing as Codex fails before a turn, failing
+ * after its calls, as Codex fails when it stops mid-turn, or not at all until it is stopped, as a
+ * turn at work.
  */
 export interface FakeEnd {
   readonly ended?: string;
   readonly fails?: Error;
   readonly stops?: Error;
+  readonly waits?: boolean;
 }
 
 /** A harness whose every turn makes `calls`, in order, then ends as `end` says. */
 export function fakeHarness(calls: readonly FakeCall[], end: FakeEnd = {}): Harness<Error> {
-  const { ended = "completed", fails, stops } = end;
+  const { ended = "completed", fails, stops, waits = false } = end;
   return {
-    runTurn: (turn) =>
-      fails === undefined
-        ? Effect.tryPromise({
-            try: async () => {
-              const connection = await connect(turn.server);
-              // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
-              for (const call of calls) await connection.call("tools/call", call);
-              if (stops !== undefined) throw stops;
-              return ended;
-            },
-            catch: (error) => (error instanceof Error ? error : new Error(String(error))),
-          })
-        : Effect.fail(fails),
+    runTurn: (turn) => {
+      if (fails !== undefined) return Effect.fail(fails);
+      const made = Effect.tryPromise({
+        try: async () => {
+          const connection = await connect(turn.server);
+          // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
+          for (const call of calls) await connection.call("tools/call", call);
+          if (stops !== undefined) throw stops;
+          return ended;
+        },
+        catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+      });
+      return waits ? Effect.andThen(made, Effect.never) : made;
+    },
   };
 }
