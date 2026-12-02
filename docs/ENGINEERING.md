@@ -27,6 +27,8 @@ Items marked _unverified_ are assumptions to test in Phase 0 (see the [roadmap](
 
 Vite still builds the interface, as in T3 Code.
 
+`bun run desktop:dev` runs the app for development, as T3 Code's desktop dev mode does, which the owner asked for on 2026-12-02. Vite serves the page with hot reload, and the main process is rebuilt and Electron restarted when its code changes. Only a dev build, set at build time, loads its page from the dev server, and only from this machine, and the app's IPC trusts that origin in a dev build only. The dev server's page has no content security policy, and the dev app keeps its data in a folder of its own, `ApplyCalm Dev`.
+
 The renderer's unit tests run on Electron's Node in place of `bun test`, as the owner chose on 2026-12-01, because the form of a date or a time depends on the ICU.
 
 ### 1.2 Where Node remains

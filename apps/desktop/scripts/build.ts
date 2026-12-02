@@ -42,7 +42,7 @@ async function bundleMain(): Promise<void> {
       target: "node",
       format: "esm",
       external: ["electron"],
-      define: { APPLYCALM_TEST_BUILD: String(forTests) },
+      define: { APPLYCALM_TEST_BUILD: String(forTests), APPLYCALM_DEV_BUILD: "false" },
     }),
     // A sandboxed preload cannot import, so it is one CommonJS file.
     Bun.build({
