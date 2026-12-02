@@ -18,7 +18,7 @@ const SIZES = [
 ] as const;
 // The Workspace opens on the application ready to submit. Each other one shows another card
 // waiting, Brightwater a posting that closed, and "new" no application yet. The CVs page opens
-// on the CV used last.
+// on the CV used last, "unused" opens a CV no application has used, and "empty" has none.
 const SCREENS = [
   "workspace",
   "workspace/new",
@@ -46,6 +46,8 @@ const SCREENS = [
   "profile/lumen-atlas/new",
   "cv",
   "cv/frontend",
+  "cv/unused",
+  "cv/empty",
   "cv/import",
   "cv/import/ready",
   "cv/import/problems",

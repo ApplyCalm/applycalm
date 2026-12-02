@@ -240,7 +240,7 @@ The CVs page lists the person's CVs beside the open one, as the Applications lis
 3. **Entries:** the profile entries it shows, in its order, each a link to the entry in My profile.
 4. **Preview:** the CV as it prints, on a sheet in the `paper` colour, in the CV's own language and direction. Since 2026-12-02, by the owner's choice, the sheet is a picture of the print template, so the person sees the CV they send.
 
-With no CV yet, the page shows a short line on what a CV is here and Add CVs, as My profile's empty state does. The owner chose it on 2026-12-02, and approves its pictures before it is built.
+With no CV yet, the page shows a short line on what a CV is here and Add CVs, as My profile's empty state does. The owner chose it on 2026-12-02 and approved its pictures the same day, with those of a CV not used yet and of the sheet as a picture.
 
 ### Actions of the working screen
 

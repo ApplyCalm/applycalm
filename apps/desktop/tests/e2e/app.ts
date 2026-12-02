@@ -58,6 +58,8 @@ export async function openScreen(page: Page, screen: string): Promise<void> {
   await page.reload();
   await drawn.waitFor();
   await fontsLoaded(page);
+  // A part still drawing, such as a CV's sheet, says so, and the page is shot once it is done.
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
 }
 
 /** An empty folder of its own under dist/e2e, for one test's app data or pictures. */
