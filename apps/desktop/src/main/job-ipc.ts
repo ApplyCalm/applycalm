@@ -11,6 +11,7 @@ import { Effect } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   ApplicationIdSchema,
+  type CvChoice,
   CvChoiceSchema,
   type JobView,
   type SiteAnswer,
@@ -90,6 +91,17 @@ async function answer(services: JobServices, { application, ...given }: SiteAnsw
     void services.runs.turnThenFit({ application: id, link, turn: lookAgainTurn(link, asked) });
 }
 
+/**
+ * Keeps the person's Tailor and fill, then tailors the CV, unless a turn is at work: the fit turn
+ * goes on to tailoring when it ends well.
+ */
+async function tailorAndFill(services: JobServices, { application, cv }: CvChoice) {
+  const id = Number(application);
+  const { link } = await linkOf(services, id);
+  await services.runs.chooseCv(id, Number(cv));
+  if (!services.runs.working(id)) void services.runs.goOn(id, link);
+}
+
 const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult =>
   result.kind === "started" ? { kind: "started", application: String(result.application) } : result;
 
@@ -108,9 +120,6 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     await again(services, Number(id));
   });
   handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) => answer(services, given));
-  // Tailor and fill keeps the choice only: no turn runs after it until tailoring is built.
-  handle(window, CHANNELS.chooseCv, CvChoiceSchema, ({ application, cv }) =>
-    runs.chooseCv(Number(application), Number(cv)),
-  );
+  handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) => tailorAndFill(services, choice));
   handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) => runs.skip(Number(id)));
 }

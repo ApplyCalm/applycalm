@@ -1,9 +1,10 @@
 // Which turn a job's run goes on with. ApplyCalm picks it, not the agent (PROGRESS, Questions 12):
 // the first turn until the job, its route and its site are settled, then the fit turn, which
-// proposes a CV (ARCHITECTURE §7, step 2).
+// proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3).
 import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import type { TurnScope } from "./job-run.ts";
+import { tailoringTurn } from "./job-tailor.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface NextTurns {
@@ -21,9 +22,21 @@ export interface NextTurns {
   readonly runIfIdle: (scope: TurnScope) => Promise<boolean>;
 }
 
+/** Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. */
+async function tailor(
+  next: NextTurns,
+  application: number,
+  link: string,
+  run: NextTurns["runTurn"],
+): Promise<void> {
+  const tailoring = await tailoringTurn(next, application, link);
+  await tailoring.keep(await run(tailoring.scope));
+}
+
 /**
- * The fit turn when it is due, run by `run`, or, with no CV, the note that says so. A fit turn
- * leads to no other turn, so no turn starts itself again.
+ * The turn due once the route is settled, run by `run`: the fit turn, or, with no CV, the note
+ * that says so, or tailoring. A fit turn that ends well goes on to tailoring when the person chose
+ * a CV while it worked. No turn starts itself again.
  */
 async function fitAfter(
   next: NextTurns,
@@ -36,9 +49,12 @@ async function fitAfter(
     await next.workspace(noteNoCv(application));
     next.changed(application);
   }
+  if (due === "tailor") await tailor(next, application, link, run);
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
-  await run({ application, link, turn: fitTurn(job) });
+  if (!(await run({ application, link, turn: fitTurn(job) }))) return;
+  if ((await next.workspace(dueTurn(application))) === "tailor")
+    await tailor(next, application, link, next.runIfIdle);
 }
 
 /** Runs a first or look-again turn, then the fit turn when that one ended well and it is due. */
@@ -48,8 +64,8 @@ export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<vo
 }
 
 /**
- * Runs the turn `application` is due, as Try again, the person's yes on the site card and their
- * word on a provider do. None is due while a card waits on the person.
+ * Runs the turn `application` is due, as Try again, the person's yes on the site card, their word
+ * on a provider and their Tailor and fill do. None is due while a card waits on the person.
  */
 export async function goOn(next: NextTurns, application: number, link: string): Promise<void> {
   const due = await next.workspace(dueTurn(application));

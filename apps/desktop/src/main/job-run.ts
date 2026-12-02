@@ -44,11 +44,15 @@ export type StartResult =
   | { readonly kind: "restricted"; readonly site: string }
   | { readonly kind: "notLink" };
 
-/** One turn of an application's run: the job link, and what the agent is told. */
+/**
+ * One turn of an application's run: the job link, what the agent is told, and the tools of run
+ * `run` when the turn has its own, as tailoring does. Without them it has the run's tools.
+ */
 export interface TurnScope {
   readonly application: number;
   readonly link: string;
   readonly turn: Pick<HarnessTurn, "prompt" | "compactPrompt" | "task">;
+  readonly tools?: (run: number) => Promise<ToolServer>;
 }
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
@@ -160,6 +164,16 @@ interface Runs {
   readonly readerFor: (application: number) => Promise<PageReader>;
 }
 
+/** Every tool of the run, on the application's tab. */
+async function runTools(runs: Runs, scope: TurnRun): Promise<ToolServer> {
+  const reader = await runs.readerFor(scope.application);
+  const { folder } = runs.options;
+  return startRunTools(
+    { folder, application: scope.application, run: scope.run },
+    browserRun(runs.options, reader, scope),
+  );
+}
+
 /** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
 async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
   const { options, working } = runs;
@@ -172,11 +186,8 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
   try {
     const cwd = await mkdtemp(join(options.runs, "job-"));
     made.cwd = cwd;
-    const reader = await runs.readerFor(scope.application);
-    const tools = await startRunTools(
-      { folder: options.folder, application: scope.application, run },
-      browserRun(options, reader, { ...scope, run, cwd, ended: turnOver.signal }),
-    );
+    const tools = await (scope.tools?.(run) ??
+      runTools(runs, { ...scope, run, cwd, ended: turnOver.signal }));
     made.tools = tools;
     const harness = options.harness(await options.providers.read());
     const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
