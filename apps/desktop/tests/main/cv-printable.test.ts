@@ -101,6 +101,7 @@ const cv = (entryIds: number[]): StoredCv => ({
 });
 
 const WORDS: CvWords = {
+  summary: "Summary",
   experience: "Experience",
   education: "Education",
   certifications: "Certifications",

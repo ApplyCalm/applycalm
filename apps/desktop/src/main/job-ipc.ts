@@ -11,6 +11,7 @@ import { Effect } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   ApplicationIdSchema,
+  CvApprovalSchema,
   type CvChoice,
   CvChoiceSchema,
   type JobView,
@@ -21,6 +22,7 @@ import {
 } from "../shared/job.ts";
 import { listedOf } from "./applications-view.ts";
 import type { ProviderStore } from "./codex-provider.ts";
+import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { handle } from "./ipc.ts";
 import type { JobRuns } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
@@ -29,6 +31,10 @@ export interface JobServices {
   readonly runs: JobRuns;
   readonly workspace: Workspace;
   readonly providers: ProviderStore;
+  /** Where the tailored CV's files go, and what prints them. */
+  readonly files: TailoredFiles;
+  /** Tells the page that the application's feed changed. */
+  readonly changed: (application: number) => void;
 }
 
 /** The application `id` as stored, and its runs, the first first. */
@@ -45,7 +51,7 @@ const storedJob = (id: number) =>
     return { application: found, runs: yield* runsOf(id), fit: yield* jobFit(id), cvs };
   });
 
-async function jobView({ runs, workspace }: JobServices, id: number): Promise<JobView> {
+async function jobView({ runs, workspace, files }: JobServices, id: number): Promise<JobView> {
   const stored = await workspace(storedJob(id));
   return {
     application: listedOf(stored.application),
@@ -59,6 +65,11 @@ async function jobView({ runs, workspace }: JobServices, id: number): Promise<Jo
     codexVersion: PINNED_VERSION,
     fit: stored.fit,
     cvs: stored.cvs,
+    tailored: await tailoredView(
+      files,
+      id,
+      stored.runs.flatMap((run) => run.events),
+    ),
   };
 }
 
@@ -122,4 +133,12 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) => answer(services, given));
   handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) => tailorAndFill(services, choice));
   handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) => runs.skip(Number(id)));
+  // After a failed save the page reads the card again, which drops a change that no longer fits.
+  handle(window, CHANNELS.approveCv, CvApprovalSchema, async ({ application, kept }) => {
+    try {
+      await approveCv(services.files, Number(application), kept);
+    } finally {
+      services.changed(Number(application));
+    }
+  });
 }

@@ -8,6 +8,8 @@ import type { i18n } from "i18next";
 
 /** The words a printed CV carries, in the CV's own language. */
 export interface CvWords {
+  /** The heading of the summary, which the tailored CV's card shows and the page does not. */
+  readonly summary: string;
   readonly experience: string;
   readonly education: string;
   readonly certifications: string;
@@ -22,6 +24,7 @@ export interface CvWords {
 export function cvWords(messages: i18n, language: string): CvWords {
   const t = messages.getFixedT(language === "ar" ? "ar" : "en");
   return {
+    summary: t("cvSheet.summary"),
     experience: t("cvSheet.experience"),
     education: t("cvSheet.education"),
     certifications: t("cvSheet.certifications"),
