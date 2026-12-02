@@ -2,7 +2,7 @@
 
 The owner asked on 2026-12-02 that every CV ApplyCalm makes reads correctly in an application system, and chose a spike when Arabic text read back from the printed PDF came out wrong ([ARCHITECTURE §12.4](../../docs/ARCHITECTURE.md)).
 
-**Answer: no PDF reads right in every reader, so an Arabic CV gets a DOCX as well as its PDF.** Chromium's PDF is correct by the PDF spec, and macOS PDFKit reads every word of it. pdftotext (Poppler) and pdf.js misread about a third of the words. Every change to the PDF that helps one of them breaks another reader. The owner chose on 2026-12-02 to print Chromium's PDF unchanged and to save a DOCX beside it, written by ApplyCalm's own code, with no new package.
+**Answer: no PDF reads right in every reader, so an Arabic CV gets a DOCX as well as its PDF.** Chromium's PDF is correct by the PDF spec, and macOS PDFKit reads every word of it once its Arabic presentation forms, such as ﻼ for لا, are normalised (NFKC). pdftotext (Poppler) and pdf.js misread about a third of the words. Every change to the PDF that helps one of them breaks another reader. The owner chose on 2026-12-02 to print Chromium's PDF unchanged and to save a DOCX beside it, written by ApplyCalm's own code, with no new package.
 
 Run on 2026-12-02 on macOS with Electron 45.4.1, pdftotext from Poppler, pdf.js 6.5.438 through the CV engine's `textOf`, and PDFKit through JavaScript for Automation. The sample is the made-up Arabic CV of the approved print pictures. A word counts as read right when it appears whole in the reader's text after NFKC normalisation and with the direction marks removed. Throwaway scripts in the session's scratch folder made the variants; none is kept, because the result is a decision and not code.
 
