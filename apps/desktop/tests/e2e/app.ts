@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { env } from "node:process";
 import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
+import { Schema } from "effect";
 import { type Browser, type CDPSession, chromium, type Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
 
@@ -148,6 +149,62 @@ function devToolsEndpoint(child: ChildProcess): Promise<string> {
   });
 }
 
+const parseMessage = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      method: Schema.optionalKey(Schema.String),
+      params: Schema.optionalKey(
+        Schema.Struct({ targetInfo: Schema.optionalKey(Schema.Struct({ type: Schema.String })) }),
+      ),
+    }),
+  ),
+);
+
+/** Resolves once DevTools announces a page. Asked to, it announces those open already too. */
+function pageAnnounced(endpoint: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(endpoint);
+    const timer = setTimeout(() => {
+      socket.close();
+      reject(new Error(`The app opened no window in ${STEP_MS} ms`));
+    }, STEP_MS);
+    socket.addEventListener("open", () => {
+      socket.send(
+        JSON.stringify({ id: 1, method: "Target.setDiscoverTargets", params: { discover: true } }),
+      );
+    });
+    socket.addEventListener("message", (event) => {
+      const message = parseMessage(String(event.data));
+      if (message.method !== "Target.targetCreated" || message.params?.targetInfo?.type !== "page")
+        return;
+      clearTimeout(timer);
+      socket.close();
+      resolve();
+    });
+    socket.addEventListener("error", () => {
+      clearTimeout(timer);
+      reject(new Error("The app's DevTools closed before its window opened"));
+    });
+  });
+}
+
+/**
+ * The app's DevTools address, once its window has a page. Playwright never reports a page that
+ * Electron opens after Playwright attached, so a test that attached first waited in vain.
+ */
+async function windowOpened(child: ChildProcess): Promise<string> {
+  const endpoint = await devToolsEndpoint(child);
+  await pageAnnounced(endpoint);
+  return endpoint;
+}
+
+/** The page of the app's window. */
+function windowPage(browser: Browser): Page {
+  const page = browser.contexts()[0]?.pages()[0];
+  if (page === undefined) throw new Error("The app's window has no page");
+  return page;
+}
+
 async function stop(child: ChildProcess, browser: Browser | undefined): Promise<void> {
   await browser?.close();
   if (child.exitCode !== null || child.signalCode !== null) return;
@@ -199,10 +256,8 @@ export async function startApp(userData: string, settings?: Settings): Promise<R
   });
   let browser: Browser | undefined;
   try {
-    browser = await chromium.connectOverCDP(await devToolsEndpoint(child), { timeout: STEP_MS });
-    const context = browser.contexts()[0];
-    if (context === undefined) throw new Error("The app exposed no browser context");
-    const page = context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_MS }));
+    browser = await chromium.connectOverCDP(await windowOpened(child), { timeout: STEP_MS });
+    const page = windowPage(browser);
     // Playwright emulates a light scheme on the page it attaches to. Raw CDP read dark there, so
     // the test turns the emulation off and sees the scheme the app itself set.
     await page.emulateMedia({ colorScheme: null });
@@ -229,10 +284,8 @@ export async function startDevApp(userData: string, devUrl: string): Promise<Run
   });
   let browser: Browser | undefined;
   try {
-    browser = await chromium.connectOverCDP(await devToolsEndpoint(child), { timeout: STEP_MS });
-    const context = browser.contexts()[0];
-    if (context === undefined) throw new Error("The app exposed no browser context");
-    const page = context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_MS }));
+    browser = await chromium.connectOverCDP(await windowOpened(child), { timeout: STEP_MS });
+    const page = windowPage(browser);
     const opened = browser;
     return { page, close: () => stop(child, opened) };
   } catch (error) {
