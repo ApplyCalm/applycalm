@@ -49,6 +49,8 @@ export const FeedEventSchema = Schema.Union([
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("cvChoice"), cv: Schema.Int, ...at }),
+  Schema.Struct({ kind: Schema.Literal("skip"), ...at }),
+  Schema.Struct({ kind: Schema.Literal("noCv"), ...at }),
   Schema.Struct({
     kind: Schema.Literal("ended"),
     reason: Schema.Literals([
