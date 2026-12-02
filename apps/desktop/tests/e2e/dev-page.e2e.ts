@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { after, before, test } from "node:test";
 import { freshFolder, LIMIT, type RunningApp, STEP_MS, startDevApp } from "./app.ts";
@@ -25,6 +25,9 @@ before(async () => {
   server = serving;
   origin = `http://127.0.0.1:${address.port}`;
   userData = freshFolder("dev-page");
+  // A run before this one left its own dev folder beside the test folder.
+  rmSync(`${userData} Dev`, { recursive: true, force: true });
+  assert.equal(existsSync(`${userData} Dev`), false);
   app = await startDevApp(userData, origin);
 }, LIMIT);
 
