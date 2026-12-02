@@ -109,7 +109,7 @@ async function importCv(page: Page, say: Say, file: string): Promise<void> {
   await dropFile(page, file);
   await page.getByText(say("import.read"), { exact: true }).waitFor({ timeout: STEP_MS });
   await page.getByRole("button", { name: say("import.find") }).click();
-  await page.getByText(say("import.found")).waitFor({ timeout: STEP_MS });
+  await page.getByText(say("import.foundUntick"), { exact: true }).waitFor({ timeout: STEP_MS });
   await page.getByRole("heading", { name: say("import.otherEntries") }).waitFor();
   await page.getByRole("checkbox", { name: "Refund tickets" }).click();
   await page.getByRole("button", { name: say("import.save") }).click();
