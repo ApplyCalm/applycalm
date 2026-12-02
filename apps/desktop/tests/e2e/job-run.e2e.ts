@@ -106,10 +106,14 @@ void test(
       await send(app.page, say, "https://www.linkedin.com/jobs/view/4012345678");
       const title = say("run.restricted.title", { site: "linkedin.com" });
       await app.page.getByRole("heading", { name: title }).waitFor({ timeout: STEP_MS });
-      assert.equal(
-        await app.page.getByRole("button", { name: say("run.restricted.find") }).isDisabled(),
-        true,
-      );
+      const find = app.page.getByRole("button", { name: say("run.restricted.find") });
+      assert.equal(await find.isDisabled(), true);
+      // An off button loses its accent, as the empty message box's off Send does.
+      const fill = (button: typeof find) =>
+        button.evaluate((element) => getComputedStyle(element).backgroundColor);
+      const sendButton = app.page.getByRole("button", { name: say("composer.send") });
+      assert.equal(await sendButton.isDisabled(), true);
+      assert.equal(await fill(find), await fill(sendButton));
       assert.deepEqual(await app.page.evaluate(() => window.applycalm.listApplications()), []);
     } finally {
       await app.close();

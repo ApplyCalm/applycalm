@@ -46,11 +46,24 @@ void test("another provider fails the run with its address, and the provider to 
   });
 });
 
-void test("the person's Stop ends the run, and the feed says the person stopped it", async () => {
+const interrupted = async () => {
   const fiber = Effect.runFork(Effect.never);
   await Effect.runPromise(Fiber.interrupt(fiber));
-  const exit = await Effect.runPromise(Fiber.await(fiber));
-  assert.deepEqual(turnEnd(exit), { state: "ended", note: { kind: "ended", reason: "byPerson" } });
+  return Effect.runPromise(Fiber.await(fiber));
+};
+
+void test("the person's Stop ends the run, and the feed says the person stopped it", async () => {
+  assert.deepEqual(turnEnd(await interrupted(), { byPerson: true }), {
+    state: "ended",
+    note: { kind: "ended", reason: "byPerson" },
+  });
+});
+
+void test("a turn the app stopped for another one fails the run, as stopped", async () => {
+  assert.deepEqual(turnEnd(await interrupted(), { byPerson: false }), {
+    state: "failed",
+    note: { kind: "ended", reason: "stopped" },
+  });
 });
 
 void test("an error of the app's own is not a reason, and rises", async () => {
