@@ -42,6 +42,13 @@ const Tools = Schema.Struct({
     result: Schema.optionalKey(Called),
     error: Schema.optionalKey(Schema.Struct({ message: Schema.String })),
   }),
+  typed: Called,
+  clicked: Called,
+  unknown: Called,
+  hovered: Schema.Struct({
+    result: Schema.optionalKey(Called),
+    error: Schema.optionalKey(Schema.Struct({ message: Schema.String })),
+  }),
 });
 const readResult = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -129,6 +136,15 @@ void test(
     const byName = tools.listed.tools.toSorted((a, b) => a.name.localeCompare(b.name));
     assert.deepEqual(byName, [
       {
+        name: "ac_browser_act",
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: true,
+        },
+      },
+      {
         name: "ac_browser_navigate",
         annotations: {
           readOnlyHint: false,
@@ -177,6 +193,29 @@ void test(
     const written = tools.toWritten;
     assert.ok(written.error !== undefined || written.result?.isError === true);
     assert.ok(!forms.requests.some((request) => request.path === "/agent-wrote-this"));
+  },
+);
+
+void test(
+  "the agent fills a field with ac_browser_act, and its click on Submit goes to the person",
+  LIMIT,
+  async () => {
+    const { tools } = await readInHost(freshFolder("act-tool"), forms.pageUrl("employer"));
+    assert.equal(tools.typed.isError, false);
+    assert.deepEqual(tools.typed.structuredContent, { acted: true });
+    const message = (called: typeof tools.clicked) =>
+      Schema.decodeUnknownSync(Failure)(called.content[0]?.text).message;
+    assert.equal(tools.clicked.isError, true);
+    assert.match(message(tools.clicked), /the person/);
+    assert.equal(tools.unknown.isError, true);
+    assert.match(message(tools.unknown), /no element/);
+    // An action of a kind the tool does not take is refused by its schema.
+    const hovered = tools.hovered;
+    assert.ok(hovered.error !== undefined || hovered.result?.isError === true);
+    assert.deepEqual(
+      forms.requests.filter((request) => request.submit),
+      [],
+    );
   },
 );
 
