@@ -19,6 +19,7 @@ import { BrowserWindow, type WebContents } from "electron";
 import { browserTools, serveTools } from "../../../../packages/harness-bridge/src/tools/server.ts";
 import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
 import { actAsAgent } from "./tab-act.ts";
+import { ownAsPerson } from "./tab-owner.ts";
 
 const SIZE = { width: 1000, height: 800 };
 
@@ -212,8 +213,9 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
     fromStillLoading: await navigateFromStillLoading(reader, tab.page, page),
   };
   const acted = await actAsAgent(reader, tab.page, page, join(dirname(result), "act"));
+  const owned = await ownAsPerson(reader, tab.page, page);
   await reader.close();
   const still = { read: slow.read, loading: slow.loading };
-  const read = { blank, employer, widget, tools, still, navigated, acted };
+  const read = { blank, employer, widget, tools, still, navigated, acted, owned };
   writeFileSync(result, `${JSON.stringify(read)}\n`);
 }
