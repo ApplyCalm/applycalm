@@ -7,9 +7,10 @@ import { Schema } from "effect";
 import type { i18n } from "i18next";
 import { CHANNELS } from "../shared/bridge.ts";
 import { SettingsChangeSchema } from "../shared/settings.ts";
-import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME } from "./app-address.ts";
+import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
 import { assetPath } from "./asset-path.ts";
 import { serveBrowser } from "./browser.ts";
+import { devOrigin } from "./dev-run.ts";
 import { isMissing } from "./file-errors.ts";
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
@@ -46,6 +47,12 @@ const CONTENT_TYPES: Record<string, string> = {
 const { background: inBackground, userData } = testRun(process.env, APPLYCALM_TEST_BUILD);
 if (userData !== undefined) app.setPath("userData", userData);
 if (inBackground && process.platform === "darwin") app.setActivationPolicy("accessory");
+// A dev build keeps its data apart from a person's build, and trusts its own dev server only.
+const devPage = devOrigin(process.env, APPLYCALM_DEV_BUILD);
+if (devPage !== undefined) {
+  app.setPath("userData", `${app.getPath("userData")} Dev`);
+  trustDevOrigin(devPage);
+}
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -151,7 +158,7 @@ async function start(): Promise<void> {
   serveBrowser(window);
   serveProfile(window, join(app.getPath("userData"), "workspace"));
   serveCvImport(window, text);
-  await window.loadURL(`${APP_ADDRESS}/index.html`);
+  await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 
 app.on("window-all-closed", () => app.quit());
