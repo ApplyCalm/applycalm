@@ -1,7 +1,7 @@
 // How the turn of a job's run ended, as the run keeps it (ARCHITECTURE §5): done, stopped by the
 // person, refused by Codex with CV import's reason, or waiting for the person's word on a provider.
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
-import { RunEndReason, type RunEndNote } from "@applycalm/core/runs";
+import { RunEndReason, type RunEndNote } from "@applycalm/core/run-events";
 import { Cause, Exit, Option, Schema } from "effect";
 import { type ConfirmedProvider, reasonOf } from "./cv-import-run.ts";
 

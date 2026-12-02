@@ -20,10 +20,10 @@ import {
   proposeRoute,
   RunNotFound,
   SiteNotRouted,
-  type RunEventInput,
   runsOf,
   startRun,
 } from "../src/runs.ts";
+import type { RunEventInput } from "../src/run-events.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, plain, run } from "./folder.ts";
 
