@@ -62,7 +62,7 @@ const ARABIC: PrintableCv = {
 
 // The characters XML 1.0 refuses.
 // oxlint-disable-next-line no-control-regex
-const NOT_IN_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/;
+const NOT_IN_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/;
 
 /** One file of the DOCX, found by its local header as the ZIP spec lays it out. */
 function partOf(docx: Uint8Array, wanted: string): string {
@@ -108,12 +108,28 @@ function assertInOrder(text: string, lines: readonly string[]) {
   }
 }
 
-void test("a reader gets every line of an English CV back, in order", async () => {
-  assertInOrder(await textOf({ kind: "docx", bytes: cvDocx(ENGLISH) }), linesOf(ENGLISH));
+const spaced = (text: string) => text.replace(/\s+/g, " ").trim();
+
+void test("a reader gets every line of an English CV back, in order, and nothing more", async () => {
+  const text = await textOf({ kind: "docx", bytes: cvDocx(ENGLISH) });
+  assert.equal(spaced(text), spaced(linesOf(ENGLISH).join(" ")));
 });
 
 void test("a reader gets every Arabic word back as it was written, marks and all", async () => {
-  assertInOrder(await textOf({ kind: "docx", bytes: cvDocx(ARABIC) }), linesOf(ARABIC));
+  const text = await textOf({ kind: "docx", bytes: cvDocx(ARABIC) });
+  assert.equal(spaced(text), spaced(linesOf(ARABIC).join(" ")));
+});
+
+void test("a Latin name in an Arabic line keeps a run of its own, left to right", async () => {
+  const title = "مطوّرة React Native";
+  const docx = cvDocx({ ...ARABIC, title });
+  const document = partOf(docx, "word/document.xml");
+  const runOf = (text: string) =>
+    document.split("<w:r>").find((run) => run.includes(`>${text}</w:t>`)) ?? "";
+  assert.match(runOf("مطوّرة "), /<w:rtl\/>/);
+  assert.notEqual(runOf("React Native"), "");
+  assert.doesNotMatch(runOf("React Native"), /<w:rtl\/>/);
+  assertInOrder(await textOf({ kind: "docx", bytes: docx }), [title]);
 });
 
 void test("an Arabic CV's paragraphs run right to left, and an English CV's do not", () => {
@@ -146,7 +162,7 @@ void test("text from the profile stays text, and cannot close the XML around it"
 });
 
 void test("a control character pasted into the profile does not break the file", async () => {
-  const docx = cvDocx({ ...ENGLISH, summary: "Support\u0007 engineer\u0000" });
+  const docx = cvDocx({ ...ENGLISH, summary: "Support\u0007 engineer\u0000\uFFFE\uFFFF" });
   // mammoth reads past such a character, and Word refuses the file, so the XML itself is checked.
   assert.doesNotMatch(partOf(docx, "word/document.xml"), NOT_IN_XML);
   assertInOrder(await textOf({ kind: "docx", bytes: docx }), ["Support engineer"]);

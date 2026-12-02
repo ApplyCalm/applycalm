@@ -19,6 +19,10 @@ export interface CvImport {
   readonly add: (files: readonly { name: string; bytes: Uint8Array }[]) => Promise<CvFileRow[]>;
   /** Turns away a file past the size limit unread, but for its first bytes, and gives every file. */
   readonly addTooBig: (file: TooBigFile) => Promise<CvFileRow[]>;
+  /** Keeps a file that could not be read, or one of a held name, unread, and gives every file. */
+  readonly addUnread: (name: string, size: number | null) => CvFileRow[];
+  /** Whether the import holds a file of this name. */
+  readonly holds: (name: string) => boolean;
   readonly remove: (id: string) => CvFileRow[];
   /** Every file of the import so far. */
   readonly list: () => CvFileRow[];
@@ -93,16 +97,30 @@ export function openCvImport(): CvImport {
     keep({ name, kind, size, state }, text);
   }
 
+  // One add at a time, so two at once cannot both pass the limit of files before either keeps one.
+  let queue: Promise<unknown> = Promise.resolve();
   return {
-    add: async (files) => {
-      for (const file of files) await addFile(file);
-      return rows();
+    add: (files) => {
+      const done = queue.then(async () => {
+        for (const file of files) await addFile(file);
+        return rows();
+      });
+      queue = done.then(
+        () => undefined,
+        () => undefined,
+      );
+      return done;
     },
     addTooBig: ({ name, size, head }) => {
       const state = held(name) ? "added" : "tooBig";
       keep(startsWith(head, PDF) ? { name, kind: "pdf", size, state } : { name, size, state });
       return Promise.resolve(rows());
     },
+    addUnread: (name, size) => {
+      keep({ name, size, state: held(name) ? "added" : "unopened" });
+      return rows();
+    },
+    holds: held,
     remove: (id) => {
       const at = kept.findIndex((file) => file.row.id === id);
       if (at >= 0) kept.splice(at, 1);

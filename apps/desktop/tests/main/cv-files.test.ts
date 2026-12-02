@@ -142,3 +142,25 @@ void test("a file past the size limit is turned away unread", async () => {
   });
   assert.deepEqual(run.texts(), []);
 });
+
+/** Six DOCX files, named from `from` on. */
+const batch = (from: number) =>
+  Array.from({ length: 6 }, (_, at) => file("cv.docx", `${from + at}.docx`));
+
+void test("two adds at once still keep no more than the limit of files", async () => {
+  const run = openCvImport();
+  const [, both] = await Promise.all([run.add(batch(0)), run.add(batch(6))]);
+  assert.equal(both.filter((row) => row.state === "read").length, CV_FILES_MAX);
+  assert.equal(run.texts().length, CV_FILES_MAX);
+});
+
+void test("a file that could not be read has no size, and one of a held name is turned away", () => {
+  const run = openCvImport();
+  const [unread] = run.addUnread("gone.pdf", null);
+  assert.deepEqual(unread && { state: unread.state, size: unread.size }, {
+    state: "unopened",
+    size: null,
+  });
+  assert.equal(run.holds("gone.pdf"), true);
+  assert.equal(run.addUnread("gone.pdf", 2048)[1]?.state, "added");
+});
