@@ -76,6 +76,8 @@ In hand on the branch `frame-name`, after `profile-storage`: the frame's person 
 18. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
 19. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
 20. Give My profile a way to add education and certifications, and to remove a job or an entry. An entry whose company has no job, which only an import could make, is not shown yet.
+21. Keep a workspace folder the app cannot make within My profile: today `openProfileStore` makes it at start, and its failure stops the whole app. CodeRabbit found it on pull request 37.
+22. Make adding a job or an entry safe to retry: a save whose reply fails after the row was written asks the person to try again, and a retry adds the row twice. CodeRabbit found it on pull request 37.
 
 ## Questions
 
