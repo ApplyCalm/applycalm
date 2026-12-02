@@ -19,6 +19,7 @@ export function NextStep({ application }: { readonly application: Listed }) {
     fit: t("waiting.fit"),
     question: t("waiting.question"),
     cvChanges: t("waiting.cvChanges"),
+    form: t("waiting.form"),
     ready: t("waiting.readySince", { time: clock(application.changed, language) }),
   };
   return (

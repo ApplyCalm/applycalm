@@ -177,6 +177,7 @@
     "savedPdf": "Saved the CV as a PDF",
     "openedForm": "Opened the application form",
     "filledContact": "Filled your name, email and phone",
+    "filledFields": "Filled the form's fields",
     "attachedCv": "Attached the CV",
     "filledHistory": "Filled the work history",
     "usedSaved": "Used a saved answer",
@@ -272,6 +273,7 @@
     "fit": "Fit to review",
     "question": "Question waiting",
     "cvChanges": "CV to review",
+    "form": "Form needs you",
     "readySince": "Ready since {{time}}"
   },
   "posting": {
@@ -441,7 +443,8 @@
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Try again.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
       "byPerson": "You stopped the agent. What it saved is kept. Press Try again to go on.",
-      "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again."
+      "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again.",
+      "tookControl": "You took control, so the agent stopped. Press Hand back when you want it to go on filling."
     },
     "tryAgain": "Try again",
     "providerAsk": "Your Codex settings send its runs, with the job and your profile, to {{provider}}, not to OpenAI. Send this run there?",
