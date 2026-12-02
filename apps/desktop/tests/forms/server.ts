@@ -29,6 +29,7 @@ const PAGES = {
   links: {},
   openings: {},
   "mail-us": {},
+  consent: {},
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 
