@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { inflateRawSync } from "node:zlib";
+import { cvDocx } from "../src/docx.ts";
+import { textOf } from "../src/extract.ts";
+import type { PrintableCv } from "../src/print.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const ENGLISH: PrintableCv = {
+  language: "en",
+  direction: "ltr",
+  name: "Rana Example",
+  title: "Support engineer",
+  contact: ["rana@example.com", "+44 7700 900999", "Alexandria"],
+  summary: "Support engineer who writes the help pages people read first.",
+  skillsHeading: "Skills",
+  skills: ["Writing", "SQL"],
+  sections: [
+    {
+      heading: "Experience",
+      entries: [
+        {
+          title: "Support engineer",
+          org: "Orchard Lane",
+          dates: "2021 to now",
+          bullets: ["Answered billing questions for 2,000 shops.", "Wrote the help pages."],
+        },
+      ],
+    },
+    {
+      heading: "Education",
+      entries: [
+        { title: "BA English", org: "University of Leeds", dates: "2017 to 2020", bullets: [] },
+      ],
+    },
+  ],
+};
+
+const ARABIC: PrintableCv = {
+  language: "ar",
+  direction: "rtl",
+  name: "مايا حداد",
+  title: "مطوّرة واجهات",
+  contact: ["maya@example.com", "+44 7700 900481", "مانشستر"],
+  summary: "مطوّرة واجهات لديها ست سنوات من الخبرة في أنظمة التصميم، وقادت مؤخرًا مكتبة المكوّنات.",
+  skillsHeading: "المهارات",
+  skills: ["TypeScript", "إتاحة الوصول"],
+  sections: [
+    {
+      heading: "الخبرة",
+      entries: [
+        {
+          title: "مطوّرة واجهات",
+          org: "Corvid Studio",
+          dates: "2019 إلى 2022",
+          bullets: ["قلّصت وقت إطلاق صفحة جديدة من أسبوعين إلى أربعة أيام."],
+        },
+      ],
+    },
+  ],
+};
+
+// The characters XML 1.0 refuses.
+// oxlint-disable-next-line no-control-regex
+const NOT_IN_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/;
+
+/** One file of the DOCX, found by its local header as the ZIP spec lays it out. */
+function partOf(docx: Uint8Array, wanted: string): string {
+  const view = Buffer.from(docx);
+  let at = 0;
+  while (view.readUInt32LE(at) === 0x04034b50) {
+    const size = view.readUInt32LE(at + 18);
+    const nameLength = view.readUInt16LE(at + 26);
+    const start = at + 30 + nameLength + view.readUInt16LE(at + 28);
+    if (view.toString("utf8", at + 30, at + 30 + nameLength) === wanted)
+      return inflateRawSync(view.subarray(start, start + size)).toString("utf8");
+    at = start + size;
+  }
+  throw new Error(`The DOCX has no ${wanted}`);
+}
+
+/** The CV's lines as a reader should get them, each job's title, organisation and dates as one. */
+function linesOf(cv: PrintableCv): string[] {
+  return [
+    cv.name,
+    cv.title,
+    ...cv.contact,
+    cv.summary,
+    ...cv.sections.flatMap((section) => [
+      section.heading,
+      ...section.entries.flatMap((entry) => [
+        `${entry.title} ${entry.org} ${entry.dates}`,
+        ...entry.bullets,
+      ]),
+    ]),
+    cv.skillsHeading,
+    ...cv.skills,
+  ];
+}
+
+function assertInOrder(text: string, lines: readonly string[]) {
+  const flat = text.replace(/\s+/g, " ");
+  let from = 0;
+  for (const line of lines) {
+    const at = flat.indexOf(line, from);
+    assert.ok(at >= from, `"${line}" is missing or out of order in: ${flat}`);
+    from = at + line.length;
+  }
+}
+
+void test("a reader gets every line of an English CV back, in order", async () => {
+  assertInOrder(await textOf({ kind: "docx", bytes: cvDocx(ENGLISH) }), linesOf(ENGLISH));
+});
+
+void test("a reader gets every Arabic word back as it was written, marks and all", async () => {
+  assertInOrder(await textOf({ kind: "docx", bytes: cvDocx(ARABIC) }), linesOf(ARABIC));
+});
+
+void test("an Arabic CV's paragraphs run right to left, and an English CV's do not", () => {
+  const arabic = partOf(cvDocx(ARABIC), "word/document.xml");
+  const paragraphs = arabic.match(/<w:p>/g)?.length ?? 0;
+  assert.ok(paragraphs > 0);
+  assert.equal(arabic.match(/<w:bidi\/>/g)?.length, paragraphs);
+  assert.doesNotMatch(partOf(cvDocx(ENGLISH), "word/document.xml"), /<w:bidi\/>/);
+});
+
+void test("the headings and bullets carry Word's own styles, which parsers look for", () => {
+  const document = partOf(cvDocx(ENGLISH), "word/document.xml");
+  assert.match(document, /<w:pStyle w:val="Title"\/>.*Rana Example/);
+  assert.match(document, /<w:pStyle w:val="Heading1"\/>.*Experience/);
+  assert.match(document, /<w:numPr>.*Answered billing questions/);
+});
+
+void test("text from the profile stays text, and cannot close the XML around it", async () => {
+  const hostile = '</w:t></w:r><w:r><w:t>Hired & "trusted"';
+  const docx = cvDocx({ ...ENGLISH, summary: hostile });
+  assert.match(partOf(docx, "word/document.xml"), /&lt;\/w:t&gt;&lt;\/w:r&gt;/);
+  assertInOrder(await textOf({ kind: "docx", bytes: docx }), [hostile]);
+});
+
+void test("a control character pasted into the profile does not break the file", async () => {
+  const docx = cvDocx({ ...ENGLISH, summary: "Support\u0007 engineer\u0000" });
+  // mammoth reads past such a character, and Word refuses the file, so the XML itself is checked.
+  assert.doesNotMatch(partOf(docx, "word/document.xml"), NOT_IN_XML);
+  assertInOrder(await textOf({ kind: "docx", bytes: docx }), ["Support engineer"]);
+});
+
+void test("the file's title is the person's name", () => {
+  assert.match(partOf(cvDocx(ENGLISH), "docProps/core.xml"), /<dc:title>Rana Example<\/dc:title>/);
+});

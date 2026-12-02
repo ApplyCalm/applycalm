@@ -76,7 +76,8 @@ ul.bullets { padding-inline-start: 12pt; margin-top: 2pt; }
 const strong = /[A-Za-z\u00C0-\u024F]|([\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF])/;
 
 /** The direction of a line's first letter, or left to right for one with none, such as a phone. */
-const directionOf = (line: string): "ltr" | "rtl" => (strong.exec(line)?.[1] ? "rtl" : "ltr");
+export const directionOf = (line: string): "ltr" | "rtl" =>
+  strong.exec(line)?.[1] ? "rtl" : "ltr";
 
 function listOf(className: string, items: readonly string[], isolate = false): string {
   if (items.length === 0) return "";
