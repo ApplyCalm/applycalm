@@ -78,7 +78,11 @@ export async function findEntries<E>(
       Effect.result(harness.runTurn({ ...importTurn(files), cwd, server })),
     );
     if (Result.isFailure(ended)) return { kind: "refused", reason: reasonOf(ended.failure) };
-    return found === undefined ? { kind: "nothing" } : { kind: "found", proposal: found };
+    // A proposal the tool took is whole, however the turn ended after it.
+    if (found !== undefined) return { kind: "found", proposal: found };
+    return ended.success === "completed"
+      ? { kind: "nothing" }
+      : { kind: "refused", reason: "stopped" };
   } finally {
     await tools.stop();
     await rm(cwd, { recursive: true, force: true });

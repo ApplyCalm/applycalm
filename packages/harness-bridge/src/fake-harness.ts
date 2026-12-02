@@ -8,8 +8,8 @@ import { connect } from "./mcp-client.ts";
 export const FakeCallSchema = Schema.Struct({ name: Schema.String, arguments: Schema.Unknown });
 export type FakeCall = typeof FakeCallSchema.Type;
 
-/** A harness whose every turn makes `calls`, in order, and completes. */
-export function fakeHarness(calls: readonly FakeCall[]): Harness<Error> {
+/** A harness whose every turn makes `calls`, in order, and ends as `ended` says, as Codex's do. */
+export function fakeHarness(calls: readonly FakeCall[], ended = "completed"): Harness<Error> {
   return {
     runTurn: (turn) =>
       Effect.tryPromise({
@@ -17,7 +17,7 @@ export function fakeHarness(calls: readonly FakeCall[]): Harness<Error> {
           const connection = await connect(turn.server);
           // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
           for (const call of calls) await connection.call("tools/call", call);
-          return "completed";
+          return ended;
         },
         catch: (error) => (error instanceof Error ? error : new Error(String(error))),
       }),

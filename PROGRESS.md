@@ -95,6 +95,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 A Codex turn fails when Codex stops before the turn ends, where it waited for ever and kept the run's tools and folder, as CodeRabbit found on pull request 51. Events Codex sent before it stopped are read first, so a turn that completed still counts. A turn that ends some other way with no proposal is no longer called empty. Each test failed first. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 Dev mode loads its page from Vite's dev server again. Rebasing the CV stack onto `main` had dropped the lines of `main.ts` that do so, the owner's dev window came up empty, and every check passed. A new end-to-end test starts the dev build hidden on a loopback server's page, and failed with the window on the built page's address before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 Dev mode builds and restarts the app one build at a time, its first build too, after CodeRabbit found that two quick saves could leave a stale Electron running. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 `bun run desktop:dev` runs the app with hot reload, as T3 Code's dev mode does, as the owner asked: Vite serves the page, and Electron restarts when the main process changes. Only a dev build loads its page from a dev server, only one on this machine, and keeps its data in `ApplyCalm Dev`. A hidden check loaded the dev page, saw IPC answer it, and saw a stylesheet change arrive without a reload. The oldest log line moved to `docs/log/2026-12.md`.

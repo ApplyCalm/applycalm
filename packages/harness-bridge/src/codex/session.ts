@@ -5,7 +5,13 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { Data, Effect, PubSub, Schema } from "effect";
-import { CLIENT_INFO, type CodexClient, initialize, makeCodexClient } from "./client.ts";
+import {
+  CLIENT_INFO,
+  type CodexClient,
+  type CodexEvent,
+  initialize,
+  makeCodexClient,
+} from "./client.ts";
 import {
   Catalog,
   checkProvider,
@@ -105,6 +111,20 @@ const TurnCompleted = Schema.Struct({
   turn: Schema.Struct({ id: Schema.String, status: Schema.String }),
 });
 
+/**
+ * The next event Codex sent, or why Codex stopped once every event it sent is read. The client
+ * hears each event before it hears Codex stop, so an event already sent is never lost to the stop.
+ */
+const nextEvent = (client: CodexClient, events: PubSub.Subscription<CodexEvent>) =>
+  Effect.gen(function* () {
+    const [sent] = yield* PubSub.takeUpTo(events, 1);
+    if (sent !== undefined) return sent;
+    return yield* Effect.raceFirst(
+      PubSub.take(events),
+      Effect.flatMap(client.stopped, Effect.fail),
+    );
+  });
+
 /** Sends the person's text as one turn on the thread, and answers how the turn ended. */
 export const runTurn = (client: CodexClient, threadId: string, text: string) =>
   Effect.scoped(
@@ -116,7 +136,7 @@ export const runTurn = (client: CodexClient, threadId: string, text: string) =>
         TurnStarted,
       );
       const ended = Effect.gen(function* () {
-        const event = yield* PubSub.take(events);
+        const event = yield* nextEvent(client, events);
         if (event.method !== "turn/completed") return undefined;
         const { turn } = yield* Schema.decodeUnknownEffect(TurnCompleted)(event.params);
         return turn.id === started.turn.id ? turn.status : undefined;
