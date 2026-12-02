@@ -65,6 +65,7 @@ void test("the migrations make the profile's two tables, with the columns of §6
       "verified_bullets_json",
       "skills_json",
       "use_in_cvs",
+      "role_id",
     ]);
   }));
 
@@ -76,6 +77,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 1, name: "profile" },
       { migration_id: 2, name: "profile_screen" },
       { migration_id: 3, name: "entry_use_in_cvs" },
+      { migration_id: 4, name: "entry_role" },
     ]);
   }));
 

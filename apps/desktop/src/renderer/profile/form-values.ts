@@ -1,11 +1,16 @@
 // Reads My profile's forms into what the main process takes, and names what is missing.
-import type { ContactInput, EntryInput, JobInput } from "../../shared/profile.ts";
+import {
+  type ContactInput,
+  ENTRY_TEXT_MAX,
+  type EntryInput,
+  type JobInput,
+} from "../../shared/profile.ts";
 
 /** A form's field by its name, as text. A field the form lacks reads as empty. */
 export type Fields = (name: string) => string;
 
 /** What is wrong with one field. The form shows each in the person's language. */
-export type Problem = "required" | "year" | "toMissing" | "toBeforeFrom";
+export type Problem = "required" | "year" | "toMissing" | "toBeforeFrom" | "tooLong";
 
 export type Read<I, K extends string> =
   | { readonly input: I }
@@ -88,7 +93,7 @@ export interface EntryPlace {
   readonly entryId: string | null;
 }
 
-export function readEntry(get: Fields, place: EntryPlace): Read<EntryInput, "name"> {
+export function readEntry(get: Fields, place: EntryPlace): Read<EntryInput, "name" | "text"> {
   const input = {
     ...place,
     name: get("name").trim(),
@@ -96,5 +101,8 @@ export function readEntry(get: Fields, place: EntryPlace): Read<EntryInput, "nam
     skills: skillsOf(get("skills")),
     useInCvs: get("use") === "on",
   };
-  return done(input, input.name === "" ? { name: "required" } : {});
+  const problems: Partial<Record<"name" | "text", Problem>> = {};
+  if (input.name === "") problems.name = "required";
+  if (input.text.length > ENTRY_TEXT_MAX) problems.text = "tooLong";
+  return done(input, problems);
 }

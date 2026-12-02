@@ -10,7 +10,14 @@ import {
 import { storageLayer } from "@applycalm/core/storage";
 import { Data, Effect, ManagedRuntime } from "effect";
 import type { ContactInput, EntryInput, JobInput, Profile } from "../shared/profile.ts";
-import { editedEntry, profileView, roleEntry, storedProfile, workEntry } from "./profile-view.ts";
+import {
+  editedEntry,
+  entryToSave,
+  profileView,
+  roleEntry,
+  storedProfile,
+  workEntry,
+} from "./profile-view.ts";
 
 /** The page named a job or an entry that is not in the profile. */
 export class NotInProfile extends Data.TaggedError("NotInProfile")<{ readonly id: string }> {}
@@ -21,16 +28,10 @@ const read = Effect.gen(function* () {
 
 const saveEntry = (input: EntryInput) =>
   Effect.gen(function* () {
-    const rows = yield* listEntries;
-    const job = rows.find((row) => row.type === "role" && String(row.id) === input.jobId);
-    if (job === undefined) return yield* new NotInProfile({ id: input.jobId });
-    if (input.entryId === null) {
-      yield* addEntry(workEntry(input, job));
-      return yield* read;
-    }
-    const before = rows.find((row) => row.type !== "role" && String(row.id) === input.entryId);
-    if (before === undefined) return yield* new NotInProfile({ id: input.entryId });
-    yield* updateEntry(before.id, editedEntry(input, before));
+    const found = entryToSave(yield* listEntries, input);
+    if ("missing" in found) return yield* new NotInProfile({ id: found.missing });
+    if (found.before === undefined) yield* addEntry(workEntry(input, found.job));
+    else yield* updateEntry(found.before.id, editedEntry(input, found.before));
     return yield* read;
   });
 

@@ -90,5 +90,15 @@ void test("an entry with no name is refused, and an unticked box keeps it out of
     problems: { name: "required" },
   });
   const read = readEntry(fields({ name: "Help pages" }), { jobId: "3", entryId: "9" });
-  assert.equal("input" in read && read.input.useInCvs, false);
+  assert.ok("input" in read, "a valid entry was refused");
+  assert.equal(read.input.useInCvs, false);
+});
+
+void test("an entry's text may run to 4,000 characters, and no further", () => {
+  const place = { jobId: "3", entryId: null };
+  const longest = readEntry(fields({ name: "Help pages", text: "a".repeat(4000) }), place);
+  assert.ok("input" in longest, "4,000 characters were refused");
+  assert.deepEqual(readEntry(fields({ name: "Help pages", text: "a".repeat(4001) }), place), {
+    problems: { text: "tooLong" },
+  });
 });

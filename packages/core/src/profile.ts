@@ -47,6 +47,8 @@ export const Entry = Schema.Struct({
   skills: Lines,
   /** The person lets the agent cite this entry in a tailored CV. */
   useInCvs: Schema.Boolean,
+  /** The job a project or an achievement was saved under, or null for any other entry. */
+  roleId: Schema.NullOr(Schema.Int),
 });
 export type Entry = typeof Entry.Type;
 
@@ -133,6 +135,7 @@ export const addEntry = (entry: Entry) =>
           verified_bullets_json: row.bullets,
           skills_json: row.skills,
           use_in_cvs: row.useInCvs,
+          role_id: row.roleId,
         })}
         RETURNING id
       `,
@@ -159,12 +162,14 @@ export const updateEntry = (id: number, entry: Entry) =>
           verified_bullets_json: row.bullets,
           skills_json: row.skills,
           use_in_cvs: row.useInCvs,
+          role_id: row.roleId,
         })}
         WHERE id = ${row.id}
         RETURNING id
       `,
     });
-    const updated = yield* update({ id, ...entry });
+    // The id the caller names wins over any id the entry carries.
+    const updated = yield* update({ ...entry, id });
     if (Option.isNone(updated)) yield* new EntryNotFound({ id });
   });
 
@@ -176,7 +181,8 @@ export const listEntries = Effect.gen(function* () {
     Result: EntryRow,
     execute: () => sql`
       SELECT id, type, org, title, start_date AS startDate, end_date AS endDate,
-        verified_bullets_json AS bullets, skills_json AS skills, use_in_cvs AS useInCvs
+        verified_bullets_json AS bullets, skills_json AS skills, use_in_cvs AS useInCvs,
+        role_id AS roleId
       FROM experience_items
       ORDER BY start_date IS NULL, start_date DESC, id
     `,

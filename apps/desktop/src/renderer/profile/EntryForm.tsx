@@ -57,6 +57,7 @@ export function EntryForm({ route, job, entry, state, save }: EntryFormProps) {
               label={t("entry.text")}
               defaultValue={entry?.text ?? ""}
               description={t("entry.textHint")}
+              error={problem(problems.text)}
               multiline
             />
             <TextField
