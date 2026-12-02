@@ -92,8 +92,10 @@ function ApproveAction() {
 /** The one main action the application's state asks for, or none while the agent works. */
 function MainAction({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
-  // The employer's site is confirmed in its card only, beside the address it names.
-  if (application.waiting === undefined || application.waiting === "site") return null;
+  // The employer's site is confirmed in its card only, beside the address it names, and a form
+  // the agent handed over goes on in the browser, with Hand back beside the driving mark.
+  const elsewhere = application.waiting === "site" || application.waiting === "form";
+  if (application.waiting === undefined || elsewhere) return null;
   if (application.waiting === "ready")
     return (
       <Button kind="main" icon={CircleCheck}>
