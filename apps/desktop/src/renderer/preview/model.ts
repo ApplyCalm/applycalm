@@ -78,6 +78,8 @@ export type FeedItem =
       readonly kind: "site";
       readonly at: Date;
       readonly address: string;
+      /** The host the person answers about, which a live card sends with the answer. */
+      readonly domain?: string;
       /** The person's answer: yes confirms the site, and no sends the agent to look again. */
       readonly answer?: "yes" | "no";
     }
@@ -125,7 +127,13 @@ export type FeedItem =
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
   | { readonly kind: "provider"; readonly at: Date; readonly provider: string }
   /** The job link is on a restricted site, so no run starts, and ApplyCalm asks for the job. */
-  | { readonly kind: "restricted"; readonly at: Date; readonly site: string };
+  | {
+      readonly kind: "restricted";
+      readonly at: Date;
+      readonly site: string;
+      /** The live page, where Find the job waits for web search. */
+      readonly live?: true;
+    };
 
 /** Why a run ended early: Codex would not run or stopped, or the person pressed Stop. */
 export type RunEnd =

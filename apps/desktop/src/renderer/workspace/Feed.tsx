@@ -105,7 +105,7 @@ function Item({ item }: { readonly item: FeedItem }) {
   if (item.kind === "closed") return <Closed item={item} />;
   if (item.kind === "ended") return <RunEnded item={item} />;
   if (item.kind === "provider") return <ProviderCard item={item} />;
-  if (item.kind === "restricted") return <RestrictedCard item={item} />;
+  if (item.kind === "restricted") return <RestrictedCard item={item} live={item.live === true} />;
   return <ReadyCard item={item} />;
 }
 

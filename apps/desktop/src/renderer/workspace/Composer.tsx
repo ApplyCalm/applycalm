@@ -1,4 +1,5 @@
 import { ArrowUp, Square } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 
@@ -9,13 +10,26 @@ interface ComposerProps {
   readonly placeholder?: string;
   /** Send is off, while no agent is there to read the message. */
   readonly off?: boolean;
+  /** Sends the text written, which `canSend` allows. */
+  readonly onSend?: (text: string) => void;
+  readonly canSend?: (text: string) => boolean;
+  /** The person's Stop, while the agent works. */
+  readonly onStop?: () => void;
 }
 
-export function Composer({ working, placeholder, off = false }: ComposerProps) {
+export function Composer(props: ComposerProps) {
+  const { working, placeholder, off = false, onSend, canSend, onStop } = props;
   const { t } = useTranslation();
+  const [text, setText] = useState("");
+  const ready = onSend !== undefined && (canSend === undefined || canSend(text));
   return (
     <form
-      onSubmit={(event) => event.preventDefault()}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!ready) return;
+        onSend(text.trim());
+        setText("");
+      }}
       className="m-3 mt-0 flex items-end gap-2 rounded-sheet border border-line-strong bg-raised p-2 focus-within:border-accent"
     >
       <label htmlFor="composer" className="sr-only">
@@ -26,10 +40,12 @@ export function Composer({ working, placeholder, off = false }: ComposerProps) {
         dir="auto"
         rows={2}
         placeholder={placeholder ?? t("composer.placeholder")}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
         className="min-w-0 flex-1 resize-none bg-transparent px-2 py-1 text-body outline-none placeholder:text-ink-muted"
       />
       {working ? (
-        <Button icon={Square} className="h-8">
+        <Button icon={Square} className="h-8" onClick={onStop}>
           {t("composer.stop")}
         </Button>
       ) : (
@@ -38,7 +54,7 @@ export function Composer({ working, placeholder, off = false }: ComposerProps) {
           icon={ArrowUp}
           name={t("composer.send")}
           kind="main"
-          disabled={off}
+          disabled={off || (onSend !== undefined && !ready)}
         />
       )}
     </form>

@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { FeedEvent, JobRun, JobView } from "../../../src/shared/job.ts";
+import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const LINK = "https://kestrelmaps.example/careers/frontend-maps";
+const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
+const SHOWN_FORM = "apply.workable.example/kestrel-maps/j/frontend-maps";
+const HOST = "apply.workable.example";
+const NEW = "New application";
+const at = (second: number) => `2026-12-03T09:20:${String(second).padStart(2, "0")}.000Z`;
+const NOW = new Date(at(30));
+
+const unread: JobView["application"] = {
+  id: "7",
+  company: null,
+  role: null,
+  location: null,
+  sourceUrl: LINK,
+  route: null,
+  status: "inProgress",
+  changedAt: at(0),
+  postingClosedAt: null,
+};
+const view = (runs: readonly JobRun[], working = false, application = unread): JobView => ({
+  application,
+  runs,
+  working,
+  codexVersion: "0.173.0",
+});
+const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
+  state,
+  startedAt: at(0),
+  endedAt: state === "working" ? null : at(25),
+  events,
+});
+const opened: FeedEvent = {
+  kind: "step",
+  step: "openedJob",
+  detail: "kestrelmaps.example/careers/frontend-maps",
+  at: at(6),
+};
+const ask: FeedEvent = { kind: "site", address: FORM, domain: HOST, at: at(20) };
+const sent = { kind: "person", at: new Date(at(0)), text: LINK };
+
+void test("a run at work before it read the job is a new application, with the link sent first", () => {
+  const shown = applicationOf(view([run([opened], "working")], true), NEW, NOW);
+  assert.deepEqual([shown.role, shown.company, shown.route], [NEW, "", undefined]);
+  assert.deepEqual([shown.agentDriving, shown.agentReads], [true, true]);
+  assert.deepEqual(shown.feed, [
+    sent,
+    {
+      kind: "run",
+      at: new Date(at(0)),
+      seconds: 30,
+      live: true,
+      steps: [
+        {
+          at: new Date(at(6)),
+          step: "openedJob",
+          detail: "kestrelmaps.example/careers/frontend-maps",
+        },
+      ],
+    },
+  ]);
+});
+
+void test("a site ask waits on the person, with the address's host and path and its host", () => {
+  const waiting = applicationOf(view([run([opened, ask])]), NEW, NOW);
+  assert.deepEqual([waiting.waiting, waiting.site, waiting.siteConfirmed], ["site", HOST, false]);
+  assert.deepEqual(waiting.feed.at(-1), {
+    kind: "site",
+    at: new Date(at(20)),
+    address: SHOWN_FORM,
+    domain: HOST,
+  });
+});
+
+void test("the person's answer folds the card into one line, and only a yes keeps the site", () => {
+  const answer = (confirmed: boolean): FeedEvent => ({ kind: "siteAnswer", confirmed, at: at(22) });
+  const refused = applicationOf(view([run([opened, ask, answer(false)])]), NEW, NOW);
+  assert.deepEqual([refused.waiting, refused.site], [undefined, undefined]);
+  assert.deepEqual(refused.feed.at(-1), {
+    kind: "site",
+    at: new Date(at(20)),
+    address: SHOWN_FORM,
+    domain: HOST,
+    answer: "no",
+  });
+  const confirmed = applicationOf(view([run([opened, ask, answer(true)])]), NEW, NOW);
+  assert.deepEqual([confirmed.site, confirmed.siteConfirmed], [HOST, true]);
+});
+
+void test("a run that ended early says why, with the version of Codex a refusal names", () => {
+  const ended: FeedEvent = { kind: "ended", reason: "signedOut", at: at(2) };
+  const shown = applicationOf(view([run([ended], "failed")]), NEW, NOW);
+  assert.deepEqual(shown.feed.at(-1), {
+    kind: "ended",
+    at: new Date(at(2)),
+    reason: "signedOut",
+    version: "0.173.0",
+  });
+  assert.equal(shown.agentDriving, false);
+});
+
+void test("the question about another provider shows only while it is the last word", () => {
+  const asks: FeedEvent = { kind: "provider", provider: "https://llm.example/v1", at: at(1) };
+  const first = run([asks], "failed");
+  const waiting = applicationOf(view([first]), NEW, NOW);
+  assert.deepEqual(waiting.feed.at(-1), {
+    kind: "provider",
+    at: new Date(at(1)),
+    provider: "https://llm.example/v1",
+  });
+  const answered = applicationOf(view([first, run([], "working")], true), NEW, NOW);
+  assert.equal(
+    answered.feed.some((item) => item.kind === "provider"),
+    false,
+  );
+});
+
+void test("a job the agent read shows its role, company, place and route", () => {
+  const read: JobView["application"] = {
+    ...unread,
+    company: "Kestrel Maps",
+    role: "Frontend Engineer, Maps",
+    location: "Lisbon or remote",
+    route: "site",
+  };
+  const shown = applicationOf(view([], false, read), NEW, NOW);
+  assert.deepEqual(
+    [shown.role, shown.company, shown.location, shown.route],
+    ["Frontend Engineer, Maps", "Kestrel Maps", "Lisbon or remote", "site"],
+  );
+  assert.deepEqual(shown.feed, [sent]);
+});
