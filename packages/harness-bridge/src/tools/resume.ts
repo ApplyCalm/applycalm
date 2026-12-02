@@ -1,7 +1,15 @@
 // The tools that read the person's CVs and propose one for the job (ARCHITECTURE §3.6, §7 step 2).
 // A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { CvNotFound, StoredCv } from "@applycalm/core/cvs";
-import { CvProposal, cvsForAgent, FitOpen, JobNotRecorded, proposeCv } from "@applycalm/core/fit";
+import {
+  CvProposal,
+  cvsForAgent,
+  FitOpen,
+  JobNotRecorded,
+  NoRouteYet,
+  proposeCv,
+  SiteNotConfirmed,
+} from "@applycalm/core/fit";
 import { SiteAskOpen } from "@applycalm/core/runs";
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
@@ -28,7 +36,7 @@ const ResumeList = Tool.make("ac_resume_list", {
 // It asks the person, so it is not read-only. The person's choice, not this call, sets the CV.
 const ResumePropose = Tool.make("ac_resume_propose", {
   description:
-    "Propose the CV from ac_resume_list that fits this job best, by its id, once the job is recorded with ac_job_record. Give one to six reasons, each one short line in the person's language, such as the job's requirements it covers and that it is in the posting's language. ApplyCalm shows the person a card with your reasons and the job's fit, and answers at once: end your turn then. The person keeps your CV or picks another, and their choice starts your next turn. Fails on an id that is none of the person's CVs, before the job is recorded, and while the person has a site question or a CV choice to answer.",
+    "Propose the CV from ac_resume_list that fits this job best, by its id, once the job is recorded with ac_job_record and its route with ac_route_propose, and on the employer's site once the person confirmed it. Give one to six reasons, each one short line in the person's language, such as the job's requirements it covers and that it is in the posting's language. ApplyCalm shows the person a card with your reasons and the job's fit, and answers at once: end your turn then. The person keeps your CV or picks another, and their choice starts your next turn. Fails on an id that is none of the person's CVs, before the job or its route is kept, before the person confirmed the employer's site, and while the person has a site question or a CV choice to answer.",
   parameters: CvProposal,
   success: Schema.Struct({ asked: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -43,6 +51,10 @@ const ASKED: { readonly asked: true } = { asked: true };
 
 const NO_JOB = "Record the job with ac_job_record first: the card shows its fit beside the CV.";
 const NO_CV = "That id is none of the person's CVs. Read them with ac_resume_list.";
+const NO_ROUTE =
+  "Propose how the person applies with ac_route_propose first: the CV comes after it.";
+const NO_SITE =
+  "The person has not confirmed the employer's site. Ask with ac_site_confirm and end your turn: their yes starts the next one.";
 const WAITING =
   "The person has a question to answer first. End your turn: their answer starts the next one.";
 
@@ -50,6 +62,8 @@ const WAITING =
 const refusal = (error: unknown) => {
   if (error instanceof JobNotRecorded) return Effect.fail({ message: NO_JOB });
   if (error instanceof CvNotFound) return Effect.fail({ message: NO_CV });
+  if (error instanceof NoRouteYet) return Effect.fail({ message: NO_ROUTE });
+  if (error instanceof SiteNotConfirmed) return Effect.fail({ message: NO_SITE });
   if (error instanceof FitOpen || error instanceof SiteAskOpen)
     return Effect.fail({ message: WAITING });
   return Effect.die(error);

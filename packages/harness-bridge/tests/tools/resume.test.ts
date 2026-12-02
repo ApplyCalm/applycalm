@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { addApplication, listApplications, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { addEntry, type Entry } from "@applycalm/core/profile";
-import { runsOf, startRun } from "@applycalm/core/runs";
+import { answerSite, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -47,6 +47,9 @@ const ROLE: Entry = {
 };
 const KEPT_OUT: Entry = { ...ROLE, title: "Night courier", useInCvs: false };
 const REASONS = ["It leads with the map renderer, which this job owns", "It is in English"];
+const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
+const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
+const ON_SITE = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
 
 interface Run {
   readonly server: ToolServer;
@@ -56,6 +59,7 @@ interface Run {
   /** A CV that shows the job, then an entry the person keeps out of CVs. */
   readonly cv: number;
   readonly role: number;
+  readonly run: number;
 }
 
 /** A workspace with two applications, a CV, and the tool server of a run of the second one. */
@@ -80,7 +84,7 @@ async function withRun(body: (run: Run) => Promise<void>) {
   const run = await store(folder, startRun(application, "codex"));
   const server = await serveTools(workspaceTools({ folder, application, run }));
   try {
-    await body({ server, folder, application, other, cv, role });
+    await body({ server, folder, application, other, cv, role, run });
   } finally {
     await server.stop();
     rmSync(folder, { recursive: true, force: true });
@@ -131,24 +135,45 @@ void test("ac_resume_list gives each CV with the entries it may show, and change
   }));
 
 void test("ac_resume_propose shows the run's application a fit card and answers at once", () =>
-  withRun(async ({ server, folder, application, other, cv }) => {
+  withRun(async ({ server, folder, application, other, cv, run }) => {
     await store(folder, recordJob(folder, application, JOB));
+    await store(folder, proposeRoute(run, BOARD));
     const result = await call(server, "ac_resume_propose", { cv, reasons: REASONS });
     assert.equal(result?.isError, false);
     assert.deepEqual(result?.structuredContent, { asked: true });
-    assert.deepEqual(await eventsOf(folder, application), ["fit"]);
+    assert.deepEqual(await eventsOf(folder, application), ["agent", "fit"]);
     assert.deepEqual(await statuses(folder), [
       [application, "needs_you"],
       [other, "in_progress"],
     ]);
   }));
 
+void test("a proposal before the route, or before the person's yes on its site, says why", () =>
+  withRun(async ({ server, folder, application, cv, run }) => {
+    await store(folder, recordJob(folder, application, JOB));
+    const proposal = { cv, reasons: REASONS };
+    const unrouted = await call(server, "ac_resume_propose", proposal);
+    assert.equal(unrouted?.isError, true);
+    assert.match(unrouted?.content[0]?.text ?? "", /ac_route_propose/);
+    await store(folder, proposeRoute(run, ON_SITE));
+    const unconfirmed = await call(server, "ac_resume_propose", proposal);
+    assert.equal(unconfirmed?.isError, true);
+    assert.match(unconfirmed?.content[0]?.text ?? "", /ac_site_confirm/);
+    await call(server, "ac_site_confirm", { domain: new URL(FORM).hostname });
+    const asked = await call(server, "ac_resume_propose", proposal);
+    assert.match(asked?.content[0]?.text ?? "", /End your turn/);
+    const domain = new URL(FORM).hostname;
+    await store(folder, answerSite(application, { domain, confirmed: true }));
+    assert.equal((await call(server, "ac_resume_propose", proposal))?.isError, false);
+  }));
+
 void test("a proposal before the job, of another CV, or while a card waits says why", () =>
-  withRun(async ({ server, folder, application, cv }) => {
+  withRun(async ({ server, folder, application, cv, run }) => {
     const early = await call(server, "ac_resume_propose", { cv, reasons: REASONS });
     assert.equal(early?.isError, true);
     assert.match(early?.content[0]?.text ?? "", /ac_job_record/);
     await store(folder, recordJob(folder, application, JOB));
+    await store(folder, proposeRoute(run, BOARD));
     const unknown = await call(server, "ac_resume_propose", { cv: cv + 100, reasons: REASONS });
     assert.equal(unknown?.isError, true);
     assert.match(unknown?.content[0]?.text ?? "", /ac_resume_list/);
@@ -163,5 +188,5 @@ void test("a proposal before the job, of another CV, or while a card waits says 
     const again = await call(server, "ac_resume_propose", { cv, reasons: REASONS });
     assert.equal(again?.isError, true);
     assert.match(again?.content[0]?.text ?? "", /End your turn/);
-    assert.deepEqual(await eventsOf(folder, application), ["fit"]);
+    assert.deepEqual(await eventsOf(folder, application), ["agent", "fit"]);
   }));
