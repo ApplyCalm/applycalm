@@ -1,5 +1,6 @@
 // Made-up: an application to an Arabic posting, which the agent is filling now.
 import type { Application } from "../model.ts";
+import { CVS } from "./cvs.ts";
 import { at, EMAIL, PHONE } from "./time.ts";
 
 const FORM = "jobs.wahatech.jo/ar/apply/frontend-118";
@@ -64,6 +65,7 @@ export const waha: Application = {
       kind: "fit",
       at: at(11, 6),
       chosen: true,
+      cvs: CVS,
       cv: "frontend-ar",
       reasons: [{ en: "It is in Arabic, like the posting", ar: "مكتوبة بالعربية، مثل الإعلان" }],
       strengths: [

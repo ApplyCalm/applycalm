@@ -1,5 +1,6 @@
 // Made-up: an application where the person chooses Tailor and fill or Skip after the fit card.
 import type { Application } from "../model.ts";
+import { CVS } from "./cvs.ts";
 import { at } from "./time.ts";
 
 export const orchard: Application = {
@@ -65,6 +66,7 @@ export const orchard: Application = {
       kind: "fit",
       at: at(9, 47),
       chosen: false,
+      cvs: CVS,
       cv: "payments",
       reasons: [
         {
