@@ -1,6 +1,6 @@
 // What the three profile forms share: reading on Submit, naming problems, and a save that failed.
 import { Check } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { count, year } from "../format.ts";
 import { ENTRY_TEXT_MAX } from "../../shared/profile.ts";
@@ -65,20 +65,30 @@ export function useProblemText(): (problem: Problem | undefined) => string | und
   };
 }
 
+interface SaveRowProps {
+  readonly label: string;
+  readonly failed: boolean;
+  /** The Remove of a form that edits a row, at the row's other end. */
+  readonly remove?: ReactNode;
+}
+
 /** The form's Save, under its last field, with the failure above it when a save failed. */
-export function SaveRow({ label, failed }: { readonly label: string; readonly failed: boolean }) {
+export function SaveRow({ label, failed, remove }: SaveRowProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col items-start gap-2">
-      {failed ? (
-        <p role="alert" className="text-small text-danger">
-          {t("profile.saveFailed")}
-        </p>
-      ) : null}
-      {/* Save stands by the fields it saves, not in the header (DESIGN.md, What generic looks like). */}
-      <Button type="submit" kind="main" icon={Check}>
-        {label}
-      </Button>
+    <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-col items-start gap-2">
+        {failed ? (
+          <p role="alert" className="text-small text-danger">
+            {t("profile.saveFailed")}
+          </p>
+        ) : null}
+        {/* Save stands by the fields it saves, not in the header (DESIGN.md, What generic looks like). */}
+        <Button type="submit" kind="main" icon={Check}>
+          {label}
+        </Button>
+      </div>
+      {remove}
     </div>
   );
 }

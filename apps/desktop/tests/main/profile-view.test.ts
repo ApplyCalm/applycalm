@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { StoredCv } from "@applycalm/core/cvs";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import {
+  certificationEntry,
   editedEntry,
+  editedRole,
   entryToSave,
   profileView,
   roleEntry,
   storedProfile,
+  studyEntry,
   workEntry,
 } from "../../src/main/profile-view.ts";
 
@@ -87,11 +91,18 @@ const SENIOR: StoredEntry = {
 };
 
 void test("before anything is saved, the profile is empty", () => {
-  assert.deepEqual(profileView(undefined, []), { jobs: [], studies: [], skills: [] });
+  assert.deepEqual(profileView(undefined, [], []), {
+    jobs: [],
+    others: [],
+    studies: [],
+    certifications: [],
+    skills: [],
+    cvs: [],
+  });
 });
 
 void test("each job holds the entries saved under it, in the order they were added", () => {
-  const view = profileView(SAVED, [SENIOR, ORCHARD, KESTREL, STUDY, PAGES, PRIZE]);
+  const view = profileView(SAVED, [SENIOR, ORCHARD, KESTREL, STUDY, PAGES, PRIZE], []);
   assert.deepEqual(view.jobs, [
     {
       id: "6",
@@ -125,13 +136,13 @@ void test("each job holds the entries saved under it, in the order they were add
     { id: "2", company: "Kestrel Maps", role: "Intern", from: 2021, to: 2022, entries: [] },
   ]);
   assert.deepEqual(view.studies, [
-    { what: "BSc Computer Science", where: "Example University", from: 2017, to: 2021 },
+    { id: "5", what: "BSc Computer Science", where: "Example University", from: 2017, to: 2021 },
   ]);
   assert.deepEqual(view.skills, ["Writing", "SQL"]);
 });
 
 void test("the contact facts leave out each fact the person did not give", () => {
-  assert.deepEqual(profileView(SAVED, []).contact, {
+  assert.deepEqual(profileView(SAVED, [], []).contact, {
     name: "Rana Example",
     email: "rana@example.com",
     notice: "One month",
@@ -169,7 +180,13 @@ void test("saving the contact facts keeps an empty fact as none, and the prefere
 });
 
 void test("a new job is a role row, and one held now has no end", () => {
-  const job = { company: "Orchard Lane", role: "Support engineer", from: "2023", to: null };
+  const job = {
+    jobId: null,
+    company: "Orchard Lane",
+    role: "Support engineer",
+    from: "2023",
+    to: null,
+  };
   assert.deepEqual(roleEntry(job), {
     ...blank,
     type: "role",
@@ -222,7 +239,7 @@ void test("an edited entry keeps its kind, its company and its dates", () => {
 });
 
 void test("saving an entry's text unchanged keeps its bullets as they were", () => {
-  const shown = profileView(SAVED, [ORCHARD, PAGES]).jobs[0]?.entries[0];
+  const shown = profileView(SAVED, [ORCHARD, PAGES], []).jobs[0]?.entries[0];
   assert.ok(shown !== undefined);
   const input = { jobId: "1", entryId: "3", ...shown };
   assert.deepEqual(editedEntry(input, PAGES).bullets, PAGES.bullets);
@@ -234,7 +251,7 @@ void test("an entry saved before, with a line break or a blank bullet, keeps the
     ["Wrote them.", "", "Ran them."],
   ]) {
     const before = { ...PAGES, bullets };
-    const shown = profileView(SAVED, [ORCHARD, before]).jobs[0]?.entries[0];
+    const shown = profileView(SAVED, [ORCHARD, before], []).jobs[0]?.entries[0];
     assert.ok(shown !== undefined);
     // The form sends its text trimmed, as readEntry reads it.
     const input = { jobId: "1", entryId: "3", ...shown, text: shown.text.trim() };
@@ -253,4 +270,107 @@ void test("an edit names an entry saved under the job it names, and nothing else
   assert.deepEqual(edit("1", "2"), { missing: "2" });
   assert.deepEqual(edit("3", null), { missing: "3" });
   assert.deepEqual(edit("9", "3"), { missing: "9" });
+});
+
+/** An entry an import saved at a company with no job on the profile. */
+const TALK: StoredEntry = {
+  ...blank,
+  id: 7,
+  type: "project",
+  org: "Northgate Code Club",
+  title: "Saturday coding club",
+  bullets: ["Taught HTML to teenagers."],
+};
+
+void test("an entry under no job can be edited, and only one under no job", () => {
+  const rows = [ORCHARD, PAGES, TALK];
+  assert.deepEqual(entryToSave(rows, { jobId: null, entryId: "7" }), {
+    job: undefined,
+    before: TALK,
+  });
+  assert.deepEqual(entryToSave(rows, { jobId: null, entryId: "3" }), { missing: "3" });
+  assert.deepEqual(entryToSave(rows, { jobId: null, entryId: "1" }), { missing: "1" });
+});
+
+const CERTIFIED: StoredEntry = {
+  ...blank,
+  id: 8,
+  type: "certification",
+  org: "Inclusive Web Institute",
+  title: "Web accessibility",
+  startDate: "2021-05",
+};
+
+void test("My profile shows entries under no job, every study, and certifications with one year", () => {
+  const evening = { ...STUDY, id: 9, title: "Evening course", startDate: null, endDate: "2016" };
+  const view = profileView(SAVED, [ORCHARD, PAGES, TALK, STUDY, evening, CERTIFIED], []);
+  assert.deepEqual(view.others, [
+    {
+      id: "7",
+      company: "Northgate Code Club",
+      name: "Saturday coding club",
+      text: "Taught HTML to teenagers.",
+      skills: [],
+      useInCvs: true,
+    },
+  ]);
+  assert.deepEqual(
+    view.studies.map((study) => [study.id, study.from, study.to]),
+    [
+      ["5", 2017, 2021],
+      ["9", undefined, 2016],
+    ],
+  );
+  assert.deepEqual(view.certifications, [
+    { id: "8", name: "Web accessibility", issuer: "Inclusive Web Institute", year: 2021 },
+  ]);
+});
+
+void test("My profile knows which rows each CV shows, so a removal can name the CVs", () => {
+  const cv: StoredCv = {
+    id: 1,
+    name: "Support",
+    language: "en",
+    title: "Support engineer",
+    summary: "",
+    entryIds: [1, 3],
+    template: "clean-classic",
+    lastUsedAt: null,
+    updatedAt: "2026-12-02T09:30:00.000Z",
+  };
+  assert.deepEqual(profileView(SAVED, [ORCHARD, PAGES], [cv]).cvs, [
+    { name: "Support", rows: ["1", "3"] },
+  ]);
+});
+
+void test("an edited job keeps what the form does not show", () => {
+  const input = { jobId: "1", company: "Orchard Lane Ltd", role: "Lead", from: "2022", to: "2024" };
+  const before = { ...ORCHARD, bullets: ["Ran the support team."], skills: ["SQL"] };
+  const { id: _id, ...kept } = before;
+  assert.deepEqual(editedRole(input, before), {
+    ...kept,
+    org: "Orchard Lane Ltd",
+    title: "Lead",
+    startDate: "2022",
+    endDate: "2024",
+  });
+});
+
+void test("a study keeps its years as given, and a certification its one year as its end", () => {
+  const study = { studyId: null, what: "BSc", where: "Northgate", from: null, to: "2019" };
+  assert.deepEqual(studyEntry(study), {
+    ...blank,
+    type: "education",
+    org: "Northgate",
+    title: "BSc",
+    endDate: "2019",
+  });
+  const found = { certificationId: null, name: "Web accessibility", issuer: "", year: "2021" };
+  assert.deepEqual(certificationEntry(found), {
+    ...blank,
+    type: "certification",
+    org: "",
+    title: "Web accessibility",
+    endDate: "2021",
+  });
 });

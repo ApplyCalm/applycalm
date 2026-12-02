@@ -1,0 +1,111 @@
+// My profile's education, certifications, job edits and removals on the real SQLite file, in
+// English and in Arabic (ENGINEERING §2.3), as the owner chose and approved them on 2026-12-02.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Page } from "playwright-core";
+import { freshFolder, LIMIT, setPageSize, startApp, STEP_MS, watchFront } from "./app.ts";
+import { messagesOf, type Say } from "./messages.ts";
+
+const neverInFront = watchFront();
+const profile = (page: Page) => page.locator('[data-screen="profile"]');
+
+// Made-up data only (AGENTS.md, rule 8).
+async function addJobWithEntry(page: Page, say: Say): Promise<void> {
+  await page.getByRole("button", { name: say("profile.addJob") }).click();
+  await page.getByLabel(say("job.company")).fill("Orchard Lane");
+  await page.getByLabel(say("job.role")).fill("Support engineer");
+  await page.getByLabel(say("job.from")).fill("2021");
+  await page.getByRole("checkbox", { name: say("job.current") }).click();
+  await page.getByRole("button", { name: say("job.save") }).click();
+  await page
+    .getByRole("link", { name: say("profile.addEntryTo", { company: "Orchard Lane" }) })
+    .click();
+  await page.getByLabel(say("entry.name"), { exact: true }).fill("Help pages");
+  await page.getByRole("button", { name: say("entry.save") }).click();
+  await profile(page).locator('[data-entry="Orchard Lane · Help pages"]').waitFor();
+}
+
+/** A study with its last year only, and a certification given by no one named. */
+async function addStudyAndCertification(page: Page, say: Say): Promise<void> {
+  await page.getByRole("link", { name: say("profile.addStudy") }).click();
+  await page.getByLabel(say("study.what")).fill("BSc in Computing");
+  await page.getByLabel(say("study.where")).fill("Northgate College");
+  await page.getByLabel(say("job.to")).fill("٢٠١٩");
+  await page.getByRole("button", { name: say("study.save") }).click();
+  const study = profile(page).locator('[data-entry="BSc in Computing"]');
+  await study.waitFor({ timeout: STEP_MS });
+  assert.match((await study.textContent()) ?? "", /Northgate College/);
+  await page.getByRole("link", { name: say("profile.addCertification") }).click();
+  await page.getByRole("button", { name: say("certification.save") }).click();
+  await page.getByText(say("form.required")).waitFor();
+  await page.getByLabel(say("certification.name")).fill("Web accessibility");
+  await page.getByLabel(say("certification.year")).fill("2021");
+  await page.getByRole("button", { name: say("certification.save") }).click();
+  await profile(page).locator('[data-entry="Web accessibility"]').waitFor({ timeout: STEP_MS });
+}
+
+/** Renames the company. The job keeps its entry, which now shows under the new name. */
+async function renameJob(page: Page, say: Say): Promise<void> {
+  const edit = say("profile.editJob", { role: "Support engineer", company: "Orchard Lane" });
+  await page.getByRole("link", { name: edit }).click();
+  const company = page.getByLabel(say("job.company"));
+  assert.equal(await company.inputValue(), "Orchard Lane");
+  await company.fill("Orchard Lane Ltd");
+  await page.getByRole("button", { name: say("job.save") }).click();
+  await profile(page).locator('[data-entry="Orchard Lane Ltd · Help pages"]').waitFor();
+}
+
+/** Asks first, keeps the job on Keep, and removes it with its entry on Remove. */
+async function removeJob(page: Page, say: Say): Promise<void> {
+  const role = { role: "Support engineer", company: "Orchard Lane Ltd" };
+  await page.getByRole("link", { name: say("profile.editJob", role) }).click();
+  await page.getByRole("button", { name: say("job.remove") }).click();
+  const dialog = page.getByRole("alertdialog", { name: say("remove.jobTitle", role) });
+  await dialog.waitFor();
+  assert.deepEqual(await dialog.locator("li").allInnerTexts(), ["Help pages"]);
+  await dialog.getByText(say("remove.noCvs")).waitFor();
+  await dialog.getByRole("button", { name: say("remove.cancel") }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: say("job.remove") }).click();
+  await dialog.getByRole("button", { name: say("remove.confirm") }).click();
+  await profile(page).getByText(say("profile.noJobs")).waitFor({ timeout: STEP_MS });
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a person adds education and a certification, renames a job, and removes it`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const app = await startApp(freshFolder(`profile-rows-${language}`), {
+        language,
+        appearance: "light",
+      });
+      try {
+        await setPageSize(app.page, { width: 1280, height: 800 });
+        await app.page
+          .locator("[data-part=sidebar]")
+          .getByRole("link", { name: say("frame.profile") })
+          .click();
+        await profile(app.page).waitFor({ timeout: STEP_MS });
+        await addJobWithEntry(app.page, say);
+        await addStudyAndCertification(app.page, say);
+        await renameJob(app.page, say);
+        await removeJob(app.page, say);
+        const saved = await app.page.evaluate(() => window.applycalm.getProfile());
+        assert.deepEqual(
+          { jobs: saved.jobs, others: saved.others, studies: saved.studies.map((s) => s.to) },
+          { jobs: [], others: [], studies: [2019] },
+        );
+        assert.deepEqual(
+          saved.certifications.map(({ name, issuer, year: given }) => [name, issuer, given]),
+          [["Web accessibility", "", 2021]],
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("the app never came to the front while the tests ran", neverInFront);

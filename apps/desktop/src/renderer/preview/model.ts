@@ -205,7 +205,7 @@ export interface Application {
   readonly feed: readonly FeedItem[];
 }
 
-export type { Contact, Entry, Job, Profile, Study } from "../../shared/profile.ts";
+export type { Contact, CvUse, Entry, Job, Profile, Study } from "../../shared/profile.ts";
 
 /** A line of a CV as it prints, and the profile entry it comes from. */
 export interface CvSheetLine {

@@ -1,7 +1,7 @@
 // CV import through the real app, in English and in Arabic (ENGINEERING §2.3): the person drops a
 // CV, the fake harness hands back what it holds, the person edits one entry, unticks another and
 // presses Save, and My profile holds the rest in their words (ARCHITECTURE §7, step 1). The CVs
-// page then lists the CV the import kept.
+// page then lists the CV the import kept, and still reads once the person removes an entry it shows.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,6 +24,9 @@ const neverInFront = watchFront();
 // Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test file.
 const packages = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "packages");
 const CV_PDF = [...readFileSync(join(packages, "resume-engine", "tests", "fixtures", "cv.pdf"))];
+
+/** The study the CV shows, which the person removes from My profile at the end. */
+const STUDY = "BSc in Computing";
 
 /** What the agent hands back for one dropped file, named as the person's computer names it. */
 function proposal(file: string) {
@@ -77,7 +80,7 @@ function proposal(file: string) {
         id: "degree",
         type: "education",
         org: "Northgate College",
-        title: "BSc in Computing",
+        title: STUDY,
         startDate: "2016",
         endDate: "2019",
       },
@@ -157,6 +160,35 @@ async function checkCvsPage(page: Page, say: Say): Promise<void> {
   );
 }
 
+/**
+ * Removes the study the CV shows from My profile. The dialog names the CV, and the CVs page then
+ * shows the CV without it, with its sheet drawn again.
+ */
+async function removeStudy(page: Page, say: Say): Promise<void> {
+  await page
+    .locator("[data-part=sidebar]")
+    .getByRole("link", { name: say("frame.profile") })
+    .click();
+  await page.getByRole("link", { name: say("profile.editEntry", { entry: STUDY }) }).click();
+  await page.getByRole("button", { name: say("study.remove") }).click();
+  const dialog = page.getByRole("alertdialog", { name: say("remove.title", { name: STUDY }) });
+  await dialog.getByText(say("remove.cvs")).waitFor({ timeout: STEP_MS });
+  assert.deepEqual(await dialog.locator("li").allInnerTexts(), ["Support"]);
+  await dialog.getByRole("button", { name: say("remove.confirm") }).click();
+  await page.locator('[data-screen="profile"]').getByText(say("profile.noStudies")).waitFor();
+  await page
+    .locator("[data-part=sidebar]")
+    .getByRole("link", { name: say("frame.cv") })
+    .click();
+  const record = page.locator("[data-part=record]");
+  await record.getByRole("heading", { name: "Support" }).waitFor({ timeout: STEP_MS });
+  assert.deepEqual(await record.locator("[data-entry]").allInnerTexts(), [
+    "Support engineer",
+    EDITED.name,
+  ]);
+  await record.locator("[data-sheet] img").waitFor({ timeout: STEP_MS });
+}
+
 async function importCv(page: Page, say: Say, file: string): Promise<void> {
   await setPageSize(page, { width: 1280, height: 800 });
   await page
@@ -181,7 +213,7 @@ for (const [language, file] of [
   ["ar", "رنا.pdf"],
 ] as const) {
   void test(
-    `in ${language}, a CV dropped on the import fills My profile with what was kept and edited, and the CVs page lists it`,
+    `in ${language}, a CV dropped on the import fills My profile, the CVs page lists it, and a removal reaches it`,
     LIMIT,
     async () => {
       const userData = freshFolder(`cv-import-${language}`);
@@ -211,10 +243,12 @@ for (const [language, file] of [
             },
           ],
         );
-        assert.deepEqual(profile.studies, [
-          { what: "BSc in Computing", where: "Northgate College", from: 2016, to: 2019 },
-        ]);
+        assert.deepEqual(
+          profile.studies.map(({ id: _id, ...study }) => study),
+          [{ what: "BSc in Computing", where: "Northgate College", from: 2016, to: 2019 }],
+        );
         await checkCvsPage(app.page, messagesOf(language));
+        await removeStudy(app.page, messagesOf(language));
       } finally {
         await app.close();
       }

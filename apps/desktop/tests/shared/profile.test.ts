@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import { ContactInputSchema, EntryInputSchema, JobInputSchema } from "../../src/shared/profile.ts";
+import {
+  CertificationInputSchema,
+  ContactInputSchema,
+  EntryInputSchema,
+  JobInputSchema,
+  RemoveInputSchema,
+  StudyInputSchema,
+} from "../../src/shared/profile.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const CONTACT = {
@@ -15,7 +22,15 @@ const CONTACT = {
   rightToWork: [],
   languages: ["Arabic, native"],
 };
-const JOB = { company: "Orchard Lane", role: "Support engineer", from: "2023", to: null };
+const JOB = {
+  jobId: null,
+  company: "Orchard Lane",
+  role: "Support engineer",
+  from: "2023",
+  to: null,
+};
+const STUDY = { studyId: null, what: "BSc", where: "Northgate College", from: null, to: "2019" };
+const CERTIFICATION = { certificationId: null, name: "Web accessibility", issuer: "", year: null };
 const ENTRY = {
   jobId: "3",
   entryId: null,
@@ -35,21 +50,43 @@ void test("the page's three profile messages pass their checks as the forms send
   assert.equal(takes(EntryInputSchema, { ...ENTRY, entryId: "12" }), true);
 });
 
+void test("a job, a study and a certification are sent new or with the id of the one they change", () => {
+  assert.equal(takes(JobInputSchema, { ...JOB, jobId: "4" }), true);
+  assert.equal(takes(StudyInputSchema, STUDY), true);
+  assert.equal(takes(StudyInputSchema, { ...STUDY, studyId: "5", from: "2016" }), true);
+  assert.equal(takes(CertificationInputSchema, CERTIFICATION), true);
+  assert.equal(takes(CertificationInputSchema, { ...CERTIFICATION, year: "2021" }), true);
+  assert.equal(takes(RemoveInputSchema, "12"), true);
+});
+
+void test("an entry under no job may be changed, and never added", () => {
+  assert.equal(takes(EntryInputSchema, { ...ENTRY, jobId: null, entryId: "7" }), true);
+  assert.equal(takes(EntryInputSchema, { ...ENTRY, jobId: null, entryId: null }), false);
+});
+
 void test("a name, a company, a role or an entry name that is empty is refused", () => {
   assert.equal(takes(ContactInputSchema, { ...CONTACT, name: "" }), false);
   assert.equal(takes(JobInputSchema, { ...JOB, company: "" }), false);
   assert.equal(takes(JobInputSchema, { ...JOB, role: "" }), false);
   assert.equal(takes(EntryInputSchema, { ...ENTRY, name: "" }), false);
+  assert.equal(takes(StudyInputSchema, { ...STUDY, what: "" }), false);
+  assert.equal(takes(StudyInputSchema, { ...STUDY, where: "" }), false);
+  assert.equal(takes(CertificationInputSchema, { ...CERTIFICATION, name: "" }), false);
 });
 
 void test("a year that is not four Latin digits is refused", () => {
   for (const from of ["23", "٢٠٢٣", "2023-04", "twenty"])
     assert.equal(takes(JobInputSchema, { ...JOB, from }), false, from);
+  assert.equal(takes(StudyInputSchema, { ...STUDY, to: "19" }), false);
+  assert.equal(takes(CertificationInputSchema, { ...CERTIFICATION, year: "٢٠٢١" }), false);
 });
 
 void test("an id that is not a row's number is refused", () => {
-  for (const jobId of ["", "-1", "1.5", "lumen-atlas"])
+  for (const jobId of ["", "-1", "1.5", "lumen-atlas"]) {
     assert.equal(takes(EntryInputSchema, { ...ENTRY, jobId }), false, jobId);
+    assert.equal(takes(JobInputSchema, { ...JOB, jobId }), false, jobId);
+    assert.equal(takes(RemoveInputSchema, jobId), false, jobId);
+  }
 });
 
 void test("text past its bound is refused, so the page cannot fill the disk", () => {

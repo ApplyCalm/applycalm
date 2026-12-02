@@ -33,13 +33,38 @@ export const JobViewSchema = Schema.Struct({
 });
 export type Job = typeof JobViewSchema.Type;
 
+/** An entry an import saved at a company with no job on the profile. */
+export const OtherEntrySchema = Schema.Struct({
+  ...EntryViewSchema.fields,
+  company: Schema.String,
+});
+export type OtherEntry = typeof OtherEntrySchema.Type;
+
+/** A study. One an import saved may lack either year. */
 export const StudySchema = Schema.Struct({
+  id: Schema.String,
   what: Schema.String,
   where: Schema.String,
-  from: Schema.Number,
-  to: Schema.Number,
+  from: Schema.optionalKey(Schema.Number),
+  to: Schema.optionalKey(Schema.Number),
 });
 export type Study = typeof StudySchema.Type;
+
+/** A certification, with the one year a CV prints for it. */
+export const CertificationSchema = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  issuer: Schema.String,
+  year: Schema.optionalKey(Schema.Number),
+});
+export type Certification = typeof CertificationSchema.Type;
+
+/** A CV and the rows of the profile it shows, so a removal can name the CVs that lose a row. */
+export const CvUseSchema = Schema.Struct({
+  name: Schema.String,
+  rows: Schema.Array(Schema.String),
+});
+export type CvUse = typeof CvUseSchema.Type;
 
 /** How to reach the person and what an application asks about them, each left out until known. */
 export const ContactSchema = Schema.Struct({
@@ -61,8 +86,11 @@ export const ProfileViewSchema = Schema.Struct({
   /** Left out until the person saves their contact facts. */
   contact: Schema.optionalKey(ContactSchema),
   jobs: Schema.Array(JobViewSchema),
+  others: Schema.Array(OtherEntrySchema),
   studies: Schema.Array(StudySchema),
+  certifications: Schema.Array(CertificationSchema),
   skills: Schema.Array(Schema.String),
+  cvs: Schema.Array(CvUseSchema),
 });
 export type Profile = typeof ProfileViewSchema.Type;
 
@@ -81,6 +109,8 @@ export const ContactInputSchema = Schema.Struct({
 export type ContactInput = typeof ContactInputSchema.Type;
 
 export const JobInputSchema = Schema.Struct({
+  /** The job to change, or null for a new one. */
+  jobId: Schema.NullOr(Id),
   company: Named,
   role: Named,
   from: Year,
@@ -89,16 +119,44 @@ export const JobInputSchema = Schema.Struct({
 });
 export type JobInput = typeof JobInputSchema.Type;
 
-export const EntryInputSchema = Schema.Struct({
-  jobId: Id,
-  /** The entry to change, or null for a new one under the job. */
-  entryId: Schema.NullOr(Id),
+const entryFields = {
   name: Named,
   text: Schema.String.check(Schema.isMaxLength(ENTRY_TEXT_MAX)),
   skills: Lines,
   useInCvs: Schema.Boolean,
-});
+};
+
+/**
+ * An entry the form saves: a new one under its job, or the one it changes. Only an entry an
+ * import saved has no job, and it can be changed but not added.
+ */
+export const EntryInputSchema = Schema.Union([
+  Schema.Struct({ jobId: Id, entryId: Schema.NullOr(Id), ...entryFields }),
+  Schema.Struct({ jobId: Schema.Null, entryId: Id, ...entryFields }),
+]);
 export type EntryInput = typeof EntryInputSchema.Type;
+
+export const StudyInputSchema = Schema.Struct({
+  /** The study to change, or null for a new one. */
+  studyId: Schema.NullOr(Id),
+  what: Named,
+  where: Named,
+  from: Schema.NullOr(Year),
+  to: Schema.NullOr(Year),
+});
+export type StudyInput = typeof StudyInputSchema.Type;
+
+export const CertificationInputSchema = Schema.Struct({
+  /** The certification to change, or null for a new one. */
+  certificationId: Schema.NullOr(Id),
+  name: Named,
+  issuer: Line,
+  year: Schema.NullOr(Year),
+});
+export type CertificationInput = typeof CertificationInputSchema.Type;
+
+/** The row of the profile to remove. A job's entries go with it, as the owner chose on 2026-12-02. */
+export const RemoveInputSchema = Id;
 
 export const parseProfileView = Schema.decodeUnknownSync(ProfileViewSchema);
 export const parseJobId = Schema.decodeUnknownSync(Id);

@@ -141,7 +141,7 @@ void test("the main process refuses a profile message that fails its check", LIM
           rightToWork: [],
           languages: [],
         }),
-        window.applycalm.addJob({ company: "A", role: "B", from: "21", to: null }),
+        window.applycalm.saveJob({ jobId: null, company: "A", role: "B", from: "21", to: null }),
         window.applycalm.saveEntry({
           jobId: "99",
           entryId: null,
