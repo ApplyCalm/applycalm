@@ -129,7 +129,8 @@ void test("entries My profile holds are left out, and new ones sit under their j
       { org: "Pale Moth Press", role: "Web designer", known: false, entries: ["zines"] },
     ],
   );
-  assert.equal(groups[0]?.entries[0]?.text, "Built the kit. Shared it.");
+  // One line for each bullet, as My profile holds an entry, so Edit shows each on its own line.
+  assert.equal(groups[0]?.entries[0]?.text, "Built the kit.\nShared it.");
 });
 
 void test("new skills are those no entry of My profile names, in any case", () => {

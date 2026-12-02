@@ -8,6 +8,7 @@ import type { Fields } from "../profile/form-values.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Button, PageHeader } from "@applycalm/ui";
 import { ChooseFiles } from "./ChooseFiles.tsx";
+import type { EntryEditing } from "./FoundRow.tsx";
 import { readSave } from "./live.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
@@ -19,8 +20,10 @@ interface ImportPageProps {
   readonly view: ImportView;
   /** What the buttons do, or undefined on a preview page, whose buttons do nothing. */
   readonly actions?: ImportActions;
-  /** Where a found entry's Edit goes, or undefined while the review has no Edit. */
-  readonly editHref?: string;
+  /** Whether each found entry has an Edit that opens its fields in place. */
+  readonly canEdit?: boolean;
+  /** The entry open for editing as the page starts, for the preview's picture of one. */
+  readonly opened?: string | undefined;
   readonly state: SettingsState;
 }
 
@@ -51,17 +54,17 @@ type ReviewState = ReturnType<typeof useReviewFields>;
 interface StepProps {
   readonly view: ImportView;
   readonly actions: ImportActions | undefined;
-  readonly editHref: string | undefined;
+  readonly editing: EntryEditing | undefined;
   readonly fields: ReviewState;
 }
 
-function StepBody({ view, actions, editHref, fields }: StepProps) {
+function StepBody({ view, actions, editing, fields }: StepProps) {
   if (view.step === "choose") return <ChooseFiles actions={actions} />;
   if (view.step === "review")
     return (
       <ReviewFound
         review={view.review}
-        editHref={editHref}
+        editing={editing}
         fields={fields.fields}
         change={fields.change}
         problems={fields.problems}
@@ -90,7 +93,7 @@ function RunNotice({ view, actions }: Pick<StepProps, "view" | "actions">) {
 const canFind = (view: ImportView): boolean =>
   BEFORE_RUN.has(view.step) && "files" in view && view.files.some((file) => file.state === "read");
 
-function MainAction({ view, actions, fields }: Omit<StepProps, "editHref">) {
+function MainAction({ view, actions, fields }: Omit<StepProps, "editing">) {
   const { t } = useTranslation();
   if (view.step === "review") {
     const save = () => {
@@ -113,10 +116,13 @@ function MainAction({ view, actions, fields }: Omit<StepProps, "editHref">) {
 }
 
 /** Adding CVs from files: the person's PDF or DOCX files become CVs and profile entries. */
-export function ImportPage({ route, view, actions, editHref, state }: ImportPageProps) {
+export function ImportPage(props: ImportPageProps) {
+  const { route, view, actions, canEdit = false, opened, state } = props;
   const { t } = useTranslation();
   const { base } = useFrameData();
   const fields = useReviewFields(view.step === "review" ? view.review : undefined);
+  const [open, setOpen] = useState(opened);
+  const editing = canEdit ? { open, toggle: setOpen } : undefined;
   return (
     <AppFrame screen={route} current="cv" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -125,7 +131,7 @@ export function ImportPage({ route, view, actions, editHref, state }: ImportPage
         </PageHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col px-6 py-6">
-            <StepBody view={view} actions={actions} editHref={editHref} fields={fields} />
+            <StepBody view={view} actions={actions} editing={editing} fields={fields} />
           </div>
         </div>
       </div>

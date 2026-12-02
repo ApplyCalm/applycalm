@@ -28,7 +28,8 @@ const reviewEntry = (found: ProposedEntry) => ({
   id: found.id,
   type: found.type,
   title: found.title,
-  text: found.bullets.join(" "),
+  // One line for each bullet, as My profile holds an entry's text.
+  text: found.bullets.join("\n"),
   skills: found.skills,
   files: found.files,
 });

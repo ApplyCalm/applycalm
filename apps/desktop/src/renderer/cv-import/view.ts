@@ -73,6 +73,10 @@ export const FIELD = {
   /** The name the person writes when no file and no profile gives one. */
   fullName: "full-name",
   keep: (id: string) => `keep-${id}`,
+  /** An entry's name, lines and skills, as the person edits them in place. */
+  entryName: (id: string) => `entry-${id}-name`,
+  entryText: (id: string) => `entry-${id}-text`,
+  entrySkills: (id: string) => `entry-${id}-skills`,
 } as const;
 
 /** The review's fields as they start: what the agent found, the first of each fact, every entry ticked. */
@@ -83,6 +87,14 @@ export function startingFields(review: ImportReview): Readonly<Record<string, st
       [FIELD.cvTitle(at), cv.title],
     ]),
     ...review.contact.map((choice) => [FIELD.contact(choice.field), choice.choices[0] ?? ""]),
-    ...review.groups.flatMap((group) => group.entries.map((entry) => [FIELD.keep(entry.id), "on"])),
+    ...review.groups.flatMap((group) =>
+      group.entries.flatMap((entry) => [
+        [FIELD.keep(entry.id), "on"],
+        [FIELD.entryName(entry.id), entry.title],
+        [FIELD.entryText(entry.id), entry.text],
+        // The person edits this text, so it takes the commas the skills hint asks for.
+        [FIELD.entrySkills(entry.id), entry.skills.join(", ")],
+      ]),
+    ),
   ]);
 }

@@ -1,0 +1,165 @@
+import { Check, Files, FileText, Pencil } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import type { ReviewEntry } from "../../shared/import-review.ts";
+import { type Fields, skillsOf } from "../profile/form-values.ts";
+import { Button, CheckboxField, ContentText, Icon, TextField } from "@applycalm/ui";
+import { FIELD } from "./view.ts";
+
+/** Which found entry is open for editing, and how one opens, or all close with undefined. */
+export interface EntryEditing {
+  readonly open: string | undefined;
+  readonly toggle: (id: string | undefined) => void;
+}
+
+/** What the review's fields hold, and how a change reaches the page. */
+export interface RowFields {
+  readonly fields: Fields;
+  readonly change: (name: string, value: string) => void;
+}
+
+/** Where the agent found the entry: both files, merged into one, or one of them. */
+function Source({ files }: { readonly files: readonly string[] }) {
+  const { t } = useTranslation();
+  const [only] = files;
+  const both = files.length > 1 || only === undefined;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 text-small text-ink-muted">
+      <Icon icon={both ? Files : FileText} />
+      <bdi className="min-w-0 truncate">
+        {both ? t("import.bothFiles") : t("import.onlyIn", { file: only })}
+      </bdi>
+    </span>
+  );
+}
+
+/** The entry's lines and skills, as the person left them. */
+function EntryFacts({ entry, fields }: { readonly entry: ReviewEntry; readonly fields: Fields }) {
+  return (
+    <>
+      <ContentText className="text-small text-ink-muted">
+        {fields(FIELD.entryText(entry.id))}
+      </ContentText>
+      <ul className="flex flex-wrap gap-1">
+        {skillsOf(fields(FIELD.entrySkills(entry.id))).map((skill, at) => (
+          // A person may write one skill twice, so its place keeps each key apart.
+          <li
+            key={`${at} ${skill}`}
+            className="rounded-chip border border-line px-1.5 text-meta text-ink-muted"
+          >
+            <bdi>{skill}</bdi>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+interface EntryFieldsProps extends RowFields {
+  readonly entry: ReviewEntry;
+  /** The entry's name as the row shows it, which each field's label names aloud. */
+  readonly name: string;
+  readonly close: () => void;
+}
+
+/**
+ * The entry's own fields, open in its row. A new job's own lines take the job's title, so they
+ * have no name field. The first field takes the focus, as the Edit pressed is gone.
+ */
+function EntryFields({ entry, name, fields, change, close }: EntryFieldsProps) {
+  const { t } = useTranslation();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+  }, []);
+  const detail = t("import.entryFieldOf", { entry: name });
+  const field = (id: string) => ({
+    detail,
+    defaultValue: fields(id),
+    onChange: (next: string) => change(id, next),
+  });
+  return (
+    <div ref={box} className="flex flex-col gap-3 pt-2">
+      {entry.type === "role" ? null : (
+        <TextField label={t("entry.name")} {...field(FIELD.entryName(entry.id))} />
+      )}
+      <TextField label={t("entry.text")} multiline {...field(FIELD.entryText(entry.id))} />
+      <TextField
+        label={t("entry.skills")}
+        description={t("entry.skillsHint")}
+        {...field(FIELD.entrySkills(entry.id))}
+      />
+      <div className="flex">
+        <Button icon={Check} onClick={close}>
+          {t("import.done")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+interface FoundRowProps extends RowFields {
+  readonly entry: ReviewEntry;
+  /** The name the row shows: the entry's name, or for a new job's own lines, words about them. */
+  readonly name: string;
+  readonly editing: EntryEditing | undefined;
+}
+
+/** One entry the agent found: ticked to keep it, and, where the review has Edit, open to edit. */
+export function FoundRow({ entry, name, editing, fields, change }: FoundRowProps) {
+  const { t } = useTranslation();
+  const keep = FIELD.keep(entry.id);
+  const open = editing?.open === entry.id;
+  // Done gives the focus back to the row's Edit, where the person pressed it.
+  const edit = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open) edit.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+  return (
+    <li data-entry={name} className="flex items-start gap-4 px-4 py-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-body font-medium">
+          <CheckboxField
+            label={name}
+            defaultChecked={fields(keep) === "on"}
+            onCheckedChange={(checked) => change(keep, checked ? "on" : "")}
+          />
+        </span>
+        <div className="flex flex-col gap-1 ps-6">
+          {/* Open, the row says where the entry came from first, so Done ends it. */}
+          {open ? (
+            <>
+              <Source files={entry.files} />
+              <EntryFields
+                entry={entry}
+                name={name}
+                fields={fields}
+                change={change}
+                close={() => editing?.toggle(undefined)}
+              />
+            </>
+          ) : (
+            <>
+              <EntryFacts entry={entry} fields={fields} />
+              <Source files={entry.files} />
+            </>
+          )}
+        </div>
+      </div>
+      {editing === undefined || open ? null : (
+        <Button
+          ref={edit}
+          kind="plain"
+          size="small"
+          icon={Pencil}
+          aria-label={t("profile.editEntry", { entry: name })}
+          onClick={() => editing.toggle(entry.id)}
+        >
+          {t("profile.edit")}
+        </Button>
+      )}
+    </li>
+  );
+}

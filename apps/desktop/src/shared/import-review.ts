@@ -23,6 +23,7 @@ export const ReviewEntrySchema = Schema.Struct({
   id: Schema.String,
   type: Schema.Literals(["role", "project", "education", "certification", "achievement"]),
   title: Schema.String,
+  /** One line for each bullet, as My profile holds an entry's text. */
   text: Schema.String,
   skills: Schema.Array(Schema.String),
   files: Schema.Array(Schema.String),

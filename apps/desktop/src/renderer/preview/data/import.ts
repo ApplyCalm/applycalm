@@ -138,3 +138,6 @@ export const REVIEW: ImportReview = {
 
 /** The same review when no file and no profile gives Maya's name, so it asks for it. */
 export const NO_NAME_REVIEW: ImportReview = { ...REVIEW, nameMissing: true };
+
+/** The entry the preview opens for editing: one the two files share, with lines and skills. */
+export const EDITED_ENTRY = "handoff";
