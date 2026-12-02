@@ -59,6 +59,11 @@ void test("a job, a study and a certification are sent new or with the id of the
   assert.equal(takes(RemoveInputSchema, "12"), true);
 });
 
+void test("a job already saved may keep an unknown start year, and a new one may not", () => {
+  assert.equal(takes(JobInputSchema, { ...JOB, jobId: "4", from: null }), true);
+  assert.equal(takes(JobInputSchema, { ...JOB, from: null }), false);
+});
+
 void test("an entry under no job may be changed, and never added", () => {
   assert.equal(takes(EntryInputSchema, { ...ENTRY, jobId: null, entryId: "7" }), true);
   assert.equal(takes(EntryInputSchema, { ...ENTRY, jobId: null, entryId: null }), false);

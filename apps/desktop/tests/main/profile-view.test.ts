@@ -101,6 +101,12 @@ void test("before anything is saved, the profile is empty", () => {
   });
 });
 
+void test("an entry saved with one skill twice shows it once", () => {
+  const twice = { ...PAGES, skills: ["SQL", "Writing", "SQL"] };
+  const [entry] = profileView(SAVED, [ORCHARD, twice], []).jobs[0]?.entries ?? [];
+  assert.deepEqual(entry?.skills, ["SQL", "Writing"]);
+});
+
 void test("each job holds the entries saved under it, in the order they were added", () => {
   const view = profileView(SAVED, [SENIOR, ORCHARD, KESTREL, STUDY, PAGES, PRIZE], []);
   assert.deepEqual(view.jobs, [

@@ -108,4 +108,43 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+void test(
+  "a removal that names many entries keeps them and its actions in a small window",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const app = await startApp(freshFolder("profile-rows-long"), {
+      language: "en",
+      appearance: "light",
+    });
+    const height = 640;
+    const inside = (box: { y: number; height: number } | null) =>
+      box !== null && box.y >= 0 && box.y + box.height <= height;
+    try {
+      await setPageSize(app.page, { width: 960, height });
+      const jobId = await app.page.evaluate(async () => {
+        const job = { company: "Orchard Lane", role: "Support engineer", from: "2021", to: null };
+        const id = await window.applycalm.saveJob({ jobId: null, ...job });
+        const entry = { jobId: id, entryId: null, text: "", skills: [], useInCvs: true };
+        const names = Array.from({ length: 30 }, (_, n) => `Help page ${n + 1}`);
+        await Promise.all(names.map((name) => window.applycalm.saveEntry({ ...entry, name })));
+        return id;
+      });
+      await app.page.evaluate((id) => {
+        location.hash = `profile/${id}/remove`;
+      }, jobId);
+      const dialog = app.page.getByRole("alertdialog");
+      await dialog.waitFor({ timeout: STEP_MS });
+      const confirm = dialog.getByRole("button", { name: say("remove.confirm") });
+      assert.ok(inside(await confirm.boundingBox()), "Remove lies outside the window");
+      const last = dialog.locator("li").last();
+      await last.scrollIntoViewIfNeeded();
+      assert.ok(inside(await last.boundingBox()), "The last entry cannot be scrolled into view");
+      assert.ok(inside(await confirm.boundingBox()), "Remove scrolled out of the window");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

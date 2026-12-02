@@ -46,38 +46,50 @@ export const readProfile = Effect.gen(function* () {
 const thenRead = <E>(change: Effect.Effect<unknown, E, SqlClient.SqlClient>) =>
   Effect.andThen(change, readProfile);
 
-export const saveEntry = (input: EntryInput) =>
+/**
+ * Reads the rows a change starts from and writes it as one transaction, which holds the file's
+ * one connection, so another save cannot land between the read and the write.
+ */
+const atomically = <A, E>(change: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.gen(function* () {
-    const found = entryToSave(yield* listEntries, input);
-    if ("missing" in found) return yield* new NotInProfile({ id: found.missing });
-    // An entry under no job is always one the form changes, so a new one has its job.
-    const { job, before } = found;
-    if (before !== undefined) yield* updateEntry(before.id, editedEntry(input, before));
-    else if (job !== undefined) yield* addEntry(workEntry(input, job));
-    return yield* readProfile;
+    const sql = yield* SqlClient.SqlClient;
+    return yield* sql.withTransaction(change);
   });
+
+export const saveEntry = (input: EntryInput) =>
+  thenRead(
+    atomically(
+      Effect.gen(function* () {
+        const found = entryToSave(yield* listEntries, input);
+        if ("missing" in found) return yield* new NotInProfile({ id: found.missing });
+        // An entry under no job is always one the form changes, so a new one has its job.
+        const { job, before } = found;
+        if (before !== undefined) return yield* updateEntry(before.id, editedEntry(input, before));
+        if (job !== undefined) return yield* addEntry(workEntry(input, job));
+        return undefined;
+      }),
+    ),
+  );
 
 /**
  * Adds a job, or changes one, and answers with its id. A job's entries carry its company, so a
  * new name for the company reaches them in the same transaction (ARCHITECTURE §6.2).
  */
 export const saveJob = (input: JobInput) =>
-  Effect.gen(function* () {
-    if (input.jobId === null) return String(yield* addEntry(roleEntry(input)));
-    const rows = yield* listEntries;
-    const before = rowOf(rows, "role", input.jobId);
-    if (before === undefined) return yield* new NotInProfile({ id: input.jobId });
-    const role = editedRole(input, before);
-    const renamed = rows.filter((row) => row.roleId === before.id && row.org !== role.org);
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql.withTransaction(
-      Effect.gen(function* () {
-        yield* updateEntry(before.id, role);
-        for (const { id, ...entry } of renamed) yield* updateEntry(id, { ...entry, org: role.org });
-      }),
-    );
-    return input.jobId;
-  });
+  atomically(
+    Effect.gen(function* () {
+      if (input.jobId === null) return String(yield* addEntry(roleEntry(input)));
+      const rows = yield* listEntries;
+      const before = rowOf(rows, "role", input.jobId);
+      if (before === undefined) return yield* new NotInProfile({ id: input.jobId });
+      const role = editedRole(input, before);
+      yield* updateEntry(before.id, role);
+      for (const { id, ...entry } of rows)
+        if (entry.roleId === before.id && entry.org !== role.org)
+          yield* updateEntry(id, { ...entry, org: role.org });
+      return input.jobId;
+    }),
+  );
 
 /** Adds the row a form made, or changes the row of this kind with the form's id. */
 const saveRow = (
@@ -87,12 +99,14 @@ const saveRow = (
   edited: (before: StoredEntry) => Entry,
 ) =>
   thenRead(
-    Effect.gen(function* () {
-      if (id === null) return yield* addEntry(made);
-      const before = rowOf(yield* listEntries, type, id);
-      if (before === undefined) return yield* new NotInProfile({ id });
-      return yield* updateEntry(before.id, edited(before));
-    }),
+    atomically(
+      Effect.gen(function* () {
+        if (id === null) return yield* addEntry(made);
+        const before = rowOf(yield* listEntries, type, id);
+        if (before === undefined) return yield* new NotInProfile({ id });
+        return yield* updateEntry(before.id, edited(before));
+      }),
+    ),
   );
 
 export const saveStudy = (input: StudyInput) =>

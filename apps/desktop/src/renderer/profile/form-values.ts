@@ -84,10 +84,16 @@ export function readJob(get: Fields, jobId: string | null): Read<JobInput, JobFi
   const problems: Partial<Record<JobField, Problem>> = {};
   if (company === "") problems.company = "required";
   if (role === "") problems.role = "required";
-  if (!isYear(from)) problems.from = "year";
+  // A job saved before may have no start year, since an import keeps only what a CV says.
+  const unknown = jobId !== null && from === "";
+  if (!unknown && !isYear(from)) problems.from = "year";
   const end = endProblem(from, to);
   if (end !== undefined) problems.to = end;
-  return done({ jobId, company, role, from, to: to === "" ? null : to }, problems);
+  const rest = { company, role, to: to === "" ? null : to };
+  return done(
+    jobId === null ? { jobId, from, ...rest } : { jobId, from: unknown ? null : from, ...rest },
+    problems,
+  );
 }
 
 /**

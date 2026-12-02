@@ -108,15 +108,18 @@ export const ContactInputSchema = Schema.Struct({
 });
 export type ContactInput = typeof ContactInputSchema.Type;
 
-export const JobInputSchema = Schema.Struct({
-  /** The job to change, or null for a new one. */
-  jobId: Schema.NullOr(Id),
+const jobFields = {
   company: Named,
   role: Named,
-  from: Year,
   /** No year: the person works there now. */
   to: Schema.NullOr(Year),
-});
+};
+
+/** A new job, with the year it started, or the job to change, which an import may have left undated. */
+export const JobInputSchema = Schema.Union([
+  Schema.Struct({ jobId: Schema.Null, from: Year, ...jobFields }),
+  Schema.Struct({ jobId: Id, from: Schema.NullOr(Year), ...jobFields }),
+]);
 export type JobInput = typeof JobInputSchema.Type;
 
 const entryFields = {
