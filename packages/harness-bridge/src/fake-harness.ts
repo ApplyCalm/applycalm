@@ -8,18 +8,27 @@ import { connect } from "./mcp-client.ts";
 export const FakeCallSchema = Schema.Struct({ name: Schema.String, arguments: Schema.Unknown });
 export type FakeCall = typeof FakeCallSchema.Type;
 
-/** A harness whose every turn makes `calls`, in order, and ends as `ended` says, as Codex's do. */
-export function fakeHarness(calls: readonly FakeCall[], ended = "completed"): Harness<Error> {
+/** How a fake turn ends: as Codex says a turn ended, or failing as Codex fails before a turn. */
+export interface FakeEnd {
+  readonly ended?: string;
+  readonly fails?: Error;
+}
+
+/** A harness whose every turn makes `calls`, in order, then ends as `end` says. */
+export function fakeHarness(calls: readonly FakeCall[], end: FakeEnd = {}): Harness<Error> {
+  const { ended = "completed", fails } = end;
   return {
     runTurn: (turn) =>
-      Effect.tryPromise({
-        try: async () => {
-          const connection = await connect(turn.server);
-          // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
-          for (const call of calls) await connection.call("tools/call", call);
-          return ended;
-        },
-        catch: (error) => (error instanceof Error ? error : new Error(String(error))),
-      }),
+      fails === undefined
+        ? Effect.tryPromise({
+            try: async () => {
+              const connection = await connect(turn.server);
+              // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
+              for (const call of calls) await connection.call("tools/call", call);
+              return ended;
+            },
+            catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+          })
+        : Effect.fail(fails),
   };
 }

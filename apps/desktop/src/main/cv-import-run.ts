@@ -7,6 +7,7 @@ import {
   ModelNotInCatalog,
   ProviderNotConfirmed,
   ServerNameTaken,
+  type UserSetup,
 } from "@applycalm/harness-bridge/codex/lockdown";
 import {
   CodexNotFound,
@@ -25,7 +26,12 @@ import type { RefusedReason } from "../shared/import.ts";
 export type FindOutcome =
   | { readonly kind: "found"; readonly proposal: ImportProposal }
   | { readonly kind: "nothing" }
-  | { readonly kind: "refused"; readonly reason: RefusedReason };
+  | { readonly kind: "refused"; readonly reason: RefusedReason }
+  /** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
+  | { readonly kind: "provider"; readonly provider: ConfirmedProvider };
+
+/** Where a person's Codex sends its runs, as the lockdown reads it from their settings. */
+export type ConfirmedProvider = UserSetup["provider"];
 
 const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReason])[] = [
   [CodexNotFound, "codexMissing"],
@@ -69,7 +75,13 @@ export async function findEntries<E>(
     const ended = await Effect.runPromise(
       Effect.result(harness.runTurn({ ...importTurn(files), cwd, server })),
     );
-    if (Result.isFailure(ended)) return { kind: "refused", reason: reasonOf(ended.failure) };
+    if (Result.isFailure(ended)) {
+      const { failure } = ended;
+      if (failure instanceof ProviderNotConfirmed) {
+        return { kind: "provider", provider: { name: failure.name, address: failure.address } };
+      }
+      return { kind: "refused", reason: reasonOf(failure) };
+    }
     // A proposal the tool took is whole, however the turn ended after it.
     if (found !== undefined) return { kind: "found", proposal: found };
     return ended.success === "completed"

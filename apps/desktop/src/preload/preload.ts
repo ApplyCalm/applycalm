@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { CHANNELS, type ApplyCalmBridge } from "../shared/bridge.ts";
 import { parseTabState } from "../shared/browser.ts";
 import { parseCvFileRows } from "../shared/import.ts";
+import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseLoadedSettings, parseSettings } from "../shared/settings.ts";
 
@@ -42,6 +43,11 @@ const bridge: ApplyCalmBridge = {
   addCvFiles: async (files) =>
     parseCvFileRows(await ipcRenderer.invoke(CHANNELS.addCvFiles, files)),
   removeCvFile: async (id) => parseCvFileRows(await ipcRenderer.invoke(CHANNELS.removeCvFile, id)),
+  findCvEntries: async () => parseFindResult(await ipcRenderer.invoke(CHANNELS.findCvEntries)),
+  confirmCodexProvider: async () =>
+    parseFindResult(await ipcRenderer.invoke(CHANNELS.confirmCodexProvider)),
+  saveCvImport: async (input) =>
+    parseSaveResult(await ipcRenderer.invoke(CHANNELS.saveCvImport, input)),
 };
 
 contextBridge.exposeInMainWorld("applycalm", bridge);
