@@ -9,7 +9,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
-import { ChoiceRefused, saveImport } from "../../src/main/cv-import-save.ts";
+import { ChoiceRefused, NoName, saveImport } from "../../src/main/cv-import-save.ts";
 
 // Made-up data only (AGENTS.md, rule 8): Maya imports an English and an Arabic design CV.
 const EN = "maya-design.pdf";
@@ -235,4 +235,35 @@ void test("a job taken again years later is saved as new, and the CV shows the n
   assert.equal(roles.length, 2);
   const newId = roles.find((found) => found.id !== oldId)?.id;
   assert.ok(cvs.every((kept) => kept.entryIds[0] === newId));
+});
+
+/** The proposal as if no file gave the person's name. */
+const UNNAMED: ImportProposal = {
+  ...PROPOSAL,
+  cvs: PROPOSAL.cvs.map((found) => ({ ...found, contact: { ...found.contact, fullName: null } })),
+};
+
+void test("with no name in the files or the profile, the name the person wrote is saved", async () => {
+  const folder = fresh();
+  await run(
+    folder,
+    saveImport(UNNAMED, { ...INPUT, contact: { ...INPUT.contact, fullName: " Maya Haddad " } }),
+  );
+  const { profile } = await run(folder, saved);
+  assert.equal(profile?.fullName, "Maya Haddad");
+});
+
+void test("with no name anywhere and none written, nothing is saved", async () => {
+  const folder = fresh();
+  const refused = await run(folder, Effect.flip(saveImport(UNNAMED, INPUT)));
+  assert.ok(refused instanceof NoName);
+  const { profile, entries } = await run(folder, saved);
+  assert.deepEqual([profile, entries.length], [undefined, 0]);
+});
+
+void test("a name the files give cannot be replaced by one the person writes", async () => {
+  const folder = fresh();
+  const written = { ...INPUT, contact: { ...INPUT.contact, fullName: "Someone Else" } };
+  const refused = await run(folder, Effect.flip(saveImport(PROPOSAL, written)));
+  assert.ok(refused instanceof ChoiceRefused);
 });

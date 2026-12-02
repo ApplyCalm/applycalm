@@ -19,6 +19,7 @@ import {
   OTHER_PROVIDER,
   PROBLEM_FILES,
   READY_FILES,
+  NO_NAME_REVIEW,
   REVIEW,
 } from "./data/import.ts";
 import { PERSON, WORKING_ON } from "./data/index.ts";
@@ -65,6 +66,8 @@ const IMPORT_VIEWS: Readonly<Record<string, ImportView>> = {
   refused: { step: "refused", files: READY_FILES, reason: "signedOut", version: CODEX_VERSION },
   nothing: { step: "nothing", files: READY_FILES },
   review: { step: "review", review: REVIEW },
+  "no-name": { step: "review", review: NO_NAME_REVIEW },
+  failed: { step: "failed", files: READY_FILES },
 };
 
 function importView(part: string | undefined): ImportView {

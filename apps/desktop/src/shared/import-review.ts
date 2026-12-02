@@ -48,6 +48,8 @@ export const ImportReviewSchema = Schema.Struct({
   groups: Schema.Array(ReviewGroupSchema),
   /** Skills the new entries name that no entry of My profile names. */
   newSkills: Schema.Array(Schema.String),
+  /** No file and no profile gives the person's name, so the review asks for it. */
+  nameMissing: Schema.Boolean,
 });
 export type ImportReview = typeof ImportReviewSchema.Type;
 

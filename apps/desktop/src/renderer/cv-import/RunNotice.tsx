@@ -90,3 +90,13 @@ export function NothingFound() {
     </Notice>
   );
 }
+
+/** A step failed in the app itself: nothing was saved, and Find entries starts again. */
+export function StepFailed() {
+  const { t } = useTranslation();
+  return (
+    <Notice icon={CircleAlert} iconClass="text-danger" title={t("import.failedTitle")}>
+      <p className="text-small text-ink-muted">{t("import.failedHelp")}</p>
+    </Notice>
+  );
+}

@@ -30,6 +30,8 @@ const TEMPLATE = "clean-classic";
 /** Fails unless every choice, entry and file in `input` is one the review offered. */
 function check(input: ImportSave, proposal: ImportProposal, offered: ReturnType<typeof reviewOf>) {
   for (const [field, value] of Object.entries(input.contact)) {
+    // With no name anywhere, the review asked the person to write one.
+    if (field === "fullName" && offered.nameMissing && value.trim() !== "") continue;
     const choice = offered.contact.find((fact) => fact.field === field);
     if (choice === undefined || !choice.choices.includes(value))
       return Effect.fail(new ChoiceRefused({ what: field }));
@@ -49,7 +51,7 @@ function mergedProfile(
   chosen: ImportSave["contact"],
 ) {
   const given = (field: keyof ImportSave["contact"]) =>
-    chosen[field] ??
+    chosen[field]?.trim() ??
     [before?.[field], ...proposal.cvs.map((cv) => cv.contact[field])].find((value) =>
       value?.trim(),
     ) ??
