@@ -75,6 +75,7 @@ In hand on the branch `cv-docx`, after `cv-pdf`: the CV engine writes a CV as a 
 28. Make the CVs page's sheet draw the print template, so the CV a person sees is the one they send, as the owner chose on 2026-12-02.
 29. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
 30. When the first screen saves a CV as a PDF: copy `CV_FACES` into the build's `fonts` folder and read them from there in the main process, check the screen's input with a schema (rule 26), and add the Latin Extended faces with their Unicode ranges, so a name such as Şükrü prints in IBM Plex Sans.
+31. Ask the owner whether the logical-layout check may let Word's page margins through in the DOCX writer: `w:pgMar` has only `w:left` and `w:right`, which the check refuses, so the DOCX uses Word's default margins and not the PDF's. Changing the check needs the owner's yes (rule 20).
 
 ## Questions
 
@@ -91,6 +92,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 A test checks that a tab parts each piece of a DOCX line, after the Arabic line's phone and email had swapped with spaces while every test passed. It fails with the tab removed. macOS textutil read both DOCX samples exactly. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The CV engine writes a CV as a DOCX with its own code: Word's own styles, a real bullet list, right-to-left Arabic paragraphs, tabs between the parts of a line so bidi keeps each in its place, and a ZIP from Node's zlib. mammoth reads every line back in order, every Arabic word as written; with escaping, direction or the control-character filter removed, a test failed. The owner approved its pictures. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The Arabic PDF spike: Chromium writes Arabic correctly and PDFKit reads all 48 words of the sample, while pdftotext and pdf.js misread 18 and 14, and every change to the PDF that helps one reader breaks another. The owner chose to print Arabic CVs unchanged and save a DOCX beside each. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The main process prints a CV to PDF from the approved template, in a hidden window with scripts off and a session that refuses every address. An end-to-end test prints it in real Electron and reads it back: every line of a two-page English CV in order, a hostile entry as plain text, and the Arabic face embedded. Each test failed with the Arabic face or the escaping removed. A job's dates now follow its organisation, and the page carries the person's name as its title. The oldest log line moved to `docs/log/2026-12.md`.
@@ -120,4 +122,3 @@ Each one waits for the owner.
 - 2026-12-02 A home address opens only on the scheme's own port, since a port the agent chose could carry data, as an automated security review found.
 - 2026-12-02 The guard opens a home address only on a host the job link, a snapshot's link or a confirmed site already named, or a site above one, as the owner chose after a security review. ARCHITECTURE §4.4 says so.
 - 2026-12-02 The guard tells whether an upload is inside the application's folder with `path.relative`, in place of a regular expression that CodeQL found slow on a path of many slashes.
-- 2026-12-02 The guard reads a tag and its type without regard to case, as HTML does, and counts a button of a type HTML does not know as one that submits its form.
