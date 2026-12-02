@@ -149,7 +149,9 @@ void test("while a record is open, a row of the list leaves out its location", L
   try {
     const list = app.page.locator("[data-part=list]");
     const full = (await list.textContent()) ?? "";
-    const missing = APPLICATIONS.filter((application) => !full.includes(application.location));
+    const missing = APPLICATIONS.filter(
+      ({ location }) => location !== undefined && !full.includes(location),
+    );
     assert.deepEqual(
       missing.map((application) => application.id),
       [],
@@ -157,7 +159,9 @@ void test("while a record is open, a row of the list leaves out its location", L
     );
     await openScreen(app.page, "applications/saltmarsh");
     const narrow = (await list.textContent()) ?? "";
-    const shown = APPLICATIONS.filter((application) => narrow.includes(application.location));
+    const shown = APPLICATIONS.filter(
+      ({ location }) => location !== undefined && narrow.includes(location),
+    );
     assert.deepEqual(
       shown.map((application) => application.id),
       [],

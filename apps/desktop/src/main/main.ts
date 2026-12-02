@@ -9,6 +9,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { SettingsChangeSchema } from "../shared/settings.ts";
 import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
 import { assetPath } from "./asset-path.ts";
+import { serveApplications } from "./applications-ipc.ts";
 import { serveBrowser } from "./browser.ts";
 import { providerStore } from "./codex-provider.ts";
 import { type ImportFlow, importFlow } from "./cv-import-flow.ts";
@@ -179,6 +180,7 @@ async function start(): Promise<void> {
   serveProfile(window, workspace);
   serveCvImport(window, text, await openImportFlow(workspace));
   serveCvs(window, { workspace, messages: text, fonts: join(here, "fonts") });
+  serveApplications(window, workspace);
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 
