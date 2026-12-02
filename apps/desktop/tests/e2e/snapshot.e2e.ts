@@ -36,6 +36,12 @@ const Tools = Schema.Struct({
   }),
   onEmployer: Called,
   onRestricted: Called,
+  toJob: Called,
+  toUnknown: Called,
+  toWritten: Schema.Struct({
+    result: Schema.optionalKey(Called),
+    error: Schema.optionalKey(Schema.Struct({ message: Schema.String })),
+  }),
 });
 const readResult = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -113,8 +119,18 @@ void test(
   async () => {
     const employer = forms.pageUrl("employer");
     const { tools } = await readInHost(freshFolder("snapshot-tool"), employer);
-    // Codex asks the person before a tool that is not read-only (ARCHITECTURE §3.6).
-    assert.deepEqual(tools.listed.tools, [
+    // Codex asks before a tool that is not read-only, and ApplyCalm allows its own server's call.
+    const byName = tools.listed.tools.toSorted((a, b) => a.name.localeCompare(b.name));
+    assert.deepEqual(byName, [
+      {
+        name: "ac_browser_navigate",
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: true,
+        },
+      },
       {
         name: "ac_browser_snapshot",
         annotations: {
@@ -134,6 +150,27 @@ void test(
     assert.equal(tools.onRestricted.isError, true);
     const refused = Schema.decodeUnknownSync(Failure)(tools.onRestricted.content[0]?.text);
     assert.match(refused.message, /restricted site/);
+  },
+);
+
+void test(
+  "the agent opens the job link with ac_browser_navigate, and nothing it names itself",
+  LIMIT,
+  async () => {
+    const employer = forms.pageUrl("employer");
+    const { tools } = await readInHost(freshFolder("navigate-tool"), employer);
+    assert.equal(tools.toJob.isError, false);
+    assert.deepEqual(tools.toJob.structuredContent, {
+      address: employer,
+      title: "Careers at Orchard Lane",
+    });
+    assert.equal(tools.toUnknown.isError, true);
+    const unknown = Schema.decodeUnknownSync(Failure)(tools.toUnknown.content[0]?.text);
+    assert.match(unknown.message, /no link/);
+    // A target of a kind the tool does not take is refused by its schema, and nothing loads.
+    const written = tools.toWritten;
+    assert.ok(written.error !== undefined || written.result?.isError === true);
+    assert.ok(!forms.requests.some((request) => request.path === "/agent-wrote-this"));
   },
 );
 
