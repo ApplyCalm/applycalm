@@ -1,4 +1,5 @@
-// The Codex lockdown of ARCHITECTURE §3.3, as spikes/codex-lockdown probed it on Codex 0.172.0.
+// The Codex lockdown of ARCHITECTURE §3.3, as spikes/codex-lockdown probed it on Codex 0.172.0
+// and scripts/record-lockdown.ts probed it again on 0.173.0.
 // The owner reads every change to this file line by line (AGENTS.md, rule 28).
 import { Data, Effect, Schema } from "effect";
 import { type Answerer, Declined } from "./client.ts";
