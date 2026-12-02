@@ -28,6 +28,7 @@ const sound: Structure = {
   forms: [["First name", "Last name"]],
   navigation: 6,
   sidebarButton: false,
+  dialog: false,
   parts: [],
   width: 1280,
 };
