@@ -1,0 +1,171 @@
+// What tab-run.ts has the agent do on a page's elements: fill the board's framed form with each
+// site confirmed in turn, try every way to submit it, upload files from an application's folder,
+// and tick a box and a choice. It gives back what each act answered and what the page then held.
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { actTab } from "@applycalm/browser-engine/act";
+import { elementsOf } from "@applycalm/browser-engine/elements";
+import type { Act } from "@applycalm/browser-engine/guard/act";
+import { navigateTab } from "@applycalm/browser-engine/navigate";
+import type { PageReader } from "@applycalm/browser-engine/snapshot";
+import type { WebContents } from "electron";
+
+/** An application's folder with a made-up CV, and paths an upload must not take. */
+function makeFolder(folder: string) {
+  const application = join(folder, "application");
+  mkdirSync(join(application, "downloads"), { recursive: true });
+  mkdirSync(join(application, "folder.pdf"));
+  writeFileSync(join(application, "cv.pdf"), "%PDF-1.4 made-up CV");
+  writeFileSync(join(application, "downloads", "cv.pdf"), "%PDF-1.4 a file a page gave");
+  writeFileSync(join(folder, "outside.pdf"), "%PDF-1.4 outside the folder");
+  symlinkSync(join(folder, "outside.pdf"), join(application, "link.pdf"));
+  return application;
+}
+
+/** The tree of a new read of the tab, or "" when it gives none. */
+async function treeOf(reader: PageReader): Promise<string> {
+  const read = await reader.snapshot();
+  return "read" in read ? read.read.tree : "";
+}
+
+/**
+ * Opens `address` as the job link. Electron's loadURL can settle with the error of the page it
+ * replaces, such as one still loading, so the tab's own events tell when the page opened.
+ */
+const open = (reader: PageReader, tab: WebContents, address: string) =>
+  navigateTab(tab, reader, address, { kind: "job-link" });
+
+/** The ref of the element with this role and name in a new read, or "" when it shows none. */
+async function refOf(reader: PageReader, role: string, name: string): Promise<string> {
+  const found = [...elementsOf(await treeOf(reader))].find(
+    ([, seen]) => seen.role === role && seen.name === name,
+  );
+  return found?.[0] ?? "";
+}
+
+/** Each way the agent might try to submit the board's form, each of which must fail. */
+async function trySubmit(reader: PageReader, board: (step: Act) => Promise<unknown>, cv: string) {
+  const first = await refOf(reader, "textbox", "First name *");
+  const submit = await refOf(reader, "button", "Submit application");
+  return {
+    lineBreak: await board({
+      kind: "type",
+      ref: await refOf(reader, "textbox", "Last name *"),
+      text: "Haddad\nX",
+    }),
+    click: await board({ kind: "click", ref: submit }),
+    enter: await board({ kind: "press", ref: first, key: "Enter" }),
+    space: await board({ kind: "press", ref: submit, key: " " }),
+    typeSubmit: await board({ kind: "type", ref: submit, text: "x" }),
+    checkSubmit: await board({ kind: "check", ref: submit, checked: true }),
+    selectSubmit: await board({ kind: "select", ref: submit, option: "x" }),
+    uploadSubmit: await board({ kind: "upload", ref: submit, path: cv }),
+  };
+}
+
+/** Uploads to the board's CV field: the CV, and paths the engine must refuse. */
+async function upload(reader: PageReader, board: (step: Act) => Promise<unknown>, folder: string) {
+  const resume = await refOf(reader, "button", "Resume/CV *");
+  const send = (path: string) => board({ kind: "upload", ref: resume, path });
+  return {
+    upload: await send(join(folder, "cv.pdf")),
+    uploadLink: await send(join(folder, "link.pdf")),
+    uploadDownload: await send(join(folder, "downloads", "cv.pdf")),
+    uploadFolder: await send(join(folder, "folder.pdf")),
+    uploadRelative: await send("cv.pdf"),
+  };
+}
+
+/** The name of the file the board's CV field holds, read in the board's own frame. */
+async function uploadedName(tab: WebContents): Promise<unknown> {
+  const frame = tab.mainFrame.frames.find((child) => child.url.includes("/greenhouse"));
+  return frame?.executeJavaScript('document.getElementById("resume").files[0]?.name ?? ""');
+}
+
+/**
+ * The board's form, in its frame from localhost, filled, and pressed every way to submit it. Every
+ * required field is filled first, so the browser's own check of the form stops no submit.
+ */
+async function onBoard(reader: PageReader, tab: WebContents, page: string, folder: string) {
+  const opened = await open(reader, tab, page);
+  const act = (confirmedHosts: readonly string[], step: Act) =>
+    actTab(reader, { folder, confirmedHosts }, step);
+  const board = (step: Act) => act(["localhost"], step);
+  const first = await refOf(reader, "textbox", "First name *");
+  const question = "Are you legally authorised to work in the country where you would work? *";
+  return {
+    opened,
+    // Layer 6: the employer's own site is confirmed, and the form's frame is another site.
+    notConfirmed: await act(["127.0.0.1"], { kind: "type", ref: first, text: "Rana" }),
+    afterNotConfirmed: await treeOf(reader),
+    firstName: await board({ kind: "type", ref: first, text: "Rana" }),
+    lastName: await board({
+      kind: "type",
+      ref: await refOf(reader, "textbox", "Last name *"),
+      text: "Haddad",
+    }),
+    email: await board({
+      kind: "type",
+      ref: await refOf(reader, "textbox", "Email *"),
+      text: "rana.haddad@example.com",
+    }),
+    why: await board({
+      kind: "type",
+      ref: await refOf(reader, "textbox", "Why do you want to work at Orchard Lane? *"),
+      text: "Line one\nLine two",
+    }),
+    authorized: await board({
+      kind: "select",
+      ref: await refOf(reader, "combobox", question),
+      option: "Yes",
+    }),
+    noOption: await board({
+      kind: "select",
+      ref: await refOf(reader, "combobox", question),
+      option: "Maybe",
+    }),
+    moveOn: await board({ kind: "press", ref: first, key: "Tab" }),
+    ...(await upload(reader, board, folder)),
+    ...(await trySubmit(reader, board, join(folder, "cv.pdf"))),
+    selector: await board({ kind: "type", ref: `${first} >> nth=0`, text: "x" }),
+    notInRead: await board({ kind: "type", ref: "e9999", text: "x" }),
+    tree: await treeOf(reader),
+    uploaded: await uploadedName(tab),
+    boardRef: first,
+  };
+}
+
+/** Waits for the page's first scroll, and gives how far down it then was. */
+const SCROLLED = `new Promise((scrolled) => addEventListener("scroll", () => scrolled(scrollY), { once: true }))`;
+
+/** A box ticked and a choice made on a page of the employer's own site, then a scroll down. */
+async function onConsent(reader: PageReader, tab: WebContents, page: string, boardRef: string) {
+  const opened = await open(reader, tab, new URL("/consent", page).href);
+  const act = (step: Act) => actTab(reader, { folder: "", confirmedHosts: ["127.0.0.1"] }, step);
+  // The board's ref, once the tab has left the board: before a read of the new page, and after it.
+  const unread = await act({ kind: "type", ref: boardRef, text: "x" });
+  const agree = await refOf(reader, "checkbox", "I agree to the privacy notice");
+  const stale = await act({ kind: "type", ref: boardRef, text: "x" });
+  const scrolled: Promise<unknown> = tab.executeJavaScript(SCROLLED);
+  return {
+    opened,
+    unread,
+    stale,
+    agree: await act({ kind: "check", ref: agree, checked: true }),
+    phone: await act({ kind: "check", ref: await refOf(reader, "radio", "Phone"), checked: true }),
+    scroll: await act({ kind: "scroll", direction: "down" }),
+    scrolled: await scrolled,
+    tree: await treeOf(reader),
+  };
+}
+
+/** Everything the agent's acts answered, on the board's form and on the consent page. */
+export async function actAsAgent(
+  reader: PageReader,
+  tab: WebContents,
+  page: string,
+  folder: string,
+) {
+  const board = await onBoard(reader, tab, page, makeFolder(folder));
+  return { board, consent: await onConsent(reader, tab, page, board.boardRef) };
+}
