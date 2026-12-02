@@ -12,6 +12,7 @@ import {
   cvsForAgent,
   CvProposal,
   dueTurn,
+  FitAnswered,
   FitOpen,
   jobFit,
   JobNotRecorded,
@@ -291,6 +292,24 @@ void test("Skip closes the fit card and archives the application, so a choice af
     assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
     assert.ok((await failure(folder, skipFit(application))) instanceof NoFitProposed);
     assert.equal(await dueOf(folder, application), "none");
+  }));
+
+void test("once the person chose a CV or skipped, the run proposes no other, and nothing changes", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps, support } = await recorded(folder);
+    await atTime(folder, NOW, proposeCv(runId, { cv: support, reasons: REASONS }));
+    await atTime(folder, NOW, skipFit(application));
+    const skipped = await failure(folder, proposeCv(runId, { cv: maps, reasons: REASONS }));
+    assert.ok(skipped instanceof FitAnswered);
+    assert.deepEqual(await columns(folder), [{ status: "archived", cv: null }]);
+
+    const other = await recorded(folder);
+    await atTime(folder, NOW, proposeCv(other.runId, { cv: support, reasons: REASONS }));
+    await atTime(folder, NOW, chooseCv(other.application, maps));
+    const chosen = await failure(folder, proposeCv(other.runId, { cv: support, reasons: REASONS }));
+    assert.ok(chosen instanceof FitAnswered);
+    const [, kept] = await columns(folder);
+    assert.deepEqual(kept, { status: "in_progress", cv: maps });
   }));
 
 void test("with no CV to propose, the application's last run says so, at the time it is asked", () =>
