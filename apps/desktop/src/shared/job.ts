@@ -132,6 +132,7 @@ export const FeedEventSchema = Schema.Union([
       "serverName",
       "stopped",
       "byPerson",
+      "tookControl",
     ]),
     ...at,
   }),
