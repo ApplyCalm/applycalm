@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { addApplication, listApplications, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
+import { skipFit } from "@applycalm/core/fit";
 import { addEntry, type Entry } from "@applycalm/core/profile";
 import { answerSite, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
@@ -189,4 +190,18 @@ void test("a proposal before the job, of another CV, or while a card waits says 
     assert.equal(again?.isError, true);
     assert.match(again?.content[0]?.text ?? "", /End your turn/);
     assert.deepEqual(await eventsOf(folder, application), ["agent", "fit"]);
+  }));
+
+void test("a proposal after the person answered the card says so, and the card keeps the answer", () =>
+  withRun(async ({ server, folder, application, cv, run }) => {
+    await store(folder, recordJob(folder, application, JOB));
+    await store(folder, proposeRoute(run, BOARD));
+    await call(server, "ac_resume_propose", { cv, reasons: REASONS });
+    await store(folder, skipFit(application));
+    const late = await call(server, "ac_resume_propose", { cv, reasons: REASONS });
+    assert.equal(late?.isError, true);
+    assert.match(late?.content[0]?.text ?? "", /already answered.*End your turn/);
+    assert.deepEqual(await eventsOf(folder, application), ["agent", "fit", "skip"]);
+    const status = (await statuses(folder)).find(([id]) => id === application);
+    assert.deepEqual(status, [application, "archived"]);
   }));
