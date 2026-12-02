@@ -4,6 +4,7 @@
 import type { WebContents } from "electron";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { isRestricted } from "./guard/restricted.ts";
+import { linksOf, withElement } from "./links.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
 
 export interface Snapshot {
@@ -20,6 +21,10 @@ export type SnapshotResult =
 
 export interface PageReader {
   readonly snapshot: () => Promise<SnapshotResult>;
+  /** Each link of the last read of the tab's page, by its ref, with the address it points to. */
+  readonly links: () => ReadonlyMap<string, string>;
+  /** Every host a link of this reader's reads pointed to (ARCHITECTURE §4.4, layer 1). */
+  readonly namedHosts: () => readonly string[];
   /** Ends the reader and Playwright's connection. The tab stays open, and the person keeps using it. */
   readonly close: () => Promise<void>;
 }
@@ -33,7 +38,7 @@ const ABORTED = -3;
  * commits waits on a world the page discarded, as T3 Code found. A page whose picture never
  * answers never stops loading, so the wait ends at its document. Returns the wait and its end.
  */
-function followDocument(page: WebContents) {
+function followDocument(page: WebContents, onNewDocument: () => void) {
   // A page whose main response is in has committed its document, or does so at once.
   let ready = !page.isLoading() || !page.isWaitingForResponse();
   const waiting: (() => void)[] = [];
@@ -42,7 +47,9 @@ function followDocument(page: WebContents) {
     for (const wake of waiting.splice(0)) wake();
   };
   const started = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
-    if (details.isMainFrame && !details.isSameDocument) ready = false;
+    if (!details.isMainFrame || details.isSameDocument) return;
+    ready = false;
+    onNewDocument();
   };
   const failed = (...failure: [unknown, number, string, string, boolean]) => {
     const [, code, , , isMainFrame] = failure;
@@ -128,14 +135,8 @@ export async function withoutRestrictedFrames(
  * about:blank, or nothing when the frame is gone.
  */
 async function frameSiteOf(tab: Page, ref: string): Promise<string | undefined> {
-  const frame = await tab.locator(`aria-ref=${ref}`).elementHandle();
-  if (frame === null) return undefined;
-  try {
-    const page = await frame.contentFrame();
-    return page === null ? undefined : hostOf(page.url());
-  } finally {
-    await frame.dispose();
-  }
+  const found = await withElement(tab, ref, async (frame) => (await frame.contentFrame())?.url());
+  return found.gone || found.value === undefined ? undefined : hostOf(found.value);
 }
 
 /** Every frame's address, so a read can tell that none moved while it ran. */
@@ -150,24 +151,31 @@ const framesOf = (tab: Page) =>
  * each frame of a page it has just connected to during its first read, so that read changes the
  * frames it knows.
  */
-async function readOnce(tab: Page): Promise<SnapshotResult | undefined> {
+async function readOnce(tab: Page): Promise<Read | undefined> {
   const frames = framesOf(tab);
   const tree = await withoutRestrictedFrames(await tab.ariaSnapshot({ mode: "ai" }), (ref) =>
     frameSiteOf(tab, ref),
   );
+  // Links come from the tree as given, so a restricted site's frame names none.
+  const links = tree === undefined ? undefined : await linksOf(tab, tree);
   // The page may have moved to another site while it was read.
   const address = tab.url();
   const after = refusalAt(address);
-  if (after !== undefined) return { refused: after };
-  if (tree === undefined || framesOf(tab) !== frames) return undefined;
-  return { read: { address, title: await tab.title(), tree } };
+  if (after !== undefined) return { result: { refused: after }, links: new Map() };
+  if (tree === undefined || links === undefined || framesOf(tab) !== frames) return undefined;
+  return { result: { read: { address, title: await tab.title(), tree } }, links };
+}
+
+interface Read {
+  readonly result: SnapshotResult;
+  readonly links: ReadonlyMap<string, string>;
 }
 
 /** Reads until the frames hold still, at most this many times. */
 const READS = 3;
 
-async function readStill(tab: Page, left: number): Promise<SnapshotResult> {
-  if (left === 0) return { refused: "page_changed" };
+async function readStill(tab: Page, left: number): Promise<Read> {
+  if (left === 0) return { result: { refused: "page_changed" }, links: new Map() };
   return (await readOnce(tab)) ?? readStill(tab, left - 1);
 }
 
@@ -176,7 +184,14 @@ async function readStill(tab: Page, left: number): Promise<SnapshotResult> {
  * restricted, so a restricted site is never touched, and again after anything ends the connection.
  */
 export function pageReaderFor(page: WebContents): PageReader {
-  const document = followDocument(page);
+  let links: ReadonlyMap<string, string> = new Map();
+  const named = new Set<string>();
+  let documents = 0;
+  // A new page's refs name nothing until it is read.
+  const document = followDocument(page, () => {
+    documents += 1;
+    links = new Map();
+  });
   let closed = false;
   let connection: Promise<Connection> | undefined;
   const forget = () => {
@@ -195,8 +210,16 @@ export function pageReaderFor(page: WebContents): PageReader {
       const before = refusalAt(page.getURL());
       if (before !== undefined) return { refused: before };
       const { tab } = await (connection ?? connected());
-      return readStill(tab, READS);
+      const reading = documents;
+      const read = await readStill(tab, READS);
+      // A page that came while the read ran is not the one its links were taken from.
+      links = documents === reading ? read.links : new Map();
+      for (const address of read.links.values())
+        if (hostOf(address) !== "") named.add(hostOf(address));
+      return read.result;
     },
+    links: () => links,
+    namedHosts: () => [...named],
     close: async () => {
       closed = true;
       document.stop();
