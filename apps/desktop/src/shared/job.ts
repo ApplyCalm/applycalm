@@ -17,6 +17,13 @@ export const SiteAnswerSchema = Schema.Struct({
 });
 export type SiteAnswer = typeof SiteAnswerSchema.Type;
 
+/** The CV the person chose on the fit card, by its id. */
+export const CvChoiceSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  cv: Schema.String.check(Schema.isPattern(/^\d{1,9}$/)),
+});
+export type CvChoice = typeof CvChoiceSchema.Type;
+
 export const StartResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("started"), application: ApplicationIdSchema }),
   /** The link's site, which the agent never opens, by its host with no www. */
@@ -82,6 +89,19 @@ export const JobViewSchema = Schema.Struct({
   working: Schema.Boolean,
   /** The version of Codex ApplyCalm runs, which a refusal names. */
   codexVersion: Schema.String,
+  /** How the person fits the job, once the agent recorded it, which the fit card shows. */
+  fit: Schema.NullOr(
+    Schema.Struct({ strengths: Schema.Array(Schema.String), gaps: Schema.Array(Schema.String) }),
+  ),
+  /** The person's CVs, which the fit card offers, the one used last first. */
+  cvs: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      name: Schema.String,
+      language: Schema.String,
+      title: Schema.String,
+    }),
+  ),
 });
 export type JobView = typeof JobViewSchema.Type;
 
