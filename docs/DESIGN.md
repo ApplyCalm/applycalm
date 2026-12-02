@@ -235,10 +235,12 @@ When the posting closed before the person applied, the header shows "Posting clo
 
 The CVs page lists the person's CVs beside the open one, as the Applications list sits beside a record, and opens on the CV used last. "Add CV", with the `Plus` icon, is its main action, in the page header. From the top:
 
-1. **A row of the list:** the CV's name on line 1, with when it was last used at its end. Line 2, in the muted colour: its language and its title.
-2. **Header of the open CV:** its name at 20 px and 500, then its title in the muted colour, and the facts as labelled chips: Language, Template and Last used.
+1. **A row of the list:** the CV's name on line 1, with when it was last used at its end, or "Not used yet" for a CV no application has used, as the owner chose on 2026-12-02. Line 2, in the muted colour: its language and its title.
+2. **Header of the open CV:** its name at 20 px and 500, then its title in the muted colour, and the facts as labelled chips: Language, Template and Last used, which also says "Not used yet".
 3. **Entries:** the profile entries it shows, in its order, each a link to the entry in My profile.
-4. **Preview:** the CV as it prints, on a sheet in the `paper` colour, in the CV's own language and direction.
+4. **Preview:** the CV as it prints, on a sheet in the `paper` colour, in the CV's own language and direction. Since 2026-12-02, by the owner's choice, the sheet is a picture of the print template, so the person sees the CV they send.
+
+With no CV yet, the page shows a short line on what a CV is here and Add CVs, as My profile's empty state does. The owner chose it on 2026-12-02, and approves its pictures before it is built.
 
 ### Actions of the working screen
 
