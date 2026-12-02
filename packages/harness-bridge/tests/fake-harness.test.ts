@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect } from "effect";
+import { Cause, Effect, Exit, Fiber } from "effect";
 import { CodexGone } from "../src/codex/client.ts";
 import { ProviderNotConfirmed } from "../src/codex/lockdown.ts";
 import { type FakeEnd, fakeHarness } from "../src/fake-harness.ts";
@@ -95,6 +95,34 @@ void test("a fake turn can stop as Codex stops mid-turn, after its calls reached
   );
   assert.equal(status, stopped);
   assert.deepEqual(received, [PROPOSAL]);
+});
+
+void test("a fake turn can wait after its calls until it is stopped, as a turn at work", async () => {
+  const { promise: reached, resolve } = Promise.withResolvers<void>();
+  const received: ImportProposal[] = [];
+  const propose = (proposal: ImportProposal) => {
+    received.push(proposal);
+    resolve();
+  };
+  const tools = await startImportTools({ files: [FILE], propose });
+  try {
+    const turn: HarnessTurn = {
+      cwd: "/stand-in/run",
+      prompt: "APPLYCALM_PROMPT",
+      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+      task: "APPLYCALM_TASK",
+      server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
+    };
+    const calls = [{ name: "ac_profile_import_propose", arguments: PROPOSAL }];
+    const fiber = Effect.runFork(fakeHarness(calls, { waits: true }).runTurn(turn));
+    await reached;
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    const exit = await Effect.runPromise(Fiber.await(fiber));
+    assert.equal(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause), true);
+    assert.deepEqual(received, [PROPOSAL]);
+  } finally {
+    await tools.stop();
+  }
 });
 
 void test("a fake turn can fail as Codex fails, before it calls a tool", async () => {

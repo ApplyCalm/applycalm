@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { FrameDataContext, useFrameData } from "../frame/frame-data.ts";
 import { FIRST_OPEN, SETTLED, WORKING_ON } from "../preview/data/index.ts";
-import { KESTREL_REFUSED, KESTREL_RUN, type RunState } from "../preview/data/kestrel-run.ts";
+import { KESTREL_REFUSED, kestrelRun, type RunState } from "../preview/data/kestrel-run.ts";
 import type { Application } from "../preview/model.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { AgentHeader } from "./AgentHeader.tsx";
@@ -35,7 +35,7 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
   // A settled application left Working on, and still opens from its row of the list.
   const opened =
     [...WORKING_ON, ...SETTLED].find((candidate) => candidate.id === openId) ?? FIRST_OPEN;
-  const drawn = opened.id === "kestrel" && variant !== undefined ? KESTREL_RUN[variant] : undefined;
+  const drawn = opened.id === "kestrel" && variant !== undefined ? kestrelRun(variant) : undefined;
   const application = drawn === undefined ? opened : shown(drawn, t);
   // Its row in Working on shows the same state.
   const workingOn = frame.workingOn.map((row) => (row.id === application.id ? application : row));
@@ -50,7 +50,8 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
           <Feed key={application.id} application={application} />
           <Composer working={application.agentDriving} />
         </div>
-        <BrowserPane key={application.id} application={application} />
+        {/* Each drawn state of the run starts its pane afresh, with its own driver. */}
+        <BrowserPane key={`${application.id}/${variant ?? ""}`} application={application} />
       </AppFrame>
     </FrameDataContext>
   );
