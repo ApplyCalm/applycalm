@@ -33,6 +33,8 @@ export interface FontFile {
   readonly weight: number;
   /** A data address holding the font. */
   readonly source: string;
+  /** The code points the face is for, as CSS writes them, when it holds only some. */
+  readonly unicodeRange?: string;
 }
 
 const ESCAPES: Record<string, string> = {
@@ -45,10 +47,20 @@ const ESCAPES: Record<string, string> = {
 
 const text = (value: string): string => value.replace(/[&<>"']/g, (mark) => ESCAPES[mark] ?? "");
 
+const RANGE = /^U\+[0-9A-F]{1,6}(?:-[0-9A-F]{1,6})?(?:,U\+[0-9A-F]{1,6}(?:-[0-9A-F]{1,6})?)*$/;
+
+/** The face's range of characters, as CSS writes it, or nothing for a face of every character. */
+function rangeOf(font: FontFile): string {
+  if (font.unicodeRange === undefined) return "";
+  if (!RANGE.test(font.unicodeRange))
+    throw new Error(`The font ${font.family} ${font.weight} has no range of characters CSS reads`);
+  return ` unicode-range: ${font.unicodeRange};`;
+}
+
 function fontFace(font: FontFile): string {
   if (!/^data:font\/woff2;base64,[A-Za-z0-9+/=]+$/.test(font.source))
     throw new Error(`The font ${font.family} ${font.weight} is not a data address`);
-  return `@font-face { font-family: "${text(font.family)}"; font-weight: ${font.weight}; src: url("${font.source}") format("woff2"); }`;
+  return `@font-face { font-family: "${text(font.family)}"; font-weight: ${font.weight}; src: url("${font.source}") format("woff2");${rangeOf(font)} }`;
 }
 
 // Black ink, and one named grey for the lighter lines. Opacity would put those lines in a group of
