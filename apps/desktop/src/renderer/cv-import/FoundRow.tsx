@@ -59,6 +59,8 @@ interface EntryFieldsProps extends RowFields {
   readonly entry: ReviewEntry;
   /** The entry's name as the row shows it, which each field's label names aloud. */
   readonly name: string;
+  /** Set when Save found the entry's name left empty. */
+  readonly unnamed: boolean;
   readonly close: () => void;
 }
 
@@ -66,7 +68,7 @@ interface EntryFieldsProps extends RowFields {
  * The entry's own fields, open in its row. A new job's own lines take the job's title, so they
  * have no name field. The first field takes the focus, as the Edit pressed is gone.
  */
-function EntryFields({ entry, name, fields, change, close }: EntryFieldsProps) {
+function EntryFields({ entry, name, unnamed, fields, change, close }: EntryFieldsProps) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -81,7 +83,11 @@ function EntryFields({ entry, name, fields, change, close }: EntryFieldsProps) {
   return (
     <div ref={box} className="flex flex-col gap-3 pt-2">
       {entry.type === "role" ? null : (
-        <TextField label={t("entry.name")} {...field(FIELD.entryName(entry.id))} />
+        <TextField
+          label={t("entry.name")}
+          error={unnamed ? t("form.required") : undefined}
+          {...field(FIELD.entryName(entry.id))}
+        />
       )}
       <TextField label={t("entry.text")} multiline {...field(FIELD.entryText(entry.id))} />
       <TextField
@@ -102,14 +108,16 @@ interface FoundRowProps extends RowFields {
   readonly entry: ReviewEntry;
   /** The name the row shows: the entry's name, or for a new job's own lines, words about them. */
   readonly name: string;
-  readonly editing: EntryEditing | undefined;
+  readonly editing: EntryEditing;
+  /** What Save found wrong, by field. */
+  readonly problems: Readonly<Record<string, "required">>;
 }
 
-/** One entry the agent found: ticked to keep it, and, where the review has Edit, open to edit. */
-export function FoundRow({ entry, name, editing, fields, change }: FoundRowProps) {
+/** One entry the agent found: ticked to keep it, and open in place to edit it. */
+export function FoundRow({ entry, name, editing, problems, fields, change }: FoundRowProps) {
   const { t } = useTranslation();
   const keep = FIELD.keep(entry.id);
-  const open = editing?.open === entry.id;
+  const open = editing.open === entry.id;
   // Done gives the focus back to the row's Edit, where the person pressed it.
   const edit = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(open);
@@ -135,9 +143,10 @@ export function FoundRow({ entry, name, editing, fields, change }: FoundRowProps
               <EntryFields
                 entry={entry}
                 name={name}
+                unnamed={problems[FIELD.entryName(entry.id)] !== undefined}
                 fields={fields}
                 change={change}
-                close={() => editing?.toggle(undefined)}
+                close={() => editing.toggle(undefined)}
               />
             </>
           ) : (
@@ -148,7 +157,7 @@ export function FoundRow({ entry, name, editing, fields, change }: FoundRowProps
           )}
         </div>
       </div>
-      {editing === undefined || open ? null : (
+      {open ? null : (
         <Button
           ref={edit}
           kind="plain"

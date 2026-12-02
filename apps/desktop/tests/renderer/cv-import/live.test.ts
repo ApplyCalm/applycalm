@@ -90,6 +90,8 @@ void test("Save sends the names, the chosen facts and the ticked entries, trimme
       [FIELD.cvName(1)]: "Support, longer",
       [FIELD.contact("phone")]: "+44 7700 900127",
       [FIELD.keep("help")]: "on",
+      // The review starts each entry's name as the agent found it.
+      [FIELD.entryName("help")]: "Help pages",
     }),
   );
   assert.deepEqual(read, {
@@ -148,4 +150,39 @@ void test("with no name in any file or the profile, Save sends the name written,
   });
   const read = readSave(unnamed, formWith({ ...names, [FIELD.fullName]: " Rana Example " }));
   assert.deepEqual("input" in read ? read.input.contact : undefined, { fullName: "Rana Example" });
+});
+
+/** The review's fields as they start, with `edits` written over them. */
+const startedWith =
+  (review: ImportReview, edits: Readonly<Record<string, string>>) =>
+  (name: string): string =>
+    ({ ...startingFields(review), ...edits })[name] ?? "";
+
+void test("Save sends each kept entry the person edited, in their words, and no other", () => {
+  const read = readSave(
+    REVIEW,
+    startedWith(REVIEW, {
+      [FIELD.entryName("help")]: " Help centre pages ",
+      [FIELD.entryText("help")]: "Wrote the help pages.\n\n  Cut the refund tickets. ",
+      [FIELD.entrySkills("help")]: "Writing، SQL",
+    }),
+  );
+  assert.deepEqual("input" in read ? read.input.edits : undefined, [
+    {
+      id: "help",
+      title: "Help centre pages",
+      bullets: ["Wrote the help pages.", "Cut the refund tickets."],
+      skills: ["Writing", "SQL"],
+    },
+  ]);
+});
+
+void test("an edit of an unticked entry is not sent, and an entry left with no name is flagged", () => {
+  const unticked = readSave(
+    REVIEW,
+    startedWith(REVIEW, { [FIELD.keep("help")]: "", [FIELD.entryName("help")]: "Help centre" }),
+  );
+  assert.equal("input" in unticked && "edits" in unticked.input, false);
+  const unnamed = readSave(REVIEW, startedWith(REVIEW, { [FIELD.entryName("help")]: " " }));
+  assert.deepEqual(unnamed, { problems: { [FIELD.entryName("help")]: "required" } });
 });

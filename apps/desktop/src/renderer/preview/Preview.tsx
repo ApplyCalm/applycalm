@@ -83,7 +83,6 @@ function MadeUpPage({ route, state }: PreviewProps) {
       <ImportPage
         route={route}
         view={importView(part)}
-        canEdit
         opened={part === "edit" ? EDITED_ENTRY : undefined}
         state={state}
       />

@@ -13,15 +13,13 @@ import { readSave } from "./live.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
 import { NothingFound, ProviderQuestion, RunRefused, StepFailed } from "./RunNotice.tsx";
-import { BEFORE_RUN, type ImportActions, type ImportView, startingFields } from "./view.ts";
+import { BEFORE_RUN, FIELD, type ImportActions, type ImportView, startingFields } from "./view.ts";
 
 interface ImportPageProps {
   readonly route: string;
   readonly view: ImportView;
   /** What the buttons do, or undefined on a preview page, whose buttons do nothing. */
   readonly actions?: ImportActions;
-  /** Whether each found entry has an Edit that opens its fields in place. */
-  readonly canEdit?: boolean;
   /** The entry open for editing as the page starts, for the preview's picture of one. */
   readonly opened?: string | undefined;
   readonly state: SettingsState;
@@ -54,7 +52,7 @@ type ReviewState = ReturnType<typeof useReviewFields>;
 interface StepProps {
   readonly view: ImportView;
   readonly actions: ImportActions | undefined;
-  readonly editing: EntryEditing | undefined;
+  readonly editing: EntryEditing;
   readonly fields: ReviewState;
 }
 
@@ -93,13 +91,21 @@ function RunNotice({ view, actions }: Pick<StepProps, "view" | "actions">) {
 const canFind = (view: ImportView): boolean =>
   BEFORE_RUN.has(view.step) && "files" in view && view.files.some((file) => file.state === "read");
 
-function MainAction({ view, actions, fields }: Omit<StepProps, "editing">) {
+/** The first entry whose name Save found empty, which opens so its field can say so. */
+function unnamedEntry(review: ImportReview, problems: Readonly<Record<string, "required">>) {
+  const entries = review.groups.flatMap((group) => group.entries);
+  return entries.find((entry) => problems[FIELD.entryName(entry.id)] !== undefined)?.id;
+}
+
+function MainAction({ view, actions, editing, fields }: StepProps) {
   const { t } = useTranslation();
   if (view.step === "review") {
     const save = () => {
       const read = readSave(view.review, fields.fields);
       fields.setProblems("problems" in read ? read.problems : {});
       if ("input" in read) actions?.save(read.input);
+      const unnamed = "problems" in read ? unnamedEntry(view.review, read.problems) : undefined;
+      if (unnamed !== undefined) editing.toggle(unnamed);
     };
     return (
       <Button kind="main" onClick={save}>
@@ -117,17 +123,17 @@ function MainAction({ view, actions, fields }: Omit<StepProps, "editing">) {
 
 /** Adding CVs from files: the person's PDF or DOCX files become CVs and profile entries. */
 export function ImportPage(props: ImportPageProps) {
-  const { route, view, actions, canEdit = false, opened, state } = props;
+  const { route, view, actions, opened, state } = props;
   const { t } = useTranslation();
   const { base } = useFrameData();
   const fields = useReviewFields(view.step === "review" ? view.review : undefined);
   const [open, setOpen] = useState(opened);
-  const editing = canEdit ? { open, toggle: setOpen } : undefined;
+  const editing = { open, toggle: setOpen };
   return (
     <AppFrame screen={route} current="cv" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("import.title")} parent={{ name: t("frame.cv"), href: `${base}cv` }}>
-          <MainAction view={view} actions={actions} fields={fields} />
+          <MainAction view={view} actions={actions} editing={editing} fields={fields} />
         </PageHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col px-6 py-6">

@@ -25,7 +25,7 @@ export function fieldsOf(form: HTMLFormElement): Fields {
   };
 }
 
-const linesOf = (text: string): string[] =>
+export const linesOf = (text: string): string[] =>
   text
     .split(/\r?\n/)
     .map((line) => line.trim())

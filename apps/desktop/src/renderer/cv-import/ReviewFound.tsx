@@ -92,9 +92,9 @@ function JobYears({ group }: { readonly group: ReviewGroup }) {
   );
 }
 
-interface FoundJobProps extends Omit<FieldsProps, "problems"> {
+interface FoundJobProps extends FieldsProps {
   readonly group: ReviewGroup;
-  readonly editing: EntryEditing | undefined;
+  readonly editing: EntryEditing;
 }
 
 /** A job's heading: where, the role, its years, and whether My profile holds it. */
@@ -179,10 +179,10 @@ function ContactChoiceField({ choice, fields, change }: ContactChoiceProps) {
   );
 }
 
-interface GroupsProps extends Omit<FieldsProps, "problems"> {
+interface GroupsProps extends FieldsProps {
   readonly title: string;
   readonly groups: readonly ReviewGroup[];
-  readonly editing: EntryEditing | undefined;
+  readonly editing: EntryEditing;
 }
 
 /** A section of found entries, each under its heading, or nothing when it has none. */
@@ -211,14 +211,12 @@ function NameField({ fields, change, problems }: FieldsProps) {
   );
 }
 
-/** What the review holds and asks. Until the review has Edit, it asks only for unticking. */
-function FoundIntro({ editing }: { readonly editing: EntryEditing | undefined }) {
+/** What the review holds and asks of the person. */
+function FoundIntro() {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-body">
-        {editing === undefined ? t("import.foundUntick") : t("import.found")}
-      </p>
+      <p className="text-body">{t("import.found")}</p>
       <p className="text-small text-ink-muted">{t("import.leftOut")}</p>
     </div>
   );
@@ -226,8 +224,8 @@ function FoundIntro({ editing }: { readonly editing: EntryEditing | undefined })
 
 interface ReviewFoundProps extends FieldsProps {
   readonly review: ImportReview;
-  /** Which entry is open for editing, or undefined while the review has no Edit. */
-  readonly editing: EntryEditing | undefined;
+  /** Which entry is open for editing, and how one opens. */
+  readonly editing: EntryEditing;
 }
 
 /** What the agent found in the files, for the person to check before anything is saved. */
@@ -236,7 +234,7 @@ export function ReviewFound({ review, editing, ...state }: ReviewFoundProps) {
   const { fields, change } = state;
   return (
     <div className="flex flex-col gap-8">
-      <FoundIntro editing={editing} />
+      <FoundIntro />
       <Section title={t("import.cvs")}>
         <ul className="flex flex-col gap-3">
           {review.cvs.map((cv, at) => (
@@ -261,15 +259,13 @@ export function ReviewFound({ review, editing, ...state }: ReviewFoundProps) {
         title={t("profile.experience")}
         groups={review.groups.filter((group) => group.role !== "")}
         editing={editing}
-        fields={fields}
-        change={change}
+        {...state}
       />
       <Groups
         title={t("import.otherEntries")}
         groups={review.groups.filter((group) => group.role === "")}
         editing={editing}
-        fields={fields}
-        change={change}
+        {...state}
       />
       {review.newSkills.length === 0 ? null : (
         <Section title={t("import.newSkills")}>

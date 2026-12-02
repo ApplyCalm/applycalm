@@ -267,3 +267,51 @@ void test("a name the files give cannot be replaced by one the person writes", a
   const refused = await run(folder, Effect.flip(saveImport(PROPOSAL, written)));
   assert.ok(refused instanceof ChoiceRefused);
 });
+
+const EDITED = {
+  id: "handoff",
+  title: "Design handoff kit, second edition",
+  bullets: ["Built the kit.", "Taught the studio to use it."],
+  skills: ["Figma"],
+};
+
+void test("an entry the person edited in the review is saved in their words", async () => {
+  const folder = fresh();
+  await run(folder, saveImport(PROPOSAL, { ...INPUT, edits: [EDITED] }));
+  const byTitle = await titled(folder);
+  const handoff = byTitle.get(EDITED.title);
+  assert.deepEqual(
+    [handoff?.bullets, handoff?.skills, handoff?.roleId],
+    [EDITED.bullets, EDITED.skills, byTitle.get("Frontend engineer")?.id],
+  );
+  assert.equal(byTitle.has("Design handoff kit"), false);
+});
+
+void test("a new job's own lines take the person's words, and keep the job's title", async () => {
+  const folder = fresh();
+  const detailed: ImportProposal = {
+    ...PROPOSAL,
+    entries: PROPOSAL.entries.map((found) =>
+      found.id === "moth" ? { ...found, bullets: ["Worked at the press."] } : found,
+    ),
+  };
+  const edit = { id: "moth", title: "", bullets: ["Ran the press's shop."], skills: ["Shopify"] };
+  const keep = [...INPUT.keep, "moth"];
+  await run(folder, saveImport(detailed, { ...INPUT, keep, edits: [edit] }));
+  const job = (await titled(folder)).get("Web designer");
+  assert.deepEqual([job?.bullets, job?.skills], [edit.bullets, edit.skills]);
+});
+
+void test("an edit the review did not offer is refused, and nothing is saved", async () => {
+  const refusals = [
+    { keep: INPUT.keep, edits: [{ ...EDITED, id: "elsewhere" }] },
+    { keep: ["zines"], edits: [EDITED] },
+    { keep: INPUT.keep, edits: [{ ...EDITED, title: " " }] },
+  ];
+  for (const { keep, edits } of refusals) {
+    const folder = fresh();
+    const refused = await run(folder, Effect.flip(saveImport(PROPOSAL, { ...INPUT, keep, edits })));
+    assert.ok(refused instanceof ChoiceRefused, JSON.stringify(edits));
+    assert.equal((await run(folder, listEntries)).length, 0);
+  }
+});

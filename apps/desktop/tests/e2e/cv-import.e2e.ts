@@ -1,6 +1,6 @@
 // CV import through the real app, in English and in Arabic (ENGINEERING §2.3): the person drops a
-// CV, the fake harness hands back what it holds, the person unticks an entry and presses Save, and
-// My profile holds the rest (ARCHITECTURE §7, step 1).
+// CV, the fake harness hands back what it holds, the person edits one entry, unticks another and
+// presses Save, and My profile holds the rest in their words (ARCHITECTURE §7, step 1).
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -98,6 +98,34 @@ async function dropFile(page: Page, file: string): Promise<void> {
   );
 }
 
+/** The person's own words for the entry they edit in the review. */
+const EDITED = {
+  name: "Help centre pages",
+  text: "Wrote the help pages people read first.\nCut the refund tickets by a third.",
+};
+
+/** A field of the open entry, by its label and the entry's name as the row shows it. */
+const entryField = (page: Page, say: Say, label: string, entry: string) =>
+  page.getByLabel(`${say(label)} ${say("import.entryFieldOf", { entry })}`.trim(), { exact: true });
+
+/**
+ * Opens Help pages in place and writes the person's words over the agent's. A Save with its name
+ * cleared opens the entry again and says the name is needed, and nothing is saved.
+ */
+async function editHelpPages(page: Page, say: Say): Promise<void> {
+  await page
+    .getByRole("button", { name: say("profile.editEntry", { entry: "Help pages" }) })
+    .click();
+  await entryField(page, say, "entry.text", "Help pages").fill(EDITED.text);
+  await entryField(page, say, "entry.name", "Help pages").fill("");
+  await page.getByRole("button", { name: say("import.done") }).click();
+  await page.getByRole("button", { name: say("import.save") }).click();
+  await page.getByText(say("form.required"), { exact: true }).waitFor({ timeout: STEP_MS });
+  await entryField(page, say, "entry.name", "").fill(EDITED.name);
+  await page.getByRole("button", { name: say("import.done") }).click();
+  await page.getByRole("checkbox", { name: EDITED.name }).waitFor();
+}
+
 async function importCv(page: Page, say: Say, file: string): Promise<void> {
   await setPageSize(page, { width: 1280, height: 800 });
   await page
@@ -109,8 +137,9 @@ async function importCv(page: Page, say: Say, file: string): Promise<void> {
   await dropFile(page, file);
   await page.getByText(say("import.read"), { exact: true }).waitFor({ timeout: STEP_MS });
   await page.getByRole("button", { name: say("import.find") }).click();
-  await page.getByText(say("import.foundUntick"), { exact: true }).waitFor({ timeout: STEP_MS });
+  await page.getByText(say("import.found"), { exact: true }).waitFor({ timeout: STEP_MS });
   await page.getByRole("heading", { name: say("import.otherEntries") }).waitFor();
+  await editHelpPages(page, say);
   await page.getByRole("checkbox", { name: "Refund tickets" }).click();
   await page.getByRole("button", { name: say("import.save") }).click();
   await page.locator('[data-screen="profile"]').waitFor({ timeout: STEP_MS });
@@ -121,7 +150,7 @@ for (const [language, file] of [
   ["ar", "رنا.pdf"],
 ] as const) {
   void test(
-    `in ${language}, a CV dropped on the import fills My profile with what was kept`,
+    `in ${language}, a CV dropped on the import fills My profile with what was kept and edited`,
     LIMIT,
     async () => {
       const userData = freshFolder(`cv-import-${language}`);
@@ -139,7 +168,7 @@ for (const [language, file] of [
             role,
             from,
             to,
-            entries: entries.map((entry) => entry.name),
+            entries: entries.map((entry) => [entry.name, entry.text]),
           })),
           [
             {
@@ -147,7 +176,7 @@ for (const [language, file] of [
               role: "Support engineer",
               from: 2021,
               to: undefined,
-              entries: ["Help pages"],
+              entries: [[EDITED.name, EDITED.text]],
             },
           ],
         );

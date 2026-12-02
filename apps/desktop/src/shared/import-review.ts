@@ -56,6 +56,15 @@ export type ImportReview = typeof ImportReviewSchema.Type;
 
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 
+/** A ticked entry the person edited in the review, in their own words, by the agent's id for it. */
+const EntryEditSchema = Schema.Struct({
+  id: Text(64),
+  /** Left as the job's own title for a new job's own lines, which have no name field. */
+  title: Text(200),
+  bullets: Schema.Array(Text(1000)).check(Schema.isMaxLength(30)),
+  skills: Schema.Array(Text(100)).check(Schema.isMaxLength(50)),
+});
+
 /** What the person keeps of the review when they press Save: names, choices and ticked entries. */
 export const ImportSaveSchema = Schema.Struct({
   cvs: Schema.Array(
@@ -74,6 +83,8 @@ export const ImportSaveSchema = Schema.Struct({
   }),
   /** The ids of the entries the person left ticked. */
   keep: Schema.Array(Text(64)).check(Schema.isMaxLength(500)),
+  /** Left out when the person edited no entry. */
+  edits: Schema.optionalKey(Schema.Array(EntryEditSchema).check(Schema.isMaxLength(500))),
 });
 export type ImportSave = typeof ImportSaveSchema.Type;
 
