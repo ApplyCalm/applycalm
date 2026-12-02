@@ -65,6 +65,39 @@ void test("a file is judged by its first bytes, not its name", async () => {
   );
 });
 
+/** The start of a ZIP that names one entry, as a spreadsheet or a Word file names its parts. */
+const zipOf = (entry: string) =>
+  new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode(`....${entry}....`)]);
+
+void test("a ZIP that is not a DOCX, such as a spreadsheet or a Pages file, is not a CV", async () => {
+  const run = openCvImport();
+  const shown = await run.add([
+    { name: "budget.xlsx", bytes: zipOf("xl/workbook.xml") },
+    { name: "portfolio.pages", bytes: zipOf("Index/Document.iwa") },
+  ]);
+  assert.deepEqual(
+    shown.map(({ kind, state }) => ({ kind, state })),
+    [
+      { kind: undefined, state: "notCv" },
+      { kind: undefined, state: "notCv" },
+    ],
+  );
+});
+
+void test("a second file of a name the import holds is turned away unread", async () => {
+  const run = openCvImport();
+  await run.add([file("cv.pdf", "rana.pdf")]);
+  const shown = await run.add([file("cv.docx", "rana.pdf")]);
+  assert.deepEqual(
+    shown.map(({ name, state }) => ({ name, state })),
+    [
+      { name: "rana.pdf", state: "read" },
+      { name: "rana.pdf", state: "added" },
+    ],
+  );
+  assert.equal(run.texts().length, 1);
+});
+
 void test("a damaged PDF is shown as not opened, and gives the agent no text", async () => {
   const run = openCvImport();
   const damaged = new TextEncoder().encode("%PDF-1.7\nthis is not the rest of a PDF");
@@ -100,8 +133,10 @@ void test("an import keeps no more than its limit of files, and says which it tu
 
 void test("a file past the size limit is turned away unread", async () => {
   const run = openCvImport();
-  const [row] = await run.addTooBig("huge.pdf", CV_FILE_BYTES_MAX + 1);
-  assert.deepEqual(row && { state: row.state, size: row.size }, {
+  const head = new TextEncoder().encode("%PDF-1.7");
+  const [row] = await run.addTooBig({ name: "huge.pdf", size: CV_FILE_BYTES_MAX + 1, head });
+  assert.deepEqual(row && { kind: row.kind, state: row.state, size: row.size }, {
+    kind: "pdf",
     state: "tooBig",
     size: CV_FILE_BYTES_MAX + 1,
   });
