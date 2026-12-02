@@ -85,6 +85,9 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const approved = item.approvedAt !== undefined;
+  const unchanged = item.sections.every((section) =>
+    section.lines.every((line) => line.change === undefined),
+  );
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -95,6 +98,9 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
           </p>
         )}
       </div>
+      {unchanged && !approved ? (
+        <p className="text-small text-ink-muted">{t("cv.unchanged")}</p>
+      ) : null}
       <div
         lang={item.language}
         dir={item.language === "ar" ? "rtl" : "ltr"}
@@ -113,6 +119,11 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
           </section>
         ))}
       </div>
+      {item.saveFailed === true && !approved ? (
+        <p role="alert" className="text-small text-danger">
+          {t("cv.saveFailed")}
+        </p>
+      ) : null}
       {approved ? null : (
         <Button kind="main" icon={FileCheck} className="self-end">
           {t("workspace.approveCv")}
