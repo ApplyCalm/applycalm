@@ -1,0 +1,133 @@
+// The fit card's CV (ARCHITECTURE §7, step 2): the agent proposes one of the person's CVs for the
+// job, with why, and only the person's choice sets the CV the application uses. Claude chose these
+// shapes on 2026-12-03 while the owner was away (PROGRESS, Questions).
+import { Clock, Data, Effect, Option, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+import { CvNotFound, listCvs } from "./cvs.ts";
+import { listEntries } from "./profile.ts";
+import { append, changeApplication, noAskWaiting, RunNotFound, runsOf } from "./runs.ts";
+
+const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
+
+const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
+
+/** The CV the agent proposes for the job, and why, each reason one line in the person's language. */
+export const CvProposal = Schema.Struct({
+  cv: Schema.Int,
+  reasons: Schema.Array(line(300)).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
+});
+export type CvProposal = typeof CvProposal.Type;
+
+/** The application's job is not recorded yet, so there is no fit to show the CV with. */
+export class JobNotRecorded extends Data.TaggedError("JobNotRecorded")<{ readonly id: number }> {}
+
+/** A fit card of the application still waits on the person. */
+export class FitOpen extends Data.TaggedError("FitOpen")<{ readonly id: number }> {}
+
+/** The person chose a CV when no fit card waited, as with a card left from before. */
+export class NoFitProposed extends Data.TaggedError("NoFitProposed")<{ readonly id: number }> {}
+
+/**
+ * The person's CVs as the agent reads them: each one's entries the person lets CVs show, in its
+ * order, so the agent never cites an entry kept out of CVs (PROGRESS, Questions 6).
+ */
+export const cvsForAgent = Effect.gen(function* () {
+  const usable = new Set(
+    (yield* listEntries).filter((entry) => entry.useInCvs).map((entry) => entry.id),
+  );
+  return (yield* listCvs).map(({ id, name, language, title, summary, entryIds, lastUsedAt }) => ({
+    id,
+    name,
+    language,
+    title,
+    summary,
+    entryIds: entryIds.filter((entry) => usable.has(entry)),
+    lastUsedAt,
+  }));
+});
+
+const cvExists = (cv: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ id: number }>`SELECT id FROM cvs WHERE id = ${cv}`;
+    if (rows.length === 0) yield* new CvNotFound({ id: cv });
+  });
+
+const Recorded = Schema.Struct({ application: Schema.Int, fit: Schema.NullOr(Schema.String) });
+
+/** The application of run `id`, once its job is recorded. */
+const recordedApplication = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Recorded,
+      execute: (key) => sql`
+        SELECT a.id AS application, a.fit_summary_json AS fit
+        FROM agent_runs r JOIN applications a ON a.id = r.application_id WHERE r.id = ${key}
+      `,
+    });
+    const found = yield* find(id);
+    if (Option.isNone(found)) return yield* new RunNotFound({ id });
+    const { application, fit } = found.value;
+    if (fit === null) return yield* new JobNotRecorded({ id: application });
+    return application;
+  });
+
+/** The fit card of `application` that waits on the person, in whichever run proposed it. */
+const waitingFit = (application: number) =>
+  Effect.gen(function* () {
+    const runs = yield* runsOf(application);
+    const cards = runs.flatMap((run) =>
+      run.events.flatMap((event) =>
+        event.kind === "fit" || event.kind === "cvChoice" ? [{ run: run.id, event }] : [],
+      ),
+    );
+    const last = cards.at(-1);
+    return last?.event.kind === "fit" ? last.run : undefined;
+  });
+
+/** The run whose fit card of `application` waits on the person, or the failure that none does. */
+const cardShown = (application: number) =>
+  Effect.gen(function* () {
+    const run = yield* waitingFit(application);
+    if (run === undefined) return yield* new NoFitProposed({ id: application });
+    return run;
+  });
+
+/**
+ * Keeps the CV run `id` proposes for its application's job, which the fit card shows with the
+ * job's fit. The card waits on the person, so the run proposes nothing more until they choose.
+ */
+export const proposeCv = (id: number, { cv, reasons }: CvProposal) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    const proposing = Effect.gen(function* () {
+      const application = yield* recordedApplication(id);
+      yield* cvExists(cv);
+      yield* noAskWaiting(application);
+      if ((yield* waitingFit(application)) !== undefined) yield* new FitOpen({ id: application });
+      yield* append(id, [{ kind: "fit", cv, reasons, at: happened }]);
+      yield* changeApplication(application, { status: "needs_you" });
+    });
+    yield* sql.withTransaction(proposing);
+  });
+
+/**
+ * Keeps the person's choice on the waiting fit card of `application`: the CV the agent proposed
+ * or another of theirs. The application uses that CV from now on, and the agent works on.
+ */
+export const chooseCv = (application: number, cv: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    const choosing = Effect.gen(function* () {
+      const run = yield* cardShown(application);
+      yield* cvExists(cv);
+      yield* append(run, [{ kind: "cvChoice", cv, at: happened }]);
+      yield* changeApplication(application, { status: "in_progress", cv_id: cv });
+      yield* sql`UPDATE cvs SET last_used_at = ${happened} WHERE id = ${cv}`;
+    });
+    yield* sql.withTransaction(choosing);
+  });
