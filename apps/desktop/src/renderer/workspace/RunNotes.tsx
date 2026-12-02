@@ -23,6 +23,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     serverName: t("run.ended.serverName"),
     stopped: t("run.ended.stopped"),
     byPerson: t("run.ended.byPerson"),
+    noCv: t("run.ended.noCv"),
   };
   const byPerson = item.reason === "byPerson";
   const actions = useRunActions();
