@@ -28,6 +28,8 @@ const view = (runs: readonly JobRun[], working = false, application = unread): J
   runs,
   working,
   codexVersion: "0.173.0",
+  fit: null,
+  cvs: [],
 });
 const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
   state,
@@ -134,4 +136,63 @@ void test("a job the agent read shows its role, company, place and route", () =>
     ["Frontend Engineer, Maps", "Kestrel Maps", "Lisbon or remote", "site"],
   );
   assert.deepEqual(shown.feed, [sent]);
+});
+
+const FIT = { strengths: ["Five years of map front ends"], gaps: ["No Vue 3"] };
+const CVS: JobView["cvs"] = [
+  { id: "3", name: "Maps", language: "en", title: "Frontend engineer" },
+  { id: "4", name: "دعم", language: "ar", title: "مهندسة دعم" },
+];
+const both = (text: string) => ({ en: text, ar: text });
+const proposed: FeedEvent = { kind: "fit", cv: 4, reasons: ["It leads with maps"], at: at(24) };
+const withFit = (runs: readonly JobRun[]): JobView => ({ ...view(runs), fit: FIT, cvs: CVS });
+
+void test("a proposed CV shows on the fit card with the job's fit and every CV, and waits", () => {
+  const shown = applicationOf(withFit([run([opened, proposed])]), NEW, NOW);
+  assert.equal(shown.waiting, "fit");
+  assert.deepEqual(shown.feed.at(-1), {
+    kind: "fit",
+    at: new Date(at(24)),
+    cv: "4",
+    reasons: [both("It leads with maps")],
+    strengths: [both("Five years of map front ends")],
+    gaps: [both("No Vue 3")],
+    cvs: [
+      { id: "3", name: "Maps", language: "en", headline: "Frontend engineer" },
+      { id: "4", name: "دعم", language: "ar", headline: "مهندسة دعم" },
+    ],
+    chosen: false,
+  });
+});
+
+void test("the person's choice names the CV they kept, and Skip settles the card with none", () => {
+  const choice: FeedEvent = { kind: "cvChoice", cv: 3, at: at(26) };
+  const chose = applicationOf(withFit([run([proposed, choice])]), NEW, NOW);
+  assert.equal(chose.waiting, undefined);
+  const card = chose.feed.at(-1);
+  assert.deepEqual(card?.kind === "fit" && [card.cv, card.chosen, card.skipped], [
+    "3",
+    true,
+    undefined,
+  ]);
+  const skip: FeedEvent = { kind: "skip", at: at(26) };
+  const skipped = applicationOf(withFit([run([proposed, skip])]), NEW, NOW);
+  assert.equal(skipped.waiting, undefined);
+  const last = skipped.feed.at(-1);
+  assert.deepEqual(last?.kind === "fit" && [last.cv, last.chosen, last.skipped], [
+    "4",
+    false,
+    true,
+  ]);
+});
+
+void test("with no CV to propose, the feed says so, with Try again", () => {
+  const none: FeedEvent = { kind: "noCv", at: at(27) };
+  const shown = applicationOf(view([run([opened, none])]), NEW, NOW);
+  assert.deepEqual(shown.feed.at(-1), {
+    kind: "ended",
+    at: new Date(at(27)),
+    reason: "noCv",
+    version: "0.173.0",
+  });
 });

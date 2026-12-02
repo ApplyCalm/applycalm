@@ -68,6 +68,8 @@ const bridge: ApplyCalmBridge = {
   tryJobAgain: (application) => done(CHANNELS.tryJobAgain, application),
   confirmJobProvider: (application) => done(CHANNELS.confirmJobProvider, application),
   answerSite: (answer) => done(CHANNELS.answerSite, answer),
+  chooseCv: (choice) => done(CHANNELS.chooseCv, choice),
+  skipJob: (application) => done(CHANNELS.skipJob, application),
   onJobChanged: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
     ipcRenderer.on(CHANNELS.jobChanged, receive);

@@ -4,6 +4,7 @@
 // and the question about another provider before the first run. Drawn on 2026-12-03, after the
 // person's yes: no CV to propose, and the fit card the person skipped.
 import type { Application, FeedItem, StepRow } from "../model.ts";
+import { CVS } from "./cvs.ts";
 import { CODEX_VERSION, OTHER_PROVIDER } from "./import.ts";
 import { kestrel } from "./kestrel.ts";
 import { at } from "./time.ts";
@@ -65,6 +66,7 @@ const SKIPPED: FeedItem = {
   cv: "frontend",
   chosen: false,
   skipped: true,
+  cvs: CVS,
   reasons: [
     {
       en: "It leads with the map renderer you built, which this team owns",
