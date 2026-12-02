@@ -60,6 +60,18 @@ export const KeptPatch = Schema.Union([
 ]);
 export type KeptPatch = typeof KeptPatch.Type;
 
+/** Why the agent stopped and gave the tab to the person (ARCHITECTURE §4.3). */
+export const PauseReason = Schema.Literals([
+  "ready_to_submit",
+  "captcha_or_verification",
+  "login_required",
+  "unknown_question",
+  "sensitive_field",
+  "button_needs_human",
+  "site_not_confirmed",
+]);
+export type PauseReason = typeof PauseReason.Type;
+
 const at = { at: Schema.String };
 export const RunEvent = Schema.Union([
   Schema.Struct({ ...Step.fields, ...at }),
@@ -97,6 +109,30 @@ export const RunEvent = Schema.Union([
     kind: Schema.Literal("tailorApproved"),
     kept: Schema.Array(Schema.Int),
     file: Schema.String,
+    ...at,
+  }),
+  /**
+   * A field the agent filled, by the name the page gives it, from the profile when its value
+   * matched a fact of it (fill.ts).
+   */
+  Schema.Struct({
+    kind: Schema.Literal("filled"),
+    field: Schema.String,
+    from: Schema.Literals(["profile", "other"]),
+    ...at,
+  }),
+  /** A file of the application's folder the agent attached to the field `field`. */
+  Schema.Struct({
+    kind: Schema.Literal("attached"),
+    field: Schema.String,
+    file: Schema.String,
+    ...at,
+  }),
+  /** The agent stopped and gave the tab to the person, for `reason`, with its words to them. */
+  Schema.Struct({
+    kind: Schema.Literal("handoff"),
+    reason: PauseReason,
+    message: Schema.String,
     ...at,
   }),
   Schema.Struct({ ...Ended.fields, ...at }),
