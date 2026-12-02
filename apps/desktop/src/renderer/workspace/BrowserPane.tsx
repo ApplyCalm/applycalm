@@ -151,7 +151,7 @@ export function BrowserPane({ application }: { readonly application: Application
   const { t } = useTranslation();
   const [agent, setAgent] = useState(application.agentDriving);
   // "Hand back" shows only after the person took control from an agent that was filling.
-  const [took, setTook] = useState(false);
+  const [took, setTook] = useState(application.handBack === true);
   const current = application.tabs[0];
   return (
     <section
