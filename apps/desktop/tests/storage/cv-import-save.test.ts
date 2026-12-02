@@ -170,3 +170,69 @@ void test("a contact fact My profile holds as blank takes the one the files give
   assert.equal(profile?.email, "maya@example.com");
   assert.equal(profile?.location, "Leeds");
 });
+
+const titled = async (folder: string) =>
+  new Map((await run(folder, listEntries)).map((found) => [found.title, found]));
+
+void test("an unticked job keeps its title and dates only, and a ticked one its details", async () => {
+  const folder = fresh();
+  const detailed: ImportProposal = {
+    ...PROPOSAL,
+    entries: PROPOSAL.entries.map((found) =>
+      found.type === "role"
+        ? { ...found, bullets: [`Worked at ${found.org}.`], skills: ["CSS"] }
+        : found,
+    ),
+  };
+  await run(folder, saveImport(detailed, { ...INPUT, keep: [...INPUT.keep, "moth"] }));
+  const byTitle = await titled(folder);
+  const details = (title: string) => [byTitle.get(title)?.bullets, byTitle.get(title)?.skills];
+  assert.deepEqual(details("Web designer"), [["Worked at Pale Moth Press."], ["CSS"]]);
+  assert.deepEqual(details("Frontend engineer"), [[], []]);
+});
+
+void test("each entry is saved under the job the review showed it under", async () => {
+  const folder = fresh();
+  const promoted: ImportProposal = {
+    cvs: [cv(EN, "en", "+44 7700 900481", ["eng", "lead", "tiles", "sync"])],
+    entries: [
+      entry({ id: "eng", type: "role", org: "Kestrel Maps", title: "Engineer", startDate: "2019" }),
+      entry({ id: "lead", type: "role", org: "Kestrel Maps", title: "Lead", startDate: "2021-06" }),
+      entry({ id: "tiles", org: "Kestrel Maps", title: "Map tiles", startDate: "2020" }),
+      entry({ id: "sync", org: "Kestrel Maps", title: "Offline sync" }),
+    ].map((found) => (found.id === "eng" ? { ...found, endDate: "2021-05" } : found)),
+  };
+  const input = { cvs: [{ file: EN, name: "Design", title: "Web designer" }], contact: {} };
+  await run(folder, saveImport(promoted, { ...input, keep: ["tiles", "sync"] }));
+  const byTitle = await titled(folder);
+  assert.equal(byTitle.get("Map tiles")?.roleId, byTitle.get("Engineer")?.id);
+  assert.equal(byTitle.get("Offline sync")?.roleId, byTitle.get("Lead")?.id);
+});
+
+void test("a job taken again years later is saved as new, and the CV shows the new one", async () => {
+  const folder = fresh();
+  const {
+    id: _id,
+    files: _files,
+    ...held
+  } = entry({
+    type: "role",
+    org: "Corvid Studio",
+    title: "Frontend engineer",
+    startDate: "2016",
+    endDate: "2018",
+  });
+  const oldId = await run(folder, addEntry({ ...held, useInCvs: true, roleId: null }));
+  const again: ImportProposal = {
+    ...PROPOSAL,
+    entries: PROPOSAL.entries.map((found) =>
+      found.id === "corvid" ? { ...found, startDate: "2024" } : found,
+    ),
+  };
+  await run(folder, saveImport(again, INPUT));
+  const { entries, cvs } = await run(folder, saved);
+  const roles = entries.filter((found) => found.type === "role" && found.org === "Corvid Studio");
+  assert.equal(roles.length, 2);
+  const newId = roles.find((found) => found.id !== oldId)?.id;
+  assert.ok(cvs.every((kept) => kept.entryIds[0] === newId));
+});

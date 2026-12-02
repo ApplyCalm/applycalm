@@ -147,3 +147,57 @@ void test("with no profile yet, every fact a file gives is kept and nothing is l
   );
   assert.deepEqual(review.newSkills, ["Figma", "React", "archiving"]);
 });
+
+void test("a new job's own bullets and skills are an entry the person can untick", () => {
+  const detailed: ImportProposal = {
+    ...PROPOSAL,
+    entries: [
+      entry({ id: "moth", type: "role", org: "Pale Moth Press", title: "Web designer" }),
+      entry({ id: "corvid", type: "role", org: "Corvid Studio", title: "Frontend engineer" }),
+    ].map((found) => ({ ...found, bullets: [`Worked at ${found.org}.`], skills: ["Shopify"] })),
+  };
+  const { groups, newSkills } = reviewOf(detailed, PROFILE, STORED);
+  assert.deepEqual(
+    groups.map((group) => [group.role, group.entries.map((found) => found.id)]),
+    [["Web designer", ["moth"]]],
+    "a job My profile holds shows no card",
+  );
+  assert.equal(groups[0]?.entries[0]?.text, "Worked at Pale Moth Press.");
+  assert.deepEqual(newSkills, ["Shopify"]);
+});
+
+void test("two jobs at one organisation each get a heading, with their own entries", () => {
+  const promoted: ImportProposal = {
+    ...PROPOSAL,
+    entries: [
+      entry({ id: "eng", type: "role", org: "Kestrel Maps", title: "Engineer", startDate: "2019" }),
+      entry({ id: "lead", type: "role", org: "Kestrel Maps", title: "Lead", startDate: "2021-06" }),
+      entry({ id: "tiles", org: "Kestrel Maps", title: "Map tiles", startDate: "2020" }),
+    ].map((found) => (found.id === "eng" ? { ...found, endDate: "2021-05" } : found)),
+  };
+  const shown = reviewOf(promoted, PROFILE, []).groups.map((group) => ({
+    role: group.role,
+    from: group.from,
+    to: group.to,
+    entries: group.entries.map((found) => found.id),
+  }));
+  assert.deepEqual(shown, [
+    { role: "Engineer", from: "2019", to: "2021-05", entries: ["tiles"] },
+    { role: "Lead", from: "2021-06", to: null, entries: [] },
+  ]);
+});
+
+void test("a job taken again years later is new, where My profile holds the old one", () => {
+  const old = stored(1, { type: "role", org: "Corvid Studio", title: "Frontend engineer" });
+  const held = [{ ...old, startDate: "2016", endDate: "2018" }];
+  const again: ImportProposal = {
+    ...PROPOSAL,
+    entries: [
+      entry({ id: "c", type: "role", org: "Corvid Studio", title: "Frontend engineer" }),
+    ].map((found) => ({ ...found, startDate: "2024" })),
+  };
+  assert.deepEqual(
+    reviewOf(again, PROFILE, held).groups.map((group) => [group.role, group.from, group.known]),
+    [["Frontend engineer", "2024", false]],
+  );
+});
