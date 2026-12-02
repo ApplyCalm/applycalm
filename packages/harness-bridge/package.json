@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@applycalm/core": "workspace:*",
+    "@applycalm/resume-engine": "workspace:*",
     "effect": "4.1.6"
   },
   "devDependencies": {
