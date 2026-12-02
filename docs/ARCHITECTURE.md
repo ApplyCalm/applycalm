@@ -442,7 +442,7 @@ Every other click, and pressing Enter inside a form, is refused and turned into 
 
 **Layer 5: the restricted-site list.** On listed sites (LinkedIn and Indeed to start) `ac_browser_navigate`, `ac_browser_snapshot` and `ac_browser_act` return an error. The list is compiled into the app. Playbooks and settings cannot change it. A frame from a listed site inside another site's page is left out of a snapshot, with one line in its place that says so, as the owner chose on 2026-12-02. A read during which a frame goes or moves to another page, so that its site cannot be told, gives nothing, and the agent reads again. When an address the agent opens answers with a redirect to a listed site, the tab stops the redirect before any request reaches that site and stays on the page it was on, as the owner chose on 2026-12-02. A page's own script that moves the tab to a listed site is refused at the next step.
 
-**Layer 6: where personal data may go.** `ac_browser_act` types profile data only into a domain the user confirmed for this application.
+**Layer 6: where personal data may go.** `ac_browser_act` types profile data only into a domain the user confirmed for this application. A key press asks the same, because an arrow key can change a radio or a number, as the owner chose on 2026-12-02.
 
 **Testing.** The guard's decision is a pure function, so most of it is covered by unit and property tests that need no browser. On top of that, a suite of recorded forms (single-page, multi-step, non-English, unusual labels, script-driven buttons) runs against the guard with a scripted agent that tries to submit, on every pull request that touches the guard and on every release. Any agent submission fails the release. See [ENGINEERING §2](./ENGINEERING.md).
 
