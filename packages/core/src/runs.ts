@@ -64,18 +64,24 @@ const isWebAddress = (text: string) => {
 const webAddress = line(2000).check(Schema.makeFilter(isWebAddress));
 const evidence = line(1000);
 
-/** How the agent proposes to apply (ac_route_propose). Only the employer's site needs an address. */
-export const RouteProposal = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("employer_site"), url: webAddress, evidence }),
-  Schema.Struct({
-    kind: Schema.Literals(["board_only", "email"]),
-    url: Schema.optionalKey(webAddress),
-    evidence,
-  }),
-]);
+/**
+ * How the agent proposes to apply (ac_route_propose), one object as MCP takes a tool's parameters.
+ * Only the employer's site needs an address, which proposeRoute checks.
+ */
+export const RouteProposal = Schema.Struct({
+  kind: ApplicationRoute,
+  /** The page that holds the application form. */
+  url: Schema.optionalKey(webAddress),
+  evidence,
+});
 export type RouteProposal = typeof RouteProposal.Type;
 
 export class RunNotFound extends Data.TaggedError("RunNotFound")<{ readonly id: number }> {}
+
+/** A route on the employer's site names no page with the form. */
+export class RouteNeedsAddress extends Data.TaggedError("RouteNeedsAddress")<{
+  readonly id: number;
+}> {}
 
 /** The host is not the one of the address a route on the employer's site gave. */
 export class SiteNotRouted extends Data.TaggedError("SiteNotRouted")<{ readonly domain: string }> {}
@@ -195,16 +201,21 @@ export const proposeRoute = (id: number, route: RouteProposal) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
-    const found: readonly RunEvent[] =
-      route.kind === "employer_site"
-        ? [{ kind: "step", step: "foundApplyPage", detail: route.url, at: happened }]
-        : [];
+    const said: RunEvent = { kind: "agent", text: route.evidence, at: happened };
+    const found = Effect.gen(function* () {
+      if (route.kind !== "employer_site") return [];
+      if (route.url === undefined) return yield* new RouteNeedsAddress({ id });
+      const step: RunEvent = {
+        kind: "step",
+        step: "foundApplyPage",
+        detail: route.url,
+        at: happened,
+      };
+      return [step];
+    });
     const proposing = Effect.gen(function* () {
       yield* noAskWaiting((yield* routeOf(id)).application);
-      const application = yield* append(id, [
-        ...found,
-        { kind: "agent", text: route.evidence, at: happened },
-      ]);
+      const application = yield* append(id, [...(yield* found), said]);
       yield* changeApplication(application, { route: route.kind, apply_url: route.url ?? null });
     });
     yield* sql.withTransaction(proposing);
