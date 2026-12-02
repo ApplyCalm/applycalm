@@ -57,7 +57,7 @@ export const KESTREL_REFUSED = {
   at: at(11, 9),
 };
 
-export const KESTREL_RUN: Readonly<Record<string, RunState>> = {
+const KESTREL_RUN: Readonly<Record<string, RunState>> = {
   reading: {
     unread: true,
     application: {
@@ -102,3 +102,7 @@ export const KESTREL_RUN: Readonly<Record<string, RunState>> = {
     },
   },
 };
+
+/** The state of Kestrel's run the preview's address names, or none for a name it does not draw. */
+export const kestrelRun = (variant: string): RunState | undefined =>
+  Object.hasOwn(KESTREL_RUN, variant) ? KESTREL_RUN[variant] : undefined;
