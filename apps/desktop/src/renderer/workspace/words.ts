@@ -88,6 +88,7 @@ export function stepWords(t: TFunction, step: Step): string {
     savedPdf: t("feed.savedPdf"),
     openedForm: t("feed.openedForm"),
     filledContact: t("feed.filledContact"),
+    filledFields: t("feed.filledFields"),
     attachedCv: t("feed.attachedCv"),
     filledHistory: t("feed.filledHistory"),
     usedSaved: t("feed.usedSaved"),
