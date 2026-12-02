@@ -14,9 +14,16 @@ export interface PageLinks {
   readonly jobLink: string;
   /** Each link of the current snapshot: its reference and the address it points to. */
   readonly links: ReadonlyMap<string, string>;
+  /** The hosts that a link of an earlier snapshot of this application, or a confirmed site, named. */
+  readonly namedHosts: readonly string[];
 }
 
-export type NavigateRefusal = "unknown_link" | "not_web" | "not_a_home_address" | "restricted_site";
+export type NavigateRefusal =
+  | "unknown_link"
+  | "not_web"
+  | "not_a_home_address"
+  | "restricted_site"
+  | "unnamed_host";
 
 export type NavigateDecision =
   | { readonly verdict: "allow"; readonly address: string }
@@ -49,6 +56,20 @@ function addressOf(target: Target, page: PageLinks): NavigateDecision {
   return { verdict: "allow", address: url.href };
 }
 
+const hostOf = (address: string): string | undefined =>
+  parsed(address)?.hostname.replace(/\.$/, "");
+
+/**
+ * A home address opens only on a host the application already named, or a site above one, since a
+ * host the agent made up could carry profile data out in the lookup of its name (§4.4).
+ */
+function isNamed(host: string, page: PageLinks): boolean {
+  const named = [page.jobLink, ...page.links.values()].map(hostOf);
+  return [...named, ...page.namedHosts].some(
+    (name) => name !== undefined && (name === host || name.endsWith(`.${host}`)),
+  );
+}
+
 /** Whether the agent may open the target, and the address ApplyCalm loads when it may. */
 export function decideNavigate(target: Target, page: PageLinks): NavigateDecision {
   const found = addressOf(target, page);
@@ -56,5 +77,7 @@ export function decideNavigate(target: Target, page: PageLinks): NavigateDecisio
   const url = parsed(found.address);
   if (url === undefined || !isWeb(url)) return refuse("not_web");
   if (isRestricted(url.hostname)) return refuse("restricted_site");
+  if (target.kind === "site-home" && !isNamed(url.hostname.replace(/\.$/, ""), page))
+    return refuse("unnamed_host");
   return { verdict: "allow", address: url.href };
 }
