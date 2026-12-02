@@ -39,6 +39,27 @@ void test("the faces cover Latin and Arabic text, in the two weights the templat
   assert.deepEqual([...families], ["IBM Plex Sans", "IBM Plex Sans Arabic"]);
   for (const family of families) {
     const weights = CV_FACES.filter((face) => face.family === family).map((face) => face.weight);
-    assert.deepEqual(weights, [400, 500]);
+    assert.deepEqual([...new Set(weights)], [400, 500]);
+  }
+});
+
+/** Whether `range`, a face's list of code points, holds the character `letter`. */
+const holds = (range: string, letter: string) =>
+  range.split(",").some((part) => {
+    const [from = "", to = from] = part.replace("U+", "").split("-");
+    const point = letter.codePointAt(0) ?? -1;
+    return point >= Number.parseInt(from, 16) && point <= Number.parseInt(to, 16);
+  });
+
+void test("a name such as Şükrü prints in IBM Plex Sans, its Latin Extended face taking the Ş", () => {
+  for (const weight of [400, 500]) {
+    const latin = CV_FACES.filter(
+      (face) => face.family === "IBM Plex Sans" && face.weight === weight,
+    );
+    for (const letter of "Şükrü")
+      assert.ok(
+        latin.some((face) => holds(face.unicodeRange ?? "", letter)),
+        `${letter} ${weight}`,
+      );
   }
 });

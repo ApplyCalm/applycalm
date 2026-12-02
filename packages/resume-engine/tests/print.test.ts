@@ -27,7 +27,8 @@ const CV: PrintableCv = {
   ],
 };
 
-const FONTS = [{ family: "IBM Plex Sans", weight: 400, source: "data:font/woff2;base64,AAAA" }];
+const PLEX = { family: "IBM Plex Sans", weight: 400, source: "data:font/woff2;base64,AAAA" };
+const FONTS = [PLEX];
 
 void test("the page is in the CV's language and direction", () => {
   const html = cvHtml({ ...CV, language: "ar", direction: "rtl" }, FONTS);
@@ -84,6 +85,19 @@ void test("the page names each font it is given, and loads nothing else", () => 
 void test("a font source that is not a data address is refused", () => {
   const remote = [{ family: "IBM Plex Sans", weight: 400, source: "https://example.com/f.woff2" }];
   assert.throws(() => cvHtml(CV, remote), /data address/);
+});
+
+void test("a face for some characters only names them, so another face of its family takes the rest", () => {
+  const ranged = [{ ...PLEX, unicodeRange: "U+0100-02BA,U+1E00-1E9F" }];
+  assert.match(
+    cvHtml(CV, ranged),
+    /format\("woff2"\); unicode-range: U\+0100-02BA,U\+1E00-1E9F; \}/,
+  );
+});
+
+void test("a range of characters that is not a list of code points is refused", () => {
+  const hostile = [{ ...PLEX, unicodeRange: "U+0100; } body { display: none" }];
+  assert.throws(() => cvHtml(CV, hostile), /range of characters/);
 });
 
 void test("a CV with no summary, contact or skills leaves those parts out", () => {
