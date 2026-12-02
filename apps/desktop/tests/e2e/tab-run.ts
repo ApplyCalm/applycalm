@@ -1,6 +1,7 @@
 // What tab-host.ts runs once Electron is ready: the app's tab in a window that never shows, read
 // through the relay, and then by an agent through ApplyCalm's tool server, over MCP as Codex calls
 // it. It writes what it read to the file the test names.
+import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
@@ -48,6 +49,22 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string)
   }
 }
 
+/**
+ * Reads a page that never ends loading, once its document is there, as the agent reads a page
+ * the person opened a while ago whose tracking picture still hangs.
+ */
+async function readStillLoading(reader: PageReader, tab: WebContents, slow: string) {
+  const parsed = once(tab, "dom-ready");
+  // The load ends only when the next page replaces it, which the result notes.
+  const load = tab.loadURL(slow).then(
+    () => "loaded",
+    (cause: unknown) => String(cause),
+  );
+  await parsed;
+  const read = await reader.snapshot();
+  return { read, loading: tab.isLoading(), load };
+}
+
 export async function readTab({ page, result, restricted }: Run): Promise<void> {
   const window = new BrowserWindow({
     show: false,
@@ -64,6 +81,8 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   await tab.page.executeJavaScript(addWidget(account));
   const widget = await reader.snapshot();
   const tools = await askAsAgent(reader, tab.page, account);
+  const slow = await readStillLoading(reader, tab.page, new URL("/slow", page).href);
   await reader.close();
-  writeFileSync(result, `${JSON.stringify({ blank, employer, widget, tools })}\n`);
+  const still = { read: slow.read, loading: slow.loading };
+  writeFileSync(result, `${JSON.stringify({ blank, employer, widget, tools, still })}\n`);
 }
