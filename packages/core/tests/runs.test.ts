@@ -15,6 +15,7 @@ import {
   NoSiteAsked,
   RouteNeedsAddress,
   RouteProposal,
+  RunEnded,
   SiteAskOpen,
   proposeRoute,
   RunNotFound,
@@ -308,6 +309,25 @@ void test("while an ask waits on the person, the run takes no new route or ask",
     assert.ok((await failure(folder, proposeRoute(runId, elsewhere))) instanceof SiteAskOpen);
     assert.ok((await failure(folder, askSite(runId, HOST))) instanceof SiteAskOpen);
     assert.deepEqual(await applyUrl(folder), [{ route: "employer_site", applyUrl: FORM }]);
+  }));
+
+void test("a run that ended takes nothing more from the agent, and the person's answer still lands", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
+    await atTime(folder, NOW, askSite(runId, HOST));
+    await atTime(folder, NOW, endRun(runId, "ended", { kind: "ended", reason: "byPerson" }));
+    const said: RunEventInput = { kind: "agent", text: "Found the form." };
+    assert.ok((await failure(folder, addRunEvent(runId, said))) instanceof RunEnded);
+    const elsewhere = { ...ON_SITE, url: "https://kestrelmaps.example/apply" };
+    assert.ok((await failure(folder, proposeRoute(runId, elsewhere))) instanceof RunEnded);
+    await atTime(folder, NOW + MINUTE, answerSite(application, { domain: HOST, confirmed: true }));
+    assert.deepEqual(await run(storageLayer(folder), confirmedHosts(application)), [HOST]);
+    const [kept] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(
+      kept?.events.map((event) => event.kind),
+      ["step", "agent", "site", "ended", "siteAnswer"],
+    );
   }));
 
 void test("an ask an earlier run left is answered in that run", () =>
