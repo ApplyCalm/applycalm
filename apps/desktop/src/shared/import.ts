@@ -61,3 +61,14 @@ export type CvFileRow = typeof CvFileRowSchema.Type;
 export const RowIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,6}$/));
 
 export const parseCvFileRows = Schema.decodeUnknownSync(Schema.Array(CvFileRowSchema));
+
+/** Why Codex would not run an import, in words the page has for each. */
+export const RefusedReasonSchema = Schema.Literals([
+  "codexMissing",
+  "codexVersion",
+  "signedOut",
+  "provider",
+  "serverName",
+  "stopped",
+]);
+export type RefusedReason = typeof RefusedReasonSchema.Type;

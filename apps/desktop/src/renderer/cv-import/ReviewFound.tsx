@@ -120,6 +120,9 @@ function FoundJobEntries({ job }: { readonly job: FoundJob }) {
         </span>
       </h3>
       <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-raised">
+        {job.details === undefined ? null : (
+          <FoundRow entry={{ ...job.details, name: t("import.jobDetails", { role: job.role }) }} />
+        )}
         {job.entries.map((entry) => (
           <FoundRow key={entry.id} entry={entry} />
         ))}

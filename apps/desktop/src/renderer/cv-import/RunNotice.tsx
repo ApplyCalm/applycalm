@@ -1,0 +1,87 @@
+import { CircleAlert, FileSearch, Globe, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import type { RefusedReason } from "../../shared/import.ts";
+import { useFrameData } from "../frame/frame-data.ts";
+import { Button, FOCUS, Icon } from "@applycalm/ui";
+
+interface NoticeProps {
+  readonly icon: LucideIcon;
+  readonly iconClass: string;
+  readonly title: string;
+  readonly children: ReactNode;
+}
+
+/** What became of the agent's run, above the files it was given. */
+function Notice({ icon, iconClass, title, children }: NoticeProps) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-3 rounded-card border border-line bg-raised p-4"
+    >
+      <Icon icon={icon} className={`mt-0.5 ${iconClass}`} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-body font-medium">{title}</p>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The person's Codex sends its runs to a provider other than OpenAI. ApplyCalm names it and asks
+ * once before the first run, and again when the setting changes (ARCHITECTURE §3.3).
+ */
+export function ProviderQuestion({ provider }: { readonly provider: string }) {
+  const { t } = useTranslation();
+  return (
+    <Notice icon={Globe} iconClass="text-attention" title={t("import.providerTitle")}>
+      <p className="text-small text-ink-muted">{t("import.providerAsk", { provider })}</p>
+      <p className="text-small text-ink-muted">{t("import.providerOnce")}</p>
+      <Button kind="quiet" className="mt-2 w-fit">
+        {t("import.providerYes")}
+      </Button>
+    </Notice>
+  );
+}
+
+/** Codex would not run, why, and what the person can do before pressing Find entries again. */
+export function RunRefused({
+  reason,
+  version,
+}: {
+  readonly reason: Exclude<RefusedReason, "provider">;
+  readonly version: string;
+}) {
+  const { t } = useTranslation();
+  // Each reason's words by its whole key, so every message is found where it is used.
+  const words: Record<Exclude<RefusedReason, "provider">, string> = {
+    codexMissing: t("import.refused.codexMissing", { version }),
+    codexVersion: t("import.refused.codexVersion", { version }),
+    signedOut: t("import.refused.signedOut"),
+    serverName: t("import.refused.serverName"),
+    stopped: t("import.refused.stopped"),
+  };
+  return (
+    <Notice icon={CircleAlert} iconClass="text-attention" title={t("import.refusedTitle")}>
+      <p className="text-small text-ink-muted">{words[reason]}</p>
+    </Notice>
+  );
+}
+
+/** The run ended and the agent handed back no entry. */
+export function NothingFound() {
+  const { t } = useTranslation();
+  const { base } = useFrameData();
+  return (
+    <Notice icon={FileSearch} iconClass="text-ink-muted" title={t("import.nothing")}>
+      <p className="text-small text-ink-muted">{t("import.nothingHelp")}</p>
+      <a
+        href={`${base}profile`}
+        className={`mt-2 inline-flex h-9 w-fit items-center rounded-control border border-line-strong bg-raised px-3 text-body font-medium text-ink hover:bg-sunken ${FOCUS}`}
+      >
+        {t("import.openProfile")}
+      </a>
+    </Notice>
+  );
+}

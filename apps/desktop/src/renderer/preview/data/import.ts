@@ -9,9 +9,11 @@ export type ReadState =
   | "unopened"
   | "notCv"
   | "tooBig"
-  | "tooMany";
+  | "tooMany"
+  | "added";
 
 export interface ImportFile {
+  readonly id: string;
   readonly name: string;
   /** Left out for a file that is neither. */
   readonly kind?: "PDF" | "DOCX";
@@ -22,19 +24,33 @@ export interface ImportFile {
 const ENGLISH_FILE = "maya-haddad-design.pdf";
 const ARABIC_FILE = "مايا-حداد-تصميم.docx";
 
-export const FILES: readonly ImportFile[] = [
-  { name: ENGLISH_FILE, kind: "PDF", kilobytes: 184, state: "read" },
-  { name: ARABIC_FILE, kind: "DOCX", kilobytes: 41, state: "sorting" },
-  { name: "cv-scan-2017.pdf", kind: "PDF", kilobytes: 2256, state: "pictures" },
+/** The files read, before the person presses Find entries. */
+export const READY_FILES: readonly ImportFile[] = [
+  { id: "1", name: ENGLISH_FILE, kind: "PDF", kilobytes: 184, state: "read" },
+  { id: "2", name: ARABIC_FILE, kind: "DOCX", kilobytes: 41, state: "read" },
 ];
+
+/** The agent's run: every file read is sorted at once, and a scan of pictures is left out. */
+export const FILES: readonly ImportFile[] = [
+  { id: "1", name: ENGLISH_FILE, kind: "PDF", kilobytes: 184, state: "sorting" },
+  { id: "2", name: ARABIC_FILE, kind: "DOCX", kilobytes: 41, state: "sorting" },
+  { id: "3", name: "cv-scan-2017.pdf", kind: "PDF", kilobytes: 2256, state: "pictures" },
+];
+
+/** The version of Codex ApplyCalm runs, which a refusal names. */
+export const CODEX_VERSION = "0.173.0";
+
+/** Where a person's Codex settings send its runs, when not to OpenAI. */
+export const OTHER_PROVIDER = "https://llm.example.com/v1";
 
 /** Each way a file can fail, beside one that was read, for the page of those states. */
 export const PROBLEM_FILES: readonly ImportFile[] = [
-  { name: ENGLISH_FILE, kind: "PDF", kilobytes: 184, state: "read" },
-  { name: "cv-2019-old.pdf", kind: "PDF", kilobytes: 96, state: "unopened" },
-  { name: "portfolio-notes.pages", kilobytes: 812, state: "notCv" },
-  { name: "cv-with-photos.pdf", kind: "PDF", kilobytes: 14_336, state: "tooBig" },
-  { name: "cv-eleventh.docx", kind: "DOCX", kilobytes: 38, state: "tooMany" },
+  { id: "4", name: ENGLISH_FILE, kind: "PDF", kilobytes: 184, state: "read" },
+  { id: "5", name: "cv-2019-old.pdf", kind: "PDF", kilobytes: 96, state: "unopened" },
+  { id: "6", name: "portfolio-notes.pages", kilobytes: 812, state: "notCv" },
+  { id: "7", name: "cv-with-photos.pdf", kind: "PDF", kilobytes: 14_336, state: "tooBig" },
+  { id: "8", name: "cv-eleventh.docx", kind: "DOCX", kilobytes: 38, state: "tooMany" },
+  { id: "9", name: ENGLISH_FILE, kind: "PDF", kilobytes: 184, state: "added" },
 ];
 
 /** A CV the import keeps, one for each file it read. */
@@ -68,6 +84,8 @@ export interface FoundEntry {
 }
 
 export interface FoundJob {
+  /** A new job's own bullets and skills, which the person can untick. */
+  readonly details?: FoundEntry;
   readonly company: string;
   readonly role: string;
   readonly from: number;
@@ -95,6 +113,13 @@ export const FOUND_JOBS: readonly FoundJob[] = [
     ],
   },
   {
+    details: {
+      id: "moth",
+      name: "Web designer",
+      text: "Ran the press's website and its online shop on my own.",
+      skills: ["Shopify"],
+      files: [ENGLISH_FILE],
+    },
     company: "Pale Moth Press",
     role: "Web designer",
     from: 2018,
@@ -119,4 +144,4 @@ export const FOUND_JOBS: readonly FoundJob[] = [
   },
 ];
 
-export const FOUND_SKILLS: readonly string[] = ["Figma", "Print layout", "Archiving"];
+export const FOUND_SKILLS: readonly string[] = ["Figma", "Shopify", "Print layout", "Archiving"];
