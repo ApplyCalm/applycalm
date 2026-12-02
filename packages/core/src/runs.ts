@@ -62,6 +62,10 @@ export const RunEvent = Schema.Union([
   }),
   /** The CV the person chose on the fit card. */
   Schema.Struct({ kind: Schema.Literal("cvChoice"), cv: Schema.Int, ...at }),
+  /** The person skipped the job on the fit card. */
+  Schema.Struct({ kind: Schema.Literal("skip"), ...at }),
+  /** The person has no CV, so no turn could propose one. */
+  Schema.Struct({ kind: Schema.Literal("noCv"), ...at }),
   Schema.Struct({ ...Ended.fields, ...at }),
   Schema.Struct({ ...AsksProvider.fields, ...at }),
 ]);
@@ -226,7 +230,7 @@ export const runsOf = (application: number) =>
   });
 
 /** The site ask of `application` that waits on the person, in whichever run asked it. */
-const waitingAsk = (application: number) =>
+export const waitingAsk = (application: number) =>
   Effect.gen(function* () {
     const runs = yield* runsOf(application);
     const asks = runs.flatMap((run) =>
