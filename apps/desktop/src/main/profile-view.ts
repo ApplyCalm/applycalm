@@ -48,7 +48,8 @@ const entryOf = (row: StoredEntry): Entry => ({
   id: String(row.id),
   name: row.title,
   text: row.bullets.join("\n"),
-  skills: row.skills,
+  // A skill typed twice shows once, as the profile's list of skills shows it.
+  skills: [...new Set(row.skills)],
   useInCvs: row.useInCvs,
 });
 
