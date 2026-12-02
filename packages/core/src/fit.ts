@@ -8,6 +8,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { applicationFolder, JobRecord } from "./applications.ts";
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { listEntries } from "./profile.ts";
+import type { RunEvent } from "./run-events.ts";
 import {
   append,
   atWork,
@@ -226,8 +227,15 @@ export const noteNoCv = (application: number) =>
   });
 
 /** The turn an application goes on with, or "noCv" when that is the fit turn and no CV exists. */
-export type DueTurn = "job" | "fit" | "noCv" | "none";
+export type DueTurn = "job" | "fit" | "noCv" | "tailor" | "none";
 const due = (turn: DueTurn) => turn;
+
+/** After a CV was proposed: tailoring once the person chose one, until its changes are kept. */
+const tailorDue = (events: readonly RunEvent[]): DueTurn => {
+  const answer = events.findLast((event) => event.kind === "cvChoice" || event.kind === "skip");
+  if (answer?.kind !== "cvChoice") return "none";
+  return events.some((event) => event.kind === "tailor") ? "none" : "tailor";
+};
 
 /** Whether the job of `application` is recorded and its route ready for a CV. */
 const readyForCv = (application: number) =>
@@ -249,13 +257,13 @@ const readyForCv = (application: number) =>
 /**
  * The turn `application` is due, as Try again and the person's yes go on (PROGRESS, Questions 12):
  * the first turn until the job and its route are kept, and on the employer's site its host
- * confirmed, then the fit turn. None is due while the person has a card to answer, or once a CV
- * was proposed, until tailoring is built.
+ * confirmed, then the fit turn, and after the person's Tailor and fill the tailoring turn, until
+ * its changes are kept. None is due while the person has a card to answer.
  */
 export const dueTurn = (application: number) =>
   Effect.gen(function* () {
     const events = (yield* runsOf(application)).flatMap((run) => run.events);
-    if (events.some((event) => event.kind === "fit")) return due("none");
+    if (events.some((event) => event.kind === "fit")) return due(tailorDue(events));
     if ((yield* waitingAsk(application)) !== undefined) return due("none");
     if (!(yield* readyForCv(application))) return due("job");
     return due((yield* listCvs).length === 0 ? "noCv" : "fit");

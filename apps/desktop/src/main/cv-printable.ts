@@ -1,6 +1,7 @@
 // A stored CV as the print template takes it (ARCHITECTURE §7, step 4). The owner chose on
 // 2026-12-02 that a CV prints as jobs with their entries, then education and certifications.
 import type { StoredCv } from "@applycalm/core/cvs";
+import { cvSkills } from "@applycalm/core/tailor";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { PrintableCv, PrintableEntry, PrintableSection } from "@applycalm/resume-engine/print";
 import type { i18n } from "i18next";
@@ -111,7 +112,7 @@ export function printableCv(
     ),
     summary: cv.summary,
     skillsHeading: words.skills,
-    skills: [...new Set(shown.flatMap((found) => found.skills))],
+    skills: cvSkills(shown),
     sections: [
       ...section(words.experience, jobsOf(shown, entries, words)),
       ...section(

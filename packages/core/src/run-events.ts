@@ -37,6 +37,29 @@ const AsksProvider = Schema.Struct({ kind: Schema.Literal("provider"), provider:
 export const RunEndNote = Schema.Union([Ended, AsksProvider]);
 export type RunEndNote = typeof RunEndNote.Type;
 
+const Cites = Schema.Array(Schema.Int);
+
+/**
+ * A change to the chosen CV that a tailoring turn kept, as the CV engine's `Patch` holds it
+ * (resume-engine/patches.ts), which checked it first. Each cites the profile entries it draws on.
+ */
+export const KeptPatch = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("replace_summary"), text: Schema.String, cites: Cites }),
+  Schema.Struct({
+    kind: Schema.Literal("reorder_skills"),
+    skills: Schema.Array(Schema.String),
+    cites: Cites,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("rewrite_bullet"),
+    entry: Schema.Int,
+    bullet: Schema.Int,
+    text: Schema.String,
+    cites: Cites,
+  }),
+]);
+export type KeptPatch = typeof KeptPatch.Type;
+
 const at = { at: Schema.String };
 export const RunEvent = Schema.Union([
   Schema.Struct({ ...Step.fields, ...at }),
@@ -62,6 +85,20 @@ export const RunEvent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("skip"), ...at }),
   /** The person has no CV, so no turn could propose one. */
   Schema.Struct({ kind: Schema.Literal("noCv"), ...at }),
+  /** The changes to CV `cv` a tailoring turn kept, which wait on the person (tailor.ts). */
+  Schema.Struct({
+    kind: Schema.Literal("tailor"),
+    cv: Schema.Int,
+    patches: Schema.Array(KeptPatch),
+    ...at,
+  }),
+  /** The person approved the CV with the changes at the places `kept`, saved as PDF `file`. */
+  Schema.Struct({
+    kind: Schema.Literal("tailorApproved"),
+    kept: Schema.Array(Schema.Int),
+    file: Schema.String,
+    ...at,
+  }),
   Schema.Struct({ ...Ended.fields, ...at }),
   Schema.Struct({ ...AsksProvider.fields, ...at }),
 ]);

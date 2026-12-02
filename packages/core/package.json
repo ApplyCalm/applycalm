@@ -12,6 +12,7 @@
     "./applications": "./src/applications.ts",
     "./runs": "./src/runs.ts",
     "./run-events": "./src/run-events.ts",
+    "./tailor": "./src/tailor.ts",
     "./fit": "./src/fit.ts"
   },
   "dependencies": {
