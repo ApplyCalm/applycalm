@@ -1,0 +1,223 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect, Layer } from "effect";
+import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
+import { addApplication, listApplications, type NewApplication } from "../src/applications.ts";
+import {
+  addRunEvent,
+  answerSite,
+  askSite,
+  confirmedHosts,
+  endRun,
+  NoSiteAsked,
+  proposeRoute,
+  RunNotFound,
+  SiteNotRouted,
+  type RouteProposal,
+  type RunEventInput,
+  runsOf,
+  startRun,
+} from "../src/runs.ts";
+import { storageLayer } from "../src/storage.ts";
+import { inFolder, plain, run } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const KESTREL: NewApplication = {
+  company: null,
+  roleTitle: null,
+  location: null,
+  sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
+  status: "in_progress",
+};
+const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
+const HOST = "apply.workable.example";
+const EVIDENCE = "Kestrel Maps' careers page links to this form.";
+const ON_SITE: RouteProposal = { kind: "employer_site", url: FORM, evidence: EVIDENCE };
+
+// 2026-12-02 at 09:30 UTC, then a minute at a time, so each saved time is known.
+const NOW = Date.UTC(2026, 11, 2, 9, 30);
+const MINUTE = 60_000;
+const iso = (at: number) => new Date(at).toISOString();
+const withClock = (folder: string) => Layer.merge(storageLayer(folder), TestClock.layer());
+const atTime = <A, E>(
+  folder: string,
+  at: number,
+  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
+) => run(withClock(folder), TestClock.setTime(at).pipe(Effect.andThen(effect)));
+/** The kind of error `effect` fails with. */
+const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+  run(storageLayer(folder), Effect.flip(effect));
+
+/** A new application and a run of it, both started at NOW. */
+const started = async (folder: string) => {
+  const application = await atTime(folder, NOW, addApplication(KESTREL));
+  const runId = await atTime(folder, NOW, startRun(application, "codex"));
+  return { application, runId };
+};
+
+const applyUrl = (folder: string) =>
+  run(
+    storageLayer(folder),
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return plain(yield* sql`SELECT route, apply_url AS applyUrl FROM applications`);
+    }),
+  );
+
+void test("a run starts working with no events, and keeps each event in order with its time", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    const opened: RunEventInput = {
+      kind: "step",
+      step: "openedJob",
+      detail: "https://jobs.example.com/kestrel-maps/frontend",
+    };
+    await atTime(folder, NOW + MINUTE, addRunEvent(runId, opened));
+    await atTime(folder, NOW + 2 * MINUTE, addRunEvent(runId, { kind: "step", step: "readJob" }));
+    assert.deepEqual(await run(storageLayer(folder), runsOf(application)), [
+      {
+        id: runId,
+        state: "working",
+        startedAt: iso(NOW),
+        endedAt: null,
+        events: [
+          { ...opened, at: iso(NOW + MINUTE) },
+          { kind: "step", step: "readJob", at: iso(NOW + 2 * MINUTE) },
+        ],
+      },
+    ]);
+  }));
+
+void test("a run ends as it ended, at the time it ended", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    await atTime(folder, NOW + MINUTE, endRun(runId, "failed"));
+    const [ended] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual([ended?.state, ended?.endedAt], ["failed", iso(NOW + MINUTE)]);
+  }));
+
+void test("each application lists only its own runs, the first first", () =>
+  inFolder(async (folder) => {
+    const first = await started(folder);
+    const second = await atTime(folder, NOW, startRun(first.application, "codex"));
+    const other = await started(folder);
+    const ids = async (application: number) =>
+      (await run(storageLayer(folder), runsOf(application))).map((each) => each.id);
+    assert.deepEqual(await ids(first.application), [first.runId, second]);
+    assert.deepEqual(await ids(other.application), [other.runId]);
+  }));
+
+void test("a route on the employer's site keeps its address, and the feed shows it and the evidence", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    await atTime(folder, NOW + MINUTE, proposeRoute(runId, ON_SITE));
+    assert.deepEqual(await applyUrl(folder), [{ route: "employer_site", applyUrl: FORM }]);
+    const [saved] = await run(storageLayer(folder), listApplications);
+    assert.equal(saved?.updatedAt, iso(NOW + MINUTE));
+    const [kept] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(kept?.events, [
+      { kind: "step", step: "foundApplyPage", detail: FORM, at: iso(NOW + MINUTE) },
+      { kind: "agent", text: EVIDENCE, at: iso(NOW + MINUTE) },
+    ]);
+  }));
+
+void test("a route with no employer's page keeps no address and finds no apply page", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    await atTime(
+      folder,
+      NOW + MINUTE,
+      proposeRoute(runId, { kind: "board_only", evidence: EVIDENCE }),
+    );
+    assert.deepEqual(await applyUrl(folder), [{ route: "board_only", applyUrl: null }]);
+    const [kept] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(kept?.events, [{ kind: "agent", text: EVIDENCE, at: iso(NOW + MINUTE) }]);
+  }));
+
+void test("a site ask names the host of the route's address, and waits on the person", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    await atTime(folder, NOW + MINUTE, proposeRoute(runId, ON_SITE));
+    // A host the route did not give, or a route with no site, is refused, and nothing is kept.
+    assert.ok(
+      (await failure(folder, askSite(runId, "kestrelmaps.example"))) instanceof SiteNotRouted,
+    );
+    await atTime(folder, NOW + 2 * MINUTE, askSite(runId, "Apply.Workable.Example"));
+    const [kept] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(kept?.events.at(-1), {
+      kind: "site",
+      address: FORM,
+      domain: HOST,
+      at: iso(NOW + 2 * MINUTE),
+    });
+    assert.equal(kept?.events.length, 3);
+    const [saved] = await run(storageLayer(folder), listApplications);
+    assert.equal(saved?.status, "needs_you");
+    // An ask confirms nothing: only the person's answer does.
+    assert.deepEqual(await run(storageLayer(folder), confirmedHosts(application)), []);
+  }));
+
+void test("a site ask before a route on the employer's site is refused", () =>
+  inFolder(async (folder) => {
+    const { runId } = await started(folder);
+    assert.ok((await failure(folder, askSite(runId, HOST))) instanceof SiteNotRouted);
+    await atTime(folder, NOW, proposeRoute(runId, { kind: "email", evidence: EVIDENCE }));
+    assert.ok((await failure(folder, askSite(runId, HOST))) instanceof SiteNotRouted);
+  }));
+
+void test("the person's yes confirms the host for that application only", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    const other = await started(folder);
+    await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
+    await atTime(folder, NOW, askSite(runId, HOST));
+    await atTime(folder, NOW + MINUTE, answerSite(application, true));
+    assert.deepEqual(await run(storageLayer(folder), confirmedHosts(application)), [HOST]);
+    assert.deepEqual(await run(storageLayer(folder), confirmedHosts(other.application)), []);
+    const [kept] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(kept?.events.at(-1), {
+      kind: "siteAnswer",
+      confirmed: true,
+      at: iso(NOW + MINUTE),
+    });
+    const saved = await run(storageLayer(folder), listApplications);
+    assert.equal(saved.find((each) => each.id === application)?.status, "in_progress");
+  }));
+
+void test("Not this site keeps the answer and confirms nothing", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
+    await atTime(folder, NOW, askSite(runId, HOST));
+    await atTime(folder, NOW + MINUTE, answerSite(application, false));
+    assert.deepEqual(await run(storageLayer(folder), confirmedHosts(application)), []);
+    const [kept] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(kept?.events.at(-1), {
+      kind: "siteAnswer",
+      confirmed: false,
+      at: iso(NOW + MINUTE),
+    });
+  }));
+
+void test("an answer with no open ask is refused, so a second press confirms nothing more", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    assert.ok((await failure(folder, answerSite(application, true))) instanceof NoSiteAsked);
+    await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
+    await atTime(folder, NOW, askSite(runId, HOST));
+    await atTime(folder, NOW, answerSite(application, false));
+    assert.ok((await failure(folder, answerSite(application, true))) instanceof NoSiteAsked);
+    assert.deepEqual(await run(storageLayer(folder), confirmedHosts(application)), []);
+  }));
+
+void test("a run that is not kept takes no event, route or ask", () =>
+  inFolder(async (folder) => {
+    const missing = 99;
+    assert.ok(
+      (await failure(folder, addRunEvent(missing, { kind: "step", step: "readJob" }))) instanceof
+        RunNotFound,
+    );
+    assert.ok((await failure(folder, proposeRoute(missing, ON_SITE))) instanceof RunNotFound);
+    assert.ok((await failure(folder, askSite(missing, HOST))) instanceof RunNotFound);
+  }));

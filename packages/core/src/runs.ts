@@ -1,0 +1,272 @@
+// An application's runs: what the agent did in each, which the Workspace's feed shows, the route it
+// found and the site it asks the person to confirm (ARCHITECTURE §5 and §6.2).
+import { Clock, Data, Effect, Option, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+import { ApplicationRoute } from "./applications.ts";
+
+const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
+
+/** A step of the agent's that the feed names. */
+export const RunStep = Schema.Literals(["openedJob", "readJob", "foundApplyPage"]);
+
+const Step = Schema.Struct({
+  kind: Schema.Literal("step"),
+  step: RunStep,
+  /** The address the step acted on. */
+  detail: Schema.optionalKey(Schema.String),
+});
+/** The agent's own words to the person, such as why it chose a route. */
+const Said = Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String });
+
+/** What a run's host adds to its feed. A route, a site ask and its answer have calls of their own. */
+export const RunEventInput = Schema.Union([Step, Said]);
+export type RunEventInput = typeof RunEventInput.Type;
+
+const at = { at: Schema.String };
+export const RunEvent = Schema.Union([
+  Schema.Struct({ ...Step.fields, ...at }),
+  Schema.Struct({ ...Said.fields, ...at }),
+  /** The address the agent is about to fill, and the host the person confirms or not. */
+  Schema.Struct({
+    kind: Schema.Literal("site"),
+    address: Schema.String,
+    domain: Schema.String,
+    ...at,
+  }),
+  Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
+]);
+export type RunEvent = typeof RunEvent.Type;
+const EventsJson = Schema.fromJsonString(Schema.Array(RunEvent));
+
+export const RunState = Schema.Literals(["working", "ended", "failed"]);
+
+/** A run as the feed shows it, its events the first first. */
+export const StoredRun = Schema.Struct({
+  id: Schema.Int,
+  state: RunState,
+  startedAt: Schema.String,
+  endedAt: Schema.NullOr(Schema.String),
+  events: Schema.Array(RunEvent),
+});
+export type StoredRun = typeof StoredRun.Type;
+
+const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
+const webAddress = line(2000).check(
+  Schema.makeFilter((text: string) => /^https?:\/\//.test(text) && URL.canParse(text)),
+);
+const evidence = line(1000);
+
+/** How the agent proposes to apply (ac_route_propose). Only the employer's site needs an address. */
+export const RouteProposal = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("employer_site"), url: webAddress, evidence }),
+  Schema.Struct({
+    kind: Schema.Literals(["board_only", "email"]),
+    url: Schema.optionalKey(webAddress),
+    evidence,
+  }),
+]);
+export type RouteProposal = typeof RouteProposal.Type;
+
+export class RunNotFound extends Data.TaggedError("RunNotFound")<{ readonly id: number }> {}
+
+/** The host is not the one of the address a route on the employer's site gave. */
+export class SiteNotRouted extends Data.TaggedError("SiteNotRouted")<{ readonly domain: string }> {}
+
+export class NoSiteAsked extends Data.TaggedError("NoSiteAsked")<{ readonly id: number }> {}
+
+/** Starts a run of application `application` on harness `harness`, and answers with its id. */
+export const startRun = (application: number, harness: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const started = yield* now;
+    const start = SqlSchema.findOne({
+      Request: Schema.Int,
+      Result: Schema.Struct({ id: Schema.Int }),
+      execute: (key) => sql`
+        INSERT INTO agent_runs ${sql.insert({
+          application_id: key,
+          harness_id: harness,
+          state: "working",
+          events_json: "[]",
+          started_at: started,
+        })} RETURNING id
+      `,
+    });
+    return (yield* start(application)).id;
+  });
+
+/** Ends run `id` as it ended. */
+export const endRun = (id: number, state: "ended" | "failed") =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const ended = yield* now;
+    yield* sql`UPDATE agent_runs SET ${sql.update({ state, ended_at: ended })} WHERE id = ${id}`;
+  });
+
+const Kept = Schema.Struct({ application: Schema.Int, events: EventsJson });
+
+/** Adds `events` to run `id`, and answers with the run's application. Run it in a transaction. */
+const append = (id: number, events: readonly RunEvent[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Kept,
+      execute: (key) => sql`
+        SELECT application_id AS application, events_json AS events FROM agent_runs
+        WHERE id = ${key}
+      `,
+    });
+    const found = yield* find(id);
+    if (Option.isNone(found)) return yield* new RunNotFound({ id });
+    const kept = JSON.stringify([...found.value.events, ...events]);
+    yield* sql`UPDATE agent_runs SET events_json = ${kept} WHERE id = ${id}`;
+    return found.value.application;
+  });
+
+/** Adds a step or the agent's words to run `id`'s feed, at the time it happened. */
+export const addRunEvent = (id: number, event: RunEventInput) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    yield* sql.withTransaction(append(id, [{ ...event, at: happened }]));
+  });
+
+/** The application's runs, the first first. */
+export const runsOf = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const findAll = SqlSchema.findAll({
+      Request: Schema.Int,
+      Result: Schema.Struct({ ...StoredRun.fields, events: EventsJson }),
+      execute: (key) => sql`
+        SELECT id, state, started_at AS startedAt, ended_at AS endedAt, events_json AS events
+        FROM agent_runs WHERE application_id = ${key} ORDER BY id
+      `,
+    });
+    return yield* findAll(application);
+  });
+
+const changeApplication = (application: number, columns: Record<string, string | null>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const changed = { ...columns, updated_at: yield* now };
+    yield* sql`UPDATE applications SET ${sql.update(changed)} WHERE id = ${application}`;
+  });
+
+/**
+ * Keeps the route run `id` found for its application. The feed shows the employer's page it found,
+ * if any, and the agent's evidence in its own words.
+ */
+export const proposeRoute = (id: number, route: RouteProposal) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    const found: readonly RunEvent[] =
+      route.kind === "employer_site"
+        ? [{ kind: "step", step: "foundApplyPage", detail: route.url, at: happened }]
+        : [];
+    const proposing = Effect.gen(function* () {
+      const application = yield* append(id, [
+        ...found,
+        { kind: "agent", text: route.evidence, at: happened },
+      ]);
+      yield* changeApplication(application, { route: route.kind, apply_url: route.url ?? null });
+    });
+    yield* sql.withTransaction(proposing);
+  });
+
+const Routed = Schema.Struct({
+  application: Schema.Int,
+  route: Schema.NullOr(ApplicationRoute),
+  address: Schema.NullOr(Schema.String),
+});
+
+/** The application of run `id`, and its route as far as it is known. */
+const routeOf = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Routed,
+      execute: (key) => sql`
+        SELECT a.id AS application, a.route, a.apply_url AS address
+        FROM agent_runs r JOIN applications a ON a.id = r.application_id WHERE r.id = ${key}
+      `,
+    });
+    const found = yield* find(id);
+    if (Option.isNone(found)) return yield* new RunNotFound({ id });
+    return found.value;
+  });
+
+/** Run `id`'s application and the address its route gave, when `domain` is that address's host. */
+const routedSite = (id: number, domain: string) =>
+  Effect.gen(function* () {
+    const { application, route, address } = yield* routeOf(id);
+    const host = address === null ? undefined : new URL(address).hostname;
+    if (route === "employer_site" && address !== null && host === domain.toLowerCase()) {
+      return { application, address, host };
+    }
+    return yield* new SiteNotRouted({ domain });
+  });
+
+/**
+ * Asks the person whether `domain` is the employer's site, for run `id`'s application. The domain
+ * must be the host of the address its route on the employer's site gave, as the owner chose on
+ * 2026-12-02, and the card shows that address. The ask confirms nothing: the person does.
+ */
+export const askSite = (id: number, domain: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    const asking = Effect.gen(function* () {
+      const { application, address, host } = yield* routedSite(id, domain);
+      yield* append(id, [{ kind: "site", address, domain: host, at: happened }]);
+      yield* changeApplication(application, { status: "needs_you" });
+    });
+    yield* sql.withTransaction(asking);
+  });
+
+/** The application's latest run and the site its feed asks about with no answer yet. */
+const openAsk = (application: number) =>
+  Effect.gen(function* () {
+    const runs = yield* runsOf(application);
+    const latest = runs.at(-1);
+    const last = latest?.events.findLast((event) => event.kind.startsWith("site"));
+    if (latest !== undefined && last?.kind === "site") return { run: latest.id, ask: last };
+    return yield* new NoSiteAsked({ id: application });
+  });
+
+/**
+ * Keeps the person's answer to the open site ask of `application`. Only a yes confirms the host,
+ * for this application only. Either way the agent works on (ARCHITECTURE §5, step 5).
+ */
+export const answerSite = (application: number, confirmed: boolean) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    const answering = Effect.gen(function* () {
+      const open = yield* openAsk(application);
+      if (confirmed) {
+        const row = {
+          application_id: application,
+          domain: open.ask.domain,
+          confirmed_at: happened,
+        };
+        yield* sql`INSERT OR IGNORE INTO confirmed_sites ${sql.insert(row)}`;
+      }
+      yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);
+      yield* changeApplication(application, { status: "in_progress" });
+    });
+    yield* sql.withTransaction(answering);
+  });
+
+/** The hosts the person confirmed as the employer's for `application`, the first first. */
+export const confirmedHosts = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ domain: string }>`
+      SELECT domain FROM confirmed_sites WHERE application_id = ${application} ORDER BY id
+    `;
+    return rows.map((row) => row.domain);
+  });
