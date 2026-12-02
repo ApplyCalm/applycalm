@@ -2,7 +2,15 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, Menu, nativeTheme, protocol, session } from "electron";
+import {
+  app,
+  BrowserWindow,
+  Menu,
+  nativeTheme,
+  protocol,
+  session,
+  type WebContents,
+} from "electron";
 import { Schema } from "effect";
 import type { i18n } from "i18next";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -12,7 +20,7 @@ import { assetPath } from "./asset-path.ts";
 import { serveApplications } from "./applications-ipc.ts";
 import { serveBrowser } from "./browser.ts";
 import { providerStore } from "./codex-provider.ts";
-import { type ImportFlow, importFlow } from "./cv-import-flow.ts";
+import { importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
@@ -21,6 +29,8 @@ import { codexEnv, fakeCalls, importHarness } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { menuTemplate } from "./menu.ts";
+import { serveJobs } from "./job-ipc.ts";
+import { jobRuns } from "./job-run.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
@@ -135,18 +145,29 @@ function openWindow(): BrowserWindow {
   return window;
 }
 
-/** CV import's runs, each in a folder of its own under the app's data folder. */
-async function openImportFlow(workspace: Workspace): Promise<ImportFlow> {
+/** What every run needs, CV import's and a job's: its harness, its folder and the provider. */
+async function runSetup() {
   const data = app.getPath("userData");
   const runs = join(data, "runs");
   await mkdir(runs, { recursive: true });
   const calls = await fakeCalls(process.env, APPLYCALM_TEST_BUILD);
-  return importFlow({
+  return {
     harness: importHarness(calls, codexEnv(process.env)),
     runs,
     providers: providerStore(join(data, "codex-provider.json")),
-    workspace,
-  });
+  };
+}
+
+type RunSetup = Awaited<ReturnType<typeof runSetup>> & { readonly tab: () => WebContents };
+
+/** The runs job links start, on the app's tab, which tell the page when a feed changes. */
+function serveJobRuns(window: BrowserWindow, workspace: Workspace, setup: RunSetup): void {
+  const folder = join(app.getPath("userData"), "workspace");
+  const changed = (application: number) => {
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, String(application));
+  };
+  const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed });
+  serveJobs(window, { runs, workspace, providers: setup.providers });
 }
 
 async function start(): Promise<void> {
@@ -175,12 +196,14 @@ async function start(): Promise<void> {
     }
     return saved;
   });
-  serveBrowser(window);
+  const tab = serveBrowser(window);
   const workspace = openWorkspace(join(app.getPath("userData"), "workspace"));
   serveProfile(window, workspace);
-  serveCvImport(window, text, await openImportFlow(workspace));
+  const setup = { ...(await runSetup()), tab };
+  serveCvImport(window, text, importFlow({ ...setup, workspace }));
   serveCvs(window, { workspace, messages: text, fonts: join(here, "fonts") });
   serveApplications(window, workspace);
+  serveJobRuns(window, workspace, setup);
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 

@@ -29,6 +29,7 @@ import {
   Icon,
   TextField,
 } from "@applycalm/ui";
+import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
 import { languageName } from "./words.ts";
 
@@ -41,6 +42,12 @@ type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 /** The address the agent is about to fill, which the person confirms once per application. */
 export function SiteCard({ item }: { readonly item: Item<"site"> }) {
   const { t } = useTranslation();
+  const actions = useRunActions();
+  const { domain } = item;
+  const answer = (confirmed: boolean) =>
+    actions === undefined || domain === undefined
+      ? undefined
+      : () => actions.answerSite(domain, confirmed);
   if (item.answer !== undefined) {
     const yes = item.answer === "yes";
     return (
@@ -59,10 +66,10 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
         {item.address}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button kind="main" icon={ShieldCheck}>
+        <Button kind="main" icon={ShieldCheck} onClick={answer(true)}>
           {t("site.confirm")}
         </Button>
-        <Button>{t("site.reject")}</Button>
+        <Button onClick={answer(false)}>{t("site.reject")}</Button>
       </div>
     </article>
   );

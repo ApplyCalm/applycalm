@@ -11,6 +11,7 @@ import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
 import { SettingsPage } from "./settings/SettingsPage.tsx";
 import { type SettingsState, useSettings } from "./use-settings.ts";
+import { LiveWorkspace } from "./workspace/LiveWorkspace.tsx";
 import { NewWorkspace } from "./workspace/NewWorkspace.tsx";
 
 interface RootProps {
@@ -40,6 +41,9 @@ function AppPage({ route, state, setAside }: PageProps) {
   if (isNotBuilt(route)) return <NotBuilt route={route} current={route} state={state} />;
   if (route === "profile" || route.startsWith("profile/"))
     return <ProfileScreen key={route} route={route} state={state} />;
+  const opened = /^workspace\/(\d{1,9})$/.exec(route)?.[1];
+  if (opened !== undefined)
+    return <LiveWorkspace key={opened} route={route} id={opened} state={state} />;
   return <NewWorkspace route="workspace" state={state} live />;
 }
 

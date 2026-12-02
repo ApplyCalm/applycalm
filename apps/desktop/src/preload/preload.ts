@@ -7,6 +7,7 @@ import { parseSheetPicture } from "../shared/cv-sheet.ts";
 import { parseCvRows } from "../shared/cvs.ts";
 import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
+import { parseApplicationId, parseJobView, parseStartResult } from "../shared/job.ts";
 import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseLoadedSettings, parseSettings } from "../shared/settings.ts";
 
@@ -60,6 +61,18 @@ const bridge: ApplyCalmBridge = {
   cvSheet: async (cv) => parseSheetPicture(await ipcRenderer.invoke(CHANNELS.cvSheet, cv)),
   listApplications: async () =>
     parseListedApplications(await ipcRenderer.invoke(CHANNELS.listApplications)),
+  startJob: async (sent) => parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, sent)),
+  getJob: async (application) =>
+    parseJobView(await ipcRenderer.invoke(CHANNELS.getJob, application)),
+  stopJob: (application) => done(CHANNELS.stopJob, application),
+  tryJobAgain: (application) => done(CHANNELS.tryJobAgain, application),
+  confirmJobProvider: (application) => done(CHANNELS.confirmJobProvider, application),
+  answerSite: (answer) => done(CHANNELS.answerSite, answer),
+  onJobChanged: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
+    ipcRenderer.on(CHANNELS.jobChanged, receive);
+    return () => ipcRenderer.off(CHANNELS.jobChanged, receive);
+  },
 };
 
 contextBridge.exposeInMainWorld("applycalm", bridge);
