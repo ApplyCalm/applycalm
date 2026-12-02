@@ -2,6 +2,7 @@
 // turn's calls, the person's steps on the page, and the application's runs as the workspace keeps
 // them.
 import type { Page } from "playwright-core";
+import type { FeedEvent } from "../../src/shared/job.ts";
 import { STEP_MS } from "./app.ts";
 import type { Say } from "./messages.ts";
 
@@ -62,3 +63,14 @@ export const endings = async (page: Page) =>
 /** The kinds of the events of the application the page shows, the last ones last. */
 export const kindsShown = async (page: Page) =>
   (await runsShown(page)).flatMap((run) => run.events.map((event) => event.kind));
+
+/** Reads the application the page shows until its runs hold an event of `kind`. */
+export async function untilKind(page: Page, kind: FeedEvent["kind"]): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  const held = async (): Promise<void> => {
+    if ((await kindsShown(page)).includes(kind)) return;
+    if (Date.now() > deadline) throw new Error(`The runs held no ${kind} event in time`);
+    await held();
+  };
+  await held();
+}
