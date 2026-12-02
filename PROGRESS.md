@@ -37,6 +37,8 @@ In hand on the branch `cv-import-text`, after `resume-patches`: the first step o
 
 In hand on the branch `action-guard`, after `main`: the action guard's decision of ARCHITECTURE §4.4, as a pure function in `packages/browser-engine`, so most of it is tested with no browser. It decides layers 1, 2, 5 and 6: which page the agent may open, which act it may take, refusing every click a tested playbook does not allow and every submit control, the restricted sites, and typing only on a confirmed domain. Claude started it on 2026-12-02 while the owner slept, as the owner asked. It is the owner's to read line by line (rule 28).
 
+In hand on the branch `home-hosts`, after `action-guard`: a home address opens only on a host the application already named, as the owner chose on 2026-12-02 (ARCHITECTURE §4.4). It changes the guard, so the owner reads it line by line (AGENTS.md, rule 28).
+
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
@@ -110,10 +112,9 @@ Each one waits for the owner.
 - 2026-12-02 Added the CV engine's type-check settings, `packages/resume-engine/tsconfig.json`, as a judge path, like the storage package's.
 6. Keep or change four choices Claude made in the action guard on 2026-12-02 while the owner slept, each its own recommendation. The restricted list holds `linkedin.com` and `indeed.com` with their subdomains, and no other domain such as `indeed.co.uk`. Every act of typing needs the page's host to be one the person confirmed, not only typing profile data, because the guard cannot tell which text came from the profile. A confirmed host matches exactly, so `www.` and the bare domain are two hosts. Only moving keys are pressed (Tab, the arrows, Home, End, Escape), so Space and Enter always go to the person.
 
-7. Narrow the agent's home addresses in ARCHITECTURE §4.4, layer 1. Today the agent may open any site's bare home address, so a hijacked agent could write profile data into a host name, such as `rana-example-com.attacker.example`, and leak it through the lookup of that name. An automated security review found this on 2026-12-02. Claude recommends allowing a home address only on a host that the job link, a link of a snapshot seen in this application, or a confirmed host names. The spec allows any host today, so it stays as written until the owner chooses.
-
 ## Log
 
+- 2026-12-02 The guard opens a home address only on a host the job link, a snapshot's link or a confirmed site already named, or a site above one, as the owner chose after a security review. ARCHITECTURE §4.4 says so.
 - 2026-12-02 The guard tells whether an upload is inside the application's folder with `path.relative`, in place of a regular expression that CodeQL found slow on a path of many slashes.
 - 2026-12-02 The guard reads a tag and its type without regard to case, as HTML does, and counts a button of a type HTML does not know as one that submits its form.
 - 2026-12-02 After an automated security review, the guard refuses a button that calls itself a checkbox or an option, refuses a line break typed into a one-line field, and hands the tab over when the agent chooses, ticks or uploads on a host the person did not confirm. The review's point on home addresses waits under Questions.
@@ -143,4 +144,3 @@ Each one waits for the owner.
 - 2026-12-01 A person's build ignores `APPLYCALM_USER_DATA` and `APPLYCALM_BACKGROUND`, so a variable another program left set cannot move the folder that will hold the CV. The build script sets `APPLYCALM_TEST_BUILD` in the bundle, and only a test build reads the two. A unit test failed before the change. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The owner approved the CVs page, the fit card's choice of CV and the "Posting closed" mark, and kept a closed posting's application in its status's group. The brief drops "not yet approved", and `docs/design/approved/` now holds 136 pictures, each one decoding to the same pixels as the measured pass's PNG. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 Drew the CVs page, the fit card's choice of CV and the "Posting closed" mark as preview pages on made-up data, with three CVs, one of them in Arabic, and a posting that closed before and after the person applied. The brief marks each as not yet approved. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-01 The Ready card's file name starts at the page's start edge in Arabic, as the role does, through `CutText`. The wider far-edge rule found it. Its pictures in `docs/design/approved/` change when the owner approves the next design. The oldest log line moved to `docs/log/2026-12.md`.
