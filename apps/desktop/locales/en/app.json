@@ -199,6 +199,7 @@
     "tailor": "Tailor and fill",
     "skip": "Skip",
     "chosen": "You chose Tailor and fill",
+    "skipped": "You chose Skip, and the application moved to Archived",
     "cv": "CV for this job",
     "proposed": "Proposed",
     "why": "Why {{cv}}"
@@ -436,7 +437,8 @@
       "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Try again.",
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Try again.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
-      "byPerson": "You stopped the agent. What it saved is kept. Press Try again to go on."
+      "byPerson": "You stopped the agent. What it saved is kept. Press Try again to go on.",
+      "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again."
     },
     "tryAgain": "Try again",
     "providerAsk": "Your Codex settings send its runs, with the job and your profile, to {{provider}}, not to OpenAI. Send this run there?",
