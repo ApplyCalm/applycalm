@@ -8,6 +8,8 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import {
   addApplication,
+  applicationFolder,
+  ApplicationNotFound,
   type JobRecord,
   listApplications,
   type NewApplication,
@@ -178,4 +180,14 @@ void test("a recorded job replaces the company and role the person typed, as the
     await run(storageLayer(folder), recordJob(folder, id, JOB));
     const [saved] = await run(storageLayer(folder), listApplications);
     assert.deepEqual([saved?.company, saved?.roleTitle], [JOB.company, JOB.role]);
+  }));
+
+void test("an application has no folder until its job is recorded, then the record's folder", () =>
+  inFolder(async (folder) => {
+    const id = await run(storageLayer(folder), addApplication(KESTREL));
+    assert.equal(await run(storageLayer(folder), applicationFolder(id)), null);
+    const dir = await run(storageLayer(folder), recordJob(folder, id, JOB));
+    assert.equal(await run(storageLayer(folder), applicationFolder(id)), dir);
+    const missing = run(storageLayer(folder), Effect.flip(applicationFolder(id + 1)));
+    assert.ok((await missing) instanceof ApplicationNotFound);
   }));
