@@ -16,10 +16,12 @@ const TREE = [
   "      - /url: /to-linkedin",
   '  - button "Apply" [ref=e6]',
   "  - link [ref=e7]",
+  // Playwright quotes a line whose name holds ": ", " #", a brace or a backtick.
+  "  - 'link \"Job #12: Support Engineer\" [ref=e8] [cursor=pointer]':",
 ].join("\n");
 
 void test("a link's own ref is found, in a frame too, and nothing the page's text says", () => {
-  assert.deepEqual(linkRefsOf(TREE), ["e2", "e4", "f1e2", "e7"]);
+  assert.deepEqual(linkRefsOf(TREE), ["e2", "e4", "f1e2", "e7", "e8"]);
 });
 
 void test("a read with no link names none", () => {

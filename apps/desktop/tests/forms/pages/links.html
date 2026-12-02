@@ -1,6 +1,8 @@
 <!doctype html>
 <!-- A made-up careers page whose links the agent opens by their address. "Apply" posts an
-     application from its click, which the page leaving does not cancel, so a test shows that ApplyCalm loads a link and never clicks it. -->
+     application from its click, which the page leaving does not cancel, so a test shows that
+     ApplyCalm loads a link and never clicks it. The frame holds the board's own list of openings,
+     from another host, written in place of {{board}}. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -14,8 +16,11 @@
           >Apply for Support Engineer</a
         >
       </li>
+      <li><a href="greenhouse">Job #12: Support Engineer</a></li>
       <li><a href="/to-linkedin">Our page on LinkedIn</a></li>
+      <li><a href="http://careers.orchard-lane.example/jobs">Our careers site</a></li>
       <li><a href="/cv.pdf">A sample CV</a></li>
     </ul>
+    <iframe title="Openings" src="{{board}}/openings"></iframe>
   </body>
 </html>

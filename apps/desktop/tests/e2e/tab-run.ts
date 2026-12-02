@@ -76,8 +76,7 @@ async function linkRef(reader: PageReader, name: string): Promise<string> {
 
 /** What the agent gets when it opens the job link, and then links of that page, by their refs. */
 async function navigateAsAgent(reader: PageReader, tab: WebContents, links: string) {
-  const go = (target: Target) =>
-    navigateTab(tab, reader, { jobLink: links, confirmedHosts: [] }, target);
+  const go = (target: Target) => navigateTab(tab, reader, links, target);
   const toJob = await go({ kind: "job-link" });
   const linkedIn = await linkRef(reader, "Our page on LinkedIn");
   const apply = await linkRef(reader, "Apply for Support Engineer");
@@ -85,14 +84,34 @@ async function navigateAsAgent(reader: PageReader, tab: WebContents, links: stri
   // The board's page has not been read, so a ref of the links page names nothing on it.
   const stale = await go({ kind: "snapshot-link", ref: linkedIn });
   const notARef = await go({ kind: "snapshot-link", ref: "e1 >> text=Apply" });
-  await go({ kind: "job-link" });
-  const toLinkedIn = await go({
-    kind: "snapshot-link",
-    ref: await linkRef(reader, "Our page on LinkedIn"),
-  });
-  await go({ kind: "job-link" });
-  const toDownload = await go({ kind: "snapshot-link", ref: await linkRef(reader, "A sample CV") });
-  return { toJob, toApply, stale, notARef, toLinkedIn, toDownload };
+  // The links page named careers.orchard-lane.example, and so the site above it, which no
+  // name resolves to here.
+  const namedHome = await go({ kind: "site-home", address: "http://orchard-lane.example/" });
+  const unnamedHome = await go({ kind: "site-home", address: "http://made-up.example/" });
+  const open = async (name: string) => {
+    await go({ kind: "job-link" });
+    return go({ kind: "snapshot-link", ref: await linkRef(reader, name) });
+  };
+  return {
+    toJob,
+    toApply,
+    stale,
+    notARef,
+    namedHome,
+    unnamedHome,
+    quoted: await open("Job #12: Support Engineer"),
+    framed: await open("Support Engineer, on the board"),
+    toLinkedIn: await open("Our page on LinkedIn"),
+    toDownload: await open("A sample CV"),
+  };
+}
+
+/** What the agent gets when it opens a page while the one the tab shows is still being parsed. */
+async function navigateWhileParsing(reader: PageReader, tab: WebContents, page: string) {
+  const committed = once(tab, "did-navigate");
+  void tab.loadURL(new URL("/parsing", page).href);
+  await committed;
+  return navigateTab(tab, reader, new URL("/after-parsing", page).href, { kind: "job-link" });
 }
 
 export async function readTab({ page, result, restricted }: Run): Promise<void> {
@@ -112,7 +131,10 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   const widget = await reader.snapshot();
   const tools = await askAsAgent(reader, tab.page, account);
   const slow = await readStillLoading(reader, tab.page, new URL("/slow", page).href);
-  const navigated = await navigateAsAgent(reader, tab.page, new URL("/links", page).href);
+  const navigated = {
+    ...(await navigateAsAgent(reader, tab.page, new URL("/links", page).href)),
+    whileParsing: await navigateWhileParsing(reader, tab.page, page),
+  };
   await reader.close();
   const still = { read: slow.read, loading: slow.loading };
   const read = { blank, employer, widget, tools, still, navigated };
