@@ -1,43 +1,15 @@
 import type { TFunction } from "i18next";
-import { type LucideIcon, Pencil, Plus } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { Pencil, Plus } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
-import { year } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import type { Contact, Entry, Job, Profile as ProfileData } from "../../shared/profile.ts";
-import type { Language } from "../../shared/settings.ts";
-import { Button, ContentText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
+import type { Contact, Job, Profile as ProfileData } from "../../shared/profile.ts";
+import { Button, Dot, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
-
-/** When a job ran, such as "2019 to 2022", or "2022 to now" for the job the person holds. */
-export function years(t: TFunction, language: Language, from: number, to?: number): string {
-  if (to === undefined) return t("profile.toNow", { from: year(from, language) });
-  return t("profile.years", { from: year(from, language), to: year(to, language) });
-}
-
-interface ActionLinkProps {
-  readonly href: string;
-  readonly icon: LucideIcon;
-  /** The name read aloud, which says what the action works on. */
-  readonly name: string;
-  readonly children: ReactNode;
-}
-
-/** A small action beside what it changes, such as an entry's Edit. */
-function ActionLink({ href, icon, name, children }: ActionLinkProps) {
-  return (
-    <a
-      href={href}
-      aria-label={name}
-      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2 text-small font-normal text-ink hover:bg-sunken ${FOCUS}`}
-    >
-      <Icon icon={icon} />
-      {children}
-    </a>
-  );
-}
+import { ActionLink, Rows, Section, years } from "./parts.tsx";
+import { EntryItem, MoreSections } from "./Sections.tsx";
 
 function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {
   return (
@@ -129,41 +101,6 @@ function NoContact() {
   );
 }
 
-function Chips({ names }: { readonly names: readonly string[] }) {
-  return (
-    <ul className="flex flex-wrap gap-1">
-      {names.map((name) => (
-        <li key={name} className="rounded-chip border border-line px-1.5 text-meta text-ink-muted">
-          <bdi>{name}</bdi>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function EntryItem({ company, entry }: { readonly company: string; readonly entry: Entry }) {
-  const { t } = useTranslation();
-  const { base } = useFrameData();
-  return (
-    <li data-entry={`${company} · ${entry.name}`} className="flex items-start gap-4 px-4 py-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-body font-medium">
-          <bdi>{entry.name}</bdi>
-        </p>
-        <ContentText className="text-small text-ink-muted">{entry.text}</ContentText>
-        <Chips names={entry.skills} />
-      </div>
-      <ActionLink
-        href={`${base}profile/${entry.id}`}
-        icon={Pencil}
-        name={t("profile.editEntry", { entry: entry.name })}
-      >
-        {t("profile.edit")}
-      </ActionLink>
-    </li>
-  );
-}
-
 /** One job and its entries. Each entry carries the name a tailored CV line cites it by. */
 function JobEntries({ job }: { readonly job: Job }) {
   const { t } = useTranslation();
@@ -189,6 +126,13 @@ function JobEntries({ job }: { readonly job: Job }) {
           )}
         </h3>
         <ActionLink
+          href={`${base}profile/${job.id}`}
+          icon={Pencil}
+          name={t("profile.editJob", { role: job.role, company: job.company })}
+        >
+          {t("profile.edit")}
+        </ActionLink>
+        <ActionLink
           href={`${base}profile/${job.id}/new`}
           icon={Plus}
           name={t("profile.addEntryTo", { company: job.company })}
@@ -199,57 +143,13 @@ function JobEntries({ job }: { readonly job: Job }) {
       {job.entries.length === 0 ? (
         <p className="mt-2 text-small text-ink-muted">{t("profile.noEntries")}</p>
       ) : (
-        <ul className="mt-2 flex flex-col divide-y divide-line rounded-card border border-line bg-raised">
+        <Rows>
           {job.entries.map((entry) => (
             <EntryItem key={entry.id} company={job.company} entry={entry} />
           ))}
-        </ul>
+        </Rows>
       )}
     </div>
-  );
-}
-
-function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id}>
-      <h2 id={id} className="text-heading font-medium">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-/** Education and skills, each left out while it is empty. */
-function StudiesAndSkills({ profile }: { readonly profile: ProfileData }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  return (
-    <>
-      {profile.studies.length === 0 ? null : (
-        <Section title={t("profile.education")}>
-          <ul className="mt-2 flex flex-col gap-1">
-            {profile.studies.map((study) => (
-              <li key={study.what} className="flex flex-wrap items-center gap-x-2 text-body">
-                <bdi>{study.what}</bdi>
-                <Dot />
-                <bdi className="text-ink-muted">{study.where}</bdi>
-                <Dot />
-                <span className="text-ink-muted">{years(t, language, study.from, study.to)}</span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      {profile.skills.length === 0 ? null : (
-        <Section title={t("profile.skills")}>
-          <div className="mt-2">
-            <Chips names={profile.skills} />
-          </div>
-        </Section>
-      )}
-    </>
   );
 }
 
@@ -276,7 +176,7 @@ function Body({ profile }: { readonly profile: ProfileData }) {
           profile.jobs.map((job) => <JobEntries key={job.id} job={job} />)
         )}
       </Section>
-      <StudiesAndSkills profile={profile} />
+      <MoreSections profile={profile} />
     </>
   );
 }

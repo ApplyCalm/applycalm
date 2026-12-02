@@ -1,6 +1,7 @@
 export { Button, FOCUS, IconButton } from "./Button.tsx";
 export { CheckboxField } from "./CheckboxField.tsx";
 export { ChoiceGroup } from "./ChoiceGroup.tsx";
+export { ConfirmDialog } from "./ConfirmDialog.tsx";
 export { ContentText } from "./ContentText.tsx";
 export { CutText } from "./CutText.tsx";
 export { Dot } from "./Dot.tsx";

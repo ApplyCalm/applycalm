@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readContact, readEntry, readJob } from "../../../src/renderer/profile/form-values.ts";
+import {
+  readCertification,
+  readContact,
+  readEntry,
+  readJob,
+  readStudy,
+} from "../../../src/renderer/profile/form-values.ts";
 
 /** A form's fields as the page reads them: a missing field reads as empty. */
 const fields =
@@ -40,26 +46,28 @@ void test("the contact form asks for the name and sends nothing without it", () 
 void test("a job takes its years in Arabic digits as well as Latin ones", () => {
   const read = readJob(
     fields({ company: "Orchard Lane", role: "Support", from: "٢٠٢١", to: "2023" }),
+    null,
   );
   assert.deepEqual(read, {
-    input: { company: "Orchard Lane", role: "Support", from: "2021", to: "2023" },
+    input: { jobId: null, company: "Orchard Lane", role: "Support", from: "2021", to: "2023" },
   });
 });
 
 void test("a job held now has no end, whatever the To field holds", () => {
   const read = readJob(
     fields({ company: "Orchard Lane", role: "Support", from: "2021", to: "20", current: "on" }),
+    "4",
   );
   assert.deepEqual(read, {
-    input: { company: "Orchard Lane", role: "Support", from: "2021", to: null },
+    input: { jobId: "4", company: "Orchard Lane", role: "Support", from: "2021", to: null },
   });
 });
 
 void test("a job names every problem at once", () => {
-  assert.deepEqual(readJob(fields({ from: "21" })), {
+  assert.deepEqual(readJob(fields({ from: "21" }), null), {
     problems: { company: "required", role: "required", from: "year", to: "toMissing" },
   });
-  const backwards = readJob(fields({ company: "A", role: "B", from: "2023", to: "2021" }));
+  const backwards = readJob(fields({ company: "A", role: "B", from: "2023", to: "2021" }), null);
   assert.deepEqual(backwards, { problems: { to: "toBeforeFrom" } });
 });
 
@@ -100,5 +108,54 @@ void test("an entry's text may run to 4,000 characters, and no further", () => {
   assert.ok("input" in longest, "4,000 characters were refused");
   assert.deepEqual(readEntry(fields({ name: "Help pages", text: "a".repeat(4001) }), place), {
     problems: { text: "tooLong" },
+  });
+});
+
+void test("a study may leave out either year, and takes Arabic digits", () => {
+  assert.deepEqual(
+    readStudy(fields({ what: " BSc in Computing ", where: "Northgate College", to: "٢٠١٩" }), null),
+    {
+      input: {
+        studyId: null,
+        what: "BSc in Computing",
+        where: "Northgate College",
+        from: null,
+        to: "2019",
+      },
+    },
+  );
+  const both = readStudy(
+    fields({ what: "BSc", where: "Northgate", from: "2016", to: "2019" }),
+    "7",
+  );
+  assert.deepEqual(both, {
+    input: { studyId: "7", what: "BSc", where: "Northgate", from: "2016", to: "2019" },
+  });
+});
+
+void test("a study names every problem at once", () => {
+  assert.deepEqual(readStudy(fields({ from: "16", to: "2019" }), null), {
+    problems: { what: "required", where: "required", from: "year" },
+  });
+  const backwards = readStudy(
+    fields({ what: "BSc", where: "Northgate", from: "2019", to: "2016" }),
+    null,
+  );
+  assert.deepEqual(backwards, { problems: { to: "toBeforeFrom" } });
+});
+
+void test("a certification needs its name, and its issuer and year may be left out", () => {
+  assert.deepEqual(readCertification(fields({ name: " Web accessibility " }), null), {
+    input: { certificationId: null, name: "Web accessibility", issuer: "", year: null },
+  });
+  const read = readCertification(
+    fields({ name: "A", issuer: " Inclusive Web Institute ", year: "٢٠٢١" }),
+    "9",
+  );
+  assert.deepEqual(read, {
+    input: { certificationId: "9", name: "A", issuer: "Inclusive Web Institute", year: "2021" },
+  });
+  assert.deepEqual(readCertification(fields({ year: "21" }), null), {
+    problems: { name: "required", year: "year" },
   });
 });
