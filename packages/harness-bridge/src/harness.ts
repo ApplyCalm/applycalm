@@ -1,0 +1,19 @@
+// The harness ApplyCalm runs a turn on, behind one interface (ENGINEERING §2.2). Codex is the real
+// one. The fake replays a fixed list of tool calls, so end-to-end tests need no AI.
+import type { Effect } from "effect";
+import type { ApplyCalmServer } from "./codex/lockdown.ts";
+
+/** One turn: ApplyCalm's prompt, the task, and the run's tool server, in a folder made for it. */
+export interface HarnessTurn {
+  /** A folder made for the run, never the person's home or workspace (ARCHITECTURE §3.3). */
+  readonly cwd: string;
+  readonly prompt: string;
+  readonly compactPrompt: string;
+  readonly task: string;
+  readonly server: ApplyCalmServer;
+}
+
+export interface Harness<E = never> {
+  /** Runs one turn to its end, and answers how it ended, such as `completed`. */
+  readonly runTurn: (turn: HarnessTurn) => Effect.Effect<string, E>;
+}
