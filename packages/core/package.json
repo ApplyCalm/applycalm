@@ -7,7 +7,8 @@
   "exports": {
     "./cvs": "./src/cvs.ts",
     "./storage": "./src/storage.ts",
-    "./profile": "./src/profile.ts"
+    "./profile": "./src/profile.ts",
+    "./remove": "./src/remove.ts"
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "4.1.6",

@@ -3,7 +3,7 @@ import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { ContactChoice, ImportReview, ReviewGroup } from "../../shared/import-review.ts";
 import { useLanguage } from "../i18n.ts";
-import { years } from "../profile/Profile.tsx";
+import { years } from "../profile/parts.tsx";
 import { cvLanguageName } from "../workspace/words.ts";
 import { ChoiceGroup, Dot, Icon, TextField } from "@applycalm/ui";
 import type { Fields } from "../profile/form-values.ts";

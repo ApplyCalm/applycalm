@@ -101,7 +101,15 @@
     "intro": "The agent writes every CV line and every answer from these facts, and from nothing else.",
     "links": "Links",
     "saveFailed": "This was not saved. Try again.",
-    "readFailed": "Your profile could not be read. Restart ApplyCalm to try again."
+    "readFailed": "Your profile could not be read. Restart ApplyCalm to try again.",
+    "editJob": "Edit {{role}} at {{company}}",
+    "otherEntries": "Other experience",
+    "addStudy": "Add education",
+    "noStudies": "No education yet",
+    "certifications": "Certifications",
+    "addCertification": "Add certification",
+    "noCertifications": "No certifications yet",
+    "removeFailed": "This was not removed. Try again."
   },
   "entry": {
     "name": "Name",
@@ -112,7 +120,8 @@
     "useInCvs": "Let the agent use this entry in tailored CVs",
     "edit": "Edit entry",
     "save": "Save entry",
-    "new": "New entry"
+    "new": "New entry",
+    "remove": "Remove entry"
   },
   "preview": {
     "notDrawn": "This page is not drawn yet."
@@ -299,7 +308,9 @@
     "current": "I work here now",
     "save": "Save job",
     "toMissing": "Write the year you left, or tick I work here now",
-    "toBeforeFrom": "The year you left comes before the year you started"
+    "toBeforeFrom": "The year you left comes before the year you started",
+    "edit": "Edit job",
+    "remove": "Remove job"
   },
   "form": {
     "required": "Fill this in",
@@ -385,5 +396,32 @@
     "skills": "Skills",
     "years": "{{from}} to {{to}}",
     "toNow": "{{from}} to now"
+  },
+  "study": {
+    "new": "New education",
+    "edit": "Edit education",
+    "what": "Course or degree",
+    "where": "School or university",
+    "save": "Save education",
+    "remove": "Remove education"
+  },
+  "certification": {
+    "new": "New certification",
+    "edit": "Edit certification",
+    "name": "Certification",
+    "issuer": "Given by",
+    "year": "Year",
+    "save": "Save certification",
+    "remove": "Remove certification"
+  },
+  "remove": {
+    "title": "Remove {{name}}?",
+    "jobTitle": "Remove {{role}} at {{company}}?",
+    "entries": "Its entries go with it:",
+    "cvs": "It also comes out of these CVs:",
+    "noCvs": "No CV shows it.",
+    "final": "This cannot be undone.",
+    "confirm": "Remove",
+    "cancel": "Keep"
   }
 }

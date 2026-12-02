@@ -15,13 +15,18 @@ const CONTACT = {
   rightToWork: [],
   languages: [],
 };
-const PROFILE = { jobs: [], studies: [], skills: [] };
+const PROFILE = { jobs: [], others: [], studies: [], certifications: [], skills: [], cvs: [] };
 
-function bridge(): Pick<ApplyCalmBridge, "saveContact" | "addJob" | "saveEntry"> {
+type Saving = "saveContact" | "saveJob" | "saveEntry" | "saveStudy" | "saveCertification";
+
+function bridge(): Pick<ApplyCalmBridge, Saving | "removeFromProfile"> {
   return {
     saveContact: () => Promise.resolve(PROFILE),
-    addJob: () => Promise.resolve("7"),
+    saveJob: () => Promise.resolve("7"),
     saveEntry: () => Promise.resolve(PROFILE),
+    saveStudy: () => Promise.resolve(PROFILE),
+    saveCertification: () => Promise.resolve(PROFILE),
+    removeFromProfile: () => Promise.resolve(PROFILE),
   };
 }
 
@@ -44,6 +49,25 @@ void test("a save that ends after the person left the screen takes them nowhere"
     (address) => visits.push(address),
   );
   await saves.contact?.(CONTACT);
-  await saves.job?.({ company: "Orchard Lane", role: "Support engineer", from: "2021", to: null });
+  const job = { company: "Orchard Lane", role: "Support engineer", from: "2021", to: null };
+  await saves.job?.({ jobId: null, ...job });
   assert.deepEqual(visits, []);
+});
+
+void test("after a removal the page goes back to My profile, which no longer shows the row", async () => {
+  const visits: string[] = [];
+  const removed: string[] = [];
+  const saves = profileSaves(
+    {
+      ...bridge(),
+      removeFromProfile: (id) => {
+        removed.push(id);
+        return Promise.resolve(PROFILE);
+      },
+    },
+    () => true,
+    (address) => visits.push(address),
+  );
+  await saves.remove?.("4");
+  assert.deepEqual({ removed, visits }, { removed: ["4"], visits: ["#profile"] });
 });

@@ -2,7 +2,14 @@
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
-import { ContactInputSchema, EntryInputSchema, JobInputSchema } from "../shared/profile.ts";
+import {
+  CertificationInputSchema,
+  ContactInputSchema,
+  EntryInputSchema,
+  JobInputSchema,
+  RemoveInputSchema,
+  StudyInputSchema,
+} from "../shared/profile.ts";
 import { handle } from "./ipc.ts";
 import { openProfileStore } from "./profile-store.ts";
 import type { Workspace } from "./workspace.ts";
@@ -12,6 +19,9 @@ export function serveProfile(window: BrowserWindow, workspace: Workspace): void 
   const store = openProfileStore(workspace);
   handle(window, CHANNELS.getProfile, Schema.Undefined, store.read);
   handle(window, CHANNELS.saveContact, ContactInputSchema, store.saveContact);
-  handle(window, CHANNELS.addJob, JobInputSchema, store.addJob);
+  handle(window, CHANNELS.saveJob, JobInputSchema, store.saveJob);
   handle(window, CHANNELS.saveEntry, EntryInputSchema, store.saveEntry);
+  handle(window, CHANNELS.saveStudy, StudyInputSchema, store.saveStudy);
+  handle(window, CHANNELS.saveCertification, CertificationInputSchema, store.saveCertification);
+  handle(window, CHANNELS.removeFromProfile, RemoveInputSchema, store.remove);
 }
