@@ -124,6 +124,13 @@ void test("an Arabic CV's paragraphs run right to left, and an English CV's do n
   assert.doesNotMatch(partOf(cvDocx(ENGLISH), "word/document.xml"), /<w:bidi\/>/);
 });
 
+void test("a tab parts each piece of a line, so an Arabic line keeps its phone and email apart", () => {
+  const document = partOf(cvDocx(ARABIC), "word/document.xml");
+  const pieces = ARABIC.contact.length - 1 + ARABIC.skills.length - 1 + 2;
+  assert.equal(document.match(/<w:tab\/>/g)?.length, pieces);
+  assert.match(document, /maya@example\.com<\/w:t><\/w:r><w:r><w:t[^>]*>\s*<\/w:t><w:tab\/>/);
+});
+
 void test("the headings and bullets carry Word's own styles, which parsers look for", () => {
   const document = partOf(cvDocx(ENGLISH), "word/document.xml");
   assert.match(document, /<w:pStyle w:val="Title"\/>.*Rana Example/);
