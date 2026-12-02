@@ -284,8 +284,8 @@ const askShown = (application: number, domain: string) =>
 
 /**
  * Keeps the person's answer to the waiting site ask of `application`, about `domain`, the host its
- * card showed. Only a yes confirms the host, for this application only. Either way the agent works
- * on (ARCHITECTURE §5, step 5).
+ * card showed. Only a yes confirms the host, for this application only. A no withdraws the route
+ * that named it, since the agent looks again. Either way the agent works on (ARCHITECTURE §5).
  */
 export const answerSite = (
   application: number,
@@ -305,7 +305,8 @@ export const answerSite = (
         yield* sql`INSERT OR IGNORE INTO confirmed_sites ${sql.insert(row)}`;
       }
       yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);
-      yield* changeApplication(application, { status: "in_progress" });
+      const withdrawn = confirmed ? {} : { route: null, apply_url: null };
+      yield* changeApplication(application, { status: "in_progress", ...withdrawn });
     });
     yield* sql.withTransaction(answering);
   });

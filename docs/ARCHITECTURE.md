@@ -487,7 +487,7 @@ No stealth plugins, no fingerprint spoofing, no CAPTCHA solving, one application
    - `employer_site`: a posting on the employer's own site or application system,
    - `board_only`: no employer page found,
    - `email`: the posting asks for applications by email.
-5. **Confirmation.** For `employer_site`, the user confirms the domain before any personal data is typed. This guards against lookalike and scam sites, which a search can surface. Confirming adds the host of the route's address only. "Not this site" is kept, and the agent's next turn is told so and looks for another page. The owner chose both on 2026-12-02.
+5. **Confirmation.** For `employer_site`, the user confirms the domain before any personal data is typed. This guards against lookalike and scam sites, which a search can surface. Confirming adds the host of the route's address only. "Not this site" is kept, and the agent's next turn is told so and looks for another page. The owner chose both on 2026-12-02. "Not this site" also withdraws the route that named the site, which Claude chose the same night while the owner was away (PROGRESS, Questions).
 
 Later, for systems that publish a public job feed, a scheduled scout can list new postings for employers the user follows without any browsing.
 
