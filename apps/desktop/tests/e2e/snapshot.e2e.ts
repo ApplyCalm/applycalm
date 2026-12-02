@@ -38,7 +38,13 @@ const Tools = Schema.Struct({
   onRestricted: Called,
 });
 const readResult = Schema.decodeUnknownSync(
-  Schema.Struct({ blank: Schema.Unknown, employer: Read, widget: Read, tools: Tools }),
+  Schema.Struct({
+    blank: Schema.Unknown,
+    employer: Read,
+    widget: Read,
+    tools: Tools,
+    still: Schema.Struct({ read: Read, loading: Schema.Boolean }),
+  }),
 );
 const Page = Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String });
 const Failure = Schema.fromJsonString(Schema.Struct({ message: Schema.String }));
@@ -129,5 +135,15 @@ void test(
     assert.match(refused.message, /restricted site/);
   },
 );
+
+void test("a page that never ends loading is read once its document is there", LIMIT, async () => {
+  const { still } = await readInHost(freshFolder("snapshot-still"), forms.pageUrl("employer"));
+  assert.equal(still.loading, true, "the page had ended loading, so the test showed nothing");
+  assert.equal(still.read.read.title, "Orchard Lane news");
+  assert.match(
+    still.read.read.tree,
+    /paragraph \[ref=[a-z0-9]+\]: The spring planting guide is out\./,
+  );
+});
 
 void test("the host never came to the front while the tests ran", neverInFront);
