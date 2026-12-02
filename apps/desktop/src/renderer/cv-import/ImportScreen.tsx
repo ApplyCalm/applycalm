@@ -1,0 +1,127 @@
+import { useEffect, useRef, useState } from "react";
+import type { CvFileRow } from "../../shared/import.ts";
+import type { FindResult, ImportSave } from "../../shared/import-review.ts";
+import type { SettingsState } from "../use-settings.ts";
+import { ImportPage } from "./ImportPage.tsx";
+import { droppedFile, filesOf, viewOf } from "./live.ts";
+import type { ImportActions, ImportView } from "./view.ts";
+
+/**
+ * Where the import is: files being added, the agent's run, a step the run's answer brought it to,
+ * or a step that failed in the app itself.
+ */
+type Phase =
+  | { readonly kind: "files" }
+  | { readonly kind: "running" }
+  | { readonly kind: "shown"; readonly view: ImportView }
+  | { readonly kind: "failed" };
+
+// The IPC call takes at most this many dropped files at once (DroppedFilesSchema).
+const DROP_BATCH = 50;
+
+function viewFor(rows: readonly CvFileRow[], phase: Phase): ImportView {
+  if (phase.kind === "running") return { step: "reading", files: filesOf(rows, true) };
+  if (phase.kind === "shown") return phase.view;
+  const files = filesOf(rows, false);
+  if (phase.kind === "failed") return { step: "failed", files };
+  return files.length === 0 ? { step: "choose" } : { step: "ready", files };
+}
+
+/** Each batch of dropped files in turn, read in the page and sent to the main process. */
+async function addDropped(files: readonly File[]): Promise<readonly CvFileRow[] | undefined> {
+  let rows: readonly CvFileRow[] | undefined;
+  for (let at = 0; at < files.length; at += DROP_BATCH) {
+    const batch = await Promise.all(files.slice(at, at + DROP_BATCH).map(droppedFile));
+    rows = await window.applycalm.addCvFiles(batch);
+  }
+  return rows;
+}
+
+/** Runs one step at a time, and turns a step that fails into the failure notice. */
+function useAttempt(fail: () => void): (work: () => Promise<void>) => void {
+  // A second press while a step still runs would run it twice.
+  const busy = useRef(false);
+  return (work) => {
+    if (busy.current) return;
+    busy.current = true;
+    work()
+      .catch((error: unknown) => {
+        // The page says the step failed and nothing was saved. The cause goes to the console.
+        console.error(error);
+        fail();
+      })
+      .finally(() => {
+        busy.current = false;
+      });
+  };
+}
+
+/**
+ * Starts a new import on each visit, setting aside the files and the run of any before it, and
+ * answers whether the page is still open. `setPhase` is React's own setter, so the visit starts once.
+ */
+function useVisit(setPhase: (phase: Phase) => void): { readonly current: boolean } {
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    window.applycalm.startCvImport().catch((error: unknown) => {
+      console.error(error);
+      if (open.current) setPhase({ kind: "failed" });
+    });
+    return () => {
+      open.current = false;
+    };
+  }, [setPhase]);
+  return open;
+}
+
+/** CV import on the main process's files, run and save (ARCHITECTURE §7, step 1). */
+export function ImportScreen({
+  route,
+  state,
+}: {
+  readonly route: string;
+  readonly state: SettingsState;
+}) {
+  const [rows, setRows] = useState<readonly CvFileRow[]>([]);
+  const [phase, setPhase] = useState<Phase>({ kind: "files" });
+  const open = useVisit(setPhase);
+  const attempt = useAttempt(() => {
+    if (open.current) setPhase({ kind: "failed" });
+  });
+
+  const filesChanged = (next: readonly CvFileRow[] | undefined) => {
+    if (next !== undefined) setRows(next);
+    setPhase({ kind: "files" });
+  };
+
+  const answered = (result: FindResult) => {
+    setPhase({ kind: "shown", view: viewOf(result, filesOf(rows, false)) });
+  };
+
+  const run = (find: () => Promise<FindResult>) =>
+    attempt(async () => {
+      setPhase({ kind: "running" });
+      answered(await find());
+    });
+
+  const saved = async (input: ImportSave) => {
+    const result = await window.applycalm.saveCvImport(input);
+    if (result.kind !== "saved") throw new Error(`The import's Save was ${result.kind}`);
+    // A Save that ends after the person left the page takes them nowhere.
+    if (open.current && location.hash === `#${route}`) location.hash = "profile";
+  };
+
+  const actions: ImportActions = {
+    choose: () => attempt(async () => filesChanged(await window.applycalm.chooseCvFiles())),
+    drop: (files) => {
+      if (files.length > 0) attempt(async () => filesChanged(await addDropped(files)));
+    },
+    remove: (id) => attempt(async () => filesChanged(await window.applycalm.removeCvFile(id))),
+    find: () => run(() => window.applycalm.findCvEntries()),
+    confirmProvider: () => run(() => window.applycalm.confirmCodexProvider()),
+    save: (input) => attempt(() => saved(input)),
+  };
+
+  return <ImportPage route={route} view={viewFor(rows, phase)} actions={actions} state={state} />;
+}
