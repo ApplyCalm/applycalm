@@ -94,11 +94,17 @@ async function restart(): Promise<void> {
   restarting = false;
 }
 
+// One restart at a time: a change saved during a build restarts the app again after it, and no
+// second Electron starts beside the first.
 let pending: ReturnType<typeof setTimeout> | undefined;
+let rebuilding: Promise<void> = Promise.resolve();
 for (const folder of ["main", "preload", "shared"]) {
   watch(src(folder), { recursive: true }, () => {
     clearTimeout(pending);
-    pending = setTimeout(() => void restart(), 150);
+    pending = setTimeout(() => {
+      // A failed build is shown, and the next saved fix tries again.
+      rebuilding = rebuilding.then(restart).catch((error: unknown) => console.error(error));
+    }, 150);
   });
 }
 process.on("SIGINT", () => void stop());
