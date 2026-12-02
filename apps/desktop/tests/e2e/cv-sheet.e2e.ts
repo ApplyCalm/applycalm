@@ -123,4 +123,36 @@ void test(
   },
 );
 
+/** Whether any pixel on these rows has ink. */
+function inkOnRows(picture: Picture, from: number, to: number): boolean {
+  for (let y = from; y < to; y += 1) {
+    for (let x = 0; x < picture.width; x += 1) if (picture.alpha(x, y) > 0) return true;
+  }
+  return false;
+}
+
+// Twelve times the English CV's jobs, so its picture is taller than the 16,384 pixels a GPU
+// texture holds, where a picture could come back cut short or blank at its foot.
+const LONG: PrintableCv = {
+  ...PRINT_CVS.english,
+  sections: PRINT_CVS.english.sections.map((section) => ({
+    ...section,
+    entries: Array.from({ length: 12 }, () => section.entries).flat(),
+  })),
+};
+
+void test("a long CV's sheet holds all of it, down to its last line", LIMIT, async () => {
+  const app = await startApp(freshFolder("cv-sheet-long"), { language: "en", appearance: "light" });
+  try {
+    const sheet = await sheetOf(app, LONG);
+    assert.equal(sheet.width, A4.width * SCALE);
+    assert.ok(sheet.height > 16_384, `${sheet.height} pixels high`);
+    // The last line, the skills, sits just above the bottom margin of 16 mm, 60 CSS pixels.
+    const bottom = sheet.height - 60 * SCALE;
+    assert.ok(inkOnRows(sheet, bottom - 40 * SCALE, bottom), "no ink above the bottom margin");
+  } finally {
+    await app.close();
+  }
+});
+
 void test("the app never came to the front while the tests ran", neverInFront);
