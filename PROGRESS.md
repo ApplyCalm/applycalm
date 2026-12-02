@@ -74,7 +74,7 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-02 Answered CodeRabbit's review of My profile: an entry keeps its job's id, an edit must name an entry of the job it names, each line of an entry's text is a bullet, a double click saves once, a save ends without moving a person who left, an over-long text says so under its field, and the profile journey runs in Arabic too.
+- 2026-12-02 Answered CodeRabbit's review of My profile: an entry keeps its job's id, an edit must name an entry of the job it names, each line of an entry's text is a bullet and text saved unchanged keeps its bullets, a double click saves once, a save ends without moving a person who left, an over-long text says so under its field, and the profile journey runs in Arabic too.
 - 2026-12-02 No hairline runs above or under the open row of Working on, as the owner asked, since its ring is its edge. 24 approved pictures changed by that line alone.
 - 2026-12-02 My profile keeps what a person writes in the workspace's SQLite file. The empty profile, the contact facts, a job and its entries save over four checked IPC handlers and come back after a restart, as an end-to-end test shows. The owner approved the drawn states and the roomier Working on rows first, and chose to keep an entry's "use in CVs" choice in a third migration.
 - 2026-12-02 The profile keeps the approved screen's headline, notice period and languages, in a second migration, and the database lives in Electron's app data folder, as the owner chose. ARCHITECTURE §6.1 and §6.2 say so. A test opens a file the first migration left with a profile in it, and the profile loads with the new fields empty. Without the languages column's default, that test fails. The oldest log line moved to `docs/log/2026-12.md`.
