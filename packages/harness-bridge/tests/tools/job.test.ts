@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { addApplication, listApplications } from "@applycalm/core/applications";
-import { runsOf, startRun } from "@applycalm/core/runs";
+import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -34,7 +34,9 @@ const JOB = {
 };
 
 /** A workspace with two applications, and the tool server of a run of the second one. */
-async function withServer(body: (server: ToolServer, folder: string, id: number) => Promise<void>) {
+async function withServer(
+  body: (server: ToolServer, folder: string, id: number, run: number) => Promise<void>,
+) {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, "job-"));
   await store(folder, addApplication(UNREAD));
@@ -42,7 +44,7 @@ async function withServer(body: (server: ToolServer, folder: string, id: number)
   const run = await store(folder, startRun(id, "codex"));
   const server = await serveTools(workspaceTools({ folder, application: id, run }));
   try {
-    await body(server, folder, id);
+    await body(server, folder, id, run);
   } finally {
     await server.stop();
     rmSync(folder, { recursive: true, force: true });
@@ -83,6 +85,23 @@ void test("ac_job_record keeps the job for the run's application, and no other",
     assert.deepEqual(
       run?.events.map((event) => (event.kind === "step" ? event.step : event.kind)),
       ["readJob"],
+    );
+  }));
+
+void test("a record that arrives after its run ended is refused and kept nowhere", () =>
+  withServer(async (server, folder, id, run) => {
+    await store(folder, endRun(run, "ended", { kind: "ended", reason: "byPerson" }));
+    const result = await record(server, JOB);
+    assert.equal(result?.isError, true);
+    assert.deepEqual(await jobs(folder), [
+      [null, null],
+      [null, null],
+    ]);
+    assert.equal(existsSync(join(folder, "applications")), false);
+    const [kept] = await store(folder, runsOf(id));
+    assert.deepEqual(
+      kept?.events.map((event) => event.kind),
+      ["ended"],
     );
   }));
 
