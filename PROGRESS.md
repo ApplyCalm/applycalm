@@ -97,6 +97,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 The dev page test clears the dev folder an earlier run left before it starts the app, as CodeRabbit found on pull request 54: with the line that names that folder taken out of `main.ts`, the test passed on the old folder. It fails there now. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 Dev mode loads its page from Vite's dev server again. Rebasing the CV stack onto `main` had dropped the lines of `main.ts` that do so, the owner's dev window came up empty, and every check passed. A new end-to-end test starts the dev build hidden on a loopback server's page, and failed with the window on the built page's address before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 Dev mode builds and restarts the app one build at a time, its first build too, after CodeRabbit found that two quick saves could leave a stale Electron running. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 `bun run desktop:dev` runs the app with hot reload, as T3 Code's dev mode does, as the owner asked: Vite serves the page, and Electron restarts when the main process changes. Only a dev build loads its page from a dev server, only one on this machine, and keeps its data in `ApplyCalm Dev`. A hidden check loaded the dev page, saw IPC answer it, and saw a stylesheet change arrive without a reload. The oldest log line moved to `docs/log/2026-12.md`.
@@ -126,4 +127,3 @@ Each one waits for the owner.
 - 2026-12-02 The frame's person menu shows the first word of the name saved in My profile, with its first letter, and "You" until there is one.
 - 2026-12-02 Added the `cvs` table of ARCHITECTURE §6.2 to the workspace's SQLite file, with adding, editing and listing the person's CVs. A CV that names an entry the profile does not have is refused.
 - 2026-12-02 Answered CodeRabbit's review of My profile: an entry keeps its job's id, an edit must name an entry of the job it names, each line of an entry's text is a bullet and text saved unchanged keeps its bullets, a double click saves once, a save ends without moving a person who left, an over-long text says so under its field, and the profile journey runs in Arabic too.
-- 2026-12-02 No hairline runs above or under the open row of Working on, as the owner asked, since its ring is its edge. 24 approved pictures changed by that line alone.
