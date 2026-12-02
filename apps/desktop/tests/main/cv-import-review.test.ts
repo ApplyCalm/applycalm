@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
+import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
+import { reviewOf } from "../../src/main/cv-import-review.ts";
+
+// Made-up data only (AGENTS.md, rule 8): Maya imports an English and an Arabic design CV.
+const EN = "maya-design.pdf";
+const AR = "مايا-تصميم.docx";
+const contact = (phone: string) => ({
+  fullName: "Maya Haddad",
+  email: "maya@example.com",
+  phone,
+  location: null,
+  links: [],
+});
+const entry = (fields: Partial<ImportProposal["entries"][number]>) => ({
+  id: "x",
+  type: "project" as const,
+  org: "",
+  title: "",
+  startDate: null,
+  endDate: null,
+  bullets: [],
+  skills: [],
+  files: [EN],
+  ...fields,
+});
+const PROPOSAL: ImportProposal = {
+  cvs: [
+    {
+      file: EN,
+      language: "en",
+      name: "Design",
+      title: "Web designer",
+      summary: "",
+      contact: contact("+44 7700 900481"),
+      entryIds: [],
+    },
+    {
+      file: AR,
+      language: "ar",
+      name: "تصميم",
+      title: "مصممة ويب",
+      summary: "",
+      contact: contact("+44 7700 900127"),
+      entryIds: [],
+    },
+  ],
+  entries: [
+    entry({ id: "corvid", type: "role", org: "Corvid Studio", title: "Frontend engineer" }),
+    entry({
+      id: "handoff",
+      org: "Corvid Studio",
+      title: "Design handoff kit",
+      bullets: ["Built the kit.", "Shared it."],
+      skills: ["Figma", "React"],
+      files: [EN, AR],
+    }),
+    entry({ id: "old", org: "corvid studio ", title: "Pattern library" }),
+    entry({ id: "moth", type: "role", org: "Pale Moth Press", title: "Web designer" }),
+    entry({ id: "zines", org: "Pale Moth Press", title: "Zine archive", skills: ["archiving"] }),
+  ],
+};
+const stored = (id: number, fields: Partial<StoredEntry>): StoredEntry => ({
+  id,
+  type: "project",
+  org: "",
+  title: "",
+  startDate: null,
+  endDate: null,
+  bullets: [],
+  skills: [],
+  useInCvs: true,
+  roleId: null,
+  ...fields,
+});
+const STORED: readonly StoredEntry[] = [
+  stored(1, { type: "role", org: "Corvid Studio", title: "Frontend Engineer", startDate: "2019" }),
+  stored(2, { org: "Corvid Studio", title: "Pattern library", skills: ["React", "Archiving"] }),
+];
+const PROFILE: StoredProfile = {
+  fullName: "Maya Haddad",
+  headline: null,
+  notice: null,
+  languages: [],
+  email: "maya@example.com",
+  phone: null,
+  location: null,
+  links: [],
+  workAuthorization: [],
+  preferences: {},
+  updatedAt: "2026-12-01T09:00:00.000Z",
+};
+
+void test("each file becomes a CV to keep, with the name and title the agent read", () => {
+  assert.deepEqual(reviewOf(PROPOSAL, PROFILE, STORED).cvs, [
+    { file: EN, language: "en", name: "Design", title: "Web designer" },
+    { file: AR, language: "ar", name: "تصميم", title: "مصممة ويب" },
+  ]);
+});
+
+void test("only a contact fact the files give differently is the person's to choose", () => {
+  assert.deepEqual(reviewOf(PROPOSAL, PROFILE, STORED).contact, [
+    { field: "phone", choices: ["+44 7700 900481", "+44 7700 900127"] },
+  ]);
+});
+
+void test("My profile's own value is the first choice when a file gives another", () => {
+  const moved = { ...PROFILE, phone: "+44 7700 900999" };
+  assert.deepEqual(reviewOf(PROPOSAL, moved, STORED).contact[0]?.choices, [
+    "+44 7700 900999",
+    "+44 7700 900481",
+    "+44 7700 900127",
+  ]);
+});
+
+void test("entries My profile holds are left out, and new ones sit under their job", () => {
+  const { groups } = reviewOf(PROPOSAL, PROFILE, STORED);
+  assert.deepEqual(
+    groups.map((group) => ({
+      org: group.org,
+      role: group.role,
+      known: group.known,
+      entries: group.entries.map((found) => found.id),
+    })),
+    [
+      { org: "Corvid Studio", role: "Frontend engineer", known: true, entries: ["handoff"] },
+      { org: "Pale Moth Press", role: "Web designer", known: false, entries: ["zines"] },
+    ],
+  );
+  assert.equal(groups[0]?.entries[0]?.text, "Built the kit. Shared it.");
+});
+
+void test("new skills are those no entry of My profile names, in any case", () => {
+  assert.deepEqual(reviewOf(PROPOSAL, PROFILE, STORED).newSkills, ["Figma"]);
+});
+
+void test("with no profile yet, every fact a file gives is kept and nothing is left out", () => {
+  const review = reviewOf(PROPOSAL, undefined, []);
+  assert.deepEqual(
+    review.groups.map((group) => [group.known, group.entries.length]),
+    [
+      [false, 2],
+      [false, 1],
+    ],
+  );
+  assert.deepEqual(review.newSkills, ["Figma", "React", "archiving"]);
+});
