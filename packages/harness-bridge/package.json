@@ -6,7 +6,15 @@
   "type": "module",
   "exports": {
     "./codex/client": "./src/codex/client.ts",
+    "./codex/harness": "./src/codex/harness.ts",
+    "./codex/lockdown": "./src/codex/lockdown.ts",
+    "./codex/probe": "./src/codex/probe.ts",
     "./codex/process": "./src/codex/process.ts",
+    "./codex/session": "./src/codex/session.ts",
+    "./fake-harness": "./src/fake-harness.ts",
+    "./harness": "./src/harness.ts",
+    "./tools/import": "./src/tools/import.ts",
+    "./tools/import-task": "./src/tools/import-task.ts",
     "./tools/server": "./src/tools/server.ts"
   },
   "dependencies": {
