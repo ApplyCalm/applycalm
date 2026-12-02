@@ -228,6 +228,20 @@ void test("saving an entry's text unchanged keeps its bullets as they were", () 
   assert.deepEqual(editedEntry(input, PAGES).bullets, PAGES.bullets);
 });
 
+void test("an entry saved before, with a line break or a blank bullet, keeps them when unchanged", () => {
+  for (const bullets of [
+    ["Wrote the help pages.\nCut the refund tickets."],
+    ["Wrote them.", "", "Ran them."],
+  ]) {
+    const before = { ...PAGES, bullets };
+    const shown = profileView(SAVED, [ORCHARD, before]).jobs[0]?.entries[0];
+    assert.ok(shown !== undefined);
+    // The form sends its text trimmed, as readEntry reads it.
+    const input = { jobId: "1", entryId: "3", ...shown, text: shown.text.trim() };
+    assert.deepEqual(editedEntry(input, before).bullets, bullets);
+  }
+});
+
 void test("an edit names an entry saved under the job it names, and nothing else", () => {
   const rows = [SENIOR, ORCHARD, KESTREL, STUDY, PAGES, PRIZE];
   const edit = (jobId: string, entryId: string | null) => entryToSave(rows, { jobId, entryId });

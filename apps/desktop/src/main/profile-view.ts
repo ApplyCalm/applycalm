@@ -141,7 +141,9 @@ export function editedEntry(input: EntryInput, before: StoredEntry): Row {
   return {
     ...kept,
     title: input.name,
-    bullets: bulletsOf(input.text),
+    // Text sent back as shown keeps the bullets, even one an older version saved with a line break.
+    bullets:
+      input.text === before.bullets.join("\n").trim() ? before.bullets : bulletsOf(input.text),
     skills: input.skills,
     useInCvs: input.useInCvs,
   };
