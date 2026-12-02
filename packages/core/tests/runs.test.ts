@@ -100,6 +100,39 @@ void test("a run ends as it ended, at the time it ended", () =>
     assert.deepEqual([ended?.state, ended?.endedAt], ["failed", iso(NOW + MINUTE)]);
   }));
 
+void test("a run that ends early keeps why as its last event, at the time it ended", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    const second = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + MINUTE,
+      endRun(runId, "failed", { kind: "ended", reason: "signedOut" }),
+    );
+    await atTime(
+      folder,
+      NOW + MINUTE,
+      endRun(second, "ended", { kind: "ended", reason: "byPerson" }),
+    );
+    const [failed, stopped] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(failed?.events, [
+      { kind: "ended", reason: "signedOut", at: iso(NOW + MINUTE) },
+    ]);
+    assert.deepEqual(
+      [stopped?.state, stopped?.events.at(-1)],
+      ["ended", { kind: "ended", reason: "byPerson", at: iso(NOW + MINUTE) }],
+    );
+  }));
+
+void test("a run that waits for the person's word on another provider keeps its address", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    const provider = "https://llm.example/v1";
+    await atTime(folder, NOW + MINUTE, endRun(runId, "failed", { kind: "provider", provider }));
+    const [asked] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(asked?.events, [{ kind: "provider", provider, at: iso(NOW + MINUTE) }]);
+  }));
+
 void test("each application lists only its own runs, the first first", () =>
   inFolder(async (folder) => {
     const first = await started(folder);
