@@ -7,5 +7,9 @@
   "exports": {
     "./patches": "./src/patches.ts",
     "./diff": "./src/diff.ts"
+  },
+  "dependencies": {
+    "mammoth": "1.13.0",
+    "pdfjs-dist": "6.5.438"
   }
 }
