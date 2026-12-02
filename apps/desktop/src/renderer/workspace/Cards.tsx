@@ -1,6 +1,7 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import {
+  Archive,
   Bookmark,
   Check,
   ClipboardCheck,
@@ -171,25 +172,40 @@ function ChosenCv({ cv }: { readonly cv: string }) {
   );
 }
 
+/** What the person chose on the card: Tailor and fill, or Skip, which archived the application. */
+function FitAnswer({ skipped }: { readonly skipped: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <p className="mt-4 flex items-center gap-2 text-small text-ink-muted">
+      <Icon icon={skipped ? Archive : Check} className={skipped ? "" : "text-success"} />
+      {skipped ? t("fit.skipped") : t("fit.chosen")}
+    </p>
+  );
+}
+
+/** The CV part of the card: the choice while the card waits, the chosen CV, or none after Skip. */
+function FitCv({ item }: { readonly item: Item<"fit"> }) {
+  if (item.skipped === true) return null;
+  return item.chosen ? <ChosenCv cv={item.cv} /> : <CvChoice item={item} />;
+}
+
 /**
  * The CV for the job, what matches and what is missing, and the choice to prepare the
  * application or skip it.
  */
 export function FitCard({ item }: { readonly item: Item<"fit"> }) {
   const { t } = useTranslation();
+  const skipped = item.skipped === true;
   return (
     <article className={CARD}>
       <h2 className={HEADING}>{t("fit.title")}</h2>
-      {item.chosen ? <ChosenCv cv={item.cv} /> : <CvChoice item={item} />}
+      <FitCv item={item} />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.strengths")}</h3>
       <Points points={item.strengths} good />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.gaps")}</h3>
       <Points points={item.gaps} good={false} />
-      {item.chosen ? (
-        <p className="mt-4 flex items-center gap-2 text-small text-ink-muted">
-          <Icon icon={Check} className="text-success" />
-          {t("fit.chosen")}
-        </p>
+      {item.chosen || skipped ? (
+        <FitAnswer skipped={skipped} />
       ) : (
         <div className="mt-4 flex flex-wrap gap-2">
           <Button kind="main" icon={FilePen}>
