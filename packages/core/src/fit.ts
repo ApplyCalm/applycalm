@@ -1,8 +1,11 @@
 // The fit card's CV (ARCHITECTURE §7, step 2): the agent proposes one of the person's CVs for the
 // job, with why, and only the person's choice sets the CV the application uses. Claude chose these
 // shapes on 2026-12-03 while the owner was away (PROGRESS, Questions).
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { applicationFolder, JobRecord } from "./applications.ts";
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { listEntries } from "./profile.ts";
 import {
@@ -13,6 +16,7 @@ import {
   noAskWaiting,
   RunNotFound,
   runsOf,
+  waitingAsk,
 } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -127,7 +131,9 @@ const waitingFit = (application: number) =>
     const runs = yield* runsOf(application);
     const cards = runs.flatMap((run) =>
       run.events.flatMap((event) =>
-        event.kind === "fit" || event.kind === "cvChoice" ? [{ run: run.id, event }] : [],
+        event.kind === "fit" || event.kind === "cvChoice" || event.kind === "skip"
+          ? [{ run: run.id, event }]
+          : [],
       ),
     );
     const last = cards.at(-1);
@@ -179,4 +185,81 @@ export const chooseCv = (application: number, cv: number) =>
       yield* sql`UPDATE cvs SET last_used_at = ${happened} WHERE id = ${cv}`;
     });
     yield* sql.withTransaction(choosing);
+  });
+
+/**
+ * The person skipped the job on the waiting fit card of `application`, which moves to Archived
+ * (PROGRESS, Questions 12). The card closes, so nothing more is chosen on it.
+ */
+export const skipFit = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    const skipping = Effect.gen(function* () {
+      const run = yield* cardShown(application);
+      yield* append(run, [{ kind: "skip", at: happened }]);
+      yield* changeApplication(application, { status: "archived" });
+    });
+    yield* sql.withTransaction(skipping);
+  });
+
+/** Keeps on the last run of `application` that the person has no CV to propose for its job. */
+export const noteNoCv = (application: number) =>
+  Effect.gen(function* () {
+    const last = (yield* runsOf(application)).at(-1);
+    if (last === undefined) yield* Effect.die(new Error("No run to note it on."));
+    else yield* append(last.id, [{ kind: "noCv", at: yield* now }]);
+  });
+
+/** The turn an application goes on with, or "noCv" when that is the fit turn and no CV exists. */
+export type DueTurn = "job" | "fit" | "noCv" | "none";
+const due = (turn: DueTurn) => turn;
+
+/** Whether the job of `application` is recorded and its route ready for a CV. */
+const readyForCv = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [row] = yield* sql<{ fit: string | null }>`
+      SELECT fit_summary_json AS fit FROM applications WHERE id = ${application}
+    `;
+    if (row?.fit == null) return false;
+    return yield* routeReady(application).pipe(
+      Effect.as(true),
+      Effect.catchTags({
+        NoRouteYet: () => Effect.succeed(false),
+        SiteNotConfirmed: () => Effect.succeed(false),
+      }),
+    );
+  });
+
+/**
+ * The turn `application` is due, as Try again and the person's yes go on (PROGRESS, Questions 12):
+ * the first turn until the job and its route are kept, and on the employer's site its host
+ * confirmed, then the fit turn. None is due while the person has a card to answer, or once a CV
+ * was proposed, until tailoring is built.
+ */
+export const dueTurn = (application: number) =>
+  Effect.gen(function* () {
+    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    if (events.some((event) => event.kind === "fit")) return due("none");
+    if ((yield* waitingAsk(application)) !== undefined) return due("none");
+    if (!(yield* readyForCv(application))) return due("job");
+    return due((yield* listCvs).length === 0 ? "noCv" : "fit");
+  });
+
+/** job.md's first lines: the job and its fit as data (applications.ts). */
+const JobHead = Schema.fromJsonString(
+  JobRecord.mapFields(({ description: _description, ...fields }) => fields),
+);
+const decodeHead = Schema.decodeUnknownEffect(JobHead);
+
+/** The job of `application` as the agent recorded it, read from job.md in `workspace`. */
+export const recordedJob = (workspace: string, application: number) =>
+  Effect.gen(function* () {
+    const dir = yield* applicationFolder(application);
+    if (dir === null) return yield* new JobNotRecorded({ id: application });
+    const file = yield* Effect.promise(() => readFile(join(workspace, dir, "job.md"), "utf8"));
+    // The head is one line of JSON, so the posting's own text cannot end it.
+    const [, head = "", description = ""] = /^---\n(.*)\n---\n\n([\s\S]*)\n$/.exec(file) ?? [];
+    return { ...(yield* decodeHead(head)), description };
   });
