@@ -39,7 +39,8 @@ const isWeb = (url: URL): boolean => url.protocol === "https:" || url.protocol =
 
 /** A home address: the scheme and the host, and nothing a page could read data from. */
 function isHome(url: URL, written: string): boolean {
-  const bare = url.pathname === "/" && url.search === "" && url.hash === "";
+  // The port is the scheme's own, since a port the agent chose could carry data too.
+  const bare = url.pathname === "/" && url.search === "" && url.hash === "" && url.port === "";
   const noSignIn = url.username === "" && url.password === "";
   return bare && noSignIn && !/[?#]/.test(written);
 }

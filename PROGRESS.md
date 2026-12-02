@@ -38,7 +38,7 @@ In hand on the branch `core-storage`, after `new-workspace`: the first storage, 
 
 In hand on the branch `action-guard`, after `main`: the action guard's decision of ARCHITECTURE §4.4, as a pure function in `packages/browser-engine`, so most of it is tested with no browser. It decides layers 1, 2, 5 and 6: which page the agent may open, which act it may take, refusing every click a tested playbook does not allow and every submit control, the restricted sites, and typing only on a confirmed domain. Claude started it on 2026-12-02 while the owner slept, as the owner asked. It is the owner's to read line by line (rule 28).
 
-In hand on the branch `home-hosts`, after `action-guard`: a home address opens only on a host the application already named, as the owner chose on 2026-12-02 (ARCHITECTURE §4.4). It changes the guard, so the owner reads it line by line (AGENTS.md, rule 28).
+In hand on the branch `home-hosts`, after `action-guard`: a home address opens only on a host the application already named, on the scheme's own port, as the owner chose on 2026-12-02 (ARCHITECTURE §4.4). It changes the guard, so the owner reads it line by line (AGENTS.md, rule 28).
 
 ## Next
 
@@ -75,6 +75,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 A home address opens only on the scheme's own port, since a port the agent chose could carry data, as an automated security review found.
 - 2026-12-02 The guard opens a home address only on a host the job link, a snapshot's link or a confirmed site already named, or a site above one, as the owner chose after a security review. ARCHITECTURE §4.4 says so.
 - 2026-12-02 The guard tells whether an upload is inside the application's folder with `path.relative`, in place of a regular expression that CodeQL found slow on a path of many slashes.
 - 2026-12-02 The guard reads a tag and its type without regard to case, as HTML does, and counts a button of a type HTML does not know as one that submits its form.
@@ -104,4 +105,3 @@ Each one waits for the owner.
 - 2026-12-01 The feed keeps following its newest entry when it grows again before its own scroll event arrives. That event had read the taller feed as the person scrolling back, so the feed stopped short, once by 1430 px in an Arabic run of the measured pass. It explains the flaky test of Next 14, which is gone from Next. A test failed on it before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 A person's build ignores `APPLYCALM_USER_DATA` and `APPLYCALM_BACKGROUND`, so a variable another program left set cannot move the folder that will hold the CV. The build script sets `APPLYCALM_TEST_BUILD` in the bundle, and only a test build reads the two. A unit test failed before the change. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The owner approved the CVs page, the fit card's choice of CV and the "Posting closed" mark, and kept a closed posting's application in its status's group. The brief drops "not yet approved", and `docs/design/approved/` now holds 136 pictures, each one decoding to the same pixels as the measured pass's PNG. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-01 Drew the CVs page, the fit card's choice of CV and the "Posting closed" mark as preview pages on made-up data, with three CVs, one of them in Arabic, and a posting that closed before and after the person applied. The brief marks each as not yet approved. The oldest log line moved to `docs/log/2026-12.md`.
