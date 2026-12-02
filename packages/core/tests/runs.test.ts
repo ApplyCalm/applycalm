@@ -12,6 +12,7 @@ import {
   endRun,
   AskChanged,
   NoSiteAsked,
+  RouteNeedsAddress,
   RouteProposal,
   SiteAskOpen,
   proposeRoute,
@@ -274,3 +275,13 @@ void test("a route's address has no user name or password, whose host would read
     assert.equal(valid({ ...ON_SITE, url }), false, url);
   }
 });
+
+void test("a route on the employer's site with no address is refused, and nothing is kept", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    const bare = proposeRoute(runId, { kind: "employer_site", evidence: EVIDENCE });
+    assert.ok((await failure(folder, bare)) instanceof RouteNeedsAddress);
+    assert.deepEqual(await applyUrl(folder), [{ route: null, applyUrl: null }]);
+    const [kept] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(kept?.events, []);
+  }));
