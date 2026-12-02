@@ -47,6 +47,9 @@ interface SidebarProps {
 }
 
 const ITEM = `flex items-center gap-2 rounded-control px-2 ${FOCUS}`;
+// A row's hairline is its bottom border: clear it on the open row and on the row above it.
+const NO_LINE_BY_OPEN_ROW =
+  "[&:has(>[aria-current=page])]:border-transparent [&:has(+li>[aria-current=page])]:border-transparent";
 
 function Destinations({ navigation, onPick }: Pick<SidebarProps, "navigation" | "onPick">) {
   return (
@@ -100,7 +103,8 @@ function WorkingOn({ workingOn, onPick }: Pick<SidebarProps, "workingOn" | "onPi
       ) : null}
       <ul className="flex min-h-0 flex-col divide-y divide-line overflow-y-auto">
         {workingOn.rows.map((row) => (
-          <li key={row.id} className="py-0.5">
+          // The open row's ring is its edge, so no hairline runs above or under it.
+          <li key={row.id} className={`py-0.5 ${NO_LINE_BY_OPEN_ROW}`}>
             <a
               href={row.href}
               onClick={onPick}
