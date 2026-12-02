@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { CHANNELS, type ApplyCalmBridge } from "../shared/bridge.ts";
 import { parseTabState } from "../shared/browser.ts";
 import { parseSheetPicture } from "../shared/cv-sheet.ts";
+import { parseCvRows } from "../shared/cvs.ts";
 import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import { parseJobId, parseProfileView } from "../shared/profile.ts";
@@ -49,6 +50,7 @@ const bridge: ApplyCalmBridge = {
     parseFindResult(await ipcRenderer.invoke(CHANNELS.confirmCodexProvider)),
   saveCvImport: async (input) =>
     parseSaveResult(await ipcRenderer.invoke(CHANNELS.saveCvImport, input)),
+  listCvs: async () => parseCvRows(await ipcRenderer.invoke(CHANNELS.listCvs)),
   cvSheet: async (cv) => parseSheetPicture(await ipcRenderer.invoke(CHANNELS.cvSheet, cv)),
 };
 
