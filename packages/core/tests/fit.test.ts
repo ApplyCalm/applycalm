@@ -11,12 +11,16 @@ import {
   chooseCv,
   cvsForAgent,
   CvProposal,
+  dueTurn,
   FitOpen,
   JobNotRecorded,
   NoFitProposed,
   NoRouteYet,
+  noteNoCv,
   proposeCv,
+  recordedJob,
   SiteNotConfirmed,
+  skipFit,
 } from "../src/fit.ts";
 import { addEntry, type Entry } from "../src/profile.ts";
 import {
@@ -70,6 +74,7 @@ const REASONS = ["It leads with the map renderer, which this job owns", "It is i
 const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
 const HOST = "apply.workable.example";
 const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
+const ON_SITE = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
 
 // 2026-12-03 at 09:30 UTC, then a minute at a time, so each saved time is known.
 const NOW = Date.UTC(2026, 11, 3, 9, 30);
@@ -241,3 +246,71 @@ void test("a proposal gives one to six reasons, each one short line", () => {
   assert.equal(valid({ cv: 1, reasons: Array.from({ length: 7 }, () => "Short") }), false);
   assert.equal(valid({ cv: 1, reasons: ["x".repeat(301)] }), false);
 });
+
+const dueOf = (folder: string, application: number) =>
+  run(storageLayer(folder), dueTurn(application));
+
+void test("the first turn is due until the job and its route are kept, and its site confirmed", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(KESTREL));
+    const runId = await atTime(folder, NOW, startRun(application, "codex"));
+    assert.equal(await dueOf(folder, application), "job");
+    await atTime(folder, NOW, recordJob(folder, application, JOB));
+    assert.equal(await dueOf(folder, application), "job");
+    await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
+    assert.equal(await dueOf(folder, application), "job");
+    await atTime(folder, NOW, askSite(runId, HOST));
+    assert.equal(await dueOf(folder, application), "none");
+    await atTime(folder, NOW, answerSite(application, { domain: HOST, confirmed: true }));
+    assert.equal(await dueOf(folder, application), "noCv");
+    const role = await atTime(folder, NOW, addEntry(ROLE));
+    await atTime(folder, NOW, addCv(cvOf("Maps", [role])));
+    assert.equal(await dueOf(folder, application), "fit");
+  }));
+
+void test("once a CV is proposed no turn is due, while its card waits and after the choice", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder);
+    assert.equal(await dueOf(folder, application), "fit");
+    await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS }));
+    assert.equal(await dueOf(folder, application), "none");
+    await atTime(folder, NOW, chooseCv(application, maps));
+    assert.equal(await dueOf(folder, application), "none");
+  }));
+
+void test("Skip closes the fit card and archives the application, so a choice after it changes nothing", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder);
+    assert.ok((await failure(folder, skipFit(application))) instanceof NoFitProposed);
+    await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS }));
+    await atTime(folder, NOW + MINUTE, skipFit(application));
+    const [kept] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(kept?.events.at(-1), { kind: "skip", at: iso(NOW + MINUTE) });
+    assert.deepEqual(await columns(folder), [{ status: "archived", cv: null }]);
+    assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
+    assert.ok((await failure(folder, skipFit(application))) instanceof NoFitProposed);
+    assert.equal(await dueOf(folder, application), "none");
+  }));
+
+void test("with no CV to propose, the application's last run says so, at the time it is asked", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(KESTREL));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    const last = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, endRun(last, "ended"));
+    await atTime(folder, NOW + MINUTE, noteNoCv(application));
+    const [first, second] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(first?.events, []);
+    assert.deepEqual(second?.events, [{ kind: "noCv", at: iso(NOW + MINUTE) }]);
+  }));
+
+void test("the recorded job reads back from its folder as the agent kept it, and not before", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(KESTREL));
+    const early = await failure(folder, recordedJob(folder, application));
+    assert.ok(early instanceof JobNotRecorded);
+    // A posting's text may hold the lines that frame the file's data.
+    const job = { ...JOB, description: "About us\n---\n\nWe draw maps.\n" };
+    await atTime(folder, NOW, recordJob(folder, application, job));
+    assert.deepEqual(await run(storageLayer(folder), recordedJob(folder, application)), job);
+  }));
