@@ -3,10 +3,12 @@
 import type { Event, WebContents, WebContentsWillRedirectEventParams } from "electron";
 import { decideNavigate, type NavigateRefusal, type Target } from "./guard/navigate.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
+import { onLoadWithoutDocument } from "./stopped.ts";
 
 export type NavigateResult =
   | { readonly opened: { readonly address: string; readonly title: string } }
-  | { readonly refused: NavigateRefusal }
+  /** `download`: the address answered with a file, which a site may not save yet (§4.5). */
+  | { readonly refused: NavigateRefusal | "download" }
   /** Chromium's words for why the page did not open, such as ERR_NAME_NOT_RESOLVED. */
   | { readonly failed: string };
 
@@ -16,7 +18,7 @@ const ABORTED = -3;
 type Ended =
   | { readonly parsed: true }
   | { readonly failed: string }
-  | { readonly refused: "restricted_site" };
+  | { readonly refused: "restricted_site" | "download" };
 
 /**
  * Follows the tab from the load that starts next until the document it commits is parsed, or the
@@ -27,11 +29,10 @@ function followLoad(page: WebContents) {
   const { promise: ended, resolve: end } = Promise.withResolvers<Ended>();
   let started = false;
   let committed = false;
-  // A newer load, such as a page's own redirect from its script, is followed in its place.
+  // A newer load before the commit is followed in this one's place. After the commit, the page's
+  // own script may try another address, and the document committed is still the one opened.
   const start = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
-    if (!details.isMainFrame || details.isSameDocument) return;
-    started = true;
-    committed = false;
+    if (details.isMainFrame && !details.isSameDocument) started = true;
   };
   const commit = () => {
     committed = started;
@@ -50,10 +51,17 @@ function followLoad(page: WebContents) {
     details.preventDefault();
     end({ refused: "restricted_site" });
   };
-  // A load that commits no document, such as a file that downloads, ends with no event of its own.
   const stopped = () => {
     if (started) end(committed ? { parsed: true } : { failed: "ERR_FAILED" });
   };
+  // After the commit, a stopped move of the page's own leaves the document committed. Chromium may
+  // have stopped parsing it as the move started, and then no dom-ready comes.
+  const noDocument = (why: "stopped" | "download") => {
+    if (!started) return;
+    if (committed) end({ parsed: true });
+    else end(why === "download" ? { refused: why } : { failed: "ERR_ABORTED" });
+  };
+  const unfollow = onLoadWithoutDocument(page, noDocument);
   page.on("did-start-navigation", start);
   page.on("did-navigate", commit);
   page.on("dom-ready", parsed);
@@ -67,6 +75,7 @@ function followLoad(page: WebContents) {
     page.off("did-fail-load", failed);
     page.off("did-stop-loading", stopped);
     page.off("will-redirect", redirected);
+    unfollow();
   };
   return { ended, stop };
 }
