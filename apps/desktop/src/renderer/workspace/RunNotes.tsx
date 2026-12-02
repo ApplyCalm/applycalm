@@ -1,4 +1,4 @@
-import { Ban, CircleAlert, Globe, RotateCcw, Search, Square } from "lucide-react";
+import { Ban, CircleAlert, Globe, Hand, RotateCcw, Search, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem, RunEnd } from "../preview/model.ts";
 import { Button, Icon, TextField } from "@applycalm/ui";
@@ -24,22 +24,28 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     stopped: t("run.ended.stopped"),
     byPerson: t("run.ended.byPerson"),
     noCv: t("run.ended.noCv"),
+    tookControl: t("run.ended.tookControl"),
   };
-  const byPerson = item.reason === "byPerson";
+  // The person's own Stop or Take control is no fault, so its mark is quiet.
+  const byPerson = item.reason === "byPerson" || item.reason === "tookControl";
+  const mark = item.reason === "tookControl" ? Hand : byPerson ? Square : CircleAlert;
   const actions = useRunActions();
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="flex items-baseline gap-2 text-small">
         <When at={item.at} />
         <Icon
-          icon={byPerson ? Square : CircleAlert}
+          icon={mark}
           className={`mt-0.5 self-start ${byPerson ? "text-ink-muted" : "text-attention"}`}
         />
         <span>{words[item.reason]}</span>
       </p>
-      <Button icon={RotateCcw} onClick={actions?.tryAgain}>
-        {t("run.tryAgain")}
-      </Button>
+      {/* The person who took control goes on with Hand back, beside the driving mark. */}
+      {item.reason === "tookControl" ? null : (
+        <Button icon={RotateCcw} onClick={actions?.tryAgain}>
+          {t("run.tryAgain")}
+        </Button>
+      )}
     </div>
   );
 }

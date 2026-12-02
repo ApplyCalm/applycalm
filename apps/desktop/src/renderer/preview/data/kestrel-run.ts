@@ -138,13 +138,15 @@ const changed = (keepSkills: boolean): readonly CvSection[] => [
   },
   CORVID,
 ];
-const TAILORING: FeedItem = {
-  kind: "run",
-  at: at(11, 16),
-  seconds: 212,
-  steps: [{ at: at(11, 19), step: "wroteCv" }],
-};
-const cvCard = (sections: readonly CvSection[], saveFailed = false): FeedItem => ({
+const wrote: StepRow = { at: at(11, 19), step: "wroteCv" };
+const TAILORING: FeedItem = { kind: "run", at: at(11, 16), seconds: 212, steps: [wrote] };
+const cvCard = (
+  sections: readonly CvSection[],
+  {
+    saveFailed = false,
+    approvedAt,
+  }: { readonly saveFailed?: boolean; readonly approvedAt?: Date } = {},
+): FeedItem => ({
   kind: "cv",
   language: "en",
   at: at(11, 19),
@@ -152,6 +154,7 @@ const cvCard = (sections: readonly CvSection[], saveFailed = false): FeedItem =>
   headline: "Frontend engineer",
   sections,
   ...(saveFailed ? { saveFailed: true } : {}),
+  ...(approvedAt === undefined ? {} : { approvedAt }),
 });
 /** After Tailor and fill: the CV the tailoring turn changed waits on the person. */
 const tailoredOf = (card: FeedItem): Application => ({
@@ -169,6 +172,23 @@ const tailoredOf = (card: FeedItem): Application => ({
     card,
   ],
 });
+
+const { waiting: _reviewing, ...reviewed } = tailoredOf(cvCard(changed(true)));
+/** After Approve CV: the card approved, and the tailoring run's line names the saved PDF. */
+export const KESTREL_APPROVED: Application = {
+  ...reviewed,
+  status: "inProgress",
+  feed: [
+    ...reviewed.feed.slice(0, -2),
+    {
+      kind: "run",
+      at: at(11, 16),
+      seconds: 212,
+      steps: [wrote, { at: at(11, 19), step: "savedPdf", detail: "resume.pdf" }],
+    },
+    cvCard(changed(true), { approvedAt: at(11, 19) }),
+  ],
+};
 
 /** A link on LinkedIn, which starts no run, so the page stays on the new application. */
 export const KESTREL_REFUSED = {
@@ -245,7 +265,10 @@ const KESTREL_RUN: Readonly<Record<string, RunState>> = {
   },
   tailored: { unread: false, application: tailoredOf(cvCard(changed(true))) },
   unchanged: { unread: false, application: tailoredOf(cvCard(AS_IT_WAS)) },
-  notSaved: { unread: false, application: tailoredOf(cvCard(changed(false), true)) },
+  notSaved: {
+    unread: false,
+    application: tailoredOf(cvCard(changed(false), { saveFailed: true })),
+  },
   provider: {
     unread: true,
     application: {

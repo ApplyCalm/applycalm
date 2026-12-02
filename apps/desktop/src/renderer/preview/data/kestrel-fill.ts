@@ -1,0 +1,119 @@
+// Made-up: Kestrel Maps' application at the states of the fill turn that no approved picture showed,
+// drawn on 2026-12-03 while the owner was away (PROGRESS, Questions 14): the turn at work on the
+// form, the person's Take control in the middle of it, and the agent's handoff when the form goes
+// on only after a button the person presses.
+import type { Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
+import type { RunState } from "./kestrel-run.ts";
+import { KESTREL_APPROVED } from "./kestrel-run.ts";
+import { CODEX_VERSION } from "./import.ts";
+import { at, EMAIL, PHONE } from "./time.ts";
+
+const FORM_TAB: Tab = {
+  name: "Frontend Engineer, Maps - Kestrel Maps",
+  host: "apply.workable.com",
+  path: "/kestrel-maps/j/frontend-maps",
+};
+const CAREERS_TAB: Tab = {
+  name: "Careers · Kestrel Maps",
+  host: "kestrelmaps.com",
+  path: "/careers",
+};
+
+/** The first page of Kestrel's form on Workable, its fields filled as far as `filled` goes. */
+const formPage = (filled: number): WebPage => {
+  const fields = [
+    { name: "First name", value: "Maya", kind: "text" as const },
+    { name: "Last name", value: "Haddad", kind: "text" as const },
+    { name: "Email", value: EMAIL, kind: "text" as const },
+    { name: "Phone", value: PHONE, kind: "text" as const },
+    { name: "Resume/CV", value: "resume.pdf", kind: "file" as const },
+  ];
+  return {
+    language: "en",
+    company: "Kestrel Maps",
+    heading: "Frontend Engineer, Maps",
+    place: "Lisbon or remote",
+    fields: fields.map((field, index) => (index < filled ? field : { ...field, value: "" })),
+    submit: "Next",
+  };
+};
+
+const opened: StepRow = {
+  at: at(11, 19),
+  step: "openedForm",
+  detail: "apply.workable.com/kestrel-maps/j/frontend-maps",
+};
+const filledThree: StepRow = {
+  at: at(11, 19),
+  step: "filledFields",
+  detail: "First name, Last name, Email",
+};
+const filledFour: StepRow = { ...filledThree, detail: "First name, Last name, Email, Phone" };
+const attached: StepRow = { at: at(11, 20), step: "attachedCv", detail: "resume.pdf" };
+
+/** The fill turn has the tab: Kestrel's application after Approve CV, on its form. */
+const onForm: Application = {
+  ...KESTREL_APPROVED,
+  route: "site",
+  changed: at(11, 19),
+  tabs: [FORM_TAB, CAREERS_TAB],
+};
+
+const HANDOFF: FeedItem = {
+  kind: "agent",
+  at: at(11, 20),
+  text: {
+    en: "I filled your name, email and phone and attached your CV. The form goes on after Next, which only you press. Press Next, then Hand back, and I fill the next page.",
+    ar: "ملأت اسمك وبريدك وهاتفك وأرفقت سيرتك الذاتية. يتابع النموذج بعد زر Next، ولا يضغطه إلا أنت. اضغط Next، ثم «إعادة التحكم للوكيل»، فأملأ الصفحة التالية.",
+  },
+};
+
+const KESTREL_FILL: Readonly<Record<string, RunState>> = {
+  filling: {
+    unread: false,
+    application: {
+      ...onForm,
+      agentDriving: true,
+      page: formPage(3),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 41, steps: [opened, filledThree], live: true },
+      ],
+    },
+  },
+  took: {
+    unread: false,
+    application: {
+      ...onForm,
+      agentDriving: false,
+      handBack: true,
+      page: formPage(3),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
+        { kind: "ended", at: at(11, 20), reason: "tookControl", version: CODEX_VERSION },
+      ],
+    },
+  },
+  handedOver: {
+    unread: false,
+    application: {
+      ...onForm,
+      status: "needsYou",
+      waiting: "form",
+      changed: at(11, 20),
+      agentDriving: false,
+      handBack: true,
+      page: formPage(5),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 84, steps: [opened, filledFour, attached] },
+        HANDOFF,
+      ],
+    },
+  },
+};
+
+/** The state of Kestrel's fill the preview's address names, or none for a name it does not draw. */
+export const kestrelFill = (variant: string): RunState | undefined =>
+  Object.hasOwn(KESTREL_FILL, variant) ? KESTREL_FILL[variant] : undefined;
