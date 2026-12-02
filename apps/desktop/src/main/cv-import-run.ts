@@ -75,6 +75,9 @@ export async function findEntries<E>(
     const ended = await Effect.runPromise(
       Effect.result(harness.runTurn({ ...importTurn(files), cwd, server })),
     );
+    // A proposal the tool took is whole and checked, so it is kept however the turn ended after
+    // it, Codex stopping included, as the owner chose on 2026-12-02.
+    if (found !== undefined) return { kind: "found", proposal: found };
     if (Result.isFailure(ended)) {
       const { failure } = ended;
       if (failure instanceof ProviderNotConfirmed) {
@@ -82,8 +85,6 @@ export async function findEntries<E>(
       }
       return { kind: "refused", reason: reasonOf(failure) };
     }
-    // A proposal the tool took is whole, however the turn ended after it.
-    if (found !== undefined) return { kind: "found", proposal: found };
     return ended.success === "completed"
       ? { kind: "nothing" }
       : { kind: "refused", reason: "stopped" };

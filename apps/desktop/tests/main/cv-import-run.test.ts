@@ -50,6 +50,25 @@ void test("a turn that fails before it hands anything back is not called empty",
   assert.deepEqual(outcome, { kind: "refused", reason: "stopped" });
 });
 
+void test("a proposal handed back before Codex stopped is kept, as the owner chose", async () => {
+  const stopped = new CodexGone({ message: "Codex stopped" });
+  const harness = fakeHarness([{ name: "ac_profile_import_propose", arguments: PROPOSAL }], {
+    stops: stopped,
+  });
+  assert.deepEqual(await findEntries(FILES, harness, runs()), {
+    kind: "found",
+    proposal: PROPOSAL,
+  });
+});
+
+void test("Codex stopping before a proposal refuses the run, as stopped", async () => {
+  const harness = fakeHarness([], { stops: new CodexGone({ message: "Codex stopped" }) });
+  assert.deepEqual(await findEntries(FILES, harness, runs()), {
+    kind: "refused",
+    reason: "stopped",
+  });
+});
+
 void test("a run Codex refuses over the person's provider names that provider", async () => {
   const provider = { name: "corp", address: "https://llm.example.com/v1" };
   const harness = fakeHarness([], { fails: new ProviderNotConfirmed(provider) });
