@@ -7,7 +7,7 @@ import { addEntry, type Entry, type Profile, saveProfile } from "@applycalm/core
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
-import { startApplyCalmTools, type ToolServer } from "../../src/tools/server.ts";
+import { serveTools, type ToolServer, workspaceTools } from "../../src/tools/server.ts";
 import { connect } from "../../src/mcp-client.ts";
 import { statusWithout } from "./mcp.ts";
 
@@ -18,7 +18,7 @@ async function withServer(body: (server: ToolServer, folder: string) => Promise<
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, "tools-"));
   // The profile tools read no application, so the run names one the workspace does not hold.
-  const server = await startApplyCalmTools(folder, 1);
+  const server = await serveTools(workspaceTools({ folder, application: 1, run: 1 }));
   try {
     await body(server, folder);
   } finally {
@@ -104,7 +104,13 @@ void test("the server offers the two profile tools and ac_job_record, and nothin
   withServer(async (server) => {
     const reply = await (await connect(server)).call("tools/list", {});
     const names = Schema.decodeUnknownSync(ToolList)(reply.result).tools.map((tool) => tool.name);
-    assert.deepEqual(names.toSorted(), ["ac_experience_search", "ac_job_record", "ac_profile_get"]);
+    assert.deepEqual(names.toSorted(), [
+      "ac_experience_search",
+      "ac_job_record",
+      "ac_profile_get",
+      "ac_route_propose",
+      "ac_site_confirm",
+    ]);
   }));
 
 void test("ac_profile_get gives the profile as the person saved it", () =>
