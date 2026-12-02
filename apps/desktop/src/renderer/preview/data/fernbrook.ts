@@ -1,5 +1,6 @@
 // Made-up: an application that is filled and waits for the person to press Submit.
 import type { Application } from "../model.ts";
+import { CVS } from "./cvs.ts";
 import { at, EMAIL, PHONE } from "./time.ts";
 
 const FORM = "job-boards.greenhouse.io/fernbrookanalytics/jobs/7204415";
@@ -76,6 +77,7 @@ export const fernbrook: Application = {
       kind: "fit",
       at: at(9, 15),
       chosen: true,
+      cvs: CVS,
       cv: "frontend",
       reasons: [
         {
