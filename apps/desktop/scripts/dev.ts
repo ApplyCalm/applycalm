@@ -97,7 +97,11 @@ async function restart(): Promise<void> {
 // One restart at a time: a change saved during a build restarts the app again after it, and no
 // second Electron starts beside the first.
 let pending: ReturnType<typeof setTimeout> | undefined;
-let rebuilding: Promise<void> = Promise.resolve();
+// The first build goes through the same queue, so a save during it waits for the first app.
+let rebuilding: Promise<void> = (async () => {
+  if (!(await bundleMain())) throw new Error("The main process did not build");
+  startApp();
+})();
 for (const folder of ["main", "preload", "shared"]) {
   watch(src(folder), { recursive: true }, () => {
     clearTimeout(pending);
@@ -110,6 +114,5 @@ for (const folder of ["main", "preload", "shared"]) {
 process.on("SIGINT", () => void stop());
 process.on("SIGTERM", () => void stop());
 
-if (!(await bundleMain())) throw new Error("The main process did not build");
-startApp();
+await rebuilding;
 console.log(`ApplyCalm runs in dev mode. The page is served from ${pageAddress}`);
