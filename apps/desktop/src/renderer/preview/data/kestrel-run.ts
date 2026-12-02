@@ -1,7 +1,8 @@
 // Made-up: Kestrel Maps' application at the states of the run a job link starts that no approved
 // picture showed, drawn for the owner on 2026-12-02: the run at work before it read the job, Codex
 // not signed in, the person's Stop, the site the person turned down, a link on a restricted site,
-// and the question about another provider before the first run.
+// and the question about another provider before the first run. Drawn on 2026-12-03, after the
+// person's yes: no CV to propose, and the fit card the person skipped.
 import type { Application, FeedItem, StepRow } from "../model.ts";
 import { CODEX_VERSION, OTHER_PROVIDER } from "./import.ts";
 import { kestrel } from "./kestrel.ts";
@@ -50,6 +51,34 @@ const ANSWERED: FeedItem = {
 /** After Not this site: no site, and no route, which the person's no withdrew. */
 const { site: _asked, waiting: _asking, route: _withdrawn, ...read } = kestrel;
 
+/** After the person's yes on the site card: nothing waits on them. */
+const { waiting: _confirming, ...confirmedSite } = kestrel;
+const CONFIRMED: FeedItem = {
+  kind: "site",
+  at: at(11, 12),
+  address: "apply.workable.com/kestrel-maps/j/frontend-maps",
+  answer: "yes",
+};
+const SKIPPED: FeedItem = {
+  kind: "fit",
+  at: at(11, 14),
+  cv: "frontend",
+  chosen: false,
+  skipped: true,
+  reasons: [
+    {
+      en: "It leads with the map renderer you built, which this team owns",
+      ar: "تبدأ بمحرّك الخرائط الذي بنيتِه، وهو من عمل هذا الفريق",
+    },
+    { en: "It is in English, like the posting", ar: "مكتوبة بالإنجليزية، مثل الإعلان" },
+  ],
+  strengths: [
+    { en: "Four years on a map renderer in WebGL", ar: "أربع سنوات في محرّك خرائط بتقنية WebGL" },
+    { en: "Routes drawn for couriers in 12 cities", ar: "مسارات رسمتِها للسائقين في 12 مدينة" },
+  ],
+  gaps: [{ en: "No work on a route editor yet", ar: "لا عمل بعد على محرّر للمسارات" }],
+};
+
 /** A link on LinkedIn, which starts no run, so the page stays on the new application. */
 export const KESTREL_REFUSED = {
   link: "https://www.linkedin.com/jobs/view/4012345678",
@@ -92,6 +121,35 @@ const KESTREL_RUN: Readonly<Record<string, RunState>> = {
       status: "inProgress",
       changed: at(11, 14),
       feed: [...kestrel.feed.slice(0, -1), ANSWERED],
+    },
+  },
+  nocv: {
+    unread: false,
+    application: {
+      ...confirmedSite,
+      siteConfirmed: true,
+      status: "inProgress",
+      changed: at(11, 13),
+      feed: [
+        ...kestrel.feed.slice(0, -1),
+        CONFIRMED,
+        { kind: "ended", at: at(11, 13), reason: "noCv", version: CODEX_VERSION },
+      ],
+    },
+  },
+  skipped: {
+    unread: false,
+    application: {
+      ...confirmedSite,
+      siteConfirmed: true,
+      status: "archived",
+      changed: at(11, 15),
+      feed: [
+        ...kestrel.feed.slice(0, -1),
+        CONFIRMED,
+        { kind: "run", at: at(11, 13), seconds: 38, steps: [] },
+        SKIPPED,
+      ],
     },
   },
   provider: {

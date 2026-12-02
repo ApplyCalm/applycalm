@@ -93,6 +93,8 @@ export type FeedItem =
       readonly strengths: readonly Local[];
       readonly gaps: readonly Local[];
       readonly chosen: boolean;
+      /** The person chose Skip, and the application moved to Archived. */
+      readonly skipped?: true;
     }
   | {
       readonly kind: "cv";
@@ -135,14 +137,18 @@ export type FeedItem =
       readonly live?: true;
     };
 
-/** Why a run ended early: Codex would not run or stopped, or the person pressed Stop. */
+/**
+ * Why a run ended early: Codex would not run or stopped, or the person pressed Stop. "noCv": the
+ * person has no CV, so no turn could propose one.
+ */
 export type RunEnd =
   | "codexMissing"
   | "codexVersion"
   | "signedOut"
   | "serverName"
   | "stopped"
-  | "byPerson";
+  | "byPerson"
+  | "noCv";
 
 /** The CV an application uses: the person's CV it came from and the version made for the job. */
 export interface UsedCv {
