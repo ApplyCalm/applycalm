@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CodexGone } from "@applycalm/harness-bridge/codex/client";
+import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
+import { CodexNotPinned, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
+import { Effect, Fiber } from "effect";
+import { turnEnd } from "../../src/main/job-turn-end.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const ended = (turn: Effect.Effect<string, unknown>) => Effect.runPromiseExit(turn);
+
+void test("a turn that completes ends the run with no note", async () => {
+  assert.deepEqual(turnEnd(await ended(Effect.succeed("completed"))), { state: "ended" });
+});
+
+void test("a turn Codex ends another way fails the run, as stopped", async () => {
+  assert.deepEqual(turnEnd(await ended(Effect.succeed("interrupted"))), {
+    state: "failed",
+    note: { kind: "ended", reason: "stopped" },
+  });
+});
+
+void test("each of Codex's refusals fails the run with its reason, as CV import names it", async () => {
+  const reasons = await Promise.all(
+    [
+      new CodexSignedOut(),
+      new CodexNotPinned({ found: "codex-cli 0.172.0" }),
+      new CodexGone({ message: "Codex stopped" }),
+    ]
+      .map((error) => ended(Effect.fail(error)))
+      .map(async (exit) => turnEnd(await exit)),
+  );
+  assert.deepEqual(reasons, [
+    { state: "failed", note: { kind: "ended", reason: "signedOut" } },
+    { state: "failed", note: { kind: "ended", reason: "codexVersion" } },
+    { state: "failed", note: { kind: "ended", reason: "stopped" } },
+  ]);
+});
+
+void test("another provider fails the run with its address, and the provider to confirm", async () => {
+  const asked = new ProviderNotConfirmed({ name: "example", address: "https://llm.example/v1" });
+  assert.deepEqual(turnEnd(await ended(Effect.fail(asked))), {
+    state: "failed",
+    note: { kind: "provider", provider: "https://llm.example/v1" },
+    provider: { name: "example", address: "https://llm.example/v1" },
+  });
+});
+
+void test("the person's Stop ends the run, and the feed says the person stopped it", async () => {
+  const fiber = Effect.runFork(Effect.never);
+  await Effect.runPromise(Fiber.interrupt(fiber));
+  const exit = await Effect.runPromise(Fiber.await(fiber));
+  assert.deepEqual(turnEnd(exit), { state: "ended", note: { kind: "ended", reason: "byPerson" } });
+});
+
+void test("an error of the app's own is not a reason, and rises", async () => {
+  const own = new Error("the app's own mistake");
+  assert.throws(() => turnEnd(Effect.runSyncExit(Effect.fail(own))), own);
+  assert.throws(() => turnEnd(Effect.runSyncExit(Effect.die(own))), own);
+});
