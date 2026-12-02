@@ -1,81 +1,42 @@
 # ApplyCalm
 
-**An open-source desktop app that helps anyone apply for jobs, using the AI agent they already have.**
+ApplyCalm is a free, open-source desktop app that helps you apply for jobs using an AI agent you already have.
 
-> Status: specification and Phase 0 spikes. There is no app code yet.
->
-> Website: `applycalm.com` (registered, no site yet).
+Applying for jobs means typing the same work history, education and screening answers into every employer's form, then adjusting your CV by hand for each role. Paid auto-appliers charge monthly fees to people between jobs, store personal data on their own servers, and send unreviewed applications in bulk. Existing open-source tools require a terminal and config files, which leaves most job seekers out.
 
-ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for coding. It has no AI of its own. It sits between a set of job-application tools (a built-in browser, your profile, your CV) and an AI harness you choose, such as Codex or Claude Code. ApplyCalm starts Codex through Codex's own app server, as T3 Code does, and other harnesses through the open Agent Client Protocol. The harness's own shell, file and network tools are switched off and only ApplyCalm's tools are available. You sign in to that harness yourself, through its vendor's own sign-in, and ApplyCalm never resells usage. The one AI credential ApplyCalm keeps is the token from OpenAI's Sign in with ChatGPT, for a person who doesn't already use Codex. It stays on your computer and goes only to Codex.
+ApplyCalm prepares one application at a time in a browser you watch, so each application becomes a short review before you press Submit.
 
----
+## How applying works
 
-## What it does
+1. You pick a job by pasting a link, typing a company and role, or saving a posting while browsing in ApplyCalm.
+2. The agent looks for the employer's own application page. Before typing any personal data, ApplyCalm shows the site address and asks you to confirm that it is the real employer.
+3. Next, the agent picks the CV from your profile that fits the job best, and you can choose another. It proposes edits, shows them before and after, and lets you turn each change on or off before building the PDF.
+4. Inside ApplyCalm's built-in browser, the agent fills the form while you watch, and you can take control of the tab at any time. When your profile and saved answers do not cover a question, the agent pauses with a draft and remembers your answer if you save it.
+5. Before submitting, the agent stops so you can read the form and press Submit yourself. It also hands the tab to you at logins, verification codes, CAPTCHAs, and sensitive fields such as a government ID number, date of birth, bank details or a password.
 
-1. **You pick a job.** Paste a link, or name a company and role.
-2. **The agent finds a way to apply.** It looks for the employer's own application page first.
-3. **It picks one of your CVs, tailors it and shows you the changes.** It proposes the CV that fits the job best, and you can pick another. You approve or reject each change.
-4. **It fills the form in a browser you can see.** When it meets a question it cannot answer from your profile, it asks you once and remembers the answer.
-5. **It stops before Submit.** You read the form and press Submit yourself.
+If a job exists only on a job board, ApplyCalm prepares a tailored CV and drafted answers so you can apply by hand. For employers who ask for email, ApplyCalm drafts the message in your mail app with the CV ready to attach.
 
-## Principles
+## Promises
 
-1. **You press Submit.** The agent has no way to submit an application. This is enforced in code, in layers, and tested (see [ARCHITECTURE §4](./docs/ARCHITECTURE.md)). An advanced setting lets you run your AI with your own tools and skills. It is off by default, and with it on this guarantee covers ApplyCalm's browser only.
-2. **Fewer, better applications.** ApplyCalm is for careful applications to jobs you want. It is not a mass-apply tool.
-3. **Stored on your computer.** Your CV, answers, logins and history live in a folder on your machine. When the agent works on an application, the text it needs (your CV, the job description, the page it is filling) goes to the AI provider you chose. Nothing goes to a ApplyCalm server.
-4. **Grounded in your real experience.** Every tailored line must point to an entry in your profile, and you review every change. The agent asks when it does not know.
-5. **Respect for each site's rules.** The agent does not act on LinkedIn or Indeed, does not solve CAPTCHAs, and does not disguise itself.
-6. **No terminal.** The goal is that anyone can install and use it. Developers come first because they can live with rough edges.
-7. **Arabic and English from the first version.** The interface is translated and works right to left. Other languages are added as plain files.
+- You press Submit. The agent has no way to submit an application. ApplyCalm enforces this in code and tests it before every release, with no setting to turn it off.
+- Your data stays on your computer. ApplyCalm stores your profile, CVs, saved answers, logins and history in a folder on your computer. It runs no server and asks for no account. When the agent works on an application, the text it needs goes to the AI provider you chose, and ApplyCalm explains this before the first run.
+- Every tailored line comes from your real experience. Each proposed CV edit points to an entry in your profile, and you review every change. When the agent does not know a fact, it pauses and asks you.
+- ApplyCalm respects each site's rules. The agent never reads or acts on LinkedIn or Indeed, never solves CAPTCHAs, and never disguises the browser. It prepares one application at a time and runs no background crawling.
+- The app works in Arabic and English from the first version. Every screen works right to left and left to right. The interface language is separate from the application language, so you can use ApplyCalm in Arabic and apply in English, or the reverse.
 
 ## Who it is for
 
-The goal is everyone. The popular open-source job tools all need a terminal, which shuts out most job seekers. The first releases target developers, who already have a harness installed and can report what breaks. The guided install and plain-language onboarding for everyone else come after the core loop is proven (see the [roadmap](./docs/ROADMAP.md)).
+ApplyCalm is for anyone looking for a job, including people who never use a terminal. The first releases are for developers, who already have an AI agent installed and can report rough edges. Guided installation and plain-language sign-in for everyone else follow once developers prove the core loop in real use.
 
-## AI access
+## Status
 
-| You have                                     | What ApplyCalm does                                                                    |
-| :------------------------------------------- | :------------------------------------------------------------------------------------- |
-| A harness already installed                  | Detects it and uses it                                                                 |
-| A Claude or ChatGPT subscription, no harness | Installs the vendor's official harness, unmodified, and opens the vendor's own sign-in |
+ApplyCalm is in development and has no release yet. Most of the early prototypes are finished, with three items still open in the [roadmap](./docs/ROADMAP.md). Work has started on Phase 1, where you paste a Greenhouse job link, watch the form fill, answer questions and stop before Submit. Repository checks and development tools are in place, and the application flow, CV tailoring and tracking are in progress. There are no release dates. Each phase ends when its exit test passes.
 
-Each vendor sets its own rules for apps that drive its harness. ApplyCalm enables a harness only after its terms have been checked (see [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md)).
+The website `applycalm.com` is registered, with no site yet.
 
----
+## For developers
 
-## Documentation
-
-| Document                                         | Purpose                                                                        |
-| :----------------------------------------------- | :----------------------------------------------------------------------------- |
-| [Product requirements](./docs/PRD.md)            | Users, journeys, screens, safety rules, non-goals                              |
-| [Architecture](./docs/ARCHITECTURE.md)           | Harness bridge, tool contract, browser engine, action guard, data model        |
-| [T3 Code feature map](./docs/T3_FEATURES.md)     | Every T3 Code feature, and whether ApplyCalm copies, adapts or skips it        |
-| [Playbooks spec](./docs/ATS_PLAYBOOKS.md)        | How Markdown playbooks guide the agent through each application system         |
-| [Greenhouse playbook](./playbooks/greenhouse.md) | First playbook (draft, not yet tested on live forms)                           |
-| [Engineering](./docs/ENGINEERING.md)             | Bun and Effect toolchain, test-first rule, end-to-end tests, AI council review |
-| [Roadmap](./docs/ROADMAP.md)                     | Phases, exit tests, open decisions                                             |
-| [Design](./docs/DESIGN.md)                       | How screens are designed, checked and approved before they are built           |
-| [Checks](./docs/CHECKS.md)                       | Every rule agents work under, and the command that enforces it                 |
-
-## Planned repository layout
-
-```text
-applycalm/
-├── apps/
-│   ├── desktop/              # Electron app: UI and built-in browser
-│   └── mobile/               # Phone companion (later phase)
-├── packages/
-│   ├── core/                 # Schemas, SQLite storage, workspace files, state machines
-│   ├── harness-bridge/       # Codex client, ACP client, one profile per AI harness, ApplyCalm's MCP tool server
-│   ├── browser-engine/       # Embedded browser, CDP relay, tab ownership, action guard
-│   ├── resume-engine/        # CV import, tailoring diff, HTML-to-PDF
-│   └── ui/                   # Shared React components
-├── playbooks/                # One Markdown file per application system
-├── tests/
-│   ├── e2e/                  # End-to-end journeys, run in Arabic and English
-│   └── fixtures/             # Recorded harness sessions
-└── docs/
-```
+Architecture notes, how ApplyCalm connects to AI agents, the planned repository layout and the full list of specs are in [docs/DEVELOPERS.md](./docs/DEVELOPERS.md) and the [docs](./docs/) folder.
 
 ## License
 
