@@ -76,7 +76,7 @@ async function upload(reader: PageReader, board: (step: Act) => Promise<unknown>
     uploadDownload: await send(join("downloads", "cv.pdf")),
     uploadFolder: await send("folder.pdf"),
     uploadUp: await send(join("..", "outside.pdf")),
-    // A full path is read inside the folder too, where no such file is.
+    uploadUpMissing: await send(join("..", "nothing-here.pdf")),
     uploadAbsolute: await send(join(folder, "cv.pdf")),
   };
 }
