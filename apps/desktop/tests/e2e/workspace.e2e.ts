@@ -426,7 +426,7 @@ for (const language of ["en", "ar"] as const) {
         await setPageSize(app.page, SIZES[0]);
         await openScreen(app.page, "applications");
         await app.page.getByRole("button", { name: words.addJob }).click();
-        await app.page.waitForFunction(() => location.hash === "#preview/workspace/new");
+        await app.page.locator('[data-screen="workspace/new"]').waitFor();
         assert.equal(await app.page.locator("h1").textContent(), words.title);
         const sidebar = app.page.locator("[data-part=sidebar]");
         const open = sidebar.locator("[aria-current=page][href^='#preview/workspace/']");
