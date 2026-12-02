@@ -1,4 +1,5 @@
 // What the preload script gives the page, and the IPC channels behind it.
+import type { ListedApplication } from "./applications.ts";
 import type { Bounds, TabState } from "./browser.ts";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvRow } from "./cvs.ts";
@@ -40,6 +41,7 @@ export const CHANNELS = {
   saveCvImport: "import:save",
   listCvs: "cvs:list",
   cvSheet: "cvs:sheet",
+  listApplications: "applications:list",
 } satisfies Record<string, string>;
 
 export interface ApplyCalmBridge {
@@ -90,4 +92,6 @@ export interface ApplyCalmBridge {
   readonly listCvs: () => Promise<readonly CvRow[]>;
   /** A picture of the CV's printed page, drawn from the print template, as a data address. */
   readonly cvSheet: (cv: PrintableCv) => Promise<string>;
+  /** Every application, the one changed last first. */
+  readonly listApplications: () => Promise<readonly ListedApplication[]>;
 }
