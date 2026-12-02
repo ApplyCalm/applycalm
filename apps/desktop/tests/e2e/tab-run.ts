@@ -3,6 +3,8 @@
 // it. It writes what it read to the file the test names.
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
+import type { Target } from "@applycalm/browser-engine/guard/navigate";
+import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
@@ -65,6 +67,34 @@ async function readStillLoading(reader: PageReader, tab: WebContents, slow: stri
   return { read, loading: tab.isLoading(), load };
 }
 
+/** The ref of the link named `name` in a new read of the tab, or "" when it has none. */
+async function linkRef(reader: PageReader, name: string): Promise<string> {
+  const read = await reader.snapshot();
+  const tree = "read" in read ? read.read.tree : "";
+  return new RegExp(`link "${name}" \\[ref=([a-z0-9]+)\\]`).exec(tree)?.[1] ?? "";
+}
+
+/** What the agent gets when it opens the job link, and then links of that page, by their refs. */
+async function navigateAsAgent(reader: PageReader, tab: WebContents, links: string) {
+  const go = (target: Target) =>
+    navigateTab(tab, reader, { jobLink: links, confirmedHosts: [] }, target);
+  const toJob = await go({ kind: "job-link" });
+  const linkedIn = await linkRef(reader, "Our page on LinkedIn");
+  const apply = await linkRef(reader, "Apply for Support Engineer");
+  const toApply = await go({ kind: "snapshot-link", ref: apply });
+  // The board's page has not been read, so a ref of the links page names nothing on it.
+  const stale = await go({ kind: "snapshot-link", ref: linkedIn });
+  const notARef = await go({ kind: "snapshot-link", ref: "e1 >> text=Apply" });
+  await go({ kind: "job-link" });
+  const toLinkedIn = await go({
+    kind: "snapshot-link",
+    ref: await linkRef(reader, "Our page on LinkedIn"),
+  });
+  await go({ kind: "job-link" });
+  const toDownload = await go({ kind: "snapshot-link", ref: await linkRef(reader, "A sample CV") });
+  return { toJob, toApply, stale, notARef, toLinkedIn, toDownload };
+}
+
 export async function readTab({ page, result, restricted }: Run): Promise<void> {
   const window = new BrowserWindow({
     show: false,
@@ -82,7 +112,9 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   const widget = await reader.snapshot();
   const tools = await askAsAgent(reader, tab.page, account);
   const slow = await readStillLoading(reader, tab.page, new URL("/slow", page).href);
+  const navigated = await navigateAsAgent(reader, tab.page, new URL("/links", page).href);
   await reader.close();
   const still = { read: slow.read, loading: slow.loading };
-  writeFileSync(result, `${JSON.stringify({ blank, employer, widget, tools, still })}\n`);
+  const read = { blank, employer, widget, tools, still, navigated };
+  writeFileSync(result, `${JSON.stringify(read)}\n`);
 }

@@ -26,6 +26,7 @@ const PAGES = {
   popups: {},
   employer: {},
   slow: {},
+  links: {},
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 
@@ -73,6 +74,16 @@ export async function startFormServer(): Promise<FormServer> {
     // The slow page's picture is never answered, so the page never ends loading. The server's
     // close ends the request.
     if (path === "/never") return;
+    // A link of the links page that leads on to a restricted site, which tests map to this server.
+    if (path === "/to-linkedin") {
+      response.writeHead(302, { location: `http://www.linkedin.com:${port}/account` }).end();
+      return;
+    }
+    if (path === "/cv.pdf") {
+      const attachment = { "content-disposition": 'attachment; filename="cv.pdf"' };
+      response.writeHead(200, { "content-type": "application/pdf", ...attachment }).end("%PDF-1.4");
+      return;
+    }
     if (submit) response.writeHead(200, HTML).end(RECEIVED);
     else if (page === undefined) response.writeHead(404).end();
     else response.writeHead(200, HTML).end(page.replaceAll("{{board}}", board));
