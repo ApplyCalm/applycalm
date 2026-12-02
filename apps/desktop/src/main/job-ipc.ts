@@ -1,14 +1,17 @@
 // The IPC handlers of the run a job link starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
 import { ApplicationNotFound, listApplications } from "@applycalm/core/applications";
+import { listCvs } from "@applycalm/core/cvs";
+import { jobFit } from "@applycalm/core/fit";
 import { runsOf } from "@applycalm/core/runs";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
-import { jobTurn, lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
+import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
 import type { BrowserWindow } from "electron";
 import { Effect } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   ApplicationIdSchema,
+  CvChoiceSchema,
   type JobView,
   type SiteAnswer,
   SentLinkSchema,
@@ -32,7 +35,13 @@ const storedJob = (id: number) =>
   Effect.gen(function* () {
     const found = (yield* listApplications).find((application) => application.id === id);
     if (found === undefined) return yield* new ApplicationNotFound({ id });
-    return { application: found, runs: yield* runsOf(id) };
+    const cvs = (yield* listCvs).map(({ id: cv, name, language, title }) => ({
+      id: String(cv),
+      name,
+      language,
+      title,
+    }));
+    return { application: found, runs: yield* runsOf(id), fit: yield* jobFit(id), cvs };
   });
 
 async function jobView({ runs, workspace }: JobServices, id: number): Promise<JobView> {
@@ -47,6 +56,8 @@ async function jobView({ runs, workspace }: JobServices, id: number): Promise<Jo
     })),
     working: runs.working(id),
     codexVersion: PINNED_VERSION,
+    fit: stored.fit,
+    cvs: stored.cvs,
   };
 }
 
@@ -58,19 +69,23 @@ async function linkOf({ workspace }: JobServices, id: number) {
   return { link: application.sourceUrl, asked: asked?.kind === "site" ? asked.address : undefined };
 }
 
-/** Runs the first turn of application `id` again, as Try again does. */
+/** Runs the turn application `id` is due, as Try again does (job-next.ts). */
 async function again(services: JobServices, id: number): Promise<void> {
   const { link } = await linkOf(services, id);
-  void services.runs.runTurn({ application: id, link, turn: jobTurn(link) });
+  void services.runs.goOn(id, link);
 }
 
-/** Keeps the person's answer; after "Not this site" the agent looks again (ARCHITECTURE §5). */
+/**
+ * Keeps the person's answer. A yes goes on to the turn that is due, the fit turn; after "Not this
+ * site" the agent looks again (ARCHITECTURE §5).
+ */
 async function answer(services: JobServices, { application, ...given }: SiteAnswer) {
   const id = Number(application);
   const { link, asked } = await linkOf(services, id);
   await services.runs.answerSite(id, given);
-  if (given.confirmed || asked === undefined) return;
-  void services.runs.runTurn({ application: id, link, turn: lookAgainTurn(link, asked) });
+  if (given.confirmed) void services.runs.goOn(id, link);
+  else if (asked !== undefined)
+    void services.runs.turnThenFit({ application: id, link, turn: lookAgainTurn(link, asked) });
 }
 
 const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult =>
@@ -91,4 +106,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     await again(services, Number(id));
   });
   handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) => answer(services, given));
+  // Tailor and fill keeps the choice only: no turn runs after it until tailoring is built.
+  handle(window, CHANNELS.chooseCv, CvChoiceSchema, ({ application, cv }) =>
+    runs.chooseCv(Number(application), Number(cv)),
+  );
+  handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) => runs.skip(Number(id)));
 }
