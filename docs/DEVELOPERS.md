@@ -1,0 +1,50 @@
+# ApplyCalm for developers
+
+ApplyCalm works the way [T3 Code](https://github.com/pingdotgg/t3code) works for coding. It has no AI of its own. It connects a set of job-application tools, including a built-in browser, your profile and your CV, to an AI harness you choose, such as Codex or Claude Code.
+
+ApplyCalm starts Codex through Codex's own app server, as T3 Code does, and other harnesses through the open Agent Client Protocol. By default, ApplyCalm switches off the harness's own shell, file and network tools and exposes only ApplyCalm's MCP tools. An advanced setting lets a user run a harness with their own tools and skills. It is off by default, and with it on the submission guarantee covers ApplyCalm's browser only.
+
+You sign in to the harness yourself through its vendor's own sign-in, and ApplyCalm never resells usage. The one AI credential ApplyCalm keeps is the token from OpenAI's Sign in with ChatGPT, for a person who does not already use Codex. It stays on your computer and goes only to Codex.
+
+## AI access
+
+| You have                                     | What ApplyCalm does                                                                    |
+| :------------------------------------------- | :------------------------------------------------------------------------------------- |
+| A harness already installed                  | Detects it and uses it                                                                 |
+| A Claude or ChatGPT subscription, no harness | Installs the vendor's official harness, unmodified, and opens the vendor's own sign-in |
+
+Each vendor sets its own rules for apps that drive its harness. ApplyCalm enables a harness only after its terms have been checked. See [ARCHITECTURE §3.5](./ARCHITECTURE.md).
+
+## Documentation
+
+| Document                                          | Purpose                                                                        |
+| :------------------------------------------------ | :----------------------------------------------------------------------------- |
+| [Product requirements](./PRD.md)                  | Users, journeys, screens, safety rules, non-goals                              |
+| [Architecture](./ARCHITECTURE.md)                 | Harness bridge, tool contract, browser engine, action guard, data model        |
+| [T3 Code feature map](./T3_FEATURES.md)           | Every T3 Code feature, and whether ApplyCalm copies, adapts or skips it        |
+| [Playbooks spec](./ATS_PLAYBOOKS.md)              | How Markdown playbooks guide the agent through each application system         |
+| [Greenhouse playbook](../playbooks/greenhouse.md) | First playbook (draft, not yet tested on live forms)                           |
+| [Engineering](./ENGINEERING.md)                   | Bun and Effect toolchain, test-first rule, end-to-end tests, AI council review |
+| [Roadmap](./ROADMAP.md)                           | Phases, exit tests, open decisions                                             |
+| [Design](./DESIGN.md)                             | How screens are designed, checked and approved before they are built           |
+| [Checks](./CHECKS.md)                             | Every rule agents work under, and the command that enforces it                 |
+
+## Planned repository layout
+
+```text
+applycalm/
+├── apps/
+│   ├── desktop/              # Electron app: UI and built-in browser
+│   └── mobile/               # Phone companion (later phase)
+├── packages/
+│   ├── core/                 # Schemas, SQLite storage, workspace files, state machines
+│   ├── harness-bridge/       # Codex client, ACP client, one profile per AI harness, ApplyCalm's MCP tool server
+│   ├── browser-engine/       # Embedded browser, CDP relay, tab ownership, action guard
+│   ├── resume-engine/        # CV import, tailoring diff, HTML-to-PDF
+│   └── ui/                   # Shared React components
+├── playbooks/                # One Markdown file per application system
+├── tests/
+│   ├── e2e/                  # End-to-end journeys, run in Arabic and English
+│   └── fixtures/             # Recorded harness sessions
+└── docs/
+```
