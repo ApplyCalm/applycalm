@@ -2,12 +2,16 @@ import type { LucideIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { Icon } from "./Icon.tsx";
 
-export type ButtonKind = "main" | "quiet" | "plain";
+export type ButtonKind = "main" | "quiet" | "plain" | "remove" | "danger";
 
 const KINDS: Record<ButtonKind, string> = {
   main: "bg-accent text-on-accent hover:bg-accent-ink",
   quiet: "border border-line-strong bg-raised text-ink hover:bg-sunken",
   plain: "text-ink hover:bg-sunken",
+  // A Remove that asks first, at the foot of a form.
+  remove: "border border-line-strong bg-raised text-danger hover:bg-sunken",
+  // The action that removes, once asked. The accent's text colour reads on danger in both themes.
+  danger: "bg-danger text-on-accent hover:bg-danger/90",
 };
 
 export const FOCUS = "outline-accent focus-visible:outline-2 focus-visible:outline-offset-2";

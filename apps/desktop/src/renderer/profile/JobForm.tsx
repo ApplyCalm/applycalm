@@ -1,70 +1,68 @@
 import { useTranslation } from "react-i18next";
-import { AppFrame } from "../frame/AppFrame.tsx";
-import { useFrameData } from "../frame/frame-data.ts";
-import { year } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
-import type { JobInput } from "../../shared/profile.ts";
-import { CheckboxField, PageHeader, TextField } from "@applycalm/ui";
+import type { Job, JobInput } from "../../shared/profile.ts";
+import { CheckboxField, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { readJob } from "./form-values.ts";
+import { FormPage, YearFields } from "./FormPage.tsx";
+import { Removal, type Removing } from "./Removal.tsx";
 import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";
 
 interface JobFormProps {
   readonly route: string;
   readonly state: SettingsState;
+  /** The job to edit, or undefined for a new one. */
+  readonly job?: Job;
   readonly save: Save<JobInput>;
+  /** How the job is removed, with its entries, once it is saved. */
+  readonly removing?: Removing;
 }
 
-/** A new job of the profile. Its entries are added under it once it is saved. */
-export function JobForm({ route, state, save }: JobFormProps) {
+/** A job of the profile, new or open to edit. Its entries are added under it once it is saved. */
+export function JobForm({ route, state, job, save, removing }: JobFormProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
-  const { base } = useFrameData();
-  const { problems, failed, onSubmit } = useSubmit(readJob, save);
+  const { problems, failed, onSubmit } = useSubmit((get) => readJob(get, job?.id ?? null), save);
   const problem = useProblemText();
-  const yearHint = t("job.yearHint", { example: year(2022, language) });
+  const remove =
+    job === undefined || removing === undefined ? null : (
+      <Removal
+        removing={removing}
+        id={job.id}
+        label={t("job.remove")}
+        title={t("remove.jobTitle", { role: job.role, company: job.company })}
+        entries={job.entries}
+      />
+    );
   return (
-    <AppFrame screen={route} current="profile" state={state}>
-      <form noValidate className="flex min-w-0 flex-1 flex-col" onSubmit={onSubmit}>
-        <PageHeader
-          title={t("job.new")}
-          parent={{ name: t("frame.profile"), href: `${base}profile` }}
-        />
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex max-w-2xl flex-col gap-5 px-6 py-6">
-            <TextField
-              name="company"
-              label={t("job.company")}
-              defaultValue=""
-              error={problem(problems.company)}
-            />
-            <TextField
-              name="role"
-              label={t("job.role")}
-              defaultValue=""
-              error={problem(problems.role)}
-            />
-            <div className="grid max-w-md grid-cols-2 gap-x-4">
-              <TextField
-                name="from"
-                label={t("job.from")}
-                defaultValue=""
-                description={yearHint}
-                error={problem(problems.from)}
-              />
-              <TextField
-                name="to"
-                label={t("job.to")}
-                defaultValue=""
-                description={yearHint}
-                error={problem(problems.to)}
-              />
-            </div>
-            <CheckboxField name="current" label={t("job.current")} />
-            <SaveRow label={t("job.save")} failed={failed} />
-          </div>
-        </div>
-      </form>
-    </AppFrame>
+    <FormPage
+      route={route}
+      state={state}
+      title={job === undefined ? t("job.new") : t("job.edit")}
+      onSubmit={onSubmit}
+    >
+      <TextField
+        name="company"
+        label={t("job.company")}
+        defaultValue={job?.company ?? ""}
+        error={problem(problems.company)}
+      />
+      <TextField
+        name="role"
+        label={t("job.role")}
+        defaultValue={job?.role ?? ""}
+        error={problem(problems.role)}
+      />
+      <YearFields
+        from={job?.from}
+        to={job?.to}
+        fromError={problem(problems.from)}
+        toError={problem(problems.to)}
+      />
+      <CheckboxField
+        name="current"
+        label={t("job.current")}
+        defaultChecked={job !== undefined && job.to === undefined}
+      />
+      <SaveRow label={t("job.save")} failed={failed} remove={remove} />
+    </FormPage>
   );
 }

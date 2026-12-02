@@ -1,9 +1,11 @@
 // Reads My profile's forms into what the main process takes, and names what is missing.
 import {
+  type CertificationInput,
   type ContactInput,
   ENTRY_TEXT_MAX,
   type EntryInput,
   type JobInput,
+  type StudyInput,
 } from "../../shared/profile.ts";
 
 /** A form's field by its name, as text. A field the form lacks reads as empty. */
@@ -73,7 +75,8 @@ function endProblem(from: string, to: string | null): Problem | undefined {
   return isYear(from) && to < from ? "toBeforeFrom" : undefined;
 }
 
-export function readJob(get: Fields): Read<JobInput, JobField> {
+/** Reads the job form, for a new job or for the job with `jobId`. */
+export function readJob(get: Fields, jobId: string | null): Read<JobInput, JobField> {
   const company = get("company").trim();
   const role = get("role").trim();
   const from = latinDigits(get("from").trim());
@@ -84,14 +87,16 @@ export function readJob(get: Fields): Read<JobInput, JobField> {
   if (!isYear(from)) problems.from = "year";
   const end = endProblem(from, to);
   if (end !== undefined) problems.to = end;
-  return done({ company, role, from, to: to === "" ? null : to }, problems);
+  return done({ jobId, company, role, from, to: to === "" ? null : to }, problems);
 }
 
-/** Which entry the form changes: a new one under the job, or the one with `entryId`. */
-export interface EntryPlace {
-  readonly jobId: string;
-  readonly entryId: string | null;
-}
+/**
+ * Which entry the form changes: a new one under the job, or the one with `entryId`, which an
+ * import may have saved under no job.
+ */
+export type EntryPlace =
+  | { readonly jobId: string; readonly entryId: string | null }
+  | { readonly jobId: null; readonly entryId: string };
 
 export function readEntry(get: Fields, place: EntryPlace): Read<EntryInput, "name" | "text"> {
   const input = {
@@ -105,4 +110,47 @@ export function readEntry(get: Fields, place: EntryPlace): Read<EntryInput, "nam
   if (input.name === "") problems.name = "required";
   if (input.text.length > ENTRY_TEXT_MAX) problems.text = "tooLong";
   return done(input, problems);
+}
+
+/** A year the person may leave out: null when empty, or the problem when it is not a year. */
+function optionalYear(
+  text: string,
+): { readonly year: string | null } | { readonly problem: Problem } {
+  const year = latinDigits(text.trim());
+  if (year === "") return { year: null };
+  return isYear(year) ? { year } : { problem: "year" };
+}
+
+type StudyField = "what" | "where" | "from" | "to";
+
+/** Reads the education form. Either year may be left out, as a CV often gives only the last. */
+export function readStudy(get: Fields, studyId: string | null): Read<StudyInput, StudyField> {
+  const what = get("what").trim();
+  const where = get("where").trim();
+  const from = optionalYear(get("from"));
+  const to = optionalYear(get("to"));
+  const problems: Partial<Record<StudyField, Problem>> = {};
+  if (what === "") problems.what = "required";
+  if (where === "") problems.where = "required";
+  if ("problem" in from) problems.from = from.problem;
+  if ("problem" in to) problems.to = to.problem;
+  else if ("year" in from && from.year !== null && to.year !== null && to.year < from.year)
+    problems.to = "toBeforeFrom";
+  const years = { from: "year" in from ? from.year : null, to: "year" in to ? to.year : null };
+  return done({ studyId, what, where, ...years }, problems);
+}
+
+type CertificationField = "name" | "year";
+
+export function readCertification(
+  get: Fields,
+  certificationId: string | null,
+): Read<CertificationInput, CertificationField> {
+  const name = get("name").trim();
+  const year = optionalYear(get("year"));
+  const problems: Partial<Record<CertificationField, Problem>> = {};
+  if (name === "") problems.name = "required";
+  if ("problem" in year) problems.year = year.problem;
+  const input = { certificationId, name, issuer: get("issuer").trim() };
+  return done({ ...input, year: "year" in year ? year.year : null }, problems);
 }

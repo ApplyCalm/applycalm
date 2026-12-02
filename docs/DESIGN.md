@@ -242,6 +242,10 @@ The CVs page lists the person's CVs beside the open one, as the Applications lis
 
 With no CV yet, the page shows a short line on what a CV is here and Add CVs, as My profile's empty state does. The owner chose it on 2026-12-02 and approved its pictures the same day, with those of a CV not used yet and of the sheet as a picture.
 
+### My profile
+
+My profile holds the facts every CV line cites. Each job, entry, study and certification has Edit, which opens its form. A job's row also has Add entry, and Education and Certifications each have Add at the end of their heading. What an import saved at a company with no job shows under Other experience. A study may lack either year, and a certification shows one year. Remove sits at the foot of a row's form, at the end opposite Save. It asks in a dialog that names what goes, with a job's entries, and the CVs that lose it, with Keep and Remove. The page behind the dialog is dimmed and inert, and a removal cannot be undone. The owner chose these on 2026-12-02 and approved their pictures the same day.
+
 ### Actions of the working screen
 
 | Action                                           | Control                                                                                                                                                                            | Where                                         |

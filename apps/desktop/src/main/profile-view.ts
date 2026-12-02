@@ -1,4 +1,5 @@
 // Turns the profile's rows into what My profile shows, and its forms into rows (ARCHITECTURE §6.2).
+import type { StoredCv } from "@applycalm/core/cvs";
 import type {
   Entry as Row,
   Profile as Stored,
@@ -6,14 +7,18 @@ import type {
   StoredProfile,
 } from "@applycalm/core/profile";
 import type {
+  Certification,
+  CertificationInput,
   Contact,
   ContactInput,
   Entry,
   EntryInput,
   Job,
   JobInput,
+  OtherEntry,
   Profile,
   Study,
+  StudyInput,
 } from "../shared/profile.ts";
 
 const yearOf = (date: string | null): number | undefined =>
@@ -58,14 +63,26 @@ function jobOf(role: StoredEntry, entries: readonly Entry[]): Job {
   };
 }
 
-function studiesOf(rows: readonly StoredEntry[]): Study[] {
-  return rows.flatMap((row) => {
-    const from = yearOf(row.startDate);
-    const to = yearOf(row.endDate);
-    if (row.type !== "education" || from === undefined || to === undefined) return [];
-    return [{ what: row.title, where: row.org, from, to }];
-  });
-}
+/** The years that are known, as a view's optional keys want them. */
+const knownYears = (years: Record<string, number | undefined>) =>
+  Object.fromEntries(Object.entries(years).filter(([, year]) => year !== undefined));
+
+const studyOf = (row: StoredEntry): Study => ({
+  id: String(row.id),
+  what: row.title,
+  where: row.org,
+  ...knownYears({ from: yearOf(row.startDate), to: yearOf(row.endDate) }),
+});
+
+// A certification has one date, and an import may have written it as the start.
+const certificationOf = (row: StoredEntry): Certification => ({
+  id: String(row.id),
+  name: row.title,
+  issuer: row.org,
+  ...knownYears({ year: yearOf(row.endDate ?? row.startDate) }),
+});
+
+const otherOf = (row: StoredEntry): OtherEntry => ({ ...entryOf(row), company: row.org });
 
 /** The kinds of row My profile shows as a job's entries. */
 const isWork = (row: StoredEntry): boolean => row.type === "project" || row.type === "achievement";
@@ -77,14 +94,21 @@ const isWork = (row: StoredEntry): boolean => row.type === "project" || row.type
 export function profileView(
   saved: StoredProfile | undefined,
   rows: readonly StoredEntry[],
+  cvs: readonly StoredCv[],
 ): Profile {
   const roles = rows.filter((row) => row.type === "role");
   const work = rows.filter(isWork).toSorted((a, b) => a.id - b.id);
   const jobs = roles.map((role) =>
     jobOf(role, work.filter((row) => row.roleId === role.id).map(entryOf)),
   );
-  const skills = [...new Set(rows.flatMap((row) => row.skills))];
-  const view = { jobs, studies: studiesOf(rows), skills };
+  const view = {
+    jobs,
+    others: work.filter((row) => row.roleId === null).map(otherOf),
+    studies: rows.filter((row) => row.type === "education").map(studyOf),
+    certifications: rows.filter((row) => row.type === "certification").map(certificationOf),
+    skills: [...new Set(rows.flatMap((row) => row.skills))],
+    cvs: cvs.map((cv) => ({ name: cv.name, rows: cv.entryIds.map(String) })),
+  };
   return saved === undefined ? view : { contact: contactOf(saved), ...view };
 }
 
@@ -107,7 +131,7 @@ export function storedProfile(input: ContactInput, before: StoredProfile | undef
 }
 
 /** A job is a role row: the company, the role and its years. */
-export const roleEntry = (input: JobInput): Row => ({
+export const roleEntry = (input: Omit<JobInput, "jobId">): Row => ({
   type: "role",
   org: input.company,
   title: input.role,
@@ -149,16 +173,77 @@ export function editedEntry(input: EntryInput, before: StoredEntry): Row {
   };
 }
 
+/** A row a form changes keeps what the form does not show: its bullets, skills and use in CVs. */
+const keeping = (next: Row, before: StoredEntry): Row => ({
+  ...next,
+  bullets: before.bullets,
+  skills: before.skills,
+  useInCvs: before.useInCvs,
+});
+
+/** A job changed in its form. */
+export const editedRole = (input: JobInput, before: StoredEntry): Row =>
+  keeping(roleEntry(input), before);
+
+/** A study is an education row: the course in `title`, the school in `org`, and its years. */
+export const studyEntry = (input: Omit<StudyInput, "studyId">): Row => ({
+  type: "education",
+  org: input.where,
+  title: input.what,
+  startDate: input.from,
+  endDate: input.to,
+  bullets: [],
+  skills: [],
+  useInCvs: true,
+  roleId: null,
+});
+
+/** A certification keeps its one year as its end (ARCHITECTURE §6.2). */
+export const certificationEntry = (input: Omit<CertificationInput, "certificationId">): Row => ({
+  type: "certification",
+  org: input.issuer,
+  title: input.name,
+  startDate: null,
+  endDate: input.year,
+  bullets: [],
+  skills: [],
+  useInCvs: true,
+  roleId: null,
+});
+
+export const editedStudy = (input: StudyInput, before: StoredEntry): Row =>
+  keeping(studyEntry(input), before);
+
+export const editedCertification = (input: CertificationInput, before: StoredEntry): Row =>
+  keeping(certificationEntry(input), before);
+
+/** The row of this kind with this id, which a form changes. */
+export const rowOf = (rows: readonly StoredEntry[], type: Row["type"], id: string) =>
+  rows.find((row) => row.type === type && String(row.id) === id);
+
+type EntryIds =
+  | { readonly jobId: string; readonly entryId: string | null }
+  | { readonly jobId: null; readonly entryId: string };
+
 /**
  * The job an entry form names, and the entry it edits: one saved under that job, or none for a new
- * entry. Answers with the id the profile does not hold when either is not there.
+ * entry, or one saved under no job. Answers with the id the profile does not hold when either is
+ * not there.
  */
 export function entryToSave(
   rows: readonly StoredEntry[],
-  ids: Pick<EntryInput, "jobId" | "entryId">,
+  ids: EntryIds,
 ):
   | { readonly job: StoredEntry; readonly before: StoredEntry | undefined }
+  | { readonly job: undefined; readonly before: StoredEntry }
   | { readonly missing: string } {
+  if (ids.jobId === null) {
+    const { entryId } = ids;
+    const before = rows.find(
+      (row) => isWork(row) && String(row.id) === entryId && row.roleId === null,
+    );
+    return before === undefined ? { missing: entryId } : { job: undefined, before };
+  }
   const job = rows.find((row) => row.type === "role" && String(row.id) === ids.jobId);
   if (job === undefined) return { missing: ids.jobId };
   if (ids.entryId === null) return { job, before: undefined };

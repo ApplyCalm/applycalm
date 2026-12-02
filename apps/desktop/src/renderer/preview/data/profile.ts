@@ -1,7 +1,14 @@
 // Made-up: Maya's profile. Every entry a CV in the preview cites is here, and her skills list
 // React and not Vue, as Orchard Lane's fit card says.
-import type { Entry, Job, Profile } from "../model.ts";
+import type { CvUse, Entry, Job, Profile } from "../model.ts";
+import { CVS } from "./cvs.ts";
 import { EMAIL, PHONE } from "./time.ts";
+
+/** Each CV of the preview and the entries its lines cite. */
+const CV_USES: readonly CvUse[] = CVS.map((cv) => ({
+  name: cv.name,
+  rows: [...new Set(cv.sections.flatMap((section) => section.lines.map((line) => line.entry)))],
+}));
 
 export const PROFILE: Profile = {
   contact: {
@@ -76,14 +83,47 @@ export const PROFILE: Profile = {
       ],
     },
   ],
-  studies: [
-    { what: "BSc Computer Science", where: "Harbourside University", from: 2015, to: 2019 },
+  // A club an import found in a CV, which has no job on the profile.
+  others: [
+    {
+      id: "code-club",
+      company: "Northgate Code Club",
+      name: "Saturday coding club",
+      text: "Taught HTML and CSS to twenty teenagers every Saturday for two years.",
+      useInCvs: true,
+      skills: ["Teaching"],
+    },
   ],
-  skills: ["TypeScript", "React", "Design systems", "Accessibility", "jQuery"],
+  studies: [
+    {
+      id: "computer-science",
+      what: "BSc Computer Science",
+      where: "Harbourside University",
+      from: 2015,
+      to: 2019,
+    },
+  ],
+  certifications: [
+    {
+      id: "web-accessibility",
+      name: "Web accessibility specialist",
+      issuer: "Inclusive Web Institute",
+      year: 2021,
+    },
+  ],
+  skills: ["TypeScript", "React", "Design systems", "Accessibility", "jQuery", "Teaching"],
+  cvs: CV_USES,
 };
 
 /** A first run's profile: nothing saved yet. */
-export const EMPTY_PROFILE: Profile = { jobs: [], studies: [], skills: [] };
+export const EMPTY_PROFILE: Profile = {
+  jobs: [],
+  others: [],
+  studies: [],
+  certifications: [],
+  skills: [],
+  cvs: [],
+};
 
 /** An entry of the profile, with the job it belongs to. */
 export function findEntry(id: string): { readonly job: Job; readonly entry: Entry } | undefined {

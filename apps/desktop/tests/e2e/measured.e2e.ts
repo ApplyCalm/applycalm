@@ -18,7 +18,8 @@ const SIZES = [
 ] as const;
 // The Workspace opens on the application ready to submit. Each other one shows another card
 // waiting, Brightwater a posting that closed, and "new" no application yet. The CVs page opens
-// on the CV used last, "unused" opens a CV no application has used, and "empty" has none.
+// on the CV used last, "unused" opens a CV no application has used, and "empty" has none. A row
+// of My profile opens its form, and "remove" after it opens the dialog that asks first.
 const SCREENS = [
   "workspace",
   "workspace/new",
@@ -44,6 +45,12 @@ const SCREENS = [
   "profile/contact",
   "profile/new-job",
   "profile/lumen-atlas/new",
+  "profile/lumen-atlas",
+  "profile/lumen-atlas/remove",
+  "profile/code-club",
+  "profile/code-club/remove",
+  "profile/new-study",
+  "profile/web-accessibility",
   "cv",
   "cv/frontend",
   "cv/unused",

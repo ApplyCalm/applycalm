@@ -4,7 +4,14 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvRow } from "./cvs.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
-import type { ContactInput, EntryInput, JobInput, Profile } from "./profile.ts";
+import type {
+  CertificationInput,
+  ContactInput,
+  EntryInput,
+  JobInput,
+  Profile,
+  StudyInput,
+} from "./profile.ts";
 import type { LoadedSettings, Settings, SettingsChange } from "./settings.ts";
 
 export const CHANNELS = {
@@ -19,8 +26,11 @@ export const CHANNELS = {
   getTabState: "browser:get-state",
   getProfile: "profile:get",
   saveContact: "profile:save-contact",
-  addJob: "profile:add-job",
+  saveJob: "profile:save-job",
   saveEntry: "profile:save-entry",
+  saveStudy: "profile:save-study",
+  saveCertification: "profile:save-certification",
+  removeFromProfile: "profile:remove",
   startCvImport: "import:start",
   chooseCvFiles: "import:choose",
   addCvFiles: "import:add",
@@ -52,10 +62,16 @@ export interface ApplyCalmBridge {
   readonly getProfile: () => Promise<Profile>;
   /** Saves the contact facts and answers with the profile as saved. */
   readonly saveContact: (input: ContactInput) => Promise<Profile>;
-  /** Adds a job and answers with its id. */
-  readonly addJob: (input: JobInput) => Promise<string>;
-  /** Adds or changes an entry under its job and answers with the profile as saved. */
+  /** Adds or changes a job and answers with its id. */
+  readonly saveJob: (input: JobInput) => Promise<string>;
+  /** Adds or changes an entry and answers with the profile as saved. */
   readonly saveEntry: (input: EntryInput) => Promise<Profile>;
+  /** Adds or changes a study and answers with the profile as saved. */
+  readonly saveStudy: (input: StudyInput) => Promise<Profile>;
+  /** Adds or changes a certification and answers with the profile as saved. */
+  readonly saveCertification: (input: CertificationInput) => Promise<Profile>;
+  /** Removes a row, with a job's entries, from the profile and its CVs. Answers with the profile. */
+  readonly removeFromProfile: (id: string) => Promise<Profile>;
   /** Starts a CV import with no files, setting aside any earlier one. */
   readonly startCvImport: () => Promise<void>;
   /** Opens the system's file dialog, reads what the person chose, and answers with every file. */
