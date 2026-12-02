@@ -26,8 +26,8 @@ export interface ImportFile {
 
 /**
  * How far the import has come: no file yet, files read and waiting for Find entries, the agent's
- * run, the question about another provider, a run Codex refused or that found nothing, or what the
- * agent found.
+ * run, the question about another provider, a run Codex refused or that found nothing, a step that
+ * failed, or what the agent found.
  */
 export type ImportView =
   | { readonly step: "choose" }
@@ -41,6 +41,8 @@ export type ImportView =
       readonly version: string;
     }
   | { readonly step: "nothing"; readonly files: readonly ImportFile[] }
+  /** A step that failed in the app itself, with nothing saved. */
+  | { readonly step: "failed"; readonly files: readonly ImportFile[] }
   | { readonly step: "review"; readonly review: ImportReview };
 
 /** What the page's buttons do. The preview pages pass none, so their buttons do nothing. */
@@ -56,13 +58,20 @@ export interface ImportActions {
 }
 
 /** The steps whose main action is Find entries. */
-export const BEFORE_RUN: ReadonlySet<ImportView["step"]> = new Set(["ready", "refused", "nothing"]);
+export const BEFORE_RUN: ReadonlySet<ImportView["step"]> = new Set([
+  "ready",
+  "refused",
+  "nothing",
+  "failed",
+]);
 
 /** The names of the review's fields, by which Save reads what the person left in each. */
 export const FIELD = {
   cvName: (at: number) => `cv-${at}-name`,
   cvTitle: (at: number) => `cv-${at}-title`,
   contact: (field: string) => `contact-${field}`,
+  /** The name the person writes when no file and no profile gives one. */
+  fullName: "full-name",
   keep: (id: string) => `keep-${id}`,
 } as const;
 

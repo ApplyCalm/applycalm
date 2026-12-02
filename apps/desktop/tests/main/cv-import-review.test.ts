@@ -201,3 +201,15 @@ void test("a job taken again years later is new, where My profile holds the old 
     [["Frontend engineer", "2024", false]],
   );
 });
+
+void test("the review asks for the name only when no file and no profile gives one", () => {
+  const unnamed = {
+    ...PROPOSAL,
+    cvs: PROPOSAL.cvs.map((cv) => ({ ...cv, contact: { ...cv.contact, fullName: " " } })),
+  };
+  assert.equal(reviewOf(PROPOSAL, PROFILE, STORED).nameMissing, false);
+  assert.equal(reviewOf(unnamed, PROFILE, STORED).nameMissing, false);
+  assert.equal(reviewOf(PROPOSAL, undefined, []).nameMissing, false);
+  assert.equal(reviewOf(unnamed, undefined, []).nameMissing, true);
+  assert.equal(reviewOf(unnamed, { ...PROFILE, fullName: "" }, STORED).nameMissing, true);
+});

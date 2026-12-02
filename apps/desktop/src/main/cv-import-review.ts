@@ -81,5 +81,8 @@ export function reviewOf(
     contact: contactChoices(proposal, profile),
     groups,
     newSkills: newSkills(groups, stored),
+    nameMissing: ![profile?.fullName, ...proposal.cvs.map((cv) => cv.contact.fullName)].some(
+      (name) => name?.trim(),
+    ),
   };
 }

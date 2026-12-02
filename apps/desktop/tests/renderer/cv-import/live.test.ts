@@ -32,6 +32,7 @@ const REVIEW: ImportReview = {
     },
   ],
   newSkills: [],
+  nameMissing: false,
 };
 
 /** A review form's fields as the person left them. */
@@ -137,4 +138,14 @@ void test("the review starts as the agent found it, with the first of each fact 
       },
     },
   );
+});
+
+void test("with no name in any file or the profile, Save sends the name written, and waits for one", () => {
+  const unnamed = { ...REVIEW, contact: [], nameMissing: true };
+  const names = { [FIELD.cvName(0)]: "Support", [FIELD.cvName(1)]: "Support 2" };
+  assert.deepEqual(readSave(unnamed, formWith({ ...names, [FIELD.fullName]: " " })), {
+    problems: { [FIELD.fullName]: "required" },
+  });
+  const read = readSave(unnamed, formWith({ ...names, [FIELD.fullName]: " Rana Example " }));
+  assert.deepEqual("input" in read ? read.input.contact : undefined, { fullName: "Rana Example" });
 });

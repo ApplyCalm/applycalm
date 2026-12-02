@@ -46,22 +46,27 @@ export type SaveRead =
   | { readonly input: ImportSave }
   | { readonly problems: Readonly<Record<string, "required">> };
 
-/** What Save sends from the review's fields, or the CV names left empty, by their field. */
+/** What Save sends from the review's fields, or each name left empty, by its field. */
 export function readSave(review: ImportReview, get: Fields): SaveRead {
   const cvs = review.cvs.map((cv, at) => ({
     file: cv.file,
     name: get(FIELD.cvName(at)).trim(),
     title: get(FIELD.cvTitle(at)).trim(),
   }));
-  const missing = cvs.flatMap((cv, at) => (cv.name === "" ? [FIELD.cvName(at)] : []));
+  const fullName = get(FIELD.fullName).trim();
+  const missing = [
+    ...cvs.flatMap((cv, at) => (cv.name === "" ? [FIELD.cvName(at)] : [])),
+    ...(review.nameMissing && fullName === "" ? [FIELD.fullName] : []),
+  ];
   if (missing.length > 0)
     return { problems: Object.fromEntries(missing.map((field) => [field, "required"])) };
-  const contact = Object.fromEntries(
-    review.contact.flatMap(({ field }) => {
+  const contact = Object.fromEntries([
+    ...review.contact.flatMap(({ field }) => {
       const chosen = get(FIELD.contact(field));
       return chosen === "" ? [] : [[field, chosen]];
     }),
-  );
+    ...(review.nameMissing ? [["fullName", fullName]] : []),
+  ]);
   const ids = review.groups.flatMap((group) => group.entries.map((entry) => entry.id));
   const keep = ids.filter((id) => get(FIELD.keep(id)) === "on");
   return { input: { cvs, contact, keep } };

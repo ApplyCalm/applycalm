@@ -173,19 +173,38 @@ interface FoundJobProps extends Omit<FieldsProps, "problems"> {
   readonly editHref: string | undefined;
 }
 
+/** A job's heading: where, the role, its years, and whether My profile holds it. */
+function JobHeading({ group }: { readonly group: ReviewGroup }) {
+  const { t } = useTranslation();
+  return (
+    <h3 className="flex flex-wrap items-center gap-x-2 text-body font-medium">
+      <bdi>{group.org}</bdi>
+      <Dot />
+      <bdi className="font-normal text-ink-muted">{group.role}</bdi>
+      <JobYears group={group} />
+      <span className="ms-auto rounded-chip border border-line px-1.5 text-meta font-normal text-ink-muted">
+        {group.known ? t("import.knownJob") : t("import.newJob")}
+      </span>
+    </h3>
+  );
+}
+
+// An entry under no job has its organisation as its heading, or none when the files name none.
+function GroupHeading({ group }: { readonly group: ReviewGroup }) {
+  if (group.role !== "") return <JobHeading group={group} />;
+  if (group.org === "") return null;
+  return (
+    <h3 className="text-body font-medium">
+      <bdi>{group.org}</bdi>
+    </h3>
+  );
+}
+
 function FoundJobEntries({ group, ...rest }: FoundJobProps) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="flex flex-wrap items-center gap-x-2 text-body font-medium">
-        <bdi>{group.org}</bdi>
-        <Dot />
-        <bdi className="font-normal text-ink-muted">{group.role}</bdi>
-        <JobYears group={group} />
-        <span className="ms-auto rounded-chip border border-line px-1.5 text-meta font-normal text-ink-muted">
-          {group.known ? t("import.knownJob") : t("import.newJob")}
-        </span>
-      </h3>
+      <GroupHeading group={group} />
       <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-raised">
         {group.entries.map((entry) => (
           <FoundRow
@@ -234,6 +253,38 @@ function ContactChoiceField({ choice, fields, change }: ContactChoiceProps) {
   );
 }
 
+interface GroupsProps extends Omit<FieldsProps, "problems"> {
+  readonly title: string;
+  readonly groups: readonly ReviewGroup[];
+  readonly editHref: string | undefined;
+}
+
+/** A section of found entries, each under its heading, or nothing when it has none. */
+function Groups({ title, groups, ...rest }: GroupsProps) {
+  if (groups.length === 0) return null;
+  return (
+    <Section title={title}>
+      {groups.map((group) => (
+        <FoundJobEntries key={`${group.org} ${group.role} ${group.from}`} group={group} {...rest} />
+      ))}
+    </Section>
+  );
+}
+
+/** The person's name, asked for when no file and no profile gives it. */
+function NameField({ fields, change, problems }: FieldsProps) {
+  const { t } = useTranslation();
+  return (
+    <TextField
+      label={t("contact.name")}
+      description={t("import.nameMissing")}
+      defaultValue={fields(FIELD.fullName)}
+      onChange={(value) => change(FIELD.fullName, value)}
+      error={problems[FIELD.fullName] === undefined ? undefined : t("form.required")}
+    />
+  );
+}
+
 interface ReviewFoundProps extends FieldsProps {
   readonly review: ImportReview;
   /** Where an entry's Edit goes, or undefined while the review has no Edit. */
@@ -257,8 +308,9 @@ export function ReviewFound({ review, editHref, ...state }: ReviewFoundProps) {
           ))}
         </ul>
       </Section>
-      {review.contact.length === 0 ? null : (
+      {review.contact.length === 0 && !review.nameMissing ? null : (
         <Section title={t("profile.contact")}>
+          {review.nameMissing ? <NameField {...state} /> : null}
           {review.contact.map((choice) => (
             <ContactChoiceField
               key={choice.field}
@@ -269,17 +321,20 @@ export function ReviewFound({ review, editHref, ...state }: ReviewFoundProps) {
           ))}
         </Section>
       )}
-      <Section title={t("profile.experience")}>
-        {review.groups.map((group) => (
-          <FoundJobEntries
-            key={`${group.org} ${group.role} ${group.from}`}
-            group={group}
-            editHref={editHref}
-            fields={fields}
-            change={change}
-          />
-        ))}
-      </Section>
+      <Groups
+        title={t("profile.experience")}
+        groups={review.groups.filter((group) => group.role !== "")}
+        editHref={editHref}
+        fields={fields}
+        change={change}
+      />
+      <Groups
+        title={t("import.otherEntries")}
+        groups={review.groups.filter((group) => group.role === "")}
+        editHref={editHref}
+        fields={fields}
+        change={change}
+      />
       {review.newSkills.length === 0 ? null : (
         <Section title={t("import.newSkills")}>
           <ul className="flex flex-wrap gap-1">

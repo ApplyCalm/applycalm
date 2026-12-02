@@ -11,7 +11,7 @@ import { ChooseFiles } from "./ChooseFiles.tsx";
 import { readSave } from "./live.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
-import { NothingFound, ProviderQuestion, RunRefused } from "./RunNotice.tsx";
+import { NothingFound, ProviderQuestion, RunRefused, StepFailed } from "./RunNotice.tsx";
 import { BEFORE_RUN, type ImportActions, type ImportView, startingFields } from "./view.ts";
 
 interface ImportPageProps {
@@ -82,6 +82,7 @@ function RunNotice({ view, actions }: Pick<StepProps, "view" | "actions">) {
   if (view.step === "provider")
     return <ProviderQuestion provider={view.provider} confirm={actions?.confirmProvider} />;
   if (view.step === "refused") return <RunRefused reason={view.reason} version={view.version} />;
+  if (view.step === "failed") return <StepFailed />;
   return <NothingFound />;
 }
 

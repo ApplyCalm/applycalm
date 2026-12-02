@@ -44,6 +44,7 @@ const CALLED = {
   moth: "Web designer",
   catalogue: "Book catalogue site",
   zines: "Zine archive",
+  degree: "BA in Graphic Design",
 } as const;
 
 /**
@@ -113,6 +114,27 @@ export const REVIEW: ImportReview = {
         },
       ],
     },
+    {
+      org: "Northgate School of Art",
+      role: "",
+      from: null,
+      to: null,
+      known: false,
+      entries: [
+        {
+          id: "degree",
+          type: "education",
+          title: CALLED.degree,
+          text: "",
+          skills: [],
+          files: [ENGLISH_FILE, ARABIC_FILE],
+        },
+      ],
+    },
   ],
   newSkills: ["Figma", "Shopify", "Print layout", "Archiving"],
+  nameMissing: false,
 };
+
+/** The same review when no file and no profile gives Maya's name, so it asks for it. */
+export const NO_NAME_REVIEW: ImportReview = { ...REVIEW, nameMissing: true };
