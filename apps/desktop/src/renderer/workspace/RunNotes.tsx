@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { FeedItem, RunEnd } from "../preview/model.ts";
 import { Button, Icon, TextField } from "@applycalm/ui";
 import { CARD, HEADING } from "./Cards.tsx";
+import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
@@ -24,6 +25,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     byPerson: t("run.ended.byPerson"),
   };
   const byPerson = item.reason === "byPerson";
+  const actions = useRunActions();
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="flex items-baseline gap-2 text-small">
@@ -34,7 +36,9 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
         />
         <span>{words[item.reason]}</span>
       </p>
-      <Button icon={RotateCcw}>{t("run.tryAgain")}</Button>
+      <Button icon={RotateCcw} onClick={actions?.tryAgain}>
+        {t("run.tryAgain")}
+      </Button>
     </div>
   );
 }
@@ -45,6 +49,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
  */
 export function ProviderCard({ item }: { readonly item: Item<"provider"> }) {
   const { t } = useTranslation();
+  const actions = useRunActions();
   return (
     <article className={CARD}>
       <h2 className={`flex items-center gap-2 ${HEADING}`}>
@@ -54,7 +59,9 @@ export function ProviderCard({ item }: { readonly item: Item<"provider"> }) {
       <p className="mt-2 text-body">{t("run.providerAsk", { provider: item.provider })}</p>
       <p className="mt-1 text-small text-ink-muted">{t("import.providerOnce")}</p>
       <div className="mt-4">
-        <Button kind="main">{t("import.providerYes")}</Button>
+        <Button kind="main" onClick={actions?.sendToProvider}>
+          {t("import.providerYes")}
+        </Button>
       </div>
     </article>
   );
@@ -64,7 +71,14 @@ export function ProviderCard({ item }: { readonly item: Item<"provider"> }) {
  * The job link is on a restricted site, which the agent never opens (PRD §6.2). No run starts, and
  * the card asks for the company and role to look for, as the owner chose on 2026-12-02.
  */
-export function RestrictedCard({ item }: { readonly item: Item<"restricted"> }) {
+export function RestrictedCard({
+  item,
+  live = false,
+}: {
+  readonly item: Item<"restricted">;
+  /** The live page, where Find the job waits for web search. */
+  readonly live?: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <article className={CARD}>
@@ -78,7 +92,8 @@ export function RestrictedCard({ item }: { readonly item: Item<"restricted"> }) 
         <TextField label={t("job.role")} name="role" defaultValue="" />
       </div>
       <div className="mt-4">
-        <Button kind="main" icon={Search}>
+        {/* Off until a run can start from a company and role (PROGRESS, Next 41). */}
+        <Button kind="main" icon={Search} disabled={live}>
           {t("run.restricted.find")}
         </Button>
       </div>

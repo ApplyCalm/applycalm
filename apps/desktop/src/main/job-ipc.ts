@@ -1,0 +1,94 @@
+// The IPC handlers of the run a job link starts. Each parses what the page sends before it is used
+// (rule 26), and the page names an application only by its id.
+import { ApplicationNotFound, listApplications } from "@applycalm/core/applications";
+import { runsOf } from "@applycalm/core/runs";
+import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
+import { jobTurn, lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
+import type { BrowserWindow } from "electron";
+import { Effect } from "effect";
+import { CHANNELS } from "../shared/bridge.ts";
+import {
+  ApplicationIdSchema,
+  type JobView,
+  type SiteAnswer,
+  SentLinkSchema,
+  SiteAnswerSchema,
+  type StartJobResult,
+} from "../shared/job.ts";
+import { listedOf } from "./applications-view.ts";
+import type { ProviderStore } from "./codex-provider.ts";
+import { handle } from "./ipc.ts";
+import type { JobRuns } from "./job-run.ts";
+import type { Workspace } from "./workspace.ts";
+
+export interface JobServices {
+  readonly runs: JobRuns;
+  readonly workspace: Workspace;
+  readonly providers: ProviderStore;
+}
+
+/** The application `id` as stored, and its runs, the first first. */
+const storedJob = (id: number) =>
+  Effect.gen(function* () {
+    const found = (yield* listApplications).find((application) => application.id === id);
+    if (found === undefined) return yield* new ApplicationNotFound({ id });
+    return { application: found, runs: yield* runsOf(id) };
+  });
+
+async function jobView({ runs, workspace }: JobServices, id: number): Promise<JobView> {
+  const stored = await workspace(storedJob(id));
+  return {
+    application: listedOf(stored.application),
+    runs: stored.runs.map(({ state, startedAt, endedAt, events }) => ({
+      state,
+      startedAt,
+      endedAt,
+      events,
+    })),
+    working: runs.working(id),
+    codexVersion: PINNED_VERSION,
+  };
+}
+
+/** The job link of application `id`, and the address of the last site the person was asked about. */
+async function linkOf({ workspace }: JobServices, id: number) {
+  const { application, runs } = await workspace(storedJob(id));
+  if (application.sourceUrl === null) throw new ApplicationNotFound({ id });
+  const asked = runs.flatMap((run) => run.events).findLast((event) => event.kind === "site");
+  return { link: application.sourceUrl, asked: asked?.kind === "site" ? asked.address : undefined };
+}
+
+/** Runs the first turn of application `id` again, as Try again does. */
+async function again(services: JobServices, id: number): Promise<void> {
+  const { link } = await linkOf(services, id);
+  void services.runs.runTurn({ application: id, link, turn: jobTurn(link) });
+}
+
+/** Keeps the person's answer; after "Not this site" the agent looks again (ARCHITECTURE §5). */
+async function answer(services: JobServices, { application, ...given }: SiteAnswer) {
+  const id = Number(application);
+  const { link, asked } = await linkOf(services, id);
+  await services.runs.answerSite(id, given);
+  if (given.confirmed || asked === undefined) return;
+  void services.runs.runTurn({ application: id, link, turn: lookAgainTurn(link, asked) });
+}
+
+const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult =>
+  result.kind === "started" ? { kind: "started", application: String(result.application) } : result;
+
+/** Serves the runs of every application, each turn of which tells the page when its feed changes. */
+export function serveJobs(window: BrowserWindow, services: JobServices): void {
+  const { runs, providers } = services;
+  handle(window, CHANNELS.startJob, SentLinkSchema, async (sent) =>
+    started(await runs.start(sent)),
+  );
+  handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
+  handle(window, CHANNELS.stopJob, ApplicationIdSchema, (id) => runs.stop(Number(id)));
+  handle(window, CHANNELS.tryJobAgain, ApplicationIdSchema, (id) => again(services, Number(id)));
+  handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, async (id) => {
+    const asked = runs.asked(Number(id));
+    if (asked !== undefined) await providers.write(asked);
+    await again(services, Number(id));
+  });
+  handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) => answer(services, given));
+}
