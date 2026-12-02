@@ -11,6 +11,7 @@
     "./remove": "./src/remove.ts",
     "./applications": "./src/applications.ts",
     "./runs": "./src/runs.ts",
+    "./run-events": "./src/run-events.ts",
     "./fit": "./src/fit.ts"
   },
   "dependencies": {

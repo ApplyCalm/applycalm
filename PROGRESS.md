@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before: the runs in core (`run-storage`, 68), `ac_route_propose` and `ac_site_confirm` (`route-site-tools`, 69), the run's undrawn states (`run-drawn`, 70), the live run up to the site card (`job-run`, 71), the fit card's CV in core (`fit-storage`, 72), `ac_resume_list` and `ac_resume_propose` (`cv-tools`, 73) and the live fit card (`fit-run`, 74). The owner reads 69, 73 and 74's fit prompt line by line (rule 28). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 12. The 64 pictures of 70 and 74 wait for the owner, so the measured pass fails on them.
 
-Now: tailoring with the PDF save, which starts after Tailor and fill, on a stack after `tailor-base`, which is `fit-run` with `propose-diff` (58) merged in and no pull request of its own (Questions 13).
+Now: tailoring with the PDF save, which starts after Tailor and fill, on a stack after `tailor-base`, which is `fit-run` with `propose-diff` (58) merged in and no pull request of its own (Questions 13). First its core, on `tailor-storage`: the changes a tailoring turn kept, the person's approval, and the tailoring turn due after Tailor and fill.
 
 ## Next
 

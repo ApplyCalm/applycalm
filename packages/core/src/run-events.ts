@@ -1,0 +1,68 @@
+// What an application's runs keep for the Workspace's feed: the agent's steps and words, the cards
+// that wait on the person and their answers, and why a run ended early (ARCHITECTURE §6.2).
+import { Schema } from "effect";
+
+/** A step of the agent's that the feed names. */
+export const RunStep = Schema.Literals(["openedJob", "readJob", "foundApplyPage"]);
+
+const Step = Schema.Struct({
+  kind: Schema.Literal("step"),
+  step: RunStep,
+  /** The address the step acted on. */
+  detail: Schema.optionalKey(Schema.String),
+});
+/** The agent's own words to the person, such as why it chose a route. */
+const Said = Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String });
+
+/** What a run's host adds to its feed. A route, a site ask and its answer have calls of their own. */
+export const RunEventInput = Schema.Union([Step, Said]);
+export type RunEventInput = typeof RunEventInput.Type;
+
+/** Why a run ended before its work was done: Codex would not run or stopped, or the person's Stop. */
+export const RunEndReason = Schema.Literals([
+  "codexMissing",
+  "codexVersion",
+  "signedOut",
+  "serverName",
+  "stopped",
+  "byPerson",
+]);
+export type RunEndReason = typeof RunEndReason.Type;
+
+const Ended = Schema.Struct({ kind: Schema.Literal("ended"), reason: RunEndReason });
+/** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
+const AsksProvider = Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String });
+
+/** What a run that ends early keeps as its last event, for the feed. */
+export const RunEndNote = Schema.Union([Ended, AsksProvider]);
+export type RunEndNote = typeof RunEndNote.Type;
+
+const at = { at: Schema.String };
+export const RunEvent = Schema.Union([
+  Schema.Struct({ ...Step.fields, ...at }),
+  Schema.Struct({ ...Said.fields, ...at }),
+  /** The address the agent is about to fill, and the host the person confirms or not. */
+  Schema.Struct({
+    kind: Schema.Literal("site"),
+    address: Schema.String,
+    domain: Schema.String,
+    ...at,
+  }),
+  Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
+  /** The CV the agent proposes for the job, and why, which the fit card shows (fit.ts). */
+  Schema.Struct({
+    kind: Schema.Literal("fit"),
+    cv: Schema.Int,
+    reasons: Schema.Array(Schema.String),
+    ...at,
+  }),
+  /** The CV the person chose on the fit card. */
+  Schema.Struct({ kind: Schema.Literal("cvChoice"), cv: Schema.Int, ...at }),
+  /** The person skipped the job on the fit card. */
+  Schema.Struct({ kind: Schema.Literal("skip"), ...at }),
+  /** The person has no CV, so no turn could propose one. */
+  Schema.Struct({ kind: Schema.Literal("noCv"), ...at }),
+  Schema.Struct({ ...Ended.fields, ...at }),
+  Schema.Struct({ ...AsksProvider.fields, ...at }),
+]);
+export type RunEvent = typeof RunEvent.Type;
