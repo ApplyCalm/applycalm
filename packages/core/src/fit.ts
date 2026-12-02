@@ -44,6 +44,9 @@ export class SiteNotConfirmed extends Data.TaggedError("SiteNotConfirmed")<{
 /** A fit card of the application still waits on the person. */
 export class FitOpen extends Data.TaggedError("FitOpen")<{ readonly id: number }> {}
 
+/** The person answered the application's fit card, with a CV or Skip, so no other CV is proposed. */
+export class FitAnswered extends Data.TaggedError("FitAnswered")<{ readonly id: number }> {}
+
 /** The person chose a CV when no fit card waited, as with a card left from before. */
 export class NoFitProposed extends Data.TaggedError("NoFitProposed")<{ readonly id: number }> {}
 
@@ -125,19 +128,30 @@ const routeReady = (application: number) =>
     else if (route === "employer_site") yield* siteConfirmed(application, address);
   });
 
-/** The fit card of `application` that waits on the person, in whichever run proposed it. */
-const waitingFit = (application: number) =>
+/** The last event of `application`'s fit card, a proposal or the person's answer, with its run. */
+const lastOfCard = (application: number) =>
   Effect.gen(function* () {
     const runs = yield* runsOf(application);
     const cards = runs.flatMap((run) =>
       run.events.flatMap((event) =>
         event.kind === "fit" || event.kind === "cvChoice" || event.kind === "skip"
-          ? [{ run: run.id, event }]
+          ? [{ run: run.id, kind: event.kind }]
           : [],
       ),
     );
-    const last = cards.at(-1);
-    return last?.event.kind === "fit" ? last.run : undefined;
+    return cards.at(-1);
+  });
+
+/** The fit card of `application` that waits on the person, in whichever run proposed it. */
+const waitingFit = (application: number) =>
+  Effect.map(lastOfCard(application), (last) => (last?.kind === "fit" ? last.run : undefined));
+
+/** Fails once `application` has a fit card, waiting or answered: a job gets one CV proposal. */
+const noCardYet = (application: number) =>
+  Effect.gen(function* () {
+    const last = yield* lastOfCard(application);
+    if (last?.kind === "fit") yield* new FitOpen({ id: application });
+    else if (last !== undefined) yield* new FitAnswered({ id: application });
   });
 
 /** The run whose fit card of `application` waits on the person, or the failure that none does. */
@@ -150,7 +164,7 @@ const cardShown = (application: number) =>
 
 /**
  * Keeps the CV run `id` proposes for its application's job, which the fit card shows with the
- * job's fit. The card waits on the person, so the run proposes nothing more until they choose.
+ * job's fit. The card waits on the person, and once they answer it no other CV is proposed.
  */
 export const proposeCv = (id: number, { cv, reasons }: CvProposal) =>
   Effect.gen(function* () {
@@ -162,7 +176,7 @@ export const proposeCv = (id: number, { cv, reasons }: CvProposal) =>
       yield* cvExists(cv);
       yield* noAskWaiting(application);
       yield* routeReady(application);
-      if ((yield* waitingFit(application)) !== undefined) yield* new FitOpen({ id: application });
+      yield* noCardYet(application);
       yield* append(id, [{ kind: "fit", cv, reasons, at: happened }]);
       yield* changeApplication(application, { status: "needs_you" });
     });
