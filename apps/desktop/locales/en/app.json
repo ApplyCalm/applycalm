@@ -210,7 +210,9 @@
     "kept": "Kept",
     "dropped": "Dropped",
     "from": "From {{entry}}",
-    "approvedAt": "Approved at {{time}}"
+    "approvedAt": "Approved at {{time}}",
+    "unchanged": "The agent found nothing to change in this CV for this job.",
+    "saveFailed": "The PDF was not saved. Press Approve CV to try again."
   },
   "question": {
     "title": "A question for you",

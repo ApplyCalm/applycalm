@@ -2,8 +2,10 @@
 // picture showed, drawn for the owner on 2026-12-02: the run at work before it read the job, Codex
 // not signed in, the person's Stop, the site the person turned down, a link on a restricted site,
 // and the question about another provider before the first run. Drawn on 2026-12-03, after the
-// person's yes: no CV to propose, and the fit card the person skipped.
-import type { Application, FeedItem, StepRow } from "../model.ts";
+// person's yes: no CV to propose, and the fit card the person skipped. Drawn the same day, after
+// Tailor and fill: the CV changes with the skills in a new order, a CV the agent left as it was,
+// and a PDF that was not saved after Approve CV.
+import type { Application, CvSection, FeedItem, StepRow } from "../model.ts";
 import { CVS } from "./cvs.ts";
 import { CODEX_VERSION, OTHER_PROVIDER } from "./import.ts";
 import { kestrel } from "./kestrel.ts";
@@ -81,6 +83,93 @@ const SKIPPED: FeedItem = {
   gaps: [{ en: "No work on a route editor yet", ar: "لا عمل بعد على محرّر للمسارات" }],
 };
 
+const { skipped: _skipped, ...asProposed } = SKIPPED;
+const CHOSEN: FeedItem = { ...asProposed, chosen: true };
+const MAPS = "Lumen Atlas · Map renderer";
+const SUMMARY_WAS = "Frontend engineer with seven years of experience building web apps.";
+const SKILLS_WAS = "React · TypeScript · Design systems · WebGL";
+const MAP_VIEW_WAS = "Built the map view for the analytics dashboard.";
+const CORVID: CvSection = {
+  heading: "Corvid Studio · Frontend engineer · 2019 to 2022",
+  lines: [{ text: "Built the booking flow for a chain of dental clinics." }],
+};
+/** The CV the person chose, before any change. */
+const AS_IT_WAS: readonly CvSection[] = [
+  { heading: "Summary", lines: [{ text: SUMMARY_WAS }] },
+  { heading: "Skills", lines: [{ text: SKILLS_WAS }] },
+  {
+    heading: "Lumen Atlas · Senior frontend engineer · 2022 to now",
+    lines: [{ text: MAP_VIEW_WAS }, { text: "Led the design system used by four product teams." }],
+  },
+  CORVID,
+];
+/** The changes the tailoring turn kept: the summary, the skills' order and one line rewritten. */
+const changed = (keepSkills: boolean): readonly CvSection[] => [
+  {
+    heading: "Summary",
+    lines: [
+      {
+        was: SUMMARY_WAS,
+        text: "Frontend engineer with seven years of experience, four of them on a map renderer couriers read in 12 cities.",
+        change: { kind: "rewritten", source: MAPS, kept: true },
+      },
+    ],
+  },
+  {
+    heading: "Skills",
+    lines: [
+      {
+        was: SKILLS_WAS,
+        text: "WebGL · TypeScript · React · Design systems",
+        change: { kind: "rewritten", source: MAPS, kept: keepSkills },
+      },
+    ],
+  },
+  {
+    heading: "Lumen Atlas · Senior frontend engineer · 2022 to now",
+    lines: [
+      {
+        was: MAP_VIEW_WAS,
+        text: "Built the map renderer in WebGL that couriers in 12 cities read on their phones.",
+        change: { kind: "rewritten", source: MAPS, kept: true },
+      },
+      { text: "Led the design system used by four product teams." },
+    ],
+  },
+  CORVID,
+];
+const TAILORING: FeedItem = {
+  kind: "run",
+  at: at(11, 16),
+  seconds: 212,
+  steps: [{ at: at(11, 19), step: "wroteCv" }],
+};
+const cvCard = (sections: readonly CvSection[], saveFailed = false): FeedItem => ({
+  kind: "cv",
+  language: "en",
+  at: at(11, 19),
+  name: "Maya Haddad",
+  headline: "Frontend engineer",
+  sections,
+  ...(saveFailed ? { saveFailed: true } : {}),
+});
+/** After Tailor and fill: the CV the tailoring turn changed waits on the person. */
+const tailoredOf = (card: FeedItem): Application => ({
+  ...confirmedSite,
+  siteConfirmed: true,
+  status: "needsYou",
+  waiting: "cvChanges",
+  changed: at(11, 19),
+  feed: [
+    ...kestrel.feed.slice(0, -1),
+    CONFIRMED,
+    { kind: "run", at: at(11, 13), seconds: 38, steps: [] },
+    CHOSEN,
+    TAILORING,
+    card,
+  ],
+});
+
 /** A link on LinkedIn, which starts no run, so the page stays on the new application. */
 export const KESTREL_REFUSED = {
   link: "https://www.linkedin.com/jobs/view/4012345678",
@@ -154,6 +243,9 @@ const KESTREL_RUN: Readonly<Record<string, RunState>> = {
       ],
     },
   },
+  tailored: { unread: false, application: tailoredOf(cvCard(changed(true))) },
+  unchanged: { unread: false, application: tailoredOf(cvCard(AS_IT_WAS)) },
+  notSaved: { unread: false, application: tailoredOf(cvCard(changed(false), true)) },
   provider: {
     unread: true,
     application: {
