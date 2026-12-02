@@ -1,0 +1,56 @@
+// CV import's files: what the page sends when the person drops files, and what it is shown of each
+// (ARCHITECTURE §7, step 1). The text stays in the main process, for the agent (rule 26).
+import { Schema } from "effect";
+
+/** The most CVs one import takes, as many as the agent's proposal may hold. */
+export const CV_FILES_MAX = 10;
+/** The largest file read, 10 MiB: a CV of text is far smaller, and a scan is refused anyway. */
+export const CV_FILE_BYTES_MAX = 10 * 1024 * 1024;
+
+const FileName = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(255));
+
+/** A file the person dropped, with its bytes. One past the size limit is sent by its size alone. */
+export const DroppedFileSchema = Schema.Union([
+  Schema.Struct({
+    name: FileName,
+    bytes: Schema.Uint8Array.check(
+      Schema.makeFilter((bytes) => bytes.byteLength <= CV_FILE_BYTES_MAX),
+    ),
+  }),
+  Schema.Struct({
+    name: FileName,
+    size: Schema.Number.check(Schema.isGreaterThan(CV_FILE_BYTES_MAX)),
+  }),
+]);
+export const DroppedFilesSchema = Schema.Array(DroppedFileSchema).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(50),
+);
+export type DroppedFile = typeof DroppedFileSchema.Type;
+
+/**
+ * Where a file is: read, a PDF that holds only pictures of text, one that would not open, one that
+ * is not a PDF or DOCX, one past the size limit, or one past the limit of files.
+ */
+export const CvFileStateSchema = Schema.Literals([
+  "read",
+  "pictures",
+  "unopened",
+  "notCv",
+  "tooBig",
+  "tooMany",
+]);
+export type CvFileState = typeof CvFileStateSchema.Type;
+
+export const CvFileRowSchema = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  kind: Schema.optionalKey(Schema.Literals(["pdf", "docx"])),
+  size: Schema.Number,
+  state: CvFileStateSchema,
+});
+export type CvFileRow = typeof CvFileRowSchema.Type;
+
+export const RowIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,6}$/));
+
+export const parseCvFileRows = Schema.decodeUnknownSync(Schema.Array(CvFileRowSchema));

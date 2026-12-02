@@ -1,7 +1,16 @@
 // The text of a CV the person imports, read on their computer (ARCHITECTURE §7, step 1). The file
 // comes from outside the app; PDF.js 6 compiles no code from a file, and loads no system fonts here.
+// An import cannot bring in a file that declares an untyped module, and every project that
+// compiles this file needs that declaration, so it is referenced here.
+// oxlint-disable-next-line typescript/triple-slash-reference
+/// <reference path="./pdf-worker.d.ts" />
 import mammoth from "mammoth";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { WorkerMessageHandler } from "pdfjs-dist/legacy/build/pdf.worker.mjs";
+
+// PDF.js runs its worker in this thread when it finds it on globalThis. Without this it imports
+// pdf.worker.mjs from beside the code, a file a bundled main process does not have.
+Object.assign(globalThis, { pdfjsWorker: { WorkerMessageHandler } });
 
 export type CvKind = "pdf" | "docx";
 

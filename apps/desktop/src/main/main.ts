@@ -14,6 +14,7 @@ import { isMissing } from "./file-errors.ts";
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { menuTemplate } from "./menu.ts";
+import { serveCvImport } from "./cv-import-ipc.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
@@ -149,6 +150,7 @@ async function start(): Promise<void> {
   });
   serveBrowser(window);
   serveProfile(window, join(app.getPath("userData"), "workspace"));
+  serveCvImport(window, text);
   await window.loadURL(`${APP_ADDRESS}/index.html`);
 }
 
