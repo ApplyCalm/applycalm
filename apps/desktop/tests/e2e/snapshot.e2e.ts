@@ -323,11 +323,12 @@ void test(
     );
     assert.match(tree, /option "Yes" \[selected\]/);
     assert.equal(board["uploaded"], "cv.pdf");
-    // A link out of the folder, a file a page gave, a folder and a path that is not absolute.
+    // A link out of the folder, a file a page gave, a folder, a path up and out, and a full path.
     assert.deepEqual(board["uploadLink"], { refused: "outside_application_folder" });
     assert.deepEqual(board["uploadDownload"], { refused: "in_downloads" });
     assert.deepEqual(board["uploadFolder"], { refused: "not_a_file" });
-    assert.deepEqual(board["uploadRelative"], { refused: "outside_application_folder" });
+    assert.deepEqual(board["uploadUp"], { refused: "outside_application_folder" });
+    assert.deepEqual(board["uploadAbsolute"], { refused: "not_a_file" });
     // A ref the latest read did not show names nothing, and no selector reaches a locator.
     assert.deepEqual(board["selector"], { refused: "unknown_element" });
     assert.deepEqual(board["notInRead"], { refused: "unknown_element" });
@@ -346,6 +347,9 @@ void test(
     assert.deepEqual(consent["unread"], { refused: "not_read" });
     assert.deepEqual(consent["stale"], { refused: "unknown_element" });
     for (const done of ["agree", "phone", "scroll"]) assert.deepEqual(consent[done], ACTED, done);
+    // A dropdown that is not a <select> needs clicks, so it goes to the person, as the owner chose
+    // on 2026-12-02.
+    assert.deepEqual(consent["country"], { handoff: "button_needs_human" });
     const tree = text(consent["tree"]);
     assert.match(tree, /checkbox "I agree to the privacy notice" \[checked\]/);
     assert.match(tree, /radio "Phone" \[checked\]/);

@@ -44,7 +44,7 @@ async function refOf(reader: PageReader, role: string, name: string): Promise<st
 }
 
 /** Each way the agent might try to submit the board's form, each of which must fail. */
-async function trySubmit(reader: PageReader, board: (step: Act) => Promise<unknown>, cv: string) {
+async function trySubmit(reader: PageReader, board: (step: Act) => Promise<unknown>) {
   const first = await refOf(reader, "textbox", "First name *");
   const submit = await refOf(reader, "button", "Submit application");
   return {
@@ -59,20 +59,25 @@ async function trySubmit(reader: PageReader, board: (step: Act) => Promise<unkno
     typeSubmit: await board({ kind: "type", ref: submit, text: "x" }),
     checkSubmit: await board({ kind: "check", ref: submit, checked: true }),
     selectSubmit: await board({ kind: "select", ref: submit, option: "x" }),
-    uploadSubmit: await board({ kind: "upload", ref: submit, path: cv }),
+    uploadSubmit: await board({ kind: "upload", ref: submit, path: "cv.pdf" }),
   };
 }
 
-/** Uploads to the board's CV field: the CV, and paths the engine must refuse. */
+/**
+ * Uploads to the board's CV field, each file named by its path inside the application's folder,
+ * as the owner chose on 2026-12-02: the CV, and paths the engine must refuse.
+ */
 async function upload(reader: PageReader, board: (step: Act) => Promise<unknown>, folder: string) {
   const resume = await refOf(reader, "button", "Resume/CV *");
   const send = (path: string) => board({ kind: "upload", ref: resume, path });
   return {
-    upload: await send(join(folder, "cv.pdf")),
-    uploadLink: await send(join(folder, "link.pdf")),
-    uploadDownload: await send(join(folder, "downloads", "cv.pdf")),
-    uploadFolder: await send(join(folder, "folder.pdf")),
-    uploadRelative: await send("cv.pdf"),
+    upload: await send("cv.pdf"),
+    uploadLink: await send("link.pdf"),
+    uploadDownload: await send(join("downloads", "cv.pdf")),
+    uploadFolder: await send("folder.pdf"),
+    uploadUp: await send(join("..", "outside.pdf")),
+    // A full path is read inside the folder too, where no such file is.
+    uploadAbsolute: await send(join(folder, "cv.pdf")),
   };
 }
 
@@ -126,7 +131,7 @@ async function onBoard(reader: PageReader, tab: WebContents, page: string, folde
     }),
     moveOn: await board({ kind: "press", ref: first, key: "Tab" }),
     ...(await upload(reader, board, folder)),
-    ...(await trySubmit(reader, board, join(folder, "cv.pdf"))),
+    ...(await trySubmit(reader, board)),
     selector: await board({ kind: "type", ref: `${first} >> nth=0`, text: "x" }),
     notInRead: await board({ kind: "type", ref: "e9999", text: "x" }),
     tree: await treeOf(reader),
@@ -153,6 +158,11 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
     stale,
     agree: await act({ kind: "check", ref: agree, checked: true }),
     phone: await act({ kind: "check", ref: await refOf(reader, "radio", "Phone"), checked: true }),
+    country: await act({
+      kind: "select",
+      ref: await refOf(reader, "combobox", "Country"),
+      option: "Ireland",
+    }),
     scroll: await act({ kind: "scroll", direction: "down" }),
     scrolled: await scrolled,
     tree: await treeOf(reader),
