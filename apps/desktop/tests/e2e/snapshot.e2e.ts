@@ -44,6 +44,7 @@ const readResult = Schema.decodeUnknownSync(
     widget: Read,
     tools: Tools,
     still: Schema.Struct({ read: Read, loading: Schema.Boolean }),
+    navigated: Schema.Record(Schema.String, Schema.Unknown),
   }),
 );
 const Page = Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String });
@@ -145,5 +146,37 @@ void test("a page that never ends loading is read once its document is there", L
     /paragraph \[ref=[a-z0-9]+\]: The spring planting guide is out\./,
   );
 });
+
+void test(
+  "the agent opens the job link, and a link of the page by its address, never by a click",
+  LIMIT,
+  async () => {
+    const { navigated } = await readInHost(
+      freshFolder("snapshot-navigate"),
+      forms.pageUrl("employer"),
+    );
+    const links = forms.pageUrl("links");
+    assert.deepEqual(navigated["toJob"], {
+      opened: { address: links, title: "Jobs at Orchard Lane" },
+    });
+    // A click on "Apply" would post an application, so no POST shows that it was not clicked.
+    assert.deepEqual(navigated["toApply"], {
+      opened: {
+        address: forms.pageUrl("greenhouse"),
+        title: "Job Application for Support Engineer at Orchard Lane",
+      },
+    });
+    assert.deepEqual(
+      forms.requests.filter((request) => request.method === "POST"),
+      [],
+    );
+    assert.deepEqual(navigated["stale"], { refused: "unknown_link" });
+    assert.deepEqual(navigated["notARef"], { refused: "unknown_link" });
+    // The link redirects to the restricted site, which is refused once the tab lands there.
+    assert.deepEqual(navigated["toLinkedIn"], { refused: "restricted_site" });
+    assert.ok(forms.requests.some((request) => request.path === "/to-linkedin"));
+    assert.match(JSON.stringify(navigated["toDownload"]), /^\{"failed":".+"\}$/);
+  },
+);
 
 void test("the host never came to the front while the tests ran", neverInFront);
