@@ -4,6 +4,8 @@
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { actTab } from "@applycalm/browser-engine/act";
+import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Target } from "@applycalm/browser-engine/guard/navigate";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import {
@@ -12,6 +14,7 @@ import {
   type SnapshotResult,
 } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
+import { Schema } from "effect";
 import { BrowserWindow, type WebContents } from "electron";
 import { startBrowserTools } from "../../../../packages/harness-bridge/src/tools/server.ts";
 import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
@@ -37,15 +40,24 @@ const addWidget = (account: string) => `new Promise((loaded) => {
   document.body.append(frame);
 })`;
 
-/** What the agent gets from the tool server: its tools, then a read here and on `account`. */
+const readTree = Schema.decodeUnknownSync(
+  Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) }),
+);
+
+/** The ref of the element with this role and name in a tree, or "" when it shows none. */
+const refIn = (tree: string, role: string, name: string) =>
+  [...elementsOf(tree)].find(([, seen]) => seen.role === role && seen.name === name)?.[0] ?? "";
+
 /**
  * What the agent gets from the tool server: its tools, a read here and on `account`, then the job
- * link `page` opened, a ref no read showed and an address the agent wrote itself.
+ * link `page` opened, a ref no read showed and an address the agent wrote itself, and acts on the
+ * board's form, whose site is confirmed.
  */
 async function askAsAgent(reader: PageReader, tab: WebContents, account: string, page: string) {
   const server = await startBrowserTools({
     snapshot: reader.snapshot,
     navigate: (target) => navigateTab(tab, reader, page, target),
+    act: (action) => actTab(reader, { folder: "", confirmedHosts: ["localhost"] }, action),
   });
   try {
     const agent = await connect(server);
@@ -60,7 +72,19 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string,
     const toUnknown = await navigate({ kind: "snapshot-link", ref: "e999" });
     const written = new URL("/agent-wrote-this?name=Rana", page).href;
     const toWritten = await navigate({ kind: "address", address: written });
+    const act = (action: object) =>
+      agent.call("tools/call", { name: "ac_browser_act", arguments: { action } });
+    const tree = readTree((await agent.call("tools/call", read)).result).structuredContent.tree;
+    const first = refIn(tree, "textbox", "First name *");
+    const typed = await act({ kind: "type", ref: first, text: "Rana" });
+    const clicked = await act({ kind: "click", ref: refIn(tree, "button", "Submit application") });
+    const unknown = await act({ kind: "type", ref: "e9999", text: "Rana" });
+    const hovered = await act({ kind: "hover", ref: first });
     return {
+      typed: typed.result,
+      clicked: clicked.result,
+      unknown: unknown.result,
+      hovered,
       listed: listed.result,
       onEmployer: onEmployer.result,
       onRestricted: onRestricted.result,
