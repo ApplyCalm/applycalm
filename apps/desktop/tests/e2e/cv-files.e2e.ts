@@ -75,7 +75,7 @@ void test(
 );
 
 void test(
-  "the main process refuses a file past the size limit sent with its bytes",
+  "a file past the size limit is refused with its bytes, and taken by its size and head",
   LIMIT,
   async () => {
     const app = await startApp(freshFolder("cv-files-big"), ENGLISH);
@@ -89,6 +89,12 @@ void test(
         }
       }, CV_FILE_BYTES_MAX + 1);
       assert.equal(refused, true);
+      const big = await app.page.evaluate(async (size) => {
+        const head = new TextEncoder().encode("%PDF-1.7");
+        const rows = await window.applycalm.addCvFiles([{ name: "big.pdf", size, head }]);
+        return rows.map(({ kind, state }) => ({ kind, state }));
+      }, CV_FILE_BYTES_MAX + 1);
+      assert.deepEqual(big, [{ kind: "pdf", state: "tooBig" }], "sent by its size and head");
     } finally {
       await app.close();
     }

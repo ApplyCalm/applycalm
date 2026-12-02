@@ -17,8 +17,8 @@ interface Kept {
 export interface CvImport {
   /** Reads each file in turn, and gives every file of the import so far. */
   readonly add: (files: readonly { name: string; bytes: Uint8Array }[]) => Promise<CvFileRow[]>;
-  /** Turns away a file past the size limit without reading it, and gives every file so far. */
-  readonly addTooBig: (name: string, size: number) => Promise<CvFileRow[]>;
+  /** Turns away a file past the size limit unread, but for its first bytes, and gives every file. */
+  readonly addTooBig: (file: TooBigFile) => Promise<CvFileRow[]>;
   readonly remove: (id: string) => CvFileRow[];
   /** Every file of the import so far. */
   readonly list: () => CvFileRow[];
@@ -26,15 +26,25 @@ export interface CvImport {
   readonly texts: () => ReadCvText[];
 }
 
+/** A file past the size limit: its name, its size and its first bytes, which tell a PDF. */
+export interface TooBigFile {
+  readonly name: string;
+  readonly size: number;
+  readonly head: Uint8Array;
+}
+
 const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d];
 const ZIP = [0x50, 0x4b, 0x03, 0x04];
 const startsWith = (bytes: Uint8Array, mark: readonly number[]) =>
   mark.every((byte, at) => bytes[at] === byte);
+// A ZIP keeps each entry's name as plain bytes, and only a Word file holds this one. A
+// spreadsheet or a Pages file is a ZIP too.
+const WORD_BODY = "word/document.xml";
 
-/** The kind of a file by its first bytes, since its name may say anything. */
+/** The kind of a file by its bytes, since its name may say anything. */
 export function kindOf(bytes: Uint8Array): CvKind | undefined {
   if (startsWith(bytes, PDF)) return "pdf";
-  if (startsWith(bytes, ZIP)) return "docx";
+  if (startsWith(bytes, ZIP) && Buffer.from(bytes).includes(WORD_BODY)) return "docx";
   return undefined;
 }
 
@@ -70,10 +80,13 @@ export function openCvImport(): CvImport {
     kept.push({ row: { id: String(next++), ...row }, text });
   };
   const readCount = () => kept.filter((file) => file.text !== undefined).length;
+  // The agent's tool names each file by its name, so a second of one name is not read.
+  const held = (name: string) => kept.some((file) => file.row.name === name);
 
   async function addFile({ name, bytes }: { name: string; bytes: Uint8Array }) {
     const kind = kindOf(bytes);
     const size = bytes.byteLength;
+    if (held(name)) return keep({ name, size, state: "added" });
     if (kind === undefined) return keep({ name, size, state: "notCv" });
     if (readCount() >= CV_FILES_MAX) return keep({ name, kind, size, state: "tooMany" });
     const { state, text } = await readOne(kind, bytes);
@@ -85,8 +98,9 @@ export function openCvImport(): CvImport {
       for (const file of files) await addFile(file);
       return rows();
     },
-    addTooBig: (name, size) => {
-      keep({ name, size, state: "tooBig" });
+    addTooBig: ({ name, size, head }) => {
+      const state = held(name) ? "added" : "tooBig";
+      keep(startsWith(head, PDF) ? { name, kind: "pdf", size, state } : { name, size, state });
       return Promise.resolve(rows());
     },
     remove: (id) => {
