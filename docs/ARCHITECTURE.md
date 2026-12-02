@@ -481,7 +481,7 @@ No stealth plugins, no fingerprint spoofing, no CAPTCHA solving, one application
 ## 5. Finding the way to apply
 
 1. **Input.** A link, or a company and role.
-2. **Restricted sites.** If the link is on a restricted site, the agent does not open it. No run starts: the Workspace says that ApplyCalm does not open that site and asks the user for the company and role, and a run starts from them, as the owner chose on 2026-12-02.
+2. **Restricted sites.** If the link is on a restricted site, the agent does not open it. No run starts: the Workspace says that ApplyCalm does not open that site and asks the user for the company and role, and a run starts from them, as the owner chose on 2026-12-02. That run finds the employer's page with the harness's read-only web search, and a host a search result names counts as named for layer 1 of the guard (§4.4), as the owner chose the same day. Each is a change to the lockdown or the guard, and its own task.
 3. **Search.** The agent looks for the employer's own posting, using the harness's read-only web search where available and by navigating the employer's site in the built-in browser.
 4. **Route.** The agent calls `ac_route_propose` with one of:
    - `employer_site`: a posting on the employer's own site or application system,
