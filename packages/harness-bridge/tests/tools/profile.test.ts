@@ -41,7 +41,14 @@ const PROFILE: Profile = {
   workAuthorization: ["Can work in Egypt without a visa"],
   preferences: { remote: "yes" },
 };
-const blank = { startDate: null, endDate: null, bullets: [], skills: [] };
+const blank = {
+  startDate: null,
+  endDate: null,
+  bullets: [],
+  skills: [],
+  useInCvs: true,
+  roleId: null,
+};
 const ROLE: Entry = { ...blank, type: "role", org: "Orchard Lane", title: "Support engineer" };
 const PAGES: Entry = {
   ...blank,
