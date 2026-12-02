@@ -154,7 +154,8 @@ const Kept = Schema.Struct({
 });
 
 /**
- * Keeps the job of application `id`, in place of any record before: its company, role and fit
+ * Keeps the job of application `id`, in place of any record before, and of a company and role
+ * the person typed, as the owner chose on 2026-12-02: its company, role and fit
  * in the table, and its description in job.md in the application's folder in `workspace`, made
  * at the first record. Answers with that folder's path in the workspace.
  */
