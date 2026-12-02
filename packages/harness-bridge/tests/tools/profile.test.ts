@@ -100,7 +100,7 @@ void test("a request without the run's token, or with another, is refused", () =
     assert.equal(await statusWithout(server, "Bearer not-the-token"), 401);
   }));
 
-void test("the server offers the two profile tools and ac_job_record, and nothing else", () =>
+void test("the server offers the profile, job, route, site and CV tools, and nothing else", () =>
   withServer(async (server) => {
     const reply = await (await connect(server)).call("tools/list", {});
     const names = Schema.decodeUnknownSync(ToolList)(reply.result).tools.map((tool) => tool.name);
@@ -108,6 +108,8 @@ void test("the server offers the two profile tools and ac_job_record, and nothin
       "ac_experience_search",
       "ac_job_record",
       "ac_profile_get",
+      "ac_resume_list",
+      "ac_resume_propose",
       "ac_route_propose",
       "ac_site_confirm",
     ]);
