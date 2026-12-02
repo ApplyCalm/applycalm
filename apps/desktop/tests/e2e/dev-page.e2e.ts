@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { after, before, test } from "node:test";
+import { freshFolder, LIMIT, type RunningApp, STEP_MS, startDevApp } from "./app.ts";
+
+// `bun run desktop:dev` loads the page from Vite's dev server. A rebase once dropped the lines
+// of main.ts that do so, the window came up empty, and every check passed.
+const PAGE = '<!doctype html><title>Dev</title><main data-screen="dev">From the dev server</main>';
+
+let server: Server | undefined;
+let origin = "";
+let app: RunningApp | undefined;
+let userData = "";
+
+before(async () => {
+  const serving = createServer((request, answer) => {
+    const found = request.url === "/index.html";
+    answer.writeHead(found ? 200 : 404, { "content-type": "text/html" });
+    answer.end(found ? PAGE : "");
+  });
+  await new Promise<void>((resolve) => serving.listen(0, "127.0.0.1", resolve));
+  const address = serving.address();
+  if (address === null || typeof address === "string") throw new Error("The server has no port");
+  server = serving;
+  origin = `http://127.0.0.1:${address.port}`;
+  userData = freshFolder("dev-page");
+  app = await startDevApp(userData, origin);
+}, LIMIT);
+
+after(async () => {
+  await app?.close();
+  await new Promise((resolve) => server?.close(resolve));
+}, LIMIT);
+
+void test("a dev build loads its page from the dev server on this machine", LIMIT, async () => {
+  const page = app?.page;
+  assert.ok(page !== undefined);
+  const served = page.locator('[data-screen="dev"]').waitFor({ timeout: STEP_MS });
+  await served.catch(() =>
+    assert.fail(`The window shows ${page.url()}, not the dev server's page`),
+  );
+  assert.equal(page.url(), `${origin}/index.html`);
+});
+
+void test("a dev build keeps its data in a folder of its own", LIMIT, () => {
+  assert.ok(existsSync(`${userData} Dev`), "the dev build's data folder");
+});

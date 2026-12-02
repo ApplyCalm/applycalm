@@ -1,7 +1,8 @@
 // Builds the desktop app into an unpacked macOS app.
 //   bun apps/desktop/scripts/build.ts          a build for a person, in apps/desktop/dist/pack
 //   bun apps/desktop/scripts/build.ts --test   a build for the end-to-end tests, with no Dock icon
-//                                              and a bundle ID of its own, in apps/desktop/dist/pack-test
+//                                              and a bundle ID of its own, in apps/desktop/dist/pack-test,
+//                                              and the dev build's main process in apps/desktop/dist/dev-test
 // Bun bundles the main process and the preload script, Vite builds the page, electron-builder packs.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -33,21 +34,21 @@ function stringField(manifest: Record<string, unknown>, key: string): string {
 
 const src = (file: string) => join(desktop, "src", file);
 
-async function bundleMain(): Promise<void> {
+async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
   const results = await Promise.all([
     Bun.build({
       entrypoints: [src("main/main.ts")],
-      outdir: stage,
+      outdir,
       naming: "main.js",
       target: "node",
       format: "esm",
       external: ["electron"],
-      define: { APPLYCALM_TEST_BUILD: String(forTests), APPLYCALM_DEV_BUILD: "false" },
+      define: { APPLYCALM_TEST_BUILD: String(forTests), APPLYCALM_DEV_BUILD: String(devBuild) },
     }),
     // A sandboxed preload cannot import, so it is one CommonJS file.
     Bun.build({
       entrypoints: [src("preload/preload.ts")],
-      outdir: stage,
+      outdir,
       naming: "preload.cjs",
       target: "node",
       format: "cjs",
@@ -70,7 +71,7 @@ const electron = manifestOf(join(desktop, "node_modules", "electron", "package.j
 const electronVersion = stringField(electron, "version");
 const version = stringField(manifestOf(join(desktop, "package.json")), "version");
 
-await bundleMain();
+await bundleMain(stage, false);
 await buildPage({
   configFile: join(desktop, "vite.config.ts"),
   root: join(desktop, "src", "renderer"),
@@ -90,6 +91,14 @@ const appManifest = {
   main: "main.js",
 };
 writeFileSync(join(stage, "package.json"), `${JSON.stringify(appManifest, null, 2)}\n`);
+// A test build carries the main process `bun run desktop:dev` runs too, so a test can start it.
+if (forTests) {
+  const devTest = join(desktop, "dist", "dev-test");
+  rmSync(devTest, { recursive: true, force: true });
+  mkdirSync(devTest, { recursive: true });
+  await bundleMain(devTest, true);
+  writeFileSync(join(devTest, "package.json"), `${JSON.stringify(appManifest, null, 2)}\n`);
+}
 
 await pack({
   projectDir: stage,

@@ -215,6 +215,32 @@ export async function startApp(userData: string, settings?: Settings): Promise<R
   }
 }
 
+/**
+ * Starts the dev build that `bun run desktop:dev` runs, hidden, on `userData`, with its page
+ * from `devUrl`, and gives the first page its window opens. The test runner is Electron itself.
+ */
+export async function startDevApp(userData: string, devUrl: string): Promise<RunningApp> {
+  const main = join(desktop, "dist", "dev-test", "main.js");
+  if (!existsSync(main))
+    throw new Error("No dev build. Run bun apps/desktop/scripts/build.ts --test");
+  const child = spawn(process.execPath, [main, "--remote-debugging-port=0"], {
+    stdio: ["ignore", "ignore", "pipe"],
+    env: { ...backgroundEnv(userData), APPLYCALM_DEV_URL: devUrl },
+  });
+  let browser: Browser | undefined;
+  try {
+    browser = await chromium.connectOverCDP(await devToolsEndpoint(child), { timeout: STEP_MS });
+    const context = browser.contexts()[0];
+    if (context === undefined) throw new Error("The app exposed no browser context");
+    const page = context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_MS }));
+    const opened = browser;
+    return { page, close: () => stop(child, opened) };
+  } catch (error) {
+    await stop(child, browser);
+    throw error;
+  }
+}
+
 /** Opens the Settings page, which a person reaches from the frame's navigation. */
 export async function openSettings(page: Page): Promise<void> {
   await page.goto("applycalm://app/index.html#settings");
