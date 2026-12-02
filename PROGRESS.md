@@ -71,6 +71,7 @@ In hand on the branch `browser-snapshot`, after `main`: the first browser tool o
 31. Ask the owner whether the logical-layout check may let Word's page margins through in the DOCX writer: `w:pgMar` has only `w:left` and `w:right`, which the check refuses, so the DOCX uses Word's default margins and not the PDF's. Changing the check needs the owner's yes (rule 20).
 32. Find a check for a conflict a rebase settles wrongly, as rule 22 asks: it happened twice on 2026-12-02, once keeping both sides of PROGRESS.md (item 26) and once dropping dev mode's lines from `main.ts`.
 33. Once a run reads a page, check that the desktop build bundles `playwright-core` into the main process and that the packed app reads a page through the relay. So far only the end-to-end test's own Electron has, unbundled.
+34. Consider ending Playwright's connection when the tab moves to a restricted site, as a security review of pull request 60 suggested. A snapshot refuses such a page, but Playwright stays attached.
 
 ## Questions
 
@@ -87,6 +88,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 A snapshot gives nothing when a frame's site cannot be told or a frame moves while the page is read, so a restricted site's frame cannot slip through, as a security review of pull request 60 found. A test failed first. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The browser engine has the relay of ARCHITECTURE §4.5, which connects Playwright to a tab through the tab's debugger with no socket, and the snapshot, which reads a page that is not restricted as an accessibility tree with refs. On a real tab it read an employer's page with its form in a frame from another site, and left out a restricted site's frame, as the owner chose. The relay's tests script the debugger, as the owner allowed. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 The dev page test clears the dev folder an earlier run left before it starts the app, as CodeRabbit found on pull request 54: with the line that names that folder taken out of `main.ts`, the test passed on the old folder. It fails there now. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 Dev mode loads its page from Vite's dev server again. Rebasing the CV stack onto `main` had dropped the lines of `main.ts` that do so, the owner's dev window came up empty, and every check passed. A new end-to-end test starts the dev build hidden on a loopback server's page, and failed with the window on the built page's address before the fix. The oldest log line moved to `docs/log/2026-12.md`.
@@ -116,4 +118,3 @@ Each one waits for the owner.
 - 2026-12-02 The owner approved the 24 pictures of CV import, and they joined `docs/design/approved/cv/import`.
 - 2026-12-02 Drew CV import before building it, as the owner chose: the page before any file, the files being read, with a scan that holds only pictures, and what the agent found, to check before Save.
 - 2026-12-02 The frame's person menu shows the first word of the name saved in My profile, with its first letter, and "You" until there is one.
-- 2026-12-02 Added the `cvs` table of ARCHITECTURE §6.2 to the workspace's SQLite file, with adding, editing and listing the person's CVs. A CV that names an entry the profile does not have is refused.
