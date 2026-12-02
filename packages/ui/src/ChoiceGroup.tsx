@@ -1,11 +1,11 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import type { LucideIcon } from "lucide-react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 
 export interface Choice<V extends string> {
   readonly value: V;
-  readonly label: string;
+  readonly label: ReactNode;
   readonly icon?: LucideIcon;
 }
 
