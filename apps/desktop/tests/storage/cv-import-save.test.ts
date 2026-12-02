@@ -159,3 +159,14 @@ void test("a choice the files did not offer is refused, and nothing is saved", a
   assert.equal(profile?.phone, "+44 7700 900999");
   assert.deepEqual([entries.length, cvs.length], [0, 0]);
 });
+
+void test("a contact fact My profile holds as blank takes the one the files give", async () => {
+  const folder = fresh();
+  const before = { headline: null, notice: null, languages: [], workAuthorization: [] };
+  const blank = { ...contact("+44 7700 900127"), email: " ", location: "" };
+  await run(folder, saveProfile({ ...blank, ...before, preferences: {} }));
+  await run(folder, saveImport(PROPOSAL, INPUT));
+  const { profile } = await run(folder, saved);
+  assert.equal(profile?.email, "maya@example.com");
+  assert.equal(profile?.location, "Leeds");
+});
