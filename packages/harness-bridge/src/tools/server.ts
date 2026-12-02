@@ -10,6 +10,7 @@ import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { jobHandlers, JobToolkit } from "./job.ts";
 import { profileHandlers, ProfileToolkit } from "./profile.ts";
+import { resumeHandlers, ResumeToolkit } from "./resume.ts";
 import { routeHandlers, RouteToolkit } from "./route.ts";
 
 export interface ToolServer {
@@ -106,12 +107,13 @@ export interface RunScope {
   readonly run: number;
 }
 
-/** The run's tools that work on the workspace: the profile, the job, the route and the site. */
+/** The run's tools that work on the workspace: the profile, the job, the route, the site and the CVs. */
 export const workspaceTools = ({ folder, application, run }: RunScope) =>
   Layer.mergeAll(
     McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
     McpServer.toolkit(JobToolkit).pipe(Layer.provide(jobHandlers(folder, application, run))),
     McpServer.toolkit(RouteToolkit).pipe(Layer.provide(routeHandlers(run))),
+    McpServer.toolkit(ResumeToolkit).pipe(Layer.provide(resumeHandlers(run))),
   ).pipe(
     // A workspace file that will not open is a defect, not an answer a tool gives.
     Layer.provide(Layer.orDie(storageLayer(folder))),
