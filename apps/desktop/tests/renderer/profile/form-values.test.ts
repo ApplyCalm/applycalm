@@ -63,6 +63,17 @@ void test("a job held now has no end, whatever the To field holds", () => {
   });
 });
 
+void test("a job already saved may leave its start year empty, and a new one may not", () => {
+  const blank = fields({ company: "Orchard Lane", role: "Support", current: "on" });
+  assert.deepEqual(readJob(blank, "4"), {
+    input: { jobId: "4", company: "Orchard Lane", role: "Support", from: null, to: null },
+  });
+  assert.deepEqual(readJob(blank, null), { problems: { from: "year" } });
+  assert.deepEqual(readJob(fields({ company: "A", role: "B", from: "21" }), "4"), {
+    problems: { from: "year", to: "toMissing" },
+  });
+});
+
 void test("a job names every problem at once", () => {
   assert.deepEqual(readJob(fields({ from: "21" }), null), {
     problems: { company: "required", role: "required", from: "year", to: "toMissing" },
