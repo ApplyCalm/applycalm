@@ -52,7 +52,8 @@ export const CvFileRowSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   kind: Schema.optionalKey(Schema.Literals(["pdf", "docx"])),
-  size: Schema.Number,
+  /** Null for a file that was never opened. */
+  size: Schema.NullOr(Schema.Number),
   state: CvFileStateSchema,
 });
 export type CvFileRow = typeof CvFileRowSchema.Type;

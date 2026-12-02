@@ -2,3 +2,8 @@
 export function isMissing(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
+
+/** True when a file operation failed for a reason the system gives, such as a missing file. */
+export function isFileError(error: unknown): boolean {
+  return error instanceof Error && "code" in error && typeof error.code === "string";
+}
