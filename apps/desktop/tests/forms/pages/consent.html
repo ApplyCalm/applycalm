@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- A made-up page with a box to tick and a choice of two, and room below them to scroll. -->
+<!-- A made-up page with a box to tick, a choice of two and a dropdown drawn by the page, not a
+     <select>, and room below them to scroll. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -18,6 +19,9 @@
       <label><input type="radio" name="contact" value="email" /> Email</label>
       <label><input type="radio" name="contact" value="phone" /> Phone</label>
     </fieldset>
+    <div role="combobox" aria-label="Country" aria-expanded="false" tabindex="0">
+      Choose a country
+    </div>
     <div class="room"></div>
   </body>
 </html>

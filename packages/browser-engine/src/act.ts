@@ -11,7 +11,7 @@ import { hostOf, type PageReader, refusalAt } from "./snapshot.ts";
 
 /** What one application allows its acts. */
 export interface ActScope {
-  /** The application's own folder, the one place a file may be uploaded from. */
+  /** The application's own folder, the one place a file may be uploaded from, by its path in it. */
   readonly folder: string;
   /** The hosts the person confirmed as the employer's for this application. */
   readonly confirmedHosts: readonly string[];
@@ -19,16 +19,10 @@ export interface ActScope {
 
 /**
  * `not_read`: the tab's page has not been read since it came. `not_a_file`: an upload names no
- * regular file. `in_downloads`: the file came from a page (§4.5). `not_a_list`: a choice from an
- * element that is not a <select>. `no_such_option`: the <select> has no option of that value or label.
+ * regular file. `in_downloads`: the file came from a page (§4.5). `no_such_option`: the <select>
+ * has no option of that value or label.
  */
-type EngineRefusal =
-  | "no_page"
-  | "not_read"
-  | "not_a_file"
-  | "in_downloads"
-  | "not_a_list"
-  | "no_such_option";
+type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "in_downloads" | "no_such_option";
 
 export type ActResult =
   | { readonly acted: true }
@@ -68,9 +62,10 @@ interface Resolved {
 
 /** `act` with its file's real path, or nothing when an upload names no regular file. */
 async function resolve(act: Act, folder: string): Promise<Resolved | undefined> {
-  // The guard refuses a path that is not absolute, which would be read against this process's folder.
-  if (act.kind !== "upload" || !isAbsolute(act.path)) return { act, folder };
-  const file = await realFile(act.path);
+  if (act.kind !== "upload") return { act, folder };
+  // The agent names a file by its path in the folder, so no path of the person's home reaches the
+  // provider, as the owner chose on 2026-12-02. The guard then asks where the file really is.
+  const file = await realFile(join(folder, act.path));
   if (file === undefined) return undefined;
   return { act: { ...act, path: file }, folder: await realpath(folder) };
 }
@@ -103,9 +98,14 @@ async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
 
 type ElementAct = Exclude<Act, { kind: "scroll" }>;
 
-/** Chooses the option of a <select> whose value or label the agent named, as T3 Code does. */
+/**
+ * Chooses the option of a <select> whose value or label the agent named, as T3 Code does. A
+ * dropdown a page draws itself needs clicks, so it goes to the person, as the owner chose on
+ * 2026-12-02.
+ */
 async function choose(element: ElementHandle, control: Control, option: string) {
-  if (control.tag.toLowerCase() !== "select") return { refused: "not_a_list" } satisfies ActResult;
+  if (control.tag.toLowerCase() !== "select")
+    return { handoff: "button_needs_human" } satisfies ActResult;
   const options = await element.evaluate((node: PageNode) =>
     Array.from(node.options ?? [], ({ value, label }) => ({ value, label: label.trim() })),
   );
@@ -184,10 +184,11 @@ async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Pro
  * it, so the agent's text never reaches a locator (§4.5). An upload reads the file's real path.
  */
 export async function actTab(reader: PageReader, scope: ActScope, asked: Act): Promise<ActResult> {
-  const resolved = await resolve(asked, scope.folder);
-  if (resolved === undefined) return { refused: "not_a_file" };
-  const { act, folder } = resolved;
   const done = await reader.inRead(async (tab, seen) => {
+    // The file is resolved in the act's own turn, so little time passes before Chromium opens it.
+    const resolved = await resolve(asked, scope.folder);
+    if (resolved === undefined) return { refused: "not_a_file" } satisfies ActResult;
+    const { act, folder } = resolved;
     // The tab may have moved to a restricted site since its latest read.
     const away = refusalAt(tab.url());
     if (away !== undefined) return { refused: away } satisfies ActResult;
