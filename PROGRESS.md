@@ -41,6 +41,8 @@ In hand on the branch `draw-import`, after `frame-name`: the CV import, drawn be
 
 In hand on the branch `resume-patches`, after `main`: the CV engine's tailoring of ARCHITECTURE §7, in `packages/resume-engine`, the package the README plans. It checks each change the agent proposes to a CV against the profile, rejects one with no valid citation, applies the changes the person keeps, and splits a line into the words a change adds and removes. Claude started it on 2026-12-02 while the owner slept, as the owner asked. Its 16 tests pass, and `bun run check` type-checks the package. Nothing in the app uses it yet: the tool that carries the agent's patches, the CV screen's switches and the stored `resume.json` come after it. The shapes Claude chose wait under Questions 6.
 
+In hand on the branch `cv-import-text`, after `resume-patches`: the first step of CV import, ARCHITECTURE §7 step 1. It reads the text of a PDF with PDF.js and of a DOCX with mammoth, which the owner approved on 2026-12-02, on the person's computer.
+
 ## Next
 
 1. Finish the other Phase 0 items that have no written answer yet, because the Phase 0 exit test needs one for each ([roadmap](./docs/ROADMAP.md)). Each of these needs the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form.
@@ -105,6 +107,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 Added `pdfjs-dist` 6.5.438 and `mammoth` 1.13.0 to `packages/resume-engine`, pinned, as the owner approved for CV import.
 - 2026-12-02 Built the CV engine's tailoring in `packages/resume-engine`: it checks the agent's patches against the profile, applies the ones the person keeps in any order, and splits a line into the words a change keeps, removes and adds. The shapes Claude chose wait under Questions 6.
 - 2026-12-02 Added the CV engine's type-check settings, `packages/resume-engine/tsconfig.json`, as a judge path, like the storage package's.
 - 2026-12-02 The profile keeps the approved screen's headline, notice period and languages, in a second migration, and the database lives in Electron's app data folder, as the owner chose. ARCHITECTURE §6.1 and §6.2 say so. A test opens a file the first migration left with a profile in it, and the profile loads with the new fields empty. Without the languages column's default, that test fails. The oldest log line moved to `docs/log/2026-12.md`.
@@ -134,4 +137,3 @@ Each one waits for the owner.
 - 2026-12-01 Drew the CVs page, the fit card's choice of CV and the "Posting closed" mark as preview pages on made-up data, with three CVs, one of them in Arabic, and a posting that closed before and after the person applied. The brief marks each as not yet approved. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The Ready card's file name starts at the page's start edge in Arabic, as the role does, through `CutText`. The wider far-edge rule found it. Its pictures in `docs/design/approved/` change when the owner approves the next design. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-01 The measured pass's far-edge rule now reads a `bdi`, which takes its direction from its text as `dir="auto"` does, and skips an element with no text. It found the Ready card's file name at the far edge in Arabic, in pictures the owner approved. The next commit fixes it. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-01 The owner read the T3 Code features that the map gave a new meaning and kept each one: the search goal, guest links, tailoring with two models, the managed policy file, linked environments in Phase 4 and the posting watch in Phase 2. The oldest log line moved to `docs/log/2026-12.md`.
