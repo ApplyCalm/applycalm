@@ -4,11 +4,7 @@
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { ImportProposal, ProposedEntry } from "@applycalm/harness-bridge/tools/import";
 import type { ContactChoice, ImportReview, ReviewGroup } from "../shared/import-review.ts";
-
-/** Two names that differ only in case or spacing are one name. */
-const same = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
-const keyOf = (found: { type: string; org: string; title: string }) =>
-  `${found.type}\n${same(found.org)}\n${same(found.title)}`;
+import { type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 
 const CONTACT_FIELDS: readonly ContactChoice["field"][] = [
   "fullName",
@@ -37,29 +33,29 @@ const reviewEntry = (found: ProposedEntry) => ({
   files: found.files,
 });
 
-/** One group for each organisation, in the order the files name them, with its new entries. */
+/** A new job's own bullets and skills, as an entry the person can untick. */
+function detailsOf({ role, held }: ImportJob) {
+  if (role === undefined || held !== undefined) return [];
+  return role.bullets.length > 0 || role.skills.length > 0 ? [reviewEntry(role)] : [];
+}
+
+/** One heading for each job the save writes, or that the files' new entries join. */
 function groupsOf(
   entries: readonly ProposedEntry[],
   stored: readonly StoredEntry[],
 ): ReviewGroup[] {
-  const held = new Set(stored.map(keyOf));
-  // Each organisation keeps the spelling the files first give it.
-  const orgs = new Map<string, string>();
-  for (const found of entries) if (!orgs.has(same(found.org))) orgs.set(same(found.org), found.org);
-  return [...orgs].flatMap(([org, name]): ReviewGroup[] => {
-    const here = entries.filter((found) => same(found.org) === org);
-    const role = here.find((found) => found.type === "role");
-    const kept = here.filter((found) => found.type !== "role" && !held.has(keyOf(found)));
-    const known = role !== undefined && held.has(keyOf(role));
-    if (kept.length === 0 && (role === undefined || known)) return [];
+  return jobsOf(entries, stored).flatMap((job): ReviewGroup[] => {
+    const added = job.role !== undefined && job.held === undefined;
+    if (!added && job.entries.length === 0) return [];
+    const shown = job.role ?? job.held;
     return [
       {
-        org: name.trim(),
-        role: role?.title ?? "",
-        from: role?.startDate ?? null,
-        to: role?.endDate ?? null,
-        known,
-        entries: kept.map(reviewEntry),
+        org: job.org,
+        role: shown?.title ?? "",
+        from: shown?.startDate ?? null,
+        to: shown?.endDate ?? null,
+        known: job.held !== undefined,
+        entries: [...detailsOf(job), ...job.entries.map(reviewEntry)],
       },
     ];
   });

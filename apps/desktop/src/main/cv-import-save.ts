@@ -16,6 +16,7 @@ import type { ImportProposal, ProposedEntry } from "@applycalm/harness-bridge/to
 import { Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import type { ImportSave } from "../shared/import-review.ts";
+import { heldAs, type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 import { reviewOf } from "./cv-import-review.ts";
 
 /** The page sent a choice, an entry or a file the review did not offer. Nothing is saved. */
@@ -25,9 +26,6 @@ export class ChoiceRefused extends Data.TaggedError("ChoiceRefused")<{ readonly 
 export class NoName extends Data.TaggedError("NoName")<{}> {}
 
 const TEMPLATE = "clean-classic";
-const same = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
-const keyOf = (found: { type: string; org: string; title: string }) =>
-  `${found.type}\n${same(found.org)}\n${same(found.title)}`;
 
 /** Fails unless every choice, entry and file in `input` is one the review offered. */
 function check(input: ImportSave, proposal: ImportProposal, offered: ReturnType<typeof reviewOf>) {
@@ -86,24 +84,29 @@ const asEntry = (found: ProposedEntry, roleId: number | null): Entry => ({
   roleId,
 });
 
-/** Saves each new job, then each kept entry under its job, and answers every agent id's row. */
+/** The row of a job: My profile's, or a new one, with its own details only if the person kept them. */
+const jobRow = (job: ImportJob, keep: ImportSave["keep"]) =>
+  Effect.gen(function* () {
+    if (job.held !== undefined) return job.held.id;
+    if (job.role === undefined) return null;
+    const kept = keep.includes(job.role.id) ? job.role : { ...job.role, bullets: [], skills: [] };
+    return yield* addEntry(asEntry(kept, null));
+  });
+
+/** Saves each job, then each kept entry under the job the review showed it under. */
 const saveEntries = (proposal: ImportProposal, keep: ImportSave["keep"], held: StoredEntry[]) =>
   Effect.gen(function* () {
+    // Each agent id's row: My profile's own, or the one saved now.
     const ids = new Map<string, number>();
-    const heldId = new Map(held.map((found) => [keyOf(found), found.id]));
-    const roleAt = new Map<string, number>();
-    for (const found of held) if (found.type === "role") roleAt.set(same(found.org), found.id);
     for (const found of proposal.entries) {
-      const before = heldId.get(keyOf(found));
-      if (before !== undefined) ids.set(found.id, before);
-      if (found.type !== "role") continue;
-      const id = before ?? (yield* addEntry(asEntry(found, null)));
-      ids.set(found.id, id);
-      roleAt.set(same(found.org), id);
+      const before = heldAs(found, held);
+      if (before !== undefined) ids.set(found.id, before.id);
     }
-    for (const found of proposal.entries) {
-      if (found.type === "role" || ids.has(found.id) || !keep.includes(found.id)) continue;
-      ids.set(found.id, yield* addEntry(asEntry(found, roleAt.get(same(found.org)) ?? null)));
+    for (const job of jobsOf(proposal.entries, held)) {
+      const roleId = yield* jobRow(job, keep);
+      if (job.role !== undefined && roleId !== null) ids.set(job.role.id, roleId);
+      for (const found of job.entries.filter((entry) => keep.includes(entry.id)))
+        ids.set(found.id, yield* addEntry(asEntry(found, roleId)));
     }
     return ids;
   });

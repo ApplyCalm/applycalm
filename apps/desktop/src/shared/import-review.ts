@@ -17,7 +17,7 @@ export const ContactChoiceSchema = Schema.Struct({
 });
 export type ContactChoice = typeof ContactChoiceSchema.Type;
 
-/** An entry My profile does not hold yet, by the agent's id for it. */
+/** An entry My profile does not hold yet, by the agent's id for it. A new job's own details are one. */
 export const ReviewEntrySchema = Schema.Struct({
   id: Schema.String,
   type: Schema.Literals(["role", "project", "education", "certification", "achievement"]),
@@ -28,14 +28,14 @@ export const ReviewEntrySchema = Schema.Struct({
 });
 export type ReviewEntry = typeof ReviewEntrySchema.Type;
 
-/** The entries found at one organisation, under the job held there when the files name one. */
+/** One job and the new entries under it, or an organisation's entries that sit under no job. */
 export const ReviewGroupSchema = Schema.Struct({
   org: Schema.String,
-  /** The job's title, or empty when the files name no job at this organisation. */
+  /** The job's title, or empty for entries that sit under no job. */
   role: Schema.String,
   from: Schema.NullOr(Schema.String),
   to: Schema.NullOr(Schema.String),
-  /** Whether My profile already has the job, so its new entries join it. */
+  /** Whether My profile already holds the job, so the save adds no job, only its new entries. */
   known: Schema.Boolean,
   entries: Schema.Array(ReviewEntrySchema),
 });
