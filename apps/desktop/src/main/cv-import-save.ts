@@ -52,8 +52,9 @@ function mergedProfile(
 ) {
   const given = (field: keyof ImportSave["contact"]) =>
     chosen[field] ??
-    before?.[field] ??
-    proposal.cvs.map((cv) => cv.contact[field]).find((value) => value?.trim()) ??
+    [before?.[field], ...proposal.cvs.map((cv) => cv.contact[field])].find((value) =>
+      value?.trim(),
+    ) ??
     null;
   const fullName = given("fullName");
   if (fullName === null) return Effect.fail(new NoName());
