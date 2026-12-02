@@ -250,6 +250,23 @@ void test("choosing, ticking and uploading on a site the person did not confirm 
     assert.equal(verdictOf(act, element, unconfirmed), "handoff:site_not_confirmed", act.kind);
 });
 
+void test("a moving key on a site the person did not confirm hands the tab over", () => {
+  // An arrow key changes a radio or a number, so every key press asks where it lands, as the
+  // owner chose on 2026-12-02.
+  const unconfirmed = { ...CONTEXT, confirmedHosts: ["orchard-lane.example"] };
+  for (const key of ["Tab", "ArrowDown", "ArrowUp", "Home", "End", "Escape"])
+    assert.equal(
+      verdictOf({ kind: "press", ref: "e3", key }, BOX, unconfirmed),
+      "handoff:site_not_confirmed",
+      key,
+    );
+  // A key that can press a button goes to the person for that reason, wherever it is.
+  assert.equal(
+    verdictOf({ kind: "press", ref: "e1", key: "Enter" }, FIELD, unconfirmed),
+    "handoff:button_needs_human",
+  );
+});
+
 void test("a line break typed into a one-line field is refused, and a text box takes one", () => {
   for (const text of ["Rana\n", "Rana\r", "Rana\u2028"])
     assert.equal(
