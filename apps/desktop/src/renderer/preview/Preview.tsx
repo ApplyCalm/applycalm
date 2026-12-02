@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@applycalm/ui";
 import { Applications } from "../applications/Applications.tsx";
+import { ImportPage, type ImportStep } from "../cv-import/ImportPage.tsx";
 import { Cvs } from "../cvs/Cvs.tsx";
 import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
 import { NO_SAVES, ProfilePages } from "../profile/ProfilePages.tsx";
@@ -46,8 +47,16 @@ function ProfilePage({ route, state, profile }: PreviewProps & { readonly profil
   );
 }
 
+function importStep(part: string | undefined): ImportStep {
+  if (part === "reading" || part === "review") return part;
+  return "choose";
+}
+
 function MadeUpPage({ route, state }: PreviewProps) {
-  const [page, id] = route.split("/");
+  const [page, id, part] = route.split("/");
+  if (page === "cv" && id === "import") {
+    return <ImportPage route={route} step={importStep(part)} state={state} />;
+  }
   if (page === "workspace" && id === "new") return <NewWorkspace route={route} state={state} />;
   if (page === "workspace") return <Workspace route={route} openId={id} state={state} />;
   if (page === "applications") return <Applications route={route} selectedId={id} state={state} />;
