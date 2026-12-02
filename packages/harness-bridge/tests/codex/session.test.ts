@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { makeCodexClient } from "../../src/codex/client.ts";
+import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer, ProviderNotConfirmed } from "../../src/codex/lockdown.ts";
 import { lockThread, runTurn, type ThreadRequest } from "../../src/codex/session.ts";
 import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
@@ -47,4 +47,40 @@ void test("no thread starts when the person's Codex sends runs to an address the
   );
   assert.ok(refused instanceof ProviderNotConfirmed, String(refused));
   assert.equal(refused.address, ADDRESS);
+});
+
+/** The recording, cut off just after Codex answers `turn/start`, as when Codex exits mid-turn. */
+function cutAfterTurnStart() {
+  const session = readSession("locked-turn");
+  const asked = session.findIndex(
+    ({ from, message }) =>
+      from === "applycalm" && JSON.stringify(message).includes('"method":"turn/start"'),
+  );
+  const { message } = session[asked] ?? {};
+  const id = typeof message === "object" && message !== null && "id" in message ? message.id : -1;
+  const answered = session.findIndex(
+    (line, at) =>
+      at > asked &&
+      line.from === "codex" &&
+      typeof line.message === "object" &&
+      line.message !== null &&
+      "id" in line.message &&
+      line.message.id === id,
+  );
+  assert.ok(answered > asked, "the recording answers turn/start");
+  return session.slice(0, answered + 1);
+}
+
+void test("a turn fails, and does not wait for ever, when Codex stops before it ends", async () => {
+  const stopped = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession(cutAfterTurnStart());
+        const client = yield* makeCodexClient(replay.transport, lockedAnswer);
+        const threadId = yield* lockThread(client, THREAD);
+        return yield* Effect.flip(runTurn(client, threadId, STAND_INS.task));
+      }),
+    ),
+  );
+  assert.ok(stopped instanceof CodexGone, String(stopped));
 });

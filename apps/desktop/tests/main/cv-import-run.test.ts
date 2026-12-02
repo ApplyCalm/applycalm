@@ -45,6 +45,11 @@ void test("a turn that hands nothing back says so", async () => {
   assert.deepEqual(outcome, { kind: "nothing" });
 });
 
+void test("a turn that fails before it hands anything back is not called empty", async () => {
+  const outcome = await findEntries(FILES, fakeHarness([], "failed"), runs());
+  assert.deepEqual(outcome, { kind: "refused", reason: "stopped" });
+});
+
 void test("each way Codex can refuse a run has a reason the page can show", () => {
   assert.equal(reasonOf(new CodexNotFound({ message: "spawn codex ENOENT" })), "codexMissing");
   assert.equal(reasonOf(new CodexNotPinned({ found: "codex-cli 0.174.0" })), "codexVersion");
