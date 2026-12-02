@@ -4,17 +4,7 @@
 
 Phase 1 step 1 has started. The owner chose on 2026-12-01 to start it while three Phase 0 items wait for the owner: a single sign-on on an employer site, the request that submits a real Greenhouse application, and Codex's cheapest model filling a real form (Next 1). Every other Phase 0 item has a written answer, listed in the [roadmap](./docs/ROADMAP.md) with its write-up under `spikes/`.
 
-The owner merged pull request 16, the end-to-end spike, and pull request 17, the audit's ignore flag for `cross-spawn`, on 2026-12-01. Pull request 28 moved `bun.lock` to `cross-spawn` 7.1.0 and removed that flag.
-
-The owner chose on 2026-12-01:
-
-- Base UI is the component set, as in T3 Code.
-- The app that starts may add these packages: `react` and `react-dom` 19.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0, `vite` 8.4.0, `@vitejs/plugin-react` 6.3.0, `tailwindcss` and `@tailwindcss/vite` 4.3.5, `@base-ui/react` 1.9.0, `lucide-react` 1.82.0, `i18next` 27.2.10 and `react-i18next` 18.0.3. Each goes into `approved-dependencies.txt` in the commit that first uses it.
-- The design's references are T3 Code, Linear, Huntr or Teal, and Arc or Dia ([DESIGN.md](./docs/DESIGN.md)).
-- An agent in Claude Code follows `.agents/skills/pstack-unslop/SKILL.md`, because Claude Code on this machine lists no `pstack:unslop` skill.
-- The design follows the paper-folio direction: calm, exact and a little warm, from the Folded Folio logo, with warm-grey neutrals and one ink accent. Its rich moments are the CV changes printed as a page and the Ready-to-submit card, and its signature is a mark on the browser pane that says who is driving.
-- The typeface is IBM Plex Sans Arabic with IBM Plex Sans. The app may add `@fontsource/ibm-plex-sans-arabic` and `@fontsource/ibm-plex-sans` 5.3.0, OFL-1.1, each going into `approved-dependencies.txt` in the commit that first uses it.
-- The root `package.json` becomes a judge path (Next 11).
+The owner's choices of 2026-12-01 for the app that starts are in the specs: Base UI and the packages in `approved-dependencies.txt`, the design's references, direction and typeface in DESIGN.md, and the root `package.json` as a judge path (Next 11). An agent in Claude Code follows `.agents/skills/pstack-unslop/SKILL.md`, because Claude Code on this machine lists no `pstack:unslop` skill.
 
 DESIGN.md steps 1 to 5 are done and merged, in pull requests 18 to 20: the app that starts, the design brief, and the preview pages on made-up data with their measured pass. The specs keep what the owner chose on the way: what happens to a damaged `settings.json` (ARCHITECTURE), how an application becomes Applied (the PRD), `axe-core` for the measured pass (`approved-dependencies.txt`), and test runs that never show the window (AGENTS.md, rule 1). In step 6 the owner saw each page beside its references and approved the design on 2026-12-01, with the changes it asked for drawn.
 
@@ -34,7 +24,7 @@ On `profile-more` (57), after `cvs-page`: Edit for every job, entry, study and c
 
 The browser tools are on a stack of their own after `main`: the relay and the snapshot (60), `ac_browser_snapshot` (61), the engine's navigate (62), `ac_browser_navigate` (63), the engine's act (64), a confirmed site for every key press (65) and `ac_browser_act` (66). Each is the owner's to read line by line (rule 28). The owner's choices on the way are in ARCHITECTURE §3.6, §4.4 and §4.5.
 
-On `run-base`, after `job-record`: `browser-act-tool` merged in, with no pull request of its own, as the owner chose on 2026-12-02. The next pull request targets it, and moves onto `main` with `git rebase --onto main run-base` once both stacks are merged. Next: the run a job link starts, with `ac_route_propose` and `ac_site_confirm`, ending on the approved "Confirm site" card, as the owner chose on 2026-12-02. The fit card's CV tools come after it.
+On `run-base`, after `job-record`: `browser-act-tool` merged in, with no pull request of its own, as the owner chose on 2026-12-02. The next pull request targets it, and moves onto `main` with `git rebase --onto main run-base` once both stacks are merged. Next: the run a job link starts, with `ac_route_propose` and `ac_site_confirm`, ending on the approved "Confirm site" card, as the owner chose on 2026-12-02. The fit card's CV tools come after it. The owner chose the same day that `ac_site_confirm` answers at once, that the card shows the route's address and confirms its host only, that "Not this site" makes the agent look again, and that a LinkedIn or Indeed link asks for the company and role (ARCHITECTURE §3.6 and §5). A bundled main process read a page through the relay in a hidden Electron on 2026-12-02 (Next 33). In hand on `run-storage`, after `run-base`: the runs and confirmed sites in core. Then the two tools and one tool server per run, the states no picture shows, and the live run.
 
 ## Next
 
@@ -76,6 +66,8 @@ On `run-base`, after `job-record`: `browser-act-tool` merged in, with no pull re
 36. Bound the waits of `navigateTab` and of a read, as T3 Code bounds its first page with `FIRST_PAGE_TIMEOUT` (`apps/desktop/src/preview/DesktopBrowserHost.ts`). Electron sends no event for a load that commits nothing, so a load still waits when a page asks to stay, from a `beforeunload` handler, or when an address answers 204. T3 Code's preview listens for `will-prevent-unload`. A page whose own script tries an address the tab stops while the page is parsed is left half parsed, and a read of it waits inside Playwright. Reads and acts take turns, so every later read and act of that tab waits behind it.
 37. Close two gaps the act engine leaves. Reads and acts take turns, but a move between pages does not, so `navigateTab` could load a page while an act runs. And the engine, not the guard, refuses an upload from `downloads`: moving that into `decideAct` changes the guard, so it is its own task (rule 28).
 38. Whichever of pull requests 58 and 67 merges second needs a rebase that keeps both: 58 adds `startTailorTools` to `server.ts` beside the lines that 67 changes.
+39. When the browser stack (60 to 66) rebases onto a `main` that holds pull request 51, point `apps/desktop/tests/e2e/tab-run.ts` at `packages/harness-bridge/src/mcp-client.ts`, where 51 moved `connect`: git finds no conflict there and the types fail. `server.ts` and ARCHITECTURE §3.6's table conflict again too. The fix is only in `run-base`'s merge commit, 9b8cb4c.
+40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
 
 ## Questions
 
@@ -92,6 +84,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-02 The owner's four answers for the run a job link starts: `ac_site_confirm` answers at once and the turn ends on the site card, the card shows the route's address and confirms its host only, "Not this site" makes the agent look again, and a LinkedIn or Indeed link asks for the company and role. A Bun-bundled reader read a page through the relay in a hidden Electron. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 `run-base` joins the browser tools' stack to the applications stack, with no pull request of its own, as the owner chose, so the run a job link starts can use both. The oldest log lines moved to `docs/log/2026-12.md`.
 - 2026-12-02: The owner's answers on `ac_job_record` (#67): the posting's company and role replace what the person typed, and `job.md` keeps its JSON.
 - 2026-12-02: `ac_job_record` on `job-record`: a run keeps its application's job, its fit's strengths and gaps, and the posting's text in job.md.
@@ -121,4 +114,3 @@ Each one waits for the owner.
 - 2026-12-02 The main process draws a picture of a CV's printed page for the CVs page's sheet, as the owner chose: the print template in the hidden print window with no script, measured and shot through DevTools at twice A4's pixels on a clear ground. Each build copies the CV faces into its `fonts` folder. A clip beyond the window shifted an Arabic page past its right margin, and a test that reads the picture's pixels caught it before the fix. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 A stored CV maps to the print template's input, as the owner chose: each job with its own lines and then its entries' lines, then education, certifications and the entries under no job. Headings and years come from the CV's language's message file, and English's for a language with none yet. Each test failed first. The oldest log line moved to `docs/log/2026-12.md`.
 - 2026-12-02 CV import's live review edits an entry in place, as drawn: Save sends each entry the person changed, and the main process saves their words, a job's own lines keeping the job's title. A Save with an entry's name cleared opens that entry and says the name is needed. The line asking only for unticking is gone. Each new test failed first. The oldest log line moved to `docs/log/2026-12.md`.
-- 2026-12-02 Drew in-place Edit in CV import's review, and the owner approved its eight pictures: an entry opens Name, What you did and Skills where it sits, and Done closes it. Only the preview shows it until Save carries an edit. The review holds an entry's bullets one per line, as My profile does, and the shared Button gains a small size for Edit beside a row; no approved picture changed. The oldest log line moved to `docs/log/2026-12.md`.
