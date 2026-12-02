@@ -4,9 +4,8 @@ import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import { APPLICATIONS, NOW, SETTLED, WORKING_ON } from "../preview/data/index.ts";
-import { findKept } from "../preview/data/others.ts";
-import type { Listed, Route, Status } from "../preview/model.ts";
+import { useFrameData } from "../frame/frame-data.ts";
+import type { Kept, Listed, Route, Status } from "../preview/model.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
@@ -41,6 +40,8 @@ function Initial({ company }: { readonly company: string }) {
 
 interface RowProps {
   readonly application: Listed;
+  readonly href: string;
+  readonly now: Date;
   readonly selected: boolean;
   /** The list sits beside a record, so a row leaves out the location and the company reads whole. */
   readonly narrow: boolean;
@@ -67,16 +68,14 @@ function useShownWhenSelected(selected: boolean) {
   return row;
 }
 
-function Row({ application, selected, narrow }: RowProps) {
+function Row({ application, href, now, selected, narrow }: RowProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const working = [...WORKING_ON, ...SETTLED].some((candidate) => candidate.id === application.id);
-  const page = working ? "workspace" : "applications";
   const row = useShownWhenSelected(selected);
   return (
     <a
       ref={row}
-      href={`#preview/${page}/${application.id}`}
+      href={href}
       aria-current={selected ? "true" : undefined}
       className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-line ${FOCUS}`}
     >
@@ -89,21 +88,25 @@ function Row({ application, selected, narrow }: RowProps) {
             className="min-w-0 flex-1 text-body font-medium"
           />
           <span className="shrink-0 text-meta text-ink-muted tabular-nums">
-            {sinceShort(application.changed, NOW, language)}
+            {sinceShort(application.changed, now, language)}
           </span>
         </span>
         <span className="flex items-center gap-3">
           <span className="flex min-w-0 flex-1 items-center gap-2 text-small text-ink-muted">
             <CutText text={application.company} className="min-w-0" />
-            {narrow ? null : (
+            {narrow || application.location === undefined ? null : (
               <>
                 <Dot />
                 <CutText text={application.location} className="min-w-0" />
               </>
             )}
-            <Dot />
-            <Icon icon={ROUTE_ICONS[application.route]} />
-            <span className="sr-only">{routeWord(t, application.route)}</span>
+            {application.route === undefined ? null : (
+              <>
+                <Dot />
+                <Icon icon={ROUTE_ICONS[application.route]} />
+                <span className="sr-only">{routeWord(t, application.route)}</span>
+              </>
+            )}
             {closedBeforeApplying(application) ? (
               <>
                 <Dot />
@@ -123,10 +126,12 @@ interface GroupProps {
   readonly rows: readonly Listed[];
   readonly selectedId: string | undefined;
   readonly narrow: boolean;
+  readonly now: Date;
+  readonly hrefOf: (application: Listed) => string;
 }
 
 /** One status's applications, newest first, under the status word and their count. */
-function Group({ status, rows, selectedId, narrow }: GroupProps) {
+function Group({ status, rows, selectedId, narrow, now, hrefOf }: GroupProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const id = useId();
@@ -146,6 +151,8 @@ function Group({ status, rows, selectedId, narrow }: GroupProps) {
           <li key={application.id}>
             <Row
               application={application}
+              href={hrefOf(application)}
+              now={now}
               selected={application.id === selectedId}
               narrow={narrow}
             />
@@ -156,9 +163,32 @@ function Group({ status, rows, selectedId, narrow }: GroupProps) {
   );
 }
 
+/** The page before the person has added a job: what an application is here, and how one starts. */
+function NoApplications() {
+  const { t } = useTranslation();
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto flex max-w-2xl flex-col gap-2 px-6 py-6">
+        <p className="text-body text-ink-muted">{t("applications.intro")}</p>
+        <p className="text-body text-ink-muted">{t("applications.none")}</p>
+      </div>
+    </div>
+  );
+}
+
 interface ApplicationsProps {
   readonly route: string;
-  readonly selectedId: string | undefined;
+  /** Undefined while the applications are read, when the page shows its header only. */
+  readonly applications: readonly Listed[] | undefined;
+  /** The applications could not be read. */
+  readonly readFailed?: boolean;
+  /** The time each row's last change counts from. */
+  readonly now: Date;
+  readonly selectedId?: string | undefined;
+  /** The record of the chosen application, when it is not in progress. */
+  readonly kept?: Kept | undefined;
+  /** Where a row opens: an application in progress in the Workspace, any other in its record. */
+  readonly hrefOf: (application: Listed) => string;
   readonly state: SettingsState;
 }
 
@@ -167,48 +197,66 @@ interface ApplicationsProps {
  * first, and an empty group left out (DESIGN.md, A row of the Applications list). A chosen
  * application that is not in progress opens its record beside the list, as in Linear.
  */
-export function Applications({ route, selectedId, state }: ApplicationsProps) {
+export function Applications(props: ApplicationsProps) {
   const { t } = useTranslation();
-  const kept = findKept(selectedId);
-  const width =
-    kept === undefined ? "flex-1" : "w-list-narrow shrink-0 border-e border-line wide:w-list";
-  const groups = STATUSES.map((status) => ({
-    status,
-    rows: APPLICATIONS.filter((application) => application.status === status).toSorted(
-      (a, b) => b.changed.getTime() - a.changed.getTime(),
-    ),
-  })).filter((group) => group.rows.length > 0);
+  const { base } = useFrameData();
   return (
-    <AppFrame screen={route} current="applications" state={state}>
+    <AppFrame screen={props.route} current="applications" state={props.state}>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("frame.applications")}>
           <Button
             kind="main"
             icon={Plus}
             onClick={() => {
-              location.hash = "#preview/workspace/new";
+              location.hash = `${base}workspace/new`;
             }}
           >
             {t("applications.addJob")}
           </Button>
         </PageHeader>
-        <div className="flex min-h-0 flex-1">
-          <div data-part="list" className={`min-h-0 overflow-y-auto ${width}`}>
-            <div className="flex flex-col gap-4 p-4">
-              {groups.map((group) => (
-                <Group
-                  key={group.status}
-                  status={group.status}
-                  rows={group.rows}
-                  selectedId={selectedId}
-                  narrow={kept !== undefined}
-                />
-              ))}
-            </div>
-          </div>
-          {kept === undefined ? null : <ApplicationRecord key={kept.id} kept={kept} />}
-        </div>
+        <ApplicationsBody {...props} />
       </div>
     </AppFrame>
+  );
+}
+
+/** The groups beside a chosen record, or what the page says with none, or while it reads them. */
+function ApplicationsBody(props: ApplicationsProps) {
+  const { t } = useTranslation();
+  const { applications, readFailed = false, kept } = props;
+  if (applications === undefined)
+    return readFailed ? (
+      <p role="alert" className="mx-auto max-w-2xl px-6 py-6 text-body text-danger">
+        {t("applications.readFailed")}
+      </p>
+    ) : null;
+  if (applications.length === 0) return <NoApplications />;
+  const width =
+    kept === undefined ? "flex-1" : "w-list-narrow shrink-0 border-e border-line wide:w-list";
+  const groups = STATUSES.map((status) => ({
+    status,
+    rows: applications
+      .filter((application) => application.status === status)
+      .toSorted((a, b) => b.changed.getTime() - a.changed.getTime()),
+  })).filter((group) => group.rows.length > 0);
+  return (
+    <div className="flex min-h-0 flex-1">
+      <div data-part="list" className={`min-h-0 overflow-y-auto ${width}`}>
+        <div className="flex flex-col gap-4 p-4">
+          {groups.map((group) => (
+            <Group
+              key={group.status}
+              status={group.status}
+              rows={group.rows}
+              selectedId={props.selectedId}
+              narrow={kept !== undefined}
+              now={props.now}
+              hrefOf={props.hrefOf}
+            />
+          ))}
+        </div>
+      </div>
+      {kept === undefined ? null : <ApplicationRecord key={kept.id} kept={kept} />}
+    </div>
   );
 }
