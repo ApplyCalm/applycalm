@@ -263,3 +263,17 @@ export const recordedJob = (workspace: string, application: number) =>
     const [, head = "", description = ""] = /^---\n(.*)\n---\n\n([\s\S]*)\n$/.exec(file) ?? [];
     return { ...(yield* decodeHead(head)), description };
   });
+
+const FitJson = Schema.NullOr(Schema.fromJsonString(JobRecord.fields.fit));
+
+/** How the person fits the job of `application`, as the agent recorded it, or null before. */
+export const jobFit = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOne({
+      Request: Schema.Int,
+      Result: Schema.Struct({ fit: FitJson }),
+      execute: (key) => sql`SELECT fit_summary_json AS fit FROM applications WHERE id = ${key}`,
+    });
+    return (yield* find(application)).fit;
+  });

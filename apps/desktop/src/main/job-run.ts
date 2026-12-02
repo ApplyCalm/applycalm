@@ -9,6 +9,7 @@ import { isRestricted } from "@applycalm/browser-engine/guard/restricted";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { addApplication, applicationFolder } from "@applycalm/core/applications";
+import { chooseCv, skipFit } from "@applycalm/core/fit";
 import { addRunEvent, answerSite, confirmedHosts, endRun, startRun } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -18,6 +19,7 @@ import type { WebContents } from "electron";
 import { Effect, Fiber } from "effect";
 import type { ProviderStore } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
+import { goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { turnEnd } from "./job-turn-end.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -126,8 +128,10 @@ interface TurnRun extends TurnScope {
 
 export interface JobRuns {
   readonly start: (sent: string) => Promise<StartResult>;
-  /** Runs one turn of an application's run to its end, and keeps how it ended. */
-  readonly runTurn: (scope: TurnScope) => Promise<void>;
+  /** Runs the turn the application is due, as Try again does (job-next.ts). */
+  readonly goOn: (application: number, link: string) => Promise<void>;
+  /** Runs a first or look-again turn, then the fit turn when it is due. */
+  readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /** The person's Stop: the turn at work ends, and the run keeps that the person stopped it. */
   readonly stop: (application: number) => Promise<void>;
   /** Whether a turn of `application` is at work now. */
@@ -138,6 +142,10 @@ export interface JobRuns {
     application: number,
     answer: { readonly domain: string; readonly confirmed: boolean },
   ) => Promise<void>;
+  /** The person's Tailor and fill on the fit card, with the CV they kept. */
+  readonly chooseCv: (application: number, cv: number) => Promise<void>;
+  /** The person's Skip on the fit card. */
+  readonly skip: (application: number) => Promise<void>;
 }
 
 /** What every turn of the runs shares. */
@@ -187,8 +195,11 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
   }
 }
 
-/** Waits for the turn's end and keeps it. An error of the app's own ends the run, then rises. */
-async function finish(runs: Runs, scope: TurnScope, begun: Begun) {
+/**
+ * Waits for the turn's end and keeps it, and answers whether it ended with its work done. An error
+ * of the app's own ends the run, then rises.
+ */
+async function finish(runs: Runs, scope: TurnScope, begun: Begun): Promise<boolean> {
   const { run, cwd, tools, fiber } = begun;
   const { workspace, changed } = runs.options;
   try {
@@ -202,6 +213,7 @@ async function finish(runs: Runs, scope: TurnScope, begun: Begun) {
       runs.asked.set(scope.application, ended.provider);
     }
     await workspace(endRun(run, ended.state, ended.note));
+    return ended.state === "ended" && ended.note === undefined;
   } finally {
     // A newer turn of the application may have started since, and it stays at work.
     if (runs.working.get(scope.application) === fiber) runs.working.delete(scope.application);
@@ -233,12 +245,18 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const runTurn = async (scope: TurnScope) => {
     const begun = starting.then(() => begin(runs, scope));
     starting = Promise.allSettled([begun]);
-    await finish(runs, scope, await begun);
+    return finish(runs, scope, await begun);
+  };
+  const next: NextTurns = { workspace, folder: options.folder, changed, runTurn };
+  const kept = async (application: number, change: Parameters<Workspace>[0]) => {
+    await workspace(change);
+    changed(application);
   };
 
   return {
-    start: (sent) => startJob(options, runTurn, sent),
-    runTurn,
+    start: (sent) => startJob(options, next, sent),
+    goOn: (application, link) => goOn(next, application, link),
+    turnThenFit: (scope) => turnThenFit(next, scope),
     stop: async (application) => {
       const fiber = working.get(application);
       if (fiber === undefined) return;
@@ -247,10 +265,9 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     },
     working: (application) => working.has(application),
     asked: (application) => asked.get(application),
-    answerSite: async (application, answer) => {
-      await workspace(answerSite(application, answer));
-      changed(application);
-    },
+    answerSite: (application, answer) => kept(application, answerSite(application, answer)),
+    chooseCv: (application, cv) => kept(application, chooseCv(application, cv)),
+    skip: (application) => kept(application, skipFit(application)),
   };
 }
 
@@ -273,7 +290,7 @@ const stopFiber = (fiber: Fiber.Fiber<string, unknown>) =>
  */
 async function startJob(
   options: JobRunOptions,
-  runTurn: (scope: TurnScope) => Promise<void>,
+  next: NextTurns,
   sent: string,
 ): Promise<StartResult> {
   const checked = linkToRun(sent);
@@ -288,6 +305,6 @@ async function startJob(
       status: "in_progress",
     }),
   );
-  void runTurn({ application, link, turn: jobTurn(link) });
+  void turnThenFit(next, { application, link, turn: jobTurn(link) });
   return { kind: "started", application };
 }

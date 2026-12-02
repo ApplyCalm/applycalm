@@ -88,6 +88,8 @@ export type FeedItem =
       readonly at: Date;
       /** The CV the agent proposes for the job, or the one the person chose. */
       readonly cv: string;
+      /** The person's CVs, which the card offers. */
+      readonly cvs: readonly FitCv[];
       /** Why the agent proposes that CV. */
       readonly reasons: readonly Local[];
       readonly strengths: readonly Local[];
@@ -253,6 +255,9 @@ export interface CvSheetLine {
   readonly entry: string;
   readonly text: string;
 }
+
+/** A CV as the fit card offers it: its name, language and title. */
+export type FitCv = Pick<Cv, "id" | "name" | "headline"> & { readonly language: string };
 
 /** One of the person's CVs, built on the one profile (ARCHITECTURE §6.2). */
 export interface Cv {

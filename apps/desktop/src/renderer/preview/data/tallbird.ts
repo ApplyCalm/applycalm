@@ -1,5 +1,6 @@
 // Made-up: an application whose CV changes wait for the person.
 import type { Application } from "../model.ts";
+import { CVS } from "./cvs.ts";
 import { at } from "./time.ts";
 
 export const tallbird: Application = {
@@ -63,6 +64,7 @@ export const tallbird: Application = {
       kind: "fit",
       at: at(10, 15),
       chosen: true,
+      cvs: CVS,
       cv: "frontend",
       reasons: [
         {

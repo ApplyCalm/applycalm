@@ -1,5 +1,6 @@
 // Made-up: an application where the agent waits for the person to answer a question.
 import type { Application } from "../model.ts";
+import { CVS } from "./cvs.ts";
 import { at, EMAIL, PHONE } from "./time.ts";
 
 const FORM = "jobs.lever.co/saffronpay/8d1e4b2c/apply";
@@ -71,6 +72,7 @@ export const saffron: Application = {
       kind: "fit",
       at: at(10, 44),
       chosen: true,
+      cvs: CVS,
       cv: "payments",
       reasons: [
         {
