@@ -1,0 +1,6 @@
+{"from":"applycalm","message":{"id":0,"method":"initialize","params":{"clientInfo":{"name":"applycalm","title":null,"version":"0.0.1"},"capabilities":{"experimentalApi":true}}}}
+{"from":"codex","message":{"id":0,"result":{"userAgent":"applycalm/0.173.0 (Mac OS 27.2.1; arm64) unknown (applycalm; 0.0.1)","codexHome":"/stand-in/home/.codex","platformFamily":"unix","platformOs":"macos"}}}
+{"from":"applycalm","message":{"method":"initialized"}}
+{"from":"applycalm","message":{"id":1,"method":"account/read","params":{}}}
+{"from":"codex","message":{"method":"remoteControl/status/changed","params":{"status":"disabled","serverName":"stand-in-machine","installationId":"00000000-0000-4000-8000-000000000000","environmentId":null},"emittedAtMs":1796195001733}}
+{"from":"codex","message":{"id":1,"result":{"account":null,"userId":null,"requiresOpenaiAuth":true,"workspaceRouting":null}}}
