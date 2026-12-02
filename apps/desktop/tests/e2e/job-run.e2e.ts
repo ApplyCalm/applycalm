@@ -51,12 +51,27 @@ async function siteCard(page: Page, say: Say) {
   return card;
 }
 
-/** The hosts the person confirmed for the application the page shows, read from the workspace. */
-const answers = async (page: Page) => {
-  const id = /workspace\/(\d+)/.exec(page.url())?.[1] ?? "";
-  const view = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
-  return view.runs.flatMap((run) => run.events).filter((event) => event.kind === "siteAnswer");
+/** The application the page shows, by its id. */
+const shownId = (page: Page) => /workspace\/(\d+)/.exec(page.url())?.[1] ?? "";
+
+/** The runs of the application the page shows, read from the workspace. */
+const runsShown = async (page: Page) => {
+  const view = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
+  return view.runs;
 };
+
+/** The hosts the person confirmed for the application the page shows, read from the workspace. */
+const answers = async (page: Page) =>
+  (await runsShown(page))
+    .flatMap((run) => run.events)
+    .filter((event) => event.kind === "siteAnswer");
+
+/** How each run of the application the page shows ended, or that it works. */
+const endings = async (page: Page) =>
+  (await runsShown(page)).map((run) => {
+    const last = run.events.at(-1);
+    return last?.kind === "ended" ? `${run.state}: ${last.reason}` : run.state;
+  });
 
 for (const language of ["en", "ar"] as const) {
   void test(
@@ -115,6 +130,38 @@ void test(
       assert.equal(await sendButton.isDisabled(), true);
       assert.equal(await fill(find), await fill(sendButton));
       assert.deepEqual(await app.page.evaluate(() => window.applycalm.listApplications()), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "Stop ends a turn at work, and a second Try again replaces the first, which says Codex stopped",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("job-run-stop");
+    // Every turn opens the job, then works until it is stopped.
+    const turns = [{ calls: CALLS.slice(0, 1), waits: true }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: say("composer.stop") });
+      await stop.click({ timeout: STEP_MS });
+      await page.getByText(say("run.ended.byPerson")).waitFor({ timeout: STEP_MS });
+      assert.deepEqual(await endings(page), ["ended: byPerson"]);
+      // Two presses of Try again: the second turn stops the first, and works on.
+      await page.evaluate(async (id) => {
+        await Promise.all([window.applycalm.tryJobAgain(id), window.applycalm.tryJobAgain(id)]);
+      }, shownId(page));
+      await page.getByText(say("run.ended.stopped")).waitFor({ timeout: STEP_MS });
+      await stop.waitFor({ timeout: STEP_MS });
+      assert.deepEqual(await endings(page), ["ended: byPerson", "failed: stopped", "working"]);
+      await stop.click();
+      await page.getByText(say("run.ended.byPerson")).nth(1).waitFor({ timeout: STEP_MS });
     } finally {
       await app.close();
     }
