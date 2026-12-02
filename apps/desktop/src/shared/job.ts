@@ -24,6 +24,15 @@ export const CvChoiceSchema = Schema.Struct({
 });
 export type CvChoice = typeof CvChoiceSchema.Type;
 
+/** The person's Approve CV, with the changes they kept, by their place in the tailoring's list. */
+export const CvApprovalSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  kept: Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).check(
+    Schema.isMaxLength(100),
+  ),
+});
+export type CvApproval = typeof CvApprovalSchema.Type;
+
 export const StartResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("started"), application: ApplicationIdSchema }),
   /** The link's site, which the agent never opens, by its host with no www. */
@@ -112,6 +121,32 @@ export const JobRunSchema = Schema.Struct({
 });
 export type JobRun = typeof JobRunSchema.Type;
 
+/** A line of the tailored CV's card, with the change that wrote it, if one did. */
+const CardLineSchema = Schema.Struct({
+  text: Schema.String,
+  /** The line the change replaced; none for a line it added. */
+  was: Schema.optionalKey(Schema.String),
+  change: Schema.optionalKey(
+    Schema.Struct({
+      /** The change's place in the tailoring's list, by which the person keeps it. */
+      index: Schema.Int,
+      /** The names of the profile entries the change draws on. */
+      sources: Schema.Array(Schema.String),
+    }),
+  ),
+});
+
+/** The tailored CV's card: the CV as it prints, each change on its line (ARCHITECTURE §7). */
+export const TailoredCvSchema = Schema.Struct({
+  language: Schema.String,
+  name: Schema.String,
+  headline: Schema.String,
+  sections: Schema.Array(
+    Schema.Struct({ heading: Schema.String, lines: Schema.Array(CardLineSchema) }),
+  ),
+});
+export type TailoredCv = typeof TailoredCvSchema.Type;
+
 /** An application and its runs, the first first, and whether a turn is at work now. */
 export const JobViewSchema = Schema.Struct({
   application: ListedApplicationSchema,
@@ -132,6 +167,8 @@ export const JobViewSchema = Schema.Struct({
       title: Schema.String,
     }),
   ),
+  /** The card of the CV the last tailoring changed, once one did. */
+  tailored: Schema.NullOr(TailoredCvSchema),
 });
 export type JobView = typeof JobViewSchema.Type;
 

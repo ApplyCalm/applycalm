@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import type { Application, Status } from "../preview/model.ts";
 import { Button, Dot, FOCUS, Icon, SidebarButton } from "@applycalm/ui";
 import { closedBeforeApplying, PostingMark } from "../applications/PostingMark.tsx";
+import { useCvKeep } from "./cv-keep.ts";
 import { Facts } from "./Facts.tsx";
 import { useFitPick, useRunActions } from "./run-actions.ts";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
@@ -77,6 +78,17 @@ function TailorAction({ application }: { readonly application: Application }) {
   );
 }
 
+/** Approve CV while the tailored CV waits, with the changes kept on its card. */
+function ApproveAction() {
+  const { t } = useTranslation();
+  const live = useCvKeep();
+  return (
+    <Button kind="main" icon={FileCheck} onClick={live?.approve} disabled={live?.saving === true}>
+      {t("workspace.approveCv")}
+    </Button>
+  );
+}
+
 /** The one main action the application's state asks for, or none while the agent works. */
 function MainAction({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
@@ -88,12 +100,7 @@ function MainAction({ application }: { readonly application: Application }) {
         {t("workspace.markApplied")}
       </Button>
     );
-  if (application.waiting === "cvChanges")
-    return (
-      <Button kind="main" icon={FileCheck}>
-        {t("workspace.approveCv")}
-      </Button>
-    );
+  if (application.waiting === "cvChanges") return <ApproveAction />;
   if (application.waiting === "question")
     return (
       <Button

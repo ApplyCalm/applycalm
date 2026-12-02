@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { FontFile } from "@applycalm/resume-engine/print";
 
 /** One face the printed CV carries, the file that holds it and the package it comes from. */
@@ -62,6 +63,12 @@ export const CV_FACES: readonly CvFace[] = [
     from: PLEX_ARABIC,
   },
 ];
+
+/** The faces in `folder`, where the build puts them, read on first use and kept for the next. */
+export function facesIn(folder: string): () => Promise<FontFile[]> {
+  let faces: Promise<FontFile[]> | undefined;
+  return () => (faces ??= readCvFonts((face) => join(folder, face.file)));
+}
 
 /** Each face of the CV, read from where `locate` says its file is, as the page embeds it. */
 export function readCvFonts(locate: (face: CvFace) => string): Promise<FontFile[]> {

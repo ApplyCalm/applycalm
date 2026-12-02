@@ -397,6 +397,7 @@
     "providerOnce": "ApplyCalm asks again only if this setting changes."
   },
   "cvSheet": {
+    "summary": "Summary",
     "experience": "Experience",
     "education": "Education",
     "certifications": "Certifications",
