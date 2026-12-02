@@ -1,6 +1,7 @@
 // CV import through the real app, in English and in Arabic (ENGINEERING §2.3): the person drops a
 // CV, the fake harness hands back what it holds, the person edits one entry, unticks another and
-// presses Save, and My profile holds the rest in their words (ARCHITECTURE §7, step 1).
+// presses Save, and My profile holds the rest in their words (ARCHITECTURE §7, step 1). The CVs
+// page then lists the CV the import kept.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -126,13 +127,43 @@ async function editHelpPages(page: Page, say: Say): Promise<void> {
   await page.getByRole("checkbox", { name: EDITED.name }).waitFor();
 }
 
+/** The page's own width of an A4 sheet's picture, which is drawn at twice its CSS pixels. */
+const SHEET_PIXELS = 794 * 2;
+
+/**
+ * Opens the CVs page, where the import's CV is listed as not used yet and open, with the entries
+ * it shows in its order and the picture of its printed page.
+ */
+async function checkCvsPage(page: Page, say: Say): Promise<void> {
+  await page
+    .locator("[data-part=sidebar]")
+    .getByRole("link", { name: say("frame.cv") })
+    .click();
+  const record = page.locator("[data-part=record]");
+  await record.getByRole("heading", { name: "Support" }).waitFor({ timeout: STEP_MS });
+  assert.equal(await page.getByText(say("cvs.notUsed"), { exact: true }).count(), 2);
+  assert.deepEqual(await record.locator("[data-entry]").allInnerTexts(), [
+    "Support engineer",
+    EDITED.name,
+    "BSc in Computing",
+  ]);
+  const sheet = record.locator("[data-sheet] img");
+  await sheet.waitFor({ timeout: STEP_MS });
+  assert.equal(
+    await sheet.evaluate((picture) =>
+      picture instanceof HTMLImageElement ? picture.naturalWidth : 0,
+    ),
+    SHEET_PIXELS,
+  );
+}
+
 async function importCv(page: Page, say: Say, file: string): Promise<void> {
   await setPageSize(page, { width: 1280, height: 800 });
   await page
     .locator("[data-part=sidebar]")
     .getByRole("link", { name: say("frame.cv") })
     .click();
-  await page.getByRole("button", { name: say("import.title") }).click();
+  await page.getByRole("button", { name: say("cvs.add") }).click();
   await page.locator('[data-screen="cv/import"]').waitFor({ timeout: STEP_MS });
   await dropFile(page, file);
   await page.getByText(say("import.read"), { exact: true }).waitFor({ timeout: STEP_MS });
@@ -150,7 +181,7 @@ for (const [language, file] of [
   ["ar", "رنا.pdf"],
 ] as const) {
   void test(
-    `in ${language}, a CV dropped on the import fills My profile with what was kept and edited`,
+    `in ${language}, a CV dropped on the import fills My profile with what was kept and edited, and the CVs page lists it`,
     LIMIT,
     async () => {
       const userData = freshFolder(`cv-import-${language}`);
@@ -183,6 +214,7 @@ for (const [language, file] of [
         assert.deepEqual(profile.studies, [
           { what: "BSc in Computing", where: "Northgate College", from: 2016, to: 2019 },
         ]);
+        await checkCvsPage(app.page, messagesOf(language));
       } finally {
         await app.close();
       }

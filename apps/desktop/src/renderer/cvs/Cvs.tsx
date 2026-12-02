@@ -153,7 +153,10 @@ function NoCvs() {
 
 interface CvsProps {
   readonly route: string;
-  readonly view: CvsView;
+  /** Undefined while the CVs are read, when the page shows its header only. */
+  readonly view: CvsView | undefined;
+  /** The CVs could not be read. */
+  readonly readFailed?: boolean;
   /** The time the list's "last used" counts from. */
   readonly now: Date;
   readonly state: SettingsState;
@@ -163,10 +166,9 @@ interface CvsProps {
  * The CVs page: the person's CVs, each built on the one profile, beside the open one. It opens
  * on the CV used last (PRD, Screens; DESIGN.md, The CVs page).
  */
-export function Cvs({ route, view, now, state }: CvsProps) {
+export function Cvs({ route, view, readFailed = false, now, state }: CvsProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
-  const { open } = view;
   return (
     <AppFrame screen={route} current="cv" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -181,26 +183,38 @@ export function Cvs({ route, view, now, state }: CvsProps) {
             {t("cvs.add")}
           </Button>
         </PageHeader>
-        {open === undefined ? (
-          <NoCvs />
-        ) : (
-          <div className="flex min-h-0 flex-1">
-            <div
-              data-part="list"
-              className="min-h-0 w-list-narrow shrink-0 overflow-y-auto border-e border-line wide:w-list"
-            >
-              <ul aria-label={t("cvs.list")} className="flex flex-col gap-0.5 p-4">
-                {view.cvs.map((cv) => (
-                  <li key={cv.id}>
-                    <CvRow cv={cv} selected={cv.id === open.id} now={now} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <CvRecord key={open.id} cv={open} />
-          </div>
-        )}
+        <CvsBody view={view} readFailed={readFailed} now={now} />
       </div>
     </AppFrame>
+  );
+}
+
+/** The list beside the open CV, or what the page says with no CV, or while it has none to show. */
+function CvsBody({ view, readFailed, now }: Omit<CvsProps, "route" | "state">) {
+  const { t } = useTranslation();
+  if (view === undefined)
+    return readFailed ? (
+      <p role="alert" className="mx-auto max-w-2xl px-6 py-6 text-body text-danger">
+        {t("cvs.readFailed")}
+      </p>
+    ) : null;
+  const { open } = view;
+  if (open === undefined) return <NoCvs />;
+  return (
+    <div className="flex min-h-0 flex-1">
+      <div
+        data-part="list"
+        className="min-h-0 w-list-narrow shrink-0 overflow-y-auto border-e border-line wide:w-list"
+      >
+        <ul aria-label={t("cvs.list")} className="flex flex-col gap-0.5 p-4">
+          {view.cvs.map((cv) => (
+            <li key={cv.id}>
+              <CvRow cv={cv} selected={cv.id === open.id} now={now} />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <CvRecord key={open.id} cv={open} />
+    </div>
   );
 }

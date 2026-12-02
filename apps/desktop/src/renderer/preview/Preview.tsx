@@ -114,6 +114,7 @@ function FirstRun({ route, state }: PreviewProps) {
   const id = route.split("/")[1];
   if (id === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
   if (id === "profile") return <ProfilePage route={route} state={state} profile={EMPTY_PROFILE} />;
+  if (id === "cv") return <PreviewCvs route={route} id="empty" state={state} />;
   if (isNotBuilt(id)) return <NotBuilt route={route} current={id} state={state} />;
   return <NewWorkspace route={route} state={state} />;
 }

@@ -276,7 +276,8 @@
     "intro": "Each CV is built on My profile, with its own name, title and summary, and the entries it shows.",
     "none": "No CVs yet. Add the CV files you have, and the agent reads them into My profile.",
     "sheet": "{{name}}, as it prints",
-    "sheetFailed": "The preview could not be drawn."
+    "sheetFailed": "The preview could not be drawn.",
+    "readFailed": "Your CVs could not be read. Restart ApplyCalm to try again."
   },
   "contact": {
     "title": "Contact facts",
