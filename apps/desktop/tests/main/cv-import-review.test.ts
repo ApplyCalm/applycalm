@@ -125,7 +125,7 @@ void test("entries My profile holds are left out, and new ones sit under their j
       entries: group.entries.map((found) => found.id),
     })),
     [
-      { org: "Corvid Studio", role: "Frontend engineer", known: true, entries: ["handoff"] },
+      { org: "Corvid Studio", role: "Frontend Engineer", known: true, entries: ["handoff"] },
       { org: "Pale Moth Press", role: "Web designer", known: false, entries: ["zines"] },
     ],
   );
@@ -199,6 +199,41 @@ void test("a job taken again years later is new, where My profile holds the old 
   assert.deepEqual(
     reviewOf(again, PROFILE, held).groups.map((group) => [group.role, group.from, group.known]),
     [["Frontend engineer", "2024", false]],
+  );
+});
+
+void test("a job My profile holds shows as My profile holds it, since Save adds to that one", () => {
+  const held = [
+    stored(1, {
+      type: "role",
+      org: "Corvid Studio",
+      title: "Frontend engineer",
+      startDate: "2018",
+      endDate: "2020",
+    }),
+  ];
+  const later: ImportProposal = {
+    ...PROPOSAL,
+    entries: [
+      entry({
+        id: "c",
+        type: "role",
+        org: "Corvid Studio",
+        title: "Frontend Engineer",
+        startDate: "2019",
+        endDate: "2021",
+      }),
+      entry({ id: "kit", org: "Corvid Studio", title: "Design handoff kit" }),
+    ],
+  };
+  assert.deepEqual(
+    reviewOf(later, PROFILE, held).groups.map(({ role, from, to, known }) => [
+      role,
+      from,
+      to,
+      known,
+    ]),
+    [["Frontend engineer", "2018", "2020", true]],
   );
 });
 

@@ -47,7 +47,8 @@ function groupsOf(
   return jobsOf(entries, stored).flatMap((job): ReviewGroup[] => {
     const added = job.role !== undefined && job.held === undefined;
     if (!added && job.entries.length === 0) return [];
-    const shown = job.role ?? job.held;
+    // A job My profile holds shows as it holds it, since Save adds the entries to that one.
+    const shown = job.held ?? job.role;
     return [
       {
         org: job.org,
