@@ -138,7 +138,10 @@ export interface JobRuns {
   readonly drives: (application: number) => boolean;
   /** The application whose turn last used the tab, or undefined when none did since the start. */
   readonly tabUser: () => number | undefined;
-  /** Whether no turn drives the tab now, or the person took it from the one that does. */
+  /**
+   * Whether no turn is at work, or the person took the tab from the one that drives it. A turn
+   * that does not drive the tab still counts, as a first turn moves it without driving it.
+   */
   readonly personDrives: () => boolean;
 }
 
@@ -279,7 +282,7 @@ async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise
   await stopFiber(fiber);
 }
 
-/** Whether no turn drives the tab, or the person took it from the one that does. */
+/** Whether no turn is at work, or the person took the tab from the one that drives it. */
 const personDrives = (runs: Runs): boolean =>
   runs.working.size === 0 || [...runs.driven.values()].some((driven) => runs.taken.has(driven));
 

@@ -21,7 +21,7 @@ import { handle } from "./ipc.ts";
 export interface BrowserOptions {
   /** Where each file a page of the tabs downloads is saved. */
   readonly downloads: PlaceDownload;
-  /** Whether no turn of the agent's drives the tab now, so a form may post to a new window. */
+  /** Whether no turn of the agent's is at work, or the person took the tab, so a form may post. */
   readonly personDrives: () => boolean;
 }
 
