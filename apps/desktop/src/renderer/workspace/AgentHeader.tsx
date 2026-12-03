@@ -56,6 +56,7 @@ export function StatusMenu({ status, onMove }: StatusMenuProps) {
                   <Menu.RadioItem
                     key={choice}
                     value={choice}
+                    closeOnClick
                     className="flex h-8 cursor-default items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken"
                   >
                     <Icon icon={statusMark(choice).icon} className={statusMark(choice).tone} />

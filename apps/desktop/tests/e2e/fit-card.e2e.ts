@@ -264,6 +264,38 @@ void test(
   },
 );
 
+void test(
+  "in en, a job skipped, then moved back to In progress, offers the fit card again, and Tailor and fill goes on",
+  LIMIT,
+  async () => {
+    const turns = [IMPORT_TURN, { calls: CALLS }, FIT_TURN, TAILOR_TURN];
+    const app = await appWith("fit-moved-back", "en", turns);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      const card = await toFitCard(page, say, PAGES);
+      await card.getByRole("button", { name: say("fit.skip") }).click();
+      await card.getByText(say("fit.skipped"), { exact: true }).waitFor({ timeout: STEP_MS });
+      // The person moves it back with the header's Move to, as on any application.
+      await page.locator('header [data-part="status"]').click();
+      await page.getByRole("menuitemradio", { name: say("status.inProgress") }).click();
+      await card.getByText(say("fit.reopened"), { exact: true }).waitFor({ timeout: STEP_MS });
+      assert.equal(await card.getByText(say("fit.skipped"), { exact: true }).count(), 0);
+      await card.getByRole("button", { name: say("fit.tailor") }).click();
+      await card.getByText(say("fit.chosen"), { exact: true }).waitFor({ timeout: STEP_MS });
+      await untilKind(page, "tailor");
+      const kinds = await kindsShown(page);
+      assert.deepEqual(kinds.slice(kinds.indexOf("fit")), ["fit", "skip", "cvChoice", "tailor"]);
+      // The tailored CV then waits on the person, as after any Tailor and fill.
+      const [back] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(back?.status, "needsYou");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);
 
 void test("the form server stops", async () => {
