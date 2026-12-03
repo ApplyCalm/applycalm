@@ -32,7 +32,7 @@ const NavigateTarget = Schema.Union([
 // The tab changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserNavigate = Tool.make("ac_browser_navigate", {
   description:
-    "Open a page in the application's tab. The target is one of three kinds: job-link, the job link the person gave; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a restricted site (LinkedIn, Indeed), on a ref the latest read does not show as a link, on a home address with a path or on a host no page of this application named, and on an address that answers with a file.",
+    "Open a page in the application's tab. The target is one of three kinds: job-link, the job link the person gave; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a restricted site (LinkedIn, Indeed), on a ref the latest read does not show as a link, on a home address with a path or on a host no page of this application named, on an address that answers with a file, and when the page in the tab asks to stay.",
   parameters: Schema.Struct({ target: NavigateTarget }),
   success: Schema.Struct({ address: Schema.String, title: Schema.String }),
   failure: ToolFailure,
@@ -93,6 +93,8 @@ const NAVIGATE_REFUSALS = {
     "No page of this application named that host. Open the job link, or a link of a read that leads there.",
   download:
     "That address answers with a file, not a page, so the tab stays on the page it was on. Once the job is recorded, ApplyCalm saves the file in the application's downloads folder, which no upload may use.",
+  page_asks_to_stay:
+    "The page asks to stay, as a page with changes not yet saved does, so the tab stays on it.",
 } as const;
 
 const ACT_REFUSALS = {
