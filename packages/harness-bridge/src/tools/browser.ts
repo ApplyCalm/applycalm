@@ -13,7 +13,7 @@ const ToolFailure = Schema.Struct({ message: Schema.String });
 
 const BrowserSnapshot = Tool.make("ac_browser_snapshot", {
   description:
-    "Read the page the application's tab shows, as an accessibility tree: one line per element, with its role, its name and a ref, such as e12, or f1e3 for an element in a frame. A frame from a restricted site shows as one line and is not read. Read again after the page changes. Fails on a restricted site (LinkedIn, Indeed), when the tab shows no page, and when the page keeps changing while it is read.",
+    "Read the page the application's tab shows, as an accessibility tree: one line per element, with its role, its name and a ref, such as e12, or f1e3 for an element in a frame. A frame from a restricted site shows as one line and is not read. Read again after the page changes. Fails on a restricted site (LinkedIn, Indeed), when the tab shows no page, when the page keeps changing while it is read, and when the page gives no read within 10 seconds.",
   parameters: Tool.EmptyParams,
   success: Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String }),
   failure: ToolFailure,
@@ -80,6 +80,8 @@ const REFUSALS = {
   restricted_site: RESTRICTED,
   no_page: "The tab shows no page yet.",
   page_changed: "The page kept changing while it was read. Read it again.",
+  read_timed_out:
+    "The page gave no read within 10 seconds, as a page still loading or stopped half built does. Read it once more, and if it gives none again, open the job link or another page.",
 } as const;
 
 const NAVIGATE_REFUSALS = {
