@@ -131,6 +131,35 @@ void test(
   },
 );
 
+void test(
+  "the job and the route the agent keeps show while its turn still works (Next 43)",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("job-run-shown-at-once");
+    // The turn keeps the job and proposes the route after its last browser call, then works on.
+    const turns = [{ calls: CALLS.slice(0, 4), waits: true }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: say("composer.stop") });
+      await stop.waitFor({ timeout: STEP_MS });
+      await page.getByRole("heading", { name: JOB.role }).waitFor({ timeout: STEP_MS });
+      const evidence = CALLS[3]?.arguments;
+      if (evidence === undefined || !("evidence" in evidence)) throw new Error("No route call");
+      await page.getByText(evidence.evidence).waitFor({ timeout: STEP_MS });
+      assert.ok(await stop.isVisible());
+      assert.deepEqual(await endings(page), ["working"]);
+      await stop.click();
+      await page.getByText(say("run.ended.byPerson")).waitFor({ timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);
 
 void test("the form server stops", async () => {
