@@ -12,6 +12,8 @@ const Reply = Schema.Struct({
   result: Schema.optionalKey(Schema.Unknown),
   error: Schema.optionalKey(Schema.Struct({ code: Schema.Number, message: Schema.String })),
 });
+/** A JSON-RPC answer: a tool's result, or the server's refusal of the call. */
+export type McpReply = typeof Reply.Type;
 const readReply = Schema.decodeUnknownSync(Schema.fromJsonString(Reply));
 
 /** The body of a JSON answer, or the last event of a streamed one. */
@@ -22,7 +24,7 @@ function bodyOf(text: string, type: string | null): string {
 }
 
 export interface Connection {
-  readonly call: (method: string, params: object) => Promise<typeof Reply.Type>;
+  readonly call: (method: string, params: object) => Promise<McpReply>;
 }
 
 /** Opens a session on the server, with the run's token unless `authorization` replaces it. */
