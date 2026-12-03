@@ -343,6 +343,7 @@ async function startJob(
     }),
   );
   // A new application has no message from the person yet.
-  void turnThenFit(next, { application, link, turn: jobTurn(link, []) });
+  const told = { messages: [], newMessages: [] };
+  void turnThenFit(next, { application, link, turn: jobTurn(link, told) });
   return { kind: "started", application };
 }
