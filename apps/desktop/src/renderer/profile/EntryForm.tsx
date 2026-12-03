@@ -72,6 +72,7 @@ export function EntryForm({ route, owner, entry, state, save, removing }: EntryF
   return (
     <FormPage
       route={route}
+      current="profile"
       state={state}
       title={entry === undefined ? t("entry.new") : t("entry.edit")}
       onSubmit={onSubmit}
