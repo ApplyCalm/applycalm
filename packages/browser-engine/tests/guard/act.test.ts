@@ -207,6 +207,18 @@ void test("a file uploads only from the application's own folder", () => {
   );
 });
 
+const uploadOf = (path: string) => verdictOf({ kind: "upload", ref: "e8", path }, FILE);
+
+void test("a file a page saved in the application's downloads folder is not uploaded", () => {
+  for (const path of [
+    "/workspace/applications/orchard-lane/downloads/cv.pdf",
+    "/workspace/applications/orchard-lane/downloads/older/cv.pdf",
+  ])
+    assert.equal(uploadOf(path), "refuse:in_downloads", path);
+  assert.equal(uploadOf("/workspace/applications/orchard-lane/downloads-2/cv.pdf"), "allow");
+  assert.equal(uploadOf("/workspace/applications/orchard-lane/my-downloads/cv.pdf"), "allow");
+});
+
 void test("on a restricted site, nothing is allowed", () => {
   const restricted = { ...CONTEXT, host: "www.linkedin.com", confirmedHosts: ["www.linkedin.com"] };
   for (const [act, element] of [
