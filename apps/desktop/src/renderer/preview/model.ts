@@ -264,6 +264,8 @@ export interface Application {
   /** The person has the tab the agent was filling, and Hand back lets the agent go on. */
   readonly handBack?: true;
   readonly tabs: readonly Tab[];
+  /** The tab on show, by its place in `tabs`: the first when left out. */
+  readonly shownTab?: number;
   /** Left out before the tab opens any page. */
   readonly page?: WebPage;
   readonly feed: readonly FeedItem[];
