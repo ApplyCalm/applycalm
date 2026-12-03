@@ -1,6 +1,6 @@
 // Layers 1, 2, 5 and 6 of the action guard for acting on a page (ARCHITECTURE §4.4). It is
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
-import { isAbsolute, relative, sep } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { isRestricted } from "./restricted.ts";
 
 /** What the page says about the element an act names, from the snapshot and the page itself. */
@@ -29,7 +29,7 @@ export interface ActContext {
   /** The hosts the person confirmed as the employer's for this application. */
   readonly confirmedHosts: readonly string[];
   readonly playbook: GuardPlaybook | undefined;
-  /** The application's own folder, the one place a file may be uploaded from. */
+  /** The application's own folder, the one place a file may be uploaded from, less `downloads`. */
   readonly applicationFolder: string;
 }
 
@@ -49,6 +49,7 @@ export type ActRefusal =
   | "not_a_choice"
   | "not_a_file_field"
   | "outside_application_folder"
+  | "in_downloads"
   | "line_break_in_field";
 
 export type ActDecision =
@@ -157,6 +158,9 @@ function decideOnElement(
   if (refused !== undefined) return refused;
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
+  // A file a page saved there came from the site, not from the person (§4.5).
+  if (act.kind === "upload" && insideFolder(act.path, join(context.applicationFolder, "downloads")))
+    return refuse("in_downloads");
   // Layer 6: what the agent puts in a field goes only to a host the person confirmed. A moving
   // key can change a radio or a number, so it asks too, as the owner chose on 2026-12-02.
   return context.confirmedHosts.includes(context.host) ? ALLOW : NOT_CONFIRMED;
