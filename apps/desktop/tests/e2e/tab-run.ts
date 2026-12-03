@@ -2,7 +2,7 @@
 // through the relay, and then by an agent through ApplyCalm's tool server, over MCP as Codex calls
 // it. It writes what it read to the file the test names.
 import { once } from "node:events";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
@@ -13,7 +13,7 @@ import {
   pageReaderFor,
   type SnapshotResult,
 } from "@applycalm/browser-engine/snapshot";
-import { openTab } from "@applycalm/browser-engine/tab";
+import { type DownloadPlace, openTab } from "@applycalm/browser-engine/tab";
 import { Schema } from "effect";
 import { BrowserWindow, type WebContents } from "electron";
 import { browserTools, serveTools } from "../../../../packages/harness-bridge/src/tools/server.ts";
@@ -190,13 +190,36 @@ async function navigateFromStillLoading(reader: PageReader, tab: WebContents, pa
   };
 }
 
+interface Downloaded {
+  readonly name: string;
+  readonly completed: boolean;
+  /** The file's text once it came whole. */
+  readonly text: string;
+}
+
+/** Places each download the tab's page starts in `folder`, and gives how each one ended. */
+function placeDownloads(folder: string) {
+  mkdirSync(folder, { recursive: true });
+  const ended: Promise<Downloaded>[] = [];
+  const place = (name: string): DownloadPlace => {
+    const path = join(folder, String(ended.length));
+    const { promise, resolve } = Promise.withResolvers<Downloaded>();
+    ended.push(promise);
+    const end = (completed: boolean) =>
+      resolve({ name, completed, text: completed ? readFileSync(path, "utf8") : "" });
+    return { path, ended: end };
+  };
+  return { place, all: () => Promise.all(ended) };
+}
+
 export async function readTab({ page, result, restricted }: Run): Promise<void> {
   const window = new BrowserWindow({
     show: false,
     ...SIZE,
     webPreferences: { backgroundThrottling: false },
   });
-  const tab = openTab(window, () => undefined);
+  const downloads = placeDownloads(join(dirname(result), "downloading"));
+  const tab = openTab(window, () => undefined, downloads.place);
   tab.place({ x: 0, y: 0, ...SIZE });
   const reader = pageReaderFor(tab.page);
   const account = `http://${restricted}:${new URL(page).port}/account`;
@@ -216,6 +239,7 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   const owned = await ownAsPerson(reader, tab.page, page);
   await reader.close();
   const still = { read: slow.read, loading: slow.loading };
-  const read = { blank, employer, widget, tools, still, navigated, acted, owned };
+  const saved = await downloads.all();
+  const read = { blank, employer, widget, tools, still, navigated, acted, owned, downloads: saved };
   writeFileSync(result, `${JSON.stringify(read)}\n`);
 }
