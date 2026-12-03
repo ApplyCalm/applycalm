@@ -40,6 +40,12 @@ void test("a turn may end with Codex's word for a turn it stopped, after its cal
   assert.deepEqual(await fakeTurns(env, true), turns);
 });
 
+void test("a turn may say words after its calls, as the agent answers the person", async () => {
+  const turns = [{ calls: CALLS, says: "Your CV has one job." }];
+  const env = { APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) };
+  assert.deepEqual(await fakeTurns(env, true), turns);
+});
+
 void test("a file that holds something else is an error, not a harness", async () => {
   const noName = { APPLYCALM_FAKE_HARNESS: fileWith('[{"arguments": {}}]') };
   await assert.rejects(fakeTurns(noName, true));
