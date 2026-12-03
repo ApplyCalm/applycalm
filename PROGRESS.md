@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 96, from tailoring to `ac_playbook_get` (`playbook-tool`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 26. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: `ac_playbook_get` (Questions 26), on `playbook-tool` after `saved-cv`. Next step: the helper's start-up race.
+Now: `ac_playbook_get` (Questions 26), on `playbook-tool` after `saved-cv`. Next step: the full end-to-end run, then its pull request.
 
 ## Next
 
@@ -69,7 +69,7 @@ Now: `ac_playbook_get` (Questions 26), on `playbook-tool` after `saved-cv`. Next
 51. Draw what a form ready to submit shows when its agent attached no CV, and ask the owner: the ready card says "CV attached", so today the feed shows only the agent's words (Questions 14).
 52. Make the browser bar's Back, Forward, Reload and address take the tab from a filling agent, as a click in the tab does, once the owner agrees (Questions 14).
 53. Make `navigateTab` answer `download` for a file opened from a loaded page, not `failed: ERR_FAILED`. Electron stops loading 1 to 8 ms before `will-download`, and nothing before the stop tells a file from a 204, so Claude left it (Questions 22). Its test waits on it.
-54. Find why `startApp` at times finds no page in the app's window once announced (`tab`, `settings`, `cv-sheet`), and why `fit-card`'s "a yes while the first turn still works" once saw no site event in 30 s.
+54. Find why `fit-card`'s "a yes while the first turn still works" once saw no site event in 30 s.
 55. Have the posting watch read a playbook's `posting_closed` once one records it from a real closed posting. Until then a site that answers a closed posting with a page or a redirect counts as open (Questions 24).
 56. Mend two faults of the live screens, drawn first: a run shorter than a second says "Worked for" with no time, as `Intl.DurationFormat` writes nothing for 0 s, and the row of a job not read yet starts its second line with a dot.
 
