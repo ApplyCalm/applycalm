@@ -2,6 +2,7 @@
 // person's in the tab gives it to them at once, as Take control and the agent's handoff do, and
 // the agent acts on it no more. A change here is the owner's to read line by line (rule 28).
 import type { WebContents } from "electron";
+import { agentActing, asAgent, presses } from "./presses.ts";
 
 /** The words an act of the agent's is refused with once the tab is the person's. */
 const PERSONS = "The tab is the person's now.";
@@ -20,18 +21,14 @@ export interface TabOwner {
   readonly stop: () => void;
 }
 
-// A pressed button or key is the person's. Moving the pointer, or the wheel to read, is not.
-const takes = (type: string) => type === "mouseDown" || type === "keyDown";
-
 /**
  * The agent drives `page` from now. The person's first click or key outside the agent's acts gives
  * them the tab and calls `onTaken`, once; input after the tab is theirs calls nothing.
  */
 export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   let persons = false;
-  let acting = 0;
   const input = (_event: unknown, seen: { readonly type: string }) => {
-    if (persons || acting > 0 || !takes(seen.type)) return;
+    if (persons || agentActing(page) || !presses(seen.type)) return;
     persons = true;
     onTaken();
   };
@@ -43,12 +40,7 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   return {
     agentActs: async (act) => {
       agentMay();
-      acting += 1;
-      try {
-        return await act();
-      } finally {
-        acting -= 1;
-      }
+      return await asAgent(page, act);
     },
     agentMay,
     toPerson: () => {

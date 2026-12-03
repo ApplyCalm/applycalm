@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- A made-up page whose list sends its form in the same window once a choice is made, as some
+     application systems do with a step that looks like a plain choice. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane start date</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label for="start">Start date</label>
+      <select id="start" name="start" onchange="this.form.requestSubmit()">
+        <option value="">Choose a month</option>
+        <option>January</option>
+        <option>March</option>
+      </select>
+      <button>Send</button>
+    </form>
+  </body>
+</html>
