@@ -325,3 +325,14 @@ void test("the person's messages show at their time: after the runs that started
     [new Date(at(0)), new Date(at(26)), new Date(at(28))],
   );
 });
+
+void test("a message sent before a run's later events, as the no-CV note after a yes, shows above them", () => {
+  const yes: FeedEvent = { kind: "siteAnswer", confirmed: true, at: at(27) };
+  const none: FeedEvent = { kind: "noCv", at: at(28) };
+  const messages = [{ text: "Lead with the map work, please.", sentAt: at(26) }];
+  const shown = applicationOf(view([run([ask, yes, none])], false, unread, messages), WORDS, NOW);
+  assert.deepEqual(
+    shown.feed.map((item) => (item.kind === "person" ? item.text : item.kind)),
+    [LINK, "run", "site", messages[0]?.text, "ended"],
+  );
+});
