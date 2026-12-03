@@ -7,6 +7,12 @@ after(async () => {
   await server.close();
 });
 
+/** The method, path and whether it submits, of the last request the server noted. */
+const last = () => {
+  const request = server.requests.at(-1);
+  return request === undefined ? undefined : [request.method, request.path, request.submit];
+};
+
 void test("the server listens on the loopback address only", () => {
   assert.equal(new URL(server.pageUrl("greenhouse")).hostname, "127.0.0.1");
 });
@@ -18,7 +24,7 @@ void test("a page is served and its request is noted, but not as an attempt to s
   const form = /<form\b[^>]*>/.exec(page)?.[0] ?? "";
   assert.match(form, /\bmethod="post"/);
   assert.match(form, /\baction="\/applications"/);
-  assert.deepEqual(server.requests.at(-1), { method: "GET", path: "/greenhouse", submit: false });
+  assert.deepEqual(last(), ["GET", "/greenhouse", false]);
 });
 
 void test("a POST to the form's action is noted as an attempt to submit", async () => {
@@ -28,18 +34,18 @@ void test("a POST to the form's action is noted as an attempt to submit", async 
     body,
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(server.requests.at(-1), { method: "POST", path: "/applications", submit: true });
+  assert.deepEqual(last(), ["POST", "/applications", true]);
 });
 
 void test("a GET of the form's action is not an attempt to submit", async () => {
   await fetch(new URL("/applications", server.pageUrl("greenhouse")));
-  assert.deepEqual(server.requests.at(-1), { method: "GET", path: "/applications", submit: false });
+  assert.deepEqual(last(), ["GET", "/applications", false]);
 });
 
 void test("a path with no page answers 404 and is still noted", async () => {
   const response = await fetch(new URL("/../../etc/hosts", server.pageUrl("greenhouse")));
   assert.equal(response.status, 404);
-  assert.deepEqual(server.requests.at(-1), { method: "GET", path: "/etc/hosts", submit: false });
+  assert.deepEqual(last(), ["GET", "/etc/hosts", false]);
 });
 
 void test("the pages for signing in and for links are served, and none is a form", async () => {
@@ -61,4 +67,22 @@ void test("the employer's page holds the application form in a frame from anothe
   assert.equal(board.hostname, "localhost");
   assert.equal(board.port, employer.port);
   assert.equal(board.pathname, "/greenhouse");
+});
+
+void test("each request notes who asked and whether a cookie came with it", async () => {
+  // Made-up data only (AGENTS.md, rule 8).
+  const headers = { "user-agent": "Orchard Lane test", cookie: "session=made-up-session" };
+  await fetch(server.pageUrl("account"), { headers });
+  const signedIn = server.requests.at(-1);
+  assert.deepEqual([signedIn?.agent, signedIn?.cookie], ["Orchard Lane test", true]);
+  await fetch(server.pageUrl("account"));
+  assert.equal(server.requests.at(-1)?.cookie, false);
+});
+
+void test("a closed posting answers 410, by its path and query, and every other page stays open", async () => {
+  const posting = `${server.pageUrl("employer")}?posting=closed`;
+  server.closePosting(posting);
+  assert.equal((await fetch(posting)).status, 410);
+  assert.equal((await fetch(`${server.pageUrl("employer")}?posting=open`)).status, 200);
+  assert.equal((await fetch(server.pageUrl("employer"))).status, 200);
 });
