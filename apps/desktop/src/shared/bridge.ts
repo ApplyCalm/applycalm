@@ -21,6 +21,7 @@ import type {
   Profile,
   StudyInput,
 } from "./profile.ts";
+import type { KeptRecord, Move } from "./record.ts";
 import type { LoadedSettings, Settings, SettingsChange } from "./settings.ts";
 
 export const CHANNELS = {
@@ -62,6 +63,8 @@ export const CHANNELS = {
   takeControl: "job:take-control",
   handBack: "job:hand-back",
   answerQuestion: "job:answer-question",
+  moveApplication: "applications:move",
+  getRecord: "applications:record",
   jobChanged: "job:changed",
 } satisfies Record<string, string>;
 
@@ -139,6 +142,13 @@ export interface ApplyCalmBridge {
   readonly handBack: (application: string) => Promise<void>;
   /** Keeps the person's answer on a question card, and goes on with the fill once none waits. */
   readonly answerQuestion: (answer: QuestionAnswer) => Promise<void>;
+  /**
+   * The person's Mark as applied or "Move to". A move out of work stops the agent's turn first,
+   * so its end cannot change the status the person chose.
+   */
+  readonly moveApplication: (move: Move) => Promise<void>;
+  /** The record of an application, which the Applications page shows beside its row. */
+  readonly getRecord: (application: string) => Promise<KeptRecord>;
   /** Calls `listener` with each application whose feed changed, and returns the way to stop. */
   readonly onJobChanged: (listener: (application: string) => void) => () => void;
 }
