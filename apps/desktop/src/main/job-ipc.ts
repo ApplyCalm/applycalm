@@ -186,14 +186,17 @@ async function tailorAndFill(services: JobServices, { application, cv }: CvChoic
 
 /**
  * Keeps the person's move of an application. A move out of work stops the turn at work first, and
- * one queued before the move, so no turn works after it, and none is due (tracking.ts).
+ * one queued before the move, so no turn works after it, and none is due (tracking.ts). It waits
+ * for turns to begin, so a move made after it may be kept first, and `moves` lets that one stand.
  */
-async function moved(services: JobServices, { application, status }: Move) {
-  const id = Number(application);
-  const to = storedStatus(status);
+async function moved(services: JobServices, moves: Map<number, number>, given: Move) {
+  const id = Number(given.application);
+  const to = storedStatus(given.status);
+  const mine = (moves.get(id) ?? 0) + 1;
+  moves.set(id, mine);
   const move = () => services.workspace(moveApplication(id, to));
   if (AT_WORK.includes(to)) await move();
-  else await services.runs.leaveWork(id, move);
+  else await services.runs.leaveWork(id, move, () => moves.get(id) === mine);
   services.changed(id);
 }
 
@@ -204,6 +207,8 @@ const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult 
 export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs, providers } = services;
   const [answering, approving] = [oneAtATime(), oneAtATime()];
+  // The number of the latest move of each application, counted as each arrives.
+  const moves = new Map<number, number>();
   handle(window, CHANNELS.startJob, SentLinkSchema, async (sent) =>
     started(await runs.start(sent)),
   );
@@ -237,7 +242,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
     messaged(services, message),
   );
-  handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, move));
+  handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, moves, move));
   handle(window, CHANNELS.getRecord, ApplicationIdSchema, (id) =>
     services.workspace(recordOf(services.files.folder, Number(id))),
   );
