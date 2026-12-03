@@ -4,13 +4,11 @@
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { listEntries, loadProfile } from "./profile.ts";
+import { givenAnswers, plainOf, savedAnswers, waitingQuestions } from "./questions.ts";
 import type { PauseReason, RunEvent } from "./run-events.ts";
 import { append, atWork, changeApplication } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
-
-/** A value as a fact is compared: its words in lower case, with single spaces. */
-const plainOf = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
 
 /** The profile's facts a field may take: its contact lines, each part of the name, and each place. */
 const profileFacts = Effect.gen(function* () {
@@ -42,14 +40,37 @@ const keep = (id: number, event: (at: string) => RunEvent) =>
     yield* sql.withTransaction(Effect.andThen(atWork(id), append(id, [event(happened)])));
   });
 
-/** Keeps that run `id`'s agent filled the field `field` with `value`, and whether it is a fact. */
+/** The application of run `id`. */
+const applicationOf = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ application: number }>`
+      SELECT application_id AS application FROM agent_runs WHERE id = ${id}
+    `;
+    return rows[0]?.application;
+  });
+
+/**
+ * Where `value` came from, for run `id`'s application: the person's answer on one of its cards,
+ * an answer they saved, a fact of the profile, or none of these.
+ */
+const sourceOf = (id: number, value: string) =>
+  Effect.gen(function* () {
+    const plain = plainOf(value);
+    const application = yield* applicationOf(id);
+    const given = application === undefined ? [] : yield* givenAnswers(application);
+    if (given.some(({ answer }) => plainOf(answer) === plain)) return "answered";
+    if ((yield* savedAnswers).some(({ answer }) => plainOf(answer) === plain)) return "saved";
+    return (yield* profileFacts).has(plain) ? "profile" : "other";
+  });
+
+/** Keeps that run `id`'s agent filled the field `field` with `value`, and where it came from. */
 export const keepFilled = (
   id: number,
   { field, value }: { readonly field: string; readonly value: string },
 ) =>
   Effect.gen(function* () {
-    const facts = yield* profileFacts;
-    const from = facts.has(plainOf(value)) ? "profile" : "other";
+    const from = yield* sourceOf(id, value);
     yield* keep(id, (at) => ({ kind: "filled", field, from, at }));
   });
 
@@ -61,7 +82,7 @@ export const keepAttached = (
 
 /**
  * Keeps that run `id`'s agent gave the tab to the person for `reason`. A form ready to submit makes
- * the application ready; any other reason waits on the person.
+ * the application ready, unless a question waits; any other reason waits on the person.
  */
 export const handOff = (
   id: number,
@@ -73,7 +94,8 @@ export const handOff = (
     const handing = Effect.gen(function* () {
       yield* atWork(id);
       const application = yield* append(id, [{ kind: "handoff", reason, message, at: happened }]);
-      const status = reason === "ready_to_submit" ? "ready" : "needs_you";
+      const asking = (yield* waitingQuestions(application)).length > 0;
+      const status = reason === "ready_to_submit" && !asking ? "ready" : "needs_you";
       yield* changeApplication(application, { status });
     });
     yield* sql.withTransaction(handing);
