@@ -1,6 +1,7 @@
 // The IPC handlers of the run a job link starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
 import { ApplicationNotFound, listApplications } from "@applycalm/core/applications";
+import { handBack } from "@applycalm/core/fill";
 import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
 import { runsOf } from "@applycalm/core/runs";
@@ -90,6 +91,13 @@ async function again(services: JobServices, id: number): Promise<void> {
   void services.runs.goOn(id, link);
 }
 
+/** The person's Hand back: the application is in progress again, and the fill turn goes on. */
+async function handedBack(services: JobServices, id: number): Promise<void> {
+  await services.workspace(handBack(id));
+  services.changed(id);
+  await again(services, id);
+}
+
 /**
  * Keeps the person's answer. A yes goes on to the turn that is due, the fit turn, unless a turn is
  * at work: that one goes on to it when it ends well. After "Not this site" the agent looks again
@@ -147,4 +155,5 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     if (!runs.working(Number(application))) await again(services, Number(application));
   });
   handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));
+  handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, Number(id)));
 }
