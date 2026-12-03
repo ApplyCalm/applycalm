@@ -1,6 +1,11 @@
 // The main process's side of the built-in browser: one tab for the open application.
 import { addressToOpen } from "@applycalm/browser-engine/address";
-import { type BrowserTab, openTab, type TabState } from "@applycalm/browser-engine/tab";
+import {
+  type BrowserTab,
+  openTab,
+  type PlaceDownload,
+  type TabState,
+} from "@applycalm/browser-engine/tab";
 import type { BrowserWindow, WebContents } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -9,9 +14,10 @@ import { handle } from "./ipc.ts";
 
 /**
  * Answers the page's browser calls, and gives the tab's page to a run. The tab is made when the
- * first page opens, by the person or by a run.
+ * first page opens, by the person or by a run, and saves its downloads where `downloads` places
+ * them.
  */
-export function serveBrowser(window: BrowserWindow): () => WebContents {
+export function serveBrowser(window: BrowserWindow, downloads: PlaceDownload): () => WebContents {
   let tab: BrowserTab | undefined;
   let bounds: Bounds | undefined;
   let latest: TabState | null = null;
@@ -24,8 +30,7 @@ export function serveBrowser(window: BrowserWindow): () => WebContents {
   };
   const made = () => {
     if (tab !== undefined) return tab;
-    // No application has a place for a download yet, so the tab cancels each one, as before.
-    const opened = openTab(window, send, () => undefined);
+    const opened = openTab(window, send, downloads);
     opened.place(placed());
     tab = opened;
     return opened;
