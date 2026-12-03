@@ -36,6 +36,7 @@ export function StudyForm({ route, state, study, save, removing }: StudyFormProp
   return (
     <FormPage
       route={route}
+      current="profile"
       state={state}
       title={study === undefined ? t("study.new") : t("study.edit")}
       onSubmit={onSubmit}

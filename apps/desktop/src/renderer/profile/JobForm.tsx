@@ -35,6 +35,7 @@ export function JobForm({ route, state, job, save, removing }: JobFormProps) {
   return (
     <FormPage
       route={route}
+      current="profile"
       state={state}
       title={job === undefined ? t("job.new") : t("job.edit")}
       onSubmit={onSubmit}
