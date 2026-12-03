@@ -7,18 +7,24 @@ import { onLoadWithoutDocument } from "./stopped.ts";
 
 export type NavigateResult =
   | { readonly opened: { readonly address: string; readonly title: string } }
-  /** `download`: the address answered with a file, which the tab saves where it places it (§4.5). */
-  | { readonly refused: NavigateRefusal | "download" }
+  /**
+   * `download`: the address answered with a file, which the tab saves where it places it (§4.5).
+   * `page_asks_to_stay`: the page asked to stay from `beforeunload`, and the tab stays on it.
+   */
+  | { readonly refused: NavigateRefusal | "download" | "page_asks_to_stay" }
   /** Chromium's words for why the page did not open, such as ERR_NAME_NOT_RESOLVED. */
   | { readonly failed: string };
 
 // Chromium gives -3, ERR_ABORTED, to the document a load replaces as it stops it.
 const ABORTED = -3;
 
+/** How long the tab waits for a page's document before it stops the load (Questions 29). */
+export const LOAD_LIMIT_MS = 30_000;
+
 type Ended =
   | { readonly parsed: true }
   | { readonly failed: string }
-  | { readonly refused: "restricted_site" | "download" };
+  | { readonly refused: "restricted_site" | "download" | "page_asks_to_stay" };
 
 /**
  * Follows the tab from the load that starts next until the document it commits is parsed, or the
@@ -77,43 +83,60 @@ function followLoad(page: WebContents) {
     page.off("will-redirect", redirected);
     unfollow();
   };
-  return { ended, stop };
+  return { ended, end, committed: () => committed, stop };
 }
 
 /**
  * Loads `address` until its document is parsed. A page whose pictures never answer never ends
- * loading, so the wait ends at its document.
+ * loading, so the wait ends at its document. At `limit`, the tab stops the load and keeps what
+ * it committed, as a server that never answers, or answers 204 while a page loads, sends no event.
  */
-async function load(page: WebContents, address: string): Promise<Ended> {
+async function load(page: WebContents, address: string, limit: number): Promise<Ended> {
   const loading = followLoad(page);
+  // A page with changes not yet saved asks to stay, and the load never starts.
+  const asksToStay = () => {
+    if (!loading.committed()) loading.end({ refused: "page_asks_to_stay" });
+  };
+  page.on("will-prevent-unload", asksToStay);
+  const timer = setTimeout(() => {
+    loading.end(loading.committed() ? { parsed: true } : { failed: "ERR_TIMED_OUT" });
+    page.stop();
+  }, limit);
   try {
     // Electron marks loadURL's promise as handled. The tab's events tell how the load ended.
     void page.loadURL(address);
     return await loading.ended;
   } finally {
+    clearTimeout(timer);
+    page.off("will-prevent-unload", asksToStay);
     loading.stop();
   }
+}
+
+/** `navigateTab` with a load that ends at `limit` milliseconds, which tests set short. */
+export function navigateWithin(limit: number) {
+  return async (
+    page: WebContents,
+    reader: PageReader,
+    jobLink: string,
+    target: Target,
+  ): Promise<NavigateResult> => {
+    const decision = decideNavigate(target, {
+      jobLink,
+      links: reader.links(),
+      namedHosts: reader.namedHosts(),
+    });
+    if (decision.verdict === "refuse") return { refused: decision.reason };
+    const ended = await load(page, decision.address, limit);
+    if (!("parsed" in ended)) return ended;
+    // A page's own script can still move the tab to a restricted site, which layer 5 refuses.
+    if (refusalAt(page.getURL()) === "restricted_site") return { refused: "restricted_site" };
+    return { opened: { address: page.getURL(), title: page.getTitle() } };
+  };
 }
 
 /**
  * Opens `target` in `page` when the guard allows it, from the application's job link and what
  * `reader` read there. The sites the person confirms join the named hosts with "Confirm site".
  */
-export async function navigateTab(
-  page: WebContents,
-  reader: PageReader,
-  jobLink: string,
-  target: Target,
-): Promise<NavigateResult> {
-  const decision = decideNavigate(target, {
-    jobLink,
-    links: reader.links(),
-    namedHosts: reader.namedHosts(),
-  });
-  if (decision.verdict === "refuse") return { refused: decision.reason };
-  const ended = await load(page, decision.address);
-  if (!("parsed" in ended)) return ended;
-  // A page's own script can still move the tab to a restricted site, which layer 5 refuses.
-  if (refusalAt(page.getURL()) === "restricted_site") return { refused: "restricted_site" };
-  return { opened: { address: page.getURL(), title: page.getTitle() } };
-}
+export const navigateTab = navigateWithin(LOAD_LIMIT_MS);
