@@ -2,17 +2,17 @@
 
 ## Now
 
-Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 0 items wait for the owner (Next 1); the others have written answers in the [roadmap](./docs/ROADMAP.md) and `spikes/`. The owner's choices of 2026-12-01 for the app are in the specs, `approved-dependencies.txt` and DESIGN.md, with the approved pictures in `docs/design/approved/`, and the measured pass fails on a picture that differs from them. An agent in Claude Code follows `.agents/skills/pstack-unslop/SKILL.md`, because Claude Code on this machine lists no `pstack:unslop` skill.
+Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 0 items wait for the owner (Next 1); the others are answered in the [roadmap](./docs/ROADMAP.md) and `spikes/`. The owner's choices for the app are in the specs, `approved-dependencies.txt` and DESIGN.md, and the measured pass fails on a picture that differs from those in `docs/design/approved/`. Claude Code here lists no `pstack:unslop`, so an agent in it follows `.agents/skills/pstack-unslop/SKILL.md`.
 
 What `main` holds is in `docs/log/`. The owner asked on 2026-12-02 that Claude merge each stack by folding it into its lowest pull request and rebasing that onto `main`.
 
 Open, each after the one before: CV import on Codex (`cv-import-run`, 51), the live CVs page (`cvs-page`, 56), Edit and Remove for all of My profile (`profile-more`, 57), the live Applications page (`applications`, 59) and `ac_job_record` (`job-record`, 67), each with the pictures the owner approved. The owner chose to merge 51, then 56 rebased, then 55 (Effect 4.1.7).
 
-The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28), with the owner's choices in ARCHITECTURE §3.6, §4.4 and §4.5. On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
+The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28). On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
 
-On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 97, from tailoring to the live Working on (`working-on-live`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 27. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
+On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 98, from tailoring to the guard's coverage check (`guard-coverage`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 28. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: the live sidebar's Working on (Next 45, Questions 27), on `working-on-live` after `playbook-tool`. Next step: its pull request.
+Now: the guard's coverage check (Questions 28), on `guard-coverage` after `working-on-live`. Next step: its pull request.
 
 ## Next
 
@@ -77,7 +77,7 @@ Now: the live sidebar's Working on (Next 45, Questions 27), on `working-on-live`
 
 Each one waits for the owner.
 
-1. Keep or change five choices Claude made on 2026-12-01 and 2026-12-02 while building the tab. The tab keeps Electron's own user agent, as "does not disguise itself" reads, where T3 Code gives Chrome's. An address with no scheme opens over https, and words that are not an address open nothing, since the app has no search. A page that does not open says "This page did not open" in the page area, and a bridge that fails says "The browser did not answer", in the style of the approved "No page open". Closing or adding a tab is off until something answers it, as "Save this job" is, and an off button loses its accent; the Workspace's Send now works (Questions 19). The tab keeps its page while the person visits Settings or another page of the app, and the pane asks the main process for it when it comes back.
+1. Keep or change five choices Claude made on 2026-12-01 and 2026-12-02 while building the tab. The tab keeps Electron's own user agent, as "does not disguise itself" reads, where T3 Code gives Chrome's. An address with no scheme opens over https, and words that are not an address open nothing, since the app has no search. A page that does not open says "This page did not open" in the page area, and a bridge that fails says "The browser did not answer", in the style of the approved "No page open". Closing or adding a tab is off until something answers it, as "Save this job" is, and an off button loses its accent. The tab keeps its page while the person visits Settings or another page of the app, and the pane asks the main process for it when it comes back.
 2. Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The owner chose on 2026-11-30 to send them later. The answer is needed before Phase 2.
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 4. How does a person with no AI account start? OpenCode's free models were the only free route ([roadmap](./docs/ROADMAP.md), open decisions). The answer is needed before Phase 3.
@@ -105,7 +105,8 @@ Each one waits for the owner.
 25. Keep or change what Claude chose on 2026-12-03 for the saved CV (T3_FEATURES §3, P1). The record's CV sent offers Show the CV, which draws under the file's name the CV as Approve CV printed it, from `resume.json`: one long page, not the PDF's own pages, which PDF.js could draw, as in T3 Code. The Workspace's approved card already shows the CV, so it gains nothing. Drawn in `applications/saltmarsh/cv`; its 8 pictures wait, and so do the 32 of the four records with a CV, which gain the button.
 26. Keep or change what Claude chose on 2026-12-03 for `ac_playbook_get`, in ARCHITECTURE §3.6. Only the fill turn has it, though ATS_PLAYBOOKS §1 says any page a run opens, and the agent asks for it, where §1 has ApplyCalm give it. It answers with the guidance and none of the guard's fields (Next 23).
 27. Keep or change what Claude chose on 2026-12-03 for the live Working on (Next 45): the applications at work, less one whose posting closed before it was sent, latest change first, each as the Workspace shows it, read again on each address and each change. A row changed this minute says 0 m.
+28. Keep or change Claude's guard coverage check of 2026-12-03 (ENGINEERING §3.2): it reads Bun's LCOV, as `bunfig.toml` holds one threshold for all files.
 
 ## Log
 
-- 2026-12-03 The live Working on (97): the sidebar lists the applications at work, each as the Workspace shows it.
+- 2026-12-03 The guard's coverage check (98): its tests must run every line and function of `src/guard/`.
