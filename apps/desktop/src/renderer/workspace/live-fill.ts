@@ -30,13 +30,12 @@ export function withFilled({ rows, fields }: Rows, event: Filled): Rows {
 const eventsOf = (view: JobView) => view.runs.flatMap((run) => run.events);
 
 /**
- * The fields the agent filled in every run, each once, and how many took a fact of the profile, a
+ * The fields the agent filled in `events`, each once, and how many took a fact of the profile, a
  * saved answer, or the person's answer on a card.
  */
-function counts(view: JobView) {
+function counts(events: readonly FeedEvent[]) {
   const from = new Map<string, Filled["from"]>();
-  for (const event of eventsOf(view))
-    if (event.kind === "filled") from.set(event.field, event.from);
+  for (const event of events) if (event.kind === "filled") from.set(event.field, event.from);
   const sources = [...from.values()];
   const taking = (source: Filled["from"]) => sources.filter((found) => found === source).length;
   return {
@@ -49,14 +48,17 @@ function counts(view: JobView) {
 
 /**
  * What a handoff adds to the feed: the agent's words, and the ready card when the form is ready to
- * submit with the CV attached.
+ * submit with the CV attached. The card shows the form as it was at the handoff, from the events
+ * up to it, so a later fill leaves it as it was.
  */
 export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
   const at = new Date(event.at);
   const words: FeedItem = { kind: "agent", at, text: { en: event.message, ar: event.message } };
-  const attached = eventsOf(view).findLast((found) => found.kind === "attached");
+  const all = eventsOf(view);
+  const before = all.slice(0, all.indexOf(event) + 1);
+  const attached = before.findLast((found) => found.kind === "attached");
   if (event.reason !== "ready_to_submit" || attached?.kind !== "attached") return [words];
-  const ready: FeedItem = { kind: "ready", at, ...counts(view), file: attached.file };
+  const ready: FeedItem = { kind: "ready", at, ...counts(before), file: attached.file };
   return [words, ready];
 }
 

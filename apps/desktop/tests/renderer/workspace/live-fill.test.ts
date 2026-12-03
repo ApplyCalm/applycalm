@@ -64,6 +64,29 @@ void test("a form ready to submit shows the agent's words and the ready card, an
   ]);
 });
 
+void test("a ready card shows the form as it was at its handoff, not as a later fill left it", () => {
+  const later: readonly FeedEvent[] = [
+    { kind: "attached", field: "Resume/CV", file: "resume-2.pdf", at: at(42) },
+    filled("Salary", 44, "answered"),
+  ];
+  const runs = [run([...FILLING, handoff("ready_to_submit", READY)]), run(later)];
+  const shown = applicationOf(view(runs), WORDS, NOW);
+  assert.deepEqual(
+    shown.feed.filter((item) => item.kind === "ready"),
+    [
+      {
+        kind: "ready",
+        at: new Date(at(30)),
+        filled: 4,
+        fromProfile: 4,
+        fromSaved: 0,
+        answered: 0,
+        file: "resume.pdf",
+      },
+    ],
+  );
+});
+
 void test("after its handoff the person drives the tab, though the turn may still be ending", () => {
   const events = [...FILLING, handoff("ready_to_submit", READY)];
   const ending = view([run(events, "working")], { working: true, drives: true, fillDue: false });
