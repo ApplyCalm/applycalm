@@ -135,9 +135,12 @@ void test(
       assert.equal(await record.getByText("Maya-Haddad-CV-Saltmarsh.pdf").count(), 1);
       for (const role of ["textbox", "checkbox", "switch"] as const)
         assert.equal(await record.getByRole(role).count(), 0, role);
+      // Besides the status, only Show the CV, which shows what was sent (Questions 25).
       const buttons = record.getByRole("button");
-      assert.equal(await buttons.count(), 1, "a button besides the status");
-      assert.equal(await buttons.getAttribute("data-part"), "status");
+      assert.equal(await buttons.count(), 2, "a button besides the status and Show the CV");
+      assert.equal(await buttons.first().getAttribute("data-part"), "status");
+      const show = record.getByRole("button", { name: "Show the CV" });
+      assert.equal(await show.getAttribute("aria-expanded"), "false");
     } finally {
       await app.close();
     }
