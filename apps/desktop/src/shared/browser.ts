@@ -18,7 +18,10 @@ export const PlaceSchema = Schema.NullOr(BoundsSchema);
 /** What the person typed in the address field. Browsers refuse addresses past this length. */
 export const AddressTextSchema = Schema.String.check(Schema.isMaxLength(2048));
 
-/** What the page shows of the tab. */
+/** A tab's place in the strip. No person keeps a hundred tabs, so a larger one is a mistake. */
+export const TabIndexSchema = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 99 }));
+
+/** What the page shows of the tabs: the tab on show, and the name of each. */
 export const TabStateSchema = Schema.Struct({
   address: Schema.String,
   title: Schema.String,
@@ -27,6 +30,10 @@ export const TabStateSchema = Schema.Struct({
   loading: Schema.Boolean,
   /** Why the last page did not open, as Chromium names it. */
   failed: Schema.optionalKey(Schema.String),
+  /** Every tab, the agent's first, then those its pages opened (ARCHITECTURE §4.5). */
+  tabs: Schema.Array(Schema.Struct({ title: Schema.String, address: Schema.String })),
+  /** The tab on show, by its place in `tabs`. */
+  shown: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 });
 
 export type Bounds = typeof BoundsSchema.Type;

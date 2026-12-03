@@ -34,6 +34,8 @@ export const CHANNELS = {
   goBack: "browser:back",
   goForward: "browser:forward",
   reload: "browser:reload",
+  showTab: "browser:show-tab",
+  closeTab: "browser:close-tab",
   tabState: "browser:state",
   getTabState: "browser:get-state",
   getProfile: "profile:get",
@@ -86,6 +88,10 @@ export interface ApplyCalmBridge {
   readonly goBack: () => Promise<void>;
   readonly goForward: () => Promise<void>;
   readonly reload: () => Promise<void>;
+  /** Shows the tab at this place in the strip. */
+  readonly showTab: (index: number) => Promise<void>;
+  /** Closes the tab at this place in the strip, one a page opened. */
+  readonly closeTab: (index: number) => Promise<void>;
   /** Calls `listener` with each change of the tab, and returns the way to stop. */
   readonly onTabState: (listener: (state: TabState) => void) => () => void;
   /** The tab's state now, or undefined before its first page. */
