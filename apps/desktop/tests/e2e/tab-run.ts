@@ -204,9 +204,23 @@ const ASK_TO_STAY = `window.askToStay = (event) => event.preventDefault();
 addEventListener("beforeunload", window.askToStay);`;
 const STOP_ASKING = `removeEventListener("beforeunload", window.askToStay);`;
 
+/** What the agent gets when its tab closes while the load waits on an address that never answers. */
+async function navigateClosing(page: string) {
+  const window = new BrowserWindow({ show: false, ...SIZE });
+  const reader = pageReaderFor(window.webContents);
+  const never = new URL("/never", page).href;
+  const opening = navigateWithin(SHORT_LIMIT_MS)(window.webContents, reader, never, {
+    kind: "job-link",
+  });
+  window.destroy();
+  const opened = await opening;
+  await reader.close();
+  return opened;
+}
+
 /**
  * What the agent gets on the employer's page when it opens an address that never answers, and
- * when the page asks to stay, with the tab's address after each.
+ * when the page asks to stay, with the tab's address after each, and when a tab closes.
  */
 async function navigateBlocked(reader: PageReader, tab: WebContents, page: string) {
   const go = (path: string, navigate = navigateTab) =>
@@ -219,7 +233,7 @@ async function navigateBlocked(reader: PageReader, tab: WebContents, page: strin
   const stays = await go("/links");
   const stayedOn = tab.getURL();
   await tab.executeJavaScript(STOP_ASKING, true);
-  return { neverAnswers, afterNever, stays, stayedOn };
+  return { neverAnswers, afterNever, stays, stayedOn, closing: await navigateClosing(page) };
 }
 
 /**
