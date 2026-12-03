@@ -41,3 +41,4 @@ const SheetPictureSchema = Schema.String.check(
 );
 
 export const parseSheetPicture = Schema.decodeUnknownSync(SheetPictureSchema);
+export const parsePrintableCv = Schema.decodeUnknownSync(PrintableCvSchema);
