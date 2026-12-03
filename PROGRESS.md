@@ -69,7 +69,7 @@ Now: the saved CV in its record (Next 27, Questions 25), on `saved-cv` after `po
 51. Draw what a form ready to submit shows when its agent attached no CV, and ask the owner: the ready card says "CV attached", so today the feed shows only the agent's words (Questions 14).
 52. Make the browser bar's Back, Forward, Reload and address take the tab from a filling agent, as a click in the tab does, once the owner agrees (Questions 14).
 53. Make `navigateTab` answer `download` for a file opened from a loaded page, not `failed: ERR_FAILED`. Electron stops loading 1 to 8 ms before `will-download`, and nothing before the stop tells a file from a 204, so Claude left it (Questions 22). Its test waits on it.
-54. Find why `startApp` once found no page in the app's window after it was announced (`tab.e2e.ts`, 1 of 4 runs, 2026-12-03).
+54. Find why `startApp` sometimes finds no page in the app's window after it was announced: in `tab.e2e.ts`, then in `settings` and `cv-sheet` of one full run (2026-12-03). And why `fit-card`'s "a yes while the first turn still works" once saw no site event in 30 s.
 55. Have the posting watch read a playbook's `posting_closed` once one records it from a real closed posting. Until then a site that answers a closed posting with a page or a redirect counts as open (Questions 24).
 56. Mend two faults of the live screens, drawn first: a run shorter than a second says "Worked for" with no time, as `Intl.DurationFormat` writes nothing for 0 s, and the row of a job not read yet starts its second line with a dot.
 
