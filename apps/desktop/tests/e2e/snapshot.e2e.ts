@@ -297,6 +297,7 @@ void test(
       afterNever: employer,
       stays: { refused: "page_asks_to_stay" },
       stayedOn: employer,
+      closing: { failed: "ERR_TIMED_OUT" },
     });
     assert.deepEqual(limited, {
       noBody: { refused: "read_timed_out" },
