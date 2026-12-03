@@ -36,6 +36,7 @@ const PAGES = {
   based: {},
   "late-form": {},
   "never-form": {},
+  "blank-frames": {},
   openings: {},
   "mail-us": {},
   consent: {},
