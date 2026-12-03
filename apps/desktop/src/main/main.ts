@@ -1,5 +1,5 @@
 // The desktop app's main process: one window that shows the interface from the app's own files.
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -28,13 +28,14 @@ import { importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
+import { downloadingIn, placeDownloads } from "./downloads.ts";
 import { isMissing } from "./file-errors.ts";
 import { codexEnv, fakeTaskLog, fakeTurns, importHarness } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { menuTemplate } from "./menu.ts";
 import { serveJobs } from "./job-ipc.ts";
-import { jobRuns } from "./job-run.ts";
+import { type JobRuns, jobRuns } from "./job-run.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
@@ -174,20 +175,24 @@ interface PrintSetup {
   readonly faces: () => Promise<FontFile[]>;
 }
 
+/** Tells the page in `window` that the feed of an application changed. */
+const changedIn = (window: BrowserWindow) => (application: number) => {
+  if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, String(application));
+};
+
 /** The runs job links start, on the app's tab, which tell the page when a feed changes. */
 function serveJobRuns(
   window: BrowserWindow,
   workspace: Workspace,
   setup: RunSetup,
   print: PrintSetup,
-): void {
+): JobRuns {
   const folder = join(app.getPath("userData"), "workspace");
-  const changed = (application: number) => {
-    if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, String(application));
-  };
+  const changed = changedIn(window);
   const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed });
   const files = { workspace, folder, ...print };
   serveJobs(window, { runs, workspace, providers: setup.providers, files, changed });
+  return runs;
 }
 
 async function start(): Promise<void> {
@@ -216,8 +221,13 @@ async function start(): Promise<void> {
     }
     return saved;
   });
-  const tab = serveBrowser(window);
-  const workspace = openWorkspace(join(app.getPath("userData"), "workspace"));
+  const folder = join(app.getPath("userData"), "workspace");
+  const workspace = openWorkspace(folder);
+  // The tab is made before the runs are served, so a download asks them which application used it.
+  let runs: JobRuns | undefined;
+  const tabUser = () => runs?.tabUser();
+  const downloads = placeDownloads({ workspace, folder, tabUser, changed: changedIn(window) });
+  const tab = serveBrowser(window, downloads);
   serveProfile(window, workspace);
   const setup = { ...(await runSetup()), tab };
   serveCvImport(window, text, importFlow({ ...setup, workspace }));
@@ -227,7 +237,9 @@ async function start(): Promise<void> {
   serveAnswers(window, workspace);
   // A run the app left at work when it last quit has no turn any more.
   await workspace(endWorkingRuns);
-  serveJobRuns(window, workspace, setup, { messages: text, faces });
+  // A download the app left half saved when it last quit is not kept.
+  await rm(downloadingIn(folder), { recursive: true, force: true });
+  runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 
