@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import type { FeedEvent } from "../../src/shared/job.ts";
-import { fakeTasksFile, STEP_MS } from "./app.ts";
+import { fakeRepliesFile, fakeTasksFile, STEP_MS } from "./app.ts";
 import type { Say } from "./messages.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -102,3 +102,24 @@ export const toldData = (userData: string): string[] =>
       const task = readTask(line);
       return task.slice(task.lastIndexOf("\n") + 1);
     });
+
+const readReply = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      tool: Schema.String,
+      reply: Schema.Struct({ result: Schema.optionalKey(Schema.Unknown) }),
+    }),
+  ),
+);
+
+/**
+ * What the tool server answered each of the fake harness's calls of `tool` in the app on
+ * `userData`, the first first: the call's result, or undefined when the server refused the call.
+ */
+export const heard = (userData: string, tool: string): unknown[] =>
+  readFileSync(fakeRepliesFile(userData), "utf8")
+    .trimEnd()
+    .split("\n")
+    .map((line) => readReply(line))
+    .filter((reply) => reply.tool === tool)
+    .map((reply) => reply.reply.result);
