@@ -1,6 +1,8 @@
 // The harness a CV import runs: the person's own Codex (ARCHITECTURE §3.4), or in a test build the
 // fake harness the end-to-end tests name, so a test never starts a real model (ENGINEERING §2.2).
+import { existsSync, watch } from "node:fs";
 import { appendFile, readFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { codexHarness } from "@applycalm/harness-bridge/codex/harness";
 import { FakeCallSchema, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { Harness } from "@applycalm/harness-bridge/harness";
@@ -8,8 +10,15 @@ import { Schema } from "effect";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 
 const Calls = Schema.Array(FakeCallSchema);
-/** One turn of the fake: its calls, then the end of the turn, or a wait until it is stopped. */
-const FakeTurnSchema = Schema.Struct({ calls: Calls, waits: Schema.optionalKey(Schema.Boolean) });
+/**
+ * One turn of the fake: its calls, then the end of the turn, a wait until it is stopped, or a wait
+ * until the file `endsWhen` names exists, which the test makes when the turn is to end.
+ */
+const FakeTurnSchema = Schema.Struct({
+  calls: Calls,
+  waits: Schema.optionalKey(Schema.Boolean),
+  endsWhen: Schema.optionalKey(Schema.String),
+});
 export type FakeTurn = typeof FakeTurnSchema.Type;
 /** The calls every turn makes, or each turn in order, the last one again after that. */
 const FakeScript = Schema.Union([
@@ -45,6 +54,25 @@ export function fakeTaskLog(
   return (task) => appendFile(file, `${JSON.stringify(task)}\n`);
 }
 
+/**
+ * Resolves once `file` exists, or never once `signal` aborts, so a test ends a fake turn on its own
+ * cue with no fixed wait. The folder is watched before the file is looked for, so none is missed.
+ */
+export function fileAppears(file: string, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const watcher = watch(dirname(file), { signal }, () => {
+      if (!existsSync(file)) return;
+      watcher.close();
+      resolve();
+    });
+    watcher.on("error", reject);
+    if (existsSync(file)) {
+      watcher.close();
+      resolve();
+    }
+  });
+}
+
 /** The app's environment as Codex takes it: every variable that is set. */
 export function codexEnv(
   env: Readonly<Record<string, string | undefined>>,
@@ -66,9 +94,17 @@ export function importHarness(
   let made = 0;
   return (confirmed) => {
     if (turns !== undefined) {
-      const { calls, waits = false } = turns[Math.min(made, turns.length - 1)] ?? turns[0];
+      const {
+        calls,
+        waits = false,
+        endsWhen,
+      } = turns[Math.min(made, turns.length - 1)] ?? turns[0];
       made += 1;
-      return fakeHarness(calls, { waits }, told);
+      const cue =
+        endsWhen === undefined
+          ? {}
+          : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
+      return fakeHarness(calls, { waits, ...cue }, told);
     }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
     return codexHarness({ program: "codex", env, ...provider });
