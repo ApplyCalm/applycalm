@@ -101,6 +101,31 @@ async function connect(page: WebContents): Promise<Connection> {
   return { browser, tab };
 }
 
+/** Playwright's connection to `page` through the relay, made when it is first needed. */
+function connectionTo(page: WebContents) {
+  let connection: Promise<Connection> | undefined;
+  const forget = () => {
+    connection = undefined;
+  };
+  return {
+    /** The connection, made now when there is none, or again after it ended. */
+    open: () => {
+      if (connection !== undefined) return connection;
+      const made = connect(page);
+      connection = made;
+      void made.then(({ browser }) => browser.on("disconnected", forget), forget);
+      return made;
+    },
+    /** The connection there is, without making one. */
+    current: () => connection,
+    end: async () => {
+      const ending = connection;
+      connection = undefined;
+      if (ending !== undefined) await (await ending).browser.close();
+    },
+  };
+}
+
 // A host's name, without the dot a fully written name ends with, as the guard reads it.
 export const hostOf = (address: string) =>
   URL.canParse(address) ? new URL(address).hostname.replace(/\.$/, "") : "";
@@ -222,22 +247,13 @@ export function pageReaderFor(page: WebContents): PageReader {
     return turn;
   };
   let closed = false;
-  let connection: Promise<Connection> | undefined;
-  const forget = () => {
-    connection = undefined;
-  };
-  const connected = () => {
-    const made = connect(page);
-    connection = made;
-    void made.then(({ browser }) => browser.on("disconnected", forget), forget);
-    return made;
-  };
+  const playwright = connectionTo(page);
   const read = async (): Promise<SnapshotResult> => {
     if (closed) throw new Error("The page reader is closed");
     await document.wait();
     const before = refusalAt(page.getURL());
     if (before !== undefined) return { refused: before };
-    const { tab } = await (connection ?? connected());
+    const { tab } = await playwright.open();
     const reading = documents;
     const { result, links: found } = await readStill(tab, READS);
     // A page that came while the read ran is not the one its links and refs were taken from.
@@ -251,7 +267,7 @@ export function pageReaderFor(page: WebContents): PageReader {
     snapshot: () => inTurn(read),
     inRead: (use) =>
       inTurn(async () => {
-        const [open, shown] = [connection, seen];
+        const [open, shown] = [playwright.current(), seen];
         if (closed || open === undefined || shown === undefined) return undefined;
         return use((await open).tab, shown);
       }),
@@ -260,9 +276,7 @@ export function pageReaderFor(page: WebContents): PageReader {
     close: async () => {
       closed = true;
       document.stop();
-      const ending = connection;
-      connection = undefined;
-      if (ending !== undefined) await (await ending).browser.close();
+      await playwright.end();
     },
   };
 }
