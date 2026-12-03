@@ -10,6 +10,7 @@ import { dueTurn } from "../src/fit.ts";
 import {
   closedBeforeApplying,
   keepPostingAnswer,
+  postingDue,
   postingsDue,
   postingToCheck,
 } from "../src/postings.ts";
@@ -55,6 +56,24 @@ void test("a posting is due when it was never checked, or last checked a day ago
     await atTime(folder, NOW, keepPostingAnswer(application, "other"));
     assert.deepEqual(await atTime(folder, NOW + 24 * HOUR - MINUTE, postingsDue), []);
     assert.deepEqual(await atTime(folder, NOW + 24 * HOUR, postingsDue), [posting]);
+  }));
+
+void test("one application's posting is due on its own just when the list holds it", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(job("in_progress")));
+    const archived = await atTime(folder, NOW, addApplication(job("archived")));
+    const posting = { application, address: LINK };
+    assert.deepEqual(await atTime(folder, NOW, postingDue(application)), posting);
+    assert.equal(await atTime(folder, NOW, postingDue(archived)), undefined);
+    assert.equal(await atTime(folder, NOW, postingDue(99)), undefined);
+    await atTime(folder, NOW, keepPostingAnswer(application, "other"));
+    assert.equal(
+      await atTime(folder, NOW + 24 * HOUR - MINUTE, postingDue(application)),
+      undefined,
+    );
+    assert.deepEqual(await atTime(folder, NOW + 24 * HOUR, postingDue(application)), posting);
+    await atTime(folder, NOW + 24 * HOUR, keepPostingAnswer(application, "closed"));
+    assert.equal(await atTime(folder, NOW + 48 * HOUR, postingDue(application)), undefined);
   }));
 
 void test("a posting with no link, of an archived application, or found closed is never due", () =>
