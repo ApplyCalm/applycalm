@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 89, from tailoring to the agent's words (`agent-words`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 21. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83 and 85 wait for the owner, so the measured pass fails on them.
 
-Now: the agent's words in the feed, on `agent-words` after `untimed-paths` (Questions 21). Next step: its pull request.
+Now: the agent's words in the feed, on `agent-words` after `untimed-paths` (Questions 21). Next step: mark the new messages.
 
 ## Next
 
@@ -40,7 +40,7 @@ Now: the agent's words in the feed, on `agent-words` after `untimed-paths` (Ques
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
 23. Add layer 3's network hold to the browser tools once a playbook records a submitting request. The relay, the snapshot and the three browser tools are built, in pull requests 60 to 66. The hold changes the guard, so it is its own task (rule 28). With it, a Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
 24. Teach the PROGRESS check to refuse a heading that appears twice. Rebasing the stacks on 2026-12-02 kept both sides of each conflict, which left `main` with three Log headings and Questions items inside the Log, and the check passed, because it counts dated lines and only asks that each heading appears.
-25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it (Questions 13).
+25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it.
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
 27. Let the person open the saved CV: the approved card and the run's line name `resume.pdf`, and nothing opens it.
 28. Ask the owner whether the logical-layout check may let Word's page margins through in the DOCX writer: `w:pgMar` has only `w:left` and `w:right`, which the check refuses, so the DOCX uses Word's default margins and not the PDF's. Changing the check needs the owner's yes (rule 20).
@@ -94,7 +94,7 @@ Each one waits for the owner.
 18. Keep or change what Claude chose on 2026-12-03 for `answers.json` (ARCHITECTURE §6.1, "every answer entered"): it holds the answers the person gave on question cards, rewritten after each. A field the agent filled from the profile or a saved answer is not in it.
 19. Keep or change what Claude chose on 2026-12-03 for the message box (`docs/T3_FEATURES.md` §3, P1). Core keeps each message, the feed shows it at its time, and every later turn reads them all. Send starts the turn that is due, as Try again does, but nothing while a turn works, a card waits or the fill waits for Hand back. The agent never types a fact only a message holds, nor adds one to a CV. The box keeps whatever the person types, sensitive or not, and every later turn sends it to the provider. The agent's reply shows as its last words in a turn (Questions 21).
 20. Keep or change what Claude chose on 2026-12-03 for the tests of late turns (88). A fake turn in a test build may wait for a file the test makes, or end as Codex stopped it. The tailoring test keeps Try again starting no turn while the changes wait. Two tests act through the page's bridge, as the page draws no new card while a turn works (Next 43).
-21. Keep or change what Claude chose on 2026-12-03 for the agent's words (89). The feed shows each answer the agent gives, not its commentary, as T3 Code does. The prompts ask for last words only to answer the person's message, in plain sentences. Words after a card change nothing it waits on.
+21. Keep or change what Claude chose on 2026-12-03 for the agent's words (89). The feed shows each answer the agent gives, not its commentary, as T3 Code does. The prompts ask for last words only to answer a new message, in plain sentences. A message is new only to the first turn that starts after it, even one stopped before it answers. Words after a card change nothing it waits on.
 
 ## Log
 
