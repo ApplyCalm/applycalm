@@ -33,6 +33,7 @@ const PAGES = {
   employer: {},
   slow: {},
   links: {},
+  based: {},
   openings: {},
   "mail-us": {},
   consent: {},
