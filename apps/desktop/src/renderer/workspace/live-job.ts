@@ -1,10 +1,11 @@
 // The Workspace's application from the run a job link started, in the shapes the approved parts
 // draw (DESIGN.md): the link the person sent, then each run's line, words, site card, fit card,
-// tailored CV and notes.
+// tailored CV, the fill's handoff and ready card (live-fill.ts), and notes.
 import type { FeedEvent, JobRun, JobView, TailoredCv } from "../../shared/job.ts";
 import type { Language } from "../../shared/settings.ts";
 import { listed } from "../format.ts";
 import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
+import { drivingOf, handoffNotes, type Rows, withFilled } from "./live-fill.ts";
 
 /** What the feed takes from the page: the name of a job not read yet, and the page's language. */
 export interface FeedWords {
@@ -25,13 +26,23 @@ function stepOf(event: FeedEvent): StepRow[] {
   const at = date(event.at);
   if (event.kind === "tailor") return [{ at, step: "wroteCv" }];
   if (event.kind === "tailorApproved") return [{ at, step: "savedPdf", detail: event.file }];
+  if (event.kind === "attached") return [{ at, step: "attachedCv", detail: event.file }];
   if (event.kind !== "step") return [];
   return [
     { at, step: event.step, ...(event.detail === undefined ? {} : { detail: event.detail }) },
   ];
 }
 
-const stepsOf = (run: JobRun): StepRow[] => run.events.flatMap(stepOf);
+/** The steps of a run's line, where the fields filled one after another share one row. */
+const stepsOf = (run: JobRun): StepRow[] => [
+  ...run.events.reduce<Rows>(
+    (lines, event) =>
+      event.kind === "filled"
+        ? withFilled(lines, event)
+        : { rows: [...lines.rows, ...stepOf(event)], fields: undefined },
+    { rows: [], fields: undefined },
+  ).rows,
+];
 
 /** One run's line: how long it worked, with its steps, live while it works. */
 function lineOf(run: JobRun, now: Date): FeedItem {
@@ -136,6 +147,7 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
     return [{ kind: "site", at, address: hostAndPath(event.address), domain: event.domain }];
   if (event.kind === "ended") return [{ kind: "ended", at, reason: event.reason, version }];
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
+  if (event.kind === "handoff") return handoffNotes(event, view);
   return [];
 }
 
@@ -244,7 +256,7 @@ export function restrictedApplication(
  * goes by the words' `newApplication`, with no company.
  */
 export function applicationOf(view: JobView, words: FeedWords, now: Date): Application {
-  const { application, working } = view;
+  const { application } = view;
   return {
     id: application.id,
     role: application.role ?? words.newApplication,
@@ -252,13 +264,11 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date): Appli
     ...siteOf(view),
     ...(fitWaits(view) ? { waiting: "fit" as const } : {}),
     ...(cvWaits(view) ? { waiting: "cvChanges" as const } : {}),
+    ...drivingOf(view),
     ...(application.route === null ? {} : { route: application.route }),
     ...(application.location === null ? {} : { location: application.location }),
     status: application.status,
     changed: date(application.changedAt),
-    // Until the site is confirmed, the agent drives the tab only to read.
-    agentDriving: working,
-    ...(working ? { agentReads: true } : {}),
     tabs: [],
     feed: feedOf(view, words.language, now),
   };

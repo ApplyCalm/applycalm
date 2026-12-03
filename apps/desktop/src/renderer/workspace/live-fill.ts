@@ -1,0 +1,82 @@
+// The fill turn in the live Workspace (Questions 14): the fields the agent filled one after another
+// on one step row, the agent's words when it handed the tab over, the ready card once the form is
+// ready to submit, and who drives the tab.
+import type { FeedEvent, JobView } from "../../shared/job.ts";
+import type { Application, FeedItem, StepRow } from "../preview/model.ts";
+
+type Filled = Extract<FeedEvent, { kind: "filled" }>;
+type Handoff = Extract<FeedEvent, { kind: "handoff" }>;
+
+/** A run's step rows so far, with the names of the fields the last row filled, while it is one. */
+export interface Rows {
+  readonly rows: readonly StepRow[];
+  readonly fields: readonly string[] | undefined;
+}
+
+/** The rows with field `event` filled: on the row of fields just before it, or on a new one. */
+export function withFilled({ rows, fields }: Rows, event: Filled): Rows {
+  const before = fields ?? [];
+  const named = event.field === "" || before.includes(event.field);
+  const names = named ? before : [...before, event.field];
+  const at = fields === undefined ? new Date(event.at) : (rows.at(-1)?.at ?? new Date(event.at));
+  const row: StepRow = {
+    at,
+    step: "filledFields",
+    ...(names.length === 0 ? {} : { detail: names.join(", ") }),
+  };
+  return { rows: [...(fields === undefined ? rows : rows.slice(0, -1)), row], fields: names };
+}
+
+const eventsOf = (view: JobView) => view.runs.flatMap((run) => run.events);
+
+/** The fields the agent filled in every run, each once, and how many took a fact of the profile. */
+function counts(view: JobView) {
+  const from = new Map<string, Filled["from"]>();
+  for (const event of eventsOf(view))
+    if (event.kind === "filled") from.set(event.field, event.from);
+  const fromProfile = [...from.values()].filter((source) => source === "profile").length;
+  return { filled: from.size, fromProfile };
+}
+
+/**
+ * What a handoff adds to the feed: the agent's words, and the ready card when the form is ready to
+ * submit with the CV attached. No question is answered or saved answer used before slice two.
+ */
+export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
+  const at = new Date(event.at);
+  const words: FeedItem = { kind: "agent", at, text: { en: event.message, ar: event.message } };
+  const attached = eventsOf(view).findLast((found) => found.kind === "attached");
+  if (event.reason !== "ready_to_submit" || attached?.kind !== "attached") return [words];
+  const ready: FeedItem = {
+    kind: "ready",
+    at,
+    ...counts(view),
+    fromSaved: 0,
+    answered: 0,
+    file: attached.file,
+  };
+  return [words, ready];
+}
+
+type Driving = Pick<Application, "agentDriving" | "agentReads" | "handBack" | "waiting">;
+
+/**
+ * Who drives the tab, and what the fill waits on. The agent drives while its turn works, only to
+ * read unless the turn fills, and no more once it handed the tab over. While no turn works and the
+ * fill is due, Hand back goes on with it.
+ */
+export function drivingOf(view: JobView): Driving {
+  const handoff = view.runs.at(-1)?.events.findLast((event) => event.kind === "handoff");
+  const handed = handoff?.kind === "handoff" ? handoff.reason : undefined;
+  const ready = eventsOf(view).findLast((event) => event.kind === "handoff");
+  const formReady =
+    !view.fillDue && ready?.kind === "handoff" && ready.reason === "ready_to_submit";
+  const idle = !view.working && view.fillDue;
+  return {
+    agentDriving: view.working && handed === undefined,
+    ...(view.working && !view.drives ? { agentReads: true } : {}),
+    ...(idle ? { handBack: true } : {}),
+    ...(formReady ? { waiting: "ready" as const } : {}),
+    ...(idle && handed !== undefined ? { waiting: "form" as const } : {}),
+  };
+}

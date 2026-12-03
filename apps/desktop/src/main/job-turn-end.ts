@@ -1,5 +1,6 @@
 // How the turn of a job's run ended, as the run keeps it (ARCHITECTURE §5): done, stopped by the
-// person, refused by Codex with CV import's reason, or waiting for the person's word on a provider.
+// person or taken over by them, refused by Codex with CV import's reason, or waiting for the
+// person's word on a provider.
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { RunEndReason, type RunEndNote } from "@applycalm/core/run-events";
 import { Cause, Exit, Option, Schema } from "effect";
@@ -34,23 +35,24 @@ function failedWith(error: unknown): TurnEnd {
   return { state: "failed", note: { kind: "ended", reason } };
 }
 
+/** Who stopped a turn: the person's Stop, or their Take control of the tab it filled in. */
+export type StoppedBy = "byPerson" | "tookControl";
+
 /**
  * The run's end for the turn that ended as `exit`, with Codex's word for how, such as completed.
- * An interrupt is the person's Stop when `byPerson`, and otherwise the app's, for another turn.
+ * An interrupt is the person's when `by` names how they stopped it, and otherwise the app's, for
+ * another turn.
  */
-export function turnEnd(
-  exit: Exit.Exit<string, unknown>,
-  { byPerson }: { readonly byPerson: boolean } = { byPerson: false },
-): TurnEnd {
+export function turnEnd(exit: Exit.Exit<string, unknown>, by?: StoppedBy): TurnEnd {
   if (Exit.isSuccess(exit)) {
     return exit.value === "completed"
       ? { state: "ended" }
       : { state: "failed", note: { kind: "ended", reason: "stopped" } };
   }
   if (Cause.hasInterruptsOnly(exit.cause)) {
-    return byPerson
-      ? { state: "ended", note: { kind: "ended", reason: "byPerson" } }
-      : { state: "failed", note: { kind: "ended", reason: "stopped" } };
+    return by === undefined
+      ? { state: "failed", note: { kind: "ended", reason: "stopped" } }
+      : { state: "ended", note: { kind: "ended", reason: by } };
   }
   const error = Cause.findErrorOption(exit.cause);
   if (Option.isSome(error)) return failedWith(error.value);
