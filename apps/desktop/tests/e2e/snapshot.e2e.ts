@@ -431,6 +431,10 @@ void test(
       afterStop: 0,
       duringActElsewhere: 1,
     });
+    // The click that takes the tab only takes it, and Hand back ends the presses before it.
+    const later = "/choice-posts-later";
+    const posts = { afterTake: later, afterNextPress: "/sent", afterHandBack: later };
+    assert.deepEqual(owned.posts, posts);
   },
 );
 
