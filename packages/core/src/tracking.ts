@@ -6,7 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { ApplicationStatus, statusOf } from "./applications.ts";
 import { recordedJob } from "./fit.ts";
 import { givenAnswers, languageOf } from "./questions.ts";
-import { changeApplication, confirmedHosts, runsOf } from "./runs.ts";
+import { changeApplication, confirmedHosts, keepMove, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -20,8 +20,7 @@ export const moveApplication = (application: number, status: ApplicationStatus) 
     const at = yield* now;
     const moving = Effect.gen(function* () {
       if ((yield* statusOf(application)) === status) return;
-      const move = { application_id: application, status, moved_at: at };
-      yield* sql`INSERT INTO status_moves ${sql.insert(move)}`;
+      yield* keepMove(application, status, at);
       yield* changeApplication(
         application,
         status === "applied" ? { status, applied_at: at } : { status },
