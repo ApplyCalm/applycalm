@@ -30,6 +30,7 @@ import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
 import type { ProviderStore } from "./codex-provider.ts";
 import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { handle } from "./ipc.ts";
+import { messagesTo } from "./job-next.ts";
 import type { JobRuns } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -127,8 +128,10 @@ async function answer(services: JobServices, { application, ...given }: SiteAnsw
   await services.runs.answerSite(id, given);
   if (given.confirmed) {
     if (!services.runs.working(id)) void services.runs.goOn(id, link);
-  } else if (asked !== undefined)
-    void services.runs.turnThenFit({ application: id, link, turn: lookAgainTurn(link, asked) });
+  } else if (asked !== undefined) {
+    const turn = lookAgainTurn(link, asked, await messagesTo(services, id));
+    void services.runs.turnThenFit({ application: id, link, turn });
+  }
 }
 
 /**

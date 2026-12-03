@@ -337,6 +337,7 @@ async function startJob(
       status: "in_progress",
     }),
   );
-  void turnThenFit(next, { application, link, turn: jobTurn(link) });
+  // A new application has no message from the person yet.
+  void turnThenFit(next, { application, link, turn: jobTurn(link, []) });
   return { kind: "started", application };
 }
