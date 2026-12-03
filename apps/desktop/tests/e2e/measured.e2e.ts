@@ -23,7 +23,9 @@ const SIZES = [
 // restricted site, and the question about another provider; and, drawn on 2026-12-03, no CV to
 // propose after the person's yes, and the fit card the person skipped. The CVs page opens
 // on the CV used last, "unused" opens a CV no application has used, and "empty" has none. A row
-// of My profile opens its form, and "remove" after it opens the dialog that asks first.
+// of My profile opens its form, and "remove" after it opens the dialog that asks first. Saved answers
+// shows a search some answers hold, one none holds, answers not read, and a long and an Arabic answer's
+// form, drawn on 2026-12-03 while the owner was away.
 const SCREENS = [
   "workspace",
   "workspace/new",
@@ -32,6 +34,7 @@ const SCREENS = [
   "first/applications",
   "first/profile",
   "first/profile/contact",
+  "first/answers",
   "workspace/kestrel",
   "workspace/kestrel/reading",
   "workspace/kestrel/failed",
@@ -85,6 +88,13 @@ const SCREENS = [
   "cv/import/no-name",
   "cv/import/failed",
   "cv/import/edit",
+  "answers",
+  "answers/search",
+  "answers/none",
+  "answers/failed",
+  "answers/accessibility",
+  "answers/relocate",
+  "answers/salary/remove",
 ] as const;
 const LANGUAGES = ["en", "ar"] as const;
 const shots = freshFolder("shots");
