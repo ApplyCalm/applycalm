@@ -37,14 +37,15 @@ export async function withElement<A>(
 }
 
 /**
- * The address a link points to, against the address of the frame that holds it, or nothing for a
- * link with none. A page's <base> element is not read, so its links resolve against the frame.
+ * The address a link points to, as a click on it goes: against its document's base, the page's
+ * <base> when it has one and else the address of the frame that holds it. Nothing for a link
+ * with none.
  */
 async function addressOf(link: ElementHandle): Promise<string | undefined> {
   const href = await link.getAttribute("href");
-  const frame = await link.ownerFrame();
-  if (href === null || frame === null || !URL.canParse(href, frame.url())) return undefined;
-  return new URL(href, frame.url()).href;
+  const base = await link.evaluate((element) => element.baseURI);
+  if (href === null || !URL.canParse(href, base)) return undefined;
+  return new URL(href, base).href;
 }
 
 // Links are looked up this many at a time, so each one's time limit starts near its own turn.
