@@ -106,13 +106,17 @@ function place(event: Event, item: DownloadItem, from: WebContents): void {
   item.once("done", (_done, state) => ended(state === "completed"));
 }
 
+// Where a form can go in a page's own window: the page, a frame, or an `<object>` or `<embed>`,
+// whose frame's navigations Chromium names "object".
+const FORM_PLACES: readonly string[] = ["mainFrame", "subFrame", "object"];
+
 /**
  * Whether a page may send the form of `details` in its own window or a frame of it: only on the
  * person's own press (ARCHITECTURE §4.4). A form sent to a new window is weighed where it opens.
  */
 function sendsForm(details: OnBeforeRequestListenerDetails): boolean {
   if (details.method !== "POST") return true;
-  if (details.resourceType !== "mainFrame" && details.resourceType !== "subFrame") return true;
+  if (!FORM_PLACES.includes(details.resourceType)) return true;
   const page = details.webContents;
   if (page === undefined) return false;
   if (mayPost(page, Date.now())) return true;
