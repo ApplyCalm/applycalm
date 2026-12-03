@@ -82,3 +82,11 @@ void test("the build writes beside the main process the list the main process re
       ["stepwise"],
     );
   }));
+
+void test("a playbook checked out with Windows line endings reads as the same playbook", () => {
+  const windows = markdown(FRONT, "## Overview\n\nThree steps.\n").replaceAll("\n", "\r\n");
+  assert.deepEqual(
+    readPlaybook(windows, "stepwise.md"),
+    readPlaybook(markdown(FRONT), "stepwise.md"),
+  );
+});
