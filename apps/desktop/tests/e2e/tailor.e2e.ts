@@ -10,6 +10,7 @@ import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, importCvs, importTurn, LUMEN, toFitCard } from "./fit-steps.ts";
+import { read, type, untilEnded } from "./fill-steps.ts";
 import { firstTurnCalls, runsShown, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { assertInOrder } from "./read-back.ts";
@@ -169,6 +170,49 @@ void test("Approve CV that saves no PDF says so, and the next press saves it", L
     await app.close();
   }
 });
+
+void test(
+  "Try again after Codex stopped the tailoring turn after its call starts no turn, and the changes wait on Approve CV",
+  LIMIT,
+  async () => {
+    const tailoring = {
+      calls: [{ name: "ac_resume_propose_diff", arguments: { patches: changes("en") } }],
+    };
+    const turns = [
+      importTurn("en"),
+      { calls: firstTurnCalls(FORM) },
+      FIT_TURN,
+      { ...tailoring, ended: "interrupted" },
+      // The fill turn after Approve CV, on the form the job link opened, which types one field.
+      { calls: [read, type("First name *", "Rana")] },
+    ];
+    const app = await appWith("tailor-stopped", "en", turns);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      const fit = await toFitCard(page, say, { link: FORM, form: FORM });
+      await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+      await page.getByText(say("run.ended.stopped")).waitFor({ timeout: STEP_MS });
+      await page.getByText(WRITTEN.en.summary).waitFor();
+      await page.getByRole("button", { name: say("run.tryAgain") }).click();
+      // No turn is due while the changes wait, so the person's Approve CV starts the next one.
+      await page
+        .locator("header")
+        .getByRole("button", { name: say("workspace.approveCv") })
+        .click();
+      await untilKind(page, "filled");
+      await untilEnded(page, "ended");
+      const runs = await runsShown(page);
+      assert.deepEqual(
+        runs.map((run) => run.state),
+        ["ended", "ended", "failed", "ended"],
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
 
