@@ -11,12 +11,13 @@ import type { ConfirmedProvider } from "./cv-import-run.ts";
 
 const Calls = Schema.Array(FakeCallSchema);
 /**
- * One turn of the fake: its calls, then the end of the turn, a wait until it is stopped, or a wait
- * until the file `endsWhen` names exists, which the test makes when the turn is to end. The turn
- * ends with Codex's word `ended`, completed unless it names another, such as interrupted.
+ * One turn of the fake: its calls and the words it `says`, then the end of the turn, a wait until
+ * it is stopped, or a wait until the file `endsWhen` names exists, which the test makes when the
+ * turn is to end. The turn ends with Codex's word `ended`, completed unless it names another.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
+  says: Schema.optionalKey(Schema.String),
   waits: Schema.optionalKey(Schema.Boolean),
   endsWhen: Schema.optionalKey(Schema.String),
   ended: Schema.optionalKey(Schema.String),
@@ -88,18 +89,13 @@ export function importHarness(
   let made = 0;
   return (confirmed) => {
     if (turns !== undefined) {
-      const {
-        calls,
-        waits = false,
-        endsWhen,
-        ended,
-      } = turns[Math.min(made, turns.length - 1)] ?? turns[0];
+      const { calls, endsWhen, ...end } = turns[Math.min(made, turns.length - 1)] ?? turns[0];
       made += 1;
       const cue =
         endsWhen === undefined
           ? {}
           : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
-      return fakeHarness(calls, { waits, ...cue, ...(ended === undefined ? {} : { ended }) }, told);
+      return fakeHarness(calls, { ...end, ...cue }, told);
     }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
     return codexHarness({ program: "codex", env, ...provider });
