@@ -15,7 +15,6 @@ import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { NextStep } from "../applications/NextStep.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import { NOW } from "../preview/data/index.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { useFrameData } from "./frame-data.ts";
 
@@ -98,12 +97,12 @@ interface AppFrameProps {
 export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { workingOn, base } = useFrameData();
+  const { workingOn, base, now } = useFrameData();
   const rows = workingOn.map((application) => ({
     id: application.id,
     href: `${base}workspace/${application.id}`,
     role: application.role,
-    when: sinceShort(application.changed, NOW, language),
+    when: sinceShort(application.changed, now, language),
     company: application.company,
     step: <NextStep application={application} />,
   }));
