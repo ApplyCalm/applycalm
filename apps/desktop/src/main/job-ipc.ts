@@ -203,7 +203,7 @@ const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult 
 /** Serves the runs of every application, each turn of which tells the page when its feed changes. */
 export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs, providers } = services;
-  const answering = oneAtATime();
+  const [answering, approving] = [oneAtATime(), oneAtATime()];
   handle(window, CHANNELS.startJob, SentLinkSchema, async (sent) =>
     started(await runs.start(sent)),
   );
@@ -219,10 +219,11 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) => tailorAndFill(services, choice));
   handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) => runs.skip(Number(id)));
   // After a failed save the page reads the card again, which drops a change that no longer fits.
-  // A saved CV goes on to the fill turn, which is due on the site the person confirmed.
+  // A saved CV goes on to the fill turn, which is due on the site the person confirmed. Approvals
+  // go one at a time, so a second finds the first kept and writes no file over its CV.
   handle(window, CHANNELS.approveCv, CvApprovalSchema, async ({ application, kept }) => {
     try {
-      await approveCv(services.files, Number(application), kept);
+      await approving.inTurn(() => approveCv(services.files, Number(application), kept));
     } finally {
       services.changed(Number(application));
     }
