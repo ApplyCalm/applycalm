@@ -52,6 +52,7 @@ export const CHANNELS = {
   chooseCv: "job:choose-cv",
   skipJob: "job:skip",
   approveCv: "job:approve-cv",
+  takeControl: "job:take-control",
   jobChanged: "job:changed",
 } satisfies Record<string, string>;
 
@@ -123,6 +124,8 @@ export interface ApplyCalmBridge {
   readonly skipJob: (application: string) => Promise<void>;
   /** The person's Approve CV, which saves the tailored CV with the changes they kept. */
   readonly approveCv: (approval: CvApproval) => Promise<void>;
+  /** The person's Take control: the tab is theirs, and the turn that fills it ends. */
+  readonly takeControl: (application: string) => Promise<void>;
   /** Calls `listener` with each application whose feed changed, and returns the way to stop. */
   readonly onJobChanged: (listener: (application: string) => void) => () => void;
 }
