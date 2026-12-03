@@ -24,7 +24,8 @@ export function serveBrowser(window: BrowserWindow): () => WebContents {
   };
   const made = () => {
     if (tab !== undefined) return tab;
-    const opened = openTab(window, send);
+    // No application has a place for a download yet, so the tab cancels each one, as before.
+    const opened = openTab(window, send, () => undefined);
     opened.place(placed());
     tab = opened;
     return opened;
