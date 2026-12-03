@@ -11,6 +11,7 @@ import {
   answerQuestion,
   askQuestion,
   givenAnswers,
+  lastRunAsked,
   NoSuchQuestion,
   QuestionAnswered,
   savedAnswers,
@@ -203,4 +204,16 @@ void test("a field filled with the person's answer counts as answered, and with 
     assert.deepEqual(await lastEvents(folder, second.application, 1), [
       { kind: "filled", field: "Start date", from: "saved", at },
     ]);
+  }));
+
+void test("whether the application's latest run asked a question, answered or not", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder);
+    assert.equal(await inStore(folder, lastRunAsked(application)), false);
+    await atTime(folder, NOW, askQuestion(fill, { question: WHY }));
+    await reply(folder, application, 1, "Maps couriers read.");
+    assert.equal(await inStore(folder, lastRunAsked(application)), true);
+    await atTime(folder, NOW, endRun(fill, "ended"));
+    await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    assert.equal(await inStore(folder, lastRunAsked(application)), false);
   }));
