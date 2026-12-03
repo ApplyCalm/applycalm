@@ -187,6 +187,8 @@ interface ApplicationsProps {
   readonly selectedId?: string | undefined;
   /** The record of the chosen application, when it is not in progress. */
   readonly kept?: Kept | undefined;
+  /** Moves the chosen record's application to the status the person chose. */
+  readonly onMove?: ((status: Status) => void) | undefined;
   /** Where a row opens: an application in progress in the Workspace, any other in its record. */
   readonly hrefOf: (application: Listed) => string;
   readonly state: SettingsState;
@@ -256,7 +258,9 @@ function ApplicationsBody(props: ApplicationsProps) {
           ))}
         </div>
       </div>
-      {kept === undefined ? null : <ApplicationRecord key={kept.id} kept={kept} />}
+      {kept === undefined ? null : (
+        <ApplicationRecord key={kept.id} kept={kept} onMove={props.onMove} />
+      )}
     </div>
   );
 }

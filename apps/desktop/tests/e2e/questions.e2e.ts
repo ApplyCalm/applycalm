@@ -7,50 +7,14 @@ import { test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import {
-  browserBar,
-  handoff,
-  read,
-  tabPage,
-  toFill,
-  turnsIn,
-  type,
-  untilEnded,
-  upload,
-} from "./fill-steps.ts";
+import { browserBar, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { ANSWER, ANSWERED_TURN, ASK_TURN, DRAFT, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
 
 const FORM = forms.pageUrl("greenhouse");
-// Made-up data only (AGENTS.md, rule 8).
-const WHY = "Why do you want to work at Orchard Lane?";
-const DRAFT = "I have answered support questions about planning software for three years.";
-const ANSWER = "Community gardens run on volunteers, and I like helping them get the tools right.";
-const READY = "I filled the form with your answer and attached your CV. Read it, then submit.";
-
-/** The fill turn that fills what the profile answers, finds no saved answer, and asks. */
-const ASK_TURN = {
-  calls: [
-    read,
-    { name: "ac_profile_get", arguments: {} },
-    type("First name *", "Rana"),
-    type("Last name *", "Example"),
-    type("Email *", "rana@example.com"),
-    upload("Resume/CV *", "resume.pdf"),
-    { name: "ac_qa_lookup", arguments: { question: WHY } },
-    { name: "ac_ask_user", arguments: { question: WHY, draft: DRAFT } },
-  ],
-};
-/** The fill turn after the answer: it types the answer its task holds, and hands over. */
-const ANSWERED_TURN = {
-  calls: [
-    read,
-    type("Why do you want to work at Orchard Lane? *", { answerOf: WHY }),
-    handoff("ready_to_submit", READY),
-  ],
-};
 
 for (const language of ["en", "ar"] as const) {
   void test(

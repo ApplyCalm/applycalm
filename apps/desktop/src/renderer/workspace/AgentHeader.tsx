@@ -16,8 +16,14 @@ import { Facts } from "./Facts.tsx";
 import { useFitPick, useRunActions } from "./run-actions.ts";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
 
+interface StatusMenuProps {
+  readonly status: Status;
+  /** Moves the application to the status the person chose. A drawing's menu moves nothing. */
+  readonly onMove?: ((status: Status) => void) | undefined;
+}
+
 /** The current status, which opens "Move to", the menu of every status (from Huntr). */
-export function StatusMenu({ status }: { readonly status: Status }) {
+export function StatusMenu({ status, onMove }: StatusMenuProps) {
   const { t } = useTranslation();
   const mark = statusMark(status);
   return (
@@ -38,7 +44,13 @@ export function StatusMenu({ status }: { readonly status: Status }) {
               <Menu.GroupLabel className="px-2 pt-2 pb-1 text-small text-ink-muted">
                 {t("workspace.moveTo")}
               </Menu.GroupLabel>
-              <Menu.RadioGroup value={status}>
+              <Menu.RadioGroup
+                value={status}
+                onValueChange={(value: unknown) => {
+                  const chosen = STATUSES.find((choice) => choice === value);
+                  if (chosen !== undefined) onMove?.(chosen);
+                }}
+              >
                 {STATUSES.map((choice) => (
                   <Menu.RadioItem
                     key={choice}
@@ -92,13 +104,14 @@ function ApproveAction() {
 /** The one main action the application's state asks for, or none while the agent works. */
 function MainAction({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
+  const actions = useRunActions();
   // The employer's site is confirmed in its card only, beside the address it names, and a form
   // the agent handed over goes on in the browser, with Hand back beside the driving mark.
   const elsewhere = application.waiting === "site" || application.waiting === "form";
   if (application.waiting === undefined || elsewhere) return null;
   if (application.waiting === "ready")
     return (
-      <Button kind="main" icon={CircleCheck}>
+      <Button kind="main" icon={CircleCheck} onClick={() => actions?.move("applied")}>
         {t("workspace.markApplied")}
       </Button>
     );
@@ -132,6 +145,7 @@ function CompanyLine({ company, site }: { readonly company: string; readonly sit
 
 /** The open application's header: role, company and site, status, main action and facts. */
 export function AgentHeader({ application }: { readonly application: Application }) {
+  const actions = useRunActions();
   return (
     <header className="flex flex-col gap-3 border-b border-line px-4 pt-3 pb-4">
       <div className="flex items-start gap-2">
@@ -148,7 +162,7 @@ export function AgentHeader({ application }: { readonly application: Application
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <StatusMenu status={application.status} />
+          <StatusMenu status={application.status} onMove={actions?.move} />
           {closedBeforeApplying(application) ? <PostingMark /> : null}
         </div>
         <MainAction application={application} />

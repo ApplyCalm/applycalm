@@ -1,5 +1,6 @@
 // What the live run's buttons do. The preview's drawings give none, so their buttons do nothing.
 import { createContext, useContext, useState } from "react";
+import type { Status } from "../preview/model.ts";
 
 export interface RunActions {
   /** The person's answer on the site card, about the host it showed. */
@@ -13,6 +14,8 @@ export interface RunActions {
   readonly skip: () => void;
   /** The person's answer on question card `number`, saved for later applications when asked. */
   readonly answerQuestion: (number: number, text: string, save: boolean) => void;
+  /** The person's Mark as applied or "Move to". */
+  readonly move: (status: Status) => void;
 }
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);
