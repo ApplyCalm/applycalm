@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useLanguage } from "../i18n.ts";
+import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { Composer } from "./Composer.tsx";
@@ -21,18 +22,15 @@ import { type FitPick, FitPickContext, type RunActions, RunActionsContext } from
 function useJob(id: string): JobView | undefined {
   const [view, setView] = useState<JobView>();
   useEffect(() => {
-    let current = true;
-    const read = async () => {
-      const job = await window.applycalm.getJob(id);
-      if (current) setView(job);
-    };
+    const reads = latestReads(setView);
+    const read = () => reads.read(() => window.applycalm.getJob(id));
     void read();
     void window.applycalm.checkPosting(id);
     const stop = window.applycalm.onJobChanged((changed) => {
       if (changed === id) void read();
     });
     return () => {
-      current = false;
+      reads.stop();
       stop();
     };
   }, [id]);
