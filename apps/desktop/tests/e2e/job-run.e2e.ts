@@ -57,7 +57,11 @@ for (const language of ["en", "ar"] as const) {
           [false, true],
         );
         // The tab opened the job link, and nothing was ever sent to the form.
-        assert.ok(forms.requests.some((request) => request.path === "/employer"));
+        assert.ok(
+          forms.requests.some(
+            (request) => request.path === "/employer" && request.agent.includes("Electron/"),
+          ),
+        );
         assert.equal(
           forms.requests.some((request) => request.submit),
           false,

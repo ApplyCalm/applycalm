@@ -61,7 +61,12 @@ void test("a person opens a job's page in the tab, and nothing is submitted", LI
     const before = forms.requests.length;
     await openForm(app);
     const seen = forms.requests.slice(before);
-    assert.deepEqual(seen.at(0), { method: "GET", path: "/greenhouse", submit: false });
+    const first = seen.at(0);
+    assert.deepEqual(first === undefined ? undefined : [first.method, first.path, first.submit], [
+      "GET",
+      "/greenhouse",
+      false,
+    ]);
     assert.ok(!seen.some((request) => request.submit), "a request submitted the form");
     const address = app.page.getByRole("textbox", { name: "Address" });
     assert.equal(await address.inputValue(), forms.pageUrl("greenhouse"));

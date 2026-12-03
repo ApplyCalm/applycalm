@@ -48,14 +48,14 @@ const KESTREL: NewApplication = {
   company: "Kestrel Maps",
   roleTitle: "Frontend Engineer, Maps",
   location: "Remote",
-  sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
+  sourceUrl: "http://127.0.0.1:1/kestrel-maps/frontend",
   status: "needs_you",
 };
 const UNREAD: NewApplication = {
   company: null,
   roleTitle: null,
   location: null,
-  sourceUrl: "https://jobs.example.com/orchard-lane/support",
+  sourceUrl: "http://127.0.0.1:1/orchard-lane/support",
   status: "inbox",
 };
 
