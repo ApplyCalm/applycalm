@@ -10,9 +10,9 @@ Open, each after the one before: CV import on Codex (`cv-import-run`, 51), the l
 
 The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28), with the owner's choices in ARCHITECTURE §3.6, §4.4 and §4.5. On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
 
-On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 92, from tailoring to downloads (`downloads`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 22. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85 and 92 wait for the owner, so the measured pass fails on them.
+On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 92, from tailoring to downloads (`downloads`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 22. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92 and 93 wait for the owner, so the measured pass fails on them.
 
-Now: Next 14's popups and a form posted to a new window, on `popups` after `downloads`. Next step: the tab strip and who drives, once the engine opens child tabs.
+Now: Next 14's popups and a form posted to a new window, on `popups` after `downloads`. Next step: the live tab strip and who drives, after `workspace/kestrel/popup`.
 
 ## Next
 
