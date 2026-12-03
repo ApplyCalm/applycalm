@@ -37,7 +37,11 @@ async function keep({ workspace, folder, changed }: DownloadOptions, came: Came)
   try {
     // Before its job is recorded, the application has no folder to keep the file in.
     const dir = came.completed ? await workspace(applicationFolder(application)) : null;
-    const file = dir === null ? undefined : await keepDownload(path, join(folder, dir), name);
+    // A file the folder cannot take, as on a full disk, is not kept, and the feed says so.
+    const file =
+      dir === null
+        ? undefined
+        : await keepDownload(path, join(folder, dir), name).catch(() => undefined);
     const noted =
       file === undefined ? { file: downloadName(name), kept: false } : { file, kept: true };
     await workspace(noteDownload(application, noted));
