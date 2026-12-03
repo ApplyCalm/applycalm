@@ -2,21 +2,29 @@
 // step 9; DESIGN.md, The record of an application). Claude chose these while the owner was away
 // (PROGRESS, Questions 16).
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { addApplication, ApplicationNotFound, recordJob } from "../src/applications.ts";
+import {
+  addApplication,
+  ApplicationNotFound,
+  applicationFolder,
+  recordJob,
+} from "../src/applications.ts";
 import { listCvs } from "../src/cvs.ts";
 import { dueTurn } from "../src/fit.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { startRun } from "../src/runs.ts";
-import { keptRecord, moveApplication } from "../src/tracking.ts";
+import { keepAnswersFile, keptRecord, moveApplication } from "../src/tracking.ts";
 import { approved, atTime, BOARD, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder, plain } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const WHY = "Why do you want to work at Kestrel Maps?";
 const ANSWER = "Couriers read my maps every day, and I want to make them clearer.";
+const START = "When could you start?";
 const UNREAD = {
   company: null,
   roleTitle: null,
@@ -147,4 +155,23 @@ void test("no turn is due while the application is out of work, and the turn it 
     assert.equal(await inStore(folder, dueTurn(application)), "none");
     await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "needs_you"));
     assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
+void test("answers.json in the application's folder holds each answer given so far, in the order asked", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, askQuestion(fill, { question: WHY }));
+    await atTime(folder, NOW, askQuestion(fill, { question: START }));
+    const give = async (number: number, text: string) => {
+      await atTime(folder, NOW, answerQuestion(application, { number, text, save: false }));
+      await inStore(folder, keepAnswersFile(folder, application));
+      const dir = await inStore(folder, applicationFolder(application));
+      return JSON.parse(await readFile(join(folder, dir ?? "", "answers.json"), "utf8"));
+    };
+    assert.deepEqual(await give(2, "From 1 March"), [{ question: START, answer: "From 1 March" }]);
+    assert.deepEqual(await give(1, ANSWER), [
+      { question: WHY, answer: ANSWER },
+      { question: START, answer: "From 1 March" },
+    ]);
   }));
