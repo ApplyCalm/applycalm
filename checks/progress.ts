@@ -23,7 +23,8 @@ function logDates(text: string): string[] {
 export function findProgressFaults(text: string): Finding[] {
   const findings: Finding[] = [];
   for (const heading of headings) {
-    const times = text.split("\n").filter((line) => line === heading).length;
+    // Markdown reads a heading with spaces after it as the same heading.
+    const times = text.split("\n").filter((line) => line.trimEnd() === heading).length;
     if (times === 0) {
       findings.push(
         fault(`The heading "${heading}" is missing.`, `Add the heading "${heading}" back.`),
