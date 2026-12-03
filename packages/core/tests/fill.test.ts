@@ -8,7 +8,7 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { addApplication, recordJob, type NewApplication } from "../src/applications.ts";
 import { addCv } from "../src/cvs.ts";
-import { handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
+import { handBack, handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { addEntry, type Entry, type Profile, saveProfile } from "../src/profile.ts";
 import {
@@ -222,4 +222,26 @@ void test("a fill turn the person took control of keeps why it ended, and the fi
       { ...took, at: iso(NOW + MINUTE) },
     ]);
     assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
+void test("Hand back after a handoff that waits on the person puts the application back in progress", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const next = { reason: "button_needs_human" as const, message: "Press Next." };
+    await atTime(folder, NOW + MINUTE, handOff(fill, next));
+    await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
+    await inStore(folder, handBack(application));
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
+void test("Hand back leaves a form ready to submit as ready", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
+    await atTime(folder, NOW + MINUTE, handOff(fill, ready));
+    await inStore(folder, handBack(application));
+    assert.deepEqual(await status(folder), [{ status: "ready" }]);
   }));
