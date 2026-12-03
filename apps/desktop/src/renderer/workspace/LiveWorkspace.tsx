@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { JobView } from "../../shared/job.ts";
+import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useLanguage } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -76,6 +76,12 @@ async function moved(application: string, status: Status): Promise<void> {
   if (!atWork(status)) location.hash = `#applications/${application}`;
 }
 
+/** Whether the message box holds a message the main process takes (Questions 19). */
+const sendable = (text: string): boolean => {
+  const length = text.trim().length;
+  return length > 0 && length <= MESSAGE_MAX;
+};
+
 /** Take control while the agent fills the tab, or Hand back, which goes on with the fill. */
 function controlOf(application: Application | undefined, id: string): Control | undefined {
   if (application?.agentDriving === true && application.agentReads !== true)
@@ -139,7 +145,11 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
               )}
               <Composer
                 working={view?.working === true}
-                off
+                off={view === undefined}
+                canSend={sendable}
+                onSend={(text) => {
+                  void window.applycalm.sendJobMessage({ application: id, text });
+                }}
                 onStop={() => {
                   void window.applycalm.stopJob(id);
                 }}

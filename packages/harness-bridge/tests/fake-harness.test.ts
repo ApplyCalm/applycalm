@@ -41,7 +41,11 @@ const PROPOSAL: ImportProposal = {
  * One turn of `calls` on an import of FILE, ending as `end` says: how it ended, or the error it
  * failed with, and every proposal the tool server passed on.
  */
-async function turnOf(calls: Parameters<typeof fakeHarness>[0], end: FakeEnd = {}) {
+async function turnOf(
+  calls: Parameters<typeof fakeHarness>[0],
+  end: FakeEnd = {},
+  told?: (task: string) => Promise<void>,
+) {
   const received: ImportProposal[] = [];
   const tools = await startImportTools({ files: [FILE], propose: (p) => received.push(p) });
   try {
@@ -53,7 +57,7 @@ async function turnOf(calls: Parameters<typeof fakeHarness>[0], end: FakeEnd = {
       server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
     };
     const status = await Effect.runPromise(
-      Effect.match(fakeHarness(calls, end).runTurn(turn), {
+      Effect.match(fakeHarness(calls, end, told).runTurn(turn), {
         onFailure: (error) => error,
         onSuccess: (ended) => ended,
       }),
@@ -85,6 +89,15 @@ void test("a turn with no tool call ends with nothing handed back", async () => 
   const { status, received } = await turnOf([]);
   assert.equal(status, "completed");
   assert.deepEqual(received, []);
+});
+
+void test("the fake hands each turn's task to the test that reads what the agent was told", async () => {
+  const seen: string[] = [];
+  const { status } = await turnOf([], {}, async (task) => {
+    seen.push(task);
+  });
+  assert.equal(status, "completed");
+  assert.deepEqual(seen, ["APPLYCALM_TASK"]);
 });
 
 void test("a fake turn can stop as Codex stops mid-turn, after its calls reached the tools", async () => {

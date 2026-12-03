@@ -24,7 +24,12 @@ const unread: JobView["application"] = {
   changedAt: at(0),
   postingClosedAt: null,
 };
-const view = (runs: readonly JobRun[], working = false, application = unread): JobView => ({
+const view = (
+  runs: readonly JobRun[],
+  working = false,
+  application = unread,
+  messages: JobView["messages"] = [],
+): JobView => ({
   application,
   runs,
   working,
@@ -34,6 +39,7 @@ const view = (runs: readonly JobRun[], working = false, application = unread): J
   tailored: null,
   drives: false,
   fillDue: false,
+  messages,
 });
 const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
   state,
@@ -300,4 +306,22 @@ void test("the person's approval marks each change kept or dropped, with its tim
     step: "savedPdf",
     detail: "resume.pdf",
   });
+});
+
+void test("the person's messages show at their time: after the runs that started before, before the runs after", () => {
+  const first = run([ask]);
+  const second: JobRun = { state: "ended", startedAt: at(27), endedAt: at(29), events: [] };
+  const messages = [
+    { text: "Lead with the map work, please.", sentAt: at(26) },
+    { text: "اذكر خبرتي في الخرائط أولًا.", sentAt: at(28) },
+  ];
+  const shown = applicationOf(view([first, second], false, unread, messages), WORDS, NOW);
+  assert.deepEqual(
+    shown.feed.map((item) => (item.kind === "person" ? item.text : item.kind)),
+    [LINK, "run", "site", messages[0]?.text, "run", messages[1]?.text],
+  );
+  assert.deepEqual(
+    shown.feed.filter((item) => item.kind === "person").map((item) => item.at),
+    [new Date(at(0)), new Date(at(26)), new Date(at(28))],
+  );
 });
