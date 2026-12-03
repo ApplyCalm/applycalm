@@ -2,7 +2,7 @@
 // it (ARCHITECTURE §4.4 and §4.5). A change here is the owner's to read line by line (AGENTS.md,
 // rule 28).
 import { realpath, stat } from "node:fs/promises";
-import { isAbsolute, join, normalize, relative, sep } from "node:path";
+import { isAbsolute, join, normalize, sep } from "node:path";
 import type { ElementHandle, Page } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import { type Act, type ActRefusal, decideAct, type Element as Control } from "./guard/act.ts";
@@ -19,10 +19,9 @@ export interface ActScope {
 
 /**
  * `not_read`: the tab's page has not been read since it came. `not_a_file`: an upload names no
- * regular file. `in_downloads`: the file came from a page (§4.5). `no_such_option`: the <select>
- * has no option of that value or label.
+ * regular file. `no_such_option`: the <select> has no option of that value or label.
  */
-type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "in_downloads" | "no_such_option";
+type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "no_such_option";
 
 export type ActResult =
   | { readonly acted: true }
@@ -76,11 +75,6 @@ async function resolve(act: Act, folder: string): Promise<Resolved | Unresolved>
   return { act: { ...act, path: file }, folder: await realpath(folder) };
 }
 
-function inDownloads(file: string, folder: string): boolean {
-  const inside = relative(join(folder, "downloads"), file);
-  return !isAbsolute(inside) && inside.split(sep)[0] !== "..";
-}
-
 /**
  * The parts of an element the engine reads on the page. The engine compiles without the page's
  * types, and the tests with them, so every node has the name this asks for.
@@ -128,11 +122,9 @@ async function perform(
   element: ElementHandle,
   control: Control,
   act: ElementAct,
-  folder: string,
 ): Promise<ActResult> {
   const timeout = { timeout: ACT_MS };
   if (act.kind === "select") return choose(element, control, act.option);
-  if (act.kind === "upload" && inDownloads(act.path, folder)) return { refused: "in_downloads" };
   if (act.kind === "type") await element.fill(act.text, timeout);
   else if (act.kind === "check") await element.setChecked(act.checked, timeout);
   else if (act.kind === "press") await element.press(act.key, timeout);
@@ -172,9 +164,7 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return { handoff: decision.reason };
-  return perform(element, control, on.act, on.folder).catch((cause: unknown) =>
-    failedAct(cause, on.folder),
-  );
+  return perform(element, control, on.act).catch((cause: unknown) => failedAct(cause, on.folder));
 }
 
 async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Promise<ActResult> {
