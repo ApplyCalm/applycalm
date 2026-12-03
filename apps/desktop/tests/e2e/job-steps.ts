@@ -1,9 +1,11 @@
 // What the end-to-end tests of a job's run share: the job the fake harness records, its first
 // turn's calls, the person's steps on the page, and the application's runs as the workspace keeps
 // them.
+import { readFileSync } from "node:fs";
+import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import type { FeedEvent } from "../../src/shared/job.ts";
-import { STEP_MS } from "./app.ts";
+import { fakeTasksFile, STEP_MS } from "./app.ts";
 import type { Say } from "./messages.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -74,3 +76,15 @@ export async function untilKind(page: Page, kind: FeedEvent["kind"]): Promise<vo
   };
   await held();
 }
+
+const readTask = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.String));
+
+/** The data of each task the fake harness was given in the app on `userData`, as JSON, the first first. */
+export const toldData = (userData: string): string[] =>
+  readFileSync(fakeTasksFile(userData), "utf8")
+    .trimEnd()
+    .split("\n")
+    .map((line) => {
+      const task = readTask(line);
+      return task.slice(task.lastIndexOf("\n") + 1);
+    });
