@@ -8,8 +8,9 @@ import { AgentHeader } from "./AgentHeader.tsx";
 import { Composer } from "./Composer.tsx";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { Feed } from "./Feed.tsx";
-import { LiveBrowserPane } from "./LiveBrowser.tsx";
+import { type Control, LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
+import type { Application } from "../preview/model.ts";
 import { type FitPick, FitPickContext, type RunActions, RunActionsContext } from "./run-actions.ts";
 
 /** Application `id` and its runs, read again each time the main process says its feed changed. */
@@ -61,6 +62,15 @@ const actionsFor = (application: string): RunActions => ({
     void window.applycalm.skipJob(application);
   },
 });
+
+/** Take control while the agent fills the tab, or Hand back, which goes on with the fill. */
+function controlOf(application: Application | undefined, id: string): Control | undefined {
+  if (application?.agentDriving === true && application.agentReads !== true)
+    return { take: () => void window.applycalm.takeControl(id) };
+  if (application?.handBack === true)
+    return { handBack: () => void window.applycalm.tryJobAgain(id) };
+  return undefined;
+}
 
 /** The CV picked on application `id`'s fit card, which the card and the header share. */
 function useFitPickOf(id: string): FitPick {
@@ -123,7 +133,11 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 }}
               />
             </div>
-            <LiveBrowserPane agent={view?.working === true} />
+            <LiveBrowserPane
+              agent={application?.agentDriving === true}
+              reads={application?.agentReads === true}
+              control={controlOf(application, id)}
+            />
           </AppFrame>
         </CvKeepContext>
       </FitPickContext>
