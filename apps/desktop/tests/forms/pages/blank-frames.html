@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- A made-up careers page with empty frames, as ad and tracking slots leave, and a picture the
+     server never answers, so the page never ends loading while its form is there to fill. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply to Orchard Lane</title>
+  </head>
+  <body>
+    <h1>Apply to Orchard Lane</h1>
+    <form>
+      <label for="first_name">First name</label>
+      <input id="first_name" name="first_name" type="text" />
+    </form>
+    <iframe title="Blank slot" src="about:blank"></iframe>
+    <iframe title="Empty slot"></iframe>
+    <img src="/never" alt="" width="1" height="1" />
+    <script>
+      const slot = document.createElement("iframe");
+      slot.title = "Script slot";
+      document.body.append(slot);
+    </script>
+  </body>
+</html>
