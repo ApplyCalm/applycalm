@@ -204,7 +204,7 @@
     "skip": "Skip",
     "chosen": "You chose Tailor and fill",
     "skipped": "You chose Skip, and the application moved to Archived",
-    "reopened": "You chose Skip, then moved the application back to In progress",
+    "reopened": "You chose Skip, then moved the application out of Archived",
     "cv": "CV for this job",
     "proposed": "Proposed",
     "why": "Why {{cv}}"
