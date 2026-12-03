@@ -71,6 +71,7 @@ export const CHANNELS = {
   moveApplication: "applications:move",
   getRecord: "applications:record",
   checkPosting: "applications:check-posting",
+  savedCv: "applications:saved-cv",
   listSavedAnswers: "answers:list",
   editSavedAnswer: "answers:edit",
   removeSavedAnswer: "answers:remove",
@@ -172,6 +173,8 @@ export interface ApplyCalmBridge {
    * §6.3). When it closed, the main process tells the page as it tells of a changed feed.
    */
   readonly checkPosting: (application: string) => Promise<void>;
+  /** The CV application `application` sent, as Approve CV printed it. */
+  readonly savedCv: (application: string) => Promise<PrintableCv>;
   /** Every answer the person saved on a question card, the one changed last first. */
   readonly listSavedAnswers: () => Promise<readonly SavedAnswer[]>;
   /** Keeps the person's new words for a saved answer. */

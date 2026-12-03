@@ -3,7 +3,6 @@
 // keeps the card as approved, so a later edit of My profile leaves that record (Questions 13).
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { applicationFolder } from "@applycalm/core/applications";
 import { listCvs } from "@applycalm/core/cvs";
 import { listEntries, loadProfile } from "@applycalm/core/profile";
 import type { RunEvent } from "@applycalm/core/run-events";
@@ -11,11 +10,11 @@ import { approveTailoring, NoTailoringWaiting, waitingTailoring } from "@applyca
 import { cvDocx } from "@applycalm/resume-engine/docx";
 import type { Patch } from "@applycalm/resume-engine/patches";
 import type { FontFile } from "@applycalm/resume-engine/print";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import type { i18n } from "i18next";
-import { PrintableCvSchema } from "../shared/cv-sheet.ts";
-import { type TailoredCv, TailoredCvSchema } from "../shared/job.ts";
+import type { TailoredCv } from "../shared/job.ts";
 import { cvWords } from "./cv-printable.ts";
+import { folderOf, parseSaved, SAVED } from "./cv-saved.ts";
 import { tailoredCard, tailoredPrint } from "./cv-tailored.ts";
 import { printCv } from "./print-cv.ts";
 import type { Workspace } from "./workspace.ts";
@@ -30,12 +29,6 @@ export interface TailoredFiles {
   readonly faces: () => Promise<FontFile[]>;
 }
 
-const SAVED = "resume.json";
-/** What resume.json holds: the CV as printed, and its card as the person approved it. */
-const parseSaved = Schema.decodeUnknownSync(
-  Schema.fromJsonString(Schema.Struct({ printed: PrintableCvSchema, card: TailoredCvSchema })),
-);
-
 /** CV `id` and the profile it is built on, with its language's words. */
 const sourceOf = (id: number, messages: i18n) =>
   Effect.gen(function* () {
@@ -43,14 +36,6 @@ const sourceOf = (id: number, messages: i18n) =>
     if (cv === undefined) return yield* Effect.die(new Error(`No CV ${id} to tailor.`));
     const [profile, entries] = [yield* loadProfile, yield* listEntries];
     return { cv, profile, entries, words: cvWords(messages, cv.language) };
-  });
-
-/** The folder of application `id`, which recording its job made. */
-const folderOf = (folder: string, id: number) =>
-  Effect.gen(function* () {
-    const dir = yield* applicationFolder(id);
-    if (dir === null) return yield* Effect.die(new Error(`Application ${id} has no folder.`));
-    return join(folder, dir);
   });
 
 /** The tailoring of `application` that waits on the person, its CV and the application's folder. */
