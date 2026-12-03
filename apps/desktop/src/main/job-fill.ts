@@ -1,0 +1,99 @@
+// The fill turn after Approve CV (PRD, Journey B steps 6 and 8): the agent fills the form on the
+// employer's site the person confirmed, in the tab it drives until the person takes it or the
+// agent hands it over (ARCHITECTURE §4.3), and stops before Submit. The run keeps each field
+// ApplyCalm saw the agent fill and each file it attached (Questions 14).
+import { elementsOf } from "@applycalm/browser-engine/elements";
+import type { Act } from "@applycalm/browser-engine/guard/act";
+import type { TabOwner } from "@applycalm/browser-engine/owner";
+import { handedOver, keepAttached, keepFilled } from "@applycalm/core/fill";
+import { recordedJob } from "@applycalm/core/fit";
+import { runsOf } from "@applycalm/core/runs";
+import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
+import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
+import { startFillTools } from "@applycalm/harness-bridge/tools/server";
+import { Effect } from "effect";
+import type { NextTurns } from "./job-next.ts";
+import type { TurnScope } from "./job-run.ts";
+
+/** What the fill turn of `application` reads: the job, the form's address and the approved CV. */
+const fillData = (folder: string, application: number) =>
+  Effect.gen(function* () {
+    const job = yield* recordedJob(folder, application);
+    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    const site = events.findLast((event) => event.kind === "site");
+    const approved = events.findLast((event) => event.kind === "tailorApproved");
+    if (site?.kind !== "site" || approved?.kind !== "tailorApproved")
+      return yield* Effect.die(new Error(`Application ${application} has no form to fill.`));
+    return { job, form: site.address, file: approved.file };
+  });
+
+/** What an act the agent made filled, as the run keeps it, if it filled anything. */
+function keptOf(run: number, action: Act, field: string) {
+  if (action.kind === "type") return keepFilled(run, { field, value: action.text });
+  if (action.kind === "select") return keepFilled(run, { field, value: action.option });
+  if (action.kind === "check" && action.checked) return keepFilled(run, { field, value: field });
+  if (action.kind === "upload") return keepAttached(run, { field, file: action.path });
+  return undefined;
+}
+
+/** The application a fill turn fills in, and its run. */
+interface FillIds {
+  readonly application: number;
+  readonly run: number;
+}
+
+/**
+ * The tab's tools of fill run `run`, as the agent drives the tab for `owner`. Acts and moves stop
+ * once the tab is the person's, or once the agent handed it over. Each act that filled a field is
+ * kept, under the name the agent's latest read gave the field.
+ */
+function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwner): BrowserRun {
+  const { application, run } = ids;
+  let tree = "";
+  const mayAct = async () => {
+    owner.agentMay();
+    if (await next.workspace(handedOver(run))) owner.toPerson();
+    owner.agentMay();
+  };
+  return {
+    snapshot: async () => {
+      const read = await base.snapshot();
+      if ("read" in read) tree = read.read.tree;
+      return read;
+    },
+    navigate: async (target) => {
+      await mayAct();
+      return base.navigate(target);
+    },
+    act: async (action) => {
+      await mayAct();
+      const result = await owner.agentActs(() => base.act(action));
+      const field = "ref" in action ? (elementsOf(tree).get(action.ref)?.name ?? "") : "";
+      const kept = "acted" in result ? keptOf(run, action, field) : undefined;
+      if (kept !== undefined) {
+        await next.workspace(kept);
+        next.changed(application);
+      }
+      return result;
+    },
+  };
+}
+
+/** The fill turn of `application`, whose job link is `link`. */
+export async function fillingTurn(
+  next: NextTurns,
+  application: number,
+  link: string,
+): Promise<TurnScope> {
+  const { job, form, file } = await next.workspace(fillData(next.folder, application));
+  return {
+    application,
+    link,
+    turn: fillTurn(job, form, file),
+    tools: async ({ run, browser, drive }) => {
+      const owner = drive();
+      const scope = { folder: next.folder, application, run };
+      return startFillTools(scope, filling(next, scope, await browser(), owner));
+    },
+  };
+}
