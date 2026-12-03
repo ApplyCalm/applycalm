@@ -2,7 +2,7 @@
 // person's in the tab gives it to them at once, as Take control and the agent's handoff do, and
 // the agent acts on it no more. A change here is the owner's to read line by line (rule 28).
 import type { WebContents } from "electron";
-import { agentActsOn, asAgent, presses } from "./presses.ts";
+import { agentActsOn, agentDrivesPresses, asAgent, personTakes, presses } from "./presses.ts";
 
 /** The words an act of the agent's is refused with once the tab is the person's. */
 const PERSONS = "The tab is the person's now.";
@@ -22,14 +22,18 @@ export interface TabOwner {
 }
 
 /**
- * The agent drives `page` from now. The person's first click or key outside the agent's acts gives
- * them the tab and calls `onTaken`, once; input after the tab is theirs calls nothing.
+ * The agent drives `page` from now, and a press the person made before counts for no form. Their
+ * first click or key outside the agent's acts gives them the tab and calls `onTaken`, once, and
+ * counts for no form either; input after the tab is theirs calls nothing.
  */
 export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   let persons = false;
+  const watch = {};
+  agentDrivesPresses(page, watch);
   const input = (_event: unknown, seen: { readonly type: string }) => {
     if (persons || agentActsOn(page) || !presses(seen.type)) return;
     persons = true;
+    personTakes(page, watch, seen);
     onTaken();
   };
   page.on("before-mouse-event", input);
@@ -45,9 +49,11 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
     agentMay,
     toPerson: () => {
       persons = true;
+      personTakes(page, watch);
     },
     stop: () => {
       persons = true;
+      personTakes(page, watch);
       page.off("before-mouse-event", input);
       page.off("before-input-event", input);
     },
