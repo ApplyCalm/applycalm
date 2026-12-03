@@ -100,6 +100,9 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
     response
       .writeHead(302, { location: `http://www.linkedin.com:${port}/company/orchard-lane` })
       .end();
+  // A link the person follows that leads on to the restricted site's account page.
+  else if (path === "/to-account")
+    response.writeHead(302, { location: `http://www.linkedin.com:${port}/account` }).end();
   else if (path === "/cv.pdf") {
     const attachment = { "content-disposition": 'attachment; filename="cv.pdf"' };
     response.writeHead(200, { "content-type": "application/pdf", ...attachment }).end("%PDF-1.4");
