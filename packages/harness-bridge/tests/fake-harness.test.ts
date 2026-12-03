@@ -45,6 +45,7 @@ async function turnOf(
   calls: Parameters<typeof fakeHarness>[0],
   end: FakeEnd = {},
   told?: (task: string) => Promise<void>,
+  said?: HarnessTurn["said"],
 ) {
   const received: ImportProposal[] = [];
   const tools = await startImportTools({ files: [FILE], propose: (p) => received.push(p) });
@@ -55,6 +56,7 @@ async function turnOf(
       compactPrompt: "APPLYCALM_COMPACT_PROMPT",
       task: "APPLYCALM_TASK",
       server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
+      ...(said === undefined ? {} : { said }),
     };
     const status = await Effect.runPromise(
       Effect.match(fakeHarness(calls, end, told).runTurn(turn), {
@@ -98,6 +100,24 @@ void test("the fake hands each turn's task to the test that reads what the agent
   });
   assert.equal(status, "completed");
   assert.deepEqual(seen, ["APPLYCALM_TASK"]);
+});
+
+void test("a fake turn says its words after its calls, as Codex hands on the agent's answer", async () => {
+  const said: string[] = [];
+  const keep = (words: string) => {
+    said.push(words);
+    return Promise.resolve();
+  };
+  const calls = [{ name: "ac_profile_import_propose", arguments: PROPOSAL }];
+  const { status, received } = await turnOf(
+    calls,
+    { says: "Your CV has one job." },
+    undefined,
+    keep,
+  );
+  assert.equal(status, "completed");
+  assert.deepEqual(received, [PROPOSAL]);
+  assert.deepEqual(said, ["Your CV has one job."]);
 });
 
 void test("a fake turn can stop as Codex stops mid-turn, after its calls reached the tools", async () => {
