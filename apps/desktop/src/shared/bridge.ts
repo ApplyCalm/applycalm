@@ -5,7 +5,14 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvRow } from "./cvs.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
-import type { CvApproval, CvChoice, JobView, SiteAnswer, StartJobResult } from "./job.ts";
+import type {
+  CvApproval,
+  CvChoice,
+  JobView,
+  QuestionAnswer,
+  SiteAnswer,
+  StartJobResult,
+} from "./job.ts";
 import type {
   CertificationInput,
   ContactInput,
@@ -54,6 +61,7 @@ export const CHANNELS = {
   approveCv: "job:approve-cv",
   takeControl: "job:take-control",
   handBack: "job:hand-back",
+  answerQuestion: "job:answer-question",
   jobChanged: "job:changed",
 } satisfies Record<string, string>;
 
@@ -129,6 +137,8 @@ export interface ApplyCalmBridge {
   readonly takeControl: (application: string) => Promise<void>;
   /** The person's Hand back: the application is in progress again, and the fill goes on. */
   readonly handBack: (application: string) => Promise<void>;
+  /** Keeps the person's answer on a question card, and goes on with the fill once none waits. */
+  readonly answerQuestion: (answer: QuestionAnswer) => Promise<void>;
   /** Calls `listener` with each application whose feed changed, and returns the way to stop. */
   readonly onJobChanged: (listener: (application: string) => void) => () => void;
 }
