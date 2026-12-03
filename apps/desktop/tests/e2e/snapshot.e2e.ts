@@ -386,7 +386,7 @@ void test(
     // A dropdown that is not a <select> needs clicks, so it goes to the person, as the owner chose
     // on 2026-12-02.
     assert.deepEqual(consent["country"], { handoff: "button_needs_human" });
-    // The choice is made, and the form the page then sends is the person's to send (§4.5).
+    // The choice is made, and the form the page then sends is the person's to send (§4.4).
     const posted = { handoff: "button_needs_human", pagePosted: true };
     assert.deepEqual([consent["posting"], consent["chose"]], [posted, "March"]);
     // With ten tabs open, the tab refuses the post at its limit, and the person still hears of it.

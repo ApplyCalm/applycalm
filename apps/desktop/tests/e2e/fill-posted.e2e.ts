@@ -38,8 +38,8 @@ void test(
       const [chose, ...more] = heard(app.userData, "ac_browser_act");
       assert.deepEqual(more, []);
       const { message } = Schema.decodeUnknownSync(Refused)(chose).content[0].text;
-      assert.match(message, /The choice is made/);
-      assert.match(message, /new window/);
+      // The words fit any act and either window, as Gemini asked on #111.
+      assert.match(message, /^The act is done, and the page then tried to send the form/);
       assert.equal(await tabPage(app, FORM).locator("#start").inputValue(), "March");
       // The choice is in the field, so the feed keeps it, as the ready card counts it (Gemini, #111).
       assert.ok((await kindsShown(app.page)).includes("filled"));
