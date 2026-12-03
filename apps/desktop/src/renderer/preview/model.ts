@@ -116,10 +116,15 @@ export type FeedItem =
   | {
       readonly kind: "question";
       readonly at: Date;
+      /** The question's number in its application, by which the live card sends the answer. */
+      readonly number?: number;
       readonly question: string;
+      /** The agent's draft, and once sent, the person's answer. */
       readonly draft: string;
       readonly sentAt?: Date;
       readonly saved: boolean;
+      /** A question about this job only, whose answer the person may not save. */
+      readonly saveable?: false;
     }
   | {
       readonly kind: "ready";
