@@ -25,7 +25,7 @@ Now: the owner's posted-form rule (`guard-posts`), then the council on 110 to 11
 11. Once pull request 19 is merged, add the root `package.json` to `checks/judge-paths.txt` in a pull request of its own, as the owner chose on 2026-12-01. Adding it on the branch of 19 would make CI refuse 6f413ad, an earlier commit there that changed the root scripts with app code.
 12. When the browser is built, keep only the open application's tabs alive, and add a check that fails when the app's idle memory footprint grows past a budget. Ask the owner for the number ([ARCHITECTURE §1](./docs/ARCHITECTURE.md)).
 13. Done on 2026-12-03 (113).
-14. Finish ARCHITECTURE §4.5's new windows: have the relay announce each child tab to Playwright. A post with no act in hand is refused with no word (Questions 32).
+14. Finish ARCHITECTURE §4.5's new windows: have the relay announce each child tab to Playwright. Build what §4.4 says of a refused form: the tab goes to the person during a turn, and a line names the site with Send it.
 15. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
 16. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
 17. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
@@ -112,7 +112,7 @@ Each one waits for the owner.
 29. Keep or change Claude's choice of 2026-12-03 for the tab (Next 36): a load ends at 30 s, a read at 10 s as in T3 Code, and a page that asks to stay from `beforeunload` keeps the tab.
 30. Keep or change Claude's choice of 2026-12-03 (106): a read waits for a frame on its way, to its limit, as in T3 Code. Electron tells of no frame removed on its way, so the wait looks for one every 100 ms.
 31. Keep or change Claude's choice of 2026-12-03 (107): Playwright leaves a restricted site's page once the step in hand ends. A restricted frame on an allowed page keeps it.
-32. Say whether a form a page sends by `fetch`, staying on the page, or by GET needs a rule too: the owner's rule of 2026-12-03 (§4.4) covers posted forms only. An act whose page then posts to a new window answers the agent `button_needs_human`, and its choice is kept as filled. A post with no act in hand is refused with no word.
+32. Say whether a form a page sends by `fetch`, staying on the page, or by GET needs a rule too: the owner's rule of 2026-12-03 (§4.4) covers posted forms only. An act whose page then posts to a new window answers the agent `button_needs_human`, and its choice is kept as filled.
 33. Keep or change Claude's choice of 2026-12-03 for Next 61: after the person moves an application out of work, a late answer, card choice or tailoring is still kept, and the status they chose stays. A ready card shows the form as at its handoff, and `personDrives` counts a first turn, which moves the tab without driving it. A queued move out of work gives way to a later move.
 34. Say where a failure of the app's own background work shows. A download whose place in the workspace cannot be made, or whose feed note cannot be written, rises as Electron's main-process error, and the download is cancelled or kept with no note. CodeRabbit asked that it be caught and logged, which rule 14 forbids. Claude recommends a note in the application's feed.
 
