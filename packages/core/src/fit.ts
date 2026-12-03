@@ -146,9 +146,18 @@ const lastOfCard = (application: number) =>
     return cards.at(-1);
   });
 
-/** The fit card of `application` that waits on the person, in whichever run proposed it. */
+/**
+ * The fit card of `application` that waits on the person, in whichever run proposed it. Skip
+ * archives the application, so a skipped card whose application is at work was moved back by the
+ * person, and it waits again (Next 13).
+ */
 const waitingFit = (application: number) =>
-  Effect.map(lastOfCard(application), (last) => (last?.kind === "fit" ? last.run : undefined));
+  Effect.gen(function* () {
+    const last = yield* lastOfCard(application);
+    if (last?.kind === "fit") return last.run;
+    if (last?.kind !== "skip") return undefined;
+    return AT_WORK.includes(yield* statusOf(application)) ? last.run : undefined;
+  });
 
 /** Fails once `application` has a fit card, waiting or answered: a job gets one CV proposal. */
 const noCardYet = (application: number) =>
