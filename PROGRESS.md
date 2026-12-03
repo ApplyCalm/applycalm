@@ -97,4 +97,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 Drew Saved answers on made-up data: the list and its search, which keeps the answers that hold every word typed, an answer's form with Remove's dialog, the answers not read, and a first run's empty page. The 64 pictures wait for the owner (Questions 17).
+- 2026-12-03 Saved answers is live: three IPC calls, each with a schema, list, change and remove the answers the person saved on question cards, and no destination says it is not built any more. The storage tests failed first; the end-to-end journey passes in English and Arabic.
