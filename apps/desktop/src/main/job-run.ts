@@ -124,6 +124,8 @@ export interface JobRuns {
   readonly drives: (application: number) => boolean;
   /** The application whose turn last used the tab, or undefined when none did since the start. */
   readonly tabUser: () => number | undefined;
+  /** Whether no turn drives the tab now, or the person took it from the one that does. */
+  readonly personDrives: () => boolean;
 }
 
 /** What every turn of the runs shares. */
@@ -137,6 +139,8 @@ interface Runs {
   readonly stoppedBy: WeakMap<Fiber.Fiber<string, unknown>, StoppedBy>;
   /** Who drives the tab, for each application whose turn at work drives it. */
   readonly driven: Map<number, Driven>;
+  /** The drives the person took, by a click or key in the tab or by Take control. */
+  readonly taken: WeakSet<Driven>;
   readonly readerFor: (application: number) => Promise<PageReader>;
 }
 
@@ -146,6 +150,8 @@ interface Runs {
  */
 async function tookControl(runs: Runs, application: number, driven: Driven): Promise<void> {
   driven.owner.toPerson();
+  // Before the turn has ended, the tab is already the person's: a form they send opens.
+  runs.taken.add(driven);
   if (runs.driven.get(application) !== driven) return;
   if (await runs.options.workspace(handedOver(driven.run))) return;
   const fiber = runs.working.get(application);
@@ -247,6 +253,10 @@ async function finish(runs: Runs, scope: TurnScope, begun: Begun): Promise<boole
   }
 }
 
+/** Whether no turn drives the tab, or the person took it from the one that does. */
+const personDrives = (runs: Runs): boolean =>
+  runs.working.size === 0 || [...runs.driven.values()].some((driven) => runs.taken.has(driven));
+
 /** The runs of every application, one turn at a time, since the app has one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
@@ -262,7 +272,8 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     return reading.reader;
   };
   const stoppedBy = new WeakMap<Fiber.Fiber<string, unknown>, StoppedBy>();
-  const runs: Runs = { options, working, asked, stoppedBy, driven: new Map(), readerFor };
+  const owners = { driven: new Map<number, Driven>(), taken: new WeakSet<Driven>() };
+  const runs: Runs = { options, working, asked, stoppedBy, ...owners, readerFor };
 
   // Turns start one at a time, so a second press cannot start a turn the first one misses, and
   // `when` is asked just before the turn starts, after every turn queued before it.
@@ -308,6 +319,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     },
     drives: (application) => runs.driven.has(application),
     tabUser: () => reading?.application,
+    personDrives: () => personDrives(runs),
   };
 }
 
