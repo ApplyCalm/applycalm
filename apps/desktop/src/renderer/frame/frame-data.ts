@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import { NOW } from "../preview/data/index.ts";
 import type { Application } from "../preview/model.ts";
 
 /** What the frame shows of the person's own data: their applications in progress and name. */
@@ -8,10 +9,12 @@ export interface FrameData {
   readonly person: { readonly first: string; readonly initial: string } | undefined;
   /** What starts each address in the frame: "#" in the app, "#preview/" on a preview page. */
   readonly base: string;
+  /** The time each row's last change counts from: when the app read them, or the preview's own. */
+  readonly now: Date;
 }
 
 /** The frame of a first run: nothing in progress and no profile yet. */
-export const FIRST_RUN: FrameData = { workingOn: [], person: undefined, base: "#" };
+export const FIRST_RUN: FrameData = { workingOn: [], person: undefined, base: "#", now: NOW };
 
 export const FrameDataContext = createContext<FrameData>(FIRST_RUN);
 
