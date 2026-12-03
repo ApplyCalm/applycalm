@@ -12,7 +12,7 @@ import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.
 import { NextStep } from "./NextStep.tsx";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { PostingMark } from "./PostingMark.tsx";
-import { ApplicationRecord } from "./Record.tsx";
+import { ApplicationRecord, type SavedCv } from "./Record.tsx";
 
 const ROUTE_ICONS: Record<Route, LucideIcon> = {
   site: Building2,
@@ -190,6 +190,8 @@ interface ApplicationsProps {
   readonly kept?: Kept | undefined;
   /** Moves the chosen record's application to the status the person chose. */
   readonly onMove?: ((status: Status) => void) | undefined;
+  /** Where the chosen record reads the CV it sent. */
+  readonly savedCv?: SavedCv | undefined;
   /** Where a row opens: an application in progress in the Workspace, any other in its record. */
   readonly hrefOf: (application: Listed) => string;
   readonly state: SettingsState;
@@ -260,7 +262,12 @@ function ApplicationsBody(props: ApplicationsProps) {
         </div>
       </div>
       {kept === undefined ? null : (
-        <ApplicationRecord key={kept.id} kept={kept} onMove={props.onMove} />
+        <ApplicationRecord
+          key={kept.id}
+          kept={kept}
+          onMove={props.onMove}
+          savedCv={props.savedCv}
+        />
       )}
     </div>
   );
