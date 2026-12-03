@@ -4,6 +4,7 @@ import { findGuardCoverageFaults, GUARD, guardLcov } from "./guard-coverage.ts";
 import { printFindings, readList, repositoryFiles, type Finding } from "./lib.ts";
 import { findLayoutFaults, isAppCode } from "./logical-layout.ts";
 import { findMessageFaults, isMessageFile, isSourceFile } from "./messages.ts";
+import { changedFromMain, findMigrationFaults, MIGRATIONS } from "./migrations.ts";
 import { findHookFaults, findLanguageFaults } from "./one-language.ts";
 import { findPinFaults } from "./pins.ts";
 import { findScreenTextFaults, isScreenCode } from "./screen-text.ts";
@@ -53,6 +54,10 @@ const findings: Finding[] = [
   ...findTokenFaults(files.filter(isTokenCode).map((path) => ({ path, text: read(path) }))),
   ...findSteadyTestFaults(files.filter(isAppTest).map((path) => ({ path, text: read(path) }))),
   ...findAgentsFileFaults(read("AGENTS.md"), files, scriptNames()),
+  ...findMigrationFaults(
+    files.filter((file) => file.startsWith(MIGRATIONS)).map((path) => ({ path, text: read(path) })),
+    changedFromMain(),
+  ),
   ...findGuardCoverageFaults(
     files.filter((file) => file.startsWith(GUARD) && file.endsWith(".ts")),
     guardLcov(),
