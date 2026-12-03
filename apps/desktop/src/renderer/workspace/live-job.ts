@@ -6,6 +6,7 @@ import type { Language } from "../../shared/settings.ts";
 import { listed } from "../format.ts";
 import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled } from "./live-fill.ts";
+import { answeredCard, questionCard, questionWaits } from "./live-questions.ts";
 
 /** What the feed takes from the page: the name of a job not read yet, and the page's language. */
 export interface FeedWords {
@@ -148,6 +149,7 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   if (event.kind === "ended") return [{ kind: "ended", at, reason: event.reason, version }];
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
   if (event.kind === "handoff") return handoffNotes(event, view);
+  if (event.kind === "question") return [questionCard(event)];
   return [];
 }
 
@@ -169,6 +171,7 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
   if (event.kind === "cvChoice") return settled(items, { cv: String(event.cv), chosen: true });
   if (event.kind === "skip") return settled(items, { skipped: true });
   if (event.kind === "tailorApproved") return approvedCv(items, date(event.at), event.kept);
+  if (event.kind === "answer") return answeredCard(items, event);
   // The question about a provider stays only while nothing came after it.
   if (event.kind === "provider" && event !== feeding.last) return items;
   return [...items, ...noteOf(event, feeding)];
@@ -265,6 +268,7 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date): Appli
     ...(fitWaits(view) ? { waiting: "fit" as const } : {}),
     ...(cvWaits(view) ? { waiting: "cvChanges" as const } : {}),
     ...drivingOf(view),
+    ...(questionWaits(view) ? { waiting: "question" as const } : {}),
     ...(application.route === null ? {} : { route: application.route }),
     ...(application.location === null ? {} : { location: application.location }),
     status: application.status,
