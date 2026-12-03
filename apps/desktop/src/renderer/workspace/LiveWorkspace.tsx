@@ -10,7 +10,8 @@ import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { Feed } from "./Feed.tsx";
 import { type Control, LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
-import type { Application } from "../preview/model.ts";
+import { atWork } from "../applications/live-record.ts";
+import type { Application, Status } from "../preview/model.ts";
 import { type FitPick, FitPickContext, type RunActions, RunActionsContext } from "./run-actions.ts";
 
 /** Application `id` and its runs, read again each time the main process says its feed changed. */
@@ -64,7 +65,16 @@ const actionsFor = (application: string): RunActions => ({
   answerQuestion: (number, text, save) => {
     void window.applycalm.answerQuestion({ application, number, text, save });
   },
+  move: (status) => {
+    void moved(application, status);
+  },
 });
+
+/** Keeps the person's move. An application moved out of work opens its record (Questions 16). */
+async function moved(application: string, status: Status): Promise<void> {
+  await window.applycalm.moveApplication({ application, status });
+  if (!atWork(status)) location.hash = `#applications/${application}`;
+}
 
 /** Take control while the agent fills the tab, or Hand back, which goes on with the fill. */
 function controlOf(application: Application | undefined, id: string): Control | undefined {
