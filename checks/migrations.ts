@@ -24,8 +24,8 @@ interface Reading {
 }
 
 /**
- * Reads a template from just after its opening backtick to its end, and answers its text with each
- * `${…}` in its place. An escaped backtick, as in a comment of the SQL, does not end it.
+ * Reads a template from just after its opening backtick to its end, and answers its text. An
+ * escaped backtick, as in a comment of the SQL, does not end it.
  */
 function template(reading: Reading): string {
   let body = "";
@@ -35,8 +35,7 @@ function template(reading: Reading): string {
     if (char === "`") return body;
     if (char === "$" && reading.text.charAt(reading.at) === "{") {
       reading.at += 1;
-      interpolation(reading);
-      body += "${…}";
+      body += `\${${interpolation(reading)}}`;
     } else {
       const escaped = char === "\\" ? reading.text.charAt(reading.at) : "";
       reading.at += escaped.length;
@@ -46,22 +45,33 @@ function template(reading: Reading): string {
   return body;
 }
 
-/** Reads a `${…}` to its closing brace. A `sql` template inside it is a statement, run first. */
-function interpolation(reading: Reading): void {
+/**
+ * Reads a `${…}` to its closing brace, and answers its code, which the statement runs too. A `sql`
+ * template inside it is a statement of its own, run first, so the code keeps only its place.
+ */
+function interpolation(reading: Reading): string {
   let depth = 1;
-  while (depth > 0 && reading.at < reading.text.length) {
+  let code = "";
+  while (reading.at < reading.text.length) {
     const char = reading.text.charAt(reading.at);
     reading.at += 1;
-    if (char === "{") depth += 1;
-    else if (char === "}") depth -= 1;
-    else if (char === "`") inner(reading);
+    if (char === "`") code += `\`${inner(reading)}\``;
+    else if (char === "}" && depth === 1) return code;
+    else {
+      depth += char === "{" ? 1 : char === "}" ? -1 : 0;
+      code += char;
+    }
   }
+  return code;
 }
 
-function inner(reading: Reading): void {
+/** A template inside a `${…}`: its text, or, for a `sql` one, its place, as it is kept apart. */
+function inner(reading: Reading): string {
   const sql = /\bsql\s*$/.test(reading.text.slice(0, reading.at - 1));
   const body = template(reading);
-  if (sql) reading.statements.push(body);
+  if (!sql) return body;
+  reading.statements.push(body);
+  return "…";
 }
 
 /** Each SQL statement of a migration's `sql` templates, as written, nested ones first. */
