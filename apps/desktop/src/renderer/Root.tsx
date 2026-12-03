@@ -1,11 +1,11 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { type ReactNode, useEffect, useState } from "react";
 import { directionOf, type Settings } from "../shared/settings.ts";
+import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
-import { isNotBuilt, NotBuilt } from "./frame/NotBuilt.tsx";
 import { usePerson } from "./frame/use-person.ts";
 import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
@@ -38,7 +38,8 @@ function AppPage({ route, state, setAside }: PageProps) {
   if (route === "applications" || route.startsWith("applications/"))
     return <ApplicationsScreen route={route} state={state} />;
   if (route === "cv" || route.startsWith("cv/")) return <CvsScreen route={route} state={state} />;
-  if (isNotBuilt(route)) return <NotBuilt route={route} current={route} state={state} />;
+  if (route === "answers" || route.startsWith("answers/"))
+    return <AnswersScreen key={route} route={route} state={state} />;
   if (route === "profile" || route.startsWith("profile/"))
     return <ProfileScreen key={route} route={route} state={state} />;
   const opened = /^workspace\/(\d{1,9})$/.exec(route)?.[1];

@@ -59,8 +59,7 @@
     "workingOn": "قيد العمل",
     "showSidebar": "إظهار الشريط الجانبي",
     "you": "أنت",
-    "nothingInProgress": "لا شيء قيد العمل",
-    "notBuilt": "هذه الصفحة لم تُبنَ بعد."
+    "nothingInProgress": "لا شيء قيد العمل"
   },
   "applications": {
     "addJob": "إضافة وظيفة",
