@@ -181,19 +181,23 @@ void test(
 );
 
 /**
- * Asks about the posting of application `id` until its closing is kept. The check the workspace
- * began may still be keeping its open answer, and the watch drops a check asked meanwhile.
+ * Waits until no check of application `id`'s posting runs, as the watch drops a check asked while
+ * one does. Once the workspace's own check has reached the form server, a check of the test's that
+ * reaches it too ran alone, and has kept its answer by the time it returns.
  */
-async function untilClosed(page: Page, id: string): Promise<void> {
+async function untilNoCheck(page: Page, id: string, since: number): Promise<void> {
   const deadline = Date.now() + STEP_MS;
-  const closed = async (): Promise<void> => {
-    await page.evaluate((shown) => window.applycalm.checkPosting(shown), id);
-    const view = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
-    if (view.application.postingClosedAt !== null) return;
-    if (Date.now() > deadline) throw new Error(`The posting of application ${id} did not close`);
-    await closed();
+  const heard = () => employerAsked(since, "watch").length;
+  const alone = async (): Promise<void> => {
+    const before = heard();
+    if (before > 0) {
+      await page.evaluate((shown) => window.applycalm.checkPosting(shown), id);
+      if (heard() > before) return;
+    } else await page.evaluate((shown) => window.applycalm.getJob(shown), id);
+    if (Date.now() > deadline) throw new Error(`A check of application ${id} still runs`);
+    await alone();
   };
-  await closed();
+  await alone();
 }
 
 void test(
@@ -201,6 +205,7 @@ void test(
   LIMIT,
   async () => {
     const posting = postingOf("applied");
+    const since = forms.requests.length;
     const userData = freshFolder("posting-applied");
     writeFileSync(fakeHarnessFile(userData), `${JSON.stringify([NAVIGATE])}\n`);
     const app = await startApp(userData, SETTINGS);
@@ -213,8 +218,9 @@ void test(
         (shown) => window.applycalm.moveApplication({ application: shown, status: "applied" }),
         id,
       );
+      await untilNoCheck(page, id, since);
+      // Opening the record asks about the posting, which now answers closed.
       forms.closePosting(posting);
-      await untilClosed(page, id);
       await page.evaluate((shown) => {
         location.hash = `#applications/${shown}`;
       }, id);
