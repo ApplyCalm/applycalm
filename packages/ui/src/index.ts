@@ -6,6 +6,7 @@ export { ContentText } from "./ContentText.tsx";
 export { CutText } from "./CutText.tsx";
 export { Dot } from "./Dot.tsx";
 export { Icon } from "./Icon.tsx";
+export { SearchField } from "./SearchField.tsx";
 export { TextField } from "./TextField.tsx";
 export { Frame, SidebarButton } from "./frame/Frame.tsx";
 export { PageHeader } from "./frame/PageHeader.tsx";
