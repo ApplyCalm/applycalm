@@ -103,7 +103,7 @@ async function handedBack(services: JobServices, id: number): Promise<void> {
 
 /**
  * Keeps the person's answer on a question card. Once none waits, the fill turn goes on, unless a
- * turn is at work, as when the agent's turn is still ending: then Hand back goes on (Questions 15).
+ * turn is at work, as when the asking turn is still ending: that one goes on when it ends well.
  */
 async function answeredQuestion(services: JobServices, { application, ...given }: QuestionAnswer) {
   const id = Number(application);
