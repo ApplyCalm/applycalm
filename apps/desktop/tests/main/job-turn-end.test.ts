@@ -66,6 +66,13 @@ void test("the person's Take control ends the run, and the feed says they took i
   });
 });
 
+void test("a turn stopped as its posting closed ends the run, with the closing as its note", async () => {
+  assert.deepEqual(turnEnd(await interrupted(), "postingClosed"), {
+    state: "ended",
+    note: { kind: "ended", reason: "postingClosed" },
+  });
+});
+
 void test("a turn the app stopped for another one fails the run, as stopped", async () => {
   assert.deepEqual(turnEnd(await interrupted()), {
     state: "failed",
