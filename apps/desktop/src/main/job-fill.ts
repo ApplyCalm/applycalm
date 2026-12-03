@@ -7,6 +7,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
+import { messagesOf } from "@applycalm/core/messages";
 import { givenAnswers } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -18,7 +19,7 @@ import type { TurnScope } from "./job-run.ts";
 
 /**
  * What the fill turn of `application` reads: the job, the form's address, the approved CV and the
- * person's answers on its question cards.
+ * person's answers on its question cards, and what the person wrote to the agent.
  */
 const fillData = (folder: string, application: number) =>
   Effect.gen(function* () {
@@ -29,7 +30,8 @@ const fillData = (folder: string, application: number) =>
     if (site?.kind !== "site" || approved?.kind !== "tailorApproved")
       return yield* Effect.die(new Error(`Application ${application} has no form to fill.`));
     const answers = yield* givenAnswers(application);
-    return { job, form: site.address, cv: approved.file, answers };
+    const messages = (yield* messagesOf(application)).map(({ text }) => text);
+    return { job, form: site.address, cv: approved.file, answers, messages };
   });
 
 /** What an act the agent made filled, as the run keeps it, if it filled anything. */
