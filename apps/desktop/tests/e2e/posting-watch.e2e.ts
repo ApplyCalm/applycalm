@@ -1,0 +1,216 @@
+// The posting watch through the real app (ARCHITECTURE §6.3; PRD, Journey B step 10): when the
+// person opens an application, the main process asks the job's address, with none of the tab's
+// cookies, and a posting that closed before they applied stops the agent and settles the
+// application. Claude chose these while the owner was away (PROGRESS, Questions 24).
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { after, test } from "node:test";
+import type { Page } from "playwright-core";
+import { startFormServer } from "../forms/server.ts";
+import { fakeHarnessFile, freshFolder, LIMIT, startApp, STEP_MS, watchFront } from "./app.ts";
+import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
+import { endings, firstTurnCalls, runsShown, send, shownId } from "./job-steps.ts";
+import { messagesOf } from "./messages.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+const say = messagesOf("en");
+const SETTINGS = { language: "en", appearance: "light" } as const;
+const FORM = forms.pageUrl("greenhouse");
+const NAVIGATE = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
+// Each test's job has a posting of its own, so closing one leaves the others open.
+const postingOf = (name: string) => `${forms.pageUrl("employer")}?posting=${name}`;
+
+/** Leaves the open application for the list, and opens it again, as the person does. */
+async function openAgain(page: Page): Promise<void> {
+  const id = shownId(page);
+  await page.evaluate(() => {
+    location.hash = "#applications";
+  });
+  await page.locator("main li").first().waitFor({ timeout: STEP_MS });
+  await page.evaluate((shown) => {
+    location.hash = `#workspace/${shown}`;
+  }, id);
+  await page.locator("[data-part=feed]").waitFor({ timeout: STEP_MS });
+}
+
+/** Waits until the header marks the posting closed, and checks the feed ends with the closing. */
+async function untilSettled(page: Page): Promise<void> {
+  const header = page.locator("[data-part=agent] header");
+  await header.locator("[data-posting]").waitFor({ timeout: STEP_MS });
+  assert.equal(await header.locator("[data-posting]").textContent(), say("posting.closed"));
+  const newest = page.locator("[data-part=feed] > ol > li:last-child");
+  assert.equal(await newest.getByText(say("feed.postingClosed")).count(), 1);
+}
+
+/** Reads the application the page shows until no turn of it works. */
+async function untilIdle(page: Page): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  const idle = async (): Promise<void> => {
+    const view = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
+    if (!view.working) return;
+    if (Date.now() > deadline) throw new Error("A turn still works");
+    await idle();
+  };
+  await idle();
+}
+
+/** The requests for the employer's page since `since`, the tab's or the posting watch's. */
+const employerAsked = (since: number, by: "tab" | "watch") =>
+  forms.requests
+    .slice(since)
+    .filter(
+      (request) =>
+        request.path === "/employer" && request.agent.includes("Electron/") === (by === "tab"),
+    );
+
+void test(
+  "a posting that closes while the fit card waits settles the application once the person opens it again",
+  LIMIT,
+  async () => {
+    const posting = postingOf("fit");
+    const turns = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, FIT_TURN];
+    const app = await appWith("posting-fit", "en", turns);
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await toFitCard(page, say, { link: posting, form: FORM });
+      const header = page.locator("[data-part=agent] header");
+      const tailor = header.getByRole("button", { name: say("fit.tailor") });
+      await tailor.waitFor({ timeout: STEP_MS });
+      await untilIdle(page);
+      const waiting = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
+      forms.closePosting(posting);
+      await openAgain(page);
+      await untilSettled(page);
+      assert.equal(await tailor.count(), 0, "the header still offers Tailor and fill");
+      // The person's message is kept, and no turn starts for a settled application.
+      const before = (await runsShown(page)).length;
+      await page.evaluate(
+        (id) => window.applycalm.sendJobMessage({ application: id, text: "Is it open again?" }),
+        shownId(page),
+      );
+      const view = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
+      assert.deepEqual([view.runs.length, view.working], [before, false]);
+      // The status stays as the fit card left it, as the posting watch moves no status.
+      assert.equal(view.application.status, waiting.application.status);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a posting that closes while the agent works stops it, and the feed ends with the closing",
+  LIMIT,
+  async () => {
+    const posting = postingOf("working");
+    const userData = freshFolder("posting-working");
+    // The turn opens the job, then works until something stops it.
+    const turns = [{ calls: [NAVIGATE], waits: true }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, SETTINGS);
+    try {
+      const { page } = app;
+      await send(page, say, posting);
+      const stop = page.getByRole("button", { name: say("composer.stop") });
+      await stop.waitFor({ timeout: STEP_MS });
+      forms.closePosting(posting);
+      await openAgain(page);
+      await untilSettled(page);
+      await stop.waitFor({ state: "detached", timeout: STEP_MS });
+      assert.deepEqual(await endings(page), ["ended: postingClosed"]);
+      assert.equal(await page.getByText(say("run.ended.byPerson")).count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "the watch's request carries none of the cookies the person's sign-in left in the tab",
+  LIMIT,
+  async () => {
+    const posting = postingOf("signed-in");
+    const userData = freshFolder("posting-cookie");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify([NAVIGATE])}\n`);
+    const app = await startApp(userData, SETTINGS);
+    const since = forms.requests.length;
+    try {
+      const { page } = app;
+      const field = page.getByRole("textbox", { name: say("browser.address") });
+      await field.fill(forms.pageUrl("sign-in"));
+      await field.press("Enter");
+      await page.getByRole("button", { name: "Signed in to Orchard Lane" }).waitFor({
+        timeout: STEP_MS,
+      });
+      await send(page, say, posting);
+      await page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
+      const deadline = Date.now() + STEP_MS;
+      // Each look reads the application through the page, so the watch's answer has time to come.
+      const asked = async (): Promise<void> => {
+        await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
+        const both = [employerAsked(since, "tab"), employerAsked(since, "watch")];
+        if (both.every((requests) => requests.length > 0)) return;
+        if (Date.now() > deadline) throw new Error("The tab or the watch never asked");
+        await asked();
+      };
+      await asked();
+      const tab = employerAsked(since, "tab");
+      assert.ok(
+        tab.every((request) => request.cookie),
+        "the tab was not signed in",
+      );
+      assert.deepEqual(
+        employerAsked(since, "watch").map(({ method, cookie, agent }) => ({
+          method,
+          cookie,
+          agent,
+        })),
+        [{ method: "GET", cookie: false, agent: "node" }],
+      );
+      const view = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
+      assert.equal(view.application.postingClosedAt, null);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a posting that closes after the person applied keeps the day in the record, and the status stays",
+  LIMIT,
+  async () => {
+    const posting = postingOf("applied");
+    const userData = freshFolder("posting-applied");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify([NAVIGATE])}\n`);
+    const app = await startApp(userData, SETTINGS);
+    try {
+      const { page } = app;
+      await send(page, say, posting);
+      await page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
+      const id = shownId(page);
+      await page.evaluate(
+        (shown) => window.applycalm.moveApplication({ application: shown, status: "applied" }),
+        id,
+      );
+      forms.closePosting(posting);
+      await page.evaluate((shown) => {
+        location.hash = `#applications/${shown}`;
+      }, id);
+      await page.getByText(say("record.postingClosed"), { exact: true }).waitFor({
+        timeout: STEP_MS,
+      });
+      assert.equal(await page.locator("main [data-posting]").count(), 0);
+      const view = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
+      assert.equal(view.application.status, "applied");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("the app never came to the front while the tests ran", neverInFront);
