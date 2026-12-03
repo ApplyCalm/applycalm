@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`. The owner asked on 2026-12-03 that Claude m
 
 The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 31. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: Effect 4.1.7 (55), the last of the open pull requests. Next step: a frame removed before it commits holds a read to its limit, so the frame watch must let it go.
+Now: a frame the page removes on its way holds no read (`gone-frames`). Next step: Next 14's first half, a form posted to a new window during a fill turn.
 
 ## Next
 
@@ -30,12 +30,12 @@ Now: Effect 4.1.7 (55), the last of the open pull requests. Next step: a frame r
 16. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
 17. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
 18. Keep a workspace folder the app cannot make within My profile: today `openProfileStore` makes it at start, and its failure stops the whole app. CodeRabbit found it on pull request 37.
-19. Done on 2026-12-03 (109): a save and its read are one transaction, so a failed read saves nothing.
+19. Done on 2026-12-03 (109).
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
 21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
 23. Add layer 3's network hold to the browser tools, in child tabs too, once a playbook records a submitting request. The hold changes the guard, so it is its own task (rule 28). With it, a Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
-24. Done on 2026-12-03 (98): the PROGRESS check refuses a heading that appears twice.
+24. Done on 2026-12-03 (98).
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it. Two Approve CV calls at once could leave the loser's `resume.json` (review of pull request 95).
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
 27. Let the person have the saved CV file itself, as Journey C's email route will need. Show in folder or another app's window takes the front, so no end-to-end test may run it (rule 1).
@@ -44,17 +44,17 @@ Now: Effect 4.1.7 (55), the last of the open pull requests. Next step: a frame r
 30. As its own task, which the owner reads line by line (rule 28): CodeRabbit found on pull request 51 that the Codex probe starts the app server without the lockdown's launch arguments, so a plugin can sync before the locked thread starts. Give the probe the arguments that do not hide what it reads, and record a probe on a person's own setup apart from the locked turn.
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
 32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
-33. Done on 2026-12-03: `bun run desktop:build` bundles `playwright-core` and the relay's calls into the main process, as the test build does. The test build reads pages through the relay in `fill.e2e.ts`; no run of the person's build has read one yet.
+33. Done on 2026-12-03: `bun run desktop:build` bundles the relay.
 34. Done on 2026-12-03 (107): Playwright leaves a restricted site's page.
-35. Done on 2026-12-03 (105): a link resolves against its document's base, as a click does.
-36. Done on 2026-12-03 (100, 101): a load ends at 30 s, a read at 10 s, and a page that asks to stay keeps the tab.
-37. Done on 2026-12-03 (103, 108): a move takes its turn with reads and acts, and the guard refuses an upload from `downloads`.
+35. Done on 2026-12-03 (105).
+36. Done on 2026-12-03 (100, 101).
+37. Done on 2026-12-03 (103, 108).
 38. Done on 2026-12-03: 58 and 67 are merged, and `server.ts` keeps both.
 39. Done on 2026-12-03: the browser stack is merged, and `tab-run.ts` takes `connect` from `src/mcp-client.ts`.
 40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
 41. For a job link on LinkedIn or Indeed, ask for the company and role and start a run from them, as the owner chose on 2026-12-02 (ARCHITECTURE §5): turn on the harness's read-only web search for that run, a lockdown change, and count a host a search result names as named for layer 1, a guard change, each its own task (rule 28). First read in Codex's source and T3 Code's how the app server reports a search and its results.
 42. Give each application its own tab (Next 12). Today the app has one, so a run that starts stops the one at work, and an application's named hosts, kept in its page reader, are lost when another runs or the app restarts. Child tabs stay too, and download for the new one (Questions 23).
-43. Done on 2026-12-03 (99): the run's tool server tells the page after each answer, so a kept job or route shows while the turn works.
+43. Done on 2026-12-03 (99).
 44. Test the path of `job-run.ts` no test runs: a turn whose start fails, which ends its run. A failing step needs a stand-in for the tab or the disk, which rule 19 does not allow.
 45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one. A link sent just before the person leaves the new application still opens its Workspace when the answer comes; CodeRabbit found both on pull request 71.
 46. As a task of its own, which the owner reads line by line (rule 28), give the fit turn only the tools it needs, the profile and CV tools. Today only its prompt stops it typing into a field of the site the person confirmed.
@@ -68,8 +68,10 @@ Now: Effect 4.1.7 (55), the last of the open pull requests. Next step: a frame r
 54. Find why `fit-card`'s "a yes while the first turn still works" once saw no site event in 30 s.
 55. Have the posting watch read a playbook's `posting_closed` once one records it from a real closed posting. Until then a site that answers a closed posting with a page or a redirect counts as open (Questions 24).
 56. Mend two faults of the live screens, drawn first: a run shorter than a second says "Worked for" with no time, as `Intl.DurationFormat` writes nothing for 0 s, and the row of a job not read yet starts its second line with a dot.
-57. Done on 2026-12-03 (104): each change of the tab's address made the address field again, which wiped what the person typed, so a file's load could empty it; the field now keeps their typing until they send it.
+57. Done on 2026-12-03 (104).
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
+59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
+60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
 
 ## Questions
 
@@ -105,10 +107,11 @@ Each one waits for the owner.
 27. Keep or change what Claude chose on 2026-12-03 for the live Working on (Next 45): the applications at work, less one whose posting closed before it was sent, latest change first, each as the Workspace shows it, read again on each address and each change. A row changed this minute says 0 m.
 28. Keep or change Claude's guard coverage check of 2026-12-03 (ENGINEERING §3.2): it reads Bun's LCOV, as `bunfig.toml` holds one threshold for all files.
 29. Keep or change Claude's choice of 2026-12-03 for the tab (Next 36): a load ends at 30 s, a read at 10 s as in T3 Code, and a page that asks to stay from `beforeunload` keeps the tab.
-30. Keep or change Claude's choice of 2026-12-03 (106): a read waits for a frame on its way, to its limit, as in T3 Code.
+30. Keep or change Claude's choice of 2026-12-03 (106): a read waits for a frame on its way, to its limit, as in T3 Code. Electron tells of no frame removed on its way, so the wait looks for one every 100 ms.
 31. Keep or change Claude's choice of 2026-12-03 (107): Playwright leaves a restricted site's page once the step in hand ends. A restricted frame on an allowed page keeps it.
 
 ## Log
 
+- 2026-12-03 A frame the page removes before its document comes no longer holds a read to its limit. Electron tells of no such end, so the frame watch looks for frames that left.
 - 2026-12-03 Effect 4.1.7 (55): `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` move from 4.1.6 in every package. No code changed. 4.2.0 waits for the three-day rule (Next 58).
 - 2026-12-03 A save whose read fails saves nothing (Next 19, 109).

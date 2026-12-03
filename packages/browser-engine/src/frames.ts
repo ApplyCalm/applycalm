@@ -16,6 +16,16 @@ export interface FrameWatch {
 
 const watches = new WeakMap<WebContents, FrameWatch>();
 
+// Electron tells of no frame removed before its document commits, so a wait looks this often.
+const LOOK_MS = 100;
+
+/** Lets go of each frame in `coming` that has left the page. */
+function forgetRemoved(page: WebContents, coming: Set<number>): void {
+  const frames = page.isDestroyed() ? [] : page.mainFrame.framesInSubtree;
+  const present = new Set(frames.map((each) => each.frameTreeNodeId));
+  for (const id of coming) if (!present.has(id)) coming.delete(id);
+}
+
 /**
  * Playwright, when it connects while a frame is on its way, does not know the frame, so a read
  * would show it empty where a connection made before shows its document. The watch lives as long
@@ -25,6 +35,7 @@ function followFrames(page: WebContents): FrameWatch {
   const coming = new Set<number>();
   const waiting = new Set<() => void>();
   const settle = () => {
+    forgetRemoved(page, coming);
     if (coming.size > 0) return;
     for (const wake of waiting) wake();
     waiting.clear();
@@ -61,14 +72,17 @@ function followFrames(page: WebContents): FrameWatch {
   });
   return {
     wait: async (limit, cancel) => {
+      settle();
       if (coming.size === 0 || cancel.aborted) return;
       const { promise, resolve } = Promise.withResolvers<void>();
       const wake = () => resolve();
       waiting.add(wake);
       const timer = setTimeout(wake, limit);
+      const looking = setInterval(settle, LOOK_MS);
       cancel.addEventListener("abort", wake);
       await promise;
       clearTimeout(timer);
+      clearInterval(looking);
       cancel.removeEventListener("abort", wake);
       waiting.delete(wake);
     },

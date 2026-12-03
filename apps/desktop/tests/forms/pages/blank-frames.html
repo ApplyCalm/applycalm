@@ -1,6 +1,7 @@
 <!doctype html>
-<!-- A made-up careers page with empty frames, as ad and tracking slots leave, and a picture the
-     server never answers, so the page never ends loading while its form is there to fill. -->
+<!-- A made-up careers page with empty frames, as ad and tracking slots leave, a slot whose document
+     never comes, which the test removes as a page's script would, and a picture the server never
+     answers, so the page never ends loading while its form is there to fill. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -19,6 +20,10 @@
       const slot = document.createElement("iframe");
       slot.title = "Script slot";
       document.body.append(slot);
+      const gone = document.createElement("iframe");
+      gone.title = "Gone slot";
+      gone.src = "/never";
+      document.body.append(gone);
     </script>
   </body>
 </html>
