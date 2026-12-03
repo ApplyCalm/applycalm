@@ -67,8 +67,7 @@ const actionsFor = (application: string): RunActions => ({
 function controlOf(application: Application | undefined, id: string): Control | undefined {
   if (application?.agentDriving === true && application.agentReads !== true)
     return { take: () => void window.applycalm.takeControl(id) };
-  if (application?.handBack === true)
-    return { handBack: () => void window.applycalm.tryJobAgain(id) };
+  if (application?.handBack === true) return { handBack: () => void window.applycalm.handBack(id) };
   return undefined;
 }
 

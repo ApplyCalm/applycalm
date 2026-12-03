@@ -50,6 +50,8 @@ const turnsIn = (language: "en" | "ar") => [
       },
     ],
   },
+  // Approve CV starts the fill turn, which fill.e2e.ts tests. Here it fills nothing.
+  { calls: [] },
 ];
 
 /** The folder of the one application the app holds. */
