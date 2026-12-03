@@ -305,6 +305,31 @@ async function closeDuringFrameWait(tab: WebContents, page: string) {
   return tab.debugger.isAttached();
 }
 
+const nothing = async () => undefined;
+
+/**
+ * What a reader made before a move to a page with empty frames that never ends loading gives, and
+ * one made while that page loads.
+ */
+async function readBlankFrames(tab: WebContents, page: string) {
+  const open = async () => {
+    const parsed = once(tab, "dom-ready");
+    void tab.loadURL(new URL("/blank-frames", page).href);
+    await parsed;
+  };
+  const read = async (made: () => Promise<void>, opened: () => Promise<void>) => {
+    await made();
+    const reader = pageReaderFor(tab, SHORT_LIMIT_MS);
+    try {
+      await opened();
+      return await reader.snapshot();
+    } finally {
+      await reader.close();
+    }
+  };
+  return { madeBefore: await read(nothing, open), madeDuring: await read(open, nothing) };
+}
+
 // The form's first field takes no typing until its page's script allows it, a moment later.
 const LATE_FIELD = `const field = document.getElementById("first_name");
 field.disabled = true;
@@ -389,6 +414,7 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
     ...(await readLateForms(tab.page, page)),
     madeDuringLoad: await readMadeDuringLoad(tab.page, page),
     attachedAfterClose: await closeDuringFrameWait(tab.page, page),
+    blankFrames: await readBlankFrames(tab.page, page),
   };
   const still = { read: slow.read, loading: slow.loading };
   const saved = await downloads.all();
