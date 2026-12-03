@@ -453,5 +453,24 @@
       "body": "{{site}} does not allow automated tools, so the agent stays off this link. Name the company and the role, and the agent looks for the employer's own page.",
       "find": "Find the job"
     }
+  },
+  "answers": {
+    "intro": "When a form asks one of these questions, the agent types the answer you saved here.",
+    "search": "Search saved answers",
+    "searchHint": "Search questions and answers",
+    "noMatch": "No saved answer has every word of “{{query}}”. Try fewer words.",
+    "none": "No saved answers yet",
+    "noneHint": "When the agent asks you something while it fills a form, tick Save for later applications. Your answer is kept here, and the agent types it the next time a form asks the same question.",
+    "changed": "Last changed {{day}}",
+    "edit": "Edit the answer to {{question}}",
+    "editTitle": "Edit saved answer",
+    "question": "Question",
+    "answer": "Answer",
+    "answerHint": "The agent types this when a form asks this question.",
+    "save": "Save answer",
+    "remove": "Remove answer",
+    "removeTitle": "Remove this saved answer?",
+    "removeHint": "The agent will no longer type it into a form.",
+    "readFailed": "Your saved answers could not be read. Restart ApplyCalm to try again."
   }
 }
