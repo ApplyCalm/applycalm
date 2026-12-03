@@ -17,6 +17,9 @@ export const ApplicationStatus = Schema.Literals([
 ]);
 export type ApplicationStatus = typeof ApplicationStatus.Type;
 
+/** The statuses of an application the agent works on, which the Workspace opens. */
+export const AT_WORK: readonly ApplicationStatus[] = ["in_progress", "needs_you", "ready"];
+
 /** How the person applies: on the employer's site, through a job board only, or by email. */
 export const ApplicationRoute = Schema.Literals(["employer_site", "board_only", "email"]);
 
@@ -201,4 +204,18 @@ export const applicationFolder = (id: number) =>
     const found = yield* find(id);
     if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
     return found.value.workspaceDir;
+  });
+
+/** The status of application `id`. */
+export const statusOf = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ status: ApplicationStatus }),
+      execute: (key) => sql`SELECT status FROM applications WHERE id = ${key}`,
+    });
+    const found = yield* find(id);
+    if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
+    return found.value.status;
   });
