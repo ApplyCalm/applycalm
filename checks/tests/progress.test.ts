@@ -28,3 +28,11 @@ void test("a file over 32 KB is a fault", () => {
   const text = file(`${"x".repeat(33 * 1024)}\n`);
   assert.deepEqual(messagesOf(text), ["The file is over 32 KB."]);
 });
+
+void test("a heading that appears twice is a fault, as a rebase that keeps both sides leaves it", () => {
+  const text = `${file("- 2026-12-02 Second.\n")}\n## Questions\n\n## Log\n\n- 2026-12-01 First.\n`;
+  assert.deepEqual(messagesOf(text), [
+    `The heading "## Questions" appears 2 times.`,
+    `The heading "## Log" appears 2 times.`,
+  ]);
+});
