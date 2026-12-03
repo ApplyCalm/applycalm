@@ -1,6 +1,8 @@
 // One browser tab: a native view inside the app's window, on the saved profile's session.
 import {
   type BrowserWindow,
+  type DownloadItem,
+  type Event,
   type Session,
   session,
   type WebContents,
@@ -40,15 +42,44 @@ export interface BrowserTab {
   readonly place: (bounds: Bounds | undefined) => void;
 }
 
-const locked = new WeakSet<Session>();
+/** Where the tab saves a file a page downloads while it comes, and what follows once it ends. */
+export interface DownloadPlace {
+  /** A path of the download's own, outside every folder an upload may read. */
+  readonly path: string;
+  /** Called once the download ended, with whether the whole file came. */
+  readonly ended: (completed: boolean) => void;
+}
 
-// Until ARCHITECTURE §4.5 is built, a site gets no permission and starts no download.
+/** The place for a download that a page names `name`, or undefined to cancel it. */
+export type PlaceDownload = (name: string) => DownloadPlace | undefined;
+
+const locked = new WeakSet<Session>();
+const placing = new WeakMap<WebContents, PlaceDownload>();
+
+/**
+ * Saves the download `item` of `from` where its tab places it (ARCHITECTURE §4.5). Any other
+ * download is cancelled, so no Save dialog opens. A placement that throws cancels it too.
+ */
+function place(event: Event, item: DownloadItem, from: WebContents): void {
+  let placed: DownloadPlace | undefined;
+  try {
+    placed = placing.get(from)?.(item.getFilename());
+  } finally {
+    if (placed === undefined) event.preventDefault();
+  }
+  if (placed === undefined) return;
+  const { ended } = placed;
+  item.setSavePath(placed.path);
+  item.once("done", (_done, state) => ended(state === "completed"));
+}
+
+// A site gets no permission, and its downloads go where its tab places them (ARCHITECTURE §4.5).
 function lockSession(profile: Session): void {
   if (locked.has(profile)) return;
   locked.add(profile);
   profile.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
   profile.setPermissionCheckHandler(() => false);
-  profile.on("will-download", (event) => event.preventDefault());
+  profile.on("will-download", place);
 }
 
 const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:blank";
@@ -87,8 +118,15 @@ function follow(page: WebContents, onState: (state: TabState) => void): () => vo
   return report;
 }
 
-/** Makes the tab, hidden, in the window. It reports each change of its state to `onState`. */
-export function openTab(window: BrowserWindow, onState: (state: TabState) => void): BrowserTab {
+/**
+ * Makes the tab, hidden, in the window. It reports each change of its state to `onState`, and
+ * saves each file its pages download where `downloads` places it.
+ */
+export function openTab(
+  window: BrowserWindow,
+  onState: (state: TabState) => void,
+  downloads: PlaceDownload,
+): BrowserTab {
   lockSession(session.fromPartition(PROFILE_PARTITION));
   const view = new WebContentsView({
     webPreferences: {
@@ -101,6 +139,7 @@ export function openTab(window: BrowserWindow, onState: (state: TabState) => voi
   view.setVisible(false);
   window.contentView.addChildView(view);
   const page = view.webContents;
+  placing.set(page, downloads);
   // Popups wait for the managed child tabs of ARCHITECTURE §4.1.
   page.setWindowOpenHandler(() => ({ action: "deny" }));
   page.on("will-frame-navigate", (details) => {
