@@ -36,3 +36,8 @@ void test("a heading that appears twice is a fault, as a rebase that keeps both 
     `The heading "## Log" appears 2 times.`,
   ]);
 });
+
+void test("a heading with spaces after it is the same heading", () => {
+  const text = `${file("- 2026-12-02 Second.\n")}\n## Log  \n\n- 2026-12-01 First.\n`;
+  assert.deepEqual(messagesOf(text), [`The heading "## Log" appears 2 times.`]);
+});
