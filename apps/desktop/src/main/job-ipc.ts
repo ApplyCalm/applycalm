@@ -2,7 +2,7 @@
 // (rule 26), and the page names an application only by its id.
 import { ApplicationNotFound, listApplications } from "@applycalm/core/applications";
 import { listCvs } from "@applycalm/core/cvs";
-import { jobFit } from "@applycalm/core/fit";
+import { dueTurn, jobFit } from "@applycalm/core/fit";
 import { runsOf } from "@applycalm/core/runs";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -48,7 +48,8 @@ const storedJob = (id: number) =>
       language,
       title,
     }));
-    return { application: found, runs: yield* runsOf(id), fit: yield* jobFit(id), cvs };
+    const due = yield* dueTurn(id);
+    return { application: found, runs: yield* runsOf(id), fit: yield* jobFit(id), cvs, due };
   });
 
 async function jobView({ runs, workspace, files }: JobServices, id: number): Promise<JobView> {
@@ -70,6 +71,8 @@ async function jobView({ runs, workspace, files }: JobServices, id: number): Pro
       id,
       stored.runs.flatMap((run) => run.events),
     ),
+    drives: runs.drives(id),
+    fillDue: stored.due === "fill",
   };
 }
 
@@ -134,11 +137,14 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) => tailorAndFill(services, choice));
   handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) => runs.skip(Number(id)));
   // After a failed save the page reads the card again, which drops a change that no longer fits.
+  // A saved CV goes on to the fill turn, which is due on the site the person confirmed.
   handle(window, CHANNELS.approveCv, CvApprovalSchema, async ({ application, kept }) => {
     try {
       await approveCv(services.files, Number(application), kept);
     } finally {
       services.changed(Number(application));
     }
+    if (!runs.working(Number(application))) await again(services, Number(application));
   });
+  handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));
 }

@@ -1,6 +1,7 @@
 // The fake harness of ENGINEERING §2.2: it replays a fixed list of tool calls on the run's tool
 // server, over HTTP as Codex does, so end-to-end tests give the same result every run.
-import { Effect, Schema } from "effect";
+import { elementsOf } from "@applycalm/browser-engine/elements";
+import { Effect, Option, Schema } from "effect";
 import type { Harness } from "./harness.ts";
 import { connect } from "./mcp-client.ts";
 
@@ -20,6 +21,34 @@ export interface FakeEnd {
   readonly waits?: boolean;
 }
 
+// An act whose element the script names by role and name, since a ref is known only once read.
+const Acting = Schema.Struct({ action: Schema.Record(Schema.String, Schema.Unknown) });
+const RefOf = Schema.Struct({ refOf: Schema.Struct({ role: Schema.String, name: Schema.String }) });
+const asActing = Schema.decodeUnknownOption(Acting);
+const asRefOf = Schema.decodeUnknownOption(RefOf);
+const treeOf = Schema.decodeUnknownOption(
+  Schema.Struct({
+    result: Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) }),
+  }),
+);
+
+/**
+ * The call with the element its act names by `{ refOf: { role, name } }` given the ref `tree`, the
+ * turn's latest read, shows for it. Any other call goes as it is.
+ */
+export function withRefs(call: FakeCall, tree: string): FakeCall {
+  const acting = asActing(call.arguments);
+  if (Option.isNone(acting)) return call;
+  const { action } = acting.value;
+  const named = asRefOf(action["ref"]);
+  if (Option.isNone(named)) return call;
+  const { role, name } = named.value.refOf;
+  const found = [...elementsOf(tree)].find(([, seen]) => seen.role === role && seen.name === name);
+  if (found === undefined)
+    throw new Error(`The latest read shows no ${role} ${JSON.stringify(name)}`);
+  return { name: call.name, arguments: { action: { ...action, ref: found[0] } } };
+}
+
 /** A harness whose every turn makes `calls`, in order, then ends as `end` says. */
 export function fakeHarness(calls: readonly FakeCall[], end: FakeEnd = {}): Harness<Error> {
   const { ended = "completed", fails, stops, waits = false } = end;
@@ -29,8 +58,15 @@ export function fakeHarness(calls: readonly FakeCall[], end: FakeEnd = {}): Harn
       const made = Effect.tryPromise({
         try: async () => {
           const connection = await connect(turn.server);
+          let tree = "";
           // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
-          for (const call of calls) await connection.call("tools/call", call);
+          for (const call of calls) {
+            const reply = await connection.call("tools/call", withRefs(call, tree));
+            tree = Option.match(treeOf(reply), {
+              onNone: () => tree,
+              onSome: (read) => read.result.structuredContent.tree,
+            });
+          }
           if (stops !== undefined) throw stops;
           return ended;
         },
