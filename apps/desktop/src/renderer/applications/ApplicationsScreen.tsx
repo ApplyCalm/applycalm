@@ -1,29 +1,49 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ListedApplication } from "../../shared/applications.ts";
-import type { Listed } from "../preview/model.ts";
+import type { ListedApplication, Status } from "../../shared/applications.ts";
+import type { KeptRecord } from "../../shared/record.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Applications } from "./Applications.tsx";
+import { atWork, hrefOf, keptOf, listedOf } from "./live-record.ts";
 
-type Loaded = { readonly rows: readonly ListedApplication[] } | { readonly failed: true };
+type Loaded =
+  | { readonly rows: readonly ListedApplication[]; readonly record?: KeptRecord }
+  | { readonly failed: true };
 
-/** A row as the list draws it. A job not read yet goes by "New application" until it is. */
-function listedOf(row: ListedApplication, untitled: string): Listed {
-  return {
-    id: row.id,
-    role: row.role ?? untitled,
-    company: row.company ?? "",
-    ...(row.location === null ? {} : { location: row.location }),
-    ...(row.route === null ? {} : { route: row.route }),
-    status: row.status,
-    changed: new Date(row.changedAt),
-    ...(row.postingClosedAt === null ? {} : { postingClosed: new Date(row.postingClosedAt) }),
-  };
+/**
+ * The workspace's applications, and the record of the one `chosen` when the agent does not work on
+ * it. A failed read says so on the page, and its cause goes to the console.
+ */
+async function readApplications(chosen: string | undefined): Promise<Loaded> {
+  try {
+    const rows = await window.applycalm.listApplications();
+    const row = rows.find((candidate) => candidate.id === chosen);
+    if (row === undefined || atWork(row.status)) return { rows };
+    return { rows, record: await window.applycalm.getRecord(row.id) };
+  } catch (error) {
+    console.error(error);
+    return { failed: true };
+  }
 }
 
-const hrefOf = (application: Listed) => `#applications/${application.id}`;
+/** What the page shows, read when it opens and when another row is chosen, and the way to set it. */
+function useApplications(chosen: string | undefined) {
+  const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
+  useEffect(() => {
+    let current = true;
+    const load = async () => {
+      const read = await readApplications(chosen);
+      if (current) setLoaded(read);
+    };
+    void load();
+    return () => {
+      current = false;
+    };
+  }, [chosen]);
+  return [loaded, setLoaded] as const;
+}
 
-/** The Applications page on the workspace's own applications, read once each time it opens. */
+/** The Applications page on the workspace's own applications, with the chosen one's record. */
 export function ApplicationsScreen({
   route,
   state,
@@ -32,40 +52,34 @@ export function ApplicationsScreen({
   readonly state: SettingsState;
 }) {
   const { t } = useTranslation();
-  const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   const [now] = useState(() => new Date());
-  useEffect(() => {
-    let current = true;
-    const load = async () => {
-      try {
-        const rows = await window.applycalm.listApplications();
-        if (current) setLoaded({ rows });
-      } catch (error) {
-        // The page says the applications could not be read. The cause goes to the console.
-        console.error(error);
-        if (current) setLoaded({ failed: true });
-      }
-    };
-    void load();
-    return () => {
-      current = false;
-    };
-  }, []);
+  const selectedId = route.split("/")[1];
+  const [loaded, setLoaded] = useApplications(selectedId);
   const untitled = t("start.newApplication");
+  const rows = loaded !== undefined && "rows" in loaded ? loaded : undefined;
   const applications = useMemo(
-    () =>
-      loaded !== undefined && "rows" in loaded
-        ? loaded.rows.map((row) => listedOf(row, untitled))
-        : undefined,
-    [loaded, untitled],
+    () => rows?.rows.map((row) => listedOf(row, untitled)),
+    [rows, untitled],
   );
+  // A record read for another row stays hidden until the chosen one's is read.
+  const record = rows?.record?.application.id === selectedId ? rows?.record : undefined;
+  const move = async (status: Status) => {
+    if (selectedId === undefined) return;
+    await window.applycalm.moveApplication({ application: selectedId, status });
+    if (atWork(status)) location.hash = `#workspace/${selectedId}`;
+    else setLoaded(await readApplications(selectedId));
+  };
   return (
     <Applications
       route={route}
       applications={applications}
       readFailed={loaded !== undefined && "failed" in loaded}
       now={now}
-      selectedId={route.split("/")[1]}
+      selectedId={selectedId}
+      kept={record === undefined ? undefined : keptOf(record, untitled)}
+      onMove={(status) => {
+        void move(status);
+      }}
       hrefOf={hrefOf}
       state={state}
     />
