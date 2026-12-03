@@ -228,6 +228,9 @@ export const fakeHarnessFile = (userData: string): string => join(userData, "fak
 /** Where the fake harness writes each turn's task, one JSON line each, for a test to read. */
 export const fakeTasksFile = (userData: string): string => join(userData, "fake-tasks.jsonl");
 
+/** Where the fake harness writes what each of its calls was answered, one JSON line each. */
+export const fakeRepliesFile = (userData: string): string => join(userData, "fake-replies.jsonl");
+
 function backgroundEnv(userData: string): NodeJS.ProcessEnv {
   // A fake that makes no call, unless the test gave it calls of its own.
   if (!existsSync(fakeHarnessFile(userData))) writeFileSync(fakeHarnessFile(userData), "[]\n");
@@ -239,6 +242,7 @@ function backgroundEnv(userData: string): NodeJS.ProcessEnv {
     APPLYCALM_USER_DATA: userData,
     APPLYCALM_FAKE_HARNESS: fakeHarnessFile(userData),
     APPLYCALM_FAKE_TASKS: fakeTasksFile(userData),
+    APPLYCALM_FAKE_REPLIES: fakeRepliesFile(userData),
   };
 }
 
