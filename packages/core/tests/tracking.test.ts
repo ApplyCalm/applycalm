@@ -1,0 +1,147 @@
+// The person's own moves of an application, and the record it keeps once sent (PRD, Journey B
+// step 9; DESIGN.md, The record of an application). Claude chose these while the owner was away
+// (PROGRESS, Questions 16).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
+import { addApplication, ApplicationNotFound, recordJob } from "../src/applications.ts";
+import { dueTurn } from "../src/fit.ts";
+import { answerQuestion, askQuestion } from "../src/questions.ts";
+import { startRun } from "../src/runs.ts";
+import { keptRecord, moveApplication } from "../src/tracking.ts";
+import { approved, atTime, BOARD, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
+import { inFolder, plain } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const WHY = "Why do you want to work at Kestrel Maps?";
+const ANSWER = "Couriers read my maps every day, and I want to make them clearer.";
+const UNREAD = {
+  company: null,
+  roleTitle: null,
+  location: null,
+  sourceUrl: "https://jobs.example.com/orchard-lane/support",
+  status: "in_progress" as const,
+};
+
+/** The status, the day of applying and the last change of each application, the first first. */
+const columns = (folder: string) =>
+  inStore(
+    folder,
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return plain(
+        yield* sql`
+        SELECT status, applied_at AS appliedAt, updated_at AS updatedAt
+        FROM applications ORDER BY id
+      `,
+      );
+    }),
+  );
+
+void test("a move keeps the status the person chose, when they chose it, and the day they applied", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await atTime(folder, NOW + MINUTE, moveApplication(application, "applied"));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "interview"));
+    assert.deepEqual(await columns(folder), [
+      { status: "interview", appliedAt: iso(NOW + MINUTE), updatedAt: iso(NOW + 2 * MINUTE) },
+    ]);
+    const record = await inStore(folder, keptRecord(folder, application));
+    assert.deepEqual(record.moves, [
+      { status: "applied", at: iso(NOW + MINUTE) },
+      { status: "interview", at: iso(NOW + 2 * MINUTE) },
+    ]);
+  }));
+
+void test("a move to the status the application has keeps nothing", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await atTime(folder, NOW + MINUTE, moveApplication(application, "in_progress"));
+    assert.deepEqual(await columns(folder), [
+      { status: "in_progress", appliedAt: null, updatedAt: iso(NOW) },
+    ]);
+    assert.deepEqual((await inStore(folder, keptRecord(folder, application))).moves, []);
+  }));
+
+void test("an application that does not exist is neither moved nor read", () =>
+  inFolder(async (folder) => {
+    assert.deepEqual(
+      await failure(folder, moveApplication(7, "archived")),
+      new ApplicationNotFound({ id: 7 }),
+    );
+    assert.deepEqual(
+      await failure(folder, keptRecord(folder, 7)),
+      new ApplicationNotFound({ id: 7 }),
+    );
+  }));
+
+void test("the record keeps the confirmed site, the CV sent, the answers given and the job", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, askQuestion(fill, { question: WHY }));
+    await atTime(
+      folder,
+      NOW,
+      answerQuestion(application, { number: 1, text: ANSWER, save: false }),
+    );
+    assert.deepEqual(await inStore(folder, keptRecord(folder, application)), {
+      site: "apply.workable.example",
+      cv: { name: "Maps", file: "resume.pdf" },
+      answers: [{ question: WHY, answer: ANSWER }],
+      job: {
+        language: "en",
+        text: ["Kestrel Maps draws the delivery maps couriers read on their phones."],
+      },
+      moves: [],
+    });
+  }));
+
+void test("the record of a job sent without a form keeps its CV, and names no site and no answer", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder, BOARD);
+    const record = await inStore(folder, keptRecord(folder, application));
+    assert.deepEqual(
+      [record.site, record.cv, record.answers],
+      [null, { name: "Maps", file: "resume.pdf" }, []],
+    );
+  }));
+
+void test("the record of a job the agent has not read names no site, CV or job", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(UNREAD));
+    assert.deepEqual(await inStore(folder, keptRecord(folder, application)), {
+      site: null,
+      cv: null,
+      answers: [],
+      job: null,
+      moves: [],
+    });
+  }));
+
+void test("the record keeps the job's paragraphs, in Arabic when the posting is", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(UNREAD));
+    const job = {
+      company: "رمال للبرمجيات",
+      role: "مهندسة واجهات أمامية",
+      description: "تبني رمال أنظمة الحجز.\n\n  ستعملين على واجهة الحجز.  \n\n\n",
+      fit: { strengths: [], gaps: [] },
+    };
+    await atTime(folder, NOW, recordJob(folder, application, job));
+    assert.deepEqual((await inStore(folder, keptRecord(folder, application))).job, {
+      language: "ar",
+      text: ["تبني رمال أنظمة الحجز.", "ستعملين على واجهة الحجز."],
+    });
+  }));
+
+void test("no turn is due while the application is out of work, and the turn it was due is due once it is back", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+    await atTime(folder, NOW + MINUTE, moveApplication(application, "archived"));
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "needs_you"));
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
