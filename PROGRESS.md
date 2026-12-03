@@ -10,9 +10,9 @@ Open, each after the one before: CV import on Codex (`cv-import-run`, 51), the l
 
 The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28). On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
 
-On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 106, from tailoring to a read that waits for a framed form (`frame-wait`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 30. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
+On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 107, from tailoring to leaving a restricted site (`restricted-detach`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 31. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: 106's second review, on `frame-wait`. Next step: rebase `restricted-detach` onto it, then 107's review.
+Now: Next 34, on `restricted-detach` after `frame-wait`. Next step: its pull request.
 
 ## Next
 
@@ -49,7 +49,7 @@ Now: 106's second review, on `frame-wait`. Next step: rebase `restricted-detach`
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
 32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
 33. Done on 2026-12-03: `bun run desktop:build` bundles `playwright-core` and the relay's calls into the main process, as the test build does. The test build reads pages through the relay in `fill.e2e.ts`; no run of the person's build has read one yet.
-34. Consider ending Playwright's connection when the tab moves to a restricted site (a security review of pull request 60): a snapshot refuses such a page, but Playwright stays attached.
+34. Done on 2026-12-03 (107): Playwright leaves a restricted site's page.
 35. Done on 2026-12-03 (105): a link resolves against its document's base, as a click does.
 36. Done on 2026-12-03 (100, 101): a load ends at 30 s, a read at 10 s, and a page that asks to stay keeps the tab.
 37. Move the refusal of an upload from `downloads` from the act engine into `decideAct`, a guard change and so its own task (rule 28). A move between pages takes its turn with reads and acts since 103.
@@ -108,8 +108,9 @@ Each one waits for the owner.
 27. Keep or change what Claude chose on 2026-12-03 for the live Working on (Next 45): the applications at work, less one whose posting closed before it was sent, latest change first, each as the Workspace shows it, read again on each address and each change. A row changed this minute says 0 m.
 28. Keep or change Claude's guard coverage check of 2026-12-03 (ENGINEERING §3.2): it reads Bun's LCOV, as `bunfig.toml` holds one threshold for all files.
 29. Keep or change Claude's choice of 2026-12-03 for the tab (Next 36): a load ends at 30 s, a read at 10 s as in T3 Code, and a page that asks to stay from `beforeunload` keeps the tab.
-30. Keep or change Claude's choice of 2026-12-03 (106): a read waits for each frame whose document is on its way, to its limit, so a frame that never answers times it out, as in T3 Code.
+30. Keep or change Claude's choice of 2026-12-03 (106): a read waits for a frame on its way, to its limit, as in T3 Code.
+31. Keep or change Claude's choice of 2026-12-03 (107): Playwright leaves a restricted site's page once the step in hand ends. A restricted frame on an allowed page keeps it.
 
 ## Log
 
-- 2026-12-03 106's second review: the tab follows its frames from its making.
+- 2026-12-03 Playwright leaves a restricted site's page (Next 34, 107).
