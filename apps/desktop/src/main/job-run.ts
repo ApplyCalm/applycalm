@@ -182,7 +182,9 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: { owner?: Driven }): Pr
   const { application, run } = scope;
   const browser = async () => browserRun(options, await runs.readerFor(application), scope);
   if (scope.tools === undefined)
-    return startRunTools({ folder: options.folder, application, run }, await browser());
+    return startRunTools({ folder: options.folder, application, run }, await browser(), () =>
+      options.changed(application),
+    );
   const drive = () => {
     const owner = agentDrives(options.tab(), () => {
       void tookControl(runs, application, driven);
