@@ -1,9 +1,10 @@
 // What the agent reads of a tab: its page as an accessibility tree, each element with a ref
 // (ARCHITECTURE §4.2). Playwright connects through the relay, and only on a site that is not
 // restricted (layer 5 of §4.4).
-import type { WebContents, WebFrameMain } from "electron";
+import type { WebContents } from "electron";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { elementsOf, type Seen } from "./elements.ts";
+import { frameWatchOf } from "./frames.ts";
 import { isRestricted } from "./guard/restricted.ts";
 import { linksOf, withElement } from "./links.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
@@ -92,77 +93,6 @@ function followDocument(page: WebContents, onNewDocument: () => void) {
     there();
   };
   return { wait, stop };
-}
-
-/** What Electron tells of a frame's navigation as it starts. */
-interface Start {
-  readonly isMainFrame: boolean;
-  readonly isSameDocument: boolean;
-  readonly frame: WebFrameMain | null;
-}
-
-/**
- * Follows the frames of the tab's page that have begun to load a document and not yet committed
- * it. Playwright, when it connects meanwhile, does not know such a frame, so a read would show it
- * empty where a connection made before shows its document.
- */
-function followFrames(page: WebContents) {
-  const coming = new Set<number>();
-  // A frame with no document of its own yet, on a page still loading, may be on its way already.
-  if (page.isLoading())
-    for (const frame of page.mainFrame.framesInSubtree)
-      if (frame.parent !== null && ["", "about:blank"].includes(frame.url))
-        coming.add(frame.frameTreeNodeId);
-  const waiting: (() => void)[] = [];
-  const settle = () => {
-    if (coming.size === 0) for (const wake of waiting.splice(0)) wake();
-  };
-  // A frame's document commits, or fails to, in the frame's own process.
-  const ended = (isMainFrame: boolean, processId: number, routingId: number) => {
-    const frame = isMainFrame
-      ? undefined
-      : page.mainFrame.framesInSubtree.find(
-          (each) => each.processId === processId && each.routingId === routingId,
-        );
-    if (frame !== undefined) coming.delete(frame.frameTreeNodeId);
-    settle();
-  };
-  const started = ({ isMainFrame, isSameDocument, frame }: Start) => {
-    if (isSameDocument) return;
-    if (isMainFrame) coming.clear();
-    else if (frame !== null) coming.add(frame.frameTreeNodeId);
-  };
-  const committed = (...navigated: [unknown, string, number, string, boolean, number, number]) =>
-    ended(navigated[4], navigated[5], navigated[6]);
-  const failed = (...failure: [unknown, number, string, string, boolean, number, number]) =>
-    ended(failure[4], failure[5], failure[6]);
-  // A tab that stops loading has no frame on its way.
-  const stopped = () => {
-    coming.clear();
-    settle();
-  };
-  page.on("did-start-navigation", started);
-  page.on("did-frame-navigate", committed);
-  page.on("did-fail-load", failed);
-  page.on("did-stop-loading", stopped);
-  return {
-    /** Waits until no frame is on its way, for `limit` milliseconds at most. */
-    wait: async (limit: number) => {
-      if (coming.size === 0) return;
-      const { promise, resolve } = Promise.withResolvers<void>();
-      waiting.push(resolve);
-      const timer = setTimeout(resolve, limit);
-      await promise;
-      clearTimeout(timer);
-    },
-    stop: () => {
-      page.off("did-start-navigation", started);
-      page.off("did-frame-navigate", committed);
-      page.off("did-fail-load", failed);
-      page.off("did-stop-loading", stopped);
-      stopped();
-    },
-  };
 }
 
 interface Connection {
@@ -356,7 +286,9 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
     links = new Map();
     seen = undefined;
   });
-  const frames = followFrames(page);
+  const frames = frameWatchOf(page);
+  // Closing the reader ends the wait of its read for a frame.
+  const closing = new AbortController();
   // Reads and acts take turns, so an act names an element of the read before it.
   const inTurn = takingTurns();
   let closed = false;
@@ -365,7 +297,7 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
   const read = async (late: Late): Promise<SnapshotResult | undefined> => {
     await document.wait();
     // A frame that never answers holds the read to its limit, as it holds T3 Code's snapshot.
-    await frames.wait(limit);
+    await frames.wait(limit, closing.signal);
     // A reader closed while the read waited connects nothing.
     if (late.over || closed) return undefined;
     const before = refusalAt(page.getURL());
@@ -405,7 +337,7 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
     close: async () => {
       closed = true;
       document.stop();
-      frames.stop();
+      closing.abort();
       await playwright.end();
     },
   };

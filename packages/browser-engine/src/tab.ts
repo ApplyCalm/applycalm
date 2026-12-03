@@ -13,6 +13,7 @@ import {
   WebContentsView,
   type WindowOpenHandlerResponse,
 } from "electron";
+import { frameWatchOf } from "./frames.ts";
 
 /** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
 export const PROFILE_PARTITION = "persist:applycalm-profile-1";
@@ -263,6 +264,8 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   };
   const page = first.webContents;
   lockPage(tabs, page);
+  // The agent's reads know each frame on its way, from the tab's first page on.
+  frameWatchOf(page);
   const onShown = (act: (shown: WebContents) => void) => () => {
     const shown = shownPage(tabs);
     if (shown !== undefined) act(shown);
