@@ -35,10 +35,13 @@ import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { handle } from "./ipc.ts";
 import { messagesTo } from "./job-next.ts";
 import type { JobRuns } from "./job-run.ts";
+import type { PostingWatch } from "./posting-watch.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobServices {
   readonly runs: JobRuns;
+  /** Asks about the posting of an application the person opens (ARCHITECTURE §6.3). */
+  readonly watch: PostingWatch;
   readonly workspace: Workspace;
   readonly providers: ProviderStore;
   /** Where the tailored CV's files go, and what prints them. */
@@ -225,5 +228,8 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, move));
   handle(window, CHANNELS.getRecord, ApplicationIdSchema, (id) =>
     services.workspace(recordOf(services.files.folder, Number(id))),
+  );
+  handle(window, CHANNELS.checkPosting, ApplicationIdSchema, (id) =>
+    services.watch.opened(Number(id)),
   );
 }
