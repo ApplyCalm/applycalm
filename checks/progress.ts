@@ -23,9 +23,18 @@ function logDates(text: string): string[] {
 export function findProgressFaults(text: string): Finding[] {
   const findings: Finding[] = [];
   for (const heading of headings) {
-    if (!text.split("\n").includes(heading)) {
+    const times = text.split("\n").filter((line) => line === heading).length;
+    if (times === 0) {
       findings.push(
         fault(`The heading "${heading}" is missing.`, `Add the heading "${heading}" back.`),
+      );
+    }
+    if (times > 1) {
+      findings.push(
+        fault(
+          `The heading "${heading}" appears ${times} times.`,
+          "Join its parts under one heading, as a rebase that kept both sides may have split them.",
+        ),
       );
     }
   }
