@@ -10,9 +10,9 @@ Open, each after the one before: CV import on Codex (`cv-import-run`, 51), the l
 
 The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28). On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
 
-On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 107, from tailoring to leaving a restricted site (`restricted-detach`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 31. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
+On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 108, from tailoring to the guard's downloads refusal (`upload-guard`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 31. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: 107's review, on `restricted-detach`. Next step: rebase 108 and 109 onto it.
+Now: the guard refuses an upload from `downloads` (Next 37), on `upload-guard` after `restricted-detach`. Next step: its pull request.
 
 ## Next
 
@@ -52,7 +52,7 @@ Now: 107's review, on `restricted-detach`. Next step: rebase 108 and 109 onto it
 34. Done on 2026-12-03 (107): Playwright leaves a restricted site's page.
 35. Done on 2026-12-03 (105): a link resolves against its document's base, as a click does.
 36. Done on 2026-12-03 (100, 101): a load ends at 30 s, a read at 10 s, and a page that asks to stay keeps the tab.
-37. Move the refusal of an upload from `downloads` from the act engine into `decideAct`, a guard change and so its own task (rule 28). A move between pages takes its turn with reads and acts since 103.
+37. Done on 2026-12-03 (103, 108): a move takes its turn with reads and acts, and the guard refuses an upload from `downloads`.
 38. Whichever of pull requests 58 and 67 merges second needs a rebase that keeps both: 58 adds `startTailorTools` to `server.ts` beside the lines that 67 changes, and so does the CV tools' branch.
 39. When the browser stack (60 to 66) rebases onto a `main` that holds pull request 51, point `tests/e2e/tab-run.ts` at `harness-bridge/src/mcp-client.ts`, where 51 moved `connect`: git finds no conflict and the types fail. `server.ts` and ARCHITECTURE §3.6's table conflict too. `run-base`'s merge commit, 9b8cb4c, holds the fix.
 40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
@@ -113,4 +113,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 107's review: Playwright leaves only while the tab shows the restricted site.
+- 2026-12-03 The guard refuses an upload from downloads (Next 37, 108).
