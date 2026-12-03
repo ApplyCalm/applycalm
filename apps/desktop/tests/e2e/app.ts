@@ -225,6 +225,9 @@ async function stop(child: ChildProcess, browser: Browser | undefined): Promise<
  */
 export const fakeHarnessFile = (userData: string): string => join(userData, "fake-harness.json");
 
+/** Where the fake harness writes each turn's task, one JSON line each, for a test to read. */
+export const fakeTasksFile = (userData: string): string => join(userData, "fake-tasks.jsonl");
+
 function backgroundEnv(userData: string): NodeJS.ProcessEnv {
   // A fake that makes no call, unless the test gave it calls of its own.
   if (!existsSync(fakeHarnessFile(userData))) writeFileSync(fakeHarnessFile(userData), "[]\n");
@@ -235,6 +238,7 @@ function backgroundEnv(userData: string): NodeJS.ProcessEnv {
     APPLYCALM_BACKGROUND: "1",
     APPLYCALM_USER_DATA: userData,
     APPLYCALM_FAKE_HARNESS: fakeHarnessFile(userData),
+    APPLYCALM_FAKE_TASKS: fakeTasksFile(userData),
   };
 }
 

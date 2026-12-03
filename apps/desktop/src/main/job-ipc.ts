@@ -4,6 +4,7 @@ import { ApplicationNotFound, AT_WORK, listApplications } from "@applycalm/core/
 import { handBack } from "@applycalm/core/fill";
 import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
+import { keepMessage, messagesOf } from "@applycalm/core/messages";
 import { answerQuestion } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
@@ -13,6 +14,8 @@ import type { BrowserWindow } from "electron";
 import { Effect } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
+  type AgentMessage,
+  AgentMessageSchema,
   ApplicationIdSchema,
   CvApprovalSchema,
   type CvChoice,
@@ -56,7 +59,15 @@ const storedJob = (id: number) =>
       title,
     }));
     const due = yield* dueTurn(id);
-    return { application: found, runs: yield* runsOf(id), fit: yield* jobFit(id), cvs, due };
+    const messages = yield* messagesOf(id);
+    return {
+      application: found,
+      runs: yield* runsOf(id),
+      fit: yield* jobFit(id),
+      cvs,
+      due,
+      messages,
+    };
   });
 
 async function jobView({ runs, workspace, files }: JobServices, id: number): Promise<JobView> {
@@ -80,6 +91,7 @@ async function jobView({ runs, workspace, files }: JobServices, id: number): Pro
     ),
     drives: runs.drives(id),
     fillDue: stored.due === "fill",
+    messages: stored.messages,
   };
 }
 
@@ -102,6 +114,21 @@ async function handedBack(services: JobServices, id: number): Promise<void> {
   await services.workspace(handBack(id));
   services.changed(id);
   await again(services, id);
+}
+
+/**
+ * Keeps what the person wrote to the agent. While no turn works, the turn the application is due
+ * starts and reads it, as Try again does, and a fill the agent handed over goes on, as Hand back
+ * does. While a card waits on the person no turn is due, and the next turn reads it (Questions 19).
+ */
+async function messaged(services: JobServices, { application, text }: AgentMessage) {
+  const id = Number(application);
+  await services.workspace(keepMessage(id, text));
+  services.changed(id);
+  if (services.runs.working(id)) return;
+  const due = await services.workspace(dueTurn(id));
+  if (due === "fill") await handedBack(services, id);
+  else if (due !== "none") await again(services, id);
 }
 
 /**
@@ -191,6 +218,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, Number(id)));
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
     answeredQuestion(services, given),
+  );
+  handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
+    messaged(services, message),
   );
   handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, move));
   handle(window, CHANNELS.getRecord, ApplicationIdSchema, (id) =>
