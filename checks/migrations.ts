@@ -16,9 +16,12 @@ const fault = (file: string, message: string, fix: string): Finding => ({
   fix,
 });
 
-/** Each SQL statement of a migration's `sql` templates, as written. */
+/**
+ * Each SQL statement of a migration's `sql` templates, as written. An escaped backtick, as in a
+ * comment of the SQL, does not end the template.
+ */
 const statements = (text: string): string[] =>
-  [...text.matchAll(/\bsql\s*`([^`]*)`/g)].map((match) => match[1] ?? "");
+  [...text.matchAll(/\bsql\s*`((?:\\[\s\S]|[^`\\])*)`/g)].map((match) => match[1] ?? "");
 
 // A word in quotes or in a comment is data or a note, not what the statement runs.
 const QUOTED_OR_NOTE = /'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\//g;
