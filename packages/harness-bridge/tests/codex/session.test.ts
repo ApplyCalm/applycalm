@@ -7,6 +7,10 @@ import { lockThread, runTurn, type ThreadRequest } from "../../src/codex/session
 import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
 import { onSession, readSession, replaySession } from "./replay.ts";
 
+// The turn and thread of the recording.
+const TURN = "01a23500-a6fc-7701-a5fd-cc605bace09f";
+const THREAD_ID = "01a23500-a6e8-72e0-883b-6d8e8461ea5d";
+
 // The thread the record script started, with the stand-in values the recording holds.
 const ADDRESS = `http://${STAND_INS.modelHost}/v1`;
 const THREAD: ThreadRequest = {
@@ -83,4 +87,76 @@ void test("a turn fails, and does not wait for ever, when Codex stops before it 
     ),
   );
   assert.ok(stopped instanceof CodexGone, String(stopped));
+});
+
+/**
+ * An agent's message as Codex 0.173.0 sends it once the item completes, in the shape the lockdown
+ * spike's wire log holds (spikes/codex-lockdown/runs/cancel/logs/app-server-wire.jsonl).
+ */
+const message = (id: string, text: string, phase: string | null, turnId = TURN) => ({
+  from: "codex" as const,
+  message: {
+    method: "item/completed",
+    params: {
+      item: {
+        type: "agentMessage",
+        moderation: null,
+        id,
+        text,
+        phase,
+        memoryCitation: null,
+        delivery: null,
+        questions: null,
+        startedAtMs: 1796185570000,
+        completedAtMs: 1796185570000,
+      },
+      threadId: THREAD_ID,
+      turnId,
+      contentTokenCount: null,
+      completedAtMs: 1796185570000,
+    },
+  },
+});
+
+/** The recording, with Codex's `messages` just before the turn ends. */
+function withMessages(messages: readonly ReturnType<typeof message>[]) {
+  const session = readSession("locked-turn");
+  const ended = session.findIndex(({ message: sent }) =>
+    JSON.stringify(sent).includes('"method":"turn/completed"'),
+  );
+  assert.ok(ended > 0, "the recording ends the turn");
+  return [...session.slice(0, ended), ...messages, ...session.slice(ended)];
+}
+
+void test("the person gets the agent's answers in the turn, and not its commentary while it works", async () => {
+  const said: string[] = [];
+  const keep = (words: string) => {
+    said.push(words);
+    return Promise.resolve();
+  };
+  const status = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession(
+          withMessages([
+            message("msg_1", "I am reading the page.", "commentary"),
+            message("msg_2", "The posting asks for five years of support work.", "final_answer"),
+            message("msg_3", "  ", null),
+            message("msg_4", "This belongs to another turn.", null, "another-turn"),
+            message("msg_5", "Your profile holds no phone number.", null),
+          ]),
+        );
+        const client = yield* makeCodexClient(replay.transport, lockedAnswer);
+        const threadId = yield* lockThread(client, THREAD);
+        const ended = yield* runTurn(client, threadId, STAND_INS.task, keep);
+        yield* replay.finished;
+        return ended;
+      }),
+    ),
+  );
+  assert.equal(status, "completed");
+  assert.deepEqual(said, [
+    "The posting asks for five years of support work.",
+    "Your profile holds no phone number.",
+  ]);
 });
