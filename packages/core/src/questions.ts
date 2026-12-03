@@ -75,6 +75,15 @@ export const givenAnswers = (application: number) =>
     ),
   );
 
+/**
+ * Whether the latest run of `application` asked the person a question. A fill turn that did, whose
+ * questions were answered while it was still ending, goes on (job-next.ts).
+ */
+export const lastRunAsked = (application: number) =>
+  Effect.map(runsOf(application), (runs) =>
+    (runs.at(-1)?.events ?? []).some((event) => event.kind === "question"),
+  );
+
 /** The application of run `id`, which is at work. */
 const applicationOf = (id: number) =>
   Effect.gen(function* () {
