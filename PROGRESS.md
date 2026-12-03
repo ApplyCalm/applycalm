@@ -117,6 +117,6 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 Review of 75 (Next 61, 112): its 23 findings, and CodeRabbit's later ones on 111 and 112, each fixed test first where a test reaches the code, or recorded under Next or Questions. The migrations check reads a `${…}` whole, and runs main's own pattern beside its reader.
+- 2026-12-03 Review of 75 (Next 61, 112): its 23 findings, and CodeRabbit's later ones on 111 and 112, each fixed test first where a test reaches the code, or recorded under Next or Questions. The migrations check reads a `${…}` whole, with main's pattern beside its reader.
 - 2026-12-03 An act whose page then posts its form to a new window answers the agent `button_needs_human`, in words of its own (Next 14).
 - 2026-12-03 A frame the page removes before its document comes no longer holds a read to its limit. Electron tells of no such end, so the frame watch looks for frames that left.
