@@ -1,5 +1,5 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronRight, CircleSlash, LoaderCircle } from "lucide-react";
+import { ChevronRight, CircleSlash, FileDown, FileX, LoaderCircle } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
@@ -94,6 +94,22 @@ function Closed({ item }: { readonly item: Extract<FeedItem, { kind: "closed" }>
   );
 }
 
+/** A file a page of the tab downloaded, kept in the application's folder or not. */
+function Downloaded({ item }: { readonly item: Extract<FeedItem, { kind: "download" }> }) {
+  const { t } = useTranslation();
+  return (
+    <p className="flex items-baseline gap-2 text-small">
+      <When at={item.at} />
+      <Icon icon={item.kept ? FileDown : FileX} className="mt-0.5 self-start text-ink-muted" />
+      {/* The name goes to its own line before it is cut, as it is what the person looks for. */}
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+        <span>{item.kept ? t("feed.downloaded") : t("feed.notDownloaded")}</span>
+        <bdi className="min-w-0 break-words text-ink-muted">{item.file}</bdi>
+      </span>
+    </p>
+  );
+}
+
 function Item({ item }: { readonly item: FeedItem }) {
   if (item.kind === "run") return <Run item={item} />;
   if (item.kind === "agent") return <AgentText item={item} />;
@@ -103,6 +119,7 @@ function Item({ item }: { readonly item: FeedItem }) {
   if (item.kind === "cv") return <CvChanges item={item} />;
   if (item.kind === "question") return <QuestionCard item={item} />;
   if (item.kind === "closed") return <Closed item={item} />;
+  if (item.kind === "download") return <Downloaded item={item} />;
   if (item.kind === "ended") return <RunEnded item={item} />;
   if (item.kind === "provider") return <ProviderCard item={item} />;
   if (item.kind === "restricted") return <RestrictedCard item={item} live={item.live === true} />;
