@@ -1,6 +1,6 @@
 // Made-up: an application to an Arabic posting, which the agent is filling now.
 import type { Application } from "../model.ts";
-import { CVS } from "./cvs.ts";
+import { CVS, usedCv } from "./cvs.ts";
 import { at, EMAIL, PHONE } from "./time.ts";
 
 const FORM = "jobs.wahatech.jo/ar/apply/frontend-118";
@@ -17,7 +17,7 @@ export const waha: Application = {
   changed: at(11, 18),
   deadline: new Date(2026, 11, 20),
   location: "عمّان، الأردن",
-  cv: { from: "frontend-ar", version: 1 },
+  cv: usedCv("frontend-ar"),
   agentDriving: true,
   tabs: [
     {

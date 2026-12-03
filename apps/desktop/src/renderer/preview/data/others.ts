@@ -1,5 +1,6 @@
 // Made-up: the applications that are not in progress, saved for later, sent, or set aside.
 import type { Kept } from "../model.ts";
+import { usedCv } from "./cvs.ts";
 import { at } from "./time.ts";
 
 // Months count from 0, so 10 is November.
@@ -60,7 +61,7 @@ const saltmarsh: Kept = {
   site: "jobs.ashbyhq.com",
   siteConfirmed: true,
   salary: { low: 75_000, high: 90_000, currency: "GBP" },
-  cv: { file: "Maya-Haddad-CV-Saltmarsh.pdf", from: "frontend", version: 1 },
+  cv: { file: "Maya-Haddad-CV-Saltmarsh.pdf", ...usedCv("frontend") },
   answers: [
     {
       question: "Why do you want to work at Saltmarsh Freight?",
@@ -91,7 +92,7 @@ const larkfield: Kept = {
   status: "applied",
   changed: november(26, 10, 12),
   siteConfirmed: false,
-  cv: { file: "Maya-Haddad-CV-Larkfield.pdf", from: "frontend", version: 1 },
+  cv: { file: "Maya-Haddad-CV-Larkfield.pdf", ...usedCv("frontend") },
   answers: [
     {
       question: "Have you built software for healthcare before?",
@@ -123,7 +124,7 @@ const rimal: Kept = {
   site: "apply.workable.com",
   siteConfirmed: true,
   salary: { low: 300_000, high: 360_000, currency: "AED" },
-  cv: { file: "Maya-Haddad-CV-Rimal.pdf", from: "frontend-ar", version: 1 },
+  cv: { file: "Maya-Haddad-CV-Rimal.pdf", ...usedCv("frontend-ar") },
   answers: [
     {
       question: "لماذا تريدين الانضمام إلى رمال للبرمجيات؟",
@@ -154,7 +155,7 @@ const copperleaf: Kept = {
   status: "applied",
   changed: november(19, 9, 5),
   siteConfirmed: false,
-  cv: { file: "Maya-Haddad-CV-Copperleaf.pdf", from: "frontend", version: 1 },
+  cv: { file: "Maya-Haddad-CV-Copperleaf.pdf", ...usedCv("frontend") },
   postingClosed: november(28, 7, 40),
   answers: [],
   job: {
@@ -181,7 +182,7 @@ const pebblestone: Kept = {
   site: "job-boards.greenhouse.io",
   siteConfirmed: true,
   salary: { low: 80_000, high: 95_000, currency: "GBP" },
-  cv: { file: "Maya-Haddad-CV-Pebblestone.pdf", from: "payments", version: 1 },
+  cv: { file: "Maya-Haddad-CV-Pebblestone.pdf", ...usedCv("payments") },
   answers: [
     {
       question: "Describe a time you made a payment flow safer.",

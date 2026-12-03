@@ -1,6 +1,6 @@
 // Made-up: an application that is filled and waits for the person to press Submit.
 import type { Application } from "../model.ts";
-import { CVS } from "./cvs.ts";
+import { CVS, usedCv } from "./cvs.ts";
 import { at, EMAIL, PHONE } from "./time.ts";
 
 const FORM = "job-boards.greenhouse.io/fernbrookanalytics/jobs/7204415";
@@ -20,7 +20,7 @@ export const fernbrook: Application = {
   deadline: new Date(2026, 11, 12),
   salary: { low: 78_000, high: 92_000, currency: "EUR" },
   location: "Remote, Europe",
-  cv: { from: "frontend", version: 1 },
+  cv: usedCv("frontend"),
   agentDriving: false,
   tabs: [
     {

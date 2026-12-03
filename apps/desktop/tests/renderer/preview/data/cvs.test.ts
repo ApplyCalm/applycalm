@@ -50,7 +50,7 @@ void test("the CV proposed or sent for a job is in the job's language", () => {
     ({ application, item }) => findCv(item.cv)?.language !== application.page?.language,
   );
   const sent = OTHERS.filter(
-    (kept) => kept.cv !== undefined && findCv(kept.cv.from)?.language !== kept.job.language,
+    (kept) => kept.cv !== undefined && findCv(kept.cv.from)?.language !== kept.job?.language,
   );
   assert.deepEqual(
     [...proposed.map(({ application }) => application.id), ...sent.map((kept) => kept.id)],
