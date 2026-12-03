@@ -130,7 +130,7 @@ const HANDOFFS = {
 } as const;
 
 const PAGE_POSTED =
-  "The choice is made, and the page then tried to send the form in a new window, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with the other fields.";
+  "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with the other fields.";
 
 /** What the act did, or why it did not, in words the agent can act on. */
 function acted(result: ActResult) {
