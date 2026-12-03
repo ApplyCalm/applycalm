@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { findMigrationFaults } from "../migrations.ts";
+
+const PATH = "packages/core/src/migrations/0011_notes.ts";
+
+/** A migration file that runs `statements`, one `sql` template each. */
+const migration = (...statements: string[]) =>
+  [
+    "// Notes on an application. A comment may say drop or rename freely.",
+    'import { Effect } from "effect";',
+    'import { SqlClient } from "effect/sql";',
+    "",
+    "export default Effect.gen(function* () {",
+    "  const sql = yield* SqlClient.SqlClient;",
+    ...statements.map((statement) => `  yield* sql\`\n    ${statement}\n  \`;`),
+    "});",
+  ].join("\n");
+
+const messagesOf = (text: string, changed: readonly { status: string; path: string }[] = []) =>
+  findMigrationFaults([{ path: PATH, text }], changed).map(
+    (finding) => `${finding.file}: ${finding.message}`,
+  );
+
+void test("a migration that adds a table, a column and rows passes", () => {
+  const text = migration(
+    "CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)",
+    "ALTER TABLE applications ADD COLUMN note_id INTEGER REFERENCES notes (id)",
+    "UPDATE applications SET note_id = NULL",
+  );
+  assert.deepEqual(messagesOf(text), []);
+});
+
+void test("a migration that drops or renames is a fault, statement by statement", () => {
+  const text = migration(
+    "DROP TABLE notes",
+    "ALTER TABLE applications RENAME COLUMN role_title TO role",
+    "alter table applications drop column note_id",
+  );
+  assert.deepEqual(messagesOf(text), [
+    `${PATH}: It runs DROP: "DROP TABLE notes".`,
+    `${PATH}: It runs RENAME: "ALTER TABLE applications RENAME COLUMN role_title TO role".`,
+    `${PATH}: It runs DROP: "alter table applications drop column note_id".`,
+  ]);
+});
+
+void test("a migration main holds that this branch changes or removes is a fault", () => {
+  const changed = [
+    { status: "M", path: "packages/core/src/migrations/0004_entry_role.ts" },
+    { status: "D", path: "packages/core/src/migrations/0005_cvs.ts" },
+    { status: "A", path: PATH },
+  ];
+  assert.deepEqual(messagesOf(migration(), changed), [
+    "packages/core/src/migrations/0004_entry_role.ts: It changes a migration main holds.",
+    "packages/core/src/migrations/0005_cvs.ts: It removes a migration main holds.",
+  ]);
+});
