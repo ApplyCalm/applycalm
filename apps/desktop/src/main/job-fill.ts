@@ -7,6 +7,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
+import { givenAnswers } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -15,7 +16,10 @@ import { Effect } from "effect";
 import type { NextTurns } from "./job-next.ts";
 import type { TurnScope } from "./job-run.ts";
 
-/** What the fill turn of `application` reads: the job, the form's address and the approved CV. */
+/**
+ * What the fill turn of `application` reads: the job, the form's address, the approved CV and the
+ * person's answers on its question cards.
+ */
 const fillData = (folder: string, application: number) =>
   Effect.gen(function* () {
     const job = yield* recordedJob(folder, application);
@@ -24,7 +28,8 @@ const fillData = (folder: string, application: number) =>
     const approved = events.findLast((event) => event.kind === "tailorApproved");
     if (site?.kind !== "site" || approved?.kind !== "tailorApproved")
       return yield* Effect.die(new Error(`Application ${application} has no form to fill.`));
-    return { job, form: site.address, file: approved.file };
+    const answers = yield* givenAnswers(application);
+    return { job, form: site.address, cv: approved.file, answers };
   });
 
 /** What an act the agent made filled, as the run keeps it, if it filled anything. */
@@ -79,11 +84,11 @@ export async function fillingTurn(
   application: number,
   link: string,
 ): Promise<TurnScope> {
-  const { job, form, file } = await next.workspace(fillData(next.folder, application));
+  const data = await next.workspace(fillData(next.folder, application));
   return {
     application,
     link,
-    turn: fillTurn(job, form, file),
+    turn: fillTurn(data),
     tools: async ({ run, browser, drive }) => {
       const owner = drive();
       const scope = { folder: next.folder, application, run };
