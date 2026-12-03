@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`. On 2026-12-03 the owner asked Claude to mer
 
 The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 33. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: `answers.json` written from an older answer.
+Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: two approvals of one CV.
 
 ## Next
 
@@ -72,7 +72,7 @@ Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: `answers.jso
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
-61. Answer CodeRabbit's review of 75 (23 findings), each fix test first. Races: two CV approvals write files in turn; two answers write `answers.json` in turn; two downloads' feed notes overwrite each other; two screens act on a late answer; a newer address draft is cleared. A download's feed write, a throwing placement and the reader's `end()` after a failed connection rise unhandled. An act can change the page after its turn ended, a CV name is not bidi-isolated, the ready card counts a later fill, the migrations check misses an escaped backtick, a bridge test accepts an unavailable tool, and posting-watch.e2e.ts can miss its check. Not changed: `ac_handoff`'s tab id is Questions 14's, `personDrives` counts any turn at work, as a first turn moves the tab without driving it, and realpath gives an upload's letter case as stored.
+61. Answer CodeRabbit's review of 75 (23 findings), each fix test first. Races: two CV approvals write files in turn; two downloads' feed notes overwrite each other; two screens act on a late answer; a newer address draft is cleared. A download's feed write, a throwing placement and the reader's `end()` after a failed connection rise unhandled. An act can change the page after its turn ended, a CV name is not bidi-isolated, the ready card counts a later fill, the migrations check misses an escaped backtick, a bridge test accepts an unavailable tool, and posting-watch.e2e.ts can miss its check. Not changed: `ac_handoff`'s tab id is Questions 14's, `personDrives` counts any turn at work, as a first turn moves the tab without driving it, and realpath gives an upload's letter case as stored.
 
 ## Questions
 
@@ -115,6 +115,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-03 Answers are kept one at a time, so `answers.json` holds the last (Next 61).
 - 2026-12-03 Take control stops only the turn that drove the tab (Next 61).
 - 2026-12-03 A late answer, card or turn no longer undoes a move out of work, and a queued turn does not start after one (Next 61).
 - 2026-12-03 An act whose page then posts its form to a new window answers the agent `button_needs_human`, in words of its own (Next 14).
