@@ -3,13 +3,14 @@
 // fill turn types their answer, which it reads in the turn's task, and hands over a ready form.
 // Claude chose these while the owner was away (Questions 15).
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { browserBar, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
+import { endings, shownId, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, DRAFT, WHY } from "./question-steps.ts";
 
@@ -74,6 +75,44 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+void test(
+  "in en, an answer sent while the asking turn still works waits for its end, and the fill goes on with it",
+  LIMIT,
+  async () => {
+    // The asking turn ends only once the test makes this file, after the person's answer.
+    const cue = join(freshFolder("questions-cue"), "ask-ends");
+    const turns = turnsIn("en", FORM, [{ ...ASK_TURN, endsWhen: cue }, ANSWERED_TURN]);
+    const app = await appWith("questions-while-ending", "en", turns);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toFill(page, say, FORM);
+      await untilKind(page, "question");
+      // While a turn works, the page draws no card its other tools added (Next 43), so the answer
+      // goes through the page's bridge, as the card's Send sends it.
+      await page.evaluate((answer) => window.applycalm.answerQuestion(answer), {
+        application: shownId(page),
+        number: 1,
+        text: ANSWER,
+        save: false,
+      });
+      assert.equal((await endings(page)).at(-1), "working");
+      writeFileSync(cue, "");
+      const ready = page.locator("article").filter({ hasText: say("ready.filled") });
+      await ready.waitFor({ timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      assert.equal(await tabPage(app, FORM).locator("#question_why").inputValue(), ANSWER);
+      assert.deepEqual((await endings(page)).slice(-2), ["ended", "ended"]);
+      assert.deepEqual(
+        forms.requests.filter((request) => request.submit),
+        [],
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
 
