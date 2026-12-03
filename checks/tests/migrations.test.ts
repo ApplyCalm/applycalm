@@ -86,6 +86,17 @@ void test("the SQL after a ${…} that holds a sql template is read too", () => 
     "UPDATE notes SET text = ${(yield* sql`SELECT 1`).length};\n    DROP TABLE legacy",
   );
   assert.deepEqual(messagesOf(text), [
-    `${PATH}: It runs DROP: "UPDATE notes SET text = \${…}; DROP TABLE legacy".`,
+    `${PATH}: It runs DROP: "UPDATE notes SET text = \${(yield* sql\`…\`).length}; DROP TABLE legacy".`,
+  ]);
+});
+
+void test("the code of a ${…} in a sql template is read too, as main read it", () => {
+  const text = migration(
+    "ALTER TABLE notes ${sql.unsafe(DROP)}",
+    "SELECT ${sql.unsafe(`RENAME TABLE notes TO old_notes`)}",
+  );
+  assert.deepEqual(messagesOf(text), [
+    `${PATH}: It runs DROP: "ALTER TABLE notes \${sql.unsafe(DROP)}".`,
+    `${PATH}: It runs RENAME: "SELECT \${sql.unsafe(\`RENAME TABLE notes TO old_notes\`)}".`,
   ]);
 });
