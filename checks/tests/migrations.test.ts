@@ -107,3 +107,16 @@ void test("a brace or a backtick in a string of a ${…} does not end it", () =>
     assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE legacy".`], quoted);
   }
 });
+
+void test("an apostrophe in a comment of a ${…} hides no later statement, as main's pattern finds it", () => {
+  const nested = [
+    "  yield* sql`SELECT ${",
+    "    // the person's rows",
+    "    rows",
+    "  }`;",
+    "  yield* sql`DROP TABLE legacy`;",
+    "  yield* sql`UPDATE notes SET text = 'x'`;",
+  ].join("\n");
+  const text = `${migration()}\nexport const late = Effect.gen(function* () {\n${nested}\n});`;
+  assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE legacy".`]);
+});
