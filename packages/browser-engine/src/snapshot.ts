@@ -108,6 +108,11 @@ interface Start {
  */
 function followFrames(page: WebContents) {
   const coming = new Set<number>();
+  // A frame with no document of its own yet, on a page still loading, may be on its way already.
+  if (page.isLoading())
+    for (const frame of page.mainFrame.framesInSubtree)
+      if (frame.parent !== null && ["", "about:blank"].includes(frame.url))
+        coming.add(frame.frameTreeNodeId);
   const waiting: (() => void)[] = [];
   const settle = () => {
     if (coming.size === 0) for (const wake of waiting.splice(0)) wake();
@@ -361,7 +366,8 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
     await document.wait();
     // A frame that never answers holds the read to its limit, as it holds T3 Code's snapshot.
     await frames.wait(limit);
-    if (late.over) return undefined;
+    // A reader closed while the read waited connects nothing.
+    if (late.over || closed) return undefined;
     const before = refusalAt(page.getURL());
     if (before !== undefined) return { refused: before };
     const { tab } = await playwright.open();
