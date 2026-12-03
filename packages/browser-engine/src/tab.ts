@@ -221,11 +221,13 @@ function adopt(tabs: Tabs, options: BrowserWindowConstructorOptions): WebContent
  * hand learns of the refusal (§4.5).
  */
 function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowOpenHandlerResponse {
-  if (!opens(details.url) || tabs.views.length >= MOST_TABS) return { action: "deny" };
+  if (!opens(details.url)) return { action: "deny" };
+  // A post is counted before the tab limit, so an act whose post the limit refused hears of it too.
   if (details.postBody !== undefined && !tabs.options.personDrives()) {
     refusePost(page);
     return { action: "deny" };
   }
+  if (tabs.views.length >= MOST_TABS) return { action: "deny" };
   // A tab stays when the page that opened it moves to another site, as in a browser.
   return { action: "allow", outlivesOpener: true, createWindow: (options) => adopt(tabs, options) };
 }

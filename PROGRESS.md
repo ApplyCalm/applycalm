@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 34. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, 82's watch of who drives the tab (ARCHITECTURE §4.3), 110's frame watch, 111's posted form in `posts.ts`, `tab.ts`, `actTab` and `inRead`, and 112's act end check, reader's end, turn gate, `personDrives` words and migrations check. Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: CodeRabbit's threads on 111 and 112, on `review-75`. Next step: 111's posts, `choose` and the address.
+Now: CodeRabbit's threads on 111 and 112, on `review-75`. Next step: `choose` and the address.
 
 ## Next
 
@@ -111,7 +111,7 @@ Each one waits for the owner.
 29. Keep or change Claude's choice of 2026-12-03 for the tab (Next 36): a load ends at 30 s, a read at 10 s as in T3 Code, and a page that asks to stay from `beforeunload` keeps the tab.
 30. Keep or change Claude's choice of 2026-12-03 (106): a read waits for a frame on its way, to its limit, as in T3 Code. Electron tells of no frame removed on its way, so the wait looks for one every 100 ms.
 31. Keep or change Claude's choice of 2026-12-03 (107): Playwright leaves a restricted site's page once the step in hand ends. A restricted frame on an allowed page keeps it.
-32. Keep or change Claude's choice of 2026-12-03 for Next 14: an act whose page then posts its form to a new window answers the agent `button_needs_human`, as §4.5 says, and its choice stays in the field, not counted as filled. The app makes no handoff of its own, so a post with no act in hand is refused with no word.
+32. Keep or change Claude's choice of 2026-12-03 for Next 14: an act whose page then posts its form to a new window answers the agent `button_needs_human`, as §4.5 says, and its choice stays in the field, not counted as filled. The app makes no handoff of its own, so a post with no act in hand is refused with no word. A scroll's post is one: the page hears of the scroll after the act ends.
 33. Keep or change Claude's choice of 2026-12-03 for Next 61: after the person moves an application out of work, a late answer, card choice or tailoring is still kept, and the status they chose stays. A ready card shows the form as at its handoff, and `personDrives` counts a first turn, which moves the tab without driving it. A queued move out of work gives way to a later move.
 34. Say where a failure of the app's own background work shows. A download whose place in the workspace cannot be made, or whose feed note cannot be written, rises as Electron's main-process error, and the download is cancelled or kept with no note. CodeRabbit asked that it be caught and logged, which rule 14 forbids. Claude recommends a note in the application's feed.
 

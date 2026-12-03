@@ -389,6 +389,8 @@ void test(
     // The choice is made, and the form the page then sends is the person's to send (§4.5).
     const posted = { handoff: "button_needs_human", pagePosted: true };
     assert.deepEqual([consent["posting"], consent["chose"]], [posted, "March"]);
+    // With ten tabs open, the tab refuses the post at its limit, and the person still hears of it.
+    assert.deepEqual(consent["atLimit"], posted);
     const tree = text(consent["tree"]);
     assert.match(tree, /checkbox "I agree to the privacy notice" \[checked\]/);
     assert.match(tree, /radio "Phone" \[checked\]/);
