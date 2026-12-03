@@ -10,7 +10,7 @@ import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapsh
 import { addApplication } from "@applycalm/core/applications";
 import { handedOver } from "@applycalm/core/fill";
 import { chooseCv, skipFit } from "@applycalm/core/fit";
-import { answerSite, endRun, startRun } from "@applycalm/core/runs";
+import { addRunEvent, answerSite, endRun, startRun } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -194,7 +194,12 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
     made.tools = tools;
     const harness = options.harness(await options.providers.read());
     const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
-    const fiber = Effect.runFork(harness.runTurn({ ...scope.turn, cwd, server }));
+    // Each answer the agent gives shows in the feed as it comes (PROGRESS, Questions 21).
+    const said = async (words: string) => {
+      await workspace(addRunEvent(run, { kind: "agent", text: words }));
+      changed(scope.application);
+    };
+    const fiber = Effect.runFork(harness.runTurn({ ...scope.turn, cwd, server, said }));
     working.set(scope.application, fiber);
     // The page learns the turn is at work, so it shows Stop.
     changed(scope.application);
