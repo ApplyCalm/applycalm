@@ -24,7 +24,7 @@
     "@applycalm/browser-engine": "workspace:*",
     "@applycalm/core": "workspace:*",
     "@applycalm/resume-engine": "workspace:*",
-    "effect": "4.1.6"
+    "effect": "4.1.7"
   },
   "devDependencies": {
     "electron": "45.4.1"

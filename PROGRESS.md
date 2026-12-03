@@ -4,15 +4,11 @@
 
 Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 0 items wait for the owner (Next 1); the others are answered in the [roadmap](./docs/ROADMAP.md) and `spikes/`. The owner's choices for the app are in the specs, `approved-dependencies.txt` and DESIGN.md, and the measured pass fails on a picture that differs from those in `docs/design/approved/`. Claude Code here lists no `pstack:unslop`, so an agent in it follows `.agents/skills/pstack-unslop/SKILL.md`.
 
-What `main` holds is in `docs/log/`. The owner asked on 2026-12-02 that Claude merge each stack by folding it into its lowest pull request and rebasing that onto `main`.
+What `main` holds is in `docs/log/`. The owner asked on 2026-12-03 that Claude merge every open pull request. 51, 60, 68 and 58 went in by rebase, each with the stack folded into it, and the last 28 commits of 58's as 75, since GitHub refuses a rebase merge of more than 100 commits. Then 53 (the README) and 55 (Effect 4.1.7).
 
-Open, each after the one before: CV import on Codex (`cv-import-run`, 51), the live CVs page (`cvs-page`, 56), Edit and Remove for all of My profile (`profile-more`, 57), the live Applications page (`applications`, 59) and `ac_job_record` (`job-record`, 67), each with the pictures the owner approved. The owner chose to merge 51, then 56 rebased, then 55 (Effect 4.1.7).
+The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 31. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28). On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
-
-On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 109, from tailoring to saves safe to try again (`retry-safe-saves`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 31. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
-
-Now: a save whose read fails saves nothing (Next 19, 109), on `retry-safe-saves` after `upload-guard`. Next step: the stack's full e2e run after the reviews of 106 and 107.
+Now: Effect 4.1.7 (55), the last of the open pull requests. Next step: a frame removed before it commits holds a read to its limit, so the frame watch must let it go.
 
 ## Next
 
@@ -53,8 +49,8 @@ Now: a save whose read fails saves nothing (Next 19, 109), on `retry-safe-saves`
 35. Done on 2026-12-03 (105): a link resolves against its document's base, as a click does.
 36. Done on 2026-12-03 (100, 101): a load ends at 30 s, a read at 10 s, and a page that asks to stay keeps the tab.
 37. Done on 2026-12-03 (103, 108): a move takes its turn with reads and acts, and the guard refuses an upload from `downloads`.
-38. Whichever of pull requests 58 and 67 merges second needs a rebase that keeps both: 58 adds `startTailorTools` to `server.ts` beside the lines that 67 changes, and so does the CV tools' branch.
-39. When the browser stack (60 to 66) rebases onto a `main` that holds pull request 51, point `tests/e2e/tab-run.ts` at `harness-bridge/src/mcp-client.ts`, where 51 moved `connect`: git finds no conflict and the types fail. `server.ts` and ARCHITECTURE §3.6's table conflict too. `run-base`'s merge commit, 9b8cb4c, holds the fix.
+38. Done on 2026-12-03: 58 and 67 are merged, and `server.ts` keeps both.
+39. Done on 2026-12-03: the browser stack is merged, and `tab-run.ts` takes `connect` from `src/mcp-client.ts`.
 40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
 41. For a job link on LinkedIn or Indeed, ask for the company and role and start a run from them, as the owner chose on 2026-12-02 (ARCHITECTURE §5): turn on the harness's read-only web search for that run, a lockdown change, and count a host a search result names as named for layer 1, a guard change, each its own task (rule 28). First read in Codex's source and T3 Code's how the app server reports a search and its results.
 42. Give each application its own tab (Next 12). Today the app has one, so a run that starts stops the one at work, and an application's named hosts, kept in its page reader, are lost when another runs or the app restarts. Child tabs stay too, and download for the new one (Questions 23).
@@ -73,6 +69,7 @@ Now: a save whose read fails saves nothing (Next 19, 109), on `retry-safe-saves`
 55. Have the posting watch read a playbook's `posting_closed` once one records it from a real closed posting. Until then a site that answers a closed posting with a page or a redirect counts as open (Questions 24).
 56. Mend two faults of the live screens, drawn first: a run shorter than a second says "Worked for" with no time, as `Intl.DurationFormat` writes nothing for 0 s, and the row of a job not read yet starts its second line with a dot.
 57. Done on 2026-12-03 (104): each change of the tab's address made the address field again, which wiped what the person typed, so a file's load could empty it; the field now keeps their typing until they send it.
+58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
 
 ## Questions
 
@@ -113,4 +110,5 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-03 Effect 4.1.7 (55): `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` move from 4.1.6 in every package. No code changed. 4.2.0 waits for the three-day rule (Next 58).
 - 2026-12-03 A save whose read fails saves nothing (Next 19, 109).

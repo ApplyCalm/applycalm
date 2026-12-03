@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@effect/platform-node": "4.1.6",
-    "effect": "4.1.6"
+    "@effect/platform-node": "4.1.7",
+    "effect": "4.1.7"
   }
 }
