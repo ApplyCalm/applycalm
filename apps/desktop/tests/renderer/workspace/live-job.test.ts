@@ -176,7 +176,10 @@ const CVS: JobView["cvs"] = [
 ];
 const both = (text: string) => ({ en: text, ar: text });
 const proposed: FeedEvent = { kind: "fit", cv: 4, reasons: ["It leads with maps"], at: at(24) };
-const withFit = (runs: readonly JobRun[]): JobView => ({ ...view(runs), fit: FIT, cvs: CVS });
+const withFit = (
+  runs: readonly JobRun[],
+  status: JobView["application"]["status"] = "inProgress",
+) => ({ ...view(runs, false, { ...unread, status }), fit: FIT, cvs: CVS }) satisfies JobView;
 
 void test("a proposed CV shows on the fit card with the job's fit and every CV, and waits", () => {
   const shown = applicationOf(withFit([run([opened, proposed])]), WORDS, NOW);
@@ -207,7 +210,8 @@ void test("the person's choice names the CV they kept, and Skip settles the card
     undefined,
   ]);
   const skip: FeedEvent = { kind: "skip", at: at(26) };
-  const skipped = applicationOf(withFit([run([proposed, skip])]), WORDS, NOW);
+  // Skip moves the application to Archived.
+  const skipped = applicationOf(withFit([run([proposed, skip])], "archived"), WORDS, NOW);
   assert.equal(skipped.waiting, undefined);
   const last = skipped.feed.at(-1);
   assert.deepEqual(last?.kind === "fit" && [last.cv, last.chosen, last.skipped], [
@@ -215,6 +219,23 @@ void test("the person's choice names the CV they kept, and Skip settles the card
     false,
     true,
   ]);
+});
+
+void test("a skipped card waits again once the person moved the application back into work", () => {
+  const skip: FeedEvent = { kind: "skip", at: at(26) };
+  const back = applicationOf(withFit([run([proposed, skip])]), WORDS, NOW);
+  assert.equal(back.waiting, "fit");
+  const card = back.feed.at(-1);
+  assert.deepEqual(card?.kind === "fit" && [card.chosen, card.skipped, card.reopened], [
+    false,
+    undefined,
+    true,
+  ]);
+  const choice: FeedEvent = { kind: "cvChoice", cv: 3, at: at(28) };
+  const chose = applicationOf(withFit([run([proposed, skip, choice])]), WORDS, NOW);
+  const chosen = chose.feed.at(-1);
+  assert.deepEqual(chosen?.kind === "fit" && [chosen.cv, chosen.chosen], ["3", true]);
+  assert.equal(chose.waiting, undefined);
 });
 
 void test("with no CV to propose, the feed says so, with Try again", () => {
