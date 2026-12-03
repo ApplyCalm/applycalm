@@ -16,7 +16,9 @@ const FENCE = "---\n";
 const readFront = Schema.decodeUnknownSync(PlaybookFront);
 
 /** The playbook Markdown file `file` holds: its front matter's facts, and its text as guidance. */
-export function readPlaybook(markdown: string, file: string): Playbook {
+export function readPlaybook(text: string, file: string): Playbook {
+  // A checkout on Windows can turn each line's end into \r\n.
+  const markdown = text.replaceAll("\r\n", "\n");
   const end = markdown.indexOf(`\n${FENCE}`, FENCE.length - 1);
   if (!markdown.startsWith(FENCE) || end === -1)
     throw new Error(`${file} has no front matter between two lines of ---`);
