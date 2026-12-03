@@ -3,6 +3,7 @@
 // tailored CV, the fill's handoff and ready card (live-fill.ts), and notes.
 import type { FeedEvent, JobRun, JobView, TailoredCv } from "../../shared/job.ts";
 import type { Language } from "../../shared/settings.ts";
+import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { listed } from "../format.ts";
 import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled } from "./live-fill.ts";
@@ -146,7 +147,11 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
     return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
   if (event.kind === "site")
     return [{ kind: "site", at, address: hostAndPath(event.address), domain: event.domain }];
-  if (event.kind === "ended") return [{ kind: "ended", at, reason: event.reason, version }];
+  // A turn the posting watch stopped says nothing of its own: the feed ends with the closing.
+  if (event.kind === "ended")
+    return event.reason === "postingClosed"
+      ? []
+      : [{ kind: "ended", at, reason: event.reason, version }];
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
   if (event.kind === "handoff") return handoffNotes(event, view);
   if (event.kind === "question") return [questionCard(event)];
@@ -205,9 +210,19 @@ function withMessages(view: JobView, placed: Placed, before?: string): Placed {
   return { items: [...placed.items, ...sent], shown };
 }
 
+/** When the posting closed, if it closed before the person applied (ARCHITECTURE §6.3). */
+function closingOf({ application }: JobView): string | undefined {
+  const { status, postingClosedAt } = application;
+  if (postingClosedAt === null) return undefined;
+  return closedBeforeApplying({ status, postingClosed: date(postingClosedAt) })
+    ? postingClosedAt
+    : undefined;
+}
+
 /**
  * The feed: the link the person sent, then each run with its events, and each message the person
- * wrote at its time, before the first run line or event that came after it (Questions 19).
+ * wrote at its time, before the first run line or event that came after it (Questions 19). A
+ * posting closed before the person applied adds the closing at its time, after every run.
  */
 function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
   const first = view.runs[0]?.startedAt ?? view.application.changedAt;
@@ -231,7 +246,11 @@ function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
     },
     { items: sent, shown: 0 },
   );
-  return withMessages(view, placed).items;
+  const closing = closingOf(view);
+  if (closing === undefined) return withMessages(view, placed).items;
+  const before = withMessages(view, placed, closing);
+  const after = withMessages(view, { items: [], shown: before.shown });
+  return [...before.items, { kind: "closed", at: date(closing) }, ...after.items];
 }
 
 /** Whether the latest fit card waits on the person's choice. */
@@ -305,6 +324,9 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date): Appli
     ...(application.location === null ? {} : { location: application.location }),
     status: application.status,
     changed: date(application.changedAt),
+    ...(application.postingClosedAt === null
+      ? {}
+      : { postingClosed: date(application.postingClosedAt) }),
     tabs: [],
     feed: feedOf(view, words.language, now),
   };

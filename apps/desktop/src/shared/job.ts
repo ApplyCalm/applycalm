@@ -167,6 +167,7 @@ export const FeedEventSchema = Schema.Union([
       "stopped",
       "byPerson",
       "tookControl",
+      "postingClosed",
     ]),
     ...at,
   }),

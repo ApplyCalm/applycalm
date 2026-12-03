@@ -10,7 +10,8 @@ import { Button, CutText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
 import { NextStep } from "./NextStep.tsx";
-import { closedBeforeApplying, PostingMark } from "./PostingMark.tsx";
+import { closedBeforeApplying } from "./closed-posting.ts";
+import { PostingMark } from "./PostingMark.tsx";
 import { ApplicationRecord } from "./Record.tsx";
 
 const ROUTE_ICONS: Record<Route, LucideIcon> = {
