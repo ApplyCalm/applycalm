@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 91, from tailoring to the import review's source line (`import-source`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 21. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83 and 85 wait for the owner, so the measured pass fails on them.
 
-Now: Next 14's downloads, on `downloads` after `import-source`: a file a page in the tab downloads goes into the `downloads` folder of the application whose turn last used the tab, and the feed names it. Next step: show the drawn line for a download in the live feed.
+Now: Next 14's downloads, on `downloads` after `import-source`: a file a page in the tab downloads goes into the `downloads` folder of the application whose turn last used the tab, and the feed names it. Next step: the navigate tool's words for an address that answers with a file.
 
 ## Next
 

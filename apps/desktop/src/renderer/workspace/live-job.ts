@@ -150,6 +150,8 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
   if (event.kind === "handoff") return handoffNotes(event, view);
   if (event.kind === "question") return [questionCard(event)];
+  if (event.kind === "download")
+    return [{ kind: "download", at, file: event.file, kept: event.kept }];
   return [];
 }
 
