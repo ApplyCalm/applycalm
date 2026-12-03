@@ -30,6 +30,7 @@ const PAGES = {
   openings: {},
   "mail-us": {},
   consent: {},
+  "new-window": { action: "/applications" },
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 
