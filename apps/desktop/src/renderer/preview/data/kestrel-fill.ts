@@ -106,6 +106,24 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
       ],
     },
   },
+  // Drawn on 2026-12-03 while the owner was away (PROGRESS, Questions 22): after Take control,
+  // the person downloads the benefits page's PDF, then a file that does not come whole.
+  downloaded: {
+    unread: false,
+    application: {
+      ...onForm,
+      agentDriving: false,
+      handBack: true,
+      page: formPage(3),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
+        { kind: "ended", at: at(11, 20), reason: "tookControl", version: CODEX_VERSION },
+        { kind: "download", at: at(11, 21), file: "kestrel-benefits.pdf", kept: true },
+        { kind: "download", at: at(11, 22), file: "team-handbook.pdf", kept: false },
+      ],
+    },
+  },
   handedOver: {
     unread: false,
     application: {
