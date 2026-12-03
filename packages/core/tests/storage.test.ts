@@ -81,6 +81,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 5, name: "cvs" },
       { migration_id: 6, name: "applications" },
       { migration_id: 7, name: "runs" },
+      { migration_id: 8, name: "qa_memory" },
     ]);
   }));
 
@@ -150,5 +151,19 @@ void test("the migrations make the agent_runs and confirmed_sites tables, with t
       "application_id",
       "domain",
       "confirmed_at",
+    ]);
+  }));
+
+void test("the migrations make the qa_memory table, with the columns of §6.2 and its language", () =>
+  inFolder(async (folder) => {
+    assert.deepEqual(await run(storageLayer(folder), columns("qa_memory")), [
+      "id",
+      "question_canonical",
+      "question_variants_json",
+      "answer_text",
+      "category",
+      "auto_fill",
+      "language",
+      "updated_at",
     ]);
   }));
