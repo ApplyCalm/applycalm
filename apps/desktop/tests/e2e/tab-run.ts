@@ -60,7 +60,12 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string,
     browserTools({
       snapshot: reader.snapshot,
       navigate: (target) => navigateTab(tab, reader, page, target),
-      act: (action) => actTab(reader, { folder: "", confirmedHosts: ["localhost"] }, action),
+      act: (action) =>
+        actTab(
+          reader,
+          { folder: "", confirmedHosts: ["localhost"], ended: new AbortController().signal },
+          action,
+        ),
     }),
   );
   try {
@@ -389,7 +394,11 @@ async function navigateDuringAct(reader: PageReader, tab: WebContents, page: str
   const read = await reader.snapshot();
   const ref = refIn("read" in read ? read.read.tree : "", "textbox", "First name *");
   await tab.executeJavaScript(LATE_FIELD, true);
-  const scope = { folder: "", confirmedHosts: [new URL(page).hostname] };
+  const scope = {
+    folder: "",
+    confirmedHosts: [new URL(page).hostname],
+    ended: new AbortController().signal,
+  };
   const [acted, moved] = await Promise.all([
     actTab(reader, scope, { kind: "type", ref, text: "Rana" }),
     go("/links"),
