@@ -1,4 +1,5 @@
 // What the preload script gives the page, and the IPC channels behind it.
+import type { AnswerEdit, SavedAnswer } from "./answers.ts";
 import type { ListedApplication } from "./applications.ts";
 import type { Bounds, TabState } from "./browser.ts";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
@@ -65,6 +66,9 @@ export const CHANNELS = {
   answerQuestion: "job:answer-question",
   moveApplication: "applications:move",
   getRecord: "applications:record",
+  listSavedAnswers: "answers:list",
+  editSavedAnswer: "answers:edit",
+  removeSavedAnswer: "answers:remove",
   jobChanged: "job:changed",
 } satisfies Record<string, string>;
 
@@ -149,6 +153,12 @@ export interface ApplyCalmBridge {
   readonly moveApplication: (move: Move) => Promise<void>;
   /** The record of an application, which the Applications page shows beside its row. */
   readonly getRecord: (application: string) => Promise<KeptRecord>;
+  /** Every answer the person saved on a question card, the one changed last first. */
+  readonly listSavedAnswers: () => Promise<readonly SavedAnswer[]>;
+  /** Keeps the person's new words for a saved answer. */
+  readonly editSavedAnswer: (edit: AnswerEdit) => Promise<void>;
+  /** Removes a saved answer, so the agent no longer types it. */
+  readonly removeSavedAnswer: (id: string) => Promise<void>;
   /** Calls `listener` with each application whose feed changed, and returns the way to stop. */
   readonly onJobChanged: (listener: (application: string) => void) => () => void;
 }
