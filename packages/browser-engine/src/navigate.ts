@@ -7,7 +7,7 @@ import { onLoadWithoutDocument } from "./stopped.ts";
 
 export type NavigateResult =
   | { readonly opened: { readonly address: string; readonly title: string } }
-  /** `download`: the address answered with a file, which a site may not save yet (§4.5). */
+  /** `download`: the address answered with a file, which the tab saves where it places it (§4.5). */
   | { readonly refused: NavigateRefusal | "download" }
   /** Chromium's words for why the page did not open, such as ERR_NAME_NOT_RESOLVED. */
   | { readonly failed: string };
