@@ -376,3 +376,17 @@ void test("a posting closed before the person applied ends the feed with its clo
     ),
   );
 });
+
+void test("a message sent after the closing comes after it, though the stopped turn ended later", () => {
+  const stopped: FeedEvent = { kind: "ended", reason: "postingClosed", at: at(26) };
+  const closed = { ...unread, postingClosedAt: at(24) };
+  const messages = [
+    { text: "Before it closed", sentAt: at(23) },
+    { text: "After it closed", sentAt: at(25) },
+  ];
+  const shown = applicationOf(view([run([ask, stopped])], false, closed, messages), WORDS, NOW);
+  assert.deepEqual(
+    shown.feed.map((item) => (item.kind === "person" ? item.text : item.kind)),
+    [LINK, "run", "site", "Before it closed", "closed", "After it closed"],
+  );
+});
