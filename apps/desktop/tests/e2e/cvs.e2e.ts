@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
+import { isolated } from "../../src/renderer/format.ts";
 import { CVS } from "../../src/renderer/preview/data/cvs.ts";
 import { findEntry } from "../../src/renderer/preview/data/profile.ts";
 import type { Cv } from "../../src/renderer/preview/model.ts";
@@ -128,7 +129,7 @@ void test("a chosen fit card and the facts name the same CV", LIMIT, async () =>
     assert.equal(await app.page.getByRole("radiogroup").count(), 0);
     assert.equal(await app.page.locator("[data-part=feed] [data-cv]").textContent(), "Frontend");
     const fact = app.page.locator("dl > div").filter({ hasText: /^CV/ }).locator("dd");
-    assert.equal(await fact.textContent(), "Frontend, v1");
+    assert.equal(await fact.textContent(), `${isolated("Frontend")}, v1`);
   } finally {
     await app.close();
   }
