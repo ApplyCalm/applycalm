@@ -6,6 +6,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
+import {
+  editSavedAnswer,
+  listSavedAnswers,
+  removeSavedAnswer,
+} from "@applycalm/core/saved-answers";
 import { Schema } from "effect";
 import { call, type FillRun, kinds, statuses, store, withRun } from "./fill-run.ts";
 
@@ -117,5 +122,20 @@ void test("ac_qa_lookup finds the saved answers that hold a word of the question
     assert.deepEqual(await look(""), [
       [VISA, "No, I have settled status.", "en"],
       [START, "من أول مارس", "ar"],
+    ]);
+  }));
+
+void test("after the person edits a saved answer and removes another on Saved answers, ac_qa_lookup reads what they left", () =>
+  withFill(async ({ server, folder, other }) => {
+    await saved(folder, other, VISA, "No, I have settled status.");
+    await saved(folder, other, START, "From 1 March");
+    const [start, visa] = await store(folder, listSavedAnswers);
+    if (start === undefined || visa === undefined) throw new Error("Two answers were not saved.");
+    await store(folder, editSavedAnswer(start.id, "من أول أبريل"));
+    await store(folder, removeSavedAnswer(visa.id));
+    const result = await call(server, "ac_qa_lookup", { question: "" });
+    assert.equal(result?.isError, false);
+    assert.deepEqual(Schema.decodeUnknownSync(Found)(result?.structuredContent).answers, [
+      { id: start.id, question: START, answer: "من أول أبريل", language: "ar" },
     ]);
   }));
