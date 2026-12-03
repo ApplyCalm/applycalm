@@ -110,6 +110,25 @@ const TurnStarted = Schema.Struct({ turn: Schema.Struct({ id: Schema.String }) }
 const TurnCompleted = Schema.Struct({
   turn: Schema.Struct({ id: Schema.String, status: Schema.String }),
 });
+const ItemCompleted = Schema.Struct({ turnId: Schema.String, item: Schema.Unknown });
+const isAgentMessage = Schema.is(Schema.Struct({ type: Schema.Literal("agentMessage") }));
+const AgentMessage = Schema.Struct({
+  text: Schema.String,
+  phase: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
+
+/**
+ * The words of an item of turn `turnId` that the person reads: an agent's message that answers,
+ * as T3 Code shows it, and never its commentary while it works. Answers "" for any other item.
+ */
+const wordsOf = (params: unknown, turnId: string) =>
+  Effect.gen(function* () {
+    const { turnId: of, item } = yield* Schema.decodeUnknownEffect(ItemCompleted)(params);
+    if (of !== turnId || !isAgentMessage(item)) return "";
+    const { text, phase } = yield* Schema.decodeUnknownEffect(AgentMessage)(item);
+    const answers = phase === undefined || phase === null || phase === "final_answer";
+    return answers ? text.trim() : "";
+  });
 
 /**
  * The next event Codex sent, or why Codex stopped once every event it sent is read. The client
@@ -125,8 +144,16 @@ const nextEvent = (client: CodexClient, events: PubSub.Subscription<CodexEvent>)
     );
   });
 
-/** Sends the person's text as one turn on the thread, and answers how the turn ended. */
-export const runTurn = (client: CodexClient, threadId: string, text: string) =>
+/**
+ * Sends the person's text as one turn on the thread, and answers how the turn ended. Each answer
+ * the agent gives in the turn goes to `said` as it completes.
+ */
+export const runTurn = (
+  client: CodexClient,
+  threadId: string,
+  text: string,
+  said?: (words: string) => Promise<void>,
+) =>
   Effect.scoped(
     Effect.gen(function* () {
       const events = yield* client.subscribe;
@@ -137,6 +164,11 @@ export const runTurn = (client: CodexClient, threadId: string, text: string) =>
       );
       const ended = Effect.gen(function* () {
         const event = yield* nextEvent(client, events);
+        if (event.method === "item/completed" && said !== undefined) {
+          const words = yield* wordsOf(event.params, started.turn.id);
+          if (words !== "") yield* Effect.promise(() => said(words));
+          return undefined;
+        }
         if (event.method !== "turn/completed") return undefined;
         const { turn } = yield* Schema.decodeUnknownEffect(TurnCompleted)(event.params);
         return turn.id === started.turn.id ? turn.status : undefined;
