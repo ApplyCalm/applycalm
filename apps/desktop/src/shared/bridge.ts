@@ -11,6 +11,7 @@ import type {
   CvChoice,
   JobView,
   QuestionAnswer,
+  AgentMessage,
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
@@ -64,6 +65,7 @@ export const CHANNELS = {
   takeControl: "job:take-control",
   handBack: "job:hand-back",
   answerQuestion: "job:answer-question",
+  sendJobMessage: "job:message",
   moveApplication: "applications:move",
   getRecord: "applications:record",
   listSavedAnswers: "answers:list",
@@ -146,6 +148,11 @@ export interface ApplyCalmBridge {
   readonly handBack: (application: string) => Promise<void>;
   /** Keeps the person's answer on a question card, and goes on with the fill once none waits. */
   readonly answerQuestion: (answer: QuestionAnswer) => Promise<void>;
+  /**
+   * Keeps what the person wrote to the agent, and runs the turn the application is due, unless one
+   * works or a card waits on the person: the next turn reads it then.
+   */
+  readonly sendJobMessage: (message: AgentMessage) => Promise<void>;
   /**
    * The person's Mark as applied or "Move to". A move out of work stops the agent's turn first,
    * so its end cannot change the status the person chose.
