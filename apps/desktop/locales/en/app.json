@@ -59,8 +59,7 @@
     "workingOn": "Working on",
     "showSidebar": "Show the sidebar",
     "you": "You",
-    "nothingInProgress": "Nothing in progress",
-    "notBuilt": "This page is not built yet."
+    "nothingInProgress": "Nothing in progress"
   },
   "applications": {
     "addJob": "Add job",
