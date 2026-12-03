@@ -127,7 +127,8 @@ export const askQuestion = (id: number, { question, draft, saveable }: QuestionA
   });
 
 /** The language of `text`: Arabic when it has an Arabic letter, else English. */
-export const languageOf = (text: string) => (/\p{Script=Arabic}/u.test(text) ? "ar" : "en");
+export const languageOf = (text: string): "ar" | "en" =>
+  /\p{Script=Arabic}/u.test(text) ? "ar" : "en";
 
 /** Keeps `answer` to `question` for later applications, in place of an answer saved to it before. */
 const saveAnswer = (question: string, answer: string, at: string) =>
