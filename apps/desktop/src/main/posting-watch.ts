@@ -4,6 +4,7 @@
 import {
   keepPostingAnswer,
   type Posting,
+  postingDue,
   postingsDue,
   postingToCheck,
 } from "@applycalm/core/postings";
@@ -51,14 +52,12 @@ export function postingWatch(options: PostingWatchOptions): PostingWatch {
       asking.delete(application);
     }
   };
-  // Each posting is read again just before it is asked about, as the person may have opened it.
-  const due = async (application: number) =>
-    (await workspace(postingsDue)).find((posting) => posting.application === application);
   return {
     opened: (application) => askOnce(application, () => workspace(postingToCheck(application))),
     sweep: async () => {
       for (const { application } of await workspace(postingsDue))
-        await askOnce(application, () => due(application));
+        // Each posting is read again just before it is asked about, as the person may have opened it.
+        await askOnce(application, () => workspace(postingDue(application)));
     },
   };
 }
