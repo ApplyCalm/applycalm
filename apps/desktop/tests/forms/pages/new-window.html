@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- A made-up page whose form posts to a new window, as some application systems open a
+     preview or a confirmation. With #now in its address it sends the form as it loads. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane quick apply</title>
+  </head>
+  <body>
+    <form id="quick" method="post" action="/applications" target="_blank">
+      <label>First name <input name="first_name" value="Rana" /></label>
+      <button type="submit">Send in a new window</button>
+    </form>
+    <script>
+      if (location.hash === "#now") {
+        document.getElementById("quick").requestSubmit();
+        // The server notes that the page tried, so a test can tell a refusal from no attempt.
+        navigator.sendBeacon("/tried");
+      }
+    </script>
+  </body>
+</html>

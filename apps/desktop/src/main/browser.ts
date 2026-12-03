@@ -9,15 +9,27 @@ import {
 import type { BrowserWindow, WebContents } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
-import { AddressTextSchema, type Bounds, PlaceSchema, toWindowPixels } from "../shared/browser.ts";
+import {
+  AddressTextSchema,
+  type Bounds,
+  PlaceSchema,
+  TabIndexSchema,
+  toWindowPixels,
+} from "../shared/browser.ts";
 import { handle } from "./ipc.ts";
 
+export interface BrowserOptions {
+  /** Where each file a page of the tabs downloads is saved. */
+  readonly downloads: PlaceDownload;
+  /** Whether no turn of the agent's drives the tab now, so a form may post to a new window. */
+  readonly personDrives: () => boolean;
+}
+
 /**
- * Answers the page's browser calls, and gives the tab's page to a run. The tab is made when the
- * first page opens, by the person or by a run, and saves its downloads where `downloads` places
- * them.
+ * Answers the page's browser calls, and gives the first tab's page to a run. The tabs are made
+ * when the first page opens, by the person or by a run.
  */
-export function serveBrowser(window: BrowserWindow, downloads: PlaceDownload): () => WebContents {
+export function serveBrowser(window: BrowserWindow, options: BrowserOptions): () => WebContents {
   let tab: BrowserTab | undefined;
   let bounds: Bounds | undefined;
   let latest: TabState | null = null;
@@ -30,8 +42,7 @@ export function serveBrowser(window: BrowserWindow, downloads: PlaceDownload): (
   };
   const made = () => {
     if (tab !== undefined) return tab;
-    // Until the app says who drives the tab, no form posts to a new window.
-    const opened = openTab(window, { onState: send, downloads, personDrives: () => false });
+    const opened = openTab(window, { onState: send, ...options });
     opened.place(placed());
     tab = opened;
     return opened;
@@ -49,6 +60,8 @@ export function serveBrowser(window: BrowserWindow, downloads: PlaceDownload): (
   handle(window, CHANNELS.goBack, Schema.Undefined, () => tab?.back());
   handle(window, CHANNELS.goForward, Schema.Undefined, () => tab?.forward());
   handle(window, CHANNELS.reload, Schema.Undefined, () => tab?.reload());
+  handle(window, CHANNELS.showTab, TabIndexSchema, (index) => tab?.show(index));
+  handle(window, CHANNELS.closeTab, TabIndexSchema, (index) => tab?.close(index));
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   return () => made().page;
 }
