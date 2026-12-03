@@ -1,9 +1,11 @@
 // The person's own moves of an application, by Mark as applied or "Move to", and the record it
 // keeps (PRD, Journey B step 9; DESIGN.md, The record of an application). Claude chose these while
 // the owner was away (PROGRESS, Questions 16).
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { ApplicationStatus, statusOf } from "./applications.ts";
+import { applicationFolder, ApplicationStatus, statusOf } from "./applications.ts";
 import { recordedJob } from "./fit.ts";
 import { givenAnswers, languageOf } from "./questions.ts";
 import { changeApplication, confirmedHosts, keepMove, runsOf } from "./runs.ts";
@@ -98,4 +100,19 @@ export const keptRecord = (workspace: string, application: number) =>
       job: yield* jobText(workspace, application),
       moves: yield* movesOf(application),
     };
+  });
+
+/**
+ * Writes answers.json in the folder of `application` in `workspace` (ARCHITECTURE §6.1): each
+ * answer the person gave on a question card so far, in the order asked. A card never takes a
+ * sensitive value, which the agent hands to the person instead (§6.2).
+ */
+export const keepAnswersFile = (workspace: string, application: number) =>
+  Effect.gen(function* () {
+    const dir = yield* applicationFolder(application);
+    if (dir === null)
+      return yield* Effect.die(new Error(`Application ${application} has no folder.`));
+    const answers = yield* givenAnswers(application);
+    const text = `${JSON.stringify(answers, null, 2)}\n`;
+    return yield* Effect.promise(() => writeFile(join(workspace, dir, "answers.json"), text));
   });
