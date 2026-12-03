@@ -88,7 +88,7 @@ void test(
 );
 
 void test(
-  "the agent reads the page with ac_browser_snapshot, and is refused on a restricted site",
+  "the agent reads the page with ac_browser_snapshot, and is refused on a restricted site, which Playwright leaves (Next 34)",
   LIMIT,
   async () => {
     const employer = forms.pageUrl("employer");
@@ -133,6 +133,8 @@ void test(
     assert.equal(tools.onRestricted.isError, true);
     const refused = Schema.decodeUnknownSync(Failure)(tools.onRestricted.content[0]?.text);
     assert.match(refused.message, /restricted site/);
+    assert.equal(tools.attachedOnRestricted, false);
+    assert.equal(tools.attachedAfterRedirect, false);
   },
 );
 
