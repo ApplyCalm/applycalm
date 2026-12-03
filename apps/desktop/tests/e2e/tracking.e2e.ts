@@ -1,14 +1,17 @@
 // Tracking in the real app (PRD, Journey B step 9; DESIGN.md, The record of an application): Mark
 // as applied opens the application's record beside the list, with the CV sent, the answers given,
 // the job and its activity, and Move to moves it on. A move out of work stops the agent's turn.
-// Claude chose these while the owner was away (Questions 16).
+// Show the CV draws the CV as it was saved. Claude chose these while the owner was away (Questions
+// 16 and 25).
 import assert from "node:assert/strict";
+import { readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { toFill, turnsIn, untilEnded } from "./fill-steps.ts";
+import { SUMMARY, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { JOB, send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
@@ -30,6 +33,54 @@ async function recordOf(page: Page) {
 async function moveTo(page: Page, where: string, say: Say, status: string) {
   await page.locator(`${where} [data-part="status"]`).click();
   await page.getByRole("menuitemradio", { name: say(`status.${status}`) }).click();
+}
+
+/** Presses the record's Show the CV, and waits until its sheet is drawn or says it failed. */
+async function showSavedCv(page: Page, say: Say) {
+  const record = await recordOf(page);
+  await record.getByRole("button", { name: say("record.showCv") }).click({ timeout: STEP_MS });
+  const sheet = record.locator('[data-sheet][aria-busy="false"]');
+  await sheet.waitFor({ timeout: STEP_MS });
+  return sheet;
+}
+
+/** Shows the record's CV, and checks it is the one the tailoring saved. Gives its application. */
+async function checkSavedCv(page: Page, say: Say): Promise<string> {
+  const sheet = await showSavedCv(page, say);
+  assert.equal(
+    await sheet.getByRole("img").getAttribute("alt"),
+    say("cvs.sheet", { name: "resume.pdf" }),
+  );
+  const [sent] = await page.evaluate(() => window.applycalm.listApplications());
+  const id = sent?.id ?? "";
+  const saved = await page.evaluate((application) => window.applycalm.savedCv(application), id);
+  assert.equal(saved.summary, SUMMARY);
+  return id;
+}
+
+/**
+ * Removes every resume.json under the app's workspace folder, opens the list and then the record
+ * of application `id` again, so it reads anew, and checks its sheet says the CV failed.
+ */
+async function checkCvGone(
+  page: Page,
+  say: Say,
+  { userData, id }: { userData: string; id: string },
+) {
+  const folder = join(userData, "workspace");
+  for (const path of readdirSync(folder, { recursive: true, encoding: "utf8" }))
+    if (path.endsWith("resume.json")) rmSync(join(folder, path));
+  await page.evaluate(() => {
+    location.hash = "#applications";
+  });
+  await page
+    .locator('section[data-part="record"]')
+    .waitFor({ state: "detached", timeout: STEP_MS });
+  await page.evaluate((application) => {
+    location.hash = `#applications/${application}`;
+  }, id);
+  const failed = await showSavedCv(page, say);
+  assert.equal(await failed.innerText(), say("cvs.sheetFailed"));
 }
 
 /** What Activity lists, each line's words without its day. */
@@ -80,6 +131,7 @@ for (const language of ["en", "ar"] as const) {
         const version = say("facts.cvVersion", { cv: "Support", version: shown(1) });
         await record.getByText(version, { exact: true }).first().waitFor();
         await record.getByText("resume.pdf", { exact: true }).waitFor();
+        const id = await checkSavedCv(page, say);
         await record.getByText(WHY, { exact: true }).waitFor();
         await record.getByText(ANSWER, { exact: true }).waitFor();
         await record.getByText(JOB.description, { exact: true }).waitFor();
@@ -99,6 +151,7 @@ for (const language of ["en", "ar"] as const) {
           unitDisplay: "narrow",
         }).format(0);
         assert.equal(await row.locator(".tabular-nums").innerText(), none);
+        await checkCvGone(page, say, { userData: app.userData, id });
         assert.deepEqual(
           forms.requests.filter((request) => request.submit),
           [],
