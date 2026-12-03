@@ -158,6 +158,14 @@ async function navigateAsAgent(reader: PageReader, tab: WebContents, links: stri
   };
 }
 
+/** What the agent gets when it opens the link of a page whose links resolve against its <base>. */
+async function navigateBased(reader: PageReader, tab: WebContents, page: string) {
+  const based = new URL("/based", page).href;
+  await navigateTab(tab, reader, based, { kind: "job-link" });
+  const ref = await linkRef(reader, "Apply on the board");
+  return navigateTab(tab, reader, based, { kind: "snapshot-link", ref });
+}
+
 /** What the agent gets when it opens a page while the one the tab shows is still being parsed. */
 async function navigateWhileParsing(reader: PageReader, tab: WebContents, page: string) {
   const committed = once(tab, "did-navigate");
@@ -323,6 +331,7 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   const slow = await readStillLoading(reader, tab.page, new URL("/slow", page).href);
   const navigated = {
     ...(await navigateAsAgent(reader, tab.page, new URL("/links", page).href)),
+    based: await navigateBased(reader, tab.page, page),
     whileParsing: await navigateWhileParsing(reader, tab.page, page),
     fromStillLoading: await navigateFromStillLoading(reader, tab.page, page),
     blocked: await navigateBlocked(reader, tab.page, page),
