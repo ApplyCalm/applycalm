@@ -36,6 +36,7 @@ import { startMainI18n } from "./main-i18n.ts";
 import { menuTemplate } from "./menu.ts";
 import { serveJobs } from "./job-ipc.ts";
 import { type JobRuns, jobRuns } from "./job-run.ts";
+import { postingWatch, watchDaily } from "./posting-watch.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
@@ -180,7 +181,10 @@ const changedIn = (window: BrowserWindow) => (application: number) => {
   if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, String(application));
 };
 
-/** The runs job links start, on the app's tab, which tell the page when a feed changes. */
+/**
+ * The runs job links start, on the app's tab, which tell the page when a feed changes, and the
+ * watch of their postings, which stops a run whose posting closed (ARCHITECTURE §6.3).
+ */
 function serveJobRuns(
   window: BrowserWindow,
   workspace: Workspace,
@@ -191,7 +195,9 @@ function serveJobRuns(
   const changed = changedIn(window);
   const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed });
   const files = { workspace, folder, ...print };
-  serveJobs(window, { runs, workspace, providers: setup.providers, files, changed });
+  const watch = postingWatch({ workspace, settle: runs.settle, changed });
+  serveJobs(window, { runs, watch, workspace, providers: setup.providers, files, changed });
+  watchDaily(watch);
   return runs;
 }
 
