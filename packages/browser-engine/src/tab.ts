@@ -1,18 +1,29 @@
-// One browser tab: a native view inside the app's window, on the saved profile's session.
+// The application's browser tabs: native views inside the app's window, on the saved profile's
+// session. The first is the tab the agent uses. A popup or new window of a page opens as a tab
+// after it (ARCHITECTURE §4.5).
 import {
   type BrowserWindow,
+  type BrowserWindowConstructorOptions,
   type DownloadItem,
   type Event,
+  type HandlerDetails,
   type Session,
   session,
   type WebContents,
   WebContentsView,
+  type WindowOpenHandlerResponse,
 } from "electron";
 
 /** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
 export const PROFILE_PARTITION = "persist:applycalm-profile-1";
 
-/** What the page shows of the tab. */
+/** One of the application's tabs, as the tab strip names it. */
+export interface TabName {
+  readonly title: string;
+  readonly address: string;
+}
+
+/** What the page shows of the tabs: the tab on show, and the name of each. */
 export interface TabState {
   readonly address: string;
   readonly title: string;
@@ -21,6 +32,10 @@ export interface TabState {
   readonly loading: boolean;
   /** Chromium's description of why the last page did not open, such as ERR_NAME_NOT_RESOLVED. */
   readonly failed?: string;
+  /** Every tab, the agent's first, then those its pages opened, in the order they opened. */
+  readonly tabs: readonly TabName[];
+  /** The tab on show, by its place in `tabs`. */
+  readonly shown: number;
 }
 
 /** Where the view sits in the window, in the window's own pixels. */
@@ -32,14 +47,19 @@ export interface Bounds {
 }
 
 export interface BrowserTab {
-  /** The tab's page, which the agent reads through the relay (snapshot.ts). */
+  /** The first tab's page, which the agent reads through the relay (snapshot.ts). */
   readonly page: WebContents;
+  /** Opens `address` in the tab on show, as back, forward and reload act on it. */
   readonly open: (address: URL) => void;
   readonly back: () => void;
   readonly forward: () => void;
   readonly reload: () => void;
-  /** Shows the view at these bounds, or hides it when the page shows no browser. */
+  /** Shows the tab on show at these bounds, or hides every tab when the page shows no browser. */
   readonly place: (bounds: Bounds | undefined) => void;
+  /** Shows the tab at `index` of the state's `tabs`. */
+  readonly show: (index: number) => void;
+  /** Closes the tab at `index`, one a page opened. The first tab stays. */
+  readonly close: (index: number) => void;
 }
 
 /** Where the tab saves a file a page downloads while it comes, and what follows once it ends. */
@@ -52,6 +72,15 @@ export interface DownloadPlace {
 
 /** The place for a download that a page names `name`, or undefined to cancel it. */
 export type PlaceDownload = (name: string) => DownloadPlace | undefined;
+
+export interface TabOptions {
+  /** Called with the tabs' state after each change. */
+  readonly onState: (state: TabState) => void;
+  /** Where a file that a page of any of the tabs downloads is saved. */
+  readonly downloads: PlaceDownload;
+  /** Whether the person drives the tabs, the only time a form may post to a new window. */
+  readonly personDrives: () => boolean;
+}
 
 const locked = new WeakSet<Session>();
 const placing = new WeakMap<WebContents, PlaceDownload>();
@@ -84,7 +113,27 @@ function lockSession(profile: Session): void {
 
 const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:blank";
 
-function stateOf(page: WebContents, failed: string | undefined): TabState {
+// Chromium gives -3, ERR_ABORTED, when a newer navigation replaces one, which is no failure.
+const ABORTED = -3;
+
+// A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
+const MOST_TABS = 10;
+
+/** The application's tabs: the agent's first, then those its pages opened. */
+interface Tabs {
+  readonly window: BrowserWindow;
+  readonly options: TabOptions;
+  readonly views: WebContentsView[];
+  /** Why each page's last load failed, until its next load starts. */
+  readonly failed: WeakMap<WebContents, string>;
+  shown: number;
+  bounds: Bounds | undefined;
+}
+
+const shownPage = (tabs: Tabs): WebContents | undefined => tabs.views[tabs.shown]?.webContents;
+
+function stateOf(tabs: Tabs, page: WebContents): TabState {
+  const failed = tabs.failed.get(page);
   return {
     address: page.getURL(),
     title: page.getTitle(),
@@ -92,43 +141,109 @@ function stateOf(page: WebContents, failed: string | undefined): TabState {
     canGoForward: page.navigationHistory.canGoForward(),
     loading: page.isLoading(),
     ...(failed === undefined ? {} : { failed }),
+    tabs: tabs.views.map(({ webContents }) => ({
+      title: webContents.getTitle(),
+      address: webContents.getURL(),
+    })),
+    shown: tabs.shown,
   };
 }
 
-// Chromium gives -3, ERR_ABORTED, when a newer navigation replaces one, which is no failure.
-const ABORTED = -3;
+function report(tabs: Tabs): void {
+  const page = shownPage(tabs);
+  if (page !== undefined) tabs.options.onState(stateOf(tabs, page));
+}
 
-/** Reports each change of the page to `onState`, and returns the way to report it once more. */
-function follow(page: WebContents, onState: (state: TabState) => void): () => void {
-  let failed: string | undefined;
-  const report = () => onState(stateOf(page, failed));
+/** Shows the tab on show at the bounds, and hides every other. */
+function arrange(tabs: Tabs): void {
+  const { bounds } = tabs;
+  tabs.views.forEach((view, index) => {
+    const visible = bounds !== undefined && index === tabs.shown;
+    if (bounds !== undefined && visible) view.setBounds(bounds);
+    view.setVisible(visible);
+  });
+}
+
+/** Reports each change of `page` with the tabs' state. */
+function follow(tabs: Tabs, page: WebContents): void {
+  const changed = () => report(tabs);
   page.on("did-start-navigation", (details) => {
-    if (details.isMainFrame && !details.isSameDocument) failed = undefined;
+    if (details.isMainFrame && !details.isSameDocument) tabs.failed.delete(page);
   });
   page.on("did-fail-load", (...failure) => {
     const [, code, description, , isMainFrame] = failure;
-    if (isMainFrame && code !== ABORTED) failed = description;
-    report();
+    if (isMainFrame && code !== ABORTED) tabs.failed.set(page, description);
+    changed();
   });
-  page.on("did-navigate", report);
-  page.on("did-navigate-in-page", report);
-  page.on("page-title-updated", report);
-  page.on("did-start-loading", report);
-  page.on("did-stop-loading", report);
-  return report;
+  page.on("did-navigate", changed);
+  page.on("did-navigate-in-page", changed);
+  page.on("page-title-updated", changed);
+  page.on("did-start-loading", changed);
+  page.on("did-stop-loading", changed);
+}
+
+/** Drops a tab whose page closed, as one a page closes itself, and shows the first if it showed. */
+function drop(tabs: Tabs, view: WebContentsView): void {
+  const index = tabs.views.indexOf(view);
+  if (index < 1) return;
+  tabs.views.splice(index, 1);
+  if (!tabs.window.isDestroyed()) tabs.window.contentView.removeChildView(view);
+  if (tabs.shown === index) tabs.shown = 0;
+  else if (tabs.shown > index) tabs.shown -= 1;
+  arrange(tabs);
+  report(tabs);
 }
 
 /**
- * Makes the tab, hidden, in the window. It reports each change of its state to `onState`, and
- * saves each file its pages download where `downloads` places it.
+ * Makes the page Chromium opened for a popup a tab after the others, on the same session, so
+ * `window.opener` still reaches the page that opened it. It shows at once only to the person.
  */
-export function openTab(
-  window: BrowserWindow,
-  onState: (state: TabState) => void,
-  downloads: PlaceDownload,
-): BrowserTab {
+function adopt(tabs: Tabs, options: BrowserWindowConstructorOptions): WebContents {
+  // Electron puts the new page in `options`, and the view must take that page (window-open.md).
+  const view = new WebContentsView(options);
+  view.setVisible(false);
+  tabs.window.contentView.addChildView(view);
+  tabs.views.push(view);
+  const page = view.webContents;
+  lockPage(tabs, page);
+  page.once("destroyed", () => drop(tabs, view));
+  if (tabs.options.personDrives()) tabs.shown = tabs.views.length - 1;
+  arrange(tabs);
+  report(tabs);
+  return page;
+}
+
+/**
+ * A page of the web opens as a tab of its own, never as a window of the app. A form posted to a
+ * new window can carry an application, so it opens only while the person drives (§4.5).
+ */
+function opened(tabs: Tabs, details: HandlerDetails): WindowOpenHandlerResponse {
+  if (!opens(details.url) || tabs.views.length >= MOST_TABS) return { action: "deny" };
+  if (details.postBody !== undefined && !tabs.options.personDrives()) return { action: "deny" };
+  // A tab stays when the page that opened it moves to another site, as in a browser.
+  return { action: "allow", outlivesOpener: true, createWindow: (options) => adopt(tabs, options) };
+}
+
+/** What every tab's page gets: its downloads' place, its new windows, the schemes it may open. */
+function lockPage(tabs: Tabs, page: WebContents): void {
+  placing.set(page, tabs.options.downloads);
+  page.setWindowOpenHandler((details) => opened(tabs, details));
+  page.on("will-frame-navigate", (details) => {
+    if (!opens(details.url)) details.preventDefault();
+  });
+  page.on("will-redirect", (details) => {
+    if (!opens(details.url)) details.preventDefault();
+  });
+  follow(tabs, page);
+}
+
+/**
+ * Makes the first tab, hidden, in the window. It reports each change of the tabs' state to
+ * `onState`, and saves each file their pages download where `downloads` places it.
+ */
+export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab {
   lockSession(session.fromPartition(PROFILE_PARTITION));
-  const view = new WebContentsView({
+  const first = new WebContentsView({
     webPreferences: {
       partition: PROFILE_PARTITION,
       sandbox: true,
@@ -136,31 +251,44 @@ export function openTab(
       nodeIntegration: false,
     },
   });
-  view.setVisible(false);
-  window.contentView.addChildView(view);
-  const page = view.webContents;
-  placing.set(page, downloads);
-  // Popups wait for the managed child tabs of ARCHITECTURE §4.1.
-  page.setWindowOpenHandler(() => ({ action: "deny" }));
-  page.on("will-frame-navigate", (details) => {
-    if (!opens(details.url)) details.preventDefault();
-  });
-  page.on("will-redirect", (details) => {
-    if (!opens(details.url)) details.preventDefault();
-  });
-  const report = follow(page, onState);
+  first.setVisible(false);
+  window.contentView.addChildView(first);
+  const tabs: Tabs = {
+    window,
+    options,
+    views: [first],
+    failed: new WeakMap(),
+    shown: 0,
+    bounds: undefined,
+  };
+  const page = first.webContents;
+  lockPage(tabs, page);
+  const onShown = (act: (shown: WebContents) => void) => () => {
+    const shown = shownPage(tabs);
+    if (shown !== undefined) act(shown);
+  };
   return {
     page,
     open: (address) => {
+      const shown = shownPage(tabs) ?? page;
       // Why a page did not open reaches the page as the state's `failed`, from did-fail-load.
-      page.loadURL(address.href).catch(report);
+      shown.loadURL(address.href).catch(() => report(tabs));
     },
-    back: () => page.navigationHistory.goBack(),
-    forward: () => page.navigationHistory.goForward(),
-    reload: () => page.reload(),
+    back: onShown((shown) => shown.navigationHistory.goBack()),
+    forward: onShown((shown) => shown.navigationHistory.goForward()),
+    reload: onShown((shown) => shown.reload()),
     place: (bounds) => {
-      if (bounds !== undefined) view.setBounds(bounds);
-      view.setVisible(bounds !== undefined);
+      tabs.bounds = bounds;
+      arrange(tabs);
+    },
+    show: (index) => {
+      if (index < 0 || index >= tabs.views.length) return;
+      tabs.shown = index;
+      arrange(tabs);
+      report(tabs);
+    },
+    close: (index) => {
+      if (index > 0) tabs.views[index]?.webContents.close();
     },
   };
 }
