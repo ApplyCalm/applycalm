@@ -5,7 +5,14 @@ import type { KeptRecord } from "../../shared/record.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Applications } from "./Applications.tsx";
+import type { SavedCv } from "./Record.tsx";
 import { atWork, hrefOf, keptOf, listedOf } from "./live-record.ts";
+
+// The record reads its CV only when the person asks to see it.
+const SAVED_CV: SavedCv = {
+  read: (application) => window.applycalm.savedCv(application),
+  shown: false,
+};
 
 type Loaded =
   | {
@@ -89,6 +96,7 @@ export function ApplicationsScreen({
       now={rows?.now ?? opened}
       selectedId={selectedId}
       kept={record === undefined ? undefined : keptOf(record, untitled)}
+      savedCv={SAVED_CV}
       onMove={(status) => {
         void move(status);
       }}
