@@ -140,15 +140,20 @@ export function startRunTools(scope: RunScope, browser: BrowserRun): Promise<Too
 
 /**
  * The fill turn's tools that work on the workspace: the profile, and the handoff that ends the
- * turn. The job, route and CV tools are left out, since their work is done (Questions 14).
+ * turn, which calls `handedOver` once kept. The job, route and CV tools are left out, since their
+ * work is done (Questions 14).
  */
-export const fillTools = ({ folder, run }: RunScope) =>
+export const fillTools = ({ folder, run }: RunScope, handedOver: () => void) =>
   Layer.mergeAll(
     McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
-    McpServer.toolkit(HandoffToolkit).pipe(Layer.provide(handoffHandlers(run))),
+    McpServer.toolkit(HandoffToolkit).pipe(Layer.provide(handoffHandlers(run, handedOver))),
   ).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
 
 /** Every tool of one fill turn, on one server: `fillTools`, and the browser tools on its tab. */
-export function startFillTools(scope: RunScope, browser: BrowserRun): Promise<ToolServer> {
-  return serveTools(Layer.mergeAll(fillTools(scope), browserTools(browser)));
+export function startFillTools(
+  scope: RunScope,
+  browser: BrowserRun,
+  handedOver: () => void,
+): Promise<ToolServer> {
+  return serveTools(Layer.mergeAll(fillTools(scope, handedOver), browserTools(browser)));
 }

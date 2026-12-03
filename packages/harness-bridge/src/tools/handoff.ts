@@ -25,10 +25,11 @@ export const HandoffToolkit = Toolkit.make(Handoff);
 const HANDED_OVER: { readonly handedOver: true } = { handedOver: true };
 
 /**
- * The handler for run `run`, on the SQLite file the server opened. A run that ended or is gone is
- * a defect, since the server lives only as long as its run.
+ * The handler for run `run`, on the SQLite file the server opened. Once the handoff is kept it
+ * calls `handedOver`, so the app gives the person the tab while the agent's turn ends. A run that
+ * ended or is gone is a defect, since the server lives only as long as its run.
  */
-export const handoffHandlers = (run: number) =>
+export const handoffHandlers = (run: number, handedOver: () => void) =>
   HandoffToolkit.toLayer(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -36,6 +37,7 @@ export const handoffHandlers = (run: number) =>
         ac_handoff: (handoff) =>
           handOff(run, handoff).pipe(
             Effect.provideService(SqlClient.SqlClient, sql),
+            Effect.tap(() => Effect.sync(handedOver)),
             Effect.as(HANDED_OVER),
             Effect.orDie,
           ),
