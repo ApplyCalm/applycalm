@@ -25,7 +25,7 @@ const SIZES = [
 // on the CV used last, "unused" opens a CV no application has used, and "empty" has none. A row
 // of My profile opens its form, and "remove" after it opens the dialog that asks first. Saved answers
 // shows a search some answers hold, one none holds, answers not read, and a long and an Arabic answer's
-// form, drawn on 2026-12-03 while the owner was away.
+// form, drawn on 2026-12-03 while the owner was away, as is Saltmarsh's record with its CV shown.
 const SCREENS = [
   "workspace",
   "workspace/new",
@@ -61,6 +61,7 @@ const SCREENS = [
   "applications",
   "applications/pebblestone",
   "applications/saltmarsh",
+  "applications/saltmarsh/cv",
   "applications/rimal",
   "applications/quillmark",
   "applications/copperleaf",
