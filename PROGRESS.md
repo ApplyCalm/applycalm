@@ -10,9 +10,9 @@ Open, each after the one before: CV import on Codex (`cv-import-run`, 51), the l
 
 The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28). On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
 
-On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 104, from tailoring to the address the person types (`address-typing`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 29. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
+On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 105, from tailoring to links read against a `<base>` (`base-links`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 29. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: the address the person types stays (Next 57), on `address-typing` after `navigate-turns`. Next step: its pull request.
+Now: links read against a page's `<base>` (Next 35), on `base-links` after `address-typing`. Next step: its pull request.
 
 ## Next
 
@@ -50,7 +50,7 @@ Now: the address the person types stays (Next 57), on `address-typing` after `na
 32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
 33. Done on 2026-12-03: `bun run desktop:build` bundles `playwright-core` and the relay's calls into the main process, as the test build does. The test build reads pages through the relay in `fill.e2e.ts`; no run of the person's build has read one yet.
 34. Consider ending Playwright's connection when the tab moves to a restricted site (a security review of pull request 60): a snapshot refuses such a page, but Playwright stays attached.
-35. Read a page's `<base>` element when a read works out its links' addresses. Each link resolves against its frame's address, so on a page with a `<base>` the tab could open another address than a click would.
+35. Done on 2026-12-03 (105): a read resolves each link against its document's base, the page's `<base>` when it has one, as a click does.
 36. Done on 2026-12-03 (100, 101): a load ends at 30 s, a read at 10 s, and a page that asks to stay keeps the tab.
 37. Move the refusal of an upload from `downloads` from the act engine into `decideAct`, a guard change and so its own task (rule 28). A move between pages takes its turn with reads and acts since 103.
 38. Whichever of pull requests 58 and 67 merges second needs a rebase that keeps both: 58 adds `startTailorTools` to `server.ts` beside the lines that 67 changes, and so does the CV tools' branch.
@@ -111,4 +111,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 The address the person types stays while the tab's address changes (Next 57, 104).
+- 2026-12-03 A link opens where a click would on a page with a <base> (Next 35, 105).
