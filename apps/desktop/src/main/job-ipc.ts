@@ -6,7 +6,7 @@ import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
 import { answerQuestion } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
-import { moveApplication } from "@applycalm/core/tracking";
+import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
 import type { BrowserWindow } from "electron";
@@ -104,12 +104,14 @@ async function handedBack(services: JobServices, id: number): Promise<void> {
 }
 
 /**
- * Keeps the person's answer on a question card. Once none waits, the fill turn goes on, unless a
- * turn is at work, as when the asking turn is still ending: that one goes on when it ends well.
+ * Keeps the person's answer on a question card, and writes answers.json in the application's
+ * folder. Once none waits, the fill turn goes on, unless a turn is at work, as when the asking turn
+ * is still ending: that one goes on when it ends well.
  */
 async function answeredQuestion(services: JobServices, { application, ...given }: QuestionAnswer) {
   const id = Number(application);
   await services.workspace(answerQuestion(id, given));
+  await services.workspace(keepAnswersFile(services.files.folder, id));
   services.changed(id);
   if (!services.runs.working(id)) await again(services, id);
 }
