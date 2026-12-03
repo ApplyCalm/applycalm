@@ -34,6 +34,8 @@ const PAGES = {
   slow: {},
   links: {},
   based: {},
+  "late-form": {},
+  "never-form": {},
   openings: {},
   "mail-us": {},
   consent: {},
@@ -104,6 +106,17 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   return true;
 }
 
+/** How long a page under /late/ waits before it answers, as a slow embedded board does. */
+const LATE_MS = 300;
+
+/** Answers a page under /late/ a moment late, and gives whether `path` is one. */
+function answerLate(path: string, response: ServerResponse, pages: ReadonlyMap<string, string>) {
+  const page = path.startsWith("/late/") ? pages.get(path.slice("/late".length)) : undefined;
+  if (page === undefined) return false;
+  setTimeout(() => response.writeHead(200, HTML).end(page), LATE_MS);
+  return true;
+}
+
 export async function startFormServer(): Promise<FormServer> {
   const pages = await readPages();
   const requests: FormRequest[] = [];
@@ -119,7 +132,7 @@ export async function startFormServer(): Promise<FormServer> {
     // The body is read to its end so the sender sees a finished request.
     request.resume();
     const page = method === "GET" ? pages.get(path) : undefined;
-    if (answerAlike(path, response, port)) return;
+    if (answerAlike(path, response, port) || answerLate(path, response, pages)) return;
     // The old page ends once the next one is asked for, and the next one is answered only once
     // the old page is parsed, so the old page's events come while the next page loads.
     if (path === "/parsing") {
