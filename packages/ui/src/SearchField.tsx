@@ -27,6 +27,7 @@ export function SearchField({ label, placeholder, value, onChange }: SearchField
   return (
     <div className="relative flex max-w-sm items-center">
       <Icon icon={Search} className="pointer-events-none absolute start-3 text-ink-muted" />
+      {/* Its text may run against the page's direction, so both ends keep the icon's room. */}
       <input
         type="text"
         role="searchbox"
@@ -36,7 +37,7 @@ export function SearchField({ label, placeholder, value, onChange }: SearchField
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         onKeyDown={key}
-        className={`h-9 w-full rounded-control border border-line-strong bg-surface ps-9 pe-3 text-body placeholder:text-ink-muted ${FOCUS}`}
+        className={`h-9 w-full rounded-control border border-line-strong bg-surface px-9 text-body placeholder:text-ink-muted ${FOCUS}`}
       />
     </div>
   );
