@@ -166,7 +166,8 @@ async function navigateWhileParsing(reader: PageReader, tab: WebContents, page: 
   return navigateTab(tab, reader, new URL("/after-parsing", page).href, { kind: "job-link" });
 }
 
-// An address that sends no event waits this long, where the app waits LOAD_LIMIT_MS.
+// An address that sends no event, or a page that gives no read, waits this long, where the app
+// waits LOAD_LIMIT_MS or READ_LIMIT_MS.
 const SHORT_LIMIT_MS = 1_000;
 
 /** The address of a read, or why there is none. */
@@ -193,7 +194,7 @@ async function navigateFromStillLoading(reader: PageReader, tab: WebContents, pa
       opened: await go("/no-content", navigateWithin(SHORT_LIMIT_MS)),
       read: await read(),
     },
-    // A read of the page that stopped half parsed waits in Playwright, under Next in PROGRESS.md.
+    // The page stopped before its body, so readLimited reads it, with a reader of its own.
     mail: { opened: await go("/mail-us") },
   };
 }
@@ -219,6 +220,23 @@ async function navigateBlocked(reader: PageReader, tab: WebContents, page: strin
   const stayedOn = tab.getURL();
   await tab.executeJavaScript(STOP_ASKING, true);
   return { neverAnswers, afterNever, stays, stayedOn };
+}
+
+/**
+ * What a reader with a short limit gives on a page whose script tried an email address before its
+ * body came, so it has none to read, and while a load the reader did not start never answers.
+ */
+async function readLimited(tab: WebContents, page: string) {
+  const reader = pageReaderFor(tab, SHORT_LIMIT_MS);
+  try {
+    await navigateTab(tab, reader, new URL("/mail-us", page).href, { kind: "job-link" });
+    const noBody = await reader.snapshot();
+    void tab.loadURL(new URL("/never", page).href);
+    const neverAnswers = await reader.snapshot();
+    return { noBody, neverAnswers };
+  } finally {
+    await reader.close();
+  }
 }
 
 interface Downloaded {
@@ -274,8 +292,20 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   const acted = await actAsAgent(reader, tab.page, page, join(dirname(result), "act"));
   const owned = await ownAsPerson(reader, tab.page, page);
   await reader.close();
+  const limited = await readLimited(tab.page, page);
   const still = { read: slow.read, loading: slow.loading };
   const saved = await downloads.all();
-  const read = { blank, employer, widget, tools, still, navigated, acted, owned, downloads: saved };
+  const read = {
+    blank,
+    employer,
+    widget,
+    tools,
+    still,
+    navigated,
+    acted,
+    owned,
+    limited,
+    downloads: saved,
+  };
   writeFileSync(result, `${JSON.stringify(read)}\n`);
 }
