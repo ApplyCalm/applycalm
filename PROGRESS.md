@@ -10,9 +10,9 @@ Open, each after the one before: CV import on Codex (`cv-import-run`, 51), the l
 
 The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28). On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
 
-On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 108, from tailoring to the guard's downloads refusal (`upload-guard`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 31. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
+On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 109, from tailoring to saves safe to try again (`retry-safe-saves`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 31. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: the guard refuses an upload from `downloads` (Next 37), on `upload-guard` after `restricted-detach`. Next step: its pull request.
+Now: a save whose read fails saves nothing (Next 19, 109), on `retry-safe-saves` after `upload-guard`. Next step: the stack's full e2e run after the reviews of 106 and 107.
 
 ## Next
 
@@ -34,7 +34,7 @@ Now: the guard refuses an upload from `downloads` (Next 37), on `upload-guard` a
 16. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
 17. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
 18. Keep a workspace folder the app cannot make within My profile: today `openProfileStore` makes it at start, and its failure stops the whole app. CodeRabbit found it on pull request 37.
-19. Make adding a job, an entry, a study or a certification safe to retry: a save whose reply fails after the row was written asks the person to try again, and a retry adds the row twice. CodeRabbit found it on pull request 37.
+19. Done on 2026-12-03 (109): a save and its read are one transaction, so a failed read saves nothing.
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
 21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
@@ -113,4 +113,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 The guard refuses an upload from downloads (Next 37, 108).
+- 2026-12-03 A save whose read fails saves nothing (Next 19, 109).
