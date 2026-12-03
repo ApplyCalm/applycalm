@@ -75,7 +75,9 @@ const CallResult = Schema.Struct({
     Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) }),
   ),
 });
-const ToolList = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) });
+const ToolList = Schema.Struct({
+  tools: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String })),
+});
 
 /** The tool's answer, or undefined when its input broke the schema and MCP refused it. */
 export async function call(server: ToolServer, name: string, args: object) {
@@ -85,11 +87,18 @@ export async function call(server: ToolServer, name: string, args: object) {
     : Schema.decodeUnknownSync(CallResult)(reply.result);
 }
 
-/** The names of the server's tools, in the order it lists them. */
-export async function toolNames(server: ToolServer) {
+async function listed(server: ToolServer) {
   const reply = await (await connect(server)).call("tools/list", {});
-  return Schema.decodeUnknownSync(ToolList)(reply.result).tools.map((tool) => tool.name);
+  return Schema.decodeUnknownSync(ToolList)(reply.result).tools;
 }
+
+/** The names of the server's tools, in the order it lists them. */
+export const toolNames = async (server: ToolServer) =>
+  (await listed(server)).map((tool) => tool.name);
+
+/** The words the agent reads for tool `name`. */
+export const wordsOf = async (server: ToolServer, name: string) =>
+  (await listed(server)).find((tool) => tool.name === name)?.description ?? "";
 
 export const statuses = async (folder: string) =>
   (await store(folder, listApplications)).map((row) => row.status);
