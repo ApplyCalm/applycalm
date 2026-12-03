@@ -11,6 +11,7 @@ import { RESTRICTED_FRAME } from "@applycalm/browser-engine/snapshot";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, watchFront } from "./app.ts";
+import { readResult } from "./tab-result.ts";
 
 // The bundle ID of Electron's own app, which runs tab-host.ts.
 const neverInFront = watchFront("com.github.Electron");
@@ -22,61 +23,6 @@ after(async () => {
   await forms.close();
 });
 
-const Read = Schema.Struct({
-  read: Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String }),
-});
-const Called = Schema.Struct({
-  isError: Schema.Boolean,
-  structuredContent: Schema.optionalKey(Schema.Unknown),
-  content: Schema.Array(Schema.Struct({ type: Schema.String, text: Schema.String })),
-});
-const Tools = Schema.Struct({
-  listed: Schema.Struct({
-    tools: Schema.Array(Schema.Struct({ name: Schema.String, annotations: Schema.Unknown })),
-  }),
-  onEmployer: Called,
-  onRestricted: Called,
-  toJob: Called,
-  toUnknown: Called,
-  toWritten: Schema.Struct({
-    result: Schema.optionalKey(Called),
-    error: Schema.optionalKey(Schema.Struct({ message: Schema.String })),
-  }),
-  typed: Called,
-  clicked: Called,
-  unknown: Called,
-  hovered: Schema.Struct({
-    result: Schema.optionalKey(Called),
-    error: Schema.optionalKey(Schema.Struct({ message: Schema.String })),
-  }),
-});
-const readResult = Schema.decodeUnknownSync(
-  Schema.Struct({
-    blank: Schema.Unknown,
-    employer: Read,
-    widget: Read,
-    tools: Tools,
-    still: Schema.Struct({ read: Read, loading: Schema.Boolean }),
-    navigated: Schema.Record(Schema.String, Schema.Unknown),
-    acted: Schema.Struct({
-      board: Schema.Record(Schema.String, Schema.Unknown),
-      consent: Schema.Record(Schema.String, Schema.Unknown),
-    }),
-    owned: Schema.Struct({
-      consent: Schema.Struct({
-        check: Schema.Unknown,
-        afterAgent: Schema.Number,
-        mayBefore: Schema.Unknown,
-        afterClick: Schema.Number,
-        late: Schema.Unknown,
-        mayAfter: Schema.Unknown,
-        afterSecondClick: Schema.Number,
-      }),
-      employer: Schema.Record(Schema.String, Schema.Union([Schema.Number, Schema.Boolean])),
-    }),
-    downloads: Schema.Array(Schema.Unknown),
-  }),
-);
 const text = Schema.decodeUnknownSync(Schema.String);
 const ACTED = { acted: true };
 const Page = Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String });
@@ -328,11 +274,30 @@ void test(
     assert.deepEqual(navigated["fromStillLoading"], {
       file: { opened: { refused: "download" }, read: slow },
       linkedIn: { opened: { refused: "restricted_site" }, read: slow },
+      noContent: { opened: { failed: "ERR_TIMED_OUT" }, read: slow },
       mail: { opened: { opened: { address: mail, title: "Mail us" } } },
     });
     // The file is saved where the tab places it, with no dialog, here and by the link opened before.
     const saved = { name: "cv.pdf", completed: true, text: "%PDF-1.4" };
     assert.deepEqual(downloads, [saved, saved]);
+  },
+);
+
+void test(
+  "an address that never answers ends at the limit, and a page that asks to stay keeps the tab (Next 36)",
+  LIMIT,
+  async () => {
+    const { navigated } = await readInHost(
+      freshFolder("snapshot-blocked"),
+      forms.pageUrl("employer"),
+    );
+    const employer = forms.pageUrl("employer");
+    assert.deepEqual(navigated["blocked"], {
+      neverAnswers: { failed: "ERR_TIMED_OUT" },
+      afterNever: employer,
+      stays: { refused: "page_asks_to_stay" },
+      stayedOn: employer,
+    });
   },
 );
 

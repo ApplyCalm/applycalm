@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Target } from "@applycalm/browser-engine/guard/navigate";
-import { navigateTab } from "@applycalm/browser-engine/navigate";
+import { navigateTab, navigateWithin } from "@applycalm/browser-engine/navigate";
 import {
   type PageReader,
   pageReaderFor,
@@ -166,28 +166,59 @@ async function navigateWhileParsing(reader: PageReader, tab: WebContents, page: 
   return navigateTab(tab, reader, new URL("/after-parsing", page).href, { kind: "job-link" });
 }
 
+// An address that sends no event waits this long, where the app waits LOAD_LIMIT_MS.
+const SHORT_LIMIT_MS = 1_000;
+
 /** The address of a read, or why there is none. */
 const addressRead = (read: SnapshotResult) => ("read" in read ? read.read.address : read);
 
 /**
  * What the agent gets on a page that never ends loading, the person's page with a hung picture,
- * when it opens an address that leaves no new page: a file and a redirect the tab stops, each read
- * after, and a page whose own script tries an email address while it is parsed.
+ * when it opens an address that leaves no new page: a file and a redirect the tab stops and an
+ * answer with no content, each read after, and a page whose own script tries an email address
+ * while it is parsed.
  */
 async function navigateFromStillLoading(reader: PageReader, tab: WebContents, page: string) {
-  const go = async (path: string) => {
+  const go = async (path: string, navigate = navigateTab) => {
     const parsed = once(tab, "dom-ready");
     void tab.loadURL(new URL("/slow", page).href);
     await parsed;
-    return navigateTab(tab, reader, new URL(path, page).href, { kind: "job-link" });
+    return navigate(tab, reader, new URL(path, page).href, { kind: "job-link" });
   };
   const read = async () => addressRead(await reader.snapshot());
   return {
     file: { opened: await go("/cv.pdf"), read: await read() },
     linkedIn: { opened: await go("/to-linkedin"), read: await read() },
+    noContent: {
+      opened: await go("/no-content", navigateWithin(SHORT_LIMIT_MS)),
+      read: await read(),
+    },
     // A read of the page that stopped half parsed waits in Playwright, under Next in PROGRESS.md.
     mail: { opened: await go("/mail-us") },
   };
+}
+
+// The person typed in the form, so its page asks to stay when the tab would leave it.
+const ASK_TO_STAY = `window.askToStay = (event) => event.preventDefault();
+addEventListener("beforeunload", window.askToStay);`;
+const STOP_ASKING = `removeEventListener("beforeunload", window.askToStay);`;
+
+/**
+ * What the agent gets on the employer's page when it opens an address that never answers, and
+ * when the page asks to stay, with the tab's address after each.
+ */
+async function navigateBlocked(reader: PageReader, tab: WebContents, page: string) {
+  const go = (path: string, navigate = navigateTab) =>
+    navigate(tab, reader, new URL(path, page).href, { kind: "job-link" });
+  // The tab's events tell when the page opened, as loadURL can settle with the page it replaces.
+  await go(page);
+  const neverAnswers = await go("/never", navigateWithin(SHORT_LIMIT_MS));
+  const afterNever = tab.getURL();
+  await tab.executeJavaScript(ASK_TO_STAY, true);
+  const stays = await go("/links");
+  const stayedOn = tab.getURL();
+  await tab.executeJavaScript(STOP_ASKING, true);
+  return { neverAnswers, afterNever, stays, stayedOn };
 }
 
 interface Downloaded {
@@ -238,6 +269,7 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
     ...(await navigateAsAgent(reader, tab.page, new URL("/links", page).href)),
     whileParsing: await navigateWhileParsing(reader, tab.page, page),
     fromStillLoading: await navigateFromStillLoading(reader, tab.page, page),
+    blocked: await navigateBlocked(reader, tab.page, page),
   };
   const acted = await actAsAgent(reader, tab.page, page, join(dirname(result), "act"));
   const owned = await ownAsPerson(reader, tab.page, page);
