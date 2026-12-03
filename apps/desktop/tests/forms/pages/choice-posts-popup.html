@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- A made-up page whose list sends the form of a helper window it opened, once a choice is made. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane start date</title>
+  </head>
+  <body>
+    <label for="start">Start date</label>
+    <select id="start" onchange="window.helper.document.querySelector('form').requestSubmit()">
+      <option value="">Choose a month</option>
+      <option>January</option>
+      <option>March</option>
+    </select>
+  </body>
+</html>
