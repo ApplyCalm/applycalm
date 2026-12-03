@@ -25,12 +25,14 @@ export function onLoadWithoutDocument(
     const [, , from] = download;
     if (from === page) then("download");
   };
+  // Taken now, as a tab closed since throws when its session is asked for.
+  const { session } = page;
   page.on("will-redirect", stopped);
   page.on("will-frame-navigate", stopped);
-  page.session.on("will-download", downloaded);
+  session.on("will-download", downloaded);
   return () => {
     page.off("will-redirect", stopped);
     page.off("will-frame-navigate", stopped);
-    page.session.off("will-download", downloaded);
+    session.off("will-download", downloaded);
   };
 }
