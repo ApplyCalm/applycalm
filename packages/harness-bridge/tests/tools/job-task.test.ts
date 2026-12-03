@@ -260,6 +260,17 @@ void test("every prompt follows the person's messages within its rules, and take
   }
 });
 
+void test("every prompt keeps the agent's last words for a reply to a message that asks something, in plain sentences", () => {
+  for (const { prompt } of turns) {
+    assert.match(prompt, /Your last words in a turn show to the person as your reply/);
+    assert.match(prompt, /Write none when no message of the person's asks you something/);
+    assert.match(
+      prompt,
+      /one or two plain sentences, with no Markdown, in the language of the message/,
+    );
+  }
+});
+
 void test("the fill prompt asks with a card for a fact only the person's messages hold, with that fact as the draft", () => {
   const { prompt } = fillTurn({ ...FILL, messages: MESSAGES });
   assert.match(prompt, /only the person's messages hold.*ac_ask_user.*as the draft/);
