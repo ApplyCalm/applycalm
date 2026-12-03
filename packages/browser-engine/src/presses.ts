@@ -13,6 +13,7 @@ interface Press {
 }
 
 const pressed = new WeakMap<WebContents, Press>();
+const actingOn = new WeakMap<WebContents, number>();
 // An act on one tab can make its page send the form of another tab it opened, so the acts are
 // counted across every tab, and no press made before the latest act counts.
 let started = 0;
@@ -24,21 +25,29 @@ export const presses = (type: string): boolean => type === "mouseDown" || type =
 /** Whether an act of the agent's runs now, on any tab. */
 export const agentActing = (): boolean => running > 0;
 
+/** Whether an act of the agent's runs on `page` now, so input to `page` is the act's own. */
+export const agentActsOn = (page: WebContents): boolean => (actingOn.get(page) ?? 0) > 0;
+
 /**
- * Runs `act` as the agent's, so input while it runs is the act's, never the person's. A press
- * before it no longer counts, so what any page sends after the act needs a press of its own.
+ * Runs `act` as the agent's on `page`, so input to `page` while it runs is the act's, never the
+ * person's. A press before it no longer counts, so what any page sends after it needs a new press.
  */
-export async function asAgent<A>(act: () => Promise<A>): Promise<A> {
+export async function asAgent<A>(page: WebContents, act: () => Promise<A>): Promise<A> {
   started += 1;
   running += 1;
+  actingOn.set(page, (actingOn.get(page) ?? 0) + 1);
   try {
     return await act();
   } finally {
     running -= 1;
+    actingOn.set(page, (actingOn.get(page) ?? 1) - 1);
   }
 }
 
-/** Notes, from now on, the time `now` gives for each press of the person's in `page`. */
+/**
+ * Notes, from now on, the time `now` gives for each press of the person's in `page`. A press while
+ * an act runs on any tab is not noted, as that act's page may send this one's form.
+ */
 export function watchPresses(page: WebContents, now: () => number): void {
   const input = (_event: unknown, seen: { readonly type: string }) => {
     if (presses(seen.type) && !agentActing()) pressed.set(page, { at: now(), acts: started });
