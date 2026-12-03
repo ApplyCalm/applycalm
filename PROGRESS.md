@@ -10,9 +10,9 @@ Open, each after the one before: CV import on Codex (`cv-import-run`, 51), the l
 
 The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28), with the owner's choices in ARCHITECTURE §3.6, §4.4 and §4.5. On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
 
-On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 90, from tailoring to a fill of a framed form (`framed-fill`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 21. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83 and 85 wait for the owner, so the measured pass fails on them.
+On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 91, from tailoring to the import review's source line (`import-source`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 21. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83 and 85 wait for the owner, so the measured pass fails on them.
 
-Now: a fill of a form framed from another site, on `framed-fill` after `agent-words`. Next step: its pull request.
+Now: the import review's word on an entry that names no file, on `import-source` after `framed-fill`. Next step: its pull request.
 
 ## Next
 
@@ -36,7 +36,7 @@ Now: a fill of a form framed from another site, on `framed-fill` after `agent-wo
 18. Keep a workspace folder the app cannot make within My profile: today `openProfileStore` makes it at start, and its failure stops the whole app. CodeRabbit found it on pull request 37.
 19. Make adding a job, an entry, a study or a certification safe to retry: a save whose reply fails after the row was written asks the person to try again, and a retry adds the row twice. CodeRabbit found it on pull request 37.
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
-21. In the import review, say nothing about where an entry came from when its list of files is empty. `Source` shows "In both files" for it today.
+21. Test the path of Next 49 end to end with the fake's cue, `endsWhen`: a test can now end the first turn after the person started another application's turn.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
 23. Add layer 3's network hold to the browser tools once a playbook records a submitting request. The relay, the snapshot and the three browser tools are built, in pull requests 60 to 66. The hold changes the guard, so it is its own task (rule 28). With it, a Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
 24. Teach the PROGRESS check to refuse a heading that appears twice. Rebasing the stacks on 2026-12-02 kept both sides of each conflict, which left `main` with three Log headings and Questions items inside the Log, and the check passed, because it counts dated lines and only asks that each heading appears.
@@ -64,7 +64,7 @@ Now: a fill of a form framed from another site, on `framed-fill` after `agent-wo
 46. As a task of its own, which the owner reads line by line (rule 28), give the fit turn only the tools it needs, the profile and CV tools. Today only its prompt stops it typing into a field of the site the person confirmed.
 47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
 48. Keep the measured pass inside its 120 s limit as end-to-end files grow: on 2026-12-03 its light run took 104 s, and once timed out.
-49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it. No test makes that happen on cue (CodeRabbit, pull request 74).
+49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it (CodeRabbit, pull request 74). Next 21 tests it.
 50. Say on the Workspace what follows Approve CV on a job board or email route, drawn first: today nothing does until Journey C is built (Questions 14).
 51. Draw what a form ready to submit shows when its agent attached no CV, and ask the owner: the ready card says "CV attached", so today the feed shows only the agent's words (Questions 14).
 52. Make the browser bar's Back, Forward, Reload and address take the tab from a filling agent, as a click in the tab does, once the owner agrees (Questions 14).
@@ -97,4 +97,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 An end-to-end test fills a form that an employer's page frames from the board's own site, which the person confirmed, and stops before Submit.
+- 2026-12-03 The import review says nothing about where an entry came from when the entry names no file, where it said "In both files". The test failed first.
