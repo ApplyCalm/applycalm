@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`. On 2026-12-03 the owner asked Claude to mer
 
 The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 33. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: a newer address draft cleared.
+Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: a CV name in a line of the other direction.
 
 ## Next
 
@@ -72,7 +72,7 @@ Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: a newer addr
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
-61. Answer CodeRabbit's review of 75 (23 findings), each fix test first. Races: two downloads' feed notes overwrite each other; a newer address draft is cleared. A download's feed write and a throwing placement rise unhandled. A CV name is not bidi-isolated, the ready card counts a later fill, and posting-watch.e2e.ts can miss its check. Not changed: `ac_handoff`'s tab id is Questions 14's, `personDrives` counts any turn at work, as a first turn moves the tab without driving it, and realpath gives an upload's letter case as stored.
+61. Answer CodeRabbit's review of 75 (23 findings), each fix test first. Races: two downloads' feed notes overwrite each other. A download's feed write and a throwing placement rise unhandled. A CV name is not bidi-isolated, the ready card counts a later fill, and posting-watch.e2e.ts can miss its check. Not changed: `ac_handoff`'s tab id is Questions 14's, `personDrives` counts any turn at work, as a first turn moves the tab without driving it, and realpath gives an upload's letter case as stored.
 
 ## Questions
 
@@ -115,6 +115,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-03 An address typed after one was sent stays when the tab moves (Next 61).
 - 2026-12-03 A save or move that ends after the person left its form or row changes nothing there (Next 61).
 - 2026-12-03 Ending the page reader's connection after it failed to open ends nothing, and fails nothing (Next 61).
 - 2026-12-03 Review of 75 (Next 61, 112): a move out of work stays; Take control stops its own turn; answers and approvals go one at a time; an act whose turn ended changes nothing; two checks.
