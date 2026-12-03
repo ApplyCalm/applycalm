@@ -167,7 +167,10 @@ export type RunEnd =
 
 /** The CV an application uses: the person's CV it came from and the version made for the job. */
 export interface UsedCv {
+  /** The id of the person's CV it came from. */
   readonly from: string;
+  /** That CV's name, as the person named it. */
+  readonly name: string;
   readonly version: number;
 }
 
@@ -221,16 +224,14 @@ export type RecordEvent =
  * given, the job description as it was saved, and what happened (PRD, Journey B step 9).
  */
 export interface Kept extends Listed {
-  /** A record keeps a job the agent has read, so it names the job's place and route. */
-  readonly location: string;
-  readonly route: Route;
   /** The employer's site, when the application goes through one. */
   readonly site?: string;
   readonly siteConfirmed: boolean;
   readonly salary?: Money;
   readonly cv?: UsedCv & { readonly file: string };
   readonly answers: readonly { readonly question: string; readonly answer: string }[];
-  readonly job: { readonly language: "en" | "ar"; readonly text: readonly string[] };
+  /** The job description as it was saved, left out while the agent has not read the job. */
+  readonly job?: { readonly language: "en" | "ar"; readonly text: readonly string[] };
   readonly events: readonly RecordEvent[];
 }
 

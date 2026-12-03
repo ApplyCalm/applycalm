@@ -1,6 +1,6 @@
 // Made-up: Maya's three CVs, each built on her one profile. Each was last used by the latest
 // fit card that chose it.
-import type { Cv } from "../model.ts";
+import type { Cv, UsedCv } from "../model.ts";
 import { at } from "./time.ts";
 
 const LUMEN = "Lumen Atlas · Senior frontend engineer · 2022 to now";
@@ -116,3 +116,6 @@ export function cvOf(id: string): Cv {
   if (cv === undefined) throw new Error(`The preview has no CV "${id}"`);
   return cv;
 }
+
+/** CV `from` as an application uses it, in the first version made for its job. */
+export const usedCv = (from: string): UsedCv => ({ from, name: cvOf(from).name, version: 1 });
