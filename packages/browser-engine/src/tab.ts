@@ -7,6 +7,7 @@ import {
   type DownloadItem,
   type Event,
   type HandlerDetails,
+  type OnBeforeRequestListenerDetails,
   type Session,
   session,
   type WebContents,
@@ -15,6 +16,7 @@ import {
 } from "electron";
 import { frameWatchOf } from "./frames.ts";
 import { refusePost } from "./posts.ts";
+import { carryPress, mayPost, watchPresses } from "./presses.ts";
 
 /** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
 export const PROFILE_PARTITION = "persist:applycalm-profile-1";
@@ -80,7 +82,7 @@ export interface TabOptions {
   readonly onState: (state: TabState) => void;
   /** Where a file that a page of any of the tabs downloads is saved. */
   readonly downloads: PlaceDownload;
-  /** Whether the person drives the tabs, the only time a form may post to a new window. */
+  /** Whether the person drives the tabs, so a tab a page opens shows at once. */
   readonly personDrives: () => boolean;
 }
 
@@ -104,6 +106,22 @@ function place(event: Event, item: DownloadItem, from: WebContents): void {
   item.once("done", (_done, state) => ended(state === "completed"));
 }
 
+/**
+ * Whether a page may send the form of `details` in its own window or a frame of it: only on the
+ * person's own press (ARCHITECTURE §4.4). A form sent to a new window is weighed where it opens.
+ */
+function sendsForm(details: OnBeforeRequestListenerDetails): boolean {
+  if (details.method !== "POST") return true;
+  if (details.resourceType !== "mainFrame" && details.resourceType !== "subFrame") return true;
+  const page = details.webContents;
+  if (page === undefined) return false;
+  if (mayPost(page, Date.now())) return true;
+  refusePost(page);
+  // Stopping the page ends its navigation as a newer one would, so it keeps showing the form.
+  page.stop();
+  return false;
+}
+
 // A site gets no permission, and its downloads go where its tab places them (ARCHITECTURE §4.5).
 function lockSession(profile: Session): void {
   if (locked.has(profile)) return;
@@ -111,6 +129,7 @@ function lockSession(profile: Session): void {
   profile.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
   profile.setPermissionCheckHandler(() => false);
   profile.on("will-download", place);
+  profile.webRequest.onBeforeRequest((details, answer) => answer({ cancel: !sendsForm(details) }));
 }
 
 const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:blank";
@@ -200,7 +219,11 @@ function drop(tabs: Tabs, view: WebContentsView): void {
  * Makes the page Chromium opened for a popup a tab after the others, on the same session, so
  * `window.opener` still reaches the page that opened it. It shows at once only to the person.
  */
-function adopt(tabs: Tabs, options: BrowserWindowConstructorOptions): WebContents {
+function adopt(
+  tabs: Tabs,
+  opener: WebContents,
+  options: BrowserWindowConstructorOptions,
+): WebContents {
   // Electron puts the new page in `options`, and the view must take that page (window-open.md).
   const view = new WebContentsView(options);
   view.setVisible(false);
@@ -208,6 +231,8 @@ function adopt(tabs: Tabs, options: BrowserWindowConstructorOptions): WebContent
   tabs.views.push(view);
   const page = view.webContents;
   lockPage(tabs, page);
+  // The form the person sent to a new window is posted by the new page, on the press that opened it.
+  carryPress(opener, page);
   page.once("destroyed", () => drop(tabs, view));
   if (tabs.options.personDrives()) tabs.shown = tabs.views.length - 1;
   arrange(tabs);
@@ -217,24 +242,29 @@ function adopt(tabs: Tabs, options: BrowserWindowConstructorOptions): WebContent
 
 /**
  * A page of the web opens as a tab of its own, never as a window of the app. A form posted to a
- * new window can carry an application, so it opens only while the person drives, and the act in
- * hand learns of the refusal (§4.5).
+ * new window can carry an application, so it opens only on the person's own press, and the act in
+ * hand learns of the refusal (§4.4).
  */
 function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowOpenHandlerResponse {
   if (!opens(details.url)) return { action: "deny" };
   // A post is counted before the tab limit, so an act whose post the limit refused hears of it too.
-  if (details.postBody !== undefined && !tabs.options.personDrives()) {
+  if (details.postBody !== undefined && !mayPost(page, Date.now())) {
     refusePost(page);
     return { action: "deny" };
   }
   if (tabs.views.length >= MOST_TABS) return { action: "deny" };
   // A tab stays when the page that opened it moves to another site, as in a browser.
-  return { action: "allow", outlivesOpener: true, createWindow: (options) => adopt(tabs, options) };
+  return {
+    action: "allow",
+    outlivesOpener: true,
+    createWindow: (options) => adopt(tabs, page, options),
+  };
 }
 
 /** What every tab's page gets: its downloads' place, its new windows, the schemes it may open. */
 function lockPage(tabs: Tabs, page: WebContents): void {
   placing.set(page, tabs.options.downloads);
+  watchPresses(page, Date.now);
   page.setWindowOpenHandler((details) => opened(tabs, page, details));
   page.on("will-frame-navigate", (details) => {
     if (!opens(details.url)) details.preventDefault();

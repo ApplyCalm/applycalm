@@ -214,6 +214,28 @@ async function onPostingChoice(reader: PageReader, tab: WebContents, page: strin
   return { posting, chose, atLimit: await choose("January") };
 }
 
+/**
+ * The person presses a key, then the agent chooses on a page that sends its form just after the
+ * choice: the press came before the act, so it sends nothing (§4.4). Gives what became of the post.
+ */
+async function onPressThenChoice(reader: PageReader, tab: WebContents, page: string) {
+  await open(reader, tab, new URL("/choice-posts-later", page).href);
+  const ref = await refOf(reader, "combobox", "Start date");
+  const shown = await reader.inRead(async (seen) => seen);
+  if (shown === undefined) throw new Error("The tab gave no page to watch");
+  const post = shown
+    .waitForEvent("requestfailed", { predicate: (request) => request.method() === "POST" })
+    .then(() => "refused");
+  const sent = shown
+    .waitForEvent("requestfinished", { predicate: (request) => request.method() === "POST" })
+    .then(() => "sent");
+  tab.sendInputEvent({ type: "keyDown", keyCode: "a" });
+  tab.sendInputEvent({ type: "keyUp", keyCode: "a" });
+  const scope = { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal };
+  const chose = await actTab(reader, scope, { kind: "select", ref, option: "March" });
+  return { afterPressChose: chose, afterPressPost: await Promise.race([post, sent]) };
+}
+
 /** Everything the agent's acts answered, on the board's form and on the consent page. */
 export async function actAsAgent(
   reader: PageReader,
@@ -223,5 +245,9 @@ export async function actAsAgent(
 ) {
   const board = await onBoard(reader, tab, page, makeFolder(folder));
   const consent = await onConsent(reader, tab, page, board.boardRef);
-  return { board, consent: { ...consent, ...(await onPostingChoice(reader, tab, page)) } };
+  const posting = await onPostingChoice(reader, tab, page);
+  return {
+    board,
+    consent: { ...consent, ...posting, ...(await onPressThenChoice(reader, tab, page)) },
+  };
 }
