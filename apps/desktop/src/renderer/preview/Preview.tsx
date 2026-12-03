@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@applycalm/ui";
+import { AnswersPages } from "../answers/AnswersPages.tsx";
+import { SavedAnswers } from "../answers/SavedAnswers.tsx";
 import { Applications } from "../applications/Applications.tsx";
 import { ImportPage } from "../cv-import/ImportPage.tsx";
 import type { ImportView } from "../cv-import/view.ts";
@@ -12,7 +14,6 @@ import type { SettingsState } from "../use-settings.ts";
 import { NewWorkspace } from "../workspace/NewWorkspace.tsx";
 import { Workspace } from "../workspace/Workspace.tsx";
 import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data.ts";
-import { isNotBuilt, NotBuilt } from "../frame/NotBuilt.tsx";
 import { SettingsPage } from "../settings/SettingsPage.tsx";
 import {
   CODEX_VERSION,
@@ -24,6 +25,7 @@ import {
   NO_NAME_REVIEW,
   REVIEW,
 } from "./data/import.ts";
+import { SAVED_ANSWERS } from "./data/answers.ts";
 import { previewCvsView } from "./data/cvs-view.ts";
 import { APPLICATIONS, NOW, PERSON, SETTLED, WORKING_ON } from "./data/index.ts";
 import { findKept } from "./data/others.ts";
@@ -53,17 +55,37 @@ function NotDrawn({ route, current, state }: PreviewProps & { readonly current: 
   );
 }
 
-function destinationOf(page: string | undefined): Destination {
-  if (page === "answers") return page;
-  return "workspace";
-}
-
 /** My profile on made-up data, or a first run's empty one, with the address after "profile/". */
 function ProfilePage({ route, state, profile }: PreviewProps & { readonly profile: ProfileData }) {
   const parts = route.split("/");
   const path = parts.slice(parts.indexOf("profile") + 1);
   return (
     <ProfilePages route={route} path={path} state={state} profile={profile} saves={NO_SAVES} />
+  );
+}
+
+/** The searches drawn on Saved answers: one some answers hold, and one none holds. */
+const SEARCHES: Readonly<Record<string, string>> = { search: "week", none: "pension" };
+
+/**
+ * Saved answers on Maya's answers, by the address after "answers/": a search, the answers not
+ * read, or an answer's form with "remove" for its dialog.
+ */
+function PreviewAnswers({ route, state }: PreviewProps) {
+  const path = route.split("/").slice(1);
+  const [id] = path;
+  if (id === "failed")
+    return <SavedAnswers route={route} state={state} answers={undefined} readFailed />;
+  const query = (id === undefined ? undefined : SEARCHES[id]) ?? "";
+  return (
+    <AnswersPages
+      route={route}
+      path={path}
+      state={state}
+      answers={SAVED_ANSWERS}
+      saves={{ edit: undefined, remove: undefined }}
+      query={query}
+    />
   );
 }
 
@@ -123,9 +145,10 @@ function MadeUpPage({ route, state }: PreviewProps) {
       />
     );
   if (page === "profile") return <ProfilePage route={route} state={state} profile={PROFILE} />;
+  if (page === "answers") return <PreviewAnswers route={route} state={state} />;
   if (page === "cv") return <PreviewCvs route={route} id={id} state={state} />;
   if (page === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
-  return <NotDrawn route={route} current={destinationOf(page)} state={state} />;
+  return <NotDrawn route={route} current="workspace" state={state} />;
 }
 
 /** A first run: no application and no profile yet. */
@@ -138,7 +161,7 @@ function FirstRun({ route, state }: PreviewProps) {
     return (
       <Applications route={route} applications={[]} now={NOW} hrefOf={previewHref} state={state} />
     );
-  if (isNotBuilt(id)) return <NotBuilt route={route} current={id} state={state} />;
+  if (id === "answers") return <SavedAnswers route={route} state={state} answers={[]} />;
   return <NewWorkspace route={route} state={state} />;
 }
 
