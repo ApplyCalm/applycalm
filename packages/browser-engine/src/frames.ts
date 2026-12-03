@@ -1,0 +1,85 @@
+// Follows the frames of a tab's page that have begun to load a document and not yet committed it,
+// from the moment the tab is made, so a reader made later knows each frame already on its way.
+import type { WebContents, WebFrameMain } from "electron";
+
+/** What Electron tells of a frame's navigation as it starts. */
+interface Start {
+  readonly isMainFrame: boolean;
+  readonly isSameDocument: boolean;
+  readonly frame: WebFrameMain | null;
+}
+
+export interface FrameWatch {
+  /** Waits until no frame is on its way, for `limit` milliseconds at most, or until `cancel`. */
+  readonly wait: (limit: number, cancel: AbortSignal) => Promise<void>;
+}
+
+const watches = new WeakMap<WebContents, FrameWatch>();
+
+/**
+ * Playwright, when it connects while a frame is on its way, does not know the frame, so a read
+ * would show it empty where a connection made before shows its document. The watch lives as long
+ * as the page.
+ */
+function followFrames(page: WebContents): FrameWatch {
+  const coming = new Set<number>();
+  const waiting = new Set<() => void>();
+  const settle = () => {
+    if (coming.size > 0) return;
+    for (const wake of waiting) wake();
+    waiting.clear();
+  };
+  // A frame's document commits, or fails to, in the frame's own process.
+  const ended = (isMainFrame: boolean, processId: number, routingId: number) => {
+    const frame = isMainFrame
+      ? undefined
+      : page.mainFrame.framesInSubtree.find(
+          (each) => each.processId === processId && each.routingId === routingId,
+        );
+    if (frame !== undefined) coming.delete(frame.frameTreeNodeId);
+    settle();
+  };
+  page.on("did-start-navigation", ({ isMainFrame, isSameDocument, frame }: Start) => {
+    if (isSameDocument) return;
+    if (isMainFrame) coming.clear();
+    else if (frame !== null) coming.add(frame.frameTreeNodeId);
+  });
+  page.on(
+    "did-frame-navigate",
+    (...navigated: [unknown, string, number, string, boolean, number, number]) =>
+      ended(navigated[4], navigated[5], navigated[6]),
+  );
+  page.on(
+    "did-fail-load",
+    (...failure: [unknown, number, string, string, boolean, number, number]) =>
+      ended(failure[4], failure[5], failure[6]),
+  );
+  // A tab that stops loading has no frame on its way.
+  page.on("did-stop-loading", () => {
+    coming.clear();
+    settle();
+  });
+  return {
+    wait: async (limit, cancel) => {
+      if (coming.size === 0 || cancel.aborted) return;
+      const { promise, resolve } = Promise.withResolvers<void>();
+      const wake = () => resolve();
+      waiting.add(wake);
+      const timer = setTimeout(wake, limit);
+      cancel.addEventListener("abort", wake);
+      await promise;
+      clearTimeout(timer);
+      cancel.removeEventListener("abort", wake);
+      waiting.delete(wake);
+    },
+  };
+}
+
+/** The watch of `page`'s frames, begun now when the page has none yet. */
+export function frameWatchOf(page: WebContents): FrameWatch {
+  const known = watches.get(page);
+  if (known !== undefined) return known;
+  const watch = followFrames(page);
+  watches.set(page, watch);
+  return watch;
+}
