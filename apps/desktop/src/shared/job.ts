@@ -26,6 +26,16 @@ export const QuestionAnswerSchema = Schema.Struct({
 });
 export type QuestionAnswer = typeof QuestionAnswerSchema.Type;
 
+/** The longest message the person may write to the agent. */
+export const MESSAGE_MAX = 4000;
+
+/** What the person wrote to the agent in an application's message box (PROGRESS, Questions 19). */
+export const AgentMessageSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MESSAGE_MAX)),
+});
+export type AgentMessage = typeof AgentMessageSchema.Type;
+
 /** The CV the person chose on the fit card, by its id. */
 export const CvChoiceSchema = Schema.Struct({
   application: ApplicationIdSchema,
@@ -224,6 +234,8 @@ export const JobViewSchema = Schema.Struct({
   drives: Schema.Boolean,
   /** Whether the fill turn is due, which Hand back starts while no turn works. */
   fillDue: Schema.Boolean,
+  /** What the person wrote to the agent, the first first, each with when they sent it. */
+  messages: Schema.Array(Schema.Struct({ text: Schema.String, sentAt: Schema.String })),
 });
 export type JobView = typeof JobViewSchema.Type;
 
