@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, type NewApplication } from "@applycalm/core/applications";
+import { keepPostingAnswer } from "@applycalm/core/postings";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
@@ -58,6 +59,66 @@ const UNREAD: NewApplication = {
   sourceUrl: "http://127.0.0.1:1/orchard-lane/support",
   status: "inbox",
 };
+
+const FILLING: NewApplication = {
+  company: "Orchard Lane",
+  roleTitle: "Support Engineer",
+  location: null,
+  sourceUrl: "http://127.0.0.1:1/orchard-lane/support-engineer",
+  status: "in_progress",
+};
+const SENT: NewApplication = { ...FILLING, roleTitle: "Billing Analyst", status: "applied" };
+const SETTLED: NewApplication = { ...FILLING, roleTitle: "Garden Planner", status: "in_progress" };
+
+/** Keeps `applications` in the app's own workspace folder in `folder`, and gives their ids. */
+async function seed(folder: string, applications: readonly NewApplication[]) {
+  const workspace = join(folder, "workspace");
+  mkdirSync(workspace);
+  return Effect.runPromise(
+    Effect.provide(Effect.all(applications.map(addApplication)), storageLayer(workspace)),
+  );
+}
+
+/** The roles in the sidebar's Working on, in its order. */
+const workingOnRoles = (page: Page) =>
+  page.locator("[data-part=sidebar] nav[aria-labelledby] li [data-role]").allTextContents();
+
+void test(
+  "Working on lists the applications the agent works on, each linked to its Workspace, and one moved out leaves it",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("applications-working-on");
+    const ids = await seed(folder, [KESTREL, SENT, UNREAD, SETTLED, FILLING]);
+    const [kestrel, , , settled] = ids;
+    if (kestrel === undefined || settled === undefined) throw new Error("No application kept");
+    await Effect.runPromise(
+      Effect.provide(keepPostingAnswer(settled, "closed"), storageLayer(join(folder, "workspace"))),
+    );
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    try {
+      const { page } = app;
+      await setPageSize(page, { width: 1280, height: 800 });
+      const sidebar = page.locator("[data-part=sidebar] nav[aria-labelledby]");
+      await sidebar.locator("li").nth(1).waitFor({ timeout: STEP_MS });
+      assert.deepEqual((await workingOnRoles(page)).toSorted(), [
+        "Frontend Engineer, Maps",
+        "Support Engineer",
+      ]);
+      assert.equal(await sidebar.locator("p > span").nth(1).textContent(), "2");
+      const row = sidebar.getByRole("link", { name: /Frontend Engineer, Maps/ });
+      assert.equal(await row.getAttribute("href"), `#workspace/${kestrel}`);
+      // Moved out of work from no page of its own, the row leaves at once (Questions 16).
+      await page.evaluate(
+        (application) => window.applycalm.moveApplication({ application, status: "applied" }),
+        String(kestrel),
+      );
+      await sidebar.locator("li").nth(1).waitFor({ state: "detached", timeout: STEP_MS });
+      assert.deepEqual(await workingOnRoles(page), ["Support Engineer"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Each group's heading, and each row's role and company, in the order the page shows them. */
 function listed(): string[] {
