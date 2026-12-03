@@ -8,12 +8,13 @@ import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, type RunningApp, STEP_MS, watchFront } from "./app.ts";
-import { appWith } from "./fit-steps.ts";
+import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import {
   browserBar,
   click,
   handoff,
   read,
+  SUMMARY,
   tabPage,
   toFill,
   turnsIn,
@@ -217,6 +218,48 @@ void test(
         .slice(-2)
         .map((data) => readMessages(data).messages);
       assert.deepEqual(fills, [[], [MESSAGE]]);
+      assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// The employer's own page frames the board from another site of this machine, as an employer
+// that embeds its application system does. The person confirms the board's site (ARCHITECTURE §4.5).
+const EMPLOYER = forms.pageUrl("employer");
+const BOARD = `http://localhost:${new URL(FORM).port}/greenhouse`;
+
+void test(
+  "in en, the agent fills a form framed from the board's own site the person confirmed, and stops before Submit",
+  LIMIT,
+  async () => {
+    const app = await appWith("fill-framed", "en", turnsIn("en", BOARD, [READY_TURN]));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      const fit = await toFitCard(page, say, { link: EMPLOYER, form: BOARD });
+      await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+      await page.getByText(SUMMARY).waitFor({ timeout: STEP_MS });
+      await page
+        .locator("header")
+        .getByRole("button", { name: say("workspace.approveCv") })
+        .click();
+      const ready = page.locator("article").filter({ hasText: say("ready.filled") });
+      await ready.waitFor({ timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      const form = tabPage(app, EMPLOYER).frameLocator('iframe[title="Application form"]');
+      assert.deepEqual(
+        await Promise.all(
+          ["#first_name", "#last_name", "#email", "#phone"].map((field) =>
+            form.locator(field).inputValue(),
+          ),
+        ),
+        ["Rana", "Example", "rana@example.com", PHONE],
+      );
+      const [application] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(application?.status, "ready");
       assert.deepEqual(submitted(), []);
     } finally {
       await app.close();
