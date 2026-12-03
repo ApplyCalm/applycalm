@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 98, from tailoring to the guard's coverage check (`guard-coverage`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 28. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: the guard's coverage check (Questions 28), on `guard-coverage` after `working-on-live`. Next step: its pull request.
+Now: checks on `guard-coverage` after `working-on-live`: the guard's coverage (Questions 28) and a heading twice in PROGRESS. Next step: its pull request.
 
 ## Next
 
@@ -39,7 +39,7 @@ Now: the guard's coverage check (Questions 28), on `guard-coverage` after `worki
 21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
 23. Add layer 3's network hold to the browser tools, in child tabs too, once a playbook records a submitting request. The hold changes the guard, so it is its own task (rule 28). With it, a Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
-24. Teach the PROGRESS check to refuse a heading that appears twice. Rebasing the stacks on 2026-12-02 left `main` with three Log headings and Questions items inside the Log, and the check passed, as it only asks that each heading appears.
+24. Done on 2026-12-03 (98): the PROGRESS check refuses a heading that appears twice.
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it. Two Approve CV calls at once could leave the loser's `resume.json` (review of pull request 95).
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
 27. Let the person have the saved CV file itself, as Journey C's email route will need. Show in folder or another app's window takes the front, so no end-to-end test may run it (rule 1).
@@ -109,4 +109,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 The guard's coverage check (98): its tests must run every line and function of `src/guard/`.
+- 2026-12-03 The PROGRESS check refuses a heading that appears twice (Next 24, 98).
