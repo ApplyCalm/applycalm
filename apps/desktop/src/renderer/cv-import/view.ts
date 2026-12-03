@@ -65,6 +65,18 @@ export const BEFORE_RUN: ReadonlySet<ImportView["step"]> = new Set([
   "failed",
 ]);
 
+/**
+ * Where the agent found an entry, as its row says it: in both files, merged into one, or in one
+ * of them. An entry that names no file says nothing about where it came from.
+ */
+export function sourceOf(
+  files: readonly string[],
+): { readonly both: true } | { readonly only: string } | undefined {
+  const [only] = files;
+  if (only === undefined) return undefined;
+  return files.length > 1 ? { both: true } : { only };
+}
+
 /** The names of the review's fields, by which Save reads what the person left in each. */
 export const FIELD = {
   cvName: (at: number) => `cv-${at}-name`,
