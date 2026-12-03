@@ -1,8 +1,10 @@
 // Which turn a job's run goes on with. ApplyCalm picks it, not the agent (PROGRESS, Questions 12):
 // the first turn until the job, its route and its site are settled, then the fit turn, which
-// proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3).
+// proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
+// and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
 import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
+import { fillingTurn } from "./job-fill.ts";
 import type { TurnScope } from "./job-run.ts";
 import { tailoringTurn } from "./job-tailor.ts";
 import type { Workspace } from "./workspace.ts";
@@ -35,8 +37,8 @@ async function tailor(
 
 /**
  * The turn due once the route is settled, run by `run`: the fit turn, or, with no CV, the note
- * that says so, or tailoring. A fit turn that ends well goes on to tailoring when the person chose
- * a CV while it worked. No turn starts itself again.
+ * that says so, or tailoring, or filling. A fit turn that ends well goes on to tailoring when the
+ * person chose a CV while it worked. No turn starts itself again.
  */
 async function fitAfter(
   next: NextTurns,
@@ -50,6 +52,7 @@ async function fitAfter(
     next.changed(application);
   }
   if (due === "tailor") await tailor(next, application, link, run);
+  if (due === "fill") await run(await fillingTurn(next, application, link));
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
   if (!(await run({ application, link, turn: fitTurn(job) }))) return;
@@ -65,7 +68,8 @@ export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<vo
 
 /**
  * Runs the turn `application` is due, as Try again, the person's yes on the site card, their word
- * on a provider and their Tailor and fill do. None is due while a card waits on the person.
+ * on a provider, their Tailor and fill, their Approve CV and their Hand back do. None is due while
+ * a card waits on the person.
  */
 export async function goOn(next: NextTurns, application: number, link: string): Promise<void> {
   const due = await next.workspace(dueTurn(application));

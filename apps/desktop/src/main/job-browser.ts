@@ -1,0 +1,61 @@
+// The tab's tools for one turn of a job's run (ARCHITECTURE §4.2): what they open and read joins
+// the run's feed. A call still in flight when its turn ends, as at the person's Stop, acts and
+// records nothing after the end.
+import { join } from "node:path";
+import { actTab } from "@applycalm/browser-engine/act";
+import { navigateTab } from "@applycalm/browser-engine/navigate";
+import type { PageReader } from "@applycalm/browser-engine/snapshot";
+import { applicationFolder } from "@applycalm/core/applications";
+import { addRunEvent, confirmedHosts } from "@applycalm/core/runs";
+import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
+import type { JobRunOptions, TurnScope } from "./job-run.ts";
+
+/** A turn at work: its scope, its run in the workspace and the folder made for it. */
+export interface TurnRun extends TurnScope {
+  readonly run: number;
+  readonly cwd: string;
+  /** Aborted once the turn has ended. */
+  readonly ended: AbortSignal;
+}
+
+/** What the feed shows of an address: its host and path, as the approved run shows it. */
+const shown = (address: string) => {
+  const url = new URL(address);
+  return `${url.host}${url.pathname}`;
+};
+
+/** The tab's tools for the turn `scope`, through `reader`, the application's own. */
+export function browserRun(options: JobRunOptions, reader: PageReader, scope: TurnRun): BrowserRun {
+  const { workspace, folder, changed } = options;
+  const { application, link, run, cwd, ended } = scope;
+  const atWork = () => {
+    if (ended.aborted) throw new Error("The turn has ended.");
+  };
+  return {
+    snapshot: async () => {
+      atWork();
+      const read = await reader.snapshot();
+      changed(application);
+      return read;
+    },
+    navigate: async (target) => {
+      atWork();
+      const result = await navigateTab(options.tab(), reader, link, target);
+      atWork();
+      if (target.kind === "job-link" && "opened" in result) {
+        const detail = shown(result.opened.address);
+        await workspace(addRunEvent(run, { kind: "step", step: "openedJob", detail }));
+      }
+      changed(application);
+      return result;
+    },
+    act: async (action) => {
+      // Before the job is recorded the application has no folder, so an upload finds no file.
+      const dir = await workspace(applicationFolder(application));
+      const hosts = await workspace(confirmedHosts(application));
+      const scopeOfAct = { folder: dir === null ? cwd : join(folder, dir), confirmedHosts: hosts };
+      atWork();
+      return actTab(reader, scopeOfAct, action);
+    },
+  };
+}

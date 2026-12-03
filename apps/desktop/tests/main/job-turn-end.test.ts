@@ -53,14 +53,21 @@ const interrupted = async () => {
 };
 
 void test("the person's Stop ends the run, and the feed says the person stopped it", async () => {
-  assert.deepEqual(turnEnd(await interrupted(), { byPerson: true }), {
+  assert.deepEqual(turnEnd(await interrupted(), "byPerson"), {
     state: "ended",
     note: { kind: "ended", reason: "byPerson" },
   });
 });
 
+void test("the person's Take control ends the run, and the feed says they took it", async () => {
+  assert.deepEqual(turnEnd(await interrupted(), "tookControl"), {
+    state: "ended",
+    note: { kind: "ended", reason: "tookControl" },
+  });
+});
+
 void test("a turn the app stopped for another one fails the run, as stopped", async () => {
-  assert.deepEqual(turnEnd(await interrupted(), { byPerson: false }), {
+  assert.deepEqual(turnEnd(await interrupted()), {
     state: "failed",
     note: { kind: "ended", reason: "stopped" },
   });
