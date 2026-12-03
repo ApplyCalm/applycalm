@@ -53,7 +53,11 @@ export function browserRun(options: JobRunOptions, reader: PageReader, scope: Tu
       // Before the job is recorded the application has no folder, so an upload finds no file.
       const dir = await workspace(applicationFolder(application));
       const hosts = await workspace(confirmedHosts(application));
-      const scopeOfAct = { folder: dir === null ? cwd : join(folder, dir), confirmedHosts: hosts };
+      const scopeOfAct = {
+        folder: dir === null ? cwd : join(folder, dir),
+        confirmedHosts: hosts,
+        ended,
+      };
       atWork();
       return actTab(reader, scopeOfAct, action);
     },

@@ -62,7 +62,7 @@ const answerOf = (act: () => Promise<unknown>) =>
 async function onConsent(reader: PageReader, tab: WebContents, consent: string) {
   await navigateTab(tab, reader, consent, { kind: "job-link" });
   const agree = await refOf(reader, "checkbox", "I agree to the privacy notice");
-  const scope = { folder: "", confirmedHosts: ["127.0.0.1"] };
+  const scope = { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal };
   const { owner, taken } = watched(tab);
   const check = await owner.agentActs(() =>
     actTab(reader, scope, { kind: "check", ref: agree, checked: true }),
