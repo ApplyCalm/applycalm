@@ -9,6 +9,7 @@ import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import { parseApplicationId, parseJobView, parseStartResult } from "../shared/job.ts";
 import { parseJobId, parseProfileView } from "../shared/profile.ts";
+import { parseRecord } from "../shared/record.ts";
 import { parseLoadedSettings, parseSettings } from "../shared/settings.ts";
 
 async function answeredTrue(channel: string, input?: unknown): Promise<boolean> {
@@ -74,6 +75,9 @@ const bridge: ApplyCalmBridge = {
   takeControl: (application) => done(CHANNELS.takeControl, application),
   handBack: (application) => done(CHANNELS.handBack, application),
   answerQuestion: (answer) => done(CHANNELS.answerQuestion, answer),
+  moveApplication: (move) => done(CHANNELS.moveApplication, move),
+  getRecord: async (application) =>
+    parseRecord(await ipcRenderer.invoke(CHANNELS.getRecord, application)),
   onJobChanged: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
     ipcRenderer.on(CHANNELS.jobChanged, receive);

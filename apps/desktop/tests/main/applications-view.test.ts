@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StoredApplication } from "@applycalm/core/applications";
-import { listedOf } from "../../src/main/applications-view.ts";
+import { listedOf, storedStatus } from "../../src/main/applications-view.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const KESTREL: StoredApplication = {
@@ -53,6 +53,21 @@ void test("each status and route has its word on the page", () => {
   ] as const;
   for (const [stored, shown] of routes)
     assert.equal(listedOf({ ...KESTREL, route: stored }).route, shown);
+});
+
+void test("each status the page sends is the one its row shows", () => {
+  const statuses = [
+    "inbox",
+    "in_progress",
+    "needs_you",
+    "ready",
+    "applied",
+    "interview",
+    "offer",
+    "archived",
+  ] as const;
+  for (const stored of statuses)
+    assert.equal(storedStatus(listedOf({ ...KESTREL, status: stored }).status), stored);
 });
 
 void test("a job not read yet keeps its empty facts, and a closed posting its date", () => {

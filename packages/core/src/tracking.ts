@@ -60,7 +60,7 @@ const cvName = (id: number) =>
     return found.value.name;
   });
 
-/** The CV approved for `application`: the name of the CV it came from and its file, if any. */
+/** The CV approved for `application`: the id and name of the CV it came from and its file. */
 const sentCv = (application: number) =>
   Effect.gen(function* () {
     const events = (yield* runsOf(application)).flatMap((run) => run.events);
@@ -68,7 +68,7 @@ const sentCv = (application: number) =>
     const approval = events[approved];
     const tailored = events.slice(0, approved).findLast((event) => event.kind === "tailor");
     if (approval?.kind !== "tailorApproved" || tailored?.kind !== "tailor") return null;
-    return { name: yield* cvName(tailored.cv), file: approval.file };
+    return { id: tailored.cv, name: yield* cvName(tailored.cv), file: approval.file };
   });
 
 /** The job's text as it was recorded, in paragraphs, or null before the agent recorded it. */

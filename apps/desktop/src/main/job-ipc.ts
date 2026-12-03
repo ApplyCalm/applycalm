@@ -1,11 +1,12 @@
 // The IPC handlers of the run a job link starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
-import { ApplicationNotFound, listApplications } from "@applycalm/core/applications";
+import { ApplicationNotFound, AT_WORK, listApplications } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
 import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
 import { answerQuestion } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
+import { moveApplication } from "@applycalm/core/tracking";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
 import type { BrowserWindow } from "electron";
@@ -24,7 +25,8 @@ import {
   SiteAnswerSchema,
   type StartJobResult,
 } from "../shared/job.ts";
-import { listedOf } from "./applications-view.ts";
+import { type Move, MoveSchema } from "../shared/record.ts";
+import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
 import type { ProviderStore } from "./codex-provider.ts";
 import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { handle } from "./ipc.ts";
@@ -138,6 +140,18 @@ async function tailorAndFill(services: JobServices, { application, cv }: CvChoic
   if (!services.runs.working(id)) void services.runs.goOn(id, link);
 }
 
+/**
+ * Keeps the person's move of an application. A move out of work stops the turn at work first, so
+ * its end cannot change the status they chose, and no turn is due after it (tracking.ts).
+ */
+async function moved(services: JobServices, { application, status }: Move) {
+  const id = Number(application);
+  const to = storedStatus(status);
+  if (!AT_WORK.includes(to)) await services.runs.stop(id);
+  await services.workspace(moveApplication(id, to));
+  services.changed(id);
+}
+
 const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult =>
   result.kind === "started" ? { kind: "started", application: String(result.application) } : result;
 
@@ -172,5 +186,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, Number(id)));
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
     answeredQuestion(services, given),
+  );
+  handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, move));
+  handle(window, CHANNELS.getRecord, ApplicationIdSchema, (id) =>
+    services.workspace(recordOf(services.files.folder, Number(id))),
   );
 }
