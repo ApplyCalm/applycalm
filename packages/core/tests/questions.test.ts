@@ -18,6 +18,7 @@ import {
   waitingQuestions,
 } from "../src/questions.ts";
 import { endRun, RunEnded, runsOf, startRun } from "../src/runs.ts";
+import { moveApplication } from "../src/tracking.ts";
 import {
   approved,
   atTime,
@@ -88,6 +89,18 @@ void test("the answer to the last waiting question puts the application in progr
     ]);
     assert.deepEqual(await inStore(folder, givenAnswers(application)), [
       { question: WHY, answer: "Maps couriers read at a glance." },
+      { question: START, answer: "From 1 March" },
+    ]);
+  }));
+
+void test("the answer to the last question of an application the person moved out of work is kept, and the move stays", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder, { question: START });
+    await atTime(folder, NOW, endRun(fill, "ended"));
+    await atTime(folder, NOW, moveApplication(application, "archived"));
+    await reply(folder, application, 1, "From 1 March");
+    assert.deepEqual(await status(folder), [{ status: "archived" }]);
+    assert.deepEqual(await inStore(folder, givenAnswers(application)), [
       { question: START, answer: "From 1 March" },
     ]);
   }));

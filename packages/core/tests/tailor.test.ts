@@ -23,6 +23,7 @@ import {
   tailoringOf,
   waitingTailoring,
 } from "../src/tailor.ts";
+import { moveApplication } from "../src/tracking.ts";
 import { inFolder, plain, run } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -228,4 +229,16 @@ void test("an approval with nothing waiting, or of a change that is not there, c
     await atTime(folder, NOW, approveTailoring(application, [], "resume.pdf"));
     const twice = await failure(folder, approveTailoring(application, [], "resume.pdf"));
     assert.ok(twice instanceof NoTailoringWaiting);
+  }));
+
+void test("changes kept, and their approval, after the person moved the application out of work leave the move as it is", () =>
+  inFolder(async (folder) => {
+    const { application, role, tailoring } = await chosen(folder);
+    await atTime(folder, NOW, moveApplication(application, "archived"));
+    await atTime(folder, NOW + MINUTE, keepTailoring(tailoring, PATCHES(role)));
+    assert.deepEqual(await status(folder), [{ status: "archived" }]);
+    assert.notEqual(await inStore(folder, waitingTailoring(application)), undefined);
+    await atTime(folder, NOW + MINUTE, approveTailoring(application, [1], "resume.pdf"));
+    assert.deepEqual(await status(folder), [{ status: "archived" }]);
+    assert.equal(await inStore(folder, waitingTailoring(application)), undefined);
   }));

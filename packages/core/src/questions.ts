@@ -5,7 +5,7 @@
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import type { RunEvent } from "./run-events.ts";
-import { append, atWork, changeApplication, runsOf } from "./runs.ts";
+import { append, atWork, changeStatus, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -120,7 +120,7 @@ export const askQuestion = (id: number, { question, draft, saveable }: QuestionA
         at: happened,
       };
       yield* append(id, [event]);
-      yield* changeApplication(application, { status: "needs_you" });
+      yield* changeStatus(application, "needs_you");
       return number;
     });
     return yield* sql.withTransaction(asking);
@@ -183,7 +183,7 @@ export const answerQuestion = (application: number, { number, text, save }: Give
       if (saved) yield* saveAnswer(found.asked.question, text, happened);
       yield* append(found.run, [{ kind: "answer", number, text, saved, at: happened }]);
       if (questions.every((question) => question === found || question.answer !== undefined))
-        yield* changeApplication(application, { status: "in_progress" });
+        yield* changeStatus(application, "in_progress");
     });
     yield* sql.withTransaction(answering);
   });

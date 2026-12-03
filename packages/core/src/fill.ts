@@ -6,7 +6,7 @@ import { SqlClient } from "effect/sql";
 import { listEntries, loadProfile } from "./profile.ts";
 import { givenAnswers, plainOf, savedAnswers, waitingQuestions } from "./questions.ts";
 import type { PauseReason, RunEvent } from "./run-events.ts";
-import { append, atWork, changeApplication } from "./runs.ts";
+import { append, atWork, changeStatus } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -96,7 +96,7 @@ export const handOff = (
       const application = yield* append(id, [{ kind: "handoff", reason, message, at: happened }]);
       const asking = (yield* waitingQuestions(application)).length > 0;
       const status = reason === "ready_to_submit" && !asking ? "ready" : "needs_you";
-      yield* changeApplication(application, { status });
+      yield* changeStatus(application, status);
     });
     yield* sql.withTransaction(handing);
   });
@@ -118,11 +118,4 @@ export const handedOver = (id: number) =>
  * is in progress again. A form ready to submit stays ready.
  */
 export const handBack = (application: number) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql<{ status: string }>`
-      SELECT status FROM applications WHERE id = ${application}
-    `;
-    if (rows[0]?.status === "needs_you")
-      yield* changeApplication(application, { status: "in_progress" });
-  });
+  changeStatus(application, "in_progress", ["needs_you"]);

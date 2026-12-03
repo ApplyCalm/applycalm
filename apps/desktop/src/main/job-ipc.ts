@@ -177,14 +177,15 @@ async function tailorAndFill(services: JobServices, { application, cv }: CvChoic
 }
 
 /**
- * Keeps the person's move of an application. A move out of work stops the turn at work first, so
- * its end cannot change the status they chose, and no turn is due after it (tracking.ts).
+ * Keeps the person's move of an application. A move out of work stops the turn at work first, and
+ * one queued before the move, so no turn works after it, and none is due (tracking.ts).
  */
 async function moved(services: JobServices, { application, status }: Move) {
   const id = Number(application);
   const to = storedStatus(status);
-  if (!AT_WORK.includes(to)) await services.runs.stop(id);
-  await services.workspace(moveApplication(id, to));
+  const move = () => services.workspace(moveApplication(id, to));
+  if (AT_WORK.includes(to)) await move();
+  else await services.runs.leaveWork(id, move);
   services.changed(id);
 }
 

@@ -6,7 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { listCvs } from "./cvs.ts";
 import { listEntries } from "./profile.ts";
 import type { KeptPatch } from "./run-events.ts";
-import { append, changeApplication, RunNotFound, runsOf } from "./runs.ts";
+import { append, changeStatus, RunNotFound, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -129,7 +129,7 @@ export const keepTailoring = (id: number, patches: readonly KeptPatch[]) =>
       if ((yield* tailorings(application)).length > 0)
         yield* new TailoringKept({ id: application });
       yield* append(id, [{ kind: "tailor", cv, patches, at: happened }]);
-      yield* changeApplication(application, { status: "needs_you" });
+      yield* changeStatus(application, "needs_you");
     });
     yield* sql.withTransaction(keeping);
   });
@@ -162,7 +162,7 @@ export const approveTailoring = (application: number, kept: readonly number[], f
       const waiting = yield* shownTailoring(application);
       yield* keptOf(waiting.patches, kept);
       yield* append(waiting.run, [{ kind: "tailorApproved", kept, file, at: happened }]);
-      yield* changeApplication(application, { status: "in_progress" });
+      yield* changeStatus(application, "in_progress");
     });
     yield* sql.withTransaction(approving);
   });
