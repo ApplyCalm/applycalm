@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 87, from tailoring to the message box (`messages`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 19. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83 and 87, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83 and 85 wait for the owner, so the measured pass fails on them.
 
-Now: Next 22, tests of the paths that happen only on cue, on `untimed-paths` after `messages`. Next step: the end-to-end tests of its three paths.
+Now: tests of the paths that happen only on cue, on `untimed-paths` after `messages`. Next step: its pull request.
 
 ## Next
 
@@ -37,7 +37,7 @@ Now: Next 22, tests of the paths that happen only on cue, on `untimed-paths` aft
 19. Make adding a job, an entry, a study or a certification safe to retry: a save whose reply fails after the row was written asks the person to try again, and a retry adds the row twice. CodeRabbit found it on pull request 37.
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
 21. In the import review, say nothing about where an entry came from when its list of files is empty. `Source` shows "In both files" for it today.
-22. Test the paths no test makes happen on cue: a fit turn that ends after Tailor and fill; a tailoring turn stopped after its call, whose note's Try again then starts nothing, since no turn is due; and a fill turn whose questions the person answered while it was still ending, which goes on with the fill once it ends.
+22. Draw what Try again does when Codex stopped the tailoring turn after its call: the changes wait on the card, and Try again starts nothing, as with the fit card (Next 47). `tailor.e2e.ts` tests that it starts no turn.
 23. Add layer 3's network hold to the browser tools once a playbook records a submitting request. The relay, the snapshot and the three browser tools are built, in pull requests 60 to 66. The hold changes the guard, so it is its own task (rule 28). With it, a Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
 24. Teach the PROGRESS check to refuse a heading that appears twice. Rebasing the stacks on 2026-12-02 kept both sides of each conflict, which left `main` with three Log headings and Questions items inside the Log, and the check passed, because it counts dated lines and only asks that each heading appears.
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it (Questions 13).
@@ -97,4 +97,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 A message sent while the fill waits for Hand back starts nothing, so the tab stays the person's, and the feed places a message among a run's own events by time. Both tests failed first. The oldest log line moved to `docs/log/2026-12.md`.
+- 2026-12-03 End-to-end tests reach three paths that happen only on cue: a fit turn that ends after Tailor and fill goes on to tailoring, Try again after Codex stopped the tailoring turn starts no turn, and a fill turn whose question was answered while it ended goes on with the fill. The fake harness ends a turn when the test makes a file. The oldest log line moved to `docs/log/2026-12.md`.
