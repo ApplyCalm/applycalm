@@ -122,6 +122,8 @@ export interface JobRuns {
   readonly takeControl: (application: number) => Promise<void>;
   /** Whether the turn of `application` at work drives the tab, as a fill turn does. */
   readonly drives: (application: number) => boolean;
+  /** The application whose turn last used the tab, or undefined when none did since the start. */
+  readonly tabUser: () => number | undefined;
 }
 
 /** What every turn of the runs shares. */
@@ -305,6 +307,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
       if (driven !== undefined) await tookControl(runs, application, driven);
     },
     drives: (application) => runs.driven.has(application),
+    tabUser: () => reading?.application,
   };
 }
 
