@@ -7,6 +7,7 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { applicationFolder, AT_WORK, JobRecord, statusOf } from "./applications.ts";
 import { CvNotFound, listCvs } from "./cvs.ts";
+import { closedBeforeApplying } from "./postings.ts";
 import { listEntries } from "./profile.ts";
 import type { RunEvent } from "./run-events.ts";
 import {
@@ -295,12 +296,13 @@ const readyForCv = (application: number) =>
  * the first turn until the job and its route are kept, and on the employer's site its host
  * confirmed, then the fit turn, and after the person's Tailor and fill the tailoring turn, until
  * its changes are kept. After Approve CV, on the employer's site only, the fill turn (Questions 14).
- * None is due while the person has a card to answer, or once they moved the application out of
- * work (tracking.ts).
+ * None is due while the person has a card to answer, once they moved the application out of work
+ * (tracking.ts), or once its posting closed before they applied (postings.ts).
  */
 export const dueTurn = (application: number) =>
   Effect.gen(function* () {
     if (!AT_WORK.includes(yield* statusOf(application))) return due("none");
+    if (yield* closedBeforeApplying(application)) return due("none");
     const events = (yield* runsOf(application)).flatMap((run) => run.events);
     if (events.some((event) => event.kind === "fit")) {
       const turn = tailorDue(events);
