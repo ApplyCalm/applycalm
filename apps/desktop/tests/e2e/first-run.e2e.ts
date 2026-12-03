@@ -8,14 +8,14 @@ const WORDS = {
   en: {
     you: "You",
     nothing: "Nothing in progress",
-    notBuilt: "This page is not built yet.",
+    noAnswers: "No saved answers yet",
     settings: "Settings",
     language: "Language",
   },
   ar: {
     you: "أنت",
     nothing: "لا شيء قيد العمل",
-    notBuilt: "هذه الصفحة لم تُبنَ بعد.",
+    noAnswers: "لا توجد إجابات محفوظة بعد",
     settings: "الإعدادات",
     language: "اللغة",
   },
@@ -48,10 +48,7 @@ for (const language of ["en", "ar"] as const) {
           words.you,
         );
         await openScreen(app.page, "first/answers");
-        assert.match(
-          (await app.page.locator("main, body").first().textContent()) ?? "",
-          new RegExp(words.notBuilt.replace(".", "\\.")),
-        );
+        await app.page.getByText(words.noAnswers, { exact: true }).waitFor();
         await openScreen(app.page, "first/settings");
         assert.equal(await app.page.locator("h1").textContent(), words.settings);
         assert.equal(await app.page.getByRole("radiogroup", { name: words.language }).count(), 1);
