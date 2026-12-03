@@ -84,6 +84,25 @@ function listen(server: Server): Promise<number> {
   });
 }
 
+/** Answers a path whose answer is the same each time, and gives whether `path` is one. */
+function answerAlike(path: string, response: ServerResponse, port: number): boolean {
+  // The slow page's picture is never answered, so the page never ends loading. The server's
+  // close ends the request.
+  if (path === "/never") return true;
+  // Leaves the page as it is, and while that page still loads, the tab sends no event.
+  if (path === "/no-content") response.writeHead(204).end();
+  // A link of the links page that leads on to a restricted site, which tests map to this server.
+  else if (path === "/to-linkedin")
+    response
+      .writeHead(302, { location: `http://www.linkedin.com:${port}/company/orchard-lane` })
+      .end();
+  else if (path === "/cv.pdf") {
+    const attachment = { "content-disposition": 'attachment; filename="cv.pdf"' };
+    response.writeHead(200, { "content-type": "application/pdf", ...attachment }).end("%PDF-1.4");
+  } else return false;
+  return true;
+}
+
 export async function startFormServer(): Promise<FormServer> {
   const pages = await readPages();
   const requests: FormRequest[] = [];
@@ -99,9 +118,7 @@ export async function startFormServer(): Promise<FormServer> {
     // The body is read to its end so the sender sees a finished request.
     request.resume();
     const page = method === "GET" ? pages.get(path) : undefined;
-    // The slow page's picture is never answered, so the page never ends loading. The server's
-    // close ends the request.
-    if (path === "/never") return;
+    if (answerAlike(path, response, port)) return;
     // The old page ends once the next one is asked for, and the next one is answered only once
     // the old page is parsed, so the old page's events come while the next page loads.
     if (path === "/parsing") {
@@ -117,18 +134,6 @@ export async function startFormServer(): Promise<FormServer> {
     if (path === "/parsed") {
       response.writeHead(204).end();
       held.next?.writeHead(200, HTML).end(AFTER_PARSING);
-      return;
-    }
-    // A link of the links page that leads on to a restricted site, which tests map to this server.
-    if (path === "/to-linkedin") {
-      response
-        .writeHead(302, { location: `http://www.linkedin.com:${port}/company/orchard-lane` })
-        .end();
-      return;
-    }
-    if (path === "/cv.pdf") {
-      const attachment = { "content-disposition": 'attachment; filename="cv.pdf"' };
-      response.writeHead(200, { "content-type": "application/pdf", ...attachment }).end("%PDF-1.4");
       return;
     }
     if (closed.has(path + search)) response.writeHead(410).end();
