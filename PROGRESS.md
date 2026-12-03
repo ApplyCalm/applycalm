@@ -72,7 +72,7 @@ Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: an act after
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
-61. Answer CodeRabbit's review of 75 (23 findings), each fix test first. Races: two downloads' feed notes overwrite each other; two screens act on a late answer; a newer address draft is cleared. A download's feed write, a throwing placement and the reader's `end()` after a failed connection rise unhandled. An act can change the page after its turn ended, a CV name is not bidi-isolated, the ready card counts a later fill, a bridge test accepts an unavailable tool, and posting-watch.e2e.ts can miss its check. Not changed: `ac_handoff`'s tab id is Questions 14's, `personDrives` counts any turn at work, as a first turn moves the tab without driving it, and realpath gives an upload's letter case as stored.
+61. Answer CodeRabbit's review of 75 (23 findings), each fix test first. Races: two downloads' feed notes overwrite each other; two screens act on a late answer; a newer address draft is cleared. A download's feed write, a throwing placement and the reader's `end()` after a failed connection rise unhandled. An act can change the page after its turn ended, a CV name is not bidi-isolated, the ready card counts a later fill, and posting-watch.e2e.ts can miss its check. Not changed: `ac_handoff`'s tab id is Questions 14's, `personDrives` counts any turn at work, as a first turn moves the tab without driving it, and realpath gives an upload's letter case as stored.
 
 ## Questions
 
@@ -115,6 +115,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-03 A bridge test requires the refusal of a tool its server lacks (Next 61).
 - 2026-12-03 The migrations check reads past an escaped backtick (Next 61).
 - 2026-12-03 Approvals of a CV go one at a time (Next 61).
 - 2026-12-03 Answers are kept one at a time, so `answers.json` holds the last (Next 61).

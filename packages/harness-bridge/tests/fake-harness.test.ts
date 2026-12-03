@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Cause, Effect, Exit, Fiber } from "effect";
+import { Cause, Effect, Exit, Fiber, Schema } from "effect";
 import { CodexGone } from "../src/codex/client.ts";
 import { ProviderNotConfirmed } from "../src/codex/lockdown.ts";
 import {
@@ -120,6 +120,8 @@ void test("the fake hands each turn's task to the test that reads what the agent
   assert.deepEqual(seen, ["APPLYCALM_TASK"]);
 });
 
+const FailedResult = Schema.Struct({ isError: Schema.Literal(true) });
+
 void test("the fake hands each call's reply, with its tool's name, to the test, refusals too", async () => {
   const replies: FakeReply[] = [];
   const calls = [
@@ -145,8 +147,9 @@ void test("the fake hands each call's reply, with its tool's name, to the test, 
     structuredContent: { received: true },
     isError: false,
   });
-  // The import's server has no profile tool, so the agent would read a refusal.
-  assert.notEqual(replies[1]?.reply.error ?? replies[1]?.reply.result, undefined);
+  // The import's server has no profile tool, so the agent reads an error or a failed result.
+  const refused = replies[1]?.reply;
+  assert.ok(refused?.error !== undefined || Schema.is(FailedResult)(refused?.result));
 });
 
 void test("a fake turn says its words after its calls, as Codex hands on the agent's answer", async () => {
