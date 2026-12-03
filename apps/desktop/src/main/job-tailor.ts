@@ -3,7 +3,7 @@
 // turn's one tool. The changes of its last call that passed the checks wait on the person.
 import { listCvs } from "@applycalm/core/cvs";
 import { recordedJob } from "@applycalm/core/fit";
-import { messagesOf } from "@applycalm/core/messages";
+import { toldMessages } from "@applycalm/core/messages";
 import { listEntries } from "@applycalm/core/profile";
 import { keepTailoring, tailoringOf } from "@applycalm/core/tailor";
 import { tailorTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -24,8 +24,8 @@ const tailoringData = (folder: string, application: number) =>
     const cv = (yield* listCvs).find((found) => found.id === tailoring.cv);
     if (cv === undefined) return yield* Effect.die(new Error(`No CV ${tailoring.cv} to tailor.`));
     const citable = (yield* listEntries).filter((entry) => tailoring.citable.includes(entry.id));
-    const messages = (yield* messagesOf(application)).map(({ text }) => text);
-    return { tailoring, job, cv, citable, messages };
+    const told = yield* toldMessages(application);
+    return { tailoring, job, cv, citable, told };
   });
 
 /** A tailoring turn, and what keeps its changes once it ended. */
@@ -44,7 +44,7 @@ export async function tailoringTurn(
   application: number,
   link: string,
 ): Promise<Tailoring> {
-  const { tailoring, job, cv, citable, messages } = await next.workspace(
+  const { tailoring, job, cv, citable, told } = await next.workspace(
     tailoringData(next.folder, application),
   );
   const shown = { language: cv.language, title: cv.title, ...tailoring.tailorable };
@@ -66,7 +66,7 @@ export async function tailoringTurn(
     next.changed(application);
   };
   return {
-    scope: { application, link, turn: tailorTurn(job, shown, citable, messages), tools },
+    scope: { application, link, turn: tailorTurn(job, shown, citable, told), tools },
     keep,
   };
 }

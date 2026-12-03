@@ -3,10 +3,9 @@
 // proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
 // and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
 import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
-import { messagesOf } from "@applycalm/core/messages";
+import { toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
-import { Effect } from "effect";
 import { fillingTurn } from "./job-fill.ts";
 import type { TurnScope } from "./job-run.ts";
 import { tailoringTurn } from "./job-tailor.ts";
@@ -27,9 +26,9 @@ export interface NextTurns {
   readonly runIfIdle: (scope: TurnScope) => Promise<boolean>;
 }
 
-/** What the person wrote to the agent about `application`, the first first, which every turn reads. */
+/** What the person wrote to the agent about `application`, and what is new to the next turn. */
 export const messagesTo = (next: Pick<NextTurns, "workspace">, application: number) =>
-  next.workspace(Effect.map(messagesOf(application), (sent) => sent.map(({ text }) => text)));
+  next.workspace(toldMessages(application));
 
 /** Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. */
 async function tailor(

@@ -37,6 +37,9 @@ const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
 
 /** The link, the refused address and the messages of each task the fake harness was given. */
 const told = (userData: string) => toldData(userData).map((data) => readData(data));
+const readNew = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ newMessages: Schema.Array(Schema.String) })),
+);
 
 /** Sends `text` from the Workspace's message box, and waits for the feed to show it. */
 async function message(page: Page, say: Say, text: string): Promise<void> {
@@ -155,6 +158,43 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+void test(
+  "in en, a message is new only to the first turn that reads it, so a later turn does not answer it again",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("agent-messages-new");
+    // Every turn opens the job, then works until it is stopped.
+    const turns = [{ calls: CALLS.slice(0, 1), waits: true }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: say("composer.stop") });
+      await stop.click({ timeout: STEP_MS });
+      await page.getByText(say("run.ended.byPerson")).waitFor({ timeout: STEP_MS });
+      await message(page, say, MESSAGE.en);
+      await stop.click({ timeout: STEP_MS });
+      await page.getByText(say("run.ended.byPerson")).nth(1).waitFor({ timeout: STEP_MS });
+      await page
+        .getByRole("button", { name: say("run.tryAgain") })
+        .last()
+        .click();
+      await stop.waitFor({ timeout: STEP_MS });
+      assert.equal((await runsShown(page)).length, 3);
+      assert.deepEqual(
+        toldData(userData).map((data) => readNew(data).newMessages),
+        [[], [MESSAGE.en], []],
+      );
+      await stop.click();
+      await page.getByText(say("run.ended.byPerson")).nth(2).waitFor({ timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
 
