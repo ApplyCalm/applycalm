@@ -14,7 +14,7 @@ import {
 import { Schema } from "effect";
 import type { i18n } from "i18next";
 import { endWorkingRuns } from "@applycalm/core/runs";
-import { parsePlaybooks } from "@applycalm/harness-bridge/playbooks";
+import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { SettingsChangeSchema } from "../shared/settings.ts";
@@ -152,8 +152,11 @@ function openWindow(): BrowserWindow {
   return window;
 }
 
-/** What every run needs, CV import's and a job's: its harness, its folder and the provider. */
-async function runSetup() {
+/**
+ * What every run needs, CV import's and a job's: its harness, its folder and the provider, and the
+ * `playbooks` the app ships.
+ */
+async function runSetup(playbooks: readonly Playbook[]) {
   const data = app.getPath("userData");
   const runs = join(data, "runs");
   await mkdir(runs, { recursive: true });
@@ -167,9 +170,7 @@ async function runSetup() {
     ),
     runs,
     providers: providerStore(join(data, "codex-provider.json")),
-    // The build writes the playbooks beside the main process. One that is missing or broken stops
-    // the app, as a missing CV face stops a print.
-    playbooks: parsePlaybooks(await readFile(join(here, "playbooks.json"), "utf8")),
+    playbooks,
   };
 }
 
@@ -214,6 +215,9 @@ async function start(): Promise<void> {
   const text = await startMainI18n(settings.current().language);
   showMenu(text);
   protocol.handle(SCHEME, serveFile);
+  // The build writes the playbooks beside the main process. One that is missing or broken stops
+  // the app before its window opens, as a missing CV face stops a print.
+  const playbooks = parsePlaybooks(await readFile(join(here, "playbooks.json"), "utf8"));
   const window = openWindow();
   app.on("second-instance", () => {
     if (window.isMinimized()) window.restore();
@@ -241,7 +245,7 @@ async function start(): Promise<void> {
   // Before the runs are served, no turn drives the tab.
   const tab = serveBrowser(window, { downloads, personDrives: () => runs?.personDrives() ?? true });
   serveProfile(window, workspace);
-  const setup = { ...(await runSetup()), tab };
+  const setup = { ...(await runSetup(playbooks)), tab };
   serveCvImport(window, text, importFlow({ ...setup, workspace }));
   const faces = facesIn(join(here, "fonts"));
   serveCvs(window, { workspace, messages: text, faces });
