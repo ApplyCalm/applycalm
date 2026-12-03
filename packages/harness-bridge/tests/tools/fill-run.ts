@@ -9,6 +9,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
+import type { Playbook } from "../../src/playbooks.ts";
 import { fillTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
 
 const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
@@ -23,6 +24,19 @@ const KESTREL = {
   location: "Leeds",
   sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
   status: "in_progress" as const,
+};
+
+/** A made-up playbook of the fill turn's server, matched on Greenhouse's boards. */
+export const PLAYBOOK: Playbook = {
+  id: "greenhouse",
+  name: "Greenhouse",
+  version: 1,
+  status: "draft",
+  url_patterns: ["boards.greenhouse.io/*"],
+  tier: "primary",
+  requires_login: false,
+  form_shape: "single_page",
+  guidance: "## Form quirks\n\nChoose the city from the suggestions the location box shows.",
 };
 
 export interface FillRun {
@@ -57,6 +71,7 @@ export async function withRun(name: string, body: (run: FillRun) => Promise<void
           told.asked += 1;
         },
       },
+      [PLAYBOOK],
     ),
   );
   try {
