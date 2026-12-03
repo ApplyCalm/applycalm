@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { codexEnv, fakeTaskLog, fakeTurns } from "../../src/main/import-harness.ts";
+import { codexEnv, fakeTaskLog, fakeTurns, fileAppears } from "../../src/main/import-harness.ts";
 
 const CALLS = [{ name: "ac_profile_import_propose", arguments: { cvs: [], entries: [] } }];
 
@@ -68,4 +68,27 @@ void test("a test build writes each fake turn's task as one line of the file the
       .map((line): unknown => JSON.parse(line)),
     ['Read this job.\n{"link":"https://jobs.example.com/a"}', "Propose the CV for this job."],
   );
+});
+
+void test("a turn may end on the test's cue, a file the test makes once it is ready", async () => {
+  const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "fit-ends");
+  const turns = [{ calls: CALLS, endsWhen: cue }];
+  const env = { APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) };
+  assert.deepEqual(await fakeTurns(env, true), turns);
+  let appeared = false;
+  const waiting = (async () => {
+    await fileAppears(cue, new AbortController().signal);
+    appeared = true;
+  })();
+  await Promise.resolve();
+  assert.equal(appeared, false);
+  writeFileSync(cue, "");
+  await waiting;
+  assert.equal(appeared, true);
+});
+
+void test("a cue already made ends the wait at once", async () => {
+  const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "made");
+  writeFileSync(cue, "");
+  await fileAppears(cue, new AbortController().signal);
 });

@@ -11,14 +11,15 @@ export type FakeCall = typeof FakeCallSchema.Type;
 
 /**
  * How a fake turn ends: as Codex says a turn ended, failing as Codex fails before a turn, failing
- * after its calls, as Codex fails when it stops mid-turn, or not at all until it is stopped, as a
- * turn at work.
+ * after its calls, as Codex fails when it stops mid-turn, not at all until it is stopped, as a turn
+ * at work, or once `released` resolves, as a turn that ends when the test says.
  */
 export interface FakeEnd {
   readonly ended?: string;
   readonly fails?: Error;
   readonly stops?: Error;
   readonly waits?: boolean;
+  readonly released?: (signal: AbortSignal) => Promise<void>;
 }
 
 // An act whose element the script names by role and name, since a ref is known only once read.
@@ -90,12 +91,12 @@ export function fakeHarness(
   end: FakeEnd = {},
   told?: (task: string) => Promise<void>,
 ): Harness<Error> {
-  const { ended = "completed", fails, stops, waits = false } = end;
+  const { ended = "completed", fails, stops, waits = false, released } = end;
   return {
     runTurn: (turn) => {
       if (fails !== undefined) return Effect.fail(fails);
       const made = Effect.tryPromise({
-        try: async () => {
+        try: async (signal) => {
           await told?.(turn.task);
           const connection = await connect(turn.server);
           let tree = "";
@@ -111,6 +112,7 @@ export function fakeHarness(
             });
           }
           if (stops !== undefined) throw stops;
+          await released?.(signal);
           return ended;
         },
         catch: (error) => (error instanceof Error ? error : new Error(String(error))),
