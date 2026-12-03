@@ -81,14 +81,22 @@ export function withAnswers(call: FakeCall, task: string): FakeCall {
   return { name: call.name, arguments: { action: { ...action, text: given.answer } } };
 }
 
-/** A harness whose every turn makes `calls`, in order, then ends as `end` says. */
-export function fakeHarness(calls: readonly FakeCall[], end: FakeEnd = {}): Harness<Error> {
+/**
+ * A harness whose every turn makes `calls`, in order, then ends as `end` says. Each turn first
+ * hands its task to `told`, when given, so an end-to-end test can read what the agent was told.
+ */
+export function fakeHarness(
+  calls: readonly FakeCall[],
+  end: FakeEnd = {},
+  told?: (task: string) => Promise<void>,
+): Harness<Error> {
   const { ended = "completed", fails, stops, waits = false } = end;
   return {
     runTurn: (turn) => {
       if (fails !== undefined) return Effect.fail(fails);
       const made = Effect.tryPromise({
         try: async () => {
+          await told?.(turn.task);
           const connection = await connect(turn.server);
           let tree = "";
           // A refusal comes back as the call's answer, which an agent reads and the fake ignores.

@@ -184,6 +184,7 @@ const BRIDGE_CALLS = [
   "saveEntry",
   "saveJob",
   "saveStudy",
+  "sendJobMessage",
   "skipJob",
   "startCvImport",
   "startJob",
