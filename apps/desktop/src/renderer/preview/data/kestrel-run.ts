@@ -4,7 +4,8 @@
 // and the question about another provider before the first run. Drawn on 2026-12-03, after the
 // person's yes: no CV to propose, and the fit card the person skipped. Drawn the same day, after
 // Tailor and fill: the CV changes with the skills in a new order, a CV the agent left as it was,
-// and a PDF that was not saved after Approve CV.
+// and a PDF that was not saved after Approve CV. Drawn on 2026-12-03 while the owner was away: the
+// fit card the person skipped, once they moved the application back to In progress (Next 13).
 import type { Application, CvSection, FeedItem, StepRow } from "../model.ts";
 import { CVS } from "./cvs.ts";
 import { CODEX_VERSION, OTHER_PROVIDER } from "./import.ts";
@@ -85,6 +86,7 @@ const SKIPPED: FeedItem = {
 
 const { skipped: _skipped, ...asProposed } = SKIPPED;
 const CHOSEN: FeedItem = { ...asProposed, chosen: true };
+const REOPENED: FeedItem = { ...asProposed, reopened: true };
 const MAPS = "Lumen Atlas · Map renderer";
 const SUMMARY_WAS = "Frontend engineer with seven years of experience building web apps.";
 const SKILLS_WAS = "React · TypeScript · Design systems · WebGL";
@@ -260,6 +262,22 @@ const KESTREL_RUN: Readonly<Record<string, RunState>> = {
         CONFIRMED,
         { kind: "run", at: at(11, 13), seconds: 38, steps: [] },
         SKIPPED,
+      ],
+    },
+  },
+  movedBack: {
+    unread: false,
+    application: {
+      ...confirmedSite,
+      siteConfirmed: true,
+      waiting: "fit",
+      status: "inProgress",
+      changed: at(11, 40),
+      feed: [
+        ...kestrel.feed.slice(0, -1),
+        CONFIRMED,
+        { kind: "run", at: at(11, 13), seconds: 38, steps: [] },
+        REOPENED,
       ],
     },
   },

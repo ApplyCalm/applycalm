@@ -2,6 +2,7 @@ import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import {
   Archive,
+  ArchiveRestore,
   Bookmark,
   Check,
   ClipboardCheck,
@@ -191,6 +192,17 @@ function FitAnswer({ skipped }: { readonly skipped: boolean }) {
   );
 }
 
+/** The card waits again, as the person moved the application they skipped back into work. */
+function FitReopened() {
+  const { t } = useTranslation();
+  return (
+    <p className="mt-4 flex items-baseline gap-2 text-small text-ink-muted">
+      <Icon icon={ArchiveRestore} className="mt-0.5 shrink-0 self-start" />
+      <span>{t("fit.reopened")}</span>
+    </p>
+  );
+}
+
 /** The CV part of the card: the choice while the card waits, the chosen CV, or none after Skip. */
 function FitCv(props: CvChoiceProps) {
   if (props.item.skipped === true) return null;
@@ -231,6 +243,7 @@ export function FitCard({ item }: { readonly item: Item<"fit"> }) {
       <Points points={item.strengths} good />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.gaps")}</h3>
       <Points points={item.gaps} good={false} />
+      {item.reopened === true ? <FitReopened /> : null}
       {item.chosen || skipped ? <FitAnswer skipped={skipped} /> : <FitButtons chosen={chosen} />}
     </article>
   );
