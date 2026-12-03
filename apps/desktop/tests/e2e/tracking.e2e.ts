@@ -8,6 +8,7 @@ import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
+import { isolated } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
@@ -128,7 +129,7 @@ for (const language of ["en", "ar"] as const) {
           await record.locator('[data-part="status"]').textContent(),
           `${say("workspace.status")}${say("status.applied")}`,
         );
-        const version = say("facts.cvVersion", { cv: "Support", version: shown(1) });
+        const version = say("facts.cvVersion", { cv: isolated("Support"), version: shown(1) });
         await record.getByText(version, { exact: true }).first().waitFor();
         await record.getByText("resume.pdf", { exact: true }).waitFor();
         const id = await checkSavedCv(page, say);
