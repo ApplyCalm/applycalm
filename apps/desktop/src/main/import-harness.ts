@@ -1,8 +1,8 @@
 // The harness a CV import runs: the person's own Codex (ARCHITECTURE §3.4), or in a test build the
 // fake harness the end-to-end tests name, so a test never starts a real model (ENGINEERING §2.2).
-import { existsSync, watch } from "node:fs";
+import { existsSync } from "node:fs";
 import { appendFile, readFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { codexHarness } from "@applycalm/harness-bridge/codex/harness";
 import { FakeCallSchema, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { Harness } from "@applycalm/harness-bridge/harness";
@@ -12,12 +12,14 @@ import type { ConfirmedProvider } from "./cv-import-run.ts";
 const Calls = Schema.Array(FakeCallSchema);
 /**
  * One turn of the fake: its calls, then the end of the turn, a wait until it is stopped, or a wait
- * until the file `endsWhen` names exists, which the test makes when the turn is to end.
+ * until the file `endsWhen` names exists, which the test makes when the turn is to end. The turn
+ * ends with Codex's word `ended`, completed unless it names another, such as interrupted.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
   waits: Schema.optionalKey(Schema.Boolean),
   endsWhen: Schema.optionalKey(Schema.String),
+  ended: Schema.optionalKey(Schema.String),
 });
 export type FakeTurn = typeof FakeTurnSchema.Type;
 /** The calls every turn makes, or each turn in order, the last one again after that. */
@@ -54,23 +56,15 @@ export function fakeTaskLog(
   return (task) => appendFile(file, `${JSON.stringify(task)}\n`);
 }
 
+// A watch of the folder missed a file made just as the watch started, so the file is looked for.
+const CUE_LOOK_MS = 20;
+
 /**
- * Resolves once `file` exists, or never once `signal` aborts, so a test ends a fake turn on its own
- * cue with no fixed wait. The folder is watched before the file is looked for, so none is missed.
+ * Resolves once `file` exists, and fails once `signal` aborts, so a test ends a fake turn on its
+ * own cue with no fixed wait.
  */
-export function fileAppears(file: string, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const watcher = watch(dirname(file), { signal }, () => {
-      if (!existsSync(file)) return;
-      watcher.close();
-      resolve();
-    });
-    watcher.on("error", reject);
-    if (existsSync(file)) {
-      watcher.close();
-      resolve();
-    }
-  });
+export async function fileAppears(file: string, signal: AbortSignal): Promise<void> {
+  while (!existsSync(file)) await setTimeout(CUE_LOOK_MS, undefined, { signal });
 }
 
 /** The app's environment as Codex takes it: every variable that is set. */
@@ -98,13 +92,14 @@ export function importHarness(
         calls,
         waits = false,
         endsWhen,
+        ended,
       } = turns[Math.min(made, turns.length - 1)] ?? turns[0];
       made += 1;
       const cue =
         endsWhen === undefined
           ? {}
           : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
-      return fakeHarness(calls, { waits, ...cue }, told);
+      return fakeHarness(calls, { waits, ...cue, ...(ended === undefined ? {} : { ended }) }, told);
     }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
     return codexHarness({ program: "codex", env, ...provider });
