@@ -138,6 +138,37 @@ void test("a fake turn can wait after its calls until it is stopped, as a turn a
   }
 });
 
+void test("a fake turn can end after its calls once the test releases it, as a turn that ends on cue", async () => {
+  const { promise: asked, resolve: ask } = Promise.withResolvers<void>();
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  const received: ImportProposal[] = [];
+  const tools = await startImportTools({ files: [FILE], propose: (p) => received.push(p) });
+  try {
+    const turn: HarnessTurn = {
+      cwd: "/stand-in/run",
+      prompt: "APPLYCALM_PROMPT",
+      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+      task: "APPLYCALM_TASK",
+      server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
+    };
+    const calls = [{ name: "ac_profile_import_propose", arguments: PROPOSAL }];
+    const waitsForCue = () => {
+      ask();
+      return released;
+    };
+    const fiber = Effect.runFork(fakeHarness(calls, { released: waitsForCue }).runTurn(turn));
+    // A fake that never asks for its cue ends at once, which the test sees in place of a hang.
+    await Promise.race([asked, Effect.runPromise(Fiber.await(fiber))]);
+    assert.equal(fiber.pollUnsafe(), undefined);
+    assert.deepEqual(received, [PROPOSAL]);
+    release();
+    assert.equal(await Effect.runPromise(Fiber.join(fiber)), "completed");
+    assert.deepEqual(received, [PROPOSAL]);
+  } finally {
+    await tools.stop();
+  }
+});
+
 void test("a fake turn can fail as Codex fails, before it calls a tool", async () => {
   const refusal = new ProviderNotConfirmed({ name: null, address: "https://llm.example.com/v1" });
   const turn: HarnessTurn = {
