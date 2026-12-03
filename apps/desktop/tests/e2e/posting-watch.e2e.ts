@@ -9,7 +9,7 @@ import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, LIMIT, startApp, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
-import { endings, firstTurnCalls, runsShown, send, shownId } from "./job-steps.ts";
+import { endings, firstTurnCalls, runsShown, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -207,6 +207,57 @@ void test(
       assert.equal(await page.locator("main [data-posting]").count(), 0);
       const view = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
       assert.equal(view.application.status, "applied");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+/** Reads application `id` through the page until a turn of it works. */
+async function untilWorking(page: Page, id: string): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  const working = async (): Promise<void> => {
+    if ((await page.evaluate((shown) => window.applycalm.getJob(shown), id)).working) return;
+    if (Date.now() > deadline) throw new Error(`No turn of application ${id} works`);
+    await working();
+  };
+  await working();
+}
+
+void test(
+  "a settled application starts no turn, not even the look again of Not this site",
+  LIMIT,
+  async () => {
+    const posting = postingOf("site");
+    const userData = freshFolder("posting-site");
+    // The first turn asks about the form's site, and every later turn works until it is stopped.
+    const turns = [{ calls: firstTurnCalls(FORM) }, { calls: [NAVIGATE], waits: true }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, SETTINGS);
+    try {
+      const { page } = app;
+      await send(page, say, posting);
+      await siteCard(page, say, FORM);
+      await untilIdle(page);
+      forms.closePosting(posting);
+      await openAgain(page);
+      await untilSettled(page);
+      const settled = shownId(page);
+      const no = { application: settled, domain: new URL(FORM).hostname, confirmed: false };
+      await page.evaluate((answer) => window.applycalm.answerSite(answer), no);
+      // Turns begin one at a time, and each stops the one at work, so once another application's
+      // turn works, a look again the answer started would have ended as stopped.
+      const other = await page.evaluate(
+        (link) => window.applycalm.startJob(link),
+        postingOf("other"),
+      );
+      assert.equal(other.kind, "started");
+      await untilWorking(page, other.kind === "started" ? other.application : "");
+      const view = await page.evaluate((id) => window.applycalm.getJob(id), settled);
+      assert.deepEqual(
+        view.runs.map((run) => run.state),
+        ["ended"],
+      );
     } finally {
       await app.close();
     }
