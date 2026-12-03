@@ -17,7 +17,8 @@
     "./fill": "./src/fill.ts",
     "./questions": "./src/questions.ts",
     "./tracking": "./src/tracking.ts",
-    "./saved-answers": "./src/saved-answers.ts"
+    "./saved-answers": "./src/saved-answers.ts",
+    "./messages": "./src/messages.ts"
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "4.1.6",
