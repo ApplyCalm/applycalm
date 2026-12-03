@@ -2,6 +2,19 @@
 // Screens), in the page's own words for each status and route.
 import { Schema } from "effect";
 
+/** Where an application stands, in the page's words. */
+export const StatusSchema = Schema.Literals([
+  "inbox",
+  "inProgress",
+  "needsYou",
+  "ready",
+  "applied",
+  "interview",
+  "offer",
+  "archived",
+]);
+export type Status = typeof StatusSchema.Type;
+
 export const ListedApplicationSchema = Schema.Struct({
   id: Schema.String,
   /** Empty until the agent reads the job. */
@@ -12,16 +25,7 @@ export const ListedApplicationSchema = Schema.Struct({
   sourceUrl: Schema.NullOr(Schema.String),
   /** Empty until the agent finds the way to apply. */
   route: Schema.NullOr(Schema.Literals(["site", "board", "email"])),
-  status: Schema.Literals([
-    "inbox",
-    "inProgress",
-    "needsYou",
-    "ready",
-    "applied",
-    "interview",
-    "offer",
-    "archived",
-  ]),
+  status: StatusSchema,
   /** When the application last changed. */
   changedAt: Schema.String,
   /** When ApplyCalm found the job's posting closed (ARCHITECTURE §6.3). */
