@@ -12,9 +12,6 @@ export const NO_DRAFT: Draft = { typed: undefined, sent: undefined };
 
 export const typed = (draft: Draft, text: string): Draft => ({ ...draft, typed: text });
 
-/** The draft once `address`, as it was when the person sent it, has opened. */
-export const opened = (draft: Draft, address: string): Draft => ({ ...draft, sent: address });
-
 /**
  * The draft once the tab shows another address. The sent address gives way to it, and a draft the
  * person typed since, while it was sent or after, stays.
@@ -22,4 +19,13 @@ export const opened = (draft: Draft, address: string): Draft => ({ ...draft, sen
 export const tabMoved = (draft: Draft): Draft => {
   if (draft.sent === undefined) return draft;
   return { typed: draft.typed === draft.sent ? undefined : draft.typed, sent: undefined };
+};
+
+/**
+ * The draft once `address`, as it was when the person sent it, has opened. When the tab already
+ * moved while it was sent, as an address that redirects at once does, it gives way now.
+ */
+export const opened = (draft: Draft, address: string, movedMeanwhile: boolean): Draft => {
+  const sent = { ...draft, sent: address };
+  return movedMeanwhile ? tabMoved(sent) : sent;
 };

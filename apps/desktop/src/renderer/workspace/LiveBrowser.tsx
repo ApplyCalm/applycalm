@@ -69,8 +69,14 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
     setDraft(tabMoved(draft));
   }
   const text = draft.typed ?? shown;
+  // The address the tab shows now, which a send compares once it answers.
+  const nowShown = useRef(shown);
+  useEffect(() => {
+    nowShown.current = shown;
+  }, [shown]);
   const submit = async () => {
     const sending = text;
+    const before = shown;
     // The bridge refuses an address it cannot take, which is the person's mistake, not a trouble.
     if (!Schema.is(AddressTextSchema)(sending)) {
       setRefused(true);
@@ -78,7 +84,7 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
     }
     const done = await window.applycalm.openPage(sending);
     setRefused(!done);
-    if (done) setDraft((now) => opened(now, sending));
+    if (done) setDraft((now) => opened(now, sending, nowShown.current !== before));
     onAnswer();
   };
   return (
