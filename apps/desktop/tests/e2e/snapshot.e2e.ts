@@ -26,6 +26,8 @@ after(async () => {
 const text = Schema.decodeUnknownSync(Schema.String);
 const ACTED = { acted: true };
 const Page = Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String });
+const treeOf = (read: unknown) =>
+  Schema.decodeUnknownSync(Schema.Struct({ read: Page }))(read).read.tree;
 const Failure = Schema.fromJsonString(Schema.Struct({ message: Schema.String }));
 
 /** Runs tab-host.ts on `address`, and gives what it read. */
@@ -293,10 +295,10 @@ void test(
 );
 
 void test(
-  "an address that never answers ends at the limit, a page that asks to stay keeps the tab, and a read that gets nothing ends at its limit (Next 36)",
+  "an address that never answers ends at the limit, a page that asks to stay keeps the tab, a read that gets nothing ends at its limit (Next 36), and a read waits for a framed form that answers late, and to its limit for one that never does",
   LIMIT,
   async () => {
-    const { navigated, limited } = await readInHost(
+    const { navigated, limited, lateForms } = await readInHost(
       freshFolder("snapshot-blocked"),
       forms.pageUrl("employer"),
     );
@@ -312,6 +314,8 @@ void test(
       noBody: { refused: "read_timed_out" },
       neverAnswers: { refused: "read_timed_out" },
     });
+    assert.match(treeOf(lateForms.late), /textbox "First name.*" \[ref=f\d+e\d+\]/);
+    assert.deepEqual(lateForms.never, { refused: "read_timed_out" });
   },
 );
 
