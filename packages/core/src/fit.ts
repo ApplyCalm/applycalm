@@ -14,6 +14,7 @@ import {
   append,
   atWork,
   changeApplication,
+  changeStatus,
   confirmedHosts,
   keepMove,
   noAskWaiting,
@@ -181,7 +182,7 @@ export const proposeCv = (id: number, { cv, reasons }: CvProposal) =>
       yield* routeReady(application);
       yield* noCardYet(application);
       yield* append(id, [{ kind: "fit", cv, reasons, at: happened }]);
-      yield* changeApplication(application, { status: "needs_you" });
+      yield* changeStatus(application, "needs_you");
     });
     yield* sql.withTransaction(proposing);
   });
@@ -198,7 +199,8 @@ export const chooseCv = (application: number, cv: number) =>
       const run = yield* cardShown(application);
       yield* cvExists(cv);
       yield* append(run, [{ kind: "cvChoice", cv, at: happened }]);
-      yield* changeApplication(application, { status: "in_progress", cv_id: cv });
+      yield* changeApplication(application, { cv_id: cv });
+      yield* changeStatus(application, "in_progress");
       yield* sql`UPDATE cvs SET last_used_at = ${happened} WHERE id = ${cv}`;
     });
     yield* sql.withTransaction(choosing);

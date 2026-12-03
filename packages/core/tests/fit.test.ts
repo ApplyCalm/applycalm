@@ -36,7 +36,7 @@ import {
   startRun,
 } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
-import { keptRecord } from "../src/tracking.ts";
+import { keptRecord, moveApplication } from "../src/tracking.ts";
 import { inFolder, plain, run } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -224,6 +224,15 @@ void test("the person's choice sets the application's CV, marks it used, and the
         [support, null],
       ],
     );
+  }));
+
+void test("a choice after the person moved the application out of work sets its CV, and the move stays", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder);
+    await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS }));
+    await atTime(folder, NOW, moveApplication(application, "archived"));
+    await atTime(folder, NOW + MINUTE, chooseCv(application, maps));
+    assert.deepEqual(await columns(folder), [{ status: "archived", cv: maps }]);
   }));
 
 void test("a choice with no fit card waiting, or of a CV that is not there, changes nothing", () =>
