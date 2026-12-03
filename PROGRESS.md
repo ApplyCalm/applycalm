@@ -10,9 +10,9 @@ Open, each after the one before: CV import on Codex (`cv-import-run`, 51), the l
 
 The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28). On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
 
-On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 99, from tailoring to the page told at each tool answer (`tools-changed`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 28. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
+On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 100, from tailoring to the tab's bounded wait (`bounded-waits`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 29. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, 100's navigation and its words, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: the page told at each tool answer (Next 43), on `tools-changed` after `guard-coverage`. Next step: its pull request.
+Now: the tab's bounded wait (Next 36), on `bounded-waits` after `tools-changed`. Next step: its pull request.
 
 ## Next
 
@@ -51,7 +51,7 @@ Now: the page told at each tool answer (Next 43), on `tools-changed` after `guar
 33. Done on 2026-12-03: `bun run desktop:build` bundles `playwright-core` into the main process, as the test build does, and the packed test app reads pages through the relay in `fill.e2e.ts`.
 34. Consider ending Playwright's connection when the tab moves to a restricted site (a security review of pull request 60): a snapshot refuses such a page, but Playwright stays attached.
 35. Read a page's `<base>` element when a read works out its links' addresses. Each link resolves against its frame's address, so on a page with a `<base>` the tab could open another address than a click would.
-36. Bound the waits of `navigateTab` and of a read, as T3 Code bounds its first page with `FIRST_PAGE_TIMEOUT`. A load still waits on a page that asks to stay from `beforeunload` or answers 204 while a page loads, and a page left half parsed makes every read and act after it wait inside Playwright.
+36. Bound the wait of a read. `navigateTab` ends at 30 s and answers a page that asks to stay (100), but a page left half parsed makes every read and act after it wait inside Playwright, which throws after 30 s.
 37. Close two gaps the act engine leaves. Reads and acts take turns, but a move between pages does not, so `navigateTab` could load a page while an act runs. And the engine, not the guard, refuses an upload from `downloads`: moving that into `decideAct` changes the guard, so it is its own task (rule 28).
 38. Whichever of pull requests 58 and 67 merges second needs a rebase that keeps both: 58 adds `startTailorTools` to `server.ts` beside the lines that 67 changes, and so does the CV tools' branch.
 39. When the browser stack (60 to 66) rebases onto a `main` that holds pull request 51, point `tests/e2e/tab-run.ts` at `harness-bridge/src/mcp-client.ts`, where 51 moved `connect`: git finds no conflict and the types fail. `server.ts` and ARCHITECTURE §3.6's table conflict too. `run-base`'s merge commit, 9b8cb4c, holds the fix.
@@ -72,6 +72,7 @@ Now: the page told at each tool answer (Next 43), on `tools-changed` after `guar
 54. Find why `fit-card`'s "a yes while the first turn still works" once saw no site event in 30 s.
 55. Have the posting watch read a playbook's `posting_closed` once one records it from a real closed posting. Until then a site that answers a closed posting with a page or a redirect counts as open (Questions 24).
 56. Mend two faults of the live screens, drawn first: a run shorter than a second says "Worked for" with no time, as `Intl.DurationFormat` writes nothing for 0 s, and the row of a job not read yet starts its second line with a dot.
+57. Find why `downloads`' "a file opened in the tab before any turn used it" once saw no form title in 30 s, in 1 of 10 full runs.
 
 ## Questions
 
@@ -106,7 +107,8 @@ Each one waits for the owner.
 26. Keep or change what Claude chose on 2026-12-03 for `ac_playbook_get`, in ARCHITECTURE §3.6. Only the fill turn has it, though ATS_PLAYBOOKS §1 says any page a run opens, and the agent asks for it, where §1 has ApplyCalm give it. It answers with the guidance and none of the guard's fields (Next 23).
 27. Keep or change what Claude chose on 2026-12-03 for the live Working on (Next 45): the applications at work, less one whose posting closed before it was sent, latest change first, each as the Workspace shows it, read again on each address and each change. A row changed this minute says 0 m.
 28. Keep or change Claude's guard coverage check of 2026-12-03 (ENGINEERING §3.2): it reads Bun's LCOV, as `bunfig.toml` holds one threshold for all files.
+29. Keep or change Claude's choice of 2026-12-03 for the tab (Next 36): a load ends at 30 s, and a page that asks to stay from `beforeunload` keeps the tab, so the person's changes stay.
 
 ## Log
 
-- 2026-12-03 A kept job or route shows while its turn still works (Next 43, 99).
+- 2026-12-03 The tab's load ends at 30 s, and a page that asks to stay keeps it (Next 36, 100).
