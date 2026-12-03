@@ -3,8 +3,10 @@
 // proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
 // and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
 import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
+import { messagesOf } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
+import { Effect } from "effect";
 import { fillingTurn } from "./job-fill.ts";
 import type { TurnScope } from "./job-run.ts";
 import { tailoringTurn } from "./job-tailor.ts";
@@ -24,6 +26,10 @@ export interface NextTurns {
    */
   readonly runIfIdle: (scope: TurnScope) => Promise<boolean>;
 }
+
+/** What the person wrote to the agent about `application`, the first first, which every turn reads. */
+export const messagesTo = (next: Pick<NextTurns, "workspace">, application: number) =>
+  next.workspace(Effect.map(messagesOf(application), (sent) => sent.map(({ text }) => text)));
 
 /** Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. */
 async function tailor(
@@ -73,7 +79,8 @@ async function fitAfter(
   if (due === "fill") await fill(next, application, link, run);
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
-  if (!(await run({ application, link, turn: fitTurn(job) }))) return;
+  const turn = fitTurn(job, await messagesTo(next, application));
+  if (!(await run({ application, link, turn }))) return;
   if ((await next.workspace(dueTurn(application))) === "tailor")
     await tailor(next, application, link, next.runIfIdle);
 }
@@ -91,6 +98,8 @@ export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<vo
  */
 export async function goOn(next: NextTurns, application: number, link: string): Promise<void> {
   const due = await next.workspace(dueTurn(application));
-  if (due === "job") await turnThenFit(next, { application, link, turn: jobTurn(link) });
-  else await fitAfter(next, application, link, next.runTurn);
+  if (due === "job") {
+    const turn = jobTurn(link, await messagesTo(next, application));
+    await turnThenFit(next, { application, link, turn });
+  } else await fitAfter(next, application, link, next.runTurn);
 }

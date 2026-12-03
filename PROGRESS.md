@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 86, from tailoring to `answers.json` (`answers-file`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 18. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81 and 83, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83 and 85 wait for the owner, so the measured pass fails on them.
 
-Now: messages to the agent from the Workspace's message box (`docs/T3_FEATURES.md` §3, P1), on `messages` after `answers-file` (Questions 19). Core keeps each message. Next step: every turn reads them, in a commit the owner reads line by line.
+Now: messages to the agent from the Workspace's message box (`docs/T3_FEATURES.md` §3, P1), on `messages` after `answers-file` (Questions 19). Core keeps each message, and every turn reads them, in a commit the owner reads line by line. Next step: the live message box.
 
 ## Next
 
