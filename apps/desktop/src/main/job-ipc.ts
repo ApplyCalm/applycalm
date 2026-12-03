@@ -36,6 +36,7 @@ import { savedPrint } from "./cv-saved.ts";
 import { handle } from "./ipc.ts";
 import { messagesTo } from "./job-next.ts";
 import type { JobRuns } from "./job-run.ts";
+import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -140,10 +141,17 @@ async function messaged(services: JobServices, { application, text }: AgentMessa
  * folder. Once none waits, the fill turn goes on, unless a turn is at work, as when the asking turn
  * is still ending: that one goes on when it ends well.
  */
-async function answeredQuestion(services: JobServices, { application, ...given }: QuestionAnswer) {
+async function answeredQuestion(
+  services: JobServices,
+  answering: OneAtATime,
+  { application, ...given }: QuestionAnswer,
+) {
   const id = Number(application);
-  await services.workspace(answerQuestion(id, given));
-  await services.workspace(keepAnswersFile(services.files.folder, id));
+  // Answers are kept one at a time, so answers.json is written from the latest of them.
+  await answering.inTurn(async () => {
+    await services.workspace(answerQuestion(id, given));
+    await services.workspace(keepAnswersFile(services.files.folder, id));
+  });
   services.changed(id);
   if (!services.runs.working(id)) await again(services, id);
 }
@@ -195,6 +203,7 @@ const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult 
 /** Serves the runs of every application, each turn of which tells the page when its feed changes. */
 export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs, providers } = services;
+  const answering = oneAtATime();
   handle(window, CHANNELS.startJob, SentLinkSchema, async (sent) =>
     started(await runs.start(sent)),
   );
@@ -222,7 +231,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, Number(id)));
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
-    answeredQuestion(services, given),
+    answeredQuestion(services, answering, given),
   );
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
     messaged(services, message),
