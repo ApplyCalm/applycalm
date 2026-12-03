@@ -42,6 +42,8 @@ const PAGES = {
   consent: {},
   "new-window": { action: "/applications" },
   "choice-posts": { action: "/applications" },
+  "choice-posts-here": { action: "/applications" },
+  "choice-posts-later": { action: "/applications" },
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 

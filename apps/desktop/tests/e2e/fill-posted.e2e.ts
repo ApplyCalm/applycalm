@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, watchFront } from "./app.ts";
+import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { choose, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
 import { heard } from "./job-steps.ts";
@@ -45,6 +45,50 @@ void test(
         forms.requests.filter((request) => request.submit),
         [],
       );
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// Found by the council on #111: the same choice, on a page that sends its form in its own window.
+// The owner chose on 2026-12-03 that a form leaves only on the person's own press (§4.4).
+const HERE = forms.pageUrl("choice-posts-here");
+
+void test(
+  "a choice whose page then sends its form in the same window sends nothing, nor does its script later, and the form stays until the person presses Send",
+  LIMIT,
+  async () => {
+    const turn = {
+      calls: [read, choose("Start date", "March"), handoff("button_needs_human", LEFT)],
+    };
+    const app = await appWith("fill-posted-here", "en", turnsIn("en", HERE, [turn]));
+    try {
+      await toFill(app.page, messagesOf("en"), HERE, "handoff");
+      assert.deepEqual(
+        forms.requests.filter((request) => request.submit),
+        [],
+      );
+      const tab = tabPage(app, HERE);
+      assert.equal(await tab.locator("#start").inputValue(), "March");
+      // The page's own script sends the form later, as on a timer, with no press of the person's.
+      const refused = tab.waitForEvent("requestfailed", {
+        predicate: (request) => request.method() === "POST",
+        timeout: STEP_MS,
+      });
+      await tab.evaluate(() => document.querySelector("form")?.requestSubmit());
+      await refused;
+      assert.deepEqual(
+        forms.requests.filter((request) => request.submit),
+        [],
+      );
+      assert.equal(await tab.locator("#start").inputValue(), "March");
+      // The person's own click, as Chromium routes a click under the pointer.
+      const send = await tab.getByRole("button", { name: "Send" }).boundingBox();
+      if (send === null) throw new Error("The form shows no Send button");
+      await tab.mouse.click(send.x + 8, send.y + 8);
+      await tab.getByText("Application received").waitFor({ timeout: STEP_MS });
+      assert.equal(forms.requests.filter((request) => request.submit).length, 1);
     } finally {
       await app.close();
     }

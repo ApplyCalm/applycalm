@@ -8,6 +8,7 @@ import type { Seen } from "./elements.ts";
 import { type Act, type ActRefusal, decideAct, type Element as Control } from "./guard/act.ts";
 import { withElement } from "./links.ts";
 import { postsRefused } from "./posts.ts";
+import { asAgent } from "./presses.ts";
 import { hostOf, type PageReader, refusalAt } from "./snapshot.ts";
 
 /** What one application allows its acts. */
@@ -220,7 +221,8 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     // The tab may have moved to a restricted site since its latest read.
     const away = refusalAt(tab.url());
     if (away !== undefined) return { refused: away } satisfies ActResult;
-    if (act.kind === "scroll") return scroll(tab, act.direction, scope);
+    // Input while the act runs is the agent's, so no form the page then sends counts as pressed.
+    if (act.kind === "scroll") return asAgent(page, () => scroll(tab, act.direction, scope));
     const shown = seen.get(act.ref);
     if (shown === undefined) return { refused: "unknown_element" } satisfies ActResult;
     const on = {
@@ -231,7 +233,9 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       ended: scope.ended,
     };
     const posted = postsRefused(page);
-    const found = await withElement(tab, act.ref, (element) => actOnElement(element, on));
+    const found = await asAgent(page, () =>
+      withElement(tab, act.ref, (element) => actOnElement(element, on)),
+    );
     if (found.gone) return { refused: "unknown_element" } satisfies ActResult;
     // Chromium asks for the new window while the act's events run, so before the act ends (§4.5).
     if ("acted" in found.value && postsRefused(page) > posted)
