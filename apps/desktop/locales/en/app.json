@@ -183,7 +183,9 @@
     "checkedForm": "Checked each field against your profile",
     "stoppedBeforeSubmit": "Stopped before Submit",
     "filling": "Filling the form",
-    "postingClosed": "The posting closed, so the agent stopped. Nothing was sent."
+    "postingClosed": "The posting closed, so the agent stopped. Nothing was sent.",
+    "downloaded": "Downloaded to this application's folder",
+    "notDownloaded": "Download not saved"
   },
   "site": {
     "question": "Is this the employer's site?",
