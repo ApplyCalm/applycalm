@@ -22,7 +22,7 @@ import {
   untilEnded,
   upload,
 } from "./fill-steps.ts";
-import { endings, follows, runsShown, send, toldData } from "./job-steps.ts";
+import { endings, follows, heard, runsShown, send, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -36,10 +36,19 @@ const READY =
   "I filled your name, email and phone and attached your CV. Read the form, then submit.";
 const NEXT = "I filled your email. Press Next on the form, then Hand back.";
 
-/** The fill turn that fills four fields and the CV, tries Submit, and hands over a ready form. */
+// A Greenhouse board's address, which only names the system: no test reaches it.
+const GREENHOUSE_BOARD = "https://boards.greenhouse.io/orchardlane/jobs/4012";
+const playbookOf = (url: string) => ({ name: "ac_playbook_get", arguments: { url } });
+
+/**
+ * The fill turn that asks for the playbook of a Greenhouse board and of the form, fills four fields
+ * and the CV, tries Submit, and hands over a ready form.
+ */
 const READY_TURN = {
   calls: [
     read,
+    playbookOf(GREENHOUSE_BOARD),
+    playbookOf(FORM),
     { name: "ac_profile_get", arguments: {} },
     type("First name *", "Rana"),
     type("Last name *", "Example"),
@@ -75,6 +84,28 @@ async function personClicks(tab: Page, field: string): Promise<void> {
 
 const submitted = () => forms.requests.filter((request) => request.submit);
 
+const PlaybookReply = Schema.Struct({
+  isError: Schema.Boolean,
+  structuredContent: Schema.Struct({
+    playbook: Schema.NullOr(
+      Schema.Struct({ id: Schema.String, status: Schema.String, guidance: Schema.String }),
+    ),
+  }),
+});
+
+/** The app gives a board's address the Greenhouse playbook it ships, and the form's own none. */
+function checkPlaybooks(userData: string): void {
+  const [board, form, ...more] = heard(userData, "ac_playbook_get").map((reply) =>
+    Schema.decodeUnknownSync(PlaybookReply)(reply),
+  );
+  assert.deepEqual(more, []);
+  assert.equal(board?.isError, false);
+  const greenhouse = board?.structuredContent.playbook;
+  assert.deepEqual([greenhouse?.id, greenhouse?.status], ["greenhouse", "draft"]);
+  assert.match(greenhouse?.guidance ?? "", /^> \*\*Draft\.\*\*[^]*## Form quirks/);
+  assert.deepEqual(form, { isError: false, structuredContent: { playbook: null } });
+}
+
 for (const language of ["en", "ar"] as const) {
   void test(
     `in ${language}, the agent fills the form and attaches the CV, stops before Submit, and the form waits as ready`,
@@ -98,6 +129,7 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(counts, [4, 3, 0, 0].map(shown));
         await ready.getByText("resume.pdf").waitFor();
         await untilEnded(page, "ended");
+        checkPlaybooks(app.userData);
         const tab = tabOf(app);
         assert.deepEqual(
           await Promise.all(
