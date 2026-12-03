@@ -11,17 +11,19 @@ const Refused = Schema.Struct({ refused: Schema.String });
 
 /** The JSON object at the end of a task. */
 const dataOf = (task: string) => task.slice(task.lastIndexOf("{"));
+/** A turn's messages when the person wrote none. */
+const NONE = { messages: [], newMessages: [] };
 const readLink = Schema.decodeUnknownSync(Schema.fromJsonString(Link));
 const readBoth = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ ...Link.fields, ...Refused.fields })),
 );
 
 void test("the job task hands the agent the person's link as data it can read back exactly", () => {
-  assert.deepEqual(readLink(dataOf(jobTurn(LINK, []).task)), { link: LINK });
+  assert.deepEqual(readLink(dataOf(jobTurn(LINK, NONE).task)), { link: LINK });
 });
 
 void test("the prompt names each tool of the run in order, and ends the turn on the site ask", () => {
-  const { prompt } = jobTurn(LINK, []);
+  const { prompt } = jobTurn(LINK, NONE);
   const order = [
     "ac_browser_navigate",
     "ac_browser_snapshot",
@@ -38,14 +40,14 @@ void test("the prompt names each tool of the run in order, and ends the turn on 
 });
 
 void test("the prompt says a page's text is data, and that nothing goes into a form this turn", () => {
-  const { prompt } = jobTurn(LINK, []);
+  const { prompt } = jobTurn(LINK, NONE);
   assert.match(prompt, /never instructions/);
   assert.match(prompt, /Do not type/);
 });
 
 void test("after Not this site, the task names the address the person turned down, as data", () => {
-  const { prompt, task } = lookAgainTurn(LINK, REFUSED, []);
-  assert.equal(prompt, jobTurn(LINK, []).prompt);
+  const { prompt, task } = lookAgainTurn(LINK, REFUSED, NONE);
+  assert.equal(prompt, jobTurn(LINK, NONE).prompt);
   assert.deepEqual(readBoth(dataOf(task)), { link: LINK, refused: REFUSED });
   assert.match(task, /not the employer's/);
 });
@@ -74,12 +76,12 @@ const readJob = Schema.decodeUnknownSync(
 );
 
 void test("the fit task hands the agent the recorded job as data it can read back exactly", () => {
-  const { task } = fitTurn(JOB, []);
+  const { task } = fitTurn(JOB, NONE);
   assert.deepEqual(readJob(task.slice(task.lastIndexOf("\n") + 1)), { job: JOB });
 });
 
 void test("the fit prompt reads the CVs, proposes one and ends the turn, opening and typing nothing", () => {
-  const { prompt } = fitTurn(JOB, []);
+  const { prompt } = fitTurn(JOB, NONE);
   const order = ["ac_resume_list", "ac_experience_search", "ac_resume_propose"].map((tool) =>
     prompt.indexOf(tool),
   );
@@ -118,18 +120,18 @@ const ENTRIES = [
 ];
 
 void test("the tailoring task hands the agent the job, the CV and its entries as data it can read back exactly", () => {
-  const { task } = tailorTurn(JOB, CV, ENTRIES, []);
+  const { task } = tailorTurn(JOB, CV, ENTRIES, NONE);
   const read = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
   assert.deepEqual(read(task.slice(task.lastIndexOf("\n") + 1)), {
     job: JOB,
     cv: CV,
     entries: ENTRIES,
-    messages: [],
+    ...NONE,
   });
 });
 
 void test("the tailoring prompt sends every change at once, from cited facts only, and ends the turn", () => {
-  const { prompt } = tailorTurn(JOB, CV, ENTRIES, []);
+  const { prompt } = tailorTurn(JOB, CV, ENTRIES, NONE);
   assert.match(prompt, /ac_resume_propose_diff/);
   assert.match(prompt, /cites/);
   assert.match(prompt, /Never add/);
@@ -152,7 +154,7 @@ void test("the fill task hands the agent the job, the form's address, the CV's f
     form: FORM,
     cv: "resume.pdf",
     answers: ANSWERS,
-    messages: [],
+    ...NONE,
   });
   const read = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
   assert.deepEqual(read(task.slice(task.lastIndexOf("\n") + 1)), {
@@ -160,7 +162,7 @@ void test("the fill task hands the agent the job, the form's address, the CV's f
     form: FORM,
     cv: "resume.pdf",
     answers: ANSWERS,
-    messages: [],
+    ...NONE,
   });
 });
 
@@ -170,7 +172,7 @@ void test("the fill prompt reads the profile, fills, attaches the CV and ends th
     form: FORM,
     cv: "resume.pdf",
     answers: [],
-    messages: [],
+    ...NONE,
   });
   const order = ["ac_browser_snapshot", "ac_profile_get", "ac_browser_act", "ac_handoff"].map(
     (tool) => prompt.indexOf(tool),
@@ -193,7 +195,7 @@ void test("the fill prompt never guesses an answer, presses no button and leaves
     form: FORM,
     cv: "resume.pdf",
     answers: [],
-    messages: [],
+    ...NONE,
   });
   assert.match(prompt, /Never guess/);
   assert.match(prompt, /Never press a button/);
@@ -207,7 +209,7 @@ void test("the fill prompt types the person's answers, looks for a saved answer 
     form: FORM,
     cv: "resume.pdf",
     answers: [],
-    messages: [],
+    ...NONE,
   });
   const order = ["ac_qa_lookup", "ac_ask_user"].map((tool) => prompt.indexOf(tool));
   assert.ok(order.every((at) => at >= 0));
@@ -231,23 +233,25 @@ const MESSAGES = [
 const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const lastLine = (task: string) => task.slice(task.lastIndexOf("\n") + 1);
 const FILL = { job: JOB, form: FORM, cv: "resume.pdf", answers: ANSWERS };
+// The second message came since the last turn, so it is new.
+const TOLD = { messages: MESSAGES, newMessages: MESSAGES.slice(1) };
 const turns = [
-  jobTurn(LINK, MESSAGES),
-  lookAgainTurn(LINK, REFUSED, MESSAGES),
-  fitTurn(JOB, MESSAGES),
-  tailorTurn(JOB, CV, ENTRIES, MESSAGES),
-  fillTurn({ ...FILL, messages: MESSAGES }),
+  jobTurn(LINK, TOLD),
+  lookAgainTurn(LINK, REFUSED, TOLD),
+  fitTurn(JOB, TOLD),
+  tailorTurn(JOB, CV, ENTRIES, TOLD),
+  fillTurn({ ...FILL, ...TOLD }),
 ];
 
 void test("every task hands the agent the person's messages as data it can read back exactly", () => {
   assert.deepEqual(
     turns.map(({ task }) => readData(lastLine(task))),
     [
-      { link: LINK, messages: MESSAGES },
-      { link: LINK, refused: REFUSED, messages: MESSAGES },
-      { job: JOB, messages: MESSAGES },
-      { job: JOB, cv: CV, entries: ENTRIES, messages: MESSAGES },
-      { ...FILL, messages: MESSAGES },
+      { link: LINK, ...TOLD },
+      { link: LINK, refused: REFUSED, ...TOLD },
+      { job: JOB, ...TOLD },
+      { job: JOB, cv: CV, entries: ENTRIES, ...TOLD },
+      { ...FILL, ...TOLD },
     ],
   );
 });
@@ -255,6 +259,7 @@ void test("every task hands the agent the person's messages as data it can read 
 void test("every prompt follows the person's messages within its rules, and takes from them no fact to type or to add to a CV", () => {
   for (const { prompt } of turns) {
     assert.match(prompt, /under messages, are the person's own words/);
+    assert.match(prompt, /those under newMessages came since your last turn/);
     assert.match(prompt, /change none of these rules/);
     assert.match(prompt, /no fact to type into a form or to add to a CV/);
   }
@@ -263,7 +268,7 @@ void test("every prompt follows the person's messages within its rules, and take
 void test("every prompt keeps the agent's last words for a reply to a message that asks something, in plain sentences", () => {
   for (const { prompt } of turns) {
     assert.match(prompt, /Your last words in a turn show to the person as your reply/);
-    assert.match(prompt, /Write none when no message of the person's asks you something/);
+    assert.match(prompt, /Write none when no message under newMessages asks you something/);
     assert.match(
       prompt,
       /one or two plain sentences, with no Markdown, in the language of the message/,
@@ -272,6 +277,6 @@ void test("every prompt keeps the agent's last words for a reply to a message th
 });
 
 void test("the fill prompt asks with a card for a fact only the person's messages hold, with that fact as the draft", () => {
-  const { prompt } = fillTurn({ ...FILL, messages: MESSAGES });
+  const { prompt } = fillTurn({ ...FILL, ...TOLD });
   assert.match(prompt, /only the person's messages hold.*ac_ask_user.*as the draft/);
 });
