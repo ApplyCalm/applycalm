@@ -77,6 +77,20 @@ export async function untilKind(page: Page, kind: FeedEvent["kind"]): Promise<vo
   await held();
 }
 
+/** Whether the page shows the text `later` after the text `earlier`, the first of each. */
+export async function follows(page: Page, earlier: string, later: string): Promise<boolean> {
+  const second = await page.getByText(later, { exact: true }).first().elementHandle();
+  return page
+    .getByText(earlier, { exact: true })
+    .first()
+    .evaluate(
+      (first, other) =>
+        other !== null &&
+        (first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      second,
+    );
+}
+
 const readTask = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.String));
 
 /** The data of each task the fake harness was given in the app on `userData`, as JSON, the first first. */

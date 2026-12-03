@@ -8,7 +8,7 @@ import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, LIMIT, startApp, STEP_MS, watchFront } from "./app.ts";
-import { firstTurnCalls, JOB, runsShown, send, siteCard, toldData } from "./job-steps.ts";
+import { firstTurnCalls, follows, JOB, runsShown, send, siteCard, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -21,6 +21,11 @@ const CALLS = firstTurnCalls(FORM);
 const MESSAGE = {
   en: "Lead with the map work at Lumen Atlas, please.",
   ar: "ابدأ بخبرتي في الخرائط في لومن أطلس من فضلك.",
+};
+
+const REPLY = {
+  en: "I will lead with the map work once you choose a CV.",
+  ar: "سأبدأ بخبرتك في الخرائط بعد أن تختار سيرتك الذاتية.",
 };
 
 const Told = Schema.Struct({
@@ -111,6 +116,39 @@ for (const language of ["en", "ar"] as const) {
         ]);
         await stop.click();
         await page.getByText(say("run.ended.byPerson")).nth(1).waitFor({ timeout: STEP_MS });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, the agent's reply to a message shows below it, and the site card it asked again still waits`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`agent-messages-reply-${language}`);
+      // The turn that looks again asks about the same site, then answers the message.
+      const turns = [{ calls: CALLS }, { calls: CALLS, says: REPLY[language] }];
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, LINK);
+        const card = await siteCard(page, say, FORM);
+        await message(page, say, MESSAGE[language]);
+        await card.getByRole("button", { name: say("site.reject") }).click();
+        await page.getByText(REPLY[language], { exact: true }).waitFor({ timeout: STEP_MS });
+        assert.equal(await follows(page, MESSAGE[language], REPLY[language]), true);
+        // The site card still waits: its yes is taken, and the fit turn finds no CV to propose.
+        const asked = page.locator("article").filter({ hasText: say("site.question") });
+        await asked
+          .last()
+          .getByRole("button", { name: say("site.confirm") })
+          .click();
+        await page.getByText(say("run.ended.noCv")).waitFor({ timeout: STEP_MS });
       } finally {
         await app.close();
       }
