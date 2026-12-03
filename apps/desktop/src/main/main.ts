@@ -29,7 +29,7 @@ import { serveCvImport } from "./cv-import-ipc.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { isMissing } from "./file-errors.ts";
-import { codexEnv, fakeTurns, importHarness } from "./import-harness.ts";
+import { codexEnv, fakeTaskLog, fakeTurns, importHarness } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { menuTemplate } from "./menu.ts";
@@ -156,7 +156,11 @@ async function runSetup() {
   await mkdir(runs, { recursive: true });
   const turns = await fakeTurns(process.env, APPLYCALM_TEST_BUILD);
   return {
-    harness: importHarness(turns, codexEnv(process.env)),
+    harness: importHarness(
+      turns,
+      codexEnv(process.env),
+      fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
+    ),
     runs,
     providers: providerStore(join(data, "codex-provider.json")),
   };
