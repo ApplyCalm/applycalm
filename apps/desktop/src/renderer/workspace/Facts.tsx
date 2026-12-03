@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { count, dayMonth, moneyRange } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import { cvOf } from "../preview/data/cvs.ts";
 import type { Application, UsedCv } from "../preview/model.ts";
 import type { Language } from "../../shared/settings.ts";
 import { Icon } from "@applycalm/ui";
@@ -27,7 +26,7 @@ type FactsOf = Pick<
 
 /** The CV an application uses and the version made for it, such as "Frontend, v1". */
 export function cvVersion(t: TFunction, cv: UsedCv, language: Language): string {
-  return t("facts.cvVersion", { cv: cvOf(cv.from).name, version: count(cv.version, language) });
+  return t("facts.cvVersion", { cv: cv.name, version: count(cv.version, language) });
 }
 
 /** Whether the application has any fact to show yet. A run that has not read the job has none. */
