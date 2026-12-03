@@ -10,14 +10,17 @@ type Loaded = { readonly answers: readonly SavedAnswer[] } | { readonly failed: 
 type Bridge = Pick<ApplyCalmBridge, "editSavedAnswer" | "removeSavedAnswer">;
 
 /**
- * The edit and the removal. After each one the page goes back to Saved answers, which reads the
- * answers again, unless the person left the form while it saved.
+ * The edit and the removal of the screen at `route`. After each one the page goes back to Saved
+ * answers, which reads the answers again, unless the person left the form while it saved. `shown`
+ * marks while this screen shows, so a save that ends after they left and reopened the same form
+ * moves nothing.
  */
-function answerSaves(bridge: Bridge, stillOpen: () => boolean): AnswerSaves {
+function answerSaves(bridge: Bridge, route: string) {
+  let showing = false;
   const back = () => {
-    if (stillOpen()) location.hash = "#answers";
+    if (showing && location.hash === `#${route}`) location.hash = "#answers";
   };
-  return {
+  const saves: AnswerSaves = {
     edit: async (edit) => {
       await bridge.editSavedAnswer(edit);
       back();
@@ -27,6 +30,13 @@ function answerSaves(bridge: Bridge, stillOpen: () => boolean): AnswerSaves {
       back();
     },
   };
+  const shown = () => {
+    showing = true;
+    return () => {
+      showing = false;
+    };
+  };
+  return { saves, shown };
 }
 
 /** Saved answers as the main process keeps them in the workspace's SQLite file. */
@@ -38,6 +48,8 @@ export function AnswersScreen({
   readonly state: SettingsState;
 }) {
   const [loaded, setLoaded] = useState<Loaded>(undefined);
+  const [saving] = useState(() => answerSaves(window.applycalm, route));
+  useEffect(() => saving.shown(), [saving]);
   // Root gives each address its own screen, so the answers are read again after each save.
   useEffect(() => {
     let current = true;
@@ -71,7 +83,7 @@ export function AnswersScreen({
       path={route.split("/").slice(1)}
       state={state}
       answers={loaded.answers}
-      saves={answerSaves(window.applycalm, () => location.hash === `#${route}`)}
+      saves={saving.saves}
       query=""
     />
   );
