@@ -1,38 +1,47 @@
-// When the person last pressed in each tab's page, and whether an act of the agent's runs on it,
-// so a form a page sends leaves only on the person's own press (ARCHITECTURE §4.4), as the owner
-// chose on 2026-12-03. A change here is the owner's to read line by line (rule 28).
+// When the person last pressed in each tab's page, and whether an act of the agent's runs, so a
+// form a page sends leaves only on the person's own press (ARCHITECTURE §4.4), as the owner chose
+// on 2026-12-03. A change here is the owner's to read line by line (rule 28).
 import type { WebContents } from "electron";
 
 /** How long a press counts for what the page then sends, as Chromium counts a press. */
 export const PRESS_COUNTS_MS = 5000;
 
-const pressed = new WeakMap<WebContents, number>();
-const acting = new WeakMap<WebContents, number>();
+/** A press of the person's: when it came, and how many acts of the agent's had started by then. */
+interface Press {
+  readonly at: number;
+  readonly acts: number;
+}
+
+const pressed = new WeakMap<WebContents, Press>();
+// An act on one tab can make its page send the form of another tab it opened, so the acts are
+// counted across every tab, and no press made before the latest act counts.
+let started = 0;
+let running = 0;
 
 /** A pressed button or key is the person's. Moving the pointer, or the wheel to read, is not. */
 export const presses = (type: string): boolean => type === "mouseDown" || type === "keyDown";
 
-/** Whether an act of the agent's runs on `page` now. */
-export const agentActing = (page: WebContents): boolean => (acting.get(page) ?? 0) > 0;
+/** Whether an act of the agent's runs now, on any tab. */
+export const agentActing = (): boolean => running > 0;
 
 /**
- * Runs `act` as the agent's on `page`, so input while it runs is the act's, never the person's. A
- * press before it no longer counts, so what the page sends after the act needs a press of its own.
+ * Runs `act` as the agent's, so input while it runs is the act's, never the person's. A press
+ * before it no longer counts, so what any page sends after the act needs a press of its own.
  */
-export async function asAgent<A>(page: WebContents, act: () => Promise<A>): Promise<A> {
-  pressed.delete(page);
-  acting.set(page, (acting.get(page) ?? 0) + 1);
+export async function asAgent<A>(act: () => Promise<A>): Promise<A> {
+  started += 1;
+  running += 1;
   try {
     return await act();
   } finally {
-    acting.set(page, (acting.get(page) ?? 1) - 1);
+    running -= 1;
   }
 }
 
 /** Notes, from now on, the time `now` gives for each press of the person's in `page`. */
 export function watchPresses(page: WebContents, now: () => number): void {
   const input = (_event: unknown, seen: { readonly type: string }) => {
-    if (presses(seen.type) && !agentActing(page)) pressed.set(page, now());
+    if (presses(seen.type) && !agentActing()) pressed.set(page, { at: now(), acts: started });
   };
   page.on("before-mouse-event", input);
   page.on("before-input-event", input);
@@ -46,8 +55,8 @@ export function carryPress(opener: WebContents, page: WebContents): void {
 
 /**
  * Whether a form sent `since` ms after the person's last press may leave: the press is that recent,
- * and no act of the agent's runs. A page that sends its form on a timer, or on the agent's choice,
- * sends none.
+ * and no act of the agent's runs or has started since it. A page that sends its form on a timer,
+ * or on the agent's choice, sends none.
  */
 export const postMayLeave = (since: number | undefined, agent: boolean): boolean =>
   !agent && since !== undefined && since >= 0 && since <= PRESS_COUNTS_MS;
@@ -55,5 +64,6 @@ export const postMayLeave = (since: number | undefined, agent: boolean): boolean
 /** Whether a form `page` sends at `at` may leave, by the person's last press in it. */
 export function mayPost(page: WebContents, at: number): boolean {
   const last = pressed.get(page);
-  return postMayLeave(last === undefined ? undefined : at - last, agentActing(page));
+  if (last === undefined) return false;
+  return postMayLeave(at - last.at, agentActing() || last.acts !== started);
 }

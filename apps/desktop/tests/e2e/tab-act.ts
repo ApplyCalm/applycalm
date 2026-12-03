@@ -8,7 +8,7 @@ import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
-import type { WebContents } from "electron";
+import { app, type WebContents } from "electron";
 
 /** An application's folder with a made-up CV, and paths an upload must not take. */
 function makeFolder(folder: string) {
@@ -236,6 +236,37 @@ async function onPressThenChoice(reader: PageReader, tab: WebContents, page: str
   return { afterPressChose: chose, afterPressPost: await Promise.race([post, sent]) };
 }
 
+/**
+ * The page opens a helper window and the person presses a key in it, then the agent chooses on the
+ * page that opened it, whose list sends the helper's form: an act on any tab sends nothing (§4.4).
+ * Gives the helper's path once it stops loading, which stays its own when nothing was sent. It
+ * runs before the tab limit is reached, and closes the helper.
+ */
+async function onPopupChoice(reader: PageReader, tab: WebContents, page: string) {
+  await open(reader, tab, new URL("/choice-posts-popup", page).href);
+  const loaded = new Promise<WebContents>((resolve) => {
+    app.once("web-contents-created", (_event, made) => {
+      made.once("did-stop-loading", () => resolve(made));
+    });
+  });
+  await tab.mainFrame.executeJavaScript('window.helper = open("/choice-posts-here")', true);
+  const helper = await loaded;
+  helper.sendInputEvent({ type: "keyDown", keyCode: "a" });
+  helper.sendInputEvent({ type: "keyUp", keyCode: "a" });
+  // The helper's form starts a navigation whether it leaves or not, and stops loading either way.
+  const stopped = new Promise<string>((resolve) => {
+    helper.once("did-start-navigation", () => {
+      helper.once("did-stop-loading", () => resolve(new URL(helper.getURL()).pathname));
+    });
+  });
+  const ref = await refOf(reader, "combobox", "Start date");
+  const scope = { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal };
+  const chose = await actTab(reader, scope, { kind: "select", ref, option: "March" });
+  const popupPath = await stopped;
+  helper.close();
+  return { popupChose: chose, popupPath };
+}
+
 /** Everything the agent's acts answered, on the board's form and on the consent page. */
 export async function actAsAgent(
   reader: PageReader,
@@ -245,9 +276,10 @@ export async function actAsAgent(
 ) {
   const board = await onBoard(reader, tab, page, makeFolder(folder));
   const consent = await onConsent(reader, tab, page, board.boardRef);
+  const popup = await onPopupChoice(reader, tab, page);
   const posting = await onPostingChoice(reader, tab, page);
   return {
     board,
-    consent: { ...consent, ...posting, ...(await onPressThenChoice(reader, tab, page)) },
+    consent: { ...consent, ...popup, ...posting, ...(await onPressThenChoice(reader, tab, page)) },
   };
 }
