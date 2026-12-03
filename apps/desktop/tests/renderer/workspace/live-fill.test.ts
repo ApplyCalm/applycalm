@@ -2,53 +2,10 @@
 // who drives the tab, the agent's words when it handed the tab over, the ready card, and Hand back.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FeedEvent, JobRun, JobView } from "../../../src/shared/job.ts";
+import type { FeedEvent } from "../../../src/shared/job.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
+import { attached, at, filled, NOW, run, view, WORDS } from "./fill-view.ts";
 
-// Made-up data only (AGENTS.md, rule 8).
-const WORDS = { newApplication: "New application", language: "en" } as const;
-const at = (second: number) => `2026-12-03T11:19:${String(second).padStart(2, "0")}.000Z`;
-const NOW = new Date(at(50));
-
-const kestrel: JobView["application"] = {
-  id: "7",
-  company: "Kestrel Maps",
-  role: "Frontend Engineer, Maps",
-  location: "Lisbon",
-  sourceUrl: "https://kestrelmaps.example/careers/frontend-maps",
-  route: "site",
-  status: "inProgress",
-  changedAt: at(0),
-  postingClosedAt: null,
-};
-
-interface Shape {
-  readonly working?: boolean;
-  readonly drives?: boolean;
-  readonly fillDue?: boolean;
-  readonly status?: JobView["application"]["status"];
-}
-
-const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
-  application: { ...kestrel, status: shape.status ?? "inProgress" },
-  runs,
-  working: shape.working ?? false,
-  codexVersion: "0.173.0",
-  fit: null,
-  cvs: [],
-  tailored: null,
-  drives: shape.drives ?? false,
-  fillDue: shape.fillDue ?? true,
-});
-const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
-  state,
-  startedAt: at(0),
-  endedAt: state === "working" ? null : at(40),
-  events,
-});
-const filled = (field: string, second: number, from: "profile" | "other" = "profile") =>
-  ({ kind: "filled", field, from, at: at(second) }) as const;
-const attached: FeedEvent = { kind: "attached", field: "Resume/CV", file: "resume.pdf", at: at(9) };
 const FILLING: readonly FeedEvent[] = [
   filled("First name", 3),
   filled("Last name", 4),

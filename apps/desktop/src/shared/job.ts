@@ -17,6 +17,15 @@ export const SiteAnswerSchema = Schema.Struct({
 });
 export type SiteAnswer = typeof SiteAnswerSchema.Type;
 
+/** The person's answer on question card `number`, and whether they asked to save it. */
+export const QuestionAnswerSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  number: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
+  save: Schema.Boolean,
+});
+export type QuestionAnswer = typeof QuestionAnswerSchema.Type;
+
 /** The CV the person chose on the fit card, by its id. */
 export const CvChoiceSchema = Schema.Struct({
   application: ApplicationIdSchema,

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { CodexGone } from "../src/codex/client.ts";
 import { ProviderNotConfirmed } from "../src/codex/lockdown.ts";
-import { type FakeEnd, fakeHarness, withRefs } from "../src/fake-harness.ts";
+import { type FakeEnd, fakeHarness, withAnswers, withRefs } from "../src/fake-harness.ts";
 import type { HarnessTurn } from "../src/harness.ts";
 import type { ImportProposal } from "../src/tools/import.ts";
 import { startImportTools } from "../src/tools/server.ts";
@@ -160,4 +160,31 @@ void test("a fake act names its element by role and name, and takes the ref the 
   // A script that names an element the read did not show is a mistake of the test's.
   const missing = typeInto({ refOf: { role: "textbox", name: "Phone" } });
   assert.throws(() => withRefs(missing, tree), /no textbox "Phone"/);
+});
+
+/** The agent's act that types `text` into the element `ref` names. */
+const typeText = (text: unknown) => ({
+  name: "ac_browser_act",
+  arguments: { action: { kind: "type", ref: "e9", text } },
+});
+
+void test("a fake act types the person's answer to a question the turn's task holds, as the agent would read it", () => {
+  const data = { cv: "resume.pdf", answers: [{ question: "Why us?", answer: "Maps." }] };
+  const task = ["Fill the application form.", "The data is one object:", JSON.stringify(data)].join(
+    "\n",
+  );
+  assert.deepEqual(withAnswers(typeText({ answerOf: "Why us?" }), task), typeText("Maps."));
+  // Text written out, and a call that is no act, go as they are.
+  assert.deepEqual(withAnswers(typeText("Rana"), task), typeText("Rana"));
+  const read = { name: "ac_browser_snapshot", arguments: {} };
+  assert.deepEqual(withAnswers(read, task), read);
+  // A task with no answer to the question means the app did not hand it over.
+  assert.throws(
+    () => withAnswers(typeText({ answerOf: "Salary?" }), task),
+    /no answer to "Salary\?"/,
+  );
+  assert.throws(
+    () => withAnswers(typeText({ answerOf: "Why us?" }), "Fill the form."),
+    /no answer to "Why us\?"/,
+  );
 });

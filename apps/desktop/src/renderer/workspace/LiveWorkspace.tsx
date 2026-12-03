@@ -61,6 +61,9 @@ const actionsFor = (application: string): RunActions => ({
   skip: () => {
     void window.applycalm.skipJob(application);
   },
+  answerQuestion: (number, text, save) => {
+    void window.applycalm.answerQuestion({ application, number, text, save });
+  },
 });
 
 /** Take control while the agent fills the tab, or Hand back, which goes on with the fill. */
