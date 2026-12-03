@@ -108,7 +108,9 @@ function MainAction({ application }: { readonly application: Application }) {
       <Button
         kind="main"
         icon={MessageCircleQuestion}
-        onClick={() => document.getElementById("answer")?.focus()}
+        onClick={() =>
+          document.querySelector<HTMLElement>('[data-part="answer"] textarea')?.focus()
+        }
       >
         {t("workspace.goToQuestion")}
       </Button>
