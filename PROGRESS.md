@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 34. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, 82's watch of who drives the tab (ARCHITECTURE §4.3), 110's frame watch, 111's `posts.ts`, `tab.ts`, `actTab`, `inRead` and `PAGE_POSTED` words, and 112's act end checks, reader's end, turn gate, `leaveWork`, `tab.ts`, `personDrives` words and migrations check. Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: the council's findings on 112, on `review-75`. Next step: the migrations check's comment quotes.
+Now: the council's findings on 112, on `review-75`. Next step: #113's findings, on `moved-back`.
 
 ## Next
 
