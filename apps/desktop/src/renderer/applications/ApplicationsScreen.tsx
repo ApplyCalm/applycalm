@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
@@ -82,11 +82,25 @@ export function ApplicationsScreen({
   );
   // A record read for another row stays hidden until the chosen one's is read.
   const record = rows?.record?.application.id === selectedId ? rows?.record : undefined;
+  // The row shown now, and none once the page left, so a move that ends after the person chose
+  // another row leaves the page as they left it.
+  const shownRow = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    shownRow.current = selectedId;
+    return () => {
+      shownRow.current = undefined;
+    };
+  }, [selectedId]);
   const move = async (status: Status) => {
-    if (selectedId === undefined) return;
-    await window.applycalm.moveApplication({ application: selectedId, status });
-    if (atWork(status)) location.hash = `#workspace/${selectedId}`;
-    else setLoaded(await readApplications(selectedId));
+    const moving = selectedId;
+    if (moving === undefined) return;
+    await window.applycalm.moveApplication({ application: moving, status });
+    if (shownRow.current !== moving) return;
+    if (atWork(status)) location.hash = `#workspace/${moving}`;
+    else {
+      const read = await readApplications(moving);
+      if (shownRow.current === moving) setLoaded(read);
+    }
   };
   return (
     <Applications
