@@ -185,7 +185,7 @@ function FirstRun({ route, state }: PreviewProps) {
   return <NewWorkspace route={route} state={state} />;
 }
 
-const MADE_UP: FrameData = { workingOn: WORKING_ON, person: PERSON, base: "#preview/" };
+const MADE_UP: FrameData = { workingOn: WORKING_ON, person: PERSON, base: "#preview/", now: NOW };
 const FIRST_RUN_PREVIEW: FrameData = { ...FIRST_RUN, base: "#preview/first/" };
 
 /**
