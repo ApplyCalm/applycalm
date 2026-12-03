@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { ReviewEntry } from "../../shared/import-review.ts";
 import { type Fields, skillsOf } from "../profile/form-values.ts";
 import { Button, CheckboxField, ContentText, Icon, TextField } from "@applycalm/ui";
-import { FIELD } from "./view.ts";
+import { FIELD, sourceOf } from "./view.ts";
 
 /** Which found entry is open for editing, and how one opens, or all close with undefined. */
 export interface EntryEditing {
@@ -18,16 +18,17 @@ export interface RowFields {
   readonly change: (name: string, value: string) => void;
 }
 
-/** Where the agent found the entry: both files, merged into one, or one of them. */
+/** Where the agent found the entry: both files, merged into one, one of them, or no word. */
 function Source({ files }: { readonly files: readonly string[] }) {
   const { t } = useTranslation();
-  const [only] = files;
-  const both = files.length > 1 || only === undefined;
+  const source = sourceOf(files);
+  if (source === undefined) return null;
+  const both = "both" in source;
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-small text-ink-muted">
       <Icon icon={both ? Files : FileText} />
       <bdi className="min-w-0 truncate">
-        {both ? t("import.bothFiles") : t("import.onlyIn", { file: only })}
+        {"only" in source ? t("import.onlyIn", { file: source.only }) : t("import.bothFiles")}
       </bdi>
     </span>
   );
