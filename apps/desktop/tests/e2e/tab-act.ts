@@ -284,6 +284,15 @@ async function onPopupChoice(reader: PageReader, tab: WebContents, page: string)
   return { popupChose: chose, popupPath, movePath };
 }
 
+/** The agent's turn of the wheel on a page that then sends its form to a new window (§4.4). */
+async function onWheel(reader: PageReader, tab: WebContents, page: string) {
+  await open(reader, tab, new URL("/wheel-posts", page).href);
+  // The agent acts only on a page it has read.
+  await reader.snapshot();
+  const scope = { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal };
+  return { wheelPosted: await actTab(reader, scope, { kind: "scroll", direction: "down" }) };
+}
+
 /** Everything the agent's acts answered, on the board's form and on the consent page. */
 export async function actAsAgent(
   reader: PageReader,
@@ -293,7 +302,10 @@ export async function actAsAgent(
 ) {
   const board = await onBoard(reader, tab, page, makeFolder(folder));
   const consent = await onConsent(reader, tab, page, board.boardRef);
-  const popup = await onPopupChoice(reader, tab, page);
+  const popup = {
+    ...(await onPopupChoice(reader, tab, page)),
+    ...(await onWheel(reader, tab, page)),
+  };
   const posting = await onPostingChoice(reader, tab, page);
   return {
     board,

@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- A made-up page that sends its form to a new window on the first turn of the wheel, as a page
+     that sends a form when it is read further would. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane terms</title>
+    <style>
+      main {
+        block-size: 300vh;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <form method="post" action="/applications" target="_blank">
+        <label for="read">Read to the end</label>
+        <input id="read" name="read" value="yes" />
+      </form>
+    </main>
+    <script>
+      // A wheel listener on the window is passive unless it says not, and then the act ends
+      // before it runs. This one holds the wheel until the form is sent.
+      addEventListener("wheel", () => document.forms[0].requestSubmit(), {
+        once: true,
+        passive: false,
+      });
+    </script>
+  </body>
+</html>

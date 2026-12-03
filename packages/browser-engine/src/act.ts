@@ -208,6 +208,9 @@ async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Pro
   );
 }
 
+/** What an act whose page tried to send a form answers: the form is the person's (§4.4). */
+const PAGE_POSTED: ActResult = { handoff: "button_needs_human", pagePosted: true };
+
 /**
  * Takes `act` on the tab `reader` reads. A ref names an element only when the latest read showed
  * it, so the agent's text never reaches a locator (§4.5). An upload reads the file's real path.
@@ -222,7 +225,12 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     const away = refusalAt(tab.url());
     if (away !== undefined) return { refused: away } satisfies ActResult;
     // Input while the act runs is the agent's, so no form the page then sends counts as pressed.
-    if (act.kind === "scroll") return asAgent(page, () => scroll(tab, act.direction, scope));
+    // Chromium asks for a new window while the act's events run, so before the act ends (§4.5).
+    const posted = postsRefused(page);
+    const handed = (answer: ActResult): ActResult =>
+      "acted" in answer && postsRefused(page) > posted ? PAGE_POSTED : answer;
+    if (act.kind === "scroll")
+      return handed(await asAgent(page, () => scroll(tab, act.direction, scope)));
     const shown = seen.get(act.ref);
     if (shown === undefined) return { refused: "unknown_element" } satisfies ActResult;
     const on = {
@@ -232,15 +240,11 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       folder,
       ended: scope.ended,
     };
-    const posted = postsRefused(page);
     const found = await asAgent(page, () =>
       withElement(tab, act.ref, (element) => actOnElement(element, on)),
     );
     if (found.gone) return { refused: "unknown_element" } satisfies ActResult;
-    // Chromium asks for the new window while the act's events run, so before the act ends (§4.5).
-    if ("acted" in found.value && postsRefused(page) > posted)
-      return { handoff: "button_needs_human", pagePosted: true } satisfies ActResult;
-    return found.value;
+    return handed(found.value);
   });
   return done ?? { refused: "not_read" };
 }
