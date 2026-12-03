@@ -74,6 +74,7 @@ const readResult = Schema.decodeUnknownSync(
       }),
       employer: Schema.Record(Schema.String, Schema.Union([Schema.Number, Schema.Boolean])),
     }),
+    downloads: Schema.Array(Schema.Unknown),
   }),
 );
 const text = Schema.decodeUnknownSync(Schema.String);
@@ -318,7 +319,7 @@ void test(
   "on a page that never ends loading, an address that leaves no new page answers, and the tab is read after",
   LIMIT,
   async () => {
-    const { navigated } = await readInHost(
+    const { navigated, downloads } = await readInHost(
       freshFolder("snapshot-no-page"),
       forms.pageUrl("employer"),
     );
@@ -329,6 +330,9 @@ void test(
       linkedIn: { opened: { refused: "restricted_site" }, read: slow },
       mail: { opened: { opened: { address: mail, title: "Mail us" } } },
     });
+    // The file is saved where the tab places it, with no dialog, here and by the link opened before.
+    const saved = { name: "cv.pdf", completed: true, text: "%PDF-1.4" };
+    assert.deepEqual(downloads, [saved, saved]);
   },
 );
 
