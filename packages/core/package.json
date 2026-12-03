@@ -17,6 +17,7 @@
     "./fill": "./src/fill.ts",
     "./questions": "./src/questions.ts",
     "./tracking": "./src/tracking.ts",
+    "./postings": "./src/postings.ts",
     "./saved-answers": "./src/saved-answers.ts",
     "./messages": "./src/messages.ts",
     "./downloads": "./src/downloads.ts"
