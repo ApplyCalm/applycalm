@@ -172,6 +172,7 @@ void test("the page reaches no Node and only the calls the preload gives it", LI
         "getTabState",
         "goBack",
         "goForward",
+        "handBack",
         "listApplications",
         "listCvs",
         "onJobChanged",
@@ -191,6 +192,7 @@ void test("the page reaches no Node and only the calls the preload gives it", LI
         "startCvImport",
         "startJob",
         "stopJob",
+        "takeControl",
         "tryJobAgain",
       ],
     });
