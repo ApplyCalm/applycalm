@@ -1,7 +1,8 @@
 // Made-up: Kestrel Maps' application at the states of the fill turn that no approved picture showed,
 // drawn on 2026-12-03 while the owner was away (PROGRESS, Questions 14): the turn at work on the
-// form, the person's Take control in the middle of it, and the agent's handoff when the form goes
-// on only after a button the person presses.
+// form, the person's Take control in the middle of it, the agent's handoff when the form goes on
+// only after a button the person presses, and a question about this job only, whose answer the
+// person may not save (Questions 15).
 import type { Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
 import type { RunState } from "./kestrel-run.ts";
 import { KESTREL_APPROVED } from "./kestrel-run.ts";
@@ -68,6 +69,16 @@ const HANDOFF: FeedItem = {
   },
 };
 
+const WHY: FeedItem = {
+  kind: "question",
+  at: at(11, 20),
+  question: "Why do you want to work at Kestrel Maps?",
+  draft:
+    "I have built map and chart screens that people read at a glance for five years, and your delivery maps are that work for couriers on the move.",
+  saved: false,
+  saveable: false,
+};
+
 const KESTREL_FILL: Readonly<Record<string, RunState>> = {
   filling: {
     unread: false,
@@ -109,6 +120,22 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
         ...onForm.feed,
         { kind: "run", at: at(11, 19), seconds: 84, steps: [opened, filledFour, attached] },
         HANDOFF,
+      ],
+    },
+  },
+  asked: {
+    unread: false,
+    application: {
+      ...onForm,
+      status: "needsYou",
+      waiting: "question",
+      changed: at(11, 20),
+      agentDriving: false,
+      page: formPage(5),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 84, steps: [opened, filledFour, attached] },
+        WHY,
       ],
     },
   },

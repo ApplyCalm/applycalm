@@ -11,6 +11,8 @@ export interface RunActions {
   readonly chooseCv: (cv: string) => void;
   /** Skip on the fit card. */
   readonly skip: () => void;
+  /** The person's answer on question card `number`, saved for later applications when asked. */
+  readonly answerQuestion: (number: number, text: string, save: boolean) => void;
 }
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);
