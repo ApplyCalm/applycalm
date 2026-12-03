@@ -213,7 +213,9 @@ function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
     view.application.sourceUrl === null
       ? []
       : [{ kind: "person", at: date(first), text: view.application.sourceUrl }];
-  const feeding = { view, language, last: view.runs.at(-1)?.events.at(-1) };
+  // A download is the tab's, not the agent's, so it is no word after the provider question.
+  const said = view.runs.at(-1)?.events.filter((event) => event.kind !== "download");
+  const feeding = { view, language, last: said?.at(-1) };
   const placed = view.runs.reduce<Placed>(
     (kept, run) => {
       const before = withMessages(view, kept, run.startedAt);

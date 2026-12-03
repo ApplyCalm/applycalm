@@ -1,0 +1,67 @@
+// A file a page of the tab downloads goes into the `downloads` folder of the application whose turn
+// last used the tab, and the feed names it (ARCHITECTURE §4.5). It is saved outside every
+// application's folder while it comes, as T3 Code saves one, so no upload can read it half saved.
+import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import type { PlaceDownload } from "@applycalm/browser-engine/tab";
+import { applicationFolder } from "@applycalm/core/applications";
+import { downloadName, keepDownload, noteDownload } from "@applycalm/core/downloads";
+import type { Workspace } from "./workspace.ts";
+
+export interface DownloadOptions {
+  readonly workspace: Workspace;
+  /** The workspace's folder, which holds every application's folder. */
+  readonly folder: string;
+  /** The application whose turn last used the tab, or undefined when none did since the start. */
+  readonly tabUser: () => number | undefined;
+  readonly changed: (application: number) => void;
+}
+
+/** The folder of the workspace that holds each download while it comes. */
+export const downloadingIn = (folder: string): string => join(folder, "downloading");
+
+interface Came {
+  readonly application: number;
+  /** Where the tab saved it while it came. */
+  readonly path: string;
+  /** The page's name for it. */
+  readonly name: string;
+  readonly completed: boolean;
+}
+
+/** Keeps a download that came whole in its application's folder, and notes it either way. */
+async function keep({ workspace, folder, changed }: DownloadOptions, came: Came): Promise<void> {
+  const { application, path, name } = came;
+  try {
+    // Before its job is recorded, the application has no folder to keep the file in.
+    const dir = came.completed ? await workspace(applicationFolder(application)) : null;
+    const file = dir === null ? undefined : await keepDownload(path, join(folder, dir), name);
+    const noted =
+      file === undefined ? { file: downloadName(name), kept: false } : { file, kept: true };
+    await workspace(noteDownload(application, noted));
+    changed(application);
+  } finally {
+    await rm(path, { force: true });
+  }
+}
+
+/**
+ * The tab's placement of each download: a path of its own in the workspace's `downloading`
+ * folder, for the application that last used the tab when the download started. With no such
+ * application, the download is cancelled.
+ */
+export function placeDownloads(options: DownloadOptions): PlaceDownload {
+  const downloading = downloadingIn(options.folder);
+  return (name) => {
+    const application = options.tabUser();
+    if (application === undefined) return undefined;
+    mkdirSync(downloading, { recursive: true });
+    const path = join(downloading, randomUUID());
+    return {
+      path,
+      ended: (completed) => void keep(options, { application, path, name, completed }),
+    };
+  };
+}
