@@ -190,6 +190,7 @@ void test("the fill prompt types the person's answers, looks for a saved answer 
     order.toSorted((a, b) => a - b),
   );
   assert.match(prompt, /answers in the data/);
+  assert.match(prompt, /type it, or select or check the option it names/);
   assert.match(prompt, /form's language/);
   assert.match(prompt, /end your turn without ac_handoff/);
   assert.match(prompt, /sensitive field goes to ac_handoff/);
