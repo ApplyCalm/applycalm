@@ -71,35 +71,45 @@ async function untilDownloads(page: Page, count: number): Promise<object[]> {
   return (await noted()).map(({ file, kept }) => ({ file, kept }));
 }
 
-void test(
-  "a file the person opens in the tab is kept in the application's downloads folder, and a second of that name takes the next name",
-  LIMIT,
-  async () => {
-    const userData = freshFolder("downloads-person");
-    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-    const app = await startApp(userData, { language: "en", appearance: "light" });
-    try {
-      const { page } = app;
-      await send(page, say, LINK);
-      await siteCard(page, say, FORM);
-      await openInTab(page, say, FILE);
-      await untilDownloads(page, 1);
-      await openInTab(page, say, FILE);
-      assert.deepEqual(await untilDownloads(page, 2), [
-        { file: "cv.pdf", kept: true },
-        { file: "cv (1).pdf", kept: true },
-      ]);
-      const [dir, files] = Object.entries(keptIn(userData))[0] ?? [];
-      assert.deepEqual(files, ["cv (1).pdf", "cv.pdf"]);
-      const downloads = join(workspaceOf(userData).applications, dir ?? "", "downloads");
-      for (const file of files ?? [])
-        assert.equal(readFileSync(join(downloads, file), "utf8"), "%PDF-1.4");
-      assert.deepEqual(stillComing(userData), []);
-    } finally {
-      await app.close();
-    }
-  },
-);
+/** Waits until the feed shows the line `words` with the file's name `file`. */
+async function feedLine(page: Page, words: string, file: string): Promise<void> {
+  const line = page.locator("p").filter({ hasText: words }).filter({ hasText: file });
+  await line.waitFor({ timeout: STEP_MS });
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a file the person opens in the tab is kept in the application's downloads folder, and a second of that name takes the next name`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`downloads-person-${language}`);
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      const sayIn = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, sayIn, LINK);
+        await siteCard(page, sayIn, FORM);
+        await openInTab(page, sayIn, FILE);
+        await feedLine(page, sayIn("feed.downloaded"), "cv.pdf");
+        await openInTab(page, sayIn, FILE);
+        await feedLine(page, sayIn("feed.downloaded"), "cv (1).pdf");
+        assert.deepEqual(await untilDownloads(page, 2), [
+          { file: "cv.pdf", kept: true },
+          { file: "cv (1).pdf", kept: true },
+        ]);
+        const [dir, files] = Object.entries(keptIn(userData))[0] ?? [];
+        assert.deepEqual(files, ["cv (1).pdf", "cv.pdf"]);
+        const downloads = join(workspaceOf(userData).applications, dir ?? "", "downloads");
+        for (const file of files ?? [])
+          assert.equal(readFileSync(join(downloads, file), "utf8"), "%PDF-1.4");
+        assert.deepEqual(stillComing(userData), []);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 const NAVIGATE = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 const RECORD = { name: "ac_job_record", arguments: JOB };
@@ -120,6 +130,7 @@ for (const [when, calls, kept] of [
         await send(app.page, say, FILE);
         await app.page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
         assert.deepEqual(await untilDownloads(app.page, 1), [{ file: "cv.pdf", kept }]);
+        await feedLine(app.page, say(kept ? "feed.downloaded" : "feed.notDownloaded"), "cv.pdf");
         assert.deepEqual(Object.values(keptIn(userData)), kept ? [["cv.pdf"]] : []);
         assert.deepEqual(stillComing(userData), []);
       } finally {
