@@ -7,7 +7,7 @@ import { elementsOf } from "@applycalm/browser-engine/elements";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
-import type { WebContents } from "electron";
+import { type WebContents, webContents } from "electron";
 import type { Locator, Page } from "playwright-core";
 
 /** The ref of the element with this role and name in a new read, or "" when it shows none. */
@@ -82,6 +82,21 @@ async function onConsent(reader: PageReader, tab: WebContents, consent: string) 
   return { check, afterAgent, mayBefore, afterClick, late, mayAfter, afterSecondClick };
 }
 
+/**
+ * The person's key in the agent's tab while an act of the agent's runs on another page, which is
+ * no input of the act's, so it gives them the tab. Gives how many times it did.
+ */
+async function pressWhileActingElsewhere(tab: WebContents): Promise<number> {
+  const other = webContents.getAllWebContents().find((contents) => contents !== tab);
+  if (other === undefined) throw new Error("The host shows no page but the tab");
+  const here = watched(tab);
+  const there = agentDrives(other, () => undefined);
+  await there.agentActs(async () => personPresses(tab));
+  there.stop();
+  here.owner.stop();
+  return here.taken();
+}
+
 /** The person's key, their click in the board's frame, and a click after the agent handed over. */
 async function onEmployer(reader: PageReader, tab: WebContents, employer: string) {
   await navigateTab(tab, reader, employer, { kind: "job-link" });
@@ -110,6 +125,7 @@ async function onEmployer(reader: PageReader, tab: WebContents, employer: string
     focused,
     afterHandOver: handedOver.taken(),
     afterStop: stopped.taken(),
+    duringActElsewhere: await pressWhileActingElsewhere(tab),
   };
 }
 

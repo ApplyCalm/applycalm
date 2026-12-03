@@ -419,14 +419,15 @@ void test(
     assert.deepEqual(owned.consent.mayAfter, { refused: "The tab is the person's now." });
     assert.equal(owned.consent.afterSecondClick, 1);
     // A key, and a click that focused a field of the board's frame from localhost, each give the
-    // tab to the person. Input after the agent handed it over, or after the watch stopped, takes
-    // nothing.
+    // tab to the person, as does a key while an act runs on another page. Input after the agent
+    // handed it over, or after the watch stopped, takes nothing.
     assert.deepEqual(owned.employer, {
       key: 1,
       inFrame: 1,
       focused: true,
       afterHandOver: 0,
       afterStop: 0,
+      duringActElsewhere: 1,
     });
   },
 );

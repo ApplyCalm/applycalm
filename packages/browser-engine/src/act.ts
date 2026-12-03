@@ -222,7 +222,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     const away = refusalAt(tab.url());
     if (away !== undefined) return { refused: away } satisfies ActResult;
     // Input while the act runs is the agent's, so no form the page then sends counts as pressed.
-    if (act.kind === "scroll") return asAgent(() => scroll(tab, act.direction, scope));
+    if (act.kind === "scroll") return asAgent(page, () => scroll(tab, act.direction, scope));
     const shown = seen.get(act.ref);
     if (shown === undefined) return { refused: "unknown_element" } satisfies ActResult;
     const on = {
@@ -233,7 +233,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       ended: scope.ended,
     };
     const posted = postsRefused(page);
-    const found = await asAgent(() =>
+    const found = await asAgent(page, () =>
       withElement(tab, act.ref, (element) => actOnElement(element, on)),
     );
     if (found.gone) return { refused: "unknown_element" } satisfies ActResult;
