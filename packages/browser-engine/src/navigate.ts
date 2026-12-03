@@ -116,24 +116,22 @@ async function load(page: WebContents, address: string, limit: number): Promise<
 
 /** `navigateTab` with a load that ends at `limit` milliseconds, which tests set short. */
 export function navigateWithin(limit: number) {
-  return async (
-    page: WebContents,
-    reader: PageReader,
-    jobLink: string,
-    target: Target,
-  ): Promise<NavigateResult> => {
-    const decision = decideNavigate(target, {
-      jobLink,
-      links: reader.links(),
-      namedHosts: reader.namedHosts(),
+  // A move takes its turn with the reads and acts, so it decides from the latest read and no act
+  // runs while the tab leaves the page.
+  return (page: WebContents, reader: PageReader, jobLink: string, target: Target) =>
+    reader.inTurn(async (): Promise<NavigateResult> => {
+      const decision = decideNavigate(target, {
+        jobLink,
+        links: reader.links(),
+        namedHosts: reader.namedHosts(),
+      });
+      if (decision.verdict === "refuse") return { refused: decision.reason };
+      const ended = await load(page, decision.address, limit);
+      if (!("parsed" in ended)) return ended;
+      // A page's own script can still move the tab to a restricted site, which layer 5 refuses.
+      if (refusalAt(page.getURL()) === "restricted_site") return { refused: "restricted_site" };
+      return { opened: { address: page.getURL(), title: page.getTitle() } };
     });
-    if (decision.verdict === "refuse") return { refused: decision.reason };
-    const ended = await load(page, decision.address, limit);
-    if (!("parsed" in ended)) return ended;
-    // A page's own script can still move the tab to a restricted site, which layer 5 refuses.
-    if (refusalAt(page.getURL()) === "restricted_site") return { refused: "restricted_site" };
-    return { opened: { address: page.getURL(), title: page.getTitle() } };
-  };
 }
 
 /**
