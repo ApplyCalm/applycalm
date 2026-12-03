@@ -9,7 +9,8 @@ import { ContentText, Dot, Icon } from "@applycalm/ui";
 import { StatusMenu } from "../workspace/AgentHeader.tsx";
 import { cvVersion, Facts } from "../workspace/Facts.tsx";
 import { statusWord } from "../workspace/words.ts";
-import { closedBeforeApplying, PostingMark } from "./PostingMark.tsx";
+import { closedBeforeApplying } from "./closed-posting.ts";
+import { PostingMark } from "./PostingMark.tsx";
 
 function eventWord(t: TFunction, event: RecordEvent): string {
   if (event.kind === "saved") return t("record.saved");
