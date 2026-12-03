@@ -36,7 +36,7 @@ Now: the import review's word on an entry that names no file, on `import-source`
 18. Keep a workspace folder the app cannot make within My profile: today `openProfileStore` makes it at start, and its failure stops the whole app. CodeRabbit found it on pull request 37.
 19. Make adding a job, an entry, a study or a certification safe to retry: a save whose reply fails after the row was written asks the person to try again, and a retry adds the row twice. CodeRabbit found it on pull request 37.
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
-21. Test the path of Next 49 end to end with the fake's cue, `endsWhen`: a test can now end the first turn after the person started another application's turn.
+21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
 23. Add layer 3's network hold to the browser tools once a playbook records a submitting request. The relay, the snapshot and the three browser tools are built, in pull requests 60 to 66. The hold changes the guard, so it is its own task (rule 28). With it, a Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
 24. Teach the PROGRESS check to refuse a heading that appears twice. Rebasing the stacks on 2026-12-02 kept both sides of each conflict, which left `main` with three Log headings and Questions items inside the Log, and the check passed, because it counts dated lines and only asks that each heading appears.
@@ -64,7 +64,7 @@ Now: the import review's word on an entry that names no file, on `import-source`
 46. As a task of its own, which the owner reads line by line (rule 28), give the fit turn only the tools it needs, the profile and CV tools. Today only its prompt stops it typing into a field of the site the person confirmed.
 47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
 48. Keep the measured pass inside its 120 s limit as end-to-end files grow: on 2026-12-03 its light run took 104 s, and once timed out.
-49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it (CodeRabbit, pull request 74). Next 21 tests it.
+49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it (CodeRabbit, pull request 74). No test makes it happen (Next 21).
 50. Say on the Workspace what follows Approve CV on a job board or email route, drawn first: today nothing does until Journey C is built (Questions 14).
 51. Draw what a form ready to submit shows when its agent attached no CV, and ask the owner: the ready card says "CV attached", so today the feed shows only the agent's words (Questions 14).
 52. Make the browser bar's Back, Forward, Reload and address take the tab from a filling agent, as a click in the tab does, once the owner agrees (Questions 14).
