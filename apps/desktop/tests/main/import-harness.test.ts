@@ -34,6 +34,12 @@ void test("a file of turns gives each turn its calls, and one may wait until it 
   assert.deepEqual(await fakeTurns(env, true), turns);
 });
 
+void test("a turn may end with Codex's word for a turn it stopped, after its calls", async () => {
+  const turns = [{ calls: CALLS, ended: "interrupted" }];
+  const env = { APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) };
+  assert.deepEqual(await fakeTurns(env, true), turns);
+});
+
 void test("a file that holds something else is an error, not a harness", async () => {
   const noName = { APPLYCALM_FAKE_HARNESS: fileWith('[{"arguments": {}}]') };
   await assert.rejects(fakeTurns(noName, true));
@@ -91,4 +97,12 @@ void test("a cue already made ends the wait at once", async () => {
   const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "made");
   writeFileSync(cue, "");
   await fileAppears(cue, new AbortController().signal);
+});
+
+void test("a stopped turn's wait for its cue fails, so nothing waits on after it", async () => {
+  const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "never-made");
+  const stop = new AbortController();
+  const waiting = fileAppears(cue, stop.signal);
+  stop.abort();
+  await assert.rejects(waiting, { name: "AbortError" });
 });
