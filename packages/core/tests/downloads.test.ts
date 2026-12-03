@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { Effect, Layer } from "effect";
+import type { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
+import { addApplication, type NewApplication } from "../src/applications.ts";
+import { downloadName, keepDownload, noteDownload } from "../src/downloads.ts";
+import { endRun, runsOf, startRun } from "../src/runs.ts";
+import { storageLayer } from "../src/storage.ts";
+import { inFolder, run } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const ORCHARD: NewApplication = {
+  company: null,
+  roleTitle: null,
+  location: null,
+  sourceUrl: "https://jobs.example.com/orchard-lane/frontend",
+  status: "in_progress",
+};
+const NOW = Date.UTC(2026, 11, 3, 10, 0);
+const MINUTE = 60_000;
+const iso = (at: number) => new Date(at).toISOString();
+const atTime = <A, E>(
+  folder: string,
+  at: number,
+  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
+) =>
+  run(
+    Layer.merge(storageLayer(folder), TestClock.layer()),
+    TestClock.setTime(at).pipe(Effect.andThen(effect)),
+  );
+
+/** A file a page downloaded, as the tab saved it while it came, outside the application. */
+function staged(folder: string, name: string, text: string): string {
+  mkdirSync(join(folder, "downloading"), { recursive: true });
+  const file = join(folder, "downloading", name);
+  writeFileSync(file, text);
+  return file;
+}
+
+void test("a download is kept in the application's downloads folder under the page's name", () =>
+  inFolder(async (folder) => {
+    const application = join(folder, "applications", "orchard-lane");
+    const file = staged(folder, "0f3a", "%PDF-1.4 the job's benefits");
+    assert.equal(await keepDownload(file, application, "benefits.pdf"), "benefits.pdf");
+    const kept = join(application, "downloads", "benefits.pdf");
+    assert.equal(readFileSync(kept, "utf8"), "%PDF-1.4 the job's benefits");
+  }));
+
+void test("a download never takes the name of a file already there, whose bytes stay as they were", () =>
+  inFolder(async (folder) => {
+    const application = join(folder, "applications", "orchard-lane");
+    const first = staged(folder, "0f3a", "%PDF-1.4 first");
+    const second = staged(folder, "9c1d", "%PDF-1.4 second");
+    const third = staged(folder, "77ab", "%PDF-1.4 third");
+    assert.equal(await keepDownload(first, application, "cv.pdf"), "cv.pdf");
+    assert.equal(await keepDownload(second, application, "cv.pdf"), "cv (1).pdf");
+    assert.equal(await keepDownload(third, application, "cv.pdf"), "cv (2).pdf");
+    const downloads = join(application, "downloads");
+    assert.deepEqual(readdirSync(downloads).toSorted(), ["cv (1).pdf", "cv (2).pdf", "cv.pdf"]);
+    assert.equal(readFileSync(join(downloads, "cv.pdf"), "utf8"), "%PDF-1.4 first");
+    assert.equal(readFileSync(join(downloads, "cv (1).pdf"), "utf8"), "%PDF-1.4 second");
+  }));
+
+void test("a page's name for a file keeps only its last part, so the file stays in downloads", () => {
+  assert.equal(downloadName("../../notes.pdf"), "notes.pdf");
+  assert.equal(downloadName("..\\..\\notes.pdf"), "notes.pdf");
+  assert.equal(downloadName("/etc/hosts"), "hosts");
+  assert.equal(downloadName(".."), "download");
+  assert.equal(downloadName("."), "download");
+  assert.equal(downloadName(""), "download");
+  assert.equal(downloadName("خطاب.pdf"), "خطاب.pdf");
+});
+
+void test("a download is noted on the application's last run, even one that has ended", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    const last = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, endRun(last, "ended"));
+    await atTime(
+      folder,
+      NOW + 2 * MINUTE,
+      noteDownload(application, { file: "benefits.pdf", kept: true }),
+    );
+    await atTime(
+      folder,
+      NOW + 3 * MINUTE,
+      noteDownload(application, { file: "handbook.pdf", kept: false }),
+    );
+    const [first, second] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(first?.events, []);
+    assert.deepEqual(second?.events, [
+      { kind: "download", file: "benefits.pdf", kept: true, at: iso(NOW + 2 * MINUTE) },
+      { kind: "download", file: "handbook.pdf", kept: false, at: iso(NOW + 3 * MINUTE) },
+    ]);
+  }));
