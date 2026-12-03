@@ -3,10 +3,12 @@
 // ApplyCalm picks each turn (PROGRESS, Questions 12): a job board needs no site, Try again goes on
 // with the turn that is due, and a yes while a turn works lets that turn end.
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, setPageSize, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import {
   endings,
@@ -223,6 +225,44 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+void test(
+  "in en, Tailor and fill while the fit turn still works lets it end, and tailoring goes on after it",
+  LIMIT,
+  async () => {
+    // The fit turn ends only once the test makes this file, after the person's choice.
+    const cue = join(freshFolder("fit-cue"), "fit-ends");
+    const fit = { ...FIT_TURN, endsWhen: cue };
+    const turns = [IMPORT_TURN, { calls: CALLS }, fit, TAILOR_TURN];
+    const app = await appWith("fit-tailor-working", "en", turns);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await send(page, say, LINK);
+      await (
+        await siteCard(page, say, FORM)
+      )
+        .getByRole("button", { name: say("site.confirm") })
+        .click();
+      await untilKind(page, "fit");
+      // While a turn works, the page draws no card the turn's CV tools added (Next 43), so the
+      // choice goes through the page's bridge, as the card's Tailor and fill sends it.
+      await page.evaluate((choice) => window.applycalm.chooseCv(choice), {
+        application: shownId(page),
+        cv: "2",
+      });
+      assert.deepEqual(await endings(page), ["ended", "working"]);
+      writeFileSync(cue, "");
+      await untilKind(page, "tailor");
+      const kinds = await kindsShown(page);
+      assert.deepEqual(kinds.slice(kinds.indexOf("fit")), ["fit", "cvChoice", "tailor"]);
+      assert.deepEqual(await endings(page), ["ended", "ended", "ended"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
 
