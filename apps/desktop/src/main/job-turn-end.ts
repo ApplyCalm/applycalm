@@ -1,6 +1,6 @@
 // How the turn of a job's run ended, as the run keeps it (ARCHITECTURE §5): done, stopped by the
-// person or taken over by them, refused by Codex with CV import's reason, or waiting for the
-// person's word on a provider.
+// person, taken over by them or stopped as the posting closed, refused by Codex with CV import's
+// reason, or waiting for the person's word on a provider.
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { RunEndReason, type RunEndNote } from "@applycalm/core/run-events";
 import { Cause, Exit, Option, Schema } from "effect";
@@ -35,8 +35,11 @@ function failedWith(error: unknown): TurnEnd {
   return { state: "failed", note: { kind: "ended", reason } };
 }
 
-/** Who stopped a turn: the person's Stop, or their Take control of the tab it filled in. */
-export type StoppedBy = "byPerson" | "tookControl";
+/**
+ * Who stopped a turn: the person's Stop, their Take control of the tab it filled in, or the
+ * posting watch, which found the job's posting closed (ARCHITECTURE §6.3).
+ */
+export type StoppedBy = "byPerson" | "tookControl" | "postingClosed";
 
 /**
  * The run's end for the turn that ended as `exit`, with Codex's word for how, such as completed.

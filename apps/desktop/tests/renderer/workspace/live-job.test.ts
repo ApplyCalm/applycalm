@@ -357,3 +357,22 @@ void test("a message sent before a run's later events, as the no-CV note after a
     [LINK, "run", "site", messages[0]?.text, "ended"],
   );
 });
+
+void test("a posting closed before the person applied ends the feed with its closing, which its stopped turn leaves to it", () => {
+  const stopped: FeedEvent = { kind: "ended", reason: "postingClosed", at: at(25) };
+  const closed = { ...unread, postingClosedAt: at(24) };
+  const messages = [{ text: "Is the job open again?", sentAt: at(28) }];
+  const shown = applicationOf(view([run([ask, stopped])], false, closed, messages), WORDS, NOW);
+  assert.deepEqual(shown.postingClosed, new Date(at(24)));
+  assert.deepEqual(
+    shown.feed.map((item) => (item.kind === "person" ? item.text : item.kind)),
+    [LINK, "run", "site", "closed", messages[0]?.text],
+  );
+  assert.deepEqual(shown.feed.at(-2), { kind: "closed", at: new Date(at(24)) });
+  const applied = { ...closed, status: "applied" as const };
+  assert.ok(
+    !applicationOf(view([run([ask])], false, applied), WORDS, NOW).feed.some(
+      (item) => item.kind === "closed",
+    ),
+  );
+});
