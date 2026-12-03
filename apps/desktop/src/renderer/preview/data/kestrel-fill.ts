@@ -19,6 +19,23 @@ const CAREERS_TAB: Tab = {
   host: "kestrelmaps.com",
   path: "/careers",
 };
+/** The sign-in window the form opens, as a tab of its own after the form's (ARCHITECTURE §4.5). */
+const SIGN_IN_TAB: Tab = {
+  name: "Sign in · Kestrel Maps",
+  host: "accounts.kestrelmaps.com",
+  path: "/sign-in",
+};
+const signInPage: WebPage = {
+  language: "en",
+  company: "Kestrel Maps",
+  heading: "Sign in to apply",
+  place: "Your Kestrel Maps careers account",
+  fields: [
+    { name: "Email", value: EMAIL, kind: "text" },
+    { name: "Password", value: "", kind: "text" },
+  ],
+  submit: "Sign in",
+};
 
 /** The first page of Kestrel's form on Workable, its fields filled as far as `filled` goes. */
 const formPage = (filled: number): WebPage => {
@@ -121,6 +138,24 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
         { kind: "ended", at: at(11, 20), reason: "tookControl", version: CODEX_VERSION },
         { kind: "download", at: at(11, 21), file: "kestrel-benefits.pdf", kept: true },
         { kind: "download", at: at(11, 22), file: "team-handbook.pdf", kept: false },
+      ],
+    },
+  },
+  // Drawn on 2026-12-03 while the owner was away (PROGRESS, Questions 23): after Take control,
+  // the person presses the form's sign-in, whose window opens as a tab after the form's and shows.
+  popup: {
+    unread: false,
+    application: {
+      ...onForm,
+      agentDriving: false,
+      handBack: true,
+      tabs: [FORM_TAB, SIGN_IN_TAB],
+      shownTab: 1,
+      page: signInPage,
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
+        { kind: "ended", at: at(11, 20), reason: "tookControl", version: CODEX_VERSION },
       ],
     },
   },

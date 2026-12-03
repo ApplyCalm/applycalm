@@ -18,11 +18,17 @@ import { WebPage } from "./WebPage.tsx";
 
 interface TabsProps {
   readonly tabs: readonly Tab[];
-  /** Closing and adding a tab are off, until the app keeps more than one tab. */
+  /** The tab on show, by its place in `tabs`. */
+  readonly shown?: number;
+  /** Adding a tab is off, and closing one, until something answers them. */
   readonly off?: boolean;
+  /** Whether the tab at `index` can close, as a tab a page opened can while adding stays off. */
+  readonly canClose?: (index: number) => boolean;
+  readonly onShow?: (index: number) => void;
+  readonly onClose?: (index: number) => void;
 }
 
-export function Tabs({ tabs, off = false }: TabsProps) {
+export function Tabs({ tabs, shown = 0, off = false, canClose, onShow, onClose }: TabsProps) {
   const { t } = useTranslation();
   return (
     <div className="flex h-10 shrink-0 items-end gap-1 border-b border-line bg-sunken px-2">
@@ -31,19 +37,26 @@ export function Tabs({ tabs, off = false }: TabsProps) {
           <li
             key={tab.host + tab.path}
             className={`flex h-8 min-w-0 max-w-56 items-center gap-1 rounded-t-control ps-3 pe-1 ${
-              index === 0 ? "border border-b-0 border-line bg-surface" : "hover:bg-line"
+              index === shown ? "border border-b-0 border-line bg-surface" : "hover:bg-line"
             }`}
           >
             {/* A title that does not fit is cut at its own end, whatever the app's language. */}
             <button
               type="button"
               dir="auto"
-              aria-current={index === 0 ? "true" : undefined}
+              aria-current={index === shown ? "true" : undefined}
               className={`min-w-0 flex-1 self-stretch truncate text-start text-small ${FOCUS}`}
+              onClick={() => onShow?.(index)}
             >
               {tab.name}
             </button>
-            <IconButton icon={X} name={t("browser.closeTab")} className="size-6" disabled={off} />
+            <IconButton
+              icon={X}
+              name={t("browser.closeTab")}
+              className="size-6"
+              disabled={!(canClose?.(index) ?? !off)}
+              onClick={() => onClose?.(index)}
+            />
           </li>
         ))}
       </ul>
@@ -152,7 +165,8 @@ export function BrowserPane({ application }: { readonly application: Application
   const [agent, setAgent] = useState(application.agentDriving);
   // "Hand back" shows only after the person took control from an agent that was filling.
   const [took, setTook] = useState(application.handBack === true);
-  const current = application.tabs[0];
+  const shown = application.shownTab ?? 0;
+  const current = application.tabs[shown];
   return (
     <section
       data-part="browser"
@@ -165,6 +179,7 @@ export function BrowserPane({ application }: { readonly application: Application
             ? [{ name: t("browser.newTab"), host: "", path: "" }]
             : application.tabs
         }
+        shown={shown}
       />
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
         <IconButton icon={ArrowLeft} pointing name={t("browser.back")} />
