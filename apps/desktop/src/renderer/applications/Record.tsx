@@ -1,11 +1,13 @@
 import type { TFunction } from "i18next";
 import { FileText } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { PrintableCv } from "@applycalm/resume-engine/print";
+import { BlankSheet, Sheet } from "../cvs/Sheet.tsx";
 import { dayMonth } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { Kept, RecordEvent, Status } from "../preview/model.ts";
-import { ContentText, Dot, Icon } from "@applycalm/ui";
+import { Button, ContentText, Dot, Icon } from "@applycalm/ui";
 import { StatusMenu } from "../workspace/AgentHeader.tsx";
 import { cvVersion, Facts } from "../workspace/Facts.tsx";
 import { statusWord } from "../workspace/words.ts";
@@ -30,20 +32,86 @@ function Section({ title, children }: { readonly title: string; readonly childre
   );
 }
 
-function Sent({ kept }: { readonly kept: Kept }) {
+/** Where a record reads the CV its application sent, and whether it opens with the CV shown. */
+export interface SavedCv {
+  /** The CV as it printed, by its application's id. A caller keeps it the same function. */
+  readonly read: (application: string) => Promise<PrintableCv>;
+  readonly shown: boolean;
+}
+
+type Read = { readonly printable: PrintableCv } | { readonly failed: true };
+
+/** The CV application `application` sent, read once, and drawn as it printed. */
+function SavedSheet({
+  application,
+  name,
+  read,
+}: {
+  readonly application: string;
+  readonly name: string;
+  readonly read: SavedCv["read"];
+}) {
+  const [saved, setSaved] = useState<Read | undefined>(undefined);
+  useEffect(() => {
+    let open = true;
+    const load = async () => {
+      try {
+        const printable = await read(application);
+        if (open) setSaved({ printable });
+      } catch (error) {
+        // The sheet says the CV could not be shown. The cause goes to the console.
+        console.error(error);
+        if (open) setSaved({ failed: true });
+      }
+    };
+    void load();
+    return () => {
+      open = false;
+    };
+  }, [application, read]);
+  if (saved === undefined || "failed" in saved) return <BlankSheet failed={saved !== undefined} />;
+  return <Sheet printable={saved.printable} name={name} />;
+}
+
+function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedCv | undefined }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const sheet = useId();
+  const [shown, setShown] = useState(savedCv?.shown === true);
+  // The sheet is drawn the first time it is shown, and kept while hidden, so it is drawn once.
+  const [asked, setAsked] = useState(shown);
   if (kept.cv === undefined) return null;
   return (
     <Section title={t("record.cvSent")}>
-      <p className="flex flex-wrap items-center gap-x-2 text-body">
-        <Icon icon={FileText} className="text-ink-muted" />
-        <bdi dir="ltr">{kept.cv.file}</bdi>
-        <Dot />
-        <span data-cv-version="" className="text-ink-muted">
-          {cvVersion(t, kept.cv, language)}
-        </span>
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className="flex flex-wrap items-center gap-x-2 text-body">
+          <Icon icon={FileText} className="text-ink-muted" />
+          <bdi dir="ltr">{kept.cv.file}</bdi>
+          <Dot />
+          <span data-cv-version="" className="text-ink-muted">
+            {cvVersion(t, kept.cv, language)}
+          </span>
+        </p>
+        {savedCv === undefined ? null : (
+          <Button
+            kind="plain"
+            size="small"
+            aria-expanded={shown}
+            aria-controls={sheet}
+            onClick={() => {
+              setShown(!shown);
+              setAsked(true);
+            }}
+          >
+            {shown ? t("record.hideCv") : t("record.showCv")}
+          </Button>
+        )}
+      </div>
+      <div id={sheet} hidden={!shown}>
+        {savedCv === undefined || !asked ? null : (
+          <SavedSheet application={kept.id} name={kept.cv.file} read={savedCv.read} />
+        )}
+      </div>
     </Section>
   );
 }
@@ -121,10 +189,13 @@ function Activity({ kept }: { readonly kept: Kept }) {
 export function ApplicationRecord({
   kept,
   onMove,
+  savedCv,
 }: {
   readonly kept: Kept;
   /** Moves the application to the status the person chose in "Move to". */
   readonly onMove?: ((status: Status) => void) | undefined;
+  /** Where the record reads the CV it sent, which it shows when the person asks. */
+  readonly savedCv?: SavedCv | undefined;
 }) {
   const id = useId();
   return (
@@ -156,7 +227,7 @@ export function ApplicationRecord({
         <Facts application={kept} />
       </header>
       <div className="flex max-w-2xl flex-col gap-6 px-6 py-6">
-        <Sent kept={kept} />
+        <Sent kept={kept} savedCv={savedCv} />
         <Answers kept={kept} />
         <Job kept={kept} />
         <Activity kept={kept} />
