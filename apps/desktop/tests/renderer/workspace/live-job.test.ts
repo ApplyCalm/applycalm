@@ -32,6 +32,8 @@ const view = (runs: readonly JobRun[], working = false, application = unread): J
   fit: null,
   cvs: [],
   tailored: null,
+  drives: false,
+  fillDue: false,
 });
 const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
   state,
