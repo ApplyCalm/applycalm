@@ -129,10 +129,14 @@ const HANDOFFS = {
     "The person has not confirmed this site for the application, so ApplyCalm puts nothing in its fields. Ask the person to confirm the site.",
 } as const;
 
+const PAGE_POSTED =
+  "The choice is made, and the page then tried to send the form in a new window, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with the other fields.";
+
 /** What the act did, or why it did not, in words the agent can act on. */
 function acted(result: ActResult) {
   if ("acted" in result) return Effect.succeed(result);
   if ("refused" in result) return Effect.fail({ message: ACT_REFUSALS[result.refused] });
+  if ("pagePosted" in result) return Effect.fail({ message: PAGE_POSTED });
   if ("handoff" in result) return Effect.fail({ message: HANDOFFS[result.handoff] });
   return Effect.fail({ message: `The act did not happen: ${result.failed}` });
 }

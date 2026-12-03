@@ -25,6 +25,9 @@ export const type = (name: string, text: unknown) =>
 export const upload = (name: string, path: string) =>
   act({ kind: "upload", ref: named("button", name), path });
 export const click = (name: string) => act({ kind: "click", ref: named("button", name) });
+/** Chooses `option` in the list the latest read names `name`. */
+export const choose = (name: string, option: string) =>
+  act({ kind: "select", ref: named("combobox", name), option });
 export const handoff = (reason: string, message: string) => ({
   name: "ac_handoff",
   arguments: { reason, message },
@@ -51,15 +54,23 @@ export function tabPage(app: RunningApp, form: string): Page {
   return tab;
 }
 
-/** Goes from the job link `form` to the fill turn, past Tailor and fill and Approve CV. */
-export async function toFill(page: Page, say: Say, form: string) {
+/**
+ * Goes from the job link `form` to the fill turn, past Tailor and fill and Approve CV, until the
+ * fill turn's feed holds an event of `until`.
+ */
+export async function toFill(
+  page: Page,
+  say: Say,
+  form: string,
+  until: Parameters<typeof untilKind>[1] = "filled",
+) {
   await importCvs(page);
   const fit = await toFitCard(page, say, { link: form, form });
   await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
   await page.getByText(SUMMARY).waitFor({ timeout: STEP_MS });
   const header = page.locator("header");
   await header.getByRole("button", { name: say("workspace.approveCv") }).click();
-  await untilKind(page, "filled");
+  await untilKind(page, until);
 }
 
 /** The browser pane, whose bar holds the driving mark and Take control or Hand back. */
