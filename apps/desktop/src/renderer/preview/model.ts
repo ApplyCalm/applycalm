@@ -101,6 +101,8 @@ export type FeedItem =
       readonly chosen: boolean;
       /** The person chose Skip, and the application moved to Archived. */
       readonly skipped?: true;
+      /** The person chose Skip, then moved the application back into work, so the card waits. */
+      readonly reopened?: true;
     }
   | {
       readonly kind: "cv";
