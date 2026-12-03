@@ -261,6 +261,25 @@ async function readLimited(tab: WebContents, page: string) {
   }
 }
 
+/**
+ * What a reader that never read before gives right after a move to a page whose framed form
+ * answers late, and to one whose framed form never answers.
+ */
+async function readLateForms(tab: WebContents, page: string) {
+  const reader = pageReaderFor(tab, SHORT_LIMIT_MS);
+  const go = (path: string) =>
+    navigateTab(tab, reader, new URL(path, page).href, { kind: "job-link" });
+  try {
+    await go("/late-form");
+    const late = await reader.snapshot();
+    await go("/never-form");
+    const never = await reader.snapshot();
+    return { late, never };
+  } finally {
+    await reader.close();
+  }
+}
+
 // The form's first field takes no typing until its page's script allows it, a moment later.
 const LATE_FIELD = `const field = document.getElementById("first_name");
 field.disabled = true;
@@ -341,6 +360,7 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   const owned = await ownAsPerson(reader, tab.page, page);
   await reader.close();
   const limited = await readLimited(tab.page, page);
+  const lateForms = await readLateForms(tab.page, page);
   const still = { read: slow.read, loading: slow.loading };
   const saved = await downloads.all();
   const read = {
@@ -353,6 +373,7 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
     acted,
     owned,
     limited,
+    lateForms,
     downloads: saved,
   };
   writeFileSync(result, `${JSON.stringify(read)}\n`);
