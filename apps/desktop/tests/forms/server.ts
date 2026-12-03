@@ -47,6 +47,7 @@ const PAGES = {
   "choice-posts-popup": {},
   "sends-helper": {},
   "object-posts": {},
+  "wheel-posts": { action: "/applications" },
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 

@@ -389,6 +389,8 @@ void test(
     // The choice is made, and the form the page then sends is the person's to send (§4.4).
     const posted = { handoff: "button_needs_human", pagePosted: true };
     assert.deepEqual([consent["posting"], consent["chose"]], [posted, "March"]);
+    // A turn of the wheel that makes the page send its form hands it over too.
+    assert.deepEqual(consent["wheelPosted"], posted);
     // With ten tabs open, the tab refuses the post at its limit, and the person still hears of it.
     assert.deepEqual(consent["atLimit"], posted);
     // A press the person made before the agent's act sends nothing the page posts after it (§4.4).
