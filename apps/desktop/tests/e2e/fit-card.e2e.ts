@@ -6,11 +6,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, setPageSize, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import {
   endings,
   firstTurnCalls,
+  JOB,
   kindsShown,
   send,
   shownId,
@@ -87,6 +88,20 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual((await kindsShown(page)).slice(-2), ["fit", "skip"]);
         const [skipped] = await page.evaluate(() => window.applycalm.listApplications());
         assert.equal(skipped?.status, "archived");
+        // Skip is the person's move to Archived, which the record lists (Questions 16).
+        // The sidebar shows at a size where the Workspace leaves room for it, as a person sees it.
+        await setPageSize(page, { width: 1280, height: 800 });
+        await page
+          .locator("[data-part=sidebar]")
+          .getByRole("link", { name: say("frame.applications") })
+          .click();
+        await page.locator("main").getByRole("link", { name: JOB.role }).click();
+        const activity = page.locator('section[data-part="record"] ol li span:last-child');
+        await activity.nth(1).waitFor({ timeout: STEP_MS });
+        assert.deepEqual(await activity.allTextContents(), [
+          say("record.saved"),
+          say("record.moved", { status: say("status.archived") }),
+        ]);
       } finally {
         await app.close();
       }
