@@ -4,7 +4,7 @@ import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { dayMonth } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import type { Kept, RecordEvent } from "../preview/model.ts";
+import type { Kept, RecordEvent, Status } from "../preview/model.ts";
 import { ContentText, Dot, Icon } from "@applycalm/ui";
 import { StatusMenu } from "../workspace/AgentHeader.tsx";
 import { cvVersion, Facts } from "../workspace/Facts.tsx";
@@ -117,7 +117,14 @@ function Activity({ kept }: { readonly kept: Kept }) {
  * The record of an application that is not in progress, beside the list, as in Linear. It keeps
  * what was sent and offers no action that would change it (DESIGN.md, An open application).
  */
-export function ApplicationRecord({ kept }: { readonly kept: Kept }) {
+export function ApplicationRecord({
+  kept,
+  onMove,
+}: {
+  readonly kept: Kept;
+  /** Moves the application to the status the person chose in "Move to". */
+  readonly onMove?: ((status: Status) => void) | undefined;
+}) {
   const id = useId();
   return (
     <section
@@ -142,7 +149,7 @@ export function ApplicationRecord({ kept }: { readonly kept: Kept }) {
         </div>
         {/* At the start of its own row, as in the Workspace, so it sits in the same place in both languages. */}
         <div className="flex items-center gap-3">
-          <StatusMenu status={kept.status} />
+          <StatusMenu status={kept.status} onMove={onMove} />
           {closedBeforeApplying(kept) ? <PostingMark /> : null}
         </div>
         <Facts application={kept} />

@@ -1,0 +1,81 @@
+// The live record of an application beside the Applications list (PRD, Journey B step 9; DESIGN.md,
+// The record of an application), and where each row opens (PROGRESS, Questions 16).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { hrefOf, keptOf, listedOf } from "../../../src/renderer/applications/live-record.ts";
+import type { ListedApplication } from "../../../src/shared/applications.ts";
+import type { KeptRecord } from "../../../src/shared/record.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const ROW: ListedApplication = {
+  id: "3",
+  company: "Orchard Lane",
+  role: "Support Engineer",
+  location: "Leeds",
+  sourceUrl: "https://jobs.example.com/orchard-lane/support",
+  route: "site",
+  status: "interview",
+  changedAt: "2026-12-03T15:00:00.000Z",
+  postingClosedAt: null,
+};
+const RECORD: KeptRecord = {
+  application: ROW,
+  savedAt: "2026-12-01T09:00:00.000Z",
+  site: "apply.workable.example",
+  cv: { id: "2", name: "Support", file: "resume.pdf" },
+  answers: [{ question: "Why Orchard Lane?", answer: "I garden on weekends." }],
+  job: { language: "en", text: ["Orchard Lane plans the volunteers of community gardens."] },
+  moves: [
+    { status: "applied", at: "2026-12-02T10:00:00.000Z" },
+    { status: "interview", at: "2026-12-03T15:00:00.000Z" },
+  ],
+};
+
+void test("a record shows the confirmed site, the CV sent as its CV's first version, the answers and the job", () => {
+  const kept = keptOf(RECORD, "New application");
+  assert.deepEqual([kept.site, kept.siteConfirmed], ["apply.workable.example", true]);
+  assert.deepEqual(kept.cv, { from: "2", name: "Support", version: 1, file: "resume.pdf" });
+  assert.deepEqual(kept.answers, RECORD.answers);
+  assert.deepEqual(kept.job, RECORD.job);
+});
+
+void test("Activity lists the job saved, then Applied for a move to Applied and Moved to for any other", () => {
+  assert.deepEqual(keptOf(RECORD, "New application").events, [
+    { kind: "saved", at: new Date("2026-12-01T09:00:00.000Z") },
+    { kind: "applied", at: new Date("2026-12-02T10:00:00.000Z") },
+    { kind: "moved", at: new Date("2026-12-03T15:00:00.000Z"), to: "interview" },
+  ]);
+});
+
+void test("a record of a job not read yet goes by the words for a new application, with nothing sent", () => {
+  const unread: KeptRecord = {
+    ...RECORD,
+    application: { ...ROW, company: null, role: null, location: null, route: null },
+    site: null,
+    cv: null,
+    answers: [],
+    job: null,
+    moves: [],
+  };
+  const kept = keptOf(unread, "New application");
+  assert.deepEqual([kept.role, kept.company, kept.siteConfirmed], ["New application", "", false]);
+  assert.deepEqual(
+    ["location", "route", "site", "cv", "job"].filter((fact) => fact in kept),
+    [],
+  );
+});
+
+const opened = (status: ListedApplication["status"]) =>
+  hrefOf(listedOf({ ...ROW, status }, "New application"));
+
+void test("a row the agent works on opens the Workspace, and any other its record", () => {
+  assert.deepEqual((["inProgress", "needsYou", "ready"] as const).map(opened), [
+    "#workspace/3",
+    "#workspace/3",
+    "#workspace/3",
+  ]);
+  assert.deepEqual(
+    (["inbox", "applied", "interview", "offer", "archived"] as const).map(opened),
+    Array.from({ length: 5 }, () => "#applications/3"),
+  );
+});
