@@ -185,6 +185,16 @@ function answered(items: readonly FeedItem[], confirmed: boolean): FeedItem[] {
   );
 }
 
+/** The person's messages sent from `after` on, and before `before` when it is given. */
+const sentBetween = (view: JobView, after: string, before?: string): FeedItem[] =>
+  view.messages
+    .filter(({ sentAt }) => sentAt >= after && (before === undefined || sentAt < before))
+    .map(({ text, sentAt }) => ({ kind: "person", at: date(sentAt), text }));
+
+/**
+ * The feed: the link the person sent, then each run with its events, and each message the person
+ * wrote at its time, before the first run that started after it (Questions 19).
+ */
 function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
   const first = view.runs[0]?.startedAt ?? view.application.changedAt;
   const sent: FeedItem[] =
@@ -192,14 +202,19 @@ function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
       ? []
       : [{ kind: "person", at: date(first), text: view.application.sourceUrl }];
   const feeding = { view, language, last: view.runs.at(-1)?.events.at(-1) };
-  return view.runs.reduce<FeedItem[]>(
-    (items, run) =>
+  const items = view.runs.reduce<FeedItem[]>(
+    (kept, run, index) =>
       run.events.reduce<FeedItem[]>(
-        (kept, event) => withEvent(kept, event, feeding),
-        [...items, lineOf(run, now)],
+        (withRun, event) => withEvent(withRun, event, feeding),
+        [
+          ...kept,
+          ...sentBetween(view, view.runs[index - 1]?.startedAt ?? "", run.startedAt),
+          lineOf(run, now),
+        ],
       ),
     sent,
   );
+  return [...items, ...sentBetween(view, view.runs.at(-1)?.startedAt ?? "")];
 }
 
 /** Whether the latest fit card waits on the person's choice. */

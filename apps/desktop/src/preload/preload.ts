@@ -76,6 +76,7 @@ const bridge: ApplyCalmBridge = {
   takeControl: (application) => done(CHANNELS.takeControl, application),
   handBack: (application) => done(CHANNELS.handBack, application),
   answerQuestion: (answer) => done(CHANNELS.answerQuestion, answer),
+  sendJobMessage: (message) => done(CHANNELS.sendJobMessage, message),
   moveApplication: (move) => done(CHANNELS.moveApplication, move),
   getRecord: async (application) =>
     parseRecord(await ipcRenderer.invoke(CHANNELS.getRecord, application)),
