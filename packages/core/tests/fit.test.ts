@@ -24,6 +24,7 @@ import {
   SiteNotConfirmed,
   skipFit,
 } from "../src/fit.ts";
+import { keepPostingAnswer } from "../src/postings.ts";
 import { addEntry, type Entry } from "../src/profile.ts";
 import {
   answerSite,
@@ -318,6 +319,18 @@ void test("a fit card skipped, then moved back into work, waits on the person ag
     await atTime(folder, NOW + 3 * MINUTE, chooseCv(application, maps));
     assert.deepEqual(await columns(folder), [{ status: "in_progress", cv: maps }]);
     assert.equal(await dueOf(folder, application), "tailor");
+  }));
+
+void test("a fit card skipped stays skipped when moved back after its posting closed (§6.3)", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder);
+    await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS }));
+    await atTime(folder, NOW + MINUTE, skipFit(application));
+    await atTime(folder, NOW + 2 * MINUTE, keepPostingAnswer(application, "closed"));
+    await atTime(folder, NOW + 3 * MINUTE, moveApplication(application, "in_progress"));
+    assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
+    assert.ok((await failure(folder, skipFit(application))) instanceof NoFitProposed);
+    assert.deepEqual(await columns(folder), [{ status: "in_progress", cv: null }]);
   }));
 
 void test("a fit card skipped again after the move back archives the application again", () =>

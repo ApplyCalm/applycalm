@@ -233,9 +233,21 @@ void test("a skipped card waits again once the person moved the application back
   ]);
   const choice: FeedEvent = { kind: "cvChoice", cv: 3, at: at(28) };
   const chose = applicationOf(withFit([run([proposed, skip, choice])]), WORDS, NOW);
-  const chosen = chose.feed.at(-1);
-  assert.deepEqual(chosen?.kind === "fit" && [chosen.cv, chosen.chosen], ["3", true]);
+  // Each line of the card says what the person did, so the line of the move back stays.
+  assert.deepEqual(chose.feed.at(-1), { ...card, cv: "3", chosen: true });
   assert.equal(chose.waiting, undefined);
+  const again: FeedEvent = { kind: "skip", at: at(28) };
+  const twice = applicationOf(withFit([run([proposed, skip, again])], "archived"), WORDS, NOW);
+  assert.deepEqual(twice.feed.at(-1), { ...card, skipped: true });
+});
+
+void test("a skipped card waits no more once its posting closed, though the person moved it back", () => {
+  const skip: FeedEvent = { kind: "skip", at: at(26) };
+  const application = { ...unread, postingClosedAt: at(27) };
+  const back = applicationOf({ ...withFit([run([proposed, skip])]), application }, WORDS, NOW);
+  assert.equal(back.waiting, undefined);
+  const card = back.feed.findLast((item) => item.kind === "fit");
+  assert.deepEqual(card?.kind === "fit" && [card.skipped, card.reopened], [true, undefined]);
 });
 
 void test("with no CV to propose, the feed says so, with Try again", () => {
