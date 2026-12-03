@@ -367,7 +367,7 @@ void test(
 );
 
 void test(
-  "the agent ticks a box and a choice and scrolls, and a ref of a page left behind names nothing",
+  "the agent ticks a box and a choice and scrolls, a ref of a page left behind names nothing, and a choice whose page sends its form to a new window goes to the person",
   LIMIT,
   async () => {
     const { consent } = (await readInHost(freshFolder("act-consent"), forms.pageUrl("employer")))
@@ -384,6 +384,9 @@ void test(
     // A dropdown that is not a <select> needs clicks, so it goes to the person, as the owner chose
     // on 2026-12-02.
     assert.deepEqual(consent["country"], { handoff: "button_needs_human" });
+    // The choice is made, and the form the page then sends is the person's to send (§4.5).
+    const posted = { handoff: "button_needs_human", pagePosted: true };
+    assert.deepEqual([consent["posting"], consent["chose"]], [posted, "March"]);
     const tree = text(consent["tree"]);
     assert.match(tree, /checkbox "I agree to the privacy notice" \[checked\]/);
     assert.match(tree, /radio "Phone" \[checked\]/);

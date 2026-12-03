@@ -176,6 +176,21 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
   };
 }
 
+/** A choice made on a page that then sends its form to a new window (§4.5), and what it chose. */
+async function onPostingChoice(reader: PageReader, tab: WebContents, page: string) {
+  await open(reader, tab, new URL("/choice-posts", page).href);
+  const posting = await actTab(
+    reader,
+    { folder: "", confirmedHosts: ["127.0.0.1"] },
+    { kind: "select", ref: await refOf(reader, "combobox", "Start date"), option: "March" },
+  );
+  // The tab's own executeJavaScript waits for a page that ends loading; the frame's runs at once.
+  const chose: unknown = await tab.mainFrame.executeJavaScript(
+    'document.getElementById("start").value',
+  );
+  return { posting, chose };
+}
+
 /** Everything the agent's acts answered, on the board's form and on the consent page. */
 export async function actAsAgent(
   reader: PageReader,
@@ -184,5 +199,6 @@ export async function actAsAgent(
   folder: string,
 ) {
   const board = await onBoard(reader, tab, page, makeFolder(folder));
-  return { board, consent: await onConsent(reader, tab, page, board.boardRef) };
+  const consent = await onConsent(reader, tab, page, board.boardRef);
+  return { board, consent: { ...consent, ...(await onPostingChoice(reader, tab, page)) } };
 }

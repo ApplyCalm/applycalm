@@ -14,6 +14,7 @@ import {
   type WindowOpenHandlerResponse,
 } from "electron";
 import { frameWatchOf } from "./frames.ts";
+import { refusePost } from "./posts.ts";
 
 /** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
 export const PROFILE_PARTITION = "persist:applycalm-profile-1";
@@ -216,11 +217,15 @@ function adopt(tabs: Tabs, options: BrowserWindowConstructorOptions): WebContent
 
 /**
  * A page of the web opens as a tab of its own, never as a window of the app. A form posted to a
- * new window can carry an application, so it opens only while the person drives (§4.5).
+ * new window can carry an application, so it opens only while the person drives, and the act in
+ * hand learns of the refusal (§4.5).
  */
-function opened(tabs: Tabs, details: HandlerDetails): WindowOpenHandlerResponse {
+function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowOpenHandlerResponse {
   if (!opens(details.url) || tabs.views.length >= MOST_TABS) return { action: "deny" };
-  if (details.postBody !== undefined && !tabs.options.personDrives()) return { action: "deny" };
+  if (details.postBody !== undefined && !tabs.options.personDrives()) {
+    refusePost(page);
+    return { action: "deny" };
+  }
   // A tab stays when the page that opened it moves to another site, as in a browser.
   return { action: "allow", outlivesOpener: true, createWindow: (options) => adopt(tabs, options) };
 }
@@ -228,7 +233,7 @@ function opened(tabs: Tabs, details: HandlerDetails): WindowOpenHandlerResponse 
 /** What every tab's page gets: its downloads' place, its new windows, the schemes it may open. */
 function lockPage(tabs: Tabs, page: WebContents): void {
   placing.set(page, tabs.options.downloads);
-  page.setWindowOpenHandler((details) => opened(tabs, details));
+  page.setWindowOpenHandler((details) => opened(tabs, page, details));
   page.on("will-frame-navigate", (details) => {
     if (!opens(details.url)) details.preventDefault();
   });

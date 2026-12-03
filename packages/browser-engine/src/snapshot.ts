@@ -35,12 +35,12 @@ export interface PageReader {
    */
   readonly namedHosts: () => readonly string[];
   /**
-   * Runs `use` on the tab with the elements its latest read showed, by ref, once every read and
-   * act before it has ended. Gives nothing when the tab's page has not been read since it came, so
-   * no ref names an element of it. It never connects Playwright.
+   * Runs `use` on the tab with the elements its latest read showed, by ref, and the tab's page,
+   * once every read and act before it has ended. Gives nothing when the tab's page has not been
+   * read since it came, so no ref names an element of it. It never connects Playwright.
    */
   readonly inRead: <A>(
-    use: (tab: Page, seen: ReadonlyMap<string, Seen>) => Promise<A>,
+    use: (tab: Page, seen: ReadonlyMap<string, Seen>, page: WebContents) => Promise<A>,
   ) => Promise<A | undefined>;
   /**
    * Runs `step` once every read and act before it has ended, and holds each after it until it
@@ -353,7 +353,7 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
       inTurn(async () => {
         const [open, shown] = [playwright.current(), seen];
         if (closed() || open === undefined || shown === undefined) return undefined;
-        return use((await open).tab, shown);
+        return use((await open).tab, shown, page);
       }),
     links: () => links,
     namedHosts: () => [...named],

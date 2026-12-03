@@ -7,6 +7,7 @@ import type { ElementHandle, Page } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import { type Act, type ActRefusal, decideAct, type Element as Control } from "./guard/act.ts";
 import { withElement } from "./links.ts";
+import { postsRefused } from "./posts.ts";
 import { hostOf, type PageReader, refusalAt } from "./snapshot.ts";
 
 /** What one application allows its acts. */
@@ -28,6 +29,8 @@ export type ActResult =
   | { readonly refused: ActRefusal | EngineRefusal }
   /** The tab goes to the person, with the reason of ARCHITECTURE §4.3. */
   | { readonly handoff: "button_needs_human" | "site_not_confirmed" }
+  /** The act happened, and its page then sent its form to a new window, which the tab refused. */
+  | { readonly handoff: "button_needs_human"; readonly pagePosted: true }
   /** Playwright's words for why the act did not happen, such as a field that never showed. */
   | { readonly failed: string };
 
@@ -187,7 +190,7 @@ async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Pro
  * it, so the agent's text never reaches a locator (§4.5). An upload reads the file's real path.
  */
 export async function actTab(reader: PageReader, scope: ActScope, asked: Act): Promise<ActResult> {
-  const done = await reader.inRead(async (tab, seen) => {
+  const done = await reader.inRead(async (tab, seen, page) => {
     // The file is resolved in the act's own turn, so little time passes before Chromium opens it.
     const resolved = await resolve(asked, scope.folder);
     if ("refused" in resolved) return resolved;
@@ -199,8 +202,13 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     const shown = seen.get(act.ref);
     if (shown === undefined) return { refused: "unknown_element" } satisfies ActResult;
     const on = { act, seen: shown, confirmedHosts: scope.confirmedHosts, folder };
+    const posted = postsRefused(page);
     const found = await withElement(tab, act.ref, (element) => actOnElement(element, on));
-    return found.gone ? ({ refused: "unknown_element" } satisfies ActResult) : found.value;
+    if (found.gone) return { refused: "unknown_element" } satisfies ActResult;
+    // Chromium asks for the new window while the act's events run, so before the act ends (§4.5).
+    if ("acted" in found.value && postsRefused(page) > posted)
+      return { handoff: "button_needs_human", pagePosted: true } satisfies ActResult;
+    return found.value;
   });
   return done ?? { refused: "not_read" };
 }

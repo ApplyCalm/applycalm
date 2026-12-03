@@ -4,11 +4,11 @@
 
 Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 0 items wait for the owner (Next 1); the others are answered in the [roadmap](./docs/ROADMAP.md) and `spikes/`. The owner's choices for the app are in the specs, `approved-dependencies.txt` and DESIGN.md, and the measured pass fails on a picture that differs from those in `docs/design/approved/`. Claude Code here lists no `pstack:unslop`, so an agent in it follows `.agents/skills/pstack-unslop/SKILL.md`.
 
-What `main` holds is in `docs/log/`. The owner asked on 2026-12-03 that Claude merge every open pull request. 51, 60, 68 and 58 went in by rebase, each with the stack folded into it, and the last 28 commits of 58's as 75, since GitHub refuses a rebase merge of more than 100 commits. Then 53 (the README) and 55 (Effect 4.1.7).
+What `main` holds is in `docs/log/`. The owner asked on 2026-12-03 that Claude merge every open pull request, and 51, 60, 68, 58, 75, 53 and 55 went in by rebase, each stack folded into one. GitHub refuses a rebase merge of more than 100 commits, so 58's last 28 went in as 75.
 
-The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 31. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
+The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 32. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: Next 14's first half on `post-handoff`, after `gone-frames` (110): an act whose page then posts its form to a new window goes to the person. Next step: the act's answer, then the agent's words for it.
+Now: Next 14's first half on `post-handoff`, after `gone-frames` (110): an act whose page then posts its form to a new window goes to the person. Next step: the agent's words for that answer, a commit of its own (rule 28).
 
 ## Next
 
@@ -25,7 +25,7 @@ Now: Next 14's first half on `post-handoff`, after `gone-frames` (110): an act w
 11. Once pull request 19 is merged, add the root `package.json` to `checks/judge-paths.txt` in a pull request of its own, as the owner chose on 2026-12-01. Adding it on the branch of 19 would make CI refuse 6f413ad, an earlier commit there that changed the root scripts with app code.
 12. When the browser is built, keep only the open application's tabs alive, and add a check that fails when the app's idle memory footprint grows past a budget. Ask the owner for the number ([ARCHITECTURE §1](./docs/ARCHITECTURE.md)).
 13. Draw what an application moved back into work shows, such as one skipped on the fit card: today Move to puts it back with nothing to do (Questions 16).
-14. Finish ARCHITECTURE §4.5's new windows: make a form posted to a new window during a fill turn `ac_handoff('button_needs_human')`, as today it is refused with no word, and have the relay announce each child tab to Playwright. Downloads and popups are built.
+14. Finish ARCHITECTURE §4.5's new windows: have the relay announce each child tab to Playwright. An act whose page posts its form to a new window goes to the person; a post with no act in hand is still refused with no word (Questions 32).
 15. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
 16. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
 17. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
@@ -110,9 +110,11 @@ Each one waits for the owner.
 29. Keep or change Claude's choice of 2026-12-03 for the tab (Next 36): a load ends at 30 s, a read at 10 s as in T3 Code, and a page that asks to stay from `beforeunload` keeps the tab.
 30. Keep or change Claude's choice of 2026-12-03 (106): a read waits for a frame on its way, to its limit, as in T3 Code. Electron tells of no frame removed on its way, so the wait looks for one every 100 ms.
 31. Keep or change Claude's choice of 2026-12-03 (107): Playwright leaves a restricted site's page once the step in hand ends. A restricted frame on an allowed page keeps it.
+32. Keep or change Claude's choice of 2026-12-03 for Next 14: an act whose page then posts its form to a new window answers the agent `button_needs_human`, as §4.5 says, and its choice stays in the field, not counted as filled. The app makes no handoff of its own, so a post with no act in hand is refused with no word.
 
 ## Log
 
+- 2026-12-03 An act whose page then posts its form to a new window answers the agent `button_needs_human` (Next 14).
 - 2026-12-03 A frame the page removes before its document comes no longer holds a read to its limit. Electron tells of no such end, so the frame watch looks for frames that left.
 - 2026-12-03 Effect 4.1.7 (55): `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` move from 4.1.6 in every package. No code changed. 4.2.0 waits for the three-day rule (Next 58).
 - 2026-12-03 A save whose read fails saves nothing (Next 19, 109).
