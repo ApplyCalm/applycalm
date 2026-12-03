@@ -21,7 +21,7 @@ import {
   untilEnded,
   upload,
 } from "./fill-steps.ts";
-import { endings, runsShown, send, toldData } from "./job-steps.ts";
+import { endings, follows, runsShown, send, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -217,6 +217,40 @@ void test(
         .slice(-2)
         .map((data) => readMessages(data).messages);
       assert.deepEqual(fills, [[], [MESSAGE]]);
+      assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+const WORDS = "I left the optional cover letter empty.";
+
+void test(
+  "in en, the agent's words after it handed over a ready form show below it, and the form still waits as ready",
+  LIMIT,
+  async () => {
+    const app = await appWith("fill-words", "en", fillsIn("en", [{ ...READY_TURN, says: WORDS }]));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toForm(page, say);
+      await page.getByText(WORDS, { exact: true }).waitFor({ timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      assert.equal(await follows(page, READY, WORDS), true);
+      const [application] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(application?.status, "ready");
+      await page
+        .locator("header")
+        .getByRole("button", { name: say("workspace.markApplied") })
+        .waitFor();
+      await browserBar(page).getByText(say("browser.personDriving")).waitFor();
+      assert.equal(
+        await browserBar(page)
+          .getByRole("button", { name: say("browser.handBack") })
+          .count(),
+        0,
+      );
       assert.deepEqual(submitted(), []);
     } finally {
       await app.close();
