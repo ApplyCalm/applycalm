@@ -167,9 +167,11 @@ async function tookControl(runs: Runs, application: number, driven: Driven): Pro
   // Before the turn has ended, the tab is already the person's: a form they send opens.
   runs.taken.add(driven);
   if (runs.driven.get(application) !== driven) return;
-  if (await runs.options.workspace(handedOver(driven.run))) return;
+  // The turn that drives the tab now is the one to stop, not one that starts while this waits.
   const fiber = runs.working.get(application);
   if (fiber === undefined) return;
+  if (await runs.options.workspace(handedOver(driven.run))) return;
+  if (runs.working.get(application) !== fiber) return;
   runs.stoppedBy.set(fiber, "tookControl");
   await stopFiber(fiber);
 }
