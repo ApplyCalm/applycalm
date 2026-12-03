@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 94, from tailoring to the posting watch (`posting-watch`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 25. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92 and 93 wait for the owner, so the measured pass fails on them.
 
-Now: the saved CV in its record (Next 27, Questions 25), on `saved-cv` after `posting-watch`. Next step: its tests, failing first.
+Now: the saved CV in its record (Next 27, Questions 25), on `saved-cv` after `posting-watch`. Next step: run every end-to-end file, then open its pull request.
 
 ## Next
 
@@ -106,4 +106,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 The posting watch (94): the job's address is asked, with no AI, on open and each day, and a closing before applying stops the agent.
+- 2026-12-03 The saved CV (95): the record's Show the CV draws the CV an application sent, from its `resume.json`.
