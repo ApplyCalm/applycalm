@@ -2,7 +2,7 @@
 // person's in the tab gives it to them at once, as Take control and the agent's handoff do, and
 // the agent acts on it no more. A change here is the owner's to read line by line (rule 28).
 import type { WebContents } from "electron";
-import { agentActing, asAgent, presses } from "./presses.ts";
+import { agentActsOn, asAgent, presses } from "./presses.ts";
 
 /** The words an act of the agent's is refused with once the tab is the person's. */
 const PERSONS = "The tab is the person's now.";
@@ -28,7 +28,7 @@ export interface TabOwner {
 export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   let persons = false;
   const input = (_event: unknown, seen: { readonly type: string }) => {
-    if (persons || agentActing() || !presses(seen.type)) return;
+    if (persons || agentActsOn(page) || !presses(seen.type)) return;
     persons = true;
     onTaken();
   };
@@ -40,7 +40,7 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   return {
     agentActs: async (act) => {
       agentMay();
-      return await asAgent(act);
+      return await asAgent(page, act);
     },
     agentMay,
     toPerson: () => {
