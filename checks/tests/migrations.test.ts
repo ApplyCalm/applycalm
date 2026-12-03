@@ -120,3 +120,14 @@ void test("an apostrophe in a comment of a ${…} hides no later statement, as m
   const text = `${migration()}\nexport const late = Effect.gen(function* () {\n${nested}\n});`;
   assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE legacy".`]);
 });
+
+void test("a JavaScript comment or a regular expression in a ${…} hides no nested statement", () => {
+  const shapes = [
+    "  yield* sql`SELECT 1 -- \\`note\\` ${/* don't */ (yield* sql`DROP TABLE legacy`).length}`;",
+    '  yield* sql`SELECT 1 -- \\`note\\` ${/[}]/.test("}") ? (yield* sql`DROP TABLE legacy`).length : 0}`;',
+  ];
+  for (const nested of shapes) {
+    const text = `${migration()}\nexport const late = Effect.gen(function* () {\n${nested}\n});`;
+    assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE legacy".`], nested);
+  }
+});
