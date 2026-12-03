@@ -111,4 +111,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 A read gives up at 10 s, and the agent hears so (Next 36, 101).
+- 2026-12-03 Review fixes: two checks, and a tab closed while it loads (102).
