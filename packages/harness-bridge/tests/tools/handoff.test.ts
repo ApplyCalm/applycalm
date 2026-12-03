@@ -4,7 +4,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { endRun, runsOf } from "@applycalm/core/runs";
-import { call, type FillRun, kinds, statuses, store, toolNames, withRun } from "./fill-run.ts";
+import {
+  call,
+  type FillRun,
+  kinds,
+  statuses,
+  store,
+  toolNames,
+  withRun,
+  wordsOf,
+} from "./fill-run.ts";
 
 const READY = {
   reason: "ready_to_submit",
@@ -70,4 +79,11 @@ void test("a handoff after the run ended keeps nothing", () =>
     assert.deepEqual(await kinds(folder, application), ["ended"]);
     assert.deepEqual(await statuses(folder), ["in_progress", "in_progress"]);
     assert.equal(handed(), 0);
+  }));
+
+void test("ac_handoff leaves a question the person can answer on a card to ac_ask_user", () =>
+  withFill(async ({ server }) => {
+    const words = await wordsOf(server, "ac_handoff");
+    assert.match(words, /unknown_question: [^.]*a question card cannot take/);
+    assert.match(words, /ac_ask_user/);
   }));
