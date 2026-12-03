@@ -180,6 +180,22 @@ void test(
   },
 );
 
+/**
+ * Asks about the posting of application `id` until its closing is kept. The check the workspace
+ * began may still be keeping its open answer, and the watch drops a check asked meanwhile.
+ */
+async function untilClosed(page: Page, id: string): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  const closed = async (): Promise<void> => {
+    await page.evaluate((shown) => window.applycalm.checkPosting(shown), id);
+    const view = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
+    if (view.application.postingClosedAt !== null) return;
+    if (Date.now() > deadline) throw new Error(`The posting of application ${id} did not close`);
+    await closed();
+  };
+  await closed();
+}
+
 void test(
   "a posting that closes after the person applied keeps the day in the record, and the status stays",
   LIMIT,
@@ -198,6 +214,7 @@ void test(
         id,
       );
       forms.closePosting(posting);
+      await untilClosed(page, id);
       await page.evaluate((shown) => {
         location.hash = `#applications/${shown}`;
       }, id);
