@@ -45,6 +45,8 @@ void test("a tab's state is read whole, or not at all", () => {
     canGoBack: false,
     canGoForward: false,
     loading: false,
+    tabs: [{ title: "Support Engineer", address: "https://jobs.example.test/" }],
+    shown: 0,
   };
   assert.deepEqual(parseTabState(state), state);
   assert.deepEqual(parseTabState({ ...state, failed: "ERR_NAME_NOT_RESOLVED" }), {
@@ -52,6 +54,8 @@ void test("a tab's state is read whole, or not at all", () => {
     failed: "ERR_NAME_NOT_RESOLVED",
   });
   assert.throws(() => parseTabState({ ...state, loading: "no" }));
+  assert.throws(() => parseTabState({ ...state, shown: -1 }));
+  assert.throws(() => parseTabState({ ...state, tabs: [{ title: "Support Engineer" }] }));
 });
 
 void test("the page's bounds become the window's pixels at the window's zoom", () => {
