@@ -30,6 +30,8 @@ const bridge: ApplyCalmBridge = {
   goBack: () => done(CHANNELS.goBack),
   goForward: () => done(CHANNELS.goForward),
   reload: () => done(CHANNELS.reload),
+  showTab: (index) => done(CHANNELS.showTab, index),
+  closeTab: (index) => done(CHANNELS.closeTab, index),
   onTabState: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseTabState(raw));
     ipcRenderer.on(CHANNELS.tabState, receive);
