@@ -167,5 +167,15 @@ export const RunEvent = Schema.Union([
   }),
   Schema.Struct({ ...Ended.fields, ...at }),
   Schema.Struct({ ...AsksProvider.fields, ...at }),
+  /**
+   * A file a page in the tab downloaded, by the agent's act or the person's: the name it was kept
+   * under in the application's `downloads` folder, or the page's name for it when it was not kept.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("download"),
+    file: Schema.String,
+    kept: Schema.Boolean,
+    ...at,
+  }),
 ]);
 export type RunEvent = typeof RunEvent.Type;
