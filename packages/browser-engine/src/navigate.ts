@@ -2,6 +2,7 @@
 // from the reader's last read, and ApplyCalm loads the address it allows. A link is never clicked.
 import type { Event, WebContents, WebContentsWillRedirectEventParams } from "electron";
 import { decideNavigate, type NavigateRefusal, type Target } from "./guard/navigate.ts";
+import { agentMoves } from "./presses.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
 
@@ -126,7 +127,8 @@ export function navigateWithin(limit: number) {
         namedHosts: reader.namedHosts(),
       });
       if (decision.verdict === "refuse") return { refused: decision.reason };
-      const ended = await load(page, decision.address, limit);
+      // A page the agent opens may send the form of a tab its site opened, which needs a new press.
+      const ended = await agentMoves(() => load(page, decision.address, limit));
       if (!("parsed" in ended)) return ended;
       // A page's own script can still move the tab to a restricted site, which layer 5 refuses.
       if (refusalAt(page.getURL()) === "restricted_site") return { refused: "restricted_site" };

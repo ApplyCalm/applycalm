@@ -29,17 +29,25 @@ export const agentActing = (): boolean => running > 0;
 export const agentActsOn = (page: WebContents): boolean => (actingOn.get(page) ?? 0) > 0;
 
 /**
- * Runs `act` as the agent's on `page`, so input to `page` while it runs is the act's, never the
- * person's. A press before it no longer counts, so what any page sends after it needs a new press.
+ * Runs `move`, a step of the agent's such as opening a page, which sends no input. A press before
+ * it no longer counts, and none while it runs is noted, so what any page sends needs a new press.
  */
-export async function asAgent<A>(page: WebContents, act: () => Promise<A>): Promise<A> {
+export async function agentMoves<A>(move: () => Promise<A>): Promise<A> {
   started += 1;
   running += 1;
-  actingOn.set(page, (actingOn.get(page) ?? 0) + 1);
   try {
-    return await act();
+    return await move();
   } finally {
     running -= 1;
+  }
+}
+
+/** Runs `act` as the agent's on `page`, as `agentMoves` does, and input to `page` is the act's. */
+export async function asAgent<A>(page: WebContents, act: () => Promise<A>): Promise<A> {
+  actingOn.set(page, (actingOn.get(page) ?? 0) + 1);
+  try {
+    return await agentMoves(act);
+  } finally {
     actingOn.set(page, (actingOn.get(page) ?? 1) - 1);
   }
 }

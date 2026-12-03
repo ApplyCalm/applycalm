@@ -239,34 +239,49 @@ async function onPressThenChoice(reader: PageReader, tab: WebContents, page: str
 }
 
 /**
- * The page opens a helper window and the person presses a key in it, then the agent chooses on the
- * page that opened it, whose list sends the helper's form: an act on any tab sends nothing (§4.4).
- * Gives the helper's path once it stops loading, which stays its own when nothing was sent. It
- * runs before the tab limit is reached, and closes the helper.
+ * The page in `tab` opens a helper window called `name` with a form, and the person presses a key
+ * in it. Gives the helper, and its path once its next navigation stops loading, which stays its
+ * own when its form was not sent: the form starts a navigation whether it leaves or not.
  */
-async function onPopupChoice(reader: PageReader, tab: WebContents, page: string) {
-  await open(reader, tab, new URL("/choice-posts-popup", page).href);
+async function pressedHelper(tab: WebContents, name: string) {
   const loaded = new Promise<WebContents>((resolve) => {
     app.once("web-contents-created", (_event, made) => {
       made.once("did-stop-loading", () => resolve(made));
     });
   });
-  await tab.mainFrame.executeJavaScript('window.helper = open("/choice-posts-here")', true);
+  const opens = `window.helper = open("/choice-posts-here", ${JSON.stringify(name)})`;
+  await tab.mainFrame.executeJavaScript(opens, true);
   const helper = await loaded;
   helper.sendInputEvent({ type: "keyDown", keyCode: "a" });
   helper.sendInputEvent({ type: "keyUp", keyCode: "a" });
-  // The helper's form starts a navigation whether it leaves or not, and stops loading either way.
-  const stopped = new Promise<string>((resolve) => {
+  const path = new Promise<string>((resolve) => {
     helper.once("did-start-navigation", () => {
       helper.once("did-stop-loading", () => resolve(new URL(helper.getURL()).pathname));
     });
   });
+  return { helper, path };
+}
+
+/**
+ * The person presses in a helper window, then the agent chooses on the page that opened it, whose
+ * list sends the helper's form, or opens a page that sends it as it loads: what the agent does on
+ * any tab sends nothing (§4.4). Gives the helper's paths. It runs before the tab limit is reached,
+ * and closes each helper.
+ */
+async function onPopupChoice(reader: PageReader, tab: WebContents, page: string) {
+  await open(reader, tab, new URL("/choice-posts-popup", page).href);
+  const chosen = await pressedHelper(tab, "chooser");
   const ref = await refOf(reader, "combobox", "Start date");
   const scope = { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal };
   const chose = await actTab(reader, scope, { kind: "select", ref, option: "March" });
-  const popupPath = await stopped;
-  helper.close();
-  return { popupChose: chose, popupPath };
+  const popupPath = await chosen.path;
+  chosen.helper.close();
+  // The page that sends it finds the helper by this name.
+  const moved = await pressedHelper(tab, "helper");
+  await open(reader, tab, new URL("/sends-helper", page).href);
+  const movePath = await moved.path;
+  moved.helper.close();
+  return { popupChose: chose, popupPath, movePath };
 }
 
 /** Everything the agent's acts answered, on the board's form and on the consent page. */
