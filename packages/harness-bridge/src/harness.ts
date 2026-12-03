@@ -11,6 +11,8 @@ export interface HarnessTurn {
   readonly compactPrompt: string;
   readonly task: string;
   readonly server: ApplyCalmServer;
+  /** Keeps each answer the agent gives the person in the turn, as it gives it. */
+  readonly said?: (words: string) => Promise<void>;
 }
 
 export interface Harness<E = never> {
