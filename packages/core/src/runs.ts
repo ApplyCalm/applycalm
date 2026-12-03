@@ -2,7 +2,7 @@
 // found and the site it asks the person to confirm (ARCHITECTURE §5 and §6.2).
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { ApplicationRoute, type ApplicationStatus } from "./applications.ts";
+import { ApplicationRoute, type ApplicationStatus, AT_WORK } from "./applications.ts";
 import { RunEndNote, RunEvent, type RunEventInput } from "./run-events.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -196,6 +196,24 @@ export const changeApplication = (
     yield* sql`UPDATE applications SET ${sql.update(changed)} WHERE id = ${application}`;
   });
 
+/**
+ * Sets the status of `application` as a turn, a card or Hand back does, only while it is one of
+ * `from`. One statement checks and writes, so a move the person made out of work stays.
+ */
+export const changeStatus = (
+  application: number,
+  status: ApplicationStatus,
+  from: readonly ApplicationStatus[] = AT_WORK,
+) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const changed = { status, updated_at: yield* now };
+    yield* sql`
+      UPDATE applications SET ${sql.update(changed)}
+      WHERE id = ${application} AND ${sql.in("status", from)}
+    `;
+  });
+
 /** Keeps a status the person chose for `application` at `at`, which its record lists (tracking.ts). */
 export const keepMove = (application: number, status: ApplicationStatus, at: string) =>
   Effect.gen(function* () {
@@ -281,7 +299,7 @@ export const askSite = (id: number, domain: string) =>
       const { application, address, host } = yield* routedSite(id, domain);
       yield* noAskWaiting(application);
       yield* append(id, [{ kind: "site", address, domain: host, at: happened }]);
-      yield* changeApplication(application, { status: "needs_you" });
+      yield* changeStatus(application, "needs_you");
     });
     yield* sql.withTransaction(asking);
   });
@@ -318,8 +336,8 @@ export const answerSite = (
         yield* sql`INSERT OR IGNORE INTO confirmed_sites ${sql.insert(row)}`;
       }
       yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);
-      const withdrawn = confirmed ? {} : { route: null, apply_url: null };
-      yield* changeApplication(application, { status: "in_progress", ...withdrawn });
+      if (!confirmed) yield* changeApplication(application, { route: null, apply_url: null });
+      yield* changeStatus(application, "in_progress");
     });
     yield* sql.withTransaction(answering);
   });

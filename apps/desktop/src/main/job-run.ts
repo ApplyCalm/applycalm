@@ -7,7 +7,7 @@ import { addressToOpen } from "@applycalm/browser-engine/address";
 import { isRestricted } from "@applycalm/browser-engine/guard/restricted";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, AT_WORK, statusOf } from "@applycalm/core/applications";
 import { handedOver } from "@applycalm/core/fill";
 import { chooseCv, skipFit } from "@applycalm/core/fit";
 import { closedBeforeApplying } from "@applycalm/core/postings";
@@ -110,6 +110,11 @@ export interface JobRuns {
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /** The person's Stop: the turn at work ends, and the run keeps that the person stopped it. */
   readonly stop: (application: number) => Promise<void>;
+  /**
+   * The person's move of `application` out of work: once every turn queued before has begun, its
+   * turn ends as their Stop ends it, and `move` is kept before a turn queued after asks to start.
+   */
+  readonly leaveWork: (application: number, move: () => Promise<void>) => Promise<void>;
   /**
    * Ends the turn of `application`, whose posting closed before the person applied, and one still
    * starting (ARCHITECTURE §6.3). The posting is kept closed first, so no turn starts after.
@@ -276,6 +281,35 @@ async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise
 const personDrives = (runs: Runs): boolean =>
   runs.working.size === 0 || [...runs.driven.values()].some((driven) => runs.taken.has(driven));
 
+/** Runs each step once every step queued before it has run. */
+function oneAtATime() {
+  let last: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(step: () => Promise<T>): Promise<T> => {
+    const done = last.then(step);
+    last = Promise.allSettled([done]);
+    return done;
+  };
+  return { inTurn, idle: () => last };
+}
+type Queue = ReturnType<typeof oneAtATime>;
+
+/**
+ * Starts the turn of `scope` once every step queued before it has run, so a second press cannot
+ * start a turn the first one misses, and answers whether it ended with its work done. `when` is
+ * asked just before. A posting closed before the person applied starts none (ARCHITECTURE §6.3),
+ * nor an application not at work.
+ */
+async function queuedTurn(runs: Runs, starting: Queue, scope: TurnScope, when: () => boolean) {
+  const { workspace } = runs.options;
+  const started = await starting.inTurn(async () => {
+    if (await workspace(closedBeforeApplying(scope.application))) return undefined;
+    if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
+    return when() ? begin(runs, scope) : undefined;
+  });
+  if (started === undefined) return false;
+  return finish(runs, scope, started);
+}
+
 /** The runs of every application, one turn at a time, since the app has one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
@@ -294,20 +328,8 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const owners = { driven: new Map<number, Driven>(), taken: new WeakSet<Driven>() };
   const runs: Runs = { options, working, asked, stoppedBy, ...owners, readerFor };
 
-  // Turns start one at a time, so a second press cannot start a turn the first one misses, and
-  // `when` is asked just before the turn starts, after every turn queued before it. A posting
-  // closed before the person applied starts none (ARCHITECTURE §6.3).
-  let starting: Promise<unknown> = Promise.resolve();
-  const queued = async (scope: TurnScope, when: () => boolean) => {
-    const begun = starting.then(async () => {
-      if (await workspace(closedBeforeApplying(scope.application))) return undefined;
-      return when() ? begin(runs, scope) : undefined;
-    });
-    starting = Promise.allSettled([begun]);
-    const started = await begun;
-    if (started === undefined) return false;
-    return finish(runs, scope, started);
-  };
+  const starting = oneAtATime();
+  const queued = (scope: TurnScope, when: () => boolean) => queuedTurn(runs, starting, scope, when);
   const next: NextTurns = {
     workspace,
     folder: options.folder,
@@ -327,9 +349,14 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     goOn: (application, link) => goOn(next, application, link),
     turnThenFit: (scope) => turnThenFit(next, scope),
     stop: (application) => stopTurn(runs, application, "byPerson"),
+    leaveWork: (application, move) =>
+      starting.inTurn(async () => {
+        await stopTurn(runs, application, "byPerson");
+        await move();
+      }),
     // A turn still starting is at work once every turn queued before has begun.
     settle: async (application) => {
-      await starting;
+      await starting.idle();
       await stopTurn(runs, application, "postingClosed");
     },
     working: (application) => working.has(application),

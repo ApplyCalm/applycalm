@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { handBack, handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
 import { dueTurn } from "../src/fit.ts";
 import { endRun, RunEnded, startRun } from "../src/runs.ts";
+import { moveApplication } from "../src/tracking.ts";
 import {
   approved,
   atTime,
@@ -128,6 +129,16 @@ void test("Hand back after a handoff that waits on the person puts the applicati
     await inStore(folder, handBack(application));
     assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
     assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
+void test("a handoff from a turn still at work after the person moved the application out of work leaves the move", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, moveApplication(application, "archived"));
+    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
+    await atTime(folder, NOW + MINUTE, handOff(fill, ready));
+    assert.deepEqual(await status(folder), [{ status: "archived" }]);
   }));
 
 void test("Hand back leaves a form ready to submit as ready", () =>

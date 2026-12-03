@@ -25,6 +25,7 @@ import {
 } from "../src/runs.ts";
 import type { RunEventInput } from "../src/run-events.ts";
 import { storageLayer } from "../src/storage.ts";
+import { moveApplication } from "../src/tracking.ts";
 import { inFolder, plain, run } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -260,6 +261,19 @@ void test("Not this site keeps the answer, confirms nothing and withdraws the ro
       confirmed: false,
       at: iso(NOW + MINUTE),
     });
+  }));
+
+void test("Not this site after the person moved the application out of work withdraws the route, and the move stays", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
+    await atTime(folder, NOW, askSite(runId, HOST));
+    await atTime(folder, NOW, endRun(runId, "ended", { kind: "ended", reason: "byPerson" }));
+    await atTime(folder, NOW, moveApplication(application, "archived"));
+    await atTime(folder, NOW + MINUTE, answerSite(application, { domain: HOST, confirmed: false }));
+    assert.deepEqual(await applyUrl(folder), [{ route: null, applyUrl: null }]);
+    const saved = await run(storageLayer(folder), listApplications);
+    assert.equal(saved[0]?.status, "archived");
   }));
 
 void test("an answer with no open ask is refused, so a second press confirms nothing more", () =>
