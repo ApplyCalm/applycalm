@@ -38,14 +38,22 @@ interface Run {
   readonly other: number;
 }
 
-/** A workspace with two applications, and the tool server of a run of the second one. */
-async function withRun(body: (run: Run) => Promise<void>) {
+/**
+ * A workspace with two applications, and the tool server of a run of the second one, which calls
+ * `answered` with the workspace and the application after each request it answers.
+ */
+async function withRun(
+  body: (run: Run) => Promise<void>,
+  answered?: (folder: string, application: number) => void,
+) {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, "route-"));
   const other = await store(folder, addApplication(UNREAD));
   const application = await store(folder, addApplication(UNREAD));
   const run = await store(folder, startRun(application, "codex"));
-  const server = await serveTools(workspaceTools({ folder, application, run }));
+  const server = await serveTools(workspaceTools({ folder, application, run }), () =>
+    answered?.(folder, application),
+  );
   try {
     await body({ server, folder, application, other });
   } finally {
@@ -88,6 +96,18 @@ void test("ac_route_propose keeps the route for the run's application only, and 
     ]);
     assert.deepEqual(await eventsOf(folder, application), ["step", "agent"]);
   }));
+
+void test("the server tells the app after each request it answers, once the call's change is kept", async () => {
+  // What the run's feed held each time the server told the app, read as it told it.
+  const told: Promise<string[]>[] = [];
+  await withRun(
+    async ({ server }) => {
+      await call(server, "ac_route_propose", ON_SITE);
+      assert.deepEqual(await told.at(-1), ["step", "agent"]);
+    },
+    (folder, application) => told.push(eventsOf(folder, application)),
+  );
+});
 
 void test("a route to a restricted site, or with no web address, is refused and kept nowhere", () =>
   withRun(async ({ server, folder, application }) => {
