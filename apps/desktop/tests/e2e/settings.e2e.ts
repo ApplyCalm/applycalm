@@ -151,6 +151,7 @@ const BRIDGE_CALLS = [
   "answerSite",
   "approveCv",
   "changeSettings",
+  "checkPosting",
   "chooseCv",
   "chooseCvFiles",
   "closeTab",
