@@ -15,6 +15,8 @@ const Tools = Schema.Struct({
   }),
   onEmployer: Called,
   onRestricted: Called,
+  attachedOnRestricted: Schema.Boolean,
+  attachedAfterRedirect: Schema.Boolean,
   toJob: Called,
   toUnknown: Called,
   toWritten: Schema.Struct({
