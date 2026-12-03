@@ -3,6 +3,8 @@
 // fill turn types their answer, which it reads in the turn's task, and hands over a ready form.
 // Claude chose these while the owner was away (Questions 15).
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
@@ -51,6 +53,13 @@ for (const language of ["en", "ar"] as const) {
         await card.getByText(ANSWER).waitFor();
         await card.getByText(say("question.saved")).waitFor();
         await untilEnded(page, "ended");
+        // The application's folder keeps the answer given (ARCHITECTURE §6.1).
+        const applications = join(app.userData, "workspace", "applications");
+        const [dir = ""] = readdirSync(applications);
+        assert.deepEqual(
+          JSON.parse(readFileSync(join(applications, dir, "answers.json"), "utf8")),
+          [{ question: WHY, answer: ANSWER }],
+        );
         const tab = tabPage(app, FORM);
         assert.equal(await tab.locator("#question_why").inputValue(), ANSWER);
         const [application] = await page.evaluate(() => window.applycalm.listApplications());
