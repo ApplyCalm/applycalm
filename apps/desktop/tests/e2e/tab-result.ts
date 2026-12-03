@@ -53,6 +53,7 @@ export const readResult = Schema.decodeUnknownSync(
       }),
       employer: Schema.Record(Schema.String, Schema.Union([Schema.Number, Schema.Boolean])),
     }),
+    limited: Schema.Record(Schema.String, Schema.Unknown),
     downloads: Schema.Array(Schema.Unknown),
   }),
 );
