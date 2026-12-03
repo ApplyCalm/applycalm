@@ -70,6 +70,8 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string,
     const listed = await agent.call("tools/list", {});
     const onEmployer = await agent.call("tools/call", read);
     await tab.loadURL(account);
+    // Asked in turn, so it comes after whatever the move to the restricted site set going.
+    const attachedOnRestricted = await reader.inTurn(async () => tab.debugger.isAttached());
     const onRestricted = await agent.call("tools/call", read);
     const toJob = await navigate({ kind: "job-link" });
     const toUnknown = await navigate({ kind: "snapshot-link", ref: "e999" });
@@ -83,6 +85,11 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string,
     const clicked = await act({ kind: "click", ref: refIn(tree, "button", "Submit application") });
     const unknown = await act({ kind: "type", ref: "e9999", text: "Rana" });
     const hovered = await act({ kind: "hover", ref: first });
+    // A load the person starts that a redirect ends on a restricted site, once it commits there.
+    const redirected = once(tab, "did-navigate");
+    await tab.loadURL(new URL("/to-account", page).href);
+    await redirected;
+    const attachedAfterRedirect = await reader.inTurn(async () => tab.debugger.isAttached());
     return {
       typed: typed.result,
       clicked: clicked.result,
@@ -91,6 +98,8 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string,
       listed: listed.result,
       onEmployer: onEmployer.result,
       onRestricted: onRestricted.result,
+      attachedOnRestricted,
+      attachedAfterRedirect,
       toJob: toJob.result,
       toUnknown: toUnknown.result,
       toWritten,
