@@ -14,7 +14,10 @@ import { atWork } from "../applications/live-record.ts";
 import type { Application, Status } from "../preview/model.ts";
 import { type FitPick, FitPickContext, type RunActions, RunActionsContext } from "./run-actions.ts";
 
-/** Application `id` and its runs, read again each time the main process says its feed changed. */
+/**
+ * Application `id` and its runs, read again each time the main process says its feed changed. As it
+ * opens, the main process asks whether its posting is still open (ARCHITECTURE §6.3).
+ */
 function useJob(id: string): JobView | undefined {
   const [view, setView] = useState<JobView>();
   useEffect(() => {
@@ -24,6 +27,7 @@ function useJob(id: string): JobView | undefined {
       if (current) setView(job);
     };
     void read();
+    void window.applycalm.checkPosting(id);
     const stop = window.applycalm.onJobChanged((changed) => {
       if (changed === id) void read();
     });

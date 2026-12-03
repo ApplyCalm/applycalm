@@ -2,7 +2,7 @@
 // application system's structure, and notes every request, so a test can show that no
 // attempt to submit reached the site. It runs on Electron's Node, so it uses no Bun API.
 import { readFile } from "node:fs/promises";
-import { createServer, type Server, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 
 /** One request the server received. `submit` is true for a POST to a form's action. */
@@ -10,11 +10,17 @@ export interface FormRequest {
   readonly method: string;
   readonly path: string;
   readonly submit: boolean;
+  /** The user agent that asked, the tab's or the posting watch's. */
+  readonly agent: string;
+  /** Whether a cookie came with the request, as a signed-in tab sends one. */
+  readonly cookie: boolean;
 }
 
 export interface FormServer {
   readonly pageUrl: (page: PageName) => string;
   readonly requests: readonly FormRequest[];
+  /** Makes the page at `address`, its query too, answer 410 from now on, as a closed posting. */
+  readonly closePosting: (address: string) => void;
   readonly close: () => Promise<void>;
 }
 
@@ -55,6 +61,18 @@ const actions: ReadonlySet<string> = new Set(
   Object.values(PAGES).flatMap((page) => ("action" in page ? [page.action] : [])),
 );
 
+/** What the server notes of `request` for `path`. */
+function noted(request: IncomingMessage, path: string): FormRequest {
+  const method = request.method ?? "";
+  return {
+    method,
+    path,
+    submit: method === "POST" && actions.has(path),
+    agent: request.headers["user-agent"] ?? "",
+    cookie: request.headers.cookie !== undefined,
+  };
+}
+
 function listen(server: Server): Promise<number> {
   return new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -73,11 +91,11 @@ export async function startFormServer(): Promise<FormServer> {
   // Chromium puts the form in a frame of its own process, as a real embedded board is.
   let board = "";
   const held: { parsing?: ServerResponse; next?: ServerResponse } = {};
+  const closed = new Set<string>();
   const server = createServer((request, response) => {
-    const method = request.method ?? "";
-    const path = new URL(request.url ?? "/", "http://form.invalid").pathname;
-    const submit = method === "POST" && actions.has(path);
-    requests.push({ method, path, submit });
+    const { pathname: path, search } = new URL(request.url ?? "/", "http://form.invalid");
+    const { method, submit } = noted(request, path);
+    requests.push(noted(request, path));
     // The body is read to its end so the sender sees a finished request.
     request.resume();
     const page = method === "GET" ? pages.get(path) : undefined;
@@ -113,7 +131,8 @@ export async function startFormServer(): Promise<FormServer> {
       response.writeHead(200, { "content-type": "application/pdf", ...attachment }).end("%PDF-1.4");
       return;
     }
-    if (submit) response.writeHead(200, HTML).end(RECEIVED);
+    if (closed.has(path + search)) response.writeHead(410).end();
+    else if (submit) response.writeHead(200, HTML).end(RECEIVED);
     else if (page === undefined) response.writeHead(404).end();
     else response.writeHead(200, HTML).end(page.replaceAll("{{board}}", board));
   });
@@ -122,6 +141,10 @@ export async function startFormServer(): Promise<FormServer> {
   return {
     pageUrl: (page) => `http://127.0.0.1:${port}/${page}`,
     requests,
+    closePosting: (address) => {
+      const posting = new URL(address);
+      closed.add(posting.pathname + posting.search);
+    },
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections();
