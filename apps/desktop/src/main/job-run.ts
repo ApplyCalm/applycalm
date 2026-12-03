@@ -10,6 +10,7 @@ import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapsh
 import { addApplication } from "@applycalm/core/applications";
 import { handedOver } from "@applycalm/core/fill";
 import { chooseCv, skipFit } from "@applycalm/core/fit";
+import { closedBeforeApplying } from "@applycalm/core/postings";
 import { addRunEvent, answerSite, endRun, startRun } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -106,6 +107,11 @@ export interface JobRuns {
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /** The person's Stop: the turn at work ends, and the run keeps that the person stopped it. */
   readonly stop: (application: number) => Promise<void>;
+  /**
+   * Ends the turn of `application`, whose posting closed before the person applied, and one still
+   * starting (ARCHITECTURE §6.3). The posting is kept closed first, so no turn starts after.
+   */
+  readonly settle: (application: number) => Promise<void>;
   /** Whether a turn of `application` is at work now. */
   readonly working: (application: number) => boolean;
   /** The provider the last turn of `application` asked about, which the person confirmed. */
@@ -253,6 +259,14 @@ async function finish(runs: Runs, scope: TurnScope, begun: Begun): Promise<boole
   }
 }
 
+/** Ends the turn of `application` at work, kept as stopped `by` the person or the posting watch. */
+async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise<void> {
+  const fiber = runs.working.get(application);
+  if (fiber === undefined) return;
+  runs.stoppedBy.set(fiber, by);
+  await stopFiber(fiber);
+}
+
 /** Whether no turn drives the tab, or the person took it from the one that does. */
 const personDrives = (runs: Runs): boolean =>
   runs.working.size === 0 || [...runs.driven.values()].some((driven) => runs.taken.has(driven));
@@ -276,10 +290,14 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const runs: Runs = { options, working, asked, stoppedBy, ...owners, readerFor };
 
   // Turns start one at a time, so a second press cannot start a turn the first one misses, and
-  // `when` is asked just before the turn starts, after every turn queued before it.
+  // `when` is asked just before the turn starts, after every turn queued before it. A posting
+  // closed before the person applied starts none (ARCHITECTURE §6.3).
   let starting: Promise<unknown> = Promise.resolve();
   const queued = async (scope: TurnScope, when: () => boolean) => {
-    const begun = starting.then(() => (when() ? begin(runs, scope) : undefined));
+    const begun = starting.then(async () => {
+      if (await workspace(closedBeforeApplying(scope.application))) return undefined;
+      return when() ? begin(runs, scope) : undefined;
+    });
     starting = Promise.allSettled([begun]);
     const started = await begun;
     if (started === undefined) return false;
@@ -302,11 +320,11 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     start: (sent) => startJob(options, next, sent),
     goOn: (application, link) => goOn(next, application, link),
     turnThenFit: (scope) => turnThenFit(next, scope),
-    stop: async (application) => {
-      const fiber = working.get(application);
-      if (fiber === undefined) return;
-      stoppedBy.set(fiber, "byPerson");
-      await stopFiber(fiber);
+    stop: (application) => stopTurn(runs, application, "byPerson"),
+    // A turn still starting is at work once every turn queued before has begun.
+    settle: async (application) => {
+      await starting;
+      await stopTurn(runs, application, "postingClosed");
     },
     working: (application) => working.has(application),
     asked: (application) => asked.get(application),

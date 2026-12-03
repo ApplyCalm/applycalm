@@ -70,6 +70,7 @@ export const CHANNELS = {
   sendJobMessage: "job:message",
   moveApplication: "applications:move",
   getRecord: "applications:record",
+  checkPosting: "applications:check-posting",
   listSavedAnswers: "answers:list",
   editSavedAnswer: "answers:edit",
   removeSavedAnswer: "answers:remove",
@@ -166,6 +167,11 @@ export interface ApplyCalmBridge {
   readonly moveApplication: (move: Move) => Promise<void>;
   /** The record of an application, which the Applications page shows beside its row. */
   readonly getRecord: (application: string) => Promise<KeptRecord>;
+  /**
+   * Asks whether the posting of an application the person opened is still open (ARCHITECTURE
+   * §6.3). When it closed, the main process tells the page as it tells of a changed feed.
+   */
+  readonly checkPosting: (application: string) => Promise<void>;
   /** Every answer the person saved on a question card, the one changed last first. */
   readonly listSavedAnswers: () => Promise<readonly SavedAnswer[]>;
   /** Keeps the person's new words for a saved answer. */

@@ -10,7 +10,8 @@ import {
 import { useTranslation } from "react-i18next";
 import type { Application, Status } from "../preview/model.ts";
 import { Button, Dot, FOCUS, Icon, SidebarButton } from "@applycalm/ui";
-import { closedBeforeApplying, PostingMark } from "../applications/PostingMark.tsx";
+import { closedBeforeApplying } from "../applications/closed-posting.ts";
+import { PostingMark } from "../applications/PostingMark.tsx";
 import { useCvKeep } from "./cv-keep.ts";
 import { Facts } from "./Facts.tsx";
 import { useFitPick, useRunActions } from "./run-actions.ts";
@@ -101,14 +102,18 @@ function ApproveAction() {
   );
 }
 
-/** The one main action the application's state asks for, or none while the agent works. */
+/**
+ * The one main action the application's state asks for, or none while the agent works, or once
+ * the posting closed before the person applied.
+ */
 function MainAction({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
   const actions = useRunActions();
   // The employer's site is confirmed in its card only, beside the address it names, and a form
   // the agent handed over goes on in the browser, with Hand back beside the driving mark.
   const elsewhere = application.waiting === "site" || application.waiting === "form";
-  if (application.waiting === undefined || elsewhere) return null;
+  if (application.waiting === undefined || elsewhere || closedBeforeApplying(application))
+    return null;
   if (application.waiting === "ready")
     return (
       <Button kind="main" icon={CircleCheck} onClick={() => actions?.move("applied")}>
