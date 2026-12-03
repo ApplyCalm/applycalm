@@ -4,6 +4,7 @@ import {
   clock,
   dayMonth,
   duration,
+  isolated,
   moneyRange,
   sinceShort,
   year,
@@ -59,4 +60,9 @@ void test("in Arabic, a range of money names its currency in words, with no symb
 void test("a year is written with no group separator, in each language", () => {
   assert.equal(year(2022, "en"), "2022");
   assert.equal(year(2022, "ar"), "2022");
+});
+
+void test("a person's own words set in the app's line keep their own direction, isolated", () => {
+  // A CV named in Arabic and Latin letters, inside an English line, as the CV's chip shows it.
+  assert.equal(isolated("CV دعم Support"), "⁨CV دعم Support⁩");
 });

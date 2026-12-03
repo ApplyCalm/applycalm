@@ -32,6 +32,12 @@ export function sinceShort(then: Date, now: Date, language: Language): string {
   return dayMonth(then, language);
 }
 
+/**
+ * `text` the person wrote, set in a line of the app's own words, between Unicode's first-strong
+ * isolate and its pop, so its direction neither takes nor changes the line's.
+ */
+export const isolated = (text: string): string => `\u2068${text}\u2069`;
+
 export function dayMonth(date: Date, language: Language): string {
   return new Intl.DateTimeFormat(language, { day: "numeric", month: "short" }).format(date);
 }
