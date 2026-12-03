@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button, FOCUS, IconButton } from "@applycalm/ui";
 import { Schema } from "effect";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
+import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
 
 /**
@@ -57,33 +58,27 @@ interface AddressProps {
   readonly onAnswer: () => void;
 }
 
-/**
- * The address the person types. What they type stays while the tab's address changes under it,
- * as a file a load answers with changes it, and once they send it, the tab's next address shows.
- */
+/** The address the person types, kept as `address-draft.ts` says. */
 function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
   const { t } = useTranslation();
-  const [typed, setTyped] = useState<string | undefined>(undefined);
-  const [sent, setSent] = useState(false);
+  const [draft, setDraft] = useState(NO_DRAFT);
   const [refused, setRefused] = useState(false);
   const [lastShown, setLastShown] = useState(shown);
   if (shown !== lastShown) {
     setLastShown(shown);
-    if (sent) {
-      setTyped(undefined);
-      setSent(false);
-    }
+    setDraft(tabMoved(draft));
   }
-  const text = typed ?? shown;
+  const text = draft.typed ?? shown;
   const submit = async () => {
+    const sending = text;
     // The bridge refuses an address it cannot take, which is the person's mistake, not a trouble.
-    if (!Schema.is(AddressTextSchema)(text)) {
+    if (!Schema.is(AddressTextSchema)(sending)) {
       setRefused(true);
       return;
     }
-    const opened = await window.applycalm.openPage(text);
-    setRefused(!opened);
-    setSent(opened);
+    const done = await window.applycalm.openPage(sending);
+    setRefused(!done);
+    if (done) setDraft((now) => opened(now, sending));
     onAnswer();
   };
   return (
@@ -105,10 +100,9 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
         placeholder={t("browser.typeAddress")}
         value={text}
         onChange={(event) => {
-          setTyped(event.target.value);
+          const edit = event.target.value;
+          setDraft((now) => typed(now, edit));
           setRefused(false);
-          // A new draft is not the address sent, so the tab's next address leaves it in place.
-          setSent(false);
         }}
         className={`h-8 min-w-0 flex-1 rounded-control bg-sunken px-3 text-small text-ink placeholder:text-ink-muted aria-invalid:outline-2 aria-invalid:outline-danger ${FOCUS}`}
       />
