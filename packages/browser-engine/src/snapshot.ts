@@ -41,6 +41,11 @@ export interface PageReader {
   readonly inRead: <A>(
     use: (tab: Page, seen: ReadonlyMap<string, Seen>) => Promise<A>,
   ) => Promise<A | undefined>;
+  /**
+   * Runs `step` once every read and act before it has ended, and holds each after it until it
+   * ends, as a move between pages does, so no act runs on a page the tab is leaving.
+   */
+  readonly inTurn: <A>(step: () => Promise<A>) => Promise<A>;
   /** Ends the reader and Playwright's connection. The tab stays open, and the person keeps using it. */
   readonly close: () => Promise<void>;
 }
@@ -308,6 +313,7 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
   };
   return {
     snapshot: () => inTurn(readInTime),
+    inTurn,
     inRead: (use) =>
       inTurn(async () => {
         const [open, shown] = [playwright.current(), seen];
