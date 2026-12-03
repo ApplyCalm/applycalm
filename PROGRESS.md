@@ -44,13 +44,13 @@ Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: `answers.jso
 30. As its own task, which the owner reads line by line (rule 28): CodeRabbit found on pull request 51 that the Codex probe starts the app server without the lockdown's launch arguments, so a plugin can sync before the locked thread starts. Give the probe the arguments that do not hide what it reads, and record a probe on a person's own setup apart from the locked turn.
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
 32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
-33. Done on 2026-12-03: `bun run desktop:build` bundles the relay.
-34. Done on 2026-12-03 (107): Playwright leaves a restricted site's page.
+33. Done on 2026-12-03.
+34. Done on 2026-12-03 (107).
 35. Done on 2026-12-03 (105).
 36. Done on 2026-12-03 (100, 101).
 37. Done on 2026-12-03 (103, 108).
-38. Done on 2026-12-03: 58 and 67 are merged, and `server.ts` keeps both.
-39. Done on 2026-12-03: the browser stack is merged, and `tab-run.ts` takes `connect` from `src/mcp-client.ts`.
+38. Done on 2026-12-03.
+39. Done on 2026-12-03.
 40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
 41. For a job link on LinkedIn or Indeed, ask for the company and role and start a run from them, as the owner chose on 2026-12-02 (ARCHITECTURE §5): turn on the harness's read-only web search for that run, a lockdown change, and count a host a search result names as named for layer 1, a guard change, each its own task (rule 28). First read in Codex's source and T3 Code's how the app server reports a search and its results.
 42. Give each application its own tab (Next 12). Today the app has one, so a run that starts stops the one at work, and an application's named hosts, kept in its page reader, are lost when another runs or the app restarts. Child tabs stay too, and download for the new one (Questions 23).
@@ -72,7 +72,7 @@ Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: `answers.jso
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
-61. Answer CodeRabbit's review of 75 (23 findings), each fix test first. Races: two CV approvals write files in turn; two answers write `answers.json` in turn; two downloads' feed notes overwrite each other; two screens act on a late answer; a newer address draft is cleared. A download's feed write, a throwing placement and the reader's `end()` after a failed connection rise unhandled. An act can change the page after its turn ended, `personDrives` is false while tailoring, a CV name is not bidi-isolated, the ready card counts a later fill, the migrations check misses an escaped backtick, a bridge test accepts an unavailable tool, and posting-watch.e2e.ts can miss its check. Not changed: `ac_handoff`'s tab id is Questions 14's, and realpath gives an upload's letter case as stored.
+61. Answer CodeRabbit's review of 75 (23 findings), each fix test first. Races: two CV approvals write files in turn; two answers write `answers.json` in turn; two downloads' feed notes overwrite each other; two screens act on a late answer; a newer address draft is cleared. A download's feed write, a throwing placement and the reader's `end()` after a failed connection rise unhandled. An act can change the page after its turn ended, a CV name is not bidi-isolated, the ready card counts a later fill, the migrations check misses an escaped backtick, a bridge test accepts an unavailable tool, and posting-watch.e2e.ts can miss its check. Not changed: `ac_handoff`'s tab id is Questions 14's, `personDrives` counts any turn at work, as a first turn moves the tab without driving it, and realpath gives an upload's letter case as stored.
 
 ## Questions
 
