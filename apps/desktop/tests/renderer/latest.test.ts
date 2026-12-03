@@ -1,7 +1,7 @@
 // A page keeps only its latest read, so an older read that ends later never shows stale rows.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { latestReads } from "../../src/renderer/latest.ts";
+import { latestMoves, latestReads } from "../../src/renderer/latest.ts";
 
 /** A read the test ends when it chooses, with `value`. */
 function held(value: string) {
@@ -39,4 +39,22 @@ void test("nothing is kept once the page stops reading", async () => {
   late.end();
   await reading;
   assert.deepEqual(kept, []);
+});
+
+void test("a move leads until a newer move begins", () => {
+  const moves = latestMoves();
+  const older = moves.begin();
+  assert.equal(older(), true);
+  const newer = moves.begin();
+  assert.deepEqual([older(), newer()], [false, true]);
+});
+
+// Found by the council on #112: a move that ends after the person chose another row, even one
+// they then chose again, leads nowhere.
+void test("a move begun before the page shows another row leads no more, even back on its row", () => {
+  const moves = latestMoves();
+  const moving = moves.begin();
+  moves.shown();
+  moves.shown();
+  assert.equal(moving(), false);
 });

@@ -79,7 +79,7 @@ const bridge: ApplyCalmBridge = {
   handBack: (application) => done(CHANNELS.handBack, application),
   answerQuestion: (answer) => done(CHANNELS.answerQuestion, answer),
   sendJobMessage: (message) => done(CHANNELS.sendJobMessage, message),
-  moveApplication: (move) => done(CHANNELS.moveApplication, move),
+  moveApplication: (move) => answeredTrue(CHANNELS.moveApplication, move),
   getRecord: async (application) =>
     parseRecord(await ipcRenderer.invoke(CHANNELS.getRecord, application)),
   checkPosting: (application) => done(CHANNELS.checkPosting, application),

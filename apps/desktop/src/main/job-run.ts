@@ -115,12 +115,13 @@ export interface JobRuns {
    * The person's move of `application` out of work: once every turn queued before has begun, its
    * turn ends as their Stop ends it, and `move` is kept before a turn queued after asks to start.
    * A later move of theirs, which `latest` tells of, leaves the turn and the status as it made them.
+   * Gives whether `move` was kept.
    */
   readonly leaveWork: (
     application: number,
     move: () => Promise<void>,
     latest: () => boolean,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /**
    * Ends the turn of `application`, whose posting closed before the person applied, and one still
    * starting (ARCHITECTURE §6.3). The posting is kept closed first, so no turn starts after.
@@ -350,9 +351,11 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     stop: (application) => stopTurn(runs, application, "byPerson"),
     leaveWork: (application, move, latest) =>
       starting.inTurn(async () => {
-        if (!latest()) return;
+        if (!latest()) return false;
         await stopTurn(runs, application, "byPerson");
-        if (latest()) await move();
+        if (!latest()) return false;
+        await move();
+        return true;
       }),
     // A turn still starting is at work once every turn queued before has begun.
     settle: async (application) => {

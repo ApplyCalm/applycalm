@@ -72,10 +72,13 @@ const actionsFor = (application: string): RunActions => ({
   },
 });
 
-/** Keeps the person's move. An application moved out of work opens its record (Questions 16). */
+/**
+ * Keeps the person's move. An application moved out of work opens its record (Questions 16),
+ * unless a later move of theirs stood in its place.
+ */
 async function moved(application: string, status: Status): Promise<void> {
-  await window.applycalm.moveApplication({ application, status });
-  if (!atWork(status)) location.hash = `#applications/${application}`;
+  const kept = await window.applycalm.moveApplication({ application, status });
+  if (kept && !atWork(status)) location.hash = `#applications/${application}`;
 }
 
 /** Whether the message box holds a message the main process takes (Questions 19). */
