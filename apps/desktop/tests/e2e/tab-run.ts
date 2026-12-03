@@ -253,6 +253,30 @@ async function readLimited(tab: WebContents, page: string) {
   }
 }
 
+// The form's first field takes no typing until its page's script allows it, a moment later.
+const LATE_FIELD = `const field = document.getElementById("first_name");
+field.disabled = true;
+setTimeout(() => { field.disabled = false; }, 500);`;
+
+/**
+ * What an act and a move between pages give when the agent asks for both at once, the act still
+ * waiting on a field its page allows a moment later.
+ */
+async function navigateDuringAct(reader: PageReader, tab: WebContents, page: string) {
+  const go = (path: string) =>
+    navigateTab(tab, reader, new URL(path, page).href, { kind: "job-link" });
+  await go("/greenhouse");
+  const read = await reader.snapshot();
+  const ref = refIn("read" in read ? read.read.tree : "", "textbox", "First name *");
+  await tab.executeJavaScript(LATE_FIELD, true);
+  const scope = { folder: "", confirmedHosts: [new URL(page).hostname] };
+  const [acted, moved] = await Promise.all([
+    actTab(reader, scope, { kind: "type", ref, text: "Rana" }),
+    go("/links"),
+  ]);
+  return { acted, moved };
+}
+
 interface Downloaded {
   readonly name: string;
   readonly completed: boolean;
@@ -302,6 +326,7 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
     whileParsing: await navigateWhileParsing(reader, tab.page, page),
     fromStillLoading: await navigateFromStillLoading(reader, tab.page, page),
     blocked: await navigateBlocked(reader, tab.page, page),
+    duringAct: await navigateDuringAct(reader, tab.page, page),
   };
   const acted = await actAsAgent(reader, tab.page, page, join(dirname(result), "act"));
   const owned = await ownAsPerson(reader, tab.page, page);
