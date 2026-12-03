@@ -132,7 +132,13 @@ function connectionTo(page: WebContents, limit: number) {
     end: async () => {
       const ending = connection;
       connection = undefined;
-      if (ending !== undefined) await (await ending).browser.close();
+      // A connection that never opened has nothing to close. Its failure went to the read that
+      // asked for it, or came after that read's time was up and it gave read_timed_out.
+      const opened = await ending?.then(
+        (made) => made,
+        () => undefined,
+      );
+      await opened?.browser.close();
     },
   };
 }
