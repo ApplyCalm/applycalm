@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { Fragment, useId } from "react";
+import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { clock, count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -259,14 +259,41 @@ function Answered({ item }: { readonly item: Item<"question"> }) {
   );
 }
 
+/**
+ * The person's answer, the agent's draft at first, and whether to save it for later applications,
+ * which a question about this job only does not offer. The header's Go to question finds it.
+ */
 function AnswerForm({ item }: { readonly item: Item<"question"> }) {
   const { t } = useTranslation();
+  const actions = useRunActions();
+  const [text, setText] = useState(item.draft);
+  const [save, setSave] = useState(false);
+  const { number } = item;
+  const send = () => {
+    if (actions !== undefined && number !== undefined)
+      actions.answerQuestion(number, text.trim(), save);
+  };
   return (
-    <form onSubmit={(event) => event.preventDefault()} className="mt-3 flex flex-col gap-3">
-      <TextField label={t("question.answer")} defaultValue={item.draft} multiline rows={5} />
+    <form
+      data-part="answer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+      className="mt-3 flex flex-col gap-3"
+    >
+      <TextField
+        label={t("question.answer")}
+        defaultValue={item.draft}
+        multiline
+        rows={5}
+        onChange={setText}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <CheckboxField label={t("question.save")} />
-        <Button type="submit" kind="main" icon={Send} pointing>
+        {item.saveable === false ? null : (
+          <CheckboxField label={t("question.save")} onCheckedChange={setSave} />
+        )}
+        <Button type="submit" kind="main" icon={Send} pointing disabled={text.trim() === ""}>
           {t("question.send")}
         </Button>
       </div>

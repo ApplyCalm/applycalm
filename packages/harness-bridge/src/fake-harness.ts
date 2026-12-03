@@ -49,6 +49,38 @@ export function withRefs(call: FakeCall, tree: string): FakeCall {
   return { name: call.name, arguments: { action: { ...action, ref: found[0] } } };
 }
 
+// An act whose text the script names as the person's answer to a question, which the task holds.
+const AnswerOf = Schema.Struct({ answerOf: Schema.String });
+const asAnswerOf = Schema.decodeUnknownOption(AnswerOf);
+const answersOf = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      answers: Schema.Array(Schema.Struct({ question: Schema.String, answer: Schema.String })),
+    }),
+  ),
+);
+
+/**
+ * The call with the text its act names by `{ answerOf: question }` given the person's answer to
+ * that question in the data on the last line of `task`, as the agent reads it. Any other call goes
+ * as it is.
+ */
+export function withAnswers(call: FakeCall, task: string): FakeCall {
+  const acting = asActing(call.arguments);
+  if (Option.isNone(acting)) return call;
+  const { action } = acting.value;
+  const named = asAnswerOf(action["text"]);
+  if (Option.isNone(named)) return call;
+  const { answerOf } = named.value;
+  const data = answersOf(task.slice(task.lastIndexOf("\n") + 1));
+  const given = Option.isSome(data)
+    ? data.value.answers.find((answer) => answer.question === answerOf)
+    : undefined;
+  if (given === undefined)
+    throw new Error(`The turn's task holds no answer to ${JSON.stringify(answerOf)}`);
+  return { name: call.name, arguments: { action: { ...action, text: given.answer } } };
+}
+
 /** A harness whose every turn makes `calls`, in order, then ends as `end` says. */
 export function fakeHarness(calls: readonly FakeCall[], end: FakeEnd = {}): Harness<Error> {
   const { ended = "completed", fails, stops, waits = false } = end;
@@ -61,7 +93,10 @@ export function fakeHarness(calls: readonly FakeCall[], end: FakeEnd = {}): Harn
           let tree = "";
           // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
           for (const call of calls) {
-            const reply = await connection.call("tools/call", withRefs(call, tree));
+            const reply = await connection.call(
+              "tools/call",
+              withRefs(withAnswers(call, turn.task), tree),
+            );
             tree = Option.match(treeOf(reply), {
               onNone: () => tree,
               onSome: (read) => read.result.structuredContent.tree,

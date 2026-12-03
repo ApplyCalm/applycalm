@@ -1,0 +1,77 @@
+// What the fill turn's end-to-end tests share: the fake agent's calls on the board's form, the
+// turns up to the fill, and the steps from the job link to it (Questions 14 and 15).
+import type { Page } from "playwright-core";
+import { type RunningApp, STEP_MS } from "./app.ts";
+import { FIT_TURN, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
+import { endings, firstTurnCalls, untilKind } from "./job-steps.ts";
+import type { Say } from "./messages.ts";
+
+export const SUMMARY = "Frontend engineer who builds the map renderers couriers read.";
+const TAILOR_TURN = {
+  calls: [
+    {
+      name: "ac_resume_propose_diff",
+      arguments: { patches: [{ kind: "replace_summary", text: SUMMARY, cites: [1] }] },
+    },
+  ],
+};
+
+const named = (role: string, name: string) => ({ refOf: { role, name } });
+export const read = { name: "ac_browser_snapshot", arguments: {} };
+const act = (action: object) => ({ name: "ac_browser_act", arguments: { action } });
+/** Types `text` into the textbox the latest read names `name`. */
+export const type = (name: string, text: unknown) =>
+  act({ kind: "type", ref: named("textbox", name), text });
+export const upload = (name: string, path: string) =>
+  act({ kind: "upload", ref: named("button", name), path });
+export const click = (name: string) => act({ kind: "click", ref: named("button", name) });
+export const handoff = (reason: string, message: string) => ({
+  name: "ac_handoff",
+  arguments: { reason, message },
+});
+
+/** The turns from the CV import to the fill: the first turn on `form`, the fit and tailoring. */
+export const turnsIn = (language: "en" | "ar", form: string, fills: readonly object[]) => [
+  importTurn(language),
+  { calls: firstTurnCalls(form) },
+  FIT_TURN,
+  TAILOR_TURN,
+  ...fills,
+];
+
+/** The tab's own page at `form`, as the DevTools connection sees it. */
+export function tabPage(app: RunningApp, form: string): Page {
+  const pages = app.page
+    .context()
+    .browser()
+    ?.contexts()
+    .flatMap((context) => context.pages());
+  const tab = pages?.find((page) => page.url() === form);
+  if (tab === undefined) throw new Error("No page of the app shows the form");
+  return tab;
+}
+
+/** Goes from the job link `form` to the fill turn, past Tailor and fill and Approve CV. */
+export async function toFill(page: Page, say: Say, form: string) {
+  await importCvs(page);
+  const fit = await toFitCard(page, say, { link: form, form });
+  await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+  await page.getByText(SUMMARY).waitFor({ timeout: STEP_MS });
+  const header = page.locator("header");
+  await header.getByRole("button", { name: say("workspace.approveCv") }).click();
+  await untilKind(page, "filled");
+}
+
+/** The browser pane, whose bar holds the driving mark and Take control or Hand back. */
+export const browserBar = (page: Page) => page.locator('section[data-part="browser"]');
+
+/** Waits until the application's last run ended as `ending` says, such as "ended: tookControl". */
+export async function untilEnded(page: Page, ending: string): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  const ended = async (): Promise<void> => {
+    if ((await endings(page)).at(-1) === ending) return;
+    if (Date.now() > deadline) throw new Error(`The last run did not end as ${ending} in time`);
+    await ended();
+  };
+  await ended();
+}

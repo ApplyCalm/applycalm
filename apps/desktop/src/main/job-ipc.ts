@@ -4,6 +4,7 @@ import { ApplicationNotFound, listApplications } from "@applycalm/core/applicati
 import { handBack } from "@applycalm/core/fill";
 import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
+import { answerQuestion } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -16,6 +17,8 @@ import {
   type CvChoice,
   CvChoiceSchema,
   type JobView,
+  type QuestionAnswer,
+  QuestionAnswerSchema,
   type SiteAnswer,
   SentLinkSchema,
   SiteAnswerSchema,
@@ -99,6 +102,17 @@ async function handedBack(services: JobServices, id: number): Promise<void> {
 }
 
 /**
+ * Keeps the person's answer on a question card. Once none waits, the fill turn goes on, unless a
+ * turn is at work, as when the agent's turn is still ending: then Hand back goes on (Questions 15).
+ */
+async function answeredQuestion(services: JobServices, { application, ...given }: QuestionAnswer) {
+  const id = Number(application);
+  await services.workspace(answerQuestion(id, given));
+  services.changed(id);
+  if (!services.runs.working(id)) await again(services, id);
+}
+
+/**
  * Keeps the person's answer. A yes goes on to the turn that is due, the fit turn, unless a turn is
  * at work: that one goes on to it when it ends well. After "Not this site" the agent looks again
  * (ARCHITECTURE §5).
@@ -156,4 +170,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   });
   handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, Number(id)));
+  handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
+    answeredQuestion(services, given),
+  );
 }
