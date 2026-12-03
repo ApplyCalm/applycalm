@@ -69,6 +69,8 @@
   },
   "record": {
     "cvSent": "CV sent",
+    "showCv": "Show the CV",
+    "hideCv": "Hide the CV",
     "answers": "Answers given",
     "job": "Job description",
     "activity": "Activity",

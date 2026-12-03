@@ -9,6 +9,9 @@ type Drawn =
   | { readonly of: PrintableCv; readonly picture: string }
   | { readonly of: PrintableCv; readonly failed: true };
 
+// The paper the picture lies on, which stays light in dark mode.
+const PAPER = "min-h-40 overflow-hidden rounded-sheet bg-paper shadow-sheet";
+
 interface SheetProps {
   /** What the CV prints. A caller keeps it the same object while the CV is unchanged. */
   readonly printable: PrintableCv;
@@ -54,7 +57,7 @@ export function Sheet({ printable, name }: SheetProps) {
       lang={printable.language}
       dir={printable.direction}
       aria-busy={busy}
-      className="min-h-40 overflow-hidden rounded-sheet bg-paper shadow-sheet"
+      className={PAPER}
     >
       {shown === undefined ? null : "picture" in shown ? (
         <img
@@ -69,6 +72,18 @@ export function Sheet({ printable, name }: SheetProps) {
           {t("cvs.sheetFailed")}
         </p>
       )}
+    </div>
+  );
+}
+
+/** The sheet's paper with nothing on it while its CV is read, or the line that says it failed. */
+export function BlankSheet({ failed }: { readonly failed: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div data-paper="" data-sheet="" aria-busy={!failed} className={PAPER}>
+      {failed ? (
+        <p className="px-6 py-5 text-small text-ink-muted">{t("cvs.sheetFailed")}</p>
+      ) : null}
     </div>
   );
 }
