@@ -231,8 +231,24 @@ export type DueTurn = "job" | "fit" | "noCv" | "tailor" | "fill" | "none";
 const due = (turn: DueTurn) => turn;
 
 /**
+ * After Approve CV: filling, while no question waits on the person, until the agent hands over a
+ * form ready to submit with no answer of the person's given after it (questions.ts).
+ */
+const fillDue = (events: readonly RunEvent[]): DueTurn => {
+  const asked = events.filter((event) => event.kind === "question").length;
+  const answered = events.filter((event) => event.kind === "answer").length;
+  if (answered < asked) return "none";
+  const handoff = events.findLastIndex((event) => event.kind === "handoff");
+  const last = events[handoff];
+  const ready = last?.kind === "handoff" && last.reason === "ready_to_submit";
+  return ready && handoff > events.findLastIndex((event) => event.kind === "answer")
+    ? "none"
+    : "fill";
+};
+
+/**
  * After a CV was proposed: tailoring once the person chose one, until its changes are kept, then
- * filling once the person approved them, until the agent hands over a form ready to submit.
+ * filling once the person approved them.
  */
 const tailorDue = (events: readonly RunEvent[]): DueTurn => {
   const answer = events.findLast((event) => event.kind === "cvChoice" || event.kind === "skip");
@@ -241,9 +257,7 @@ const tailorDue = (events: readonly RunEvent[]): DueTurn => {
     (event) => event.kind === "tailor" || event.kind === "tailorApproved",
   );
   if (tailored === undefined) return "tailor";
-  if (tailored.kind === "tailor") return "none";
-  const handoff = events.findLast((event) => event.kind === "handoff");
-  return handoff?.kind === "handoff" && handoff.reason === "ready_to_submit" ? "none" : "fill";
+  return tailored.kind === "tailor" ? "none" : fillDue(events);
 };
 
 /** Whether `application` is applied for on the employer's site, the one route a turn fills. */
