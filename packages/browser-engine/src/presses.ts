@@ -14,6 +14,10 @@ interface Press {
 
 const pressed = new WeakMap<WebContents, Press>();
 const actingOn = new WeakMap<WebContents, number>();
+// The tabs the agent drives, each with the watch that drives it, and each press that took a tab
+// from the agent: such a press only takes it, as the owner chose on 2026-12-04.
+const driven = new WeakMap<WebContents, object>();
+const taking = new WeakSet<object>();
 // An act on one tab can make its page send the form of another tab it opened, so the acts are
 // counted across every tab, and no press made before the latest act counts.
 let started = 0;
@@ -53,12 +57,32 @@ export async function asAgent<A>(page: WebContents, act: () => Promise<A>): Prom
 }
 
 /**
+ * The agent drives `page` from now, under the watch `by`, as after Hand back: a press the person
+ * made before no longer counts, as the owner chose on 2026-12-04.
+ */
+export function agentDrivesPresses(page: WebContents, by: object): void {
+  driven.set(page, by);
+  pressed.delete(page);
+}
+
+/**
+ * The watch `by` drives `page` no more: the person took it, by `press` when a press of theirs
+ * took it, which then counts for no form.
+ */
+export function personTakes(page: WebContents, by: object, press?: object): void {
+  if (driven.get(page) === by) driven.delete(page);
+  if (press !== undefined) taking.add(press);
+}
+
+/**
  * Notes, from now on, the time `now` gives for each press of the person's in `page`. A press while
- * an act runs on any tab is not noted, as that act's page may send this one's form.
+ * an act runs on any tab is not noted, as that act's page may send this one's form. Nor is the
+ * press that takes the tab from the agent, which the watch of who drives it may hear first.
  */
 export function watchPresses(page: WebContents, now: () => number): void {
   const input = (_event: unknown, seen: { readonly type: string }) => {
-    if (presses(seen.type) && !agentActing()) pressed.set(page, { at: now(), acts: started });
+    if (!presses(seen.type) || agentActing() || driven.has(page) || taking.has(seen)) return;
+    pressed.set(page, { at: now(), acts: started });
   };
   page.on("before-mouse-event", input);
   page.on("before-input-event", input);
