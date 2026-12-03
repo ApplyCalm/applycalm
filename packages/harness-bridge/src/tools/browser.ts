@@ -91,7 +91,8 @@ const NAVIGATE_REFUSALS = {
     "A site's home address has a scheme and a host only, such as https://orchard-lane.example, with no path, query or port.",
   unnamed_host:
     "No page of this application named that host. Open the job link, or a link of a read that leads there.",
-  download: "That address answers with a file to download, which ApplyCalm does not save yet.",
+  download:
+    "That address answers with a file, not a page, so the tab stays on the page it was on. Once the job is recorded, ApplyCalm saves the file in the application's downloads folder, which no upload may use.",
 } as const;
 
 const ACT_REFUSALS = {
