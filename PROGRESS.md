@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 34. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, 82's watch of who drives the tab (ARCHITECTURE §4.3), 110's frame watch, 111's posted form in `posts.ts`, `tab.ts`, `actTab` and `inRead`, and 112's act end check, reader's end, turn gate, `personDrives` words and migrations check. Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: CodeRabbit's threads on 111 and 112, on `review-75`. Next step: `choose`, then replies on 111 and 112.
+Now: CodeRabbit's threads on 111 and 112, on `review-75`. Next step: replies on 111 and 112, then 110's threads.
 
 ## Next
 
@@ -73,7 +73,7 @@ Now: CodeRabbit's threads on 111 and 112, on `review-75`. Next step: `choose`, t
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
 61. Done on 2026-12-03 (112).
-62. Let an act change nothing when its turn ends while Playwright waits for the element, up to `ACT_MS` after the act last looked (112).
+62. Let an act change nothing when its turn ends while Playwright waits for the element or the option, up to `ACT_MS` after the act last looked (112).
 
 ## Questions
 

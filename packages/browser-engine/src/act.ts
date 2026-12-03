@@ -20,9 +20,12 @@ export interface ActScope {
   readonly ended: AbortSignal;
 }
 
+/** The failure of an act whose turn has ended, which rises past the act's own failures. */
+class TurnEnded extends Error {}
+
 /** Fails when the turn has ended, as it may while an act finds its element. */
 function stillAtWork(ended: AbortSignal): void {
-  if (ended.aborted) throw new Error("The turn has ended.");
+  if (ended.aborted) throw new TurnEnded("The turn has ended.");
 }
 
 /**
@@ -111,9 +114,14 @@ type ElementAct = Exclude<Act, { kind: "scroll" }>;
 /**
  * Chooses the option of a <select> whose value or label the agent named, as T3 Code does. A
  * dropdown a page draws itself needs clicks, so it goes to the person, as the owner chose on
- * 2026-12-02.
+ * 2026-12-02. The turn may end while the options are read, so it is looked at again after.
  */
-async function choose(element: ElementHandle, control: Control, option: string) {
+async function choose(
+  element: ElementHandle,
+  control: Control,
+  option: string,
+  ended: AbortSignal,
+) {
   if (control.tag.toLowerCase() !== "select")
     return { handoff: "button_needs_human" } satisfies ActResult;
   const options = await element.evaluate((node: PageNode) =>
@@ -123,6 +131,7 @@ async function choose(element: ElementHandle, control: Control, option: string) 
     options.find(({ value }) => value === option) ??
     options.find(({ label }) => label === option.trim());
   if (match === undefined) return { refused: "no_such_option" } satisfies ActResult;
+  stillAtWork(ended);
   await element.selectOption({ value: match.value }, { timeout: ACT_MS });
   return ACTED;
 }
@@ -132,9 +141,10 @@ async function perform(
   element: ElementHandle,
   control: Control,
   act: ElementAct,
+  ended: AbortSignal,
 ): Promise<ActResult> {
   const timeout = { timeout: ACT_MS };
-  if (act.kind === "select") return choose(element, control, act.option);
+  if (act.kind === "select") return choose(element, control, act.option, ended);
   if (act.kind === "type") await element.fill(act.text, timeout);
   else if (act.kind === "check") await element.setChecked(act.checked, timeout);
   else if (act.kind === "press") await element.press(act.key, timeout);
@@ -149,7 +159,7 @@ async function perform(
  * folder's real path left out, so no path of the person's home reaches the provider.
  */
 function failedAct(cause: unknown, folder: string): ActResult {
-  if (!(cause instanceof Error)) throw cause;
+  if (!(cause instanceof Error) || cause instanceof TurnEnded) throw cause;
   const line = (cause.message.split("\n")[0] ?? "").replace(/^[\w.]+: /, "");
   return { failed: folder === "" ? line : line.replaceAll(folder, "the application's folder") };
 }
@@ -176,7 +186,9 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return { handoff: decision.reason };
   stillAtWork(on.ended);
-  return perform(element, control, on.act).catch((cause: unknown) => failedAct(cause, on.folder));
+  return perform(element, control, on.act, on.ended).catch((cause: unknown) =>
+    failedAct(cause, on.folder),
+  );
 }
 
 async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Promise<ActResult> {
