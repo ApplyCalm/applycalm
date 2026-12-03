@@ -73,6 +73,7 @@ const bridge: ApplyCalmBridge = {
   approveCv: (approval) => done(CHANNELS.approveCv, approval),
   takeControl: (application) => done(CHANNELS.takeControl, application),
   handBack: (application) => done(CHANNELS.handBack, application),
+  answerQuestion: (answer) => done(CHANNELS.answerQuestion, answer),
   onJobChanged: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
     ipcRenderer.on(CHANNELS.jobChanged, receive);
