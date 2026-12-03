@@ -4,7 +4,11 @@ import { existsSync } from "node:fs";
 import { appendFile, readFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import { codexHarness } from "@applycalm/harness-bridge/codex/harness";
-import { FakeCallSchema, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import {
+  FakeCallSchema,
+  fakeHarness,
+  type FakeReply,
+} from "@applycalm/harness-bridge/fake-harness";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { Schema } from "effect";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
@@ -44,18 +48,39 @@ export async function fakeTurns(
   return "turns" in script ? script.turns : [{ calls: script }];
 }
 
+type Env = Readonly<Record<string, string | undefined>>;
+
+/** Writes each value as one line of JSON to the file `variable` names, in a test build only. */
+function jsonLines(
+  env: Env,
+  testBuild: boolean,
+  variable: string,
+): ((value: unknown) => Promise<void>) | undefined {
+  const file = testBuild ? env[variable] : undefined;
+  if (file === undefined || file === "") return undefined;
+  return (value) => appendFile(file, `${JSON.stringify(value)}\n`);
+}
+
 /**
  * Writes each fake turn's task as one line of JSON to the file the end-to-end tests name, so a test
  * reads what the agent was told. A person's build ignores the variable, as it ignores the fake.
  */
-export function fakeTaskLog(
-  env: Readonly<Record<string, string | undefined>>,
+export const fakeTaskLog = (
+  env: Env,
   testBuild: boolean,
-): ((task: string) => Promise<void>) | undefined {
-  const file = testBuild ? env["APPLYCALM_FAKE_TASKS"] : undefined;
-  if (file === undefined || file === "") return undefined;
-  return (task) => appendFile(file, `${JSON.stringify(task)}\n`);
-}
+): ((task: string) => Promise<void>) | undefined =>
+  jsonLines(env, testBuild, "APPLYCALM_FAKE_TASKS");
+
+/**
+ * Writes what each of the fake's calls was answered, with its tool's name, as one line of JSON to
+ * the file the end-to-end tests name, so a test reads what a tool answered. A person's build
+ * ignores the variable.
+ */
+export const fakeReplyLog = (
+  env: Env,
+  testBuild: boolean,
+): ((reply: FakeReply) => Promise<void>) | undefined =>
+  jsonLines(env, testBuild, "APPLYCALM_FAKE_REPLIES");
 
 // A watch of the folder missed a file made just as the watch started, so the file is looked for.
 const CUE_LOOK_MS = 20;
@@ -79,12 +104,13 @@ export function codexEnv(
 
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
- * `told`, otherwise the `codex` on the PATH.
+ * `told` and each call's reply to `heard`, otherwise the `codex` on the PATH.
  */
 export function importHarness(
   turns: readonly [FakeTurn, ...FakeTurn[]] | undefined,
   env: Readonly<Record<string, string>>,
   told?: (task: string) => Promise<void>,
+  heard?: (reply: FakeReply) => Promise<void>,
 ): (confirmed: ConfirmedProvider | undefined) => Harness<unknown> {
   let made = 0;
   return (confirmed) => {
@@ -95,7 +121,7 @@ export function importHarness(
         endsWhen === undefined
           ? {}
           : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
-      return fakeHarness(calls, { ...end, ...cue }, told);
+      return fakeHarness(calls, { ...end, ...cue }, told, heard);
     }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
     return codexHarness({ program: "codex", env, ...provider });
