@@ -77,20 +77,18 @@ void test("a sign-in is still there after the app restarts", LIMIT, async () => 
   }
 });
 
-void test("a site cannot open a window, a new tab or a file", LIMIT, async () => {
+// A window or a new tab a site opens is a tab of its own (ARCHITECTURE §4.5), in popups.e2e.ts.
+void test("a site cannot open a file on this computer", LIMIT, async () => {
   const app = await startApp(freshFolder("tab-refuse"), SETTINGS);
   try {
     await open(app, forms.pageUrl("popups"), "Orchard Lane links");
     const tab = tabPage(app, "popups");
-    const before = { pages: pageCount(app), greenhouse: gets("greenhouse") };
-    const opened = await tab.evaluate(() => window.open("/greenhouse") !== null);
-    await tab.getByRole("link", { name: "The job in a new tab" }).click();
+    const before = pageCount(app);
     await tab.getByRole("link", { name: "A file on this computer" }).click();
     assert.equal(tab.url(), forms.pageUrl("popups"), "the tab left the page");
     // The address the person can see is the one the server answers with a GET, last of all.
     await open(app, forms.pageUrl("account"), "Orchard Lane account");
-    assert.equal(opened, false, "window.open gave the site a window");
-    assert.deepEqual({ pages: pageCount(app), greenhouse: gets("greenhouse") }, before);
+    assert.equal(pageCount(app), before);
   } finally {
     await app.close();
   }
