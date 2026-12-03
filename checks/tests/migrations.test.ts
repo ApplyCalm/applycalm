@@ -100,3 +100,10 @@ void test("the code of a ${…} in a sql template is read too, as main read it",
     `${PATH}: It runs RENAME: "SELECT \${sql.unsafe(\`RENAME TABLE notes TO old_notes\`)}".`,
   ]);
 });
+
+void test("a brace or a backtick in a string of a ${…} does not end it", () => {
+  for (const quoted of ['"{"', "'}'", '"`"', '"x"']) {
+    const text = migration(`SELECT \${${quoted}}`, "DROP TABLE legacy");
+    assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE legacy".`], quoted);
+  }
+});
