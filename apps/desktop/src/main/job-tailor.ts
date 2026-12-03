@@ -9,7 +9,7 @@ import { tailorTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startTailorTools } from "@applycalm/harness-bridge/tools/server";
 import type { Patch } from "@applycalm/resume-engine/patches";
 import { Effect } from "effect";
-import type { TurnScope } from "./job-run.ts";
+import type { TurnScope, TurnTools } from "./job-run.ts";
 import type { NextTurns } from "./job-next.ts";
 
 /** What the tailoring turn of `application` reads: the job, the chosen CV and its entries. */
@@ -44,7 +44,7 @@ export async function tailoringTurn(
   );
   const shown = { language: cv.language, title: cv.title, ...tailoring.tailorable };
   const turn: { run?: number; proposed?: readonly Patch[] } = {};
-  const tools = (run: number) => {
+  const tools = ({ run }: TurnTools) => {
     turn.run = run;
     return startTailorTools({
       cv: tailoring.tailorable,

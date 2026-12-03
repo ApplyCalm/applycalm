@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { CodexGone } from "../src/codex/client.ts";
 import { ProviderNotConfirmed } from "../src/codex/lockdown.ts";
-import { type FakeEnd, fakeHarness } from "../src/fake-harness.ts";
+import { type FakeEnd, fakeHarness, withRefs } from "../src/fake-harness.ts";
 import type { HarnessTurn } from "../src/harness.ts";
 import type { ImportProposal } from "../src/tools/import.ts";
 import { startImportTools } from "../src/tools/server.ts";
@@ -138,4 +138,26 @@ void test("a fake turn can fail as Codex fails, before it calls a tool", async (
     Effect.flip(fakeHarness([], { fails: refusal }).runTurn(turn)),
   );
   assert.equal(failed, refusal);
+});
+
+/** The agent's act that types into the element `ref` names. */
+const typeInto = (ref: unknown) => ({
+  name: "ac_browser_act",
+  arguments: { action: { kind: "type", ref, text: "Maya" } },
+});
+
+void test("a fake act names its element by role and name, and takes the ref the turn's latest read gave it", () => {
+  const tree = [
+    '- textbox "First name *" [ref=f1e7]',
+    '- button "Submit application" [ref=f1e20]',
+  ].join("\n");
+  const named = typeInto({ refOf: { role: "textbox", name: "First name *" } });
+  assert.deepEqual(withRefs(named, tree), typeInto("f1e7"));
+  // A ref written out, and a call that is no act, go as they are.
+  assert.deepEqual(withRefs(typeInto("e3"), tree), typeInto("e3"));
+  const read = { name: "ac_browser_snapshot", arguments: {} };
+  assert.deepEqual(withRefs(read, tree), read);
+  // A script that names an element the read did not show is a mistake of the test's.
+  const missing = typeInto({ refOf: { role: "textbox", name: "Phone" } });
+  assert.throws(() => withRefs(missing, tree), /no textbox "Phone"/);
 });

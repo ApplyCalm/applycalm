@@ -196,6 +196,10 @@ export const JobViewSchema = Schema.Struct({
   ),
   /** The card of the CV the last tailoring changed, once one did. */
   tailored: Schema.NullOr(TailoredCvSchema),
+  /** Whether the turn at work drives the tab, as a fill turn does (ARCHITECTURE §4.3). */
+  drives: Schema.Boolean,
+  /** Whether the fill turn is due, which Hand back starts while no turn works. */
+  fillDue: Schema.Boolean,
 });
 export type JobView = typeof JobViewSchema.Type;
 
