@@ -156,13 +156,37 @@ const parseMessage = Schema.decodeUnknownSync(
     Schema.Struct({
       method: Schema.optionalKey(Schema.String),
       params: Schema.optionalKey(
-        Schema.Struct({ targetInfo: Schema.optionalKey(Schema.Struct({ type: Schema.String })) }),
+        Schema.Struct({
+          targetInfo: Schema.optionalKey(
+            Schema.Struct({ type: Schema.String, url: Schema.String }),
+          ),
+        }),
       ),
     }),
   ),
 );
 
-/** Resolves once DevTools announces a page. Asked to, it announces those open already too. */
+const PAGE_EVENTS: readonly (string | undefined)[] = [
+  "Target.targetCreated",
+  "Target.targetInfoChanged",
+];
+
+/**
+ * Whether DevTools' `message` tells of a page that is loading an address. The window's page is
+ * announced with none, and gets the app's address a moment later. Playwright attached in between,
+ * under load, and then reported no page.
+ */
+export function pageLoading(message: string): boolean {
+  const { method, params } = parseMessage(message);
+  const target = params?.targetInfo;
+  if (!PAGE_EVENTS.includes(method) || target?.type !== "page") return false;
+  return target.url !== "" && target.url !== "about:blank";
+}
+
+/**
+ * Resolves once DevTools tells of a page loading an address. Asked to, it announces the pages open
+ * already too.
+ */
 function pageAnnounced(endpoint: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(endpoint);
@@ -176,9 +200,7 @@ function pageAnnounced(endpoint: string): Promise<void> {
       );
     });
     socket.addEventListener("message", (event) => {
-      const message = parseMessage(String(event.data));
-      if (message.method !== "Target.targetCreated" || message.params?.targetInfo?.type !== "page")
-        return;
+      if (!pageLoading(String(event.data))) return;
       clearTimeout(timer);
       socket.close();
       resolve();
