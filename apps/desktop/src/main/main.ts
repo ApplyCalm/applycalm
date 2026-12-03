@@ -14,6 +14,7 @@ import {
 import { Schema } from "effect";
 import type { i18n } from "i18next";
 import { endWorkingRuns } from "@applycalm/core/runs";
+import { parsePlaybooks } from "@applycalm/harness-bridge/playbooks";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { SettingsChangeSchema } from "../shared/settings.ts";
@@ -166,6 +167,9 @@ async function runSetup() {
     ),
     runs,
     providers: providerStore(join(data, "codex-provider.json")),
+    // The build writes the playbooks beside the main process. One that is missing or broken stops
+    // the app, as a missing CV face stops a print.
+    playbooks: parsePlaybooks(await readFile(join(here, "playbooks.json"), "utf8")),
   };
 }
 

@@ -102,7 +102,7 @@ export async function fillingTurn(
       // A question's card shows at once, as the agent ends its turn.
       const asked = () => next.changed(application);
       const browsing = filling(next, scope, await browser(), owner);
-      return startFillTools(scope, browsing, { handedOver, asked });
+      return startFillTools(scope, browsing, { handedOver, asked }, next.playbooks);
     },
   };
 }
