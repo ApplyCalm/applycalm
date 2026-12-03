@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- A made-up page that, as it loads, sends the form of the helper window its site opened. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane next step</title>
+  </head>
+  <body>
+    <p>The next step</p>
+    <script>
+      open("", "helper").document.querySelector("form").requestSubmit();
+    </script>
+  </body>
+</html>
