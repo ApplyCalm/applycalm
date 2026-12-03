@@ -5,7 +5,7 @@
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import type { TabOwner } from "@applycalm/browser-engine/owner";
-import { handedOver, keepAttached, keepFilled } from "@applycalm/core/fill";
+import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { runsOf } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -44,17 +44,12 @@ interface FillIds {
 
 /**
  * The tab's tools of fill run `run`, as the agent drives the tab for `owner`. Acts and moves stop
- * once the tab is the person's, or once the agent handed it over. Each act that filled a field is
+ * once the tab is the person's, as after the agent's handoff. Each act that filled a field is
  * kept, under the name the agent's latest read gave the field.
  */
 function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwner): BrowserRun {
   const { application, run } = ids;
   let tree = "";
-  const mayAct = async () => {
-    owner.agentMay();
-    if (await next.workspace(handedOver(run))) owner.toPerson();
-    owner.agentMay();
-  };
   return {
     snapshot: async () => {
       const read = await base.snapshot();
@@ -62,11 +57,10 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwne
       return read;
     },
     navigate: async (target) => {
-      await mayAct();
+      owner.agentMay();
       return base.navigate(target);
     },
     act: async (action) => {
-      await mayAct();
       const result = await owner.agentActs(() => base.act(action));
       const field = "ref" in action ? (elementsOf(tree).get(action.ref)?.name ?? "") : "";
       const kept = "acted" in result ? keptOf(run, action, field) : undefined;
@@ -93,7 +87,12 @@ export async function fillingTurn(
     tools: async ({ run, browser, drive }) => {
       const owner = drive();
       const scope = { folder: next.folder, application, run };
-      return startFillTools(scope, filling(next, scope, await browser(), owner));
+      // The person drives from the handoff on, though the agent's turn may still be ending.
+      const handedOver = () => {
+        owner.toPerson();
+        next.changed(application);
+      };
+      return startFillTools(scope, filling(next, scope, await browser(), owner), handedOver);
     },
   };
 }

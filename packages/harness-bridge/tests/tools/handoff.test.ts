@@ -37,6 +37,8 @@ interface Run {
   readonly folder: string;
   readonly application: number;
   readonly run: number;
+  /** How many times the server told the run it handed the tab over. */
+  readonly handed: () => number;
 }
 
 /** A workspace with two applications, and the fill turn's tools of a run of the second one. */
@@ -46,9 +48,14 @@ async function withRun(body: (run: Run) => Promise<void>) {
   await store(folder, addApplication(KESTREL));
   const application = await store(folder, addApplication(KESTREL));
   const run = await store(folder, startRun(application, "codex"));
-  const server = await serveTools(fillTools({ folder, application, run }));
+  let handed = 0;
+  const server = await serveTools(
+    fillTools({ folder, application, run }, () => {
+      handed += 1;
+    }),
+  );
   try {
-    await body({ server, folder, application, run });
+    await body({ server, folder, application, run, handed: () => handed });
   } finally {
     await server.stop();
     rmSync(folder, { recursive: true, force: true });
@@ -84,9 +91,11 @@ void test("the fill turn's workspace tools are the profile's and ac_handoff, and
   }));
 
 void test("ac_handoff gives the tab to the person, answers at once and makes the application ready", () =>
-  withRun(async ({ server, folder, application }) => {
+  withRun(async ({ server, folder, application, handed }) => {
     const result = await call(server, "ac_handoff", READY);
     assert.equal(result?.isError, false);
+    // The app learns it at once, while the agent's turn may still be ending.
+    assert.equal(handed(), 1);
     assert.deepEqual(result?.structuredContent, { handedOver: true });
     assert.deepEqual(await statuses(folder), ["ready", "in_progress"]);
     const [last] = (await store(folder, runsOf(application))).flatMap((run) => run.events);
@@ -104,7 +113,7 @@ void test("a handoff for another reason makes the application wait on the person
   }));
 
 void test("a handoff with a reason outside the list, or no words for the person, is refused", () =>
-  withRun(async ({ server, folder, application }) => {
+  withRun(async ({ server, folder, application, handed }) => {
     for (const wrong of [
       { ...READY, reason: "submitted" },
       { ...READY, message: "" },
@@ -116,13 +125,15 @@ void test("a handoff with a reason outside the list, or no words for the person,
     }
     assert.deepEqual(await kinds(folder, application), []);
     assert.deepEqual(await statuses(folder), ["in_progress", "in_progress"]);
+    assert.equal(handed(), 0);
   }));
 
 void test("a handoff after the run ended keeps nothing", () =>
-  withRun(async ({ server, folder, application, run }) => {
+  withRun(async ({ server, folder, application, run, handed }) => {
     await store(folder, endRun(run, "ended", { kind: "ended", reason: "byPerson" }));
     const late = await call(server, "ac_handoff", READY);
     assert.ok(late === undefined || late.isError);
     assert.deepEqual(await kinds(folder, application), ["ended"]);
     assert.deepEqual(await statuses(folder), ["in_progress", "in_progress"]);
+    assert.equal(handed(), 0);
   }));
