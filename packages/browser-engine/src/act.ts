@@ -16,6 +16,13 @@ export interface ActScope {
   readonly folder: string;
   /** The hosts the person confirmed as the employer's for this application. */
   readonly confirmedHosts: readonly string[];
+  /** The end of the turn that acts. Once it ends, no act changes the page. */
+  readonly ended: AbortSignal;
+}
+
+/** Fails when the turn has ended, as it may while an act finds its element. */
+function stillAtWork(ended: AbortSignal): void {
+  if (ended.aborted) throw new Error("The turn has ended.");
 }
 
 /**
@@ -152,6 +159,7 @@ interface OnElement {
   readonly seen: Seen;
   readonly confirmedHosts: readonly string[];
   readonly folder: string;
+  readonly ended: AbortSignal;
 }
 
 async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActResult> {
@@ -167,6 +175,7 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return { handoff: decision.reason };
+  stillAtWork(on.ended);
   return perform(element, control, on.act).catch((cause: unknown) => failedAct(cause, on.folder));
 }
 
@@ -178,6 +187,7 @@ async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Pro
     applicationFolder: scope.folder,
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
+  stillAtWork(scope.ended);
   // A wheel turn scrolls as the person would, with no code run on the page.
   return tab.mouse.wheel(0, direction === "down" ? SCROLL_PX : -SCROLL_PX).then(
     () => ACTED,
@@ -201,7 +211,13 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     if (act.kind === "scroll") return scroll(tab, act.direction, scope);
     const shown = seen.get(act.ref);
     if (shown === undefined) return { refused: "unknown_element" } satisfies ActResult;
-    const on = { act, seen: shown, confirmedHosts: scope.confirmedHosts, folder };
+    const on = {
+      act,
+      seen: shown,
+      confirmedHosts: scope.confirmedHosts,
+      folder,
+      ended: scope.ended,
+    };
     const posted = postsRefused(page);
     const found = await withElement(tab, act.ref, (element) => actOnElement(element, on));
     if (found.gone) return { refused: "unknown_element" } satisfies ActResult;

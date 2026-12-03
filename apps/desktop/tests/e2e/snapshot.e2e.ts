@@ -340,6 +340,8 @@ void test(
     for (const done of ["firstName", "lastName", "email", "why", "authorized", "moveOn", "upload"])
       assert.deepEqual(board[done], ACTED, done);
     assert.deepEqual(board["noOption"], { refused: "no_such_option" });
+    // An act whose turn ended found the field and changed nothing: the first name stays Rana.
+    assert.equal(board["late"], "The turn has ended.");
     const tree = text(board["tree"]);
     assert.match(tree, /textbox "First name \*" \[ref=f\d+e\d+\]: Rana$/m);
     // The line break was refused, so the last name is the one typed before it.

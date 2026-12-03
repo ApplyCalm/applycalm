@@ -87,6 +87,17 @@ async function uploadedName(tab: WebContents): Promise<unknown> {
   return frame?.executeJavaScript('document.getElementById("resume").files[0]?.name ?? ""');
 }
 
+/** What an act on the board answers when its turn has ended: the error it fails with. */
+const lateAct = (reader: PageReader, folder: string, ref: string) =>
+  actTab(
+    reader,
+    { folder, confirmedHosts: ["localhost"], ended: AbortSignal.abort() },
+    { kind: "type", ref, text: "Late" },
+  ).then(
+    () => "acted",
+    (cause: unknown) => (cause instanceof Error ? cause.message : String(cause)),
+  );
+
 /**
  * The board's form, in its frame from localhost, filled, and pressed every way to submit it. Every
  * required field is filled first, so the browser's own check of the form stops no submit.
@@ -94,7 +105,7 @@ async function uploadedName(tab: WebContents): Promise<unknown> {
 async function onBoard(reader: PageReader, tab: WebContents, page: string, folder: string) {
   const opened = await open(reader, tab, page);
   const act = (confirmedHosts: readonly string[], step: Act) =>
-    actTab(reader, { folder, confirmedHosts }, step);
+    actTab(reader, { folder, confirmedHosts, ended: new AbortController().signal }, step);
   const board = (step: Act) => act(["localhost"], step);
   const first = await refOf(reader, "textbox", "First name *");
   const question = "Are you legally authorised to work in the country where you would work? *";
@@ -104,6 +115,7 @@ async function onBoard(reader: PageReader, tab: WebContents, page: string, folde
     notConfirmed: await act(["127.0.0.1"], { kind: "type", ref: first, text: "Rana" }),
     afterNotConfirmed: await treeOf(reader),
     firstName: await board({ kind: "type", ref: first, text: "Rana" }),
+    late: await lateAct(reader, folder, first),
     lastName: await board({
       kind: "type",
       ref: await refOf(reader, "textbox", "Last name *"),
@@ -146,14 +158,19 @@ const SCROLLED = `new Promise((scrolled) => addEventListener("scroll", () => scr
 /** A box ticked and a choice made on a page of the employer's own site, then a scroll down. */
 async function onConsent(reader: PageReader, tab: WebContents, page: string, boardRef: string) {
   const opened = await open(reader, tab, new URL("/consent", page).href);
-  const act = (step: Act) => actTab(reader, { folder: "", confirmedHosts: ["127.0.0.1"] }, step);
+  const act = (step: Act) =>
+    actTab(
+      reader,
+      { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal },
+      step,
+    );
   // The board's ref, once the tab has left the board: before a read of the new page, and after it.
   const unread = await act({ kind: "type", ref: boardRef, text: "x" });
   const agree = await refOf(reader, "checkbox", "I agree to the privacy notice");
   const stale = await act({ kind: "type", ref: boardRef, text: "x" });
   // An arrow key on a radio would tick the next one, here on a site nobody confirmed.
   const email = await refOf(reader, "radio", "Email");
-  const nowhere = { folder: "", confirmedHosts: [] };
+  const nowhere = { folder: "", confirmedHosts: [], ended: new AbortController().signal };
   const arrow = await actTab(reader, nowhere, { kind: "press", ref: email, key: "ArrowDown" });
   const afterArrow = await treeOf(reader);
   const scrolled: Promise<unknown> = tab.executeJavaScript(SCROLLED);
@@ -181,7 +198,7 @@ async function onPostingChoice(reader: PageReader, tab: WebContents, page: strin
   await open(reader, tab, new URL("/choice-posts", page).href);
   const posting = await actTab(
     reader,
-    { folder: "", confirmedHosts: ["127.0.0.1"] },
+    { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal },
     { kind: "select", ref: await refOf(reader, "combobox", "Start date"), option: "March" },
   );
   // The tab's own executeJavaScript waits for a page that ends loading; the frame's runs at once.
