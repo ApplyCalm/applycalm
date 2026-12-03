@@ -223,6 +223,15 @@ void test(
     assert.match(JSON.stringify(navigated["toDownload"]), /^\{"failed":".+"\}$/);
     assert.deepEqual(navigated["namedHome"], { failed: "ERR_NAME_NOT_RESOLVED" });
     assert.deepEqual(navigated["unnamedHome"], { refused: "unnamed_host" });
+    // A click on the link of a page with a <base> goes where the base says, and so does the tab.
+    const board = new URL(forms.pageUrl("greenhouse"));
+    board.hostname = "localhost";
+    assert.deepEqual(navigated["based"], {
+      opened: {
+        address: board.href,
+        title: "Job Application for Support Engineer at Orchard Lane",
+      },
+    });
   },
 );
 
