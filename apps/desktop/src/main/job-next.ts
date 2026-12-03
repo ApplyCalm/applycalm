@@ -5,6 +5,7 @@
 import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
+import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { fillingTurn } from "./job-fill.ts";
 import type { TurnScope } from "./job-run.ts";
@@ -17,6 +18,8 @@ export interface NextTurns {
   readonly folder: string;
   /** Tells the page that the application's feed changed. */
   readonly changed: (application: number) => void;
+  /** The playbooks the app ships, which a fill turn's agent reads. */
+  readonly playbooks: readonly Playbook[];
   /** Runs one turn to its end, and answers whether it ended with its work done. */
   readonly runTurn: (scope: TurnScope) => Promise<boolean>;
   /**
