@@ -1,5 +1,6 @@
 // Runs in the page's sandbox before the page. It hands the page these calls and nothing else.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import { parseSavedAnswers } from "../shared/answers.ts";
 import { parseListedApplications } from "../shared/applications.ts";
 import { CHANNELS, type ApplyCalmBridge } from "../shared/bridge.ts";
 import { parseTabState } from "../shared/browser.ts";
@@ -78,6 +79,10 @@ const bridge: ApplyCalmBridge = {
   moveApplication: (move) => done(CHANNELS.moveApplication, move),
   getRecord: async (application) =>
     parseRecord(await ipcRenderer.invoke(CHANNELS.getRecord, application)),
+  listSavedAnswers: async () =>
+    parseSavedAnswers(await ipcRenderer.invoke(CHANNELS.listSavedAnswers)),
+  editSavedAnswer: (edit) => done(CHANNELS.editSavedAnswer, edit),
+  removeSavedAnswer: (id) => done(CHANNELS.removeSavedAnswer, id),
   onJobChanged: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
     ipcRenderer.on(CHANNELS.jobChanged, receive);
