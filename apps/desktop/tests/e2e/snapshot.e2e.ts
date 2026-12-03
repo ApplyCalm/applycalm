@@ -134,7 +134,8 @@ void test(
     const refused = Schema.decodeUnknownSync(Failure)(tools.onRestricted.content[0]?.text);
     assert.match(refused.message, /restricted site/);
     assert.equal(tools.attachedOnRestricted, false);
-    assert.equal(tools.attachedAfterRedirect, false);
+    // A redirect to a restricted site ends the connection, and a read after one keeps its own.
+    assert.deepEqual([tools.attachedAfterRedirect, tools.attachedAfterPassing], [false, true]);
   },
 );
 
