@@ -171,6 +171,12 @@ export const FeedEventSchema = Schema.Union([
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String, ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("download"),
+    file: Schema.String,
+    kept: Schema.Boolean,
+    ...at,
+  }),
 ]);
 export type FeedEvent = typeof FeedEventSchema.Type;
 
