@@ -3,7 +3,13 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { codexEnv, fakeTaskLog, fakeTurns, fileAppears } from "../../src/main/import-harness.ts";
+import {
+  codexEnv,
+  fakeReplyLog,
+  fakeTaskLog,
+  fakeTurns,
+  fileAppears,
+} from "../../src/main/import-harness.ts";
 
 const CALLS = [{ name: "ac_profile_import_propose", arguments: { cvs: [], entries: [] } }];
 
@@ -79,6 +85,30 @@ void test("a test build writes each fake turn's task as one line of the file the
       .split("\n")
       .map((line): unknown => JSON.parse(line)),
     ['Read this job.\n{"link":"https://jobs.example.com/a"}', "Propose the CV for this job."],
+  );
+});
+
+void test("a person's build writes no reply down, whatever the variable says", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "applycalm-replies-")), "replies.jsonl");
+  assert.equal(fakeReplyLog({ APPLYCALM_FAKE_REPLIES: file }, false), undefined);
+  assert.equal(fakeReplyLog({}, true), undefined);
+  assert.equal(fakeReplyLog({ APPLYCALM_FAKE_REPLIES: "" }, true), undefined);
+});
+
+void test("a test build writes each fake call's reply as one line of the file the variable names", async () => {
+  const file = join(mkdtempSync(join(tmpdir(), "applycalm-replies-")), "replies.jsonl");
+  const write = fakeReplyLog({ APPLYCALM_FAKE_REPLIES: file }, true);
+  assert.notEqual(write, undefined);
+  const found = { tool: "ac_qa_lookup", reply: { result: { structuredContent: { answers: [] } } } };
+  const refused = { tool: "ac_nothing", reply: { error: { code: -32602, message: "No tool" } } };
+  await write?.(found);
+  await write?.(refused);
+  assert.deepEqual(
+    readFileSync(file, "utf8")
+      .trimEnd()
+      .split("\n")
+      .map((line): unknown => JSON.parse(line)),
+    [found, refused],
   );
 });
 
