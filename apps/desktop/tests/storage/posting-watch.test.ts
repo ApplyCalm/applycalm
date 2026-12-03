@@ -1,0 +1,163 @@
+// The posting watch on a real workspace file and a real local server (ARCHITECTURE §6.3; PRD,
+// Journey B step 10): the daily check asks only about a posting due, and a closed one settles its
+// application. Claude chose these while the owner was away (PROGRESS, Questions 24).
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { addApplication, listApplications } from "@applycalm/core/applications";
+import { storageLayer } from "@applycalm/core/storage";
+import { moveApplication } from "@applycalm/core/tracking";
+import { Effect, Layer } from "effect";
+import type { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
+import { postingWatch } from "../../src/main/posting-watch.ts";
+
+// Each test's database, in a folder of the build output that git ignores (AGENTS.md, rule 1).
+const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "storage-tests");
+mkdirSync(runs, { recursive: true });
+
+// Made-up data only (AGENTS.md, rule 8). 2026-12-03 at 14:00 UTC.
+const NOW = Date.UTC(2026, 11, 3, 14, 0);
+const HOUR = 60 * 60 * 1000;
+
+/** Each path's answer, which a test changes as a posting closes, and every path asked. */
+const answers = new Map<string, number>();
+const asked: string[] = [];
+
+function listen(server: Server): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (address === null || typeof address === "string") reject(new Error("No port"));
+      else resolve(address.port);
+    });
+  });
+}
+const server = createServer((request, response) => {
+  const path = request.url ?? "/";
+  asked.push(path);
+  response.writeHead(answers.get(path) ?? 200).end("<!doctype html><title>Orchard Lane</title>");
+});
+const port = await listen(server);
+after(() => {
+  server.closeAllConnections();
+  server.close();
+});
+
+/** A workspace in a new folder whose clock reads `clock.now`, as the app's own runs work in it. */
+function workspaceAt(clock: { now: number }) {
+  const folder = mkdtempSync(join(runs, "posting-watch-"));
+  return <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+    Effect.runPromise(
+      TestClock.setTime(clock.now).pipe(
+        Effect.andThen(effect),
+        Effect.provide(Layer.merge(storageLayer(folder), TestClock.layer())),
+      ),
+    );
+}
+
+/** A watch of a new workspace, with the applications it settled and told the page about. */
+function watched(clock: { now: number }) {
+  const workspace = workspaceAt(clock);
+  const settled: number[] = [];
+  const changed: number[] = [];
+  const watch = postingWatch({
+    workspace,
+    settle: async (application) => {
+      settled.push(application);
+    },
+    changed: (application) => changed.push(application),
+  });
+  const job = (path: string) =>
+    workspace(
+      addApplication({
+        company: null,
+        roleTitle: null,
+        location: null,
+        sourceUrl: `http://127.0.0.1:${String(port)}${path}`,
+        status: "in_progress",
+      }),
+    );
+  const states = async () =>
+    (await workspace(listApplications))
+      .toSorted((a, b) => a.id - b.id)
+      .map(({ status, postingState, postingClosedAt }) => ({
+        status,
+        postingState,
+        postingClosedAt,
+      }));
+  return { workspace, watch, settled, changed, job, states };
+}
+
+const timesAsked = (path: string) => asked.filter((seen) => seen === path).length;
+
+void test("the daily check asks about each posting once a day, and settles one that closed", async () => {
+  const clock = { now: NOW };
+  const { watch, settled, changed, job, states } = watched(clock);
+  const closing = await job("/daily/closing");
+  await job("/daily/open");
+  await watch.sweep();
+  assert.deepEqual([timesAsked("/daily/closing"), timesAsked("/daily/open")], [1, 1]);
+  answers.set("/daily/closing", 410);
+  clock.now = NOW + 23 * HOUR;
+  await watch.sweep();
+  assert.deepEqual([timesAsked("/daily/closing"), timesAsked("/daily/open")], [1, 1]);
+  clock.now = NOW + 24 * HOUR;
+  await watch.sweep();
+  assert.deepEqual([timesAsked("/daily/closing"), timesAsked("/daily/open")], [2, 2]);
+  const closedAt = new Date(NOW + 24 * HOUR).toISOString();
+  assert.deepEqual(await states(), [
+    { status: "in_progress", postingState: "closed", postingClosedAt: closedAt },
+    { status: "in_progress", postingState: "open", postingClosedAt: null },
+  ]);
+  assert.deepEqual([settled, changed], [[closing], [closing]]);
+  clock.now = NOW + 72 * HOUR;
+  await watch.sweep();
+  assert.equal(timesAsked("/daily/closing"), 2, "a closed posting was asked about again");
+});
+
+void test("opening an application asks about its posting at once, though it is not due", async () => {
+  const clock = { now: NOW };
+  const { watch, settled, job, states } = watched(clock);
+  const application = await job("/opened");
+  await watch.sweep();
+  answers.set("/opened", 404);
+  clock.now = NOW + HOUR;
+  await watch.opened(application);
+  assert.equal(timesAsked("/opened"), 2);
+  assert.deepEqual(await states(), [
+    {
+      status: "in_progress",
+      postingState: "closed",
+      postingClosedAt: new Date(NOW + HOUR).toISOString(),
+    },
+  ]);
+  assert.deepEqual(settled, [application]);
+  await watch.opened(application);
+  assert.equal(timesAsked("/opened"), 2, "a closed posting was asked about again");
+});
+
+void test("a posting that closed after the person applied only keeps the day", async () => {
+  const clock = { now: NOW };
+  const { workspace, watch, settled, changed, job, states } = watched(clock);
+  const application = await job("/applied");
+  await workspace(moveApplication(application, "applied"));
+  answers.set("/applied", 410);
+  await watch.opened(application);
+  assert.deepEqual(await states(), [
+    { status: "applied", postingState: "closed", postingClosedAt: new Date(NOW).toISOString() },
+  ]);
+  assert.deepEqual([settled, changed], [[], [application]]);
+});
+
+void test("two checks of one posting at once send one request", async () => {
+  const clock = { now: NOW };
+  const { watch, job } = watched(clock);
+  const application = await job("/twice");
+  await Promise.all([watch.opened(application), watch.opened(application), watch.sweep()]);
+  assert.equal(timesAsked("/twice"), 1);
+});
