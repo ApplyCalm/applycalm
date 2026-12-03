@@ -100,7 +100,8 @@ async function load(page: WebContents, address: string, limit: number): Promise<
   page.on("will-prevent-unload", asksToStay);
   const timer = setTimeout(() => {
     loading.end(loading.committed() ? { parsed: true } : { failed: "ERR_TIMED_OUT" });
-    page.stop();
+    // A tab closed while it loaded has nothing to stop, and its WebContents throws on any call.
+    if (!page.isDestroyed()) page.stop();
   }, limit);
   try {
     // Electron marks loadURL's promise as handled. The tab's events tell how the load ended.
