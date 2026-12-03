@@ -1,0 +1,141 @@
+// The message box of an application's Workspace (docs/T3_FEATURES.md §3), through the real app, in
+// English and in Arabic: a message sent while a card waits starts nothing, shows in the feed and
+// goes to the next turn, and a message sent once a turn is due starts it (PROGRESS, Questions 19).
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { test } from "node:test";
+import { Schema } from "effect";
+import type { Page } from "playwright-core";
+import { startFormServer } from "../forms/server.ts";
+import {
+  fakeHarnessFile,
+  fakeTasksFile,
+  freshFolder,
+  LIMIT,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
+import { firstTurnCalls, JOB, runsShown, send, siteCard } from "./job-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+
+// Made-up data only (AGENTS.md, rule 8).
+const LINK = forms.pageUrl("employer");
+const FORM = forms.pageUrl("greenhouse");
+const CALLS = firstTurnCalls(FORM);
+const MESSAGE = {
+  en: "Lead with the map work at Lumen Atlas, please.",
+  ar: "ابدأ بخبرتي في الخرائط في لومن أطلس من فضلك.",
+};
+
+const Told = Schema.Struct({
+  link: Schema.String,
+  refused: Schema.optionalKey(Schema.String),
+  messages: Schema.Array(Schema.String),
+});
+const readTask = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.String));
+const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
+
+/** The data of each task the fake harness was given in the app on `userData`, the first first. */
+const told = (userData: string) =>
+  readFileSync(fakeTasksFile(userData), "utf8")
+    .trimEnd()
+    .split("\n")
+    .map((line) => {
+      const task = readTask(line);
+      return readData(task.slice(task.lastIndexOf("\n") + 1));
+    });
+
+/** Sends `text` from the Workspace's message box, and waits for the feed to show it. */
+async function message(page: Page, say: Say, text: string): Promise<void> {
+  await send(page, say, text);
+  await page
+    .locator('[data-from="person"]')
+    .getByText(text, { exact: true })
+    .waitFor({ timeout: STEP_MS });
+}
+
+/** Whether the person's message `text` comes after the first site card in the feed. */
+const afterTheCard = (page: Page, text: string) =>
+  page.evaluate((sent) => {
+    const card = document.querySelector("article");
+    const bubble = [...document.querySelectorAll('[data-from="person"]')].find((found) =>
+      found.textContent.includes(sent),
+    );
+    if (card === null || bubble === undefined) return false;
+    return (card.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  }, text);
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a message sent while the site card waits starts nothing, and the next turn reads it`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`agent-messages-card-${language}`);
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(CALLS)}\n`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, LINK);
+        await page.getByRole("heading", { name: JOB.role }).waitFor({ timeout: STEP_MS });
+        const card = await siteCard(page, say, FORM);
+        const sendButton = page.getByRole("button", { name: say("composer.send") });
+        assert.equal(await sendButton.isDisabled(), true);
+        await message(page, say, MESSAGE[language]);
+        assert.equal(await afterTheCard(page, MESSAGE[language]), true);
+        assert.equal((await runsShown(page)).length, 1);
+        // "Not this site" starts the turn that looks again, which reads the message.
+        await card.getByRole("button", { name: say("site.reject") }).click();
+        await page.getByText(say("site.refused"), { exact: true }).waitFor({ timeout: STEP_MS });
+        await siteCard(page, say, FORM);
+        assert.deepEqual(told(userData), [
+          { link: LINK, messages: [] },
+          { link: LINK, refused: FORM, messages: [MESSAGE[language]] },
+        ]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `in ${language}, a message sent once a turn is due starts it, and the turn reads it`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`agent-messages-due-${language}`);
+      // Every turn opens the job, then works until it is stopped.
+      const turns = [{ calls: CALLS.slice(0, 1), waits: true }];
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, LINK);
+        const stop = page.getByRole("button", { name: say("composer.stop") });
+        await stop.click({ timeout: STEP_MS });
+        await page.getByText(say("run.ended.byPerson")).waitFor({ timeout: STEP_MS });
+        await message(page, say, MESSAGE[language]);
+        await stop.waitFor({ timeout: STEP_MS });
+        assert.equal((await runsShown(page)).length, 2);
+        assert.deepEqual(told(userData), [
+          { link: LINK, messages: [] },
+          { link: LINK, messages: [MESSAGE[language]] },
+        ]);
+        await stop.click();
+        await page.getByText(say("run.ended.byPerson")).nth(1).waitFor({ timeout: STEP_MS });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("the app never came to the front while the tests ran", neverInFront);
+
+void test("the form server stops", async () => {
+  await forms.close();
+});

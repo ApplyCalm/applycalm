@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { codexEnv, fakeTurns } from "../../src/main/import-harness.ts";
+import { codexEnv, fakeTaskLog, fakeTurns } from "../../src/main/import-harness.ts";
 
 const CALLS = [{ name: "ac_profile_import_propose", arguments: { cvs: [], entries: [] } }];
 
@@ -46,4 +46,26 @@ void test("Codex gets the app's whole environment, as T3 Code gives it", () => {
     PATH: "/usr/bin",
     HOME: "/home/rana",
   });
+});
+
+void test("a person's build writes no task down, whatever the variable says", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "applycalm-tasks-")), "tasks.jsonl");
+  assert.equal(fakeTaskLog({ APPLYCALM_FAKE_TASKS: file }, false), undefined);
+  assert.equal(fakeTaskLog({}, true), undefined);
+  assert.equal(fakeTaskLog({ APPLYCALM_FAKE_TASKS: "" }, true), undefined);
+});
+
+void test("a test build writes each fake turn's task as one line of the file the variable names", async () => {
+  const file = join(mkdtempSync(join(tmpdir(), "applycalm-tasks-")), "tasks.jsonl");
+  const write = fakeTaskLog({ APPLYCALM_FAKE_TASKS: file }, true);
+  assert.notEqual(write, undefined);
+  await write?.('Read this job.\n{"link":"https://jobs.example.com/a"}');
+  await write?.("Propose the CV for this job.");
+  assert.deepEqual(
+    readFileSync(file, "utf8")
+      .trimEnd()
+      .split("\n")
+      .map((line): unknown => JSON.parse(line)),
+    ['Read this job.\n{"link":"https://jobs.example.com/a"}', "Propose the CV for this job."],
+  );
 });
