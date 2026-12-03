@@ -3,7 +3,7 @@
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import { Effect, Option, Schema } from "effect";
 import type { Harness } from "./harness.ts";
-import { connect } from "./mcp-client.ts";
+import { connect, type McpReply } from "./mcp-client.ts";
 
 /** One call the fake makes: a tool's name and what the agent would pass it. */
 export const FakeCallSchema = Schema.Struct({ name: Schema.String, arguments: Schema.Unknown });
@@ -84,14 +84,22 @@ export function withAnswers(call: FakeCall, task: string): FakeCall {
   return { name: call.name, arguments: { action: { ...action, text: given.answer } } };
 }
 
+/** What the server answered one call of the fake, under the name of the tool it called. */
+export interface FakeReply {
+  readonly tool: string;
+  readonly reply: McpReply;
+}
+
 /**
  * A harness whose every turn makes `calls`, in order, then ends as `end` says. Each turn first
- * hands its task to `told`, when given, so an end-to-end test can read what the agent was told.
+ * hands its task to `told`, and each call's reply to `heard`, when given, so an end-to-end test
+ * can read what the agent was told and what each tool answered.
  */
 export function fakeHarness(
   calls: readonly FakeCall[],
   end: FakeEnd = {},
   told?: (task: string) => Promise<void>,
+  heard?: (reply: FakeReply) => Promise<void>,
 ): Harness<Error> {
   const { says, ended = "completed", fails, stops, waits = false, released } = end;
   return {
@@ -108,6 +116,7 @@ export function fakeHarness(
               "tools/call",
               withRefs(withAnswers(call, turn.task), tree),
             );
+            await heard?.({ tool: call.name, reply });
             tree = Option.match(treeOf(reply), {
               onNone: () => tree,
               onSome: (read) => read.result.structuredContent.tree,
