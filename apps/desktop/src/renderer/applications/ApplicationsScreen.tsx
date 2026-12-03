@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
-import { latestReads } from "../latest.ts";
+import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Applications } from "./Applications.tsx";
 import type { SavedCv } from "./Record.tsx";
@@ -40,26 +40,27 @@ async function readApplications(chosen: string | undefined): Promise<Loaded> {
 }
 
 /**
- * What the page shows, read when it opens and when another row is chosen, and the way to set it.
- * The main process asks whether the chosen one's posting is still open, and the page reads it
- * again when it closed (ARCHITECTURE §6.3).
+ * What the page shows, read when it opens, when another row is chosen and when any application
+ * changes, as a move the person made on a row they left. The main process asks whether the chosen
+ * one's posting is still open, and the page reads it again when it closed (ARCHITECTURE §6.3).
+ * A move begun before another row is chosen, or the page left, leads no more.
  */
-function useApplications(chosen: string | undefined) {
+function useApplications(chosen: string | undefined, moves: LatestMoves): Loaded | undefined {
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   useEffect(() => {
+    moves.shown();
     const reads = latestReads(setLoaded);
     const load = () => reads.read(() => readApplications(chosen));
     void load();
     if (chosen !== undefined) void window.applycalm.checkPosting(chosen);
-    const stop = window.applycalm.onJobChanged((changed) => {
-      if (changed === chosen) void load();
-    });
+    const stop = window.applycalm.onJobChanged(() => void load());
     return () => {
+      moves.shown();
       reads.stop();
       stop();
     };
-  }, [chosen]);
-  return [loaded, setLoaded] as const;
+  }, [chosen, moves]);
+  return loaded;
 }
 
 /** The Applications page on the workspace's own applications, with the chosen one's record. */
@@ -73,7 +74,9 @@ export function ApplicationsScreen({
   const { t } = useTranslation();
   const [opened] = useState(() => new Date());
   const selectedId = route.split("/")[1];
-  const [loaded, setLoaded] = useApplications(selectedId);
+  // A move that ends after the person chose another row, or moved again, leaves the page as it is.
+  const [moves] = useState(latestMoves);
+  const loaded = useApplications(selectedId, moves);
   const untitled = t("start.newApplication");
   const rows = loaded !== undefined && "rows" in loaded ? loaded : undefined;
   const applications = useMemo(
@@ -82,25 +85,13 @@ export function ApplicationsScreen({
   );
   // A record read for another row stays hidden until the chosen one's is read.
   const record = rows?.record?.application.id === selectedId ? rows?.record : undefined;
-  // The row shown now, and none once the page left, so a move that ends after the person chose
-  // another row leaves the page as they left it.
-  const shownRow = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    shownRow.current = selectedId;
-    return () => {
-      shownRow.current = undefined;
-    };
-  }, [selectedId]);
+  // The page reads the rows again as the main process tells of the change.
   const move = async (status: Status) => {
     const moving = selectedId;
     if (moving === undefined) return;
-    await window.applycalm.moveApplication({ application: moving, status });
-    if (shownRow.current !== moving) return;
-    if (atWork(status)) location.hash = `#workspace/${moving}`;
-    else {
-      const read = await readApplications(moving);
-      if (shownRow.current === moving) setLoaded(read);
-    }
+    const leads = moves.begin();
+    const kept = await window.applycalm.moveApplication({ application: moving, status });
+    if (kept && leads() && atWork(status)) location.hash = `#workspace/${moving}`;
   };
   return (
     <Applications

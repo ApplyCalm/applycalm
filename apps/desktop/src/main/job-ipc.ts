@@ -188,16 +188,23 @@ async function tailorAndFill(services: JobServices, { application, cv }: CvChoic
  * Keeps the person's move of an application. A move out of work stops the turn at work first, and
  * one queued before the move, so no turn works after it, and none is due (tracking.ts). It waits
  * for turns to begin, so a move made after it may be kept first, and `moves` lets that one stand.
+ * Gives whether this move was kept.
  */
-async function moved(services: JobServices, moves: Map<number, number>, given: Move) {
+async function moved(
+  services: JobServices,
+  moves: Map<number, number>,
+  given: Move,
+): Promise<boolean> {
   const id = Number(given.application);
   const to = storedStatus(given.status);
   const mine = (moves.get(id) ?? 0) + 1;
   moves.set(id, mine);
   const move = () => services.workspace(moveApplication(id, to));
+  let kept = true;
   if (AT_WORK.includes(to)) await move();
-  else await services.runs.leaveWork(id, move, () => moves.get(id) === mine);
+  else kept = await services.runs.leaveWork(id, move, () => moves.get(id) === mine);
   services.changed(id);
+  return kept;
 }
 
 const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult =>

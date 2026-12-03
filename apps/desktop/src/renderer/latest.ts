@@ -24,3 +24,25 @@ export function latestReads<A>(keep: (value: A) => void): LatestReads<A> {
     },
   };
 }
+
+/** The person's moves on a page, of which only the latest, on the row still shown, goes on. */
+export interface LatestMoves {
+  /** Begins a move, and gives whether it still leads once it ends. */
+  readonly begin: () => () => boolean;
+  /** The page shows another row or left, so no move begun before leads. */
+  readonly shown: () => void;
+}
+
+export function latestMoves(): LatestMoves {
+  let latest = 0;
+  return {
+    begin: () => {
+      latest += 1;
+      const mine = latest;
+      return () => mine === latest;
+    },
+    shown: () => {
+      latest += 1;
+    },
+  };
+}
