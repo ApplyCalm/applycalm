@@ -82,6 +82,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 6, name: "applications" },
       { migration_id: 7, name: "runs" },
       { migration_id: 8, name: "qa_memory" },
+      { migration_id: 9, name: "status_moves" },
     ]);
   }));
 
@@ -165,5 +166,15 @@ void test("the migrations make the qa_memory table, with the columns of §6.2 an
       "auto_fill",
       "language",
       "updated_at",
+    ]);
+  }));
+
+void test("the migrations make the status_moves table, which keeps each status the person chose", () =>
+  inFolder(async (folder) => {
+    assert.deepEqual(await run(storageLayer(folder), columns("status_moves")), [
+      "id",
+      "application_id",
+      "status",
+      "moved_at",
     ]);
   }));
