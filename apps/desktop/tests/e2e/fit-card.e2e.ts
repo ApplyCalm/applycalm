@@ -282,6 +282,9 @@ void test(
       await page.getByRole("menuitemradio", { name: say("status.inProgress") }).click();
       await card.getByText(say("fit.reopened"), { exact: true }).waitFor({ timeout: STEP_MS });
       assert.equal(await card.getByText(say("fit.skipped"), { exact: true }).count(), 0);
+      // The card waits under the status the person chose, which no card answer changed yet.
+      const [waiting] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(waiting?.status, "inProgress");
       await card.getByRole("button", { name: say("fit.tailor") }).click();
       await card.getByText(say("fit.chosen"), { exact: true }).waitFor({ timeout: STEP_MS });
       await untilKind(page, "tailor");
