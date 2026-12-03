@@ -3,6 +3,7 @@
 // proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
 // and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
 import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
+import { lastRunAsked } from "@applycalm/core/questions";
 import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { fillingTurn } from "./job-fill.ts";
 import type { TurnScope } from "./job-run.ts";
@@ -36,9 +37,26 @@ async function tailor(
 }
 
 /**
+ * Runs the fill turn with `run`. One that ends well after asking the person, whose answers came
+ * while it was still ending, goes on with the fill once they are all in (Questions 15).
+ */
+async function fill(
+  next: NextTurns,
+  application: number,
+  link: string,
+  run: NextTurns["runTurn"],
+): Promise<void> {
+  if (!(await run(await fillingTurn(next, application, link)))) return;
+  if (!(await next.workspace(lastRunAsked(application)))) return;
+  if ((await next.workspace(dueTurn(application))) === "fill")
+    await fill(next, application, link, next.runIfIdle);
+}
+
+/**
  * The turn due once the route is settled, run by `run`: the fit turn, or, with no CV, the note
  * that says so, or tailoring, or filling. A fit turn that ends well goes on to tailoring when the
- * person chose a CV while it worked. No turn starts itself again.
+ * person chose a CV while it worked, and a fill turn to filling when the person answered its
+ * questions while it ended. No other turn starts itself again.
  */
 async function fitAfter(
   next: NextTurns,
@@ -52,7 +70,7 @@ async function fitAfter(
     next.changed(application);
   }
   if (due === "tailor") await tailor(next, application, link, run);
-  if (due === "fill") await run(await fillingTurn(next, application, link));
+  if (due === "fill") await fill(next, application, link, run);
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
   if (!(await run({ application, link, turn: fitTurn(job) }))) return;
