@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication, ApplicationNotFound } from "../src/applications.ts";
-import { keepMessage, messagesOf } from "../src/messages.ts";
+import { keepMessage, messagesOf, toldMessages } from "../src/messages.ts";
+import { startRun } from "../src/runs.ts";
 import { atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
@@ -44,4 +45,26 @@ void test("a message to an application that does not exist is not kept", () =>
       new ApplicationNotFound({ id: 7 }),
     );
     assert.deepEqual(await failure(folder, messagesOf(7)), new ApplicationNotFound({ id: 7 }));
+  }));
+
+void test("a message is new to the next turn only, the first that starts after it was sent", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(job("kestrel/frontend")));
+    await atTime(folder, NOW + MINUTE, keepMessage(application, LEAD));
+    // Before any turn, every message is new.
+    assert.deepEqual(await inStore(folder, toldMessages(application)), {
+      messages: [LEAD],
+      newMessages: [LEAD],
+    });
+    await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 3 * MINUTE, keepMessage(application, ARABIC));
+    assert.deepEqual(await inStore(folder, toldMessages(application)), {
+      messages: [LEAD, ARABIC],
+      newMessages: [ARABIC],
+    });
+    await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    assert.deepEqual(await inStore(folder, toldMessages(application)), {
+      messages: [LEAD, ARABIC],
+      newMessages: [],
+    });
   }));
