@@ -90,3 +90,17 @@ export const handedOver = (id: number) =>
     `;
     return rows.length > 0;
   });
+
+/**
+ * The person's Hand back: the fill goes on, so an application that waited on them after a handoff
+ * is in progress again. A form ready to submit stays ready.
+ */
+export const handBack = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ status: string }>`
+      SELECT status FROM applications WHERE id = ${application}
+    `;
+    if (rows[0]?.status === "needs_you")
+      yield* changeApplication(application, { status: "in_progress" });
+  });
