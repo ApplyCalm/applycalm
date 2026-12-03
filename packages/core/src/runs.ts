@@ -2,7 +2,7 @@
 // found and the site it asks the person to confirm (ARCHITECTURE §5 and §6.2).
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { ApplicationRoute } from "./applications.ts";
+import { ApplicationRoute, type ApplicationStatus } from "./applications.ts";
 import { RunEndNote, RunEvent, type RunEventInput } from "./run-events.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -194,6 +194,14 @@ export const changeApplication = (
     const sql = yield* SqlClient.SqlClient;
     const changed = { ...columns, updated_at: yield* now };
     yield* sql`UPDATE applications SET ${sql.update(changed)} WHERE id = ${application}`;
+  });
+
+/** Keeps a status the person chose for `application` at `at`, which its record lists (tracking.ts). */
+export const keepMove = (application: number, status: ApplicationStatus, at: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const move = { application_id: application, status, moved_at: at };
+    yield* sql`INSERT INTO status_moves ${sql.insert(move)}`;
   });
 
 /**

@@ -92,6 +92,13 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(await activity(page), [say("record.saved"), say("record.applied"), moved]);
         const [application] = await page.evaluate(() => window.applycalm.listApplications());
         assert.equal(application?.status, "interview");
+        // The list read after the move counts the row's last change from then, not from before.
+        const none = new Intl.NumberFormat(language, {
+          style: "unit",
+          unit: "minute",
+          unitDisplay: "narrow",
+        }).format(0);
+        assert.equal(await row.locator(".tabular-nums").innerText(), none);
         assert.deepEqual(
           forms.requests.filter((request) => request.submit),
           [],
