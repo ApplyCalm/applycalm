@@ -57,6 +57,8 @@ const READY_TURN = {
     type("Phone", "000"),
   ],
 };
+/** A fill turn that hands over a ready form, then works on, as Codex takes a while to end a turn. */
+const HANDED_TURN = { calls: READY_TURN.calls.slice(0, -1), waits: true };
 /** A fill turn that types one field, then works until it is stopped. */
 const WAITING_TURN = { calls: [read, type("First name *", "Rana")], waits: true };
 /** The fill turn after Hand back: one more field, then the form goes on only after Next. */
@@ -97,6 +99,13 @@ async function toFill(page: Page, say: Say) {
 
 /** The browser pane, whose bar holds the driving mark and Take control or Hand back. */
 const browserBar = (page: Page) => page.locator('section[data-part="browser"]');
+
+/** The person clicks the form's field `field` in the tab, through DevTools, as a click is routed. */
+async function personClicks(tab: Page, field: string): Promise<void> {
+  const box = await tab.locator(field).boundingBox();
+  if (box === null) throw new Error(`The form shows no ${field}`);
+  await tab.mouse.click(box.x + 8, box.y + 8);
+}
 
 /** Waits until the application's last run ended as `ending` says, such as "ended: tookControl". */
 async function untilEnded(page: Page, ending: string): Promise<void> {
@@ -178,11 +187,8 @@ void test(
       await toFill(page, say);
       const bar = browserBar(page);
       await bar.getByRole("button", { name: say("browser.takeControl") }).waitFor();
-      // The person clicks the next field, through DevTools, which routes it as a click is routed.
       const tab = tabPage(app);
-      const box = await tab.locator("#last_name").boundingBox();
-      if (box === null) throw new Error("The form shows no Last name field");
-      await tab.mouse.click(box.x + 8, box.y + 8);
+      await personClicks(tab, "#last_name");
       await untilEnded(page, "ended: tookControl");
       await page.getByText(say("run.ended.tookControl")).waitFor({ timeout: STEP_MS });
       await tab.locator("#last_name").fill("Example");
@@ -220,6 +226,40 @@ void test(
       await page.getByText(say("run.ended.tookControl")).waitFor({ timeout: STEP_MS });
       await bar.getByText(say("browser.personDriving")).waitFor();
       await bar.getByRole("button", { name: say("browser.handBack") }).waitFor();
+      assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "after the agent handed over a ready form, a click in the tab is the person's own and ends nothing",
+  LIMIT,
+  async () => {
+    const app = await appWith("fill-handed-click", "en", turnsIn("en", [HANDED_TURN]));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toFill(page, say);
+      await page
+        .locator("article")
+        .filter({ hasText: say("ready.filled") })
+        .waitFor({ timeout: STEP_MS });
+      // The turn still works, and the person drives the tab, with no Take control to press.
+      assert.equal((await endings(page)).at(-1), "working");
+      const bar = browserBar(page);
+      await bar.getByText(say("browser.personDriving")).waitFor();
+      assert.equal(await bar.getByRole("button", { name: say("browser.takeControl") }).count(), 0);
+      const tab = tabPage(app);
+      await personClicks(tab, "#phone");
+      // The field took the focus, so the app saw the click before the person's Stop below.
+      await tab.waitForFunction(() => document.activeElement?.id === "phone");
+      await page.getByRole("button", { name: say("composer.stop") }).click();
+      await untilEnded(page, "ended: byPerson");
+      assert.equal(await page.getByText(say("run.ended.tookControl")).count(), 0);
+      const [application] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(application?.status, "ready");
       assert.deepEqual(submitted(), []);
     } finally {
       await app.close();
