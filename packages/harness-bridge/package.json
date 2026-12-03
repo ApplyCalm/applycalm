@@ -13,6 +13,7 @@
     "./codex/session": "./src/codex/session.ts",
     "./fake-harness": "./src/fake-harness.ts",
     "./harness": "./src/harness.ts",
+    "./playbooks": "./src/playbooks.ts",
     "./tools/import": "./src/tools/import.ts",
     "./tools/import-task": "./src/tools/import-task.ts",
     "./tools/job-task": "./src/tools/job-task.ts",
