@@ -10,9 +10,9 @@ Open, each after the one before: CV import on Codex (`cv-import-run`, 51), the l
 
 The browser tools are on a stack of their own after `main`, pull requests 60 to 66, each the owner's to read line by line (rule 28), with the owner's choices in ARCHITECTURE §3.6, §4.4 and §4.5. On `run-base`, after `job-record`, `browser-act-tool` is merged in with no pull request of its own, as the owner chose. Once both stacks are merged, the stack after it moves onto `main` with `git rebase --onto main run-base`.
 
-On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 89, from tailoring to the agent's words (`agent-words`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 21. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83 and 85 wait for the owner, so the measured pass fails on them.
+On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 90, from tailoring to a fill of a framed form (`framed-fill`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 21. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83 and 85 wait for the owner, so the measured pass fails on them.
 
-Now: the agent's words in the feed, on `agent-words` after `untimed-paths` (Questions 21). Next step: the next item of Next.
+Now: a fill of a form framed from another site, on `framed-fill` after `agent-words`. Next step: its pull request.
 
 ## Next
 
@@ -68,7 +68,6 @@ Now: the agent's words in the feed, on `agent-words` after `untimed-paths` (Ques
 50. Say on the Workspace what follows Approve CV on a job board or email route, drawn first: today nothing does until Journey C is built (Questions 14).
 51. Draw what a form ready to submit shows when its agent attached no CV, and ask the owner: the ready card says "CV attached", so today the feed shows only the agent's words (Questions 14).
 52. Make the browser bar's Back, Forward, Reload and address take the tab from a filling agent, as a click in the tab does, once the owner agrees (Questions 14).
-53. Fill a form that sits in a frame from another site end to end: `fill.e2e.ts` fills a board's own page, and only the tab-host test clicks in a framed board.
 
 ## Questions
 
@@ -98,4 +97,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 Each turn's data marks the person's messages it is the first to read, as newMessages, and the prompts ask the agent to answer only those, so a later turn does not answer a question again. The tests failed first.
+- 2026-12-03 An end-to-end test fills a form that an employer's page frames from the board's own site, which the person confirmed, and stops before Submit.
