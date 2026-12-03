@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 89, from tailoring to the agent's words (`agent-words`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 21. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83 and 85 wait for the owner, so the measured pass fails on them.
 
-Now: the agent's words in the feed, on `agent-words` after `untimed-paths` (Questions 21). Next step: mark the new messages.
+Now: the agent's words in the feed, on `agent-words` after `untimed-paths` (Questions 21). Next step: the next item of Next.
 
 ## Next
 
@@ -98,4 +98,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-03 The agent's answers in a turn show in the feed as Codex completes them, without its commentary, so a message to the agent gets a reply (Questions 21). Words after a card change nothing it waits on. The tests failed first.
+- 2026-12-03 Each turn's data marks the person's messages it is the first to read, as newMessages, and the prompts ask the agent to answer only those, so a later turn does not answer a question again. The tests failed first.

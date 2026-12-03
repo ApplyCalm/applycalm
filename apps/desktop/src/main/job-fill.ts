@@ -7,7 +7,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
-import { messagesOf } from "@applycalm/core/messages";
+import { toldMessages } from "@applycalm/core/messages";
 import { givenAnswers } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -30,8 +30,8 @@ const fillData = (folder: string, application: number) =>
     if (site?.kind !== "site" || approved?.kind !== "tailorApproved")
       return yield* Effect.die(new Error(`Application ${application} has no form to fill.`));
     const answers = yield* givenAnswers(application);
-    const messages = (yield* messagesOf(application)).map(({ text }) => text);
-    return { job, form: site.address, cv: approved.file, answers, messages };
+    const told = yield* toldMessages(application);
+    return { job, form: site.address, cv: approved.file, answers, ...told };
   });
 
 /** What an act the agent made filled, as the run keeps it, if it filled anything. */
