@@ -271,12 +271,20 @@ function takingTurns() {
 }
 
 /**
- * Calls `leave` each time the tab commits a page of a restricted site, the address a redirect
- * ended on included, until the returned stop.
+ * Calls `leave` in its turn each time the tab commits a page of a restricted site, the address a
+ * redirect ended on included, until the returned stop. A turn before it may have brought the tab
+ * back to an allowed site, and then the turn leaves nothing.
  */
-function onRestrictedPage(page: WebContents, leave: () => void): () => void {
+function onRestrictedPage(
+  page: WebContents,
+  inTurn: ReturnType<typeof takingTurns>,
+  leave: () => Promise<void>,
+): () => void {
+  const leaving = async () => {
+    if (refusalAt(page.getURL()) === "restricted_site") await leave();
+  };
   const committed = (_event: unknown, address: string) => {
-    if (refusalAt(address) === "restricted_site") leave();
+    if (refusalAt(address) === "restricted_site") void inTurn(leaving);
   };
   page.on("did-navigate", committed);
   return () => page.off("did-navigate", committed);
@@ -307,7 +315,7 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
   const inTurn = takingTurns();
   const playwright = connectionTo(page, limit);
   // Playwright leaves a restricted site's page once the read, act or move in hand has ended.
-  const unfollowRestricted = onRestrictedPage(page, () => void inTurn(playwright.end));
+  const unfollowRestricted = onRestrictedPage(page, inTurn, playwright.end);
   // A read whose time is up changes nothing, as the read after it may have begun.
   const read = async (late: Late): Promise<SnapshotResult | undefined> => {
     await document.wait();
