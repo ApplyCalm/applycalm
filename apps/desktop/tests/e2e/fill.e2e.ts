@@ -4,6 +4,7 @@
 // reaches the form server. Claude chose these while the owner was away (Questions 14).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, type RunningApp, STEP_MS, watchFront } from "./app.ts";
@@ -20,7 +21,7 @@ import {
   untilEnded,
   upload,
 } from "./fill-steps.ts";
-import { endings } from "./job-steps.ts";
+import { endings, runsShown, send, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -179,6 +180,43 @@ void test(
       await page.getByText(say("run.ended.tookControl")).waitFor({ timeout: STEP_MS });
       await bar.getByText(say("browser.personDriving")).waitFor();
       await bar.getByRole("button", { name: say("browser.handBack") }).waitFor();
+      assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+const Messages = Schema.Struct({ messages: Schema.Array(Schema.String) });
+const readMessages = Schema.decodeUnknownSync(Schema.fromJsonString(Messages));
+const MESSAGE = "Leave the phone field empty, please.";
+
+void test(
+  "in en, a message after Take control leaves the tab with the person, and the fill after Hand back reads it",
+  LIMIT,
+  async () => {
+    const app = await appWith("fill-message-en", "en", fillsIn("en", [WAITING_TURN, NEXT_TURN]));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toForm(page, say);
+      const bar = browserBar(page);
+      await bar.getByRole("button", { name: say("browser.takeControl") }).click();
+      await untilEnded(page, "ended: tookControl");
+      const before = (await runsShown(page)).length;
+      await send(page, say, MESSAGE);
+      await page
+        .locator('[data-from="person"]')
+        .getByText(MESSAGE, { exact: true })
+        .waitFor({ timeout: STEP_MS });
+      assert.equal((await runsShown(page)).length, before);
+      await bar.getByText(say("browser.personDriving")).waitFor();
+      await bar.getByRole("button", { name: say("browser.handBack") }).click();
+      await page.getByText(NEXT).waitFor({ timeout: STEP_MS });
+      const fills = toldData(app.userData)
+        .slice(-2)
+        .map((data) => readMessages(data).messages);
+      assert.deepEqual(fills, [[], [MESSAGE]]);
       assert.deepEqual(submitted(), []);
     } finally {
       await app.close();

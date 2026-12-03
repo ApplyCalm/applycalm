@@ -185,15 +185,27 @@ function answered(items: readonly FeedItem[], confirmed: boolean): FeedItem[] {
   );
 }
 
-/** The person's messages sent from `after` on, and before `before` when it is given. */
-const sentBetween = (view: JobView, after: string, before?: string): FeedItem[] =>
-  view.messages
-    .filter(({ sentAt }) => sentAt >= after && (before === undefined || sentAt < before))
-    .map(({ text, sentAt }) => ({ kind: "person", at: date(sentAt), text }));
+/** The feed so far, and how many of the person's messages it shows. */
+interface Placed {
+  readonly items: FeedItem[];
+  readonly shown: number;
+}
+
+/** `placed` with the person's messages it does not show yet that were sent before `before`. */
+function withMessages(view: JobView, placed: Placed, before?: string): Placed {
+  const later = view.messages.findIndex(
+    ({ sentAt }, index) => index >= placed.shown && before !== undefined && sentAt >= before,
+  );
+  const shown = later === -1 ? view.messages.length : later;
+  const sent = view.messages
+    .slice(placed.shown, shown)
+    .map(({ text, sentAt }): FeedItem => ({ kind: "person", at: date(sentAt), text }));
+  return { items: [...placed.items, ...sent], shown };
+}
 
 /**
  * The feed: the link the person sent, then each run with its events, and each message the person
- * wrote at its time, before the first run that started after it (Questions 19).
+ * wrote at its time, before the first run line or event that came after it (Questions 19).
  */
 function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
   const first = view.runs[0]?.startedAt ?? view.application.changedAt;
@@ -202,19 +214,20 @@ function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
       ? []
       : [{ kind: "person", at: date(first), text: view.application.sourceUrl }];
   const feeding = { view, language, last: view.runs.at(-1)?.events.at(-1) };
-  const items = view.runs.reduce<FeedItem[]>(
-    (kept, run, index) =>
-      run.events.reduce<FeedItem[]>(
-        (withRun, event) => withEvent(withRun, event, feeding),
-        [
-          ...kept,
-          ...sentBetween(view, view.runs[index - 1]?.startedAt ?? "", run.startedAt),
-          lineOf(run, now),
-        ],
-      ),
-    sent,
+  const placed = view.runs.reduce<Placed>(
+    (kept, run) => {
+      const before = withMessages(view, kept, run.startedAt);
+      return run.events.reduce<Placed>(
+        (withRun, event) => {
+          const { items, shown } = withMessages(view, withRun, event.at);
+          return { items: withEvent(items, event, feeding), shown };
+        },
+        { items: [...before.items, lineOf(run, now)], shown: before.shown },
+      );
+    },
+    { items: sent, shown: 0 },
   );
-  return [...items, ...sentBetween(view, view.runs.at(-1)?.startedAt ?? "")];
+  return withMessages(view, placed).items;
 }
 
 /** Whether the latest fit card waits on the person's choice. */
