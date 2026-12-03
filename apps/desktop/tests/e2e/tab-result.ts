@@ -55,6 +55,7 @@ export const readResult = Schema.decodeUnknownSync(
         afterSecondClick: Schema.Number,
       }),
       employer: Schema.Record(Schema.String, Schema.Union([Schema.Number, Schema.Boolean])),
+      posts: Schema.Record(Schema.String, Schema.String),
     }),
     limited: Schema.Record(Schema.String, Schema.Unknown),
     lateForms: Schema.Struct({

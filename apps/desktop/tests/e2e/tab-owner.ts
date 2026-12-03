@@ -129,8 +129,50 @@ async function onEmployer(reader: PageReader, tab: WebContents, employer: string
   };
 }
 
-/** Everything the person's input did to who drives the tab, on two pages of the form server. */
+/**
+ * Has the page in `tab` send its form, as a page's script does, and gives its path once that
+ * navigation stops loading: its own when the form was refused, the form's action when it left.
+ * A page with no form left to send, as after one that left, gives "no form".
+ */
+async function pathAfterPost(tab: WebContents): Promise<string> {
+  const form: unknown = await tab.mainFrame.executeJavaScript('document.querySelector("form")');
+  if (form === null) return "no form";
+  const path = new Promise<string>((resolve) => {
+    tab.once("did-start-navigation", () => {
+      tab.once("did-stop-loading", () => resolve(new URL(tab.getURL()).pathname));
+    });
+  });
+  await tab.mainFrame.executeJavaScript('document.querySelector("form").requestSubmit()');
+  return await path;
+}
+
+/**
+ * The form a page sends after the person's click that took the tab from the agent, then after
+ * their next press, then after Hand back that followed a press (§4.4, as the owner chose on
+ * 2026-12-04). Gives the page's path after each.
+ */
+async function postsWhileDriven(reader: PageReader, tab: WebContents, later: string) {
+  await navigateTab(tab, reader, later, { kind: "job-link" });
+  const taken = watched(tab);
+  personPresses(tab);
+  const afterTake = await pathAfterPost(tab);
+  // The form that leaves goes where the server counts no application, as other tests count them.
+  await tab.mainFrame.executeJavaScript('document.querySelector("form").action = "/sent"');
+  personPresses(tab);
+  const afterNextPress = await pathAfterPost(tab);
+  taken.owner.stop();
+  await navigateTab(tab, reader, later, { kind: "job-link" });
+  personPresses(tab);
+  const handedBack = watched(tab);
+  const afterHandBack = await pathAfterPost(tab);
+  handedBack.owner.stop();
+  return { afterTake, afterNextPress, afterHandBack };
+}
+
+/** Everything the person's input did to who drives the tab, on pages of the form server. */
 export async function ownAsPerson(reader: PageReader, tab: WebContents, page: string) {
   const consent = await onConsent(reader, tab, new URL("/consent", page).href);
-  return { consent, employer: await onEmployer(reader, tab, new URL("/employer", page).href) };
+  const employer = await onEmployer(reader, tab, new URL("/employer", page).href);
+  const later = new URL("/choice-posts-later", page).href;
+  return { consent, employer, posts: await postsWhileDriven(reader, tab, later) };
 }
