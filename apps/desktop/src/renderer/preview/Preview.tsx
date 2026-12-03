@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@applycalm/ui";
 import { AnswersPages } from "../answers/AnswersPages.tsx";
@@ -117,6 +117,37 @@ function PreviewCvs({ route, id, state }: PreviewProps & { readonly id: string |
   return <Cvs route={route} view={view} now={NOW} state={state} />;
 }
 
+/**
+ * The Applications page on made-up data, with the record of the application the address names,
+ * and with the CV it sent shown when "cv" comes after it.
+ */
+function PreviewApplications({ route, state }: PreviewProps) {
+  const { i18n } = useTranslation();
+  const [, id, part] = route.split("/");
+  const read = useCallback(
+    async (application: string) => {
+      const from = findKept(application)?.cv?.from;
+      const wordsIn = (language: "en" | "ar") => i18n.getFixedT(language);
+      const open = from === undefined ? undefined : previewCvsView(from, wordsIn).open;
+      if (open === undefined) throw new Error(`The preview's ${application} sent no CV`);
+      return open.printable;
+    },
+    [i18n],
+  );
+  return (
+    <Applications
+      route={route}
+      applications={APPLICATIONS}
+      now={NOW}
+      selectedId={id}
+      kept={findKept(id)}
+      savedCv={{ read, shown: part === "cv" }}
+      hrefOf={previewHref}
+      state={state}
+    />
+  );
+}
+
 function MadeUpPage({ route, state }: PreviewProps) {
   const [page, id, part] = route.split("/");
   if (page === "cv" && id === "import") {
@@ -132,18 +163,7 @@ function MadeUpPage({ route, state }: PreviewProps) {
   if (page === "workspace" && id === "new") return <NewWorkspace route={route} state={state} />;
   if (page === "workspace")
     return <Workspace route={route} openId={id} variant={part} state={state} />;
-  if (page === "applications")
-    return (
-      <Applications
-        route={route}
-        applications={APPLICATIONS}
-        now={NOW}
-        selectedId={id}
-        kept={findKept(id)}
-        hrefOf={previewHref}
-        state={state}
-      />
-    );
+  if (page === "applications") return <PreviewApplications route={route} state={state} />;
   if (page === "profile") return <ProfilePage route={route} state={state} profile={PROFILE} />;
   if (page === "answers") return <PreviewAnswers route={route} state={state} />;
   if (page === "cv") return <PreviewCvs route={route} id={id} state={state} />;
