@@ -28,7 +28,7 @@ export interface TabOwner {
 export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   let persons = false;
   const input = (_event: unknown, seen: { readonly type: string }) => {
-    if (persons || agentActing(page) || !presses(seen.type)) return;
+    if (persons || agentActing() || !presses(seen.type)) return;
     persons = true;
     onTaken();
   };
@@ -40,7 +40,7 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   return {
     agentActs: async (act) => {
       agentMay();
-      return await asAgent(page, act);
+      return await asAgent(act);
     },
     agentMay,
     toPerson: () => {
