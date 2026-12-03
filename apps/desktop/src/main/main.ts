@@ -30,7 +30,7 @@ import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { downloadingIn, placeDownloads } from "./downloads.ts";
 import { isMissing } from "./file-errors.ts";
-import { codexEnv, fakeTaskLog, fakeTurns, importHarness } from "./import-harness.ts";
+import { codexEnv, fakeReplyLog, fakeTaskLog, fakeTurns, importHarness } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { menuTemplate } from "./menu.ts";
@@ -162,6 +162,7 @@ async function runSetup() {
       turns,
       codexEnv(process.env),
       fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
+      fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
     ),
     runs,
     providers: providerStore(join(data, "codex-provider.json")),

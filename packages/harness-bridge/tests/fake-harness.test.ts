@@ -3,7 +3,13 @@ import { test } from "node:test";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { CodexGone } from "../src/codex/client.ts";
 import { ProviderNotConfirmed } from "../src/codex/lockdown.ts";
-import { type FakeEnd, fakeHarness, withAnswers, withRefs } from "../src/fake-harness.ts";
+import {
+  type FakeEnd,
+  fakeHarness,
+  type FakeReply,
+  withAnswers,
+  withRefs,
+} from "../src/fake-harness.ts";
 import type { HarnessTurn } from "../src/harness.ts";
 import type { ImportProposal } from "../src/tools/import.ts";
 import { startImportTools } from "../src/tools/server.ts";
@@ -37,6 +43,13 @@ const PROPOSAL: ImportProposal = {
   ],
 };
 
+/** What a test hears of a fake turn: its task, the agent's words and each call's reply. */
+interface Heard {
+  readonly told?: (task: string) => Promise<void>;
+  readonly said?: HarnessTurn["said"];
+  readonly heard?: (reply: FakeReply) => Promise<void>;
+}
+
 /**
  * One turn of `calls` on an import of FILE, ending as `end` says: how it ended, or the error it
  * failed with, and every proposal the tool server passed on.
@@ -44,8 +57,7 @@ const PROPOSAL: ImportProposal = {
 async function turnOf(
   calls: Parameters<typeof fakeHarness>[0],
   end: FakeEnd = {},
-  told?: (task: string) => Promise<void>,
-  said?: HarnessTurn["said"],
+  { told, said, heard }: Heard = {},
 ) {
   const received: ImportProposal[] = [];
   const tools = await startImportTools({ files: [FILE], propose: (p) => received.push(p) });
@@ -59,7 +71,7 @@ async function turnOf(
       ...(said === undefined ? {} : { said }),
     };
     const status = await Effect.runPromise(
-      Effect.match(fakeHarness(calls, end, told).runTurn(turn), {
+      Effect.match(fakeHarness(calls, end, told, heard).runTurn(turn), {
         onFailure: (error) => error,
         onSuccess: (ended) => ended,
       }),
@@ -95,11 +107,46 @@ void test("a turn with no tool call ends with nothing handed back", async () => 
 
 void test("the fake hands each turn's task to the test that reads what the agent was told", async () => {
   const seen: string[] = [];
-  const { status } = await turnOf([], {}, async (task) => {
-    seen.push(task);
-  });
+  const { status } = await turnOf(
+    [],
+    {},
+    {
+      told: async (task) => {
+        seen.push(task);
+      },
+    },
+  );
   assert.equal(status, "completed");
   assert.deepEqual(seen, ["APPLYCALM_TASK"]);
+});
+
+void test("the fake hands each call's reply, with its tool's name, to the test, refusals too", async () => {
+  const replies: FakeReply[] = [];
+  const calls = [
+    { name: "ac_profile_import_propose", arguments: PROPOSAL },
+    { name: "ac_profile_get", arguments: {} },
+  ];
+  const { status } = await turnOf(
+    calls,
+    {},
+    {
+      heard: async (reply) => {
+        replies.push(reply);
+      },
+    },
+  );
+  assert.equal(status, "completed");
+  assert.deepEqual(
+    replies.map((reply) => reply.tool),
+    ["ac_profile_import_propose", "ac_profile_get"],
+  );
+  assert.deepEqual(replies[0]?.reply.result, {
+    content: [{ type: "text", text: '{"received":true}' }],
+    structuredContent: { received: true },
+    isError: false,
+  });
+  // The import's server has no profile tool, so the agent would read a refusal.
+  assert.notEqual(replies[1]?.reply.error ?? replies[1]?.reply.result, undefined);
 });
 
 void test("a fake turn says its words after its calls, as Codex hands on the agent's answer", async () => {
@@ -112,8 +159,7 @@ void test("a fake turn says its words after its calls, as Codex hands on the age
   const { status, received } = await turnOf(
     calls,
     { says: "Your CV has one job." },
-    undefined,
-    keep,
+    { said: keep },
   );
   assert.equal(status, "completed");
   assert.deepEqual(received, [PROPOSAL]);
