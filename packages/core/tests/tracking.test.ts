@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { addApplication, ApplicationNotFound, recordJob } from "../src/applications.ts";
+import { listCvs } from "../src/cvs.ts";
 import { dueTurn } from "../src/fit.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { startRun } from "../src/runs.ts";
@@ -86,9 +87,10 @@ void test("the record keeps the confirmed site, the CV sent, the answers given a
       NOW,
       answerQuestion(application, { number: 1, text: ANSWER, save: false }),
     );
+    const [cv] = await inStore(folder, listCvs);
     assert.deepEqual(await inStore(folder, keptRecord(folder, application)), {
       site: "apply.workable.example",
-      cv: { name: "Maps", file: "resume.pdf" },
+      cv: { id: cv?.id, name: "Maps", file: "resume.pdf" },
       answers: [{ question: WHY, answer: ANSWER }],
       job: {
         language: "en",
@@ -102,9 +104,10 @@ void test("the record of a job sent without a form keeps its CV, and names no si
   inFolder(async (folder) => {
     const application = await approved(folder, BOARD);
     const record = await inStore(folder, keptRecord(folder, application));
+    const [cv] = await inStore(folder, listCvs);
     assert.deepEqual(
       [record.site, record.cv, record.answers],
-      [null, { name: "Maps", file: "resume.pdf" }, []],
+      [null, { id: cv?.id, name: "Maps", file: "resume.pdf" }, []],
     );
   }));
 
