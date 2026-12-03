@@ -132,6 +132,16 @@ void test("the question about another provider shows only while it is the last w
   );
 });
 
+void test("a file the person downloads after the provider question leaves the question showing", () => {
+  const asks: FeedEvent = { kind: "provider", provider: "https://llm.example/v1", at: at(1) };
+  const saved: FeedEvent = { kind: "download", file: "benefits.pdf", kept: true, at: at(9) };
+  const waiting = applicationOf(view([run([asks, saved], "failed")]), WORDS, NOW);
+  assert.equal(
+    waiting.feed.some((item) => item.kind === "provider"),
+    true,
+  );
+});
+
 void test("a job the agent read shows its role, company, place and route", () => {
   const read: JobView["application"] = {
     ...unread,
