@@ -170,11 +170,12 @@ const onCard = (event: FeedEvent) => ["fit", "cvChoice", "skip"].includes(event.
 
 /**
  * Whether the person's Skip leaves its card waiting: Skip archives the application, so an
- * application at work after it, or a card answered after it, was moved back by the person.
+ * application at work after it, or a card answered after it, was moved back by the person. A
+ * posting that closed before they applied settled the card (ARCHITECTURE §6.3).
  */
 function reopens(skip: FeedEvent, { view }: Feeding): boolean {
   const last = view.runs.flatMap((run) => run.events).findLast(onCard);
-  return last !== skip || atWork(view.application.status);
+  return last !== skip || (atWork(view.application.status) && closingOf(view) === undefined);
 }
 
 /** The person's choice, or Skip, settles the latest fit card that waits. */
@@ -274,7 +275,8 @@ function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
 /** Whether the latest fit card waits on the person's choice, as again once they moved a skipped one back. */
 function fitWaits(view: JobView): boolean {
   const last = view.runs.flatMap((run) => run.events).findLast(onCard);
-  return last?.kind === "fit" || (last?.kind === "skip" && atWork(view.application.status));
+  if (last?.kind === "fit") return true;
+  return last?.kind === "skip" && atWork(view.application.status) && closingOf(view) === undefined;
 }
 
 /** Whether the tailored CV waits on the person's approval. */
