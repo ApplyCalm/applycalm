@@ -227,7 +227,8 @@ async function start(): Promise<void> {
   let runs: JobRuns | undefined;
   const tabUser = () => runs?.tabUser();
   const downloads = placeDownloads({ workspace, folder, tabUser, changed: changedIn(window) });
-  const tab = serveBrowser(window, downloads);
+  // Before the runs are served, no turn drives the tab.
+  const tab = serveBrowser(window, { downloads, personDrives: () => runs?.personDrives() ?? true });
   serveProfile(window, workspace);
   const setup = { ...(await runSetup()), tab };
   serveCvImport(window, text, importFlow({ ...setup, workspace }));

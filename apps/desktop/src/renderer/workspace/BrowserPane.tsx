@@ -35,7 +35,8 @@ export function Tabs({ tabs, shown = 0, off = false, canClose, onShow, onClose }
       <ul aria-label={t("browser.tabs")} className="flex min-w-0 gap-1">
         {tabs.map((tab, index) => (
           <li
-            key={tab.host + tab.path}
+            // Two tabs can show one address, so a tab is known by its place too.
+            key={`${String(index)} ${tab.host}${tab.path}`}
             className={`flex h-8 min-w-0 max-w-56 items-center gap-1 rounded-t-control ps-3 pe-1 ${
               index === shown ? "border border-b-0 border-line bg-surface" : "hover:bg-line"
             }`}
