@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
+import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Applications } from "./Applications.tsx";
 import { atWork, hrefOf, keptOf, listedOf } from "./live-record.ts";
@@ -39,18 +40,15 @@ async function readApplications(chosen: string | undefined): Promise<Loaded> {
 function useApplications(chosen: string | undefined) {
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   useEffect(() => {
-    let current = true;
-    const load = async () => {
-      const read = await readApplications(chosen);
-      if (current) setLoaded(read);
-    };
+    const reads = latestReads(setLoaded);
+    const load = () => reads.read(() => readApplications(chosen));
     void load();
     if (chosen !== undefined) void window.applycalm.checkPosting(chosen);
     const stop = window.applycalm.onJobChanged((changed) => {
       if (changed === chosen) void load();
     });
     return () => {
-      current = false;
+      reads.stop();
       stop();
     };
   }, [chosen]);
