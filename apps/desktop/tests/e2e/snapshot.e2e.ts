@@ -316,6 +316,8 @@ void test(
     });
     assert.match(treeOf(lateForms.late), /textbox "First name.*" \[ref=f\d+e\d+\]/);
     assert.deepEqual(lateForms.never, { refused: "read_timed_out" });
+    assert.match(treeOf(lateForms.madeDuringLoad), /textbox "First name.*" \[ref=f\d+e\d+\]/);
+    assert.equal(lateForms.attachedAfterClose, false);
   },
 );
 
