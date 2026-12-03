@@ -137,6 +137,11 @@ export type FeedItem =
     }
   /** ApplyCalm found the posting closed before the person applied, and the agent stopped. */
   | { readonly kind: "closed"; readonly at: Date }
+  /**
+   * A file a page of the tab downloaded: the name it was kept under in the application's
+   * `downloads` folder, or the page's name for it when it was not kept (ARCHITECTURE §4.5).
+   */
+  | { readonly kind: "download"; readonly at: Date; readonly file: string; readonly kept: boolean }
   /** The run ended before its work was done. The words for Codex name the version it needs. */
   | { readonly kind: "ended"; readonly at: Date; readonly reason: RunEnd; readonly version: string }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
