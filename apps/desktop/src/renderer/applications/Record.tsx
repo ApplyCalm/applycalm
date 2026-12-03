@@ -68,6 +68,23 @@ function Answers({ kept }: { readonly kept: Kept }) {
   );
 }
 
+/** The job description as it was saved, in its own language. */
+function Job({ kept }: { readonly kept: Kept }) {
+  const { t } = useTranslation();
+  if (kept.job === undefined) return null;
+  return (
+    <Section title={t("record.job")}>
+      <div lang={kept.job.language} className="flex flex-col gap-2">
+        {kept.job.text.map((paragraph) => (
+          <ContentText key={paragraph} className="text-body">
+            {paragraph}
+          </ContentText>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 /** What happened, by day: the record's events, and the day its posting closed. */
 function Activity({ kept }: { readonly kept: Kept }) {
   const { t } = useTranslation();
@@ -101,7 +118,6 @@ function Activity({ kept }: { readonly kept: Kept }) {
  * what was sent and offers no action that would change it (DESIGN.md, An open application).
  */
 export function ApplicationRecord({ kept }: { readonly kept: Kept }) {
-  const { t } = useTranslation();
   const id = useId();
   return (
     <section
@@ -134,15 +150,7 @@ export function ApplicationRecord({ kept }: { readonly kept: Kept }) {
       <div className="flex max-w-2xl flex-col gap-6 px-6 py-6">
         <Sent kept={kept} />
         <Answers kept={kept} />
-        <Section title={t("record.job")}>
-          <div lang={kept.job.language} className="flex flex-col gap-2">
-            {kept.job.text.map((paragraph) => (
-              <ContentText key={paragraph} className="text-body">
-                {paragraph}
-              </ContentText>
-            ))}
-          </div>
-        </Section>
+        <Job kept={kept} />
         <Activity kept={kept} />
       </div>
     </section>
