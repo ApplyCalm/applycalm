@@ -72,6 +72,7 @@ Now: a frame the page removes on its way holds no read (`gone-frames`). Next ste
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
+61. Answer CodeRabbit's review of 75, which came after the merge, each fix test first. Races: two approvals of one CV write its files in turn, a queued turn starts after its application left work, Take control can stop a newer turn, a tailoring turn sets `needs_you` after Archived, and two screens act on a late answer for a row the person left. Also a download's failed feed write rises unhandled, an act can change the page after its turn ended, `personDrives` is false during tailoring, a CV name is not direction-isolated, and the ready card counts a later fill.
 
 ## Questions
 
