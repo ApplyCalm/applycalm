@@ -431,10 +431,12 @@ void test(
       afterStop: 0,
       duringActElsewhere: 1,
     });
-    // The click that takes the tab only takes it, and Hand back ends the presses before it.
+    // The click that takes the tab only takes it, and Hand back ends the presses before it. A form
+    // in an `<object>` frame is weighed as one in a frame is.
     const later = "/choice-posts-later";
+    const here = "/choice-posts-here";
     const posts = { afterTake: later, afterNextPress: "/sent", afterHandBack: later };
-    assert.deepEqual(owned.posts, posts);
+    assert.deepEqual(owned.posts, { ...posts, inObject: here });
   },
 );
 
