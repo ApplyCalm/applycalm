@@ -307,6 +307,33 @@ void test("Skip closes the fit card and archives the application, so a choice af
     assert.equal(await dueOf(folder, application), "none");
   }));
 
+void test("a fit card skipped, then moved back into work, waits on the person again (Next 13)", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder);
+    await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS }));
+    await atTime(folder, NOW + MINUTE, skipFit(application));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "in_progress"));
+    // The card waits, so no turn is due until the person answers it again.
+    assert.equal(await dueOf(folder, application), "none");
+    await atTime(folder, NOW + 3 * MINUTE, chooseCv(application, maps));
+    assert.deepEqual(await columns(folder), [{ status: "in_progress", cv: maps }]);
+    assert.equal(await dueOf(folder, application), "tailor");
+  }));
+
+void test("a fit card skipped again after the move back archives the application again", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder);
+    await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS }));
+    await atTime(folder, NOW + MINUTE, skipFit(application));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "in_progress"));
+    await atTime(folder, NOW + 3 * MINUTE, skipFit(application));
+    assert.deepEqual(await columns(folder), [{ status: "archived", cv: null }]);
+    assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
+    // A move to another status that is not at work leaves the card closed.
+    await atTime(folder, NOW + 4 * MINUTE, moveApplication(application, "interview"));
+    assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
+  }));
+
 void test("once the person chose a CV or skipped, the run proposes no other, and nothing changes", () =>
   inFolder(async (folder) => {
     const { application, runId, maps, support } = await recorded(folder);
