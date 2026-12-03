@@ -219,7 +219,11 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
     webPreferences: { backgroundThrottling: false },
   });
   const downloads = placeDownloads(join(dirname(result), "downloading"));
-  const tab = openTab(window, () => undefined, downloads.place);
+  const tab = openTab(window, {
+    onState: () => undefined,
+    downloads: downloads.place,
+    personDrives: () => false,
+  });
   tab.place({ x: 0, y: 0, ...SIZE });
   const reader = pageReaderFor(tab.page);
   const account = `http://${restricted}:${new URL(page).port}/account`;
