@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, BookmarkPlus, RotateCw } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FOCUS, IconButton } from "@applycalm/ui";
+import { Button, FOCUS, IconButton } from "@applycalm/ui";
 import { Schema } from "effect";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
 import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
@@ -122,11 +122,30 @@ function Placed({ onTrouble }: { readonly onTrouble: () => void }) {
   return <div ref={area} data-part="page" className="min-h-0 flex-1 bg-paper" />;
 }
 
-/**
- * The real tab, through the main process. While a run works, the agent drives it, only to read
- * until the person confirms a site.
- */
-export function LiveBrowserPane({ agent = false }: { readonly agent?: boolean }) {
+/** Take control while the agent fills, or Hand back once the person drives (ARCHITECTURE §4.3). */
+export type Control = { readonly take: () => void } | { readonly handBack: () => void };
+
+/** The button that gives the tab to the person, or back to the agent. */
+function ControlButton({ control }: { readonly control: Control }) {
+  const { t } = useTranslation();
+  const take = "take" in control;
+  return (
+    <Button className="h-8" onClick={take ? control.take : control.handBack}>
+      {take ? t("browser.takeControl") : t("browser.handBack")}
+    </Button>
+  );
+}
+
+interface PaneProps {
+  /** The agent drives the tab. */
+  readonly agent?: boolean;
+  /** It drives only to read, as before the person confirms a site. */
+  readonly reads?: boolean;
+  readonly control?: Control | undefined;
+}
+
+/** The real tab, through the main process, and who drives it: the agent while a run works. */
+export function LiveBrowserPane({ agent = false, reads = false, control }: PaneProps) {
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
@@ -174,7 +193,8 @@ export function LiveBrowserPane({ agent = false }: { readonly agent?: boolean })
           onTrouble={onTrouble}
           onAnswer={onAnswer}
         />
-        <DrivingMark agent={agent} reads={agent} />
+        <DrivingMark agent={agent} reads={reads} />
+        {control === undefined ? null : <ControlButton control={control} />}
         <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} disabled />
       </div>
       <PageArea state={state} trouble={trouble} onTrouble={onTrouble} />
