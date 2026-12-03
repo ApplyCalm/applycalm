@@ -307,6 +307,21 @@ void test(
 );
 
 void test(
+  "a move between pages asked for during an act waits for the act to end (Next 37)",
+  LIMIT,
+  async () => {
+    const { navigated } = await readInHost(
+      freshFolder("snapshot-turns"),
+      forms.pageUrl("employer"),
+    );
+    assert.deepEqual(navigated["duringAct"], {
+      acted: ACTED,
+      moved: { opened: { address: forms.pageUrl("links"), title: "Jobs at Orchard Lane" } },
+    });
+  },
+);
+
+void test(
   "the agent fills the board's form in its frame, and no act of its submits the form",
   LIMIT,
   async () => {
