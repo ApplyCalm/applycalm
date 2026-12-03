@@ -30,7 +30,8 @@ export function serveBrowser(window: BrowserWindow, downloads: PlaceDownload): (
   };
   const made = () => {
     if (tab !== undefined) return tab;
-    const opened = openTab(window, send, downloads);
+    // Until the app says who drives the tab, no form posts to a new window.
+    const opened = openTab(window, { onState: send, downloads, personDrives: () => false });
     opened.place(placed());
     tab = opened;
     return opened;
