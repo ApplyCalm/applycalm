@@ -11,6 +11,7 @@ import { handoffHandlers, HandoffToolkit } from "./handoff.ts";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { jobHandlers, JobToolkit } from "./job.ts";
 import { profileHandlers, ProfileToolkit } from "./profile.ts";
+import { questionHandlers, QuestionToolkit } from "./questions.ts";
 import { resumeHandlers, ResumeToolkit } from "./resume.ts";
 import { routeHandlers, RouteToolkit } from "./route.ts";
 import { type TailorRun, tailorHandlers, TailorToolkit } from "./tailor.ts";
@@ -138,22 +139,31 @@ export function startRunTools(scope: RunScope, browser: BrowserRun): Promise<Too
   return serveTools(Layer.mergeAll(workspaceTools(scope), browserTools(browser)));
 }
 
+/** What a fill turn's tools tell the app at once, while the agent's turn may still be ending. */
+export interface FillCalls {
+  /** The agent gave the tab to the person. */
+  readonly handedOver: () => void;
+  /** The agent asked the person a question, which waits on a card. */
+  readonly asked: () => void;
+}
+
 /**
- * The fill turn's tools that work on the workspace: the profile, and the handoff that ends the
- * turn, which calls `handedOver` once kept. The job, route and CV tools are left out, since their
- * work is done (Questions 14).
+ * The fill turn's tools that work on the workspace: the profile, the handoff that ends the turn,
+ * and the saved answers and question cards (Questions 15). The job, route and CV tools are left
+ * out, since their work is done (Questions 14).
  */
-export const fillTools = ({ folder, run }: RunScope, handedOver: () => void) =>
+export const fillTools = ({ folder, run }: RunScope, calls: FillCalls) =>
   Layer.mergeAll(
     McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
-    McpServer.toolkit(HandoffToolkit).pipe(Layer.provide(handoffHandlers(run, handedOver))),
+    McpServer.toolkit(HandoffToolkit).pipe(Layer.provide(handoffHandlers(run, calls.handedOver))),
+    McpServer.toolkit(QuestionToolkit).pipe(Layer.provide(questionHandlers(run, calls.asked))),
   ).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
 
 /** Every tool of one fill turn, on one server: `fillTools`, and the browser tools on its tab. */
 export function startFillTools(
   scope: RunScope,
   browser: BrowserRun,
-  handedOver: () => void,
+  calls: FillCalls,
 ): Promise<ToolServer> {
-  return serveTools(Layer.mergeAll(fillTools(scope, handedOver), browserTools(browser)));
+  return serveTools(Layer.mergeAll(fillTools(scope, calls), browserTools(browser)));
 }
