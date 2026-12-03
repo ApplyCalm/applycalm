@@ -284,10 +284,10 @@ void test(
 );
 
 void test(
-  "an address that never answers ends at the limit, and a page that asks to stay keeps the tab (Next 36)",
+  "an address that never answers ends at the limit, a page that asks to stay keeps the tab, and a read that gets nothing ends at its limit (Next 36)",
   LIMIT,
   async () => {
-    const { navigated } = await readInHost(
+    const { navigated, limited } = await readInHost(
       freshFolder("snapshot-blocked"),
       forms.pageUrl("employer"),
     );
@@ -297,6 +297,10 @@ void test(
       afterNever: employer,
       stays: { refused: "page_asks_to_stay" },
       stayedOn: employer,
+    });
+    assert.deepEqual(limited, {
+      noBody: { refused: "read_timed_out" },
+      neverAnswers: { refused: "read_timed_out" },
     });
   },
 );
