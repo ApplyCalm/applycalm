@@ -16,21 +16,21 @@ const fault = (file: string, message: string, fix: string): Finding => ({
   fix,
 });
 
-/** Each SQL statement of a migration's `sql` templates, on one line. */
-function statements(text: string): string[] {
-  return [...text.matchAll(/sql`([^`]*)`/g)].map((match) =>
-    (match[1] ?? "").replaceAll(/\s+/g, " ").trim(),
-  );
-}
+/** Each SQL statement of a migration's `sql` templates, as written. */
+const statements = (text: string): string[] =>
+  [...text.matchAll(/\bsql\s*`([^`]*)`/g)].map((match) => match[1] ?? "");
+
+// A word in quotes or in a comment is data or a note, not what the statement runs.
+const QUOTED_OR_NOTE = /'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\//g;
 
 function dropsOrRenames(path: string, text: string): Finding[] {
   return statements(text).flatMap((statement) => {
-    const word = /\b(drop|rename)\b/i.exec(statement)?.[1];
+    const word = /\b(drop|rename)\b/i.exec(statement.replaceAll(QUOTED_OR_NOTE, " "))?.[1];
     if (word === undefined) return [];
     return [
       fault(
         path,
-        `It runs ${word.toUpperCase()}: "${statement}".`,
+        `It runs ${word.toUpperCase()}: "${statement.replaceAll(/\s+/g, " ").trim()}".`,
         "A migration only adds. Keep the old table or column, and add the new one beside it.",
       ),
     ];
