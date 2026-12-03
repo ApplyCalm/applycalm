@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`. The owner asked on 2026-12-03 that Claude m
 
 The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 31. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: a frame the page removes on its way holds no read (`gone-frames`), nor does a crashed renderer throw in the frame watch (council). Next step: Next 14's first half, a form posted to a new window during a fill turn.
+Now: Next 14's first half on `post-handoff`, after `gone-frames` (110): an act whose page then posts its form to a new window goes to the person. Next step: the act's answer, then the agent's words for it.
 
 ## Next
 
