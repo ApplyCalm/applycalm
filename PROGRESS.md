@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 101, from tailoring to the read's bounded wait (`bounded-read`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 29. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: the read's bounded wait (Next 36), on `bounded-read` after `bounded-waits`. Next step: its pull request.
+Now: review fixes for 98 and 100, on `review-fixes` after `bounded-read`. Next step: its pull request.
 
 ## Next
 
@@ -48,7 +48,7 @@ Now: the read's bounded wait (Next 36), on `bounded-read` after `bounded-waits`.
 30. As its own task, which the owner reads line by line (rule 28): CodeRabbit found on pull request 51 that the Codex probe starts the app server without the lockdown's launch arguments, so a plugin can sync before the locked thread starts. Give the probe the arguments that do not hide what it reads, and record a probe on a person's own setup apart from the locked turn.
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
 32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
-33. Done on 2026-12-03: `bun run desktop:build` bundles `playwright-core` into the main process, as the test build does, and the packed test app reads pages through the relay in `fill.e2e.ts`.
+33. Done on 2026-12-03: `bun run desktop:build` bundles `playwright-core` and the relay's calls into the main process, as the test build does. The test build reads pages through the relay in `fill.e2e.ts`; no run of the person's build has read one yet.
 34. Consider ending Playwright's connection when the tab moves to a restricted site (a security review of pull request 60): a snapshot refuses such a page, but Playwright stays attached.
 35. Read a page's `<base>` element when a read works out its links' addresses. Each link resolves against its frame's address, so on a page with a `<base>` the tab could open another address than a click would.
 36. Done on 2026-12-03 (100, 101): a load ends at 30 s, a read at 10 s, and a page that asks to stay keeps the tab.
