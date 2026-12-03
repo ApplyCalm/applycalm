@@ -51,9 +51,13 @@ async function send(response: Response, res: ServerResponse): Promise<void> {
   res.end();
 }
 
-/** Serves `registrations` on a free loopback port, refusing a request without the new token. */
+/**
+ * Serves `registrations` on a free loopback port, refusing a request without the new token. Once
+ * it has sent each answer, it calls `answered`, so the app can show what a call changed at once.
+ */
 export function serveTools(
   registrations: Layer.Layer<never, never, McpServer.McpServer>,
+  answered?: () => void,
 ): Promise<ToolServer> {
   const { handler, dispose } = HttpRouter.toWebHandler(
     McpServer.layerHttp({
@@ -78,6 +82,7 @@ export function serveTools(
       res.on("close", () => abort.abort());
       handler(toRequest(req, Buffer.concat(chunks), abort.signal))
         .then((response) => send(response, res))
+        .then(() => answered?.())
         .catch((error: unknown) => {
           res.destroy(error instanceof Error ? error : new Error(String(error)));
         });
@@ -135,10 +140,15 @@ export const browserTools = (run: BrowserRun) =>
 
 /**
  * Every tool of one application's run, on one server. Each call works on that application only
- * (ARCHITECTURE §3.6).
+ * (ARCHITECTURE §3.6), and `answered` follows each answer, so the page shows a kept job or route
+ * while the turn still works.
  */
-export function startRunTools(scope: RunScope, browser: BrowserRun): Promise<ToolServer> {
-  return serveTools(Layer.mergeAll(workspaceTools(scope), browserTools(browser)));
+export function startRunTools(
+  scope: RunScope,
+  browser: BrowserRun,
+  answered: () => void,
+): Promise<ToolServer> {
+  return serveTools(Layer.mergeAll(workspaceTools(scope), browserTools(browser)), answered);
 }
 
 /** What a fill turn's tools tell the app at once, while the agent's turn may still be ending. */
