@@ -31,7 +31,11 @@ async function readApplications(chosen: string | undefined): Promise<Loaded> {
   }
 }
 
-/** What the page shows, read when it opens and when another row is chosen, and the way to set it. */
+/**
+ * What the page shows, read when it opens and when another row is chosen, and the way to set it.
+ * The main process asks whether the chosen one's posting is still open, and the page reads it
+ * again when it closed (ARCHITECTURE §6.3).
+ */
 function useApplications(chosen: string | undefined) {
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   useEffect(() => {
@@ -41,8 +45,13 @@ function useApplications(chosen: string | undefined) {
       if (current) setLoaded(read);
     };
     void load();
+    if (chosen !== undefined) void window.applycalm.checkPosting(chosen);
+    const stop = window.applycalm.onJobChanged((changed) => {
+      if (changed === chosen) void load();
+    });
     return () => {
       current = false;
+      stop();
     };
   }, [chosen]);
   return [loaded, setLoaded] as const;

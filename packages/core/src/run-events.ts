@@ -19,8 +19,9 @@ export const RunEventInput = Schema.Union([Step, Said]);
 export type RunEventInput = typeof RunEventInput.Type;
 
 /**
- * Why a run ended before its work was done: Codex would not run or stopped, the person's Stop, or
- * the person's Take control of the tab while the agent filled (ARCHITECTURE §4.3).
+ * Why a run ended before its work was done: Codex would not run or stopped, the person's Stop, the
+ * person's Take control of the tab while the agent filled (ARCHITECTURE §4.3), or the job's
+ * posting closed before the person applied (§6.3).
  */
 export const RunEndReason = Schema.Literals([
   "codexMissing",
@@ -30,6 +31,7 @@ export const RunEndReason = Schema.Literals([
   "stopped",
   "byPerson",
   "tookControl",
+  "postingClosed",
 ]);
 export type RunEndReason = typeof RunEndReason.Type;
 
