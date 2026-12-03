@@ -7,7 +7,7 @@ import { addCv } from "@applycalm/core/cvs";
 import { addEntry, type Entry, listEntries } from "@applycalm/core/profile";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 import {
   NotInProfile,
   readProfile,
@@ -136,6 +136,31 @@ void test("a form names a row of another kind, or none, and nothing is saved", a
   const job = { jobId: "99", company: "A", role: "B", from: "2021", to: null };
   assert.deepEqual(await run(folder, Effect.flip(saveJob(job))), new NotInProfile({ id: "99" }));
   assert.equal((await run(folder, listEntries)).length, 1);
+});
+
+/** Sets the bullets of the entry `id` to text no reader can parse, so My profile cannot be read. */
+const spoil = (id: number, bullets: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE experience_items SET verified_bullets_json = ${bullets} WHERE id = ${id}`;
+  });
+
+const studies = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql`SELECT title FROM experience_items WHERE type = 'education'`;
+  return rows.map((row) => String(row["title"]));
+});
+
+void test("a save whose answer cannot be read saves nothing, so trying again saves it once", async () => {
+  const folder = fresh();
+  const role = await run(folder, addEntry(ROLE));
+  await run(folder, spoil(role, "not a list"));
+  const study = { studyId: null, what: "BSc", where: "Northgate College", from: null, to: null };
+  await assert.rejects(run(folder, saveStudy(study)));
+  assert.deepEqual(await run(folder, studies), []);
+  await run(folder, spoil(role, "[]"));
+  await run(folder, saveStudy(study));
+  assert.deepEqual(await run(folder, studies), ["BSc"]);
 });
 
 void test("removing a job takes its entries off My profile and out of the CVs", async () => {

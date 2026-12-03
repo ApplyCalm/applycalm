@@ -43,9 +43,6 @@ export const readProfile = Effect.gen(function* () {
   return profileView(yield* loadProfile, yield* listEntries, yield* listCvs);
 });
 
-const thenRead = <E>(change: Effect.Effect<unknown, E, SqlClient.SqlClient>) =>
-  Effect.andThen(change, readProfile);
-
 /**
  * Reads the rows a change starts from and writes it as one transaction, which holds the file's
  * one connection, so another save cannot land between the read and the write.
@@ -56,19 +53,24 @@ const atomically = <A, E>(change: Effect.Effect<A, E, SqlClient.SqlClient>) =>
     return yield* sql.withTransaction(change);
   });
 
+/**
+ * Makes a change and reads My profile after it in one transaction, so a read that fails takes the
+ * change back, and the person's next try saves it once.
+ */
+const thenRead = <E>(change: Effect.Effect<unknown, E, SqlClient.SqlClient>) =>
+  atomically(Effect.andThen(change, readProfile));
+
 export const saveEntry = (input: EntryInput) =>
   thenRead(
-    atomically(
-      Effect.gen(function* () {
-        const found = entryToSave(yield* listEntries, input);
-        if ("missing" in found) return yield* new NotInProfile({ id: found.missing });
-        // An entry under no job is always one the form changes, so a new one has its job.
-        const { job, before } = found;
-        if (before !== undefined) return yield* updateEntry(before.id, editedEntry(input, before));
-        if (job !== undefined) return yield* addEntry(workEntry(input, job));
-        return undefined;
-      }),
-    ),
+    Effect.gen(function* () {
+      const found = entryToSave(yield* listEntries, input);
+      if ("missing" in found) return yield* new NotInProfile({ id: found.missing });
+      // An entry under no job is always one the form changes, so a new one has its job.
+      const { job, before } = found;
+      if (before !== undefined) return yield* updateEntry(before.id, editedEntry(input, before));
+      if (job !== undefined) return yield* addEntry(workEntry(input, job));
+      return undefined;
+    }),
   );
 
 /**
@@ -99,14 +101,12 @@ const saveRow = (
   edited: (before: StoredEntry) => Entry,
 ) =>
   thenRead(
-    atomically(
-      Effect.gen(function* () {
-        if (id === null) return yield* addEntry(made);
-        const before = rowOf(yield* listEntries, type, id);
-        if (before === undefined) return yield* new NotInProfile({ id });
-        return yield* updateEntry(before.id, edited(before));
-      }),
-    ),
+    Effect.gen(function* () {
+      if (id === null) return yield* addEntry(made);
+      const before = rowOf(yield* listEntries, type, id);
+      if (before === undefined) return yield* new NotInProfile({ id });
+      return yield* updateEntry(before.id, edited(before));
+    }),
   );
 
 export const saveStudy = (input: StudyInput) =>
