@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- A made-up page whose list sends its form in its own window just after a choice is made, once
-     the choice's events have run. -->
+<!-- A made-up page whose script sends its form some time after a choice is made. The test starts
+     that script once the agent's act has ended, so the post always comes after the act. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -9,7 +9,7 @@
   <body>
     <form method="post" action="/applications">
       <label for="start">Start date</label>
-      <select id="start" name="start" onchange="setTimeout(() => this.form.requestSubmit())">
+      <select id="start" name="start">
         <option value="">Choose a month</option>
         <option>January</option>
         <option>March</option>
