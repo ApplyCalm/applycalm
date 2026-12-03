@@ -101,11 +101,17 @@ function statements(text: string): string[] {
   return reading.statements;
 }
 
+/** Each statement as main's check read it: a `sql` template up to its next backtick. */
+const plainStatements = (text: string): string[] =>
+  [...text.matchAll(/\bsql\s*`([^`]*)`/g)].map((match) => match[1] ?? "");
+
 // A word in quotes or in a comment is data or a note, not what the statement runs.
 const QUOTED_OR_NOTE = /'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\//g;
 
+// Main's reading runs beside the reader, so a shape the reader misreads is still found as main found
+// it. A statement both read alike is reported once.
 function dropsOrRenames(path: string, text: string): Finding[] {
-  return statements(text).flatMap((statement) => {
+  const found = [...statements(text), ...plainStatements(text)].flatMap((statement) => {
     const word = /\b(drop|rename)\b/i.exec(statement.replaceAll(QUOTED_OR_NOTE, " "))?.[1];
     if (word === undefined) return [];
     return [
@@ -116,6 +122,7 @@ function dropsOrRenames(path: string, text: string): Finding[] {
       ),
     ];
   });
+  return [...new Map(found.map((finding) => [finding.message, finding])).values()];
 }
 
 function mergedChanged({ status, path }: Changed): Finding[] {
