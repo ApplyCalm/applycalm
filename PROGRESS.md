@@ -12,7 +12,7 @@ The browser tools are on a stack of their own after `main`, pull requests 60 to 
 
 On that stack, each after the one before, are pull requests 68 to 74, then, after `tailor-base`, which is `fit-run` (74) with `propose-diff` (58) merged in, 75 to 87, from tailoring to the message box (`messages`). The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation at each choice and lists it under Questions 9 to 19. The owner reads line by line (rule 28) 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83 and 87, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83 and 85 wait for the owner, so the measured pass fails on them.
 
-Now: Next 22, tests of the paths that happen only on cue, on `untimed-paths` after `messages`. Next step: the fit turn that ends after Tailor and fill.
+Now: Next 22, tests of the paths that happen only on cue, on `untimed-paths` after `messages`. Next step: the end-to-end tests of its three paths.
 
 ## Next
 
