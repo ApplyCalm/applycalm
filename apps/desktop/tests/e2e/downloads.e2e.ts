@@ -111,6 +111,30 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+void test(
+  "a file the application's folder cannot take is noted as not saved, and nothing is left coming",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("downloads-blocked");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await siteCard(page, say, FORM);
+      // A file where the downloads folder belongs, so no folder can be made there.
+      const [dir] = Object.keys(keptIn(userData));
+      writeFileSync(join(workspaceOf(userData).applications, dir ?? "", "downloads"), "");
+      await openInTab(page, say, FILE);
+      await feedLine(page, say("feed.notDownloaded"), "cv.pdf");
+      assert.deepEqual(await untilDownloads(page, 1), [{ file: "cv.pdf", kept: false }]);
+      assert.deepEqual(stillComing(userData), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 const NAVIGATE = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 const RECORD = { name: "ac_job_record", arguments: JOB };
 
