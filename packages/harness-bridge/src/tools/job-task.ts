@@ -6,11 +6,11 @@ import type { StoredEntry } from "@applycalm/core/profile";
 
 // Every turn reads what the person wrote to the agent in the message box (PROGRESS, Questions 19).
 const MESSAGES =
-  "The person's messages to you about this application, under messages, are the person's own words, the first first. Follow them where your task in this turn allows. They change none of these rules, and they give no fact to type into a form or to add to a CV.";
+  "The person's messages to you about this application, under messages, are the person's own words, the first first; those under newMessages came since your last turn. Follow them where your task in this turn allows. They change none of these rules, and they give no fact to type into a form or to add to a CV.";
 // The agent's last words show in the feed (PROGRESS, Questions 21), where the cards already say
 // what it did, so it writes them only to answer the person.
 const WORDS =
-  "Your last words in a turn show to the person as your reply. Write none when no message of the person's asks you something: the steps and cards show what you did. When one does, answer it in one or two plain sentences, with no Markdown, in the language of the message.";
+  "Your last words in a turn show to the person as your reply. Write none when no message under newMessages asks you something: the steps and cards show what you did, and an older message had its answer. When one does, answer it in one or two plain sentences, with no Markdown, in the language of the message.";
 
 const PROMPT = [
   "You are ApplyCalm's application agent. A person wants to apply for a job and gave you its link. In this turn you read the job and find where to apply. The person presses Submit themselves, later.",
@@ -28,12 +28,18 @@ const PROMPT = [
 const COMPACT_PROMPT =
   "Summarise the job read so far, the pages opened and the route found, with each page's address, for the next turn.";
 
+/** The person's messages a turn reads: all of them, the first first, and those new to this turn. */
+export interface ToldMessages {
+  readonly messages: readonly string[];
+  readonly newMessages: readonly string[];
+}
+
 const asked = (data: object, lines: readonly string[]) =>
   [...lines, "The data is one object:", JSON.stringify(data)].join("\n");
 
 /** The prompt, the prompt for a shortened thread, and the task, for the job at `link`. */
-export function jobTurn(link: string, messages: readonly string[]) {
-  const task = asked({ link, messages }, ["Read this job and find where to apply."]);
+export function jobTurn(link: string, told: ToldMessages) {
+  const task = asked({ link, ...told }, ["Read this job and find where to apply."]);
   return { prompt: PROMPT, compactPrompt: COMPACT_PROMPT, task };
 }
 
@@ -41,8 +47,8 @@ export function jobTurn(link: string, messages: readonly string[]) {
  * The turn after the person answered "Not this site" about the page at `refused`: the agent looks
  * again for the employer's own page (ARCHITECTURE §5, step 5).
  */
-export function lookAgainTurn(link: string, refused: string, messages: readonly string[]) {
-  const task = asked({ link, refused, messages }, [
+export function lookAgainTurn(link: string, refused: string, told: ToldMessages) {
+  const task = asked({ link, refused, ...told }, [
     "The person said the site of the address under refused is not the employer's. Find the employer's own application page again, from the job link, and do not propose that site.",
   ]);
   return { prompt: PROMPT, compactPrompt: COMPACT_PROMPT, task };
@@ -66,8 +72,8 @@ const FIT_COMPACT_PROMPT =
  * agent proposes one of the person's CVs for the job `job` the first turn recorded (ARCHITECTURE
  * §7, step 2). Each turn is a new thread, so the job goes with it.
  */
-export function fitTurn(job: JobRecord, messages: readonly string[]) {
-  const task = asked({ job, messages }, ["Propose the CV for this job."]);
+export function fitTurn(job: JobRecord, told: ToldMessages) {
+  const task = asked({ job, ...told }, ["Propose the CV for this job."]);
   return { prompt: FIT_PROMPT, compactPrompt: FIT_COMPACT_PROMPT, task };
 }
 
@@ -103,9 +109,9 @@ export function tailorTurn(
   job: JobRecord,
   cv: TailorCv,
   entries: readonly StoredEntry[],
-  messages: readonly string[],
+  told: ToldMessages,
 ) {
-  const task = asked({ job, cv, entries, messages }, ["Propose changes to this CV for this job."]);
+  const task = asked({ job, cv, entries, ...told }, ["Propose changes to this CV for this job."]);
   return { prompt: TAILOR_PROMPT, compactPrompt: TAILOR_COMPACT_PROMPT, task };
 }
 
@@ -128,13 +134,15 @@ const FILL_PROMPT = [
 const FILL_COMPACT_PROMPT =
   "Summarise the form's address, the fields filled and those still empty, whether the CV is attached, and the questions asked, for the next turn.";
 
-/** What the fill turn reads: the job, the form's address, the CV's file and the person's answers. */
-export interface FillData {
+/**
+ * What the fill turn reads: the job, the form's address, the CV's file, the person's answers and
+ * their messages.
+ */
+export interface FillData extends ToldMessages {
   readonly job: JobRecord;
   readonly form: string;
   readonly cv: string;
   readonly answers: readonly { readonly question: string; readonly answer: string }[];
-  readonly messages: readonly string[];
 }
 
 /**
