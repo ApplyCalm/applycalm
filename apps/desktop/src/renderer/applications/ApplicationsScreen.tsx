@@ -7,7 +7,12 @@ import { Applications } from "./Applications.tsx";
 import { atWork, hrefOf, keptOf, listedOf } from "./live-record.ts";
 
 type Loaded =
-  | { readonly rows: readonly ListedApplication[]; readonly record?: KeptRecord }
+  | {
+      readonly rows: readonly ListedApplication[];
+      readonly record?: KeptRecord;
+      /** When the rows were read, which each row's last change counts from. */
+      readonly now: Date;
+    }
   | { readonly failed: true };
 
 /**
@@ -18,8 +23,8 @@ async function readApplications(chosen: string | undefined): Promise<Loaded> {
   try {
     const rows = await window.applycalm.listApplications();
     const row = rows.find((candidate) => candidate.id === chosen);
-    if (row === undefined || atWork(row.status)) return { rows };
-    return { rows, record: await window.applycalm.getRecord(row.id) };
+    if (row === undefined || atWork(row.status)) return { rows, now: new Date() };
+    return { rows, record: await window.applycalm.getRecord(row.id), now: new Date() };
   } catch (error) {
     console.error(error);
     return { failed: true };
@@ -52,7 +57,7 @@ export function ApplicationsScreen({
   readonly state: SettingsState;
 }) {
   const { t } = useTranslation();
-  const [now] = useState(() => new Date());
+  const [opened] = useState(() => new Date());
   const selectedId = route.split("/")[1];
   const [loaded, setLoaded] = useApplications(selectedId);
   const untitled = t("start.newApplication");
@@ -74,7 +79,7 @@ export function ApplicationsScreen({
       route={route}
       applications={applications}
       readFailed={loaded !== undefined && "failed" in loaded}
-      now={now}
+      now={rows?.now ?? opened}
       selectedId={selectedId}
       kept={record === undefined ? undefined : keptOf(record, untitled)}
       onMove={(status) => {

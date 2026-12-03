@@ -36,6 +36,7 @@ import {
   startRun,
 } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
+import { keptRecord } from "../src/tracking.ts";
 import { inFolder, plain, run } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -289,6 +290,9 @@ void test("Skip closes the fit card and archives the application, so a choice af
     const [kept] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(kept?.events.at(-1), { kind: "skip", at: iso(NOW + MINUTE) });
     assert.deepEqual(await columns(folder), [{ status: "archived", cv: null }]);
+    // Skip is the person's move to Archived, which the record's Activity lists (Questions 16).
+    const { moves } = await run(storageLayer(folder), keptRecord(folder, application));
+    assert.deepEqual(moves, [{ status: "archived", at: iso(NOW + MINUTE) }]);
     assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
     assert.ok((await failure(folder, skipFit(application))) instanceof NoFitProposed);
     assert.equal(await dueOf(folder, application), "none");

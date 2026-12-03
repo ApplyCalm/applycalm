@@ -14,6 +14,7 @@ import {
   atWork,
   changeApplication,
   confirmedHosts,
+  keepMove,
   noAskWaiting,
   RunNotFound,
   runsOf,
@@ -204,7 +205,8 @@ export const chooseCv = (application: number, cv: number) =>
 
 /**
  * The person skipped the job on the waiting fit card of `application`, which moves to Archived
- * (PROGRESS, Questions 12). The card closes, so nothing more is chosen on it.
+ * (PROGRESS, Questions 12) as their own move, as "Move to" does (Questions 16). The card closes,
+ * so nothing more is chosen on it.
  */
 export const skipFit = (application: number) =>
   Effect.gen(function* () {
@@ -213,6 +215,7 @@ export const skipFit = (application: number) =>
     const skipping = Effect.gen(function* () {
       const run = yield* cardShown(application);
       yield* append(run, [{ kind: "skip", at: happened }]);
+      yield* keepMove(application, "archived", happened);
       yield* changeApplication(application, { status: "archived" });
     });
     yield* sql.withTransaction(skipping);
