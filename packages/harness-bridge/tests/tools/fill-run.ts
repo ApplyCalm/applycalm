@@ -1,0 +1,99 @@
+// What the fill turn's tool tests share: a real workspace folder with two applications, the fill
+// turn's workspace tools of a run of the second one, and MCP calls as Codex makes them.
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { addApplication, listApplications } from "@applycalm/core/applications";
+import { runsOf, startRun } from "@applycalm/core/runs";
+import { storageLayer } from "@applycalm/core/storage";
+import { Effect, Schema } from "effect";
+import type { SqlClient } from "effect/sql";
+import { connect } from "../../src/mcp-client.ts";
+import { fillTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
+
+const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+
+export const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
+
+// Made-up data only (AGENTS.md, rule 8).
+const KESTREL = {
+  company: "Kestrel Maps",
+  roleTitle: "Frontend Engineer, Maps",
+  location: "Leeds",
+  sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
+  status: "in_progress" as const,
+};
+
+export interface FillRun {
+  readonly server: ToolServer;
+  readonly folder: string;
+  /** The first application, which has no run. */
+  readonly other: number;
+  readonly application: number;
+  readonly run: number;
+  /** How many times the server told the run it handed the tab over. */
+  readonly handed: () => number;
+  /** How many times the server told the run it asked the person a question. */
+  readonly asked: () => number;
+}
+
+/** A workspace with two applications, and the fill turn's tools of a run of the second one. */
+export async function withRun(name: string, body: (run: FillRun) => Promise<void>) {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, `${name}-`));
+  const other = await store(folder, addApplication(KESTREL));
+  const application = await store(folder, addApplication(KESTREL));
+  const run = await store(folder, startRun(application, "codex"));
+  const told = { handedOver: 0, asked: 0 };
+  const server = await serveTools(
+    fillTools(
+      { folder, application, run },
+      {
+        handedOver: () => {
+          told.handedOver += 1;
+        },
+        asked: () => {
+          told.asked += 1;
+        },
+      },
+    ),
+  );
+  try {
+    const counts = { handed: () => told.handedOver, asked: () => told.asked };
+    await body({ server, folder, other, application, run, ...counts });
+  } finally {
+    await server.stop();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+const CallResult = Schema.Struct({
+  isError: Schema.Boolean,
+  structuredContent: Schema.optionalKey(Schema.Unknown),
+  content: Schema.Array(
+    Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) }),
+  ),
+});
+const ToolList = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) });
+
+/** The tool's answer, or undefined when its input broke the schema and MCP refused it. */
+export async function call(server: ToolServer, name: string, args: object) {
+  const reply = await (await connect(server)).call("tools/call", { name, arguments: args });
+  return reply.result === undefined
+    ? undefined
+    : Schema.decodeUnknownSync(CallResult)(reply.result);
+}
+
+/** The names of the server's tools, in the order it lists them. */
+export async function toolNames(server: ToolServer) {
+  const reply = await (await connect(server)).call("tools/list", {});
+  return Schema.decodeUnknownSync(ToolList)(reply.result).tools.map((tool) => tool.name);
+}
+
+export const statuses = async (folder: string) =>
+  (await store(folder, listApplications)).map((row) => row.status);
+export const kinds = async (folder: string, application: number) =>
+  (await store(folder, runsOf(application))).flatMap((run) =>
+    run.events.map((event) => event.kind),
+  );
