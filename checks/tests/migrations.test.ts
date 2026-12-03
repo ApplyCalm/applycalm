@@ -131,3 +131,32 @@ void test("a JavaScript comment or a regular expression in a ${…} hides no nes
     assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE legacy".`], nested);
   }
 });
+
+// Found by Gemini on the council for #112: the apostrophe sent the reader past the later template,
+// whose escaped backtick also ends main's pattern before its DROP.
+void test("a quote in a comment or a pattern of a ${…} hides no later statement that main's pattern cuts short", () => {
+  for (const code of ["// the person's rows", "/* the person's rows */", "/'/.test(rows)"]) {
+    const nested = [
+      "  yield* sql`SELECT ${",
+      `    ${code}`,
+      "    rows",
+      "  }`;",
+      "  yield* sql`-- see \\`notes\\`",
+      "DROP TABLE legacy`;",
+      "  yield* sql`UPDATE notes SET text = 'x'`;",
+    ].join("\n");
+    const text = `${migration()}\nexport const late = Effect.gen(function* () {\n${nested}\n});`;
+    assert.deepEqual(
+      messagesOf(text),
+      [`${PATH}: It runs DROP: "-- see \\\`notes\\\` DROP TABLE legacy".`],
+      code,
+    );
+  }
+});
+
+void test("a sql template the reader cannot see the end of is reported", () => {
+  const text = `${migration()}\nexport const late = sql\`SELECT \${rows`;
+  assert.deepEqual(messagesOf(text), [
+    `${PATH}: A sql template of it runs to the end of the file, so what it runs cannot be read.`,
+  ]);
+});
