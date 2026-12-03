@@ -8,7 +8,7 @@ import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { choose, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
-import { heard } from "./job-steps.ts";
+import { heard, kindsShown } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -41,6 +41,8 @@ void test(
       assert.match(message, /The choice is made/);
       assert.match(message, /new window/);
       assert.equal(await tabPage(app, FORM).locator("#start").inputValue(), "March");
+      // The choice is in the field, so the feed keeps it, as the ready card counts it (Gemini, #111).
+      assert.ok((await kindsShown(app.page)).includes("filled"));
       assert.deepEqual(
         forms.requests.filter((request) => request.submit),
         [],

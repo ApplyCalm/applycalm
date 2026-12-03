@@ -70,7 +70,9 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwne
     act: async (action) => {
       const result = await owner.agentActs(() => base.act(action));
       const field = "ref" in action ? (elementsOf(tree).get(action.ref)?.name ?? "") : "";
-      const kept = "acted" in result ? keptOf(run, action, field) : undefined;
+      // An act whose page then tried to send its form went in all the same, so it is kept.
+      const went = "acted" in result || "pagePosted" in result;
+      const kept = went ? keptOf(run, action, field) : undefined;
       if (kept !== undefined) {
         await next.workspace(kept);
         next.changed(application);
