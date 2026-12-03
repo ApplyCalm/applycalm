@@ -2,21 +2,13 @@
 // English and in Arabic: a message sent while a card waits starts nothing, shows in the feed and
 // goes to the next turn, and a message sent once a turn is due starts it (PROGRESS, Questions 19).
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import {
-  fakeHarnessFile,
-  fakeTasksFile,
-  freshFolder,
-  LIMIT,
-  startApp,
-  STEP_MS,
-  watchFront,
-} from "./app.ts";
-import { firstTurnCalls, JOB, runsShown, send, siteCard } from "./job-steps.ts";
+import { fakeHarnessFile, freshFolder, LIMIT, startApp, STEP_MS, watchFront } from "./app.ts";
+import { firstTurnCalls, JOB, runsShown, send, siteCard, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -36,18 +28,10 @@ const Told = Schema.Struct({
   refused: Schema.optionalKey(Schema.String),
   messages: Schema.Array(Schema.String),
 });
-const readTask = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.String));
 const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
 
-/** The data of each task the fake harness was given in the app on `userData`, the first first. */
-const told = (userData: string) =>
-  readFileSync(fakeTasksFile(userData), "utf8")
-    .trimEnd()
-    .split("\n")
-    .map((line) => {
-      const task = readTask(line);
-      return readData(task.slice(task.lastIndexOf("\n") + 1));
-    });
+/** The link, the refused address and the messages of each task the fake harness was given. */
+const told = (userData: string) => toldData(userData).map((data) => readData(data));
 
 /** Sends `text` from the Workspace's message box, and waits for the feed to show it. */
 async function message(page: Page, say: Say, text: string): Promise<void> {
