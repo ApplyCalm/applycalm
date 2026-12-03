@@ -27,7 +27,7 @@ const lockedTurn = (codex: CodexSetup, turn: HarnessTurn) =>
     Effect.gen(function* () {
       const model = yield* modelFor(codex, turn.cwd);
       const { client, threadId } = yield* startLockedCodex({ ...codex, ...turn, model });
-      return yield* runTurn(client, threadId, turn.task);
+      return yield* runTurn(client, threadId, turn.task, turn.said);
     }),
   );
 
