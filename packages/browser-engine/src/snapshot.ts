@@ -1,6 +1,6 @@
 // What the agent reads of a tab: its page as an accessibility tree, each element with a ref
-// (ARCHITECTURE §4.2). Playwright connects through the relay, and only on a site that is not
-// restricted (layer 5 of §4.4).
+// (ARCHITECTURE §4.2). Playwright connects through the relay only on a site that is not
+// restricted, and its connection ends when the tab moves to one (layer 5 of §4.4).
 import type { WebContents } from "electron";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { elementsOf, type Seen } from "./elements.ts";
@@ -271,8 +271,21 @@ function takingTurns() {
 }
 
 /**
+ * Calls `leave` each time the tab commits a page of a restricted site, the address a redirect
+ * ended on included, until the returned stop.
+ */
+function onRestrictedPage(page: WebContents, leave: () => void): () => void {
+  const committed = (_event: unknown, address: string) => {
+    if (refusalAt(address) === "restricted_site") leave();
+  };
+  page.on("did-navigate", committed);
+  return () => page.off("did-navigate", committed);
+}
+
+/**
  * Reads `page` for the agent. Playwright connects at the first snapshot of a site that is not
- * restricted, so a restricted site is never touched, and again after anything ends the connection.
+ * restricted, and again after anything ends the connection, as the tab's move to a restricted
+ * site does.
  */
 export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageReader {
   let links: ReadonlyMap<string, string> = new Map();
@@ -287,19 +300,21 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
     seen = undefined;
   });
   const frames = frameWatchOf(page);
-  // Closing the reader ends the wait of its read for a frame.
+  // Closing the reader ends its read's wait for a frame, and every read and act after.
   const closing = new AbortController();
+  const closed = () => closing.signal.aborted;
   // Reads and acts take turns, so an act names an element of the read before it.
   const inTurn = takingTurns();
-  let closed = false;
   const playwright = connectionTo(page, limit);
+  // Playwright leaves a restricted site's page once the read, act or move in hand has ended.
+  const unfollowRestricted = onRestrictedPage(page, () => void inTurn(playwright.end));
   // A read whose time is up changes nothing, as the read after it may have begun.
   const read = async (late: Late): Promise<SnapshotResult | undefined> => {
     await document.wait();
     // A frame that never answers holds the read to its limit, as it holds T3 Code's snapshot.
     await frames.wait(limit, closing.signal);
     // A reader closed while the read waited connects nothing.
-    if (late.over || closed) return undefined;
+    if (late.over || closed()) return undefined;
     const before = refusalAt(page.getURL());
     if (before !== undefined) return { refused: before };
     const { tab } = await playwright.open();
@@ -314,7 +329,7 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
     return result;
   };
   const readInTime = async (): Promise<SnapshotResult> => {
-    if (closed) throw new Error("The page reader is closed");
+    if (closed()) throw new Error("The page reader is closed");
     const result = await within(limit, read);
     if (result !== undefined) return result;
     links = new Map();
@@ -329,15 +344,15 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
     inRead: (use) =>
       inTurn(async () => {
         const [open, shown] = [playwright.current(), seen];
-        if (closed || open === undefined || shown === undefined) return undefined;
+        if (closed() || open === undefined || shown === undefined) return undefined;
         return use((await open).tab, shown);
       }),
     links: () => links,
     namedHosts: () => [...named],
     close: async () => {
-      closed = true;
-      document.stop();
       closing.abort();
+      document.stop();
+      unfollowRestricted();
       await playwright.end();
     },
   };
