@@ -55,3 +55,15 @@ void test("a migration main holds that this branch changes or removes is a fault
     "packages/core/src/migrations/0005_cvs.ts: It removes a migration main holds.",
   ]);
 });
+
+void test("a sql template with a space before its backtick is read too", () => {
+  const text = `${migration()}\nexport const late = Effect.gen(function* () {\n  yield* sql \`DROP TABLE notes\`;\n});`;
+  assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE notes".`]);
+});
+
+void test("drop or rename in quotes or a comment of the SQL is data, and passes", () => {
+  const text = migration(
+    `CREATE TABLE notes (text TEXT DEFAULT 'drop', "rename" TEXT) -- drop it later\n    /* rename */`,
+  );
+  assert.deepEqual(messagesOf(text), []);
+});
