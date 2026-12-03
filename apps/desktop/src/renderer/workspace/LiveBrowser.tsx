@@ -107,6 +107,8 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
         onChange={(event) => {
           setTyped(event.target.value);
           setRefused(false);
+          // A new draft is not the address sent, so the tab's next address leaves it in place.
+          setSent(false);
         }}
         className={`h-8 min-w-0 flex-1 rounded-control bg-sunken px-3 text-small text-ink placeholder:text-ink-muted aria-invalid:outline-2 aria-invalid:outline-danger ${FOCUS}`}
       />
