@@ -46,6 +46,7 @@ export function CertificationForm({
   return (
     <FormPage
       route={route}
+      current="profile"
       state={state}
       title={certification === undefined ? t("certification.new") : t("certification.edit")}
       onSubmit={onSubmit}

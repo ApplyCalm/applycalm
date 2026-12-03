@@ -1,6 +1,6 @@
 import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { AppFrame } from "../frame/AppFrame.tsx";
+import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { year } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -9,6 +9,8 @@ import type { SettingsState } from "../use-settings.ts";
 
 interface FormPageProps {
   readonly route: string;
+  /** The page the form belongs to, which the header names above its title. */
+  readonly current: Destination;
   readonly state: SettingsState;
   readonly title: string;
   readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -16,14 +18,17 @@ interface FormPageProps {
   readonly children: ReactNode;
 }
 
-/** The page of one of My profile's forms: its title under My profile, and its fields. */
-export function FormPage({ route, state, title, onSubmit, children }: FormPageProps) {
+/** The page of a form: its title under the page it belongs to, and its fields. */
+export function FormPage({ route, current, state, title, onSubmit, children }: FormPageProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   return (
-    <AppFrame screen={route} current="profile" state={state}>
+    <AppFrame screen={route} current={current} state={state}>
       <form noValidate className="flex min-w-0 flex-1 flex-col" onSubmit={onSubmit}>
-        <PageHeader title={title} parent={{ name: t("frame.profile"), href: `${base}profile` }} />
+        <PageHeader
+          title={title}
+          parent={{ name: destinationName(t, current), href: `${base}${current}` }}
+        />
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col gap-5 px-6 py-6">{children}</div>
         </div>

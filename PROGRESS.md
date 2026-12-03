@@ -14,7 +14,7 @@ On that stack, each after the one before: the runs in core (`run-storage`, 68), 
 
 Tailoring is on 75, 76 and 77, after `tailor-base`, which is `fit-run` with `propose-diff` (58) merged in (Questions 13). After it, each after the one before: filling's core (`fill-storage`, 78), its tools (`fill-tools`, 79), its drawn states (`fill-drawn`, 80), its prompt (`fill-prompt`, 81), the live fill with Take control and Hand back (`fill-live`, 82, Questions 14), the question cards (`fill-questions`, 83, Questions 15) and tracking (`tracking`, 84, Questions 16). The owner reads line by line the tools of 79 and 83, the prompts of 81 and 83, and 82's watch of who drives the tab (ARCHITECTURE §4.3).
 
-Now: the Saved answers page, on `saved-answers` after `tracking` (Questions 17). It lists, searches, edits and removes the answers the person saved on question cards.
+Now: the Saved answers page, on `saved-answers` after `tracking` (Questions 17). It lists, searches, edits and removes the answers the person saved on question cards. Next step: its preview pages.
 
 ## Next
 
