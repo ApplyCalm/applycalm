@@ -317,6 +317,22 @@ async function closeDuringFrameWait(tab: WebContents, page: string) {
 const nothing = async () => undefined;
 
 /**
+ * Whether Playwright is still attached after a read that waited behind another turn while the tab
+ * passed a restricted site on its way back to the employer's page.
+ */
+async function passRestricted(reader: PageReader, tab: WebContents, account: string, page: string) {
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const holding = reader.inTurn(async () => held);
+  const reading = reader.snapshot();
+  await tab.loadURL(account);
+  await tab.loadURL(page);
+  release();
+  await holding;
+  await reading;
+  return reader.inTurn(async () => tab.debugger.isAttached());
+}
+
+/**
  * What a reader made before a move to a page with empty frames that never ends loading gives, and
  * one made while that page loads.
  */
@@ -405,7 +421,10 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   const employer = await reader.snapshot();
   await tab.page.executeJavaScript(addWidget(account));
   const widget = await reader.snapshot();
-  const tools = await askAsAgent(reader, tab.page, account, page);
+  const tools = {
+    ...(await askAsAgent(reader, tab.page, account, page)),
+    attachedAfterPassing: await passRestricted(reader, tab.page, account, page),
+  };
   const slow = await readStillLoading(reader, tab.page, new URL("/slow", page).href);
   const navigated = {
     ...(await navigateAsAgent(reader, tab.page, new URL("/links", page).href)),
