@@ -1,0 +1,84 @@
+// The build's reading of the repository's playbooks into the list the main process reads
+// (ATS_PLAYBOOKS §2). Bun reads the YAML, so these tests run under `bun test`.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { parsePlaybooks } from "@applycalm/harness-bridge/playbooks";
+import { readPlaybook, readPlaybooks, writePlaybooks } from "../../scripts/playbooks.ts";
+
+function withFolder(body: (folder: string) => void) {
+  const folder = mkdtempSync(join(tmpdir(), "playbooks-"));
+  try {
+    body(folder);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+void test("Greenhouse's playbook ships its facts and its text, and none of the guard's fields", () => {
+  const [greenhouse, ...others] = readPlaybooks();
+  assert.deepEqual(others, []);
+  assert.ok(greenhouse !== undefined);
+  const { guidance, ...facts } = greenhouse;
+  assert.deepEqual(facts, {
+    id: "greenhouse",
+    name: "Greenhouse",
+    version: 1,
+    status: "draft",
+    url_patterns: ["boards.greenhouse.io/*", "job-boards.greenhouse.io/*", "*?gh_jid=*"],
+    tier: "primary",
+    requires_login: false,
+    form_shape: "single_page",
+  });
+  assert.ok(guidance.startsWith("> **Draft.** Written before any testing on live forms."));
+  assert.ok(guidance.includes("## Form quirks"));
+  assert.ok(guidance.endsWith("The agent does not click the final button. The user does."));
+  assert.ok(!guidance.includes("allowed_buttons:"));
+});
+
+const FRONT = [
+  "id: stepwise",
+  "name: Stepwise",
+  "version: 2",
+  "status: tested",
+  "url_patterns:",
+  '  - "*.stepwise.example/apply/*"',
+  "tier: community",
+  "requires_login: true",
+  "form_shape: multi_step",
+  "allowed_buttons: []",
+];
+const markdown = (front: readonly string[], text = "## Overview\n\nThree steps.\n") =>
+  ["---", ...front, "---", "", text].join("\n");
+
+void test("a playbook's text after its front matter is its guidance", () => {
+  const playbook = readPlaybook(markdown(FRONT), "stepwise.md");
+  assert.equal(playbook.guidance, "## Overview\n\nThree steps.");
+  assert.equal(playbook.form_shape, "multi_step");
+  assert.equal(playbook.requires_login, true);
+});
+
+void test("a playbook with no front matter, or one that breaks the schema, fails with its file's name", () => {
+  assert.throws(() => readPlaybook("## Overview\n", "bare.md"), /bare\.md/);
+  assert.throws(() => readPlaybook("---\nid: open\n", "open.md"), /open\.md/);
+  const noPatterns = FRONT.filter((line) => !line.includes("url_patterns") && !line.includes('"*'));
+  assert.throws(() => readPlaybook(markdown(noPatterns), "nopatterns.md"), /nopatterns\.md/);
+  const trusted = FRONT.map((line) => (line === "status: tested" ? "status: trusted" : line));
+  assert.throws(() => readPlaybook(markdown(trusted), "trusted.md"), /trusted\.md/);
+});
+
+void test("the build writes beside the main process the list the main process reads", () =>
+  withFolder((folder) => {
+    writeFileSync(join(folder, "stepwise.md"), markdown(FRONT));
+    writeFileSync(join(folder, "notes.txt"), "Not a playbook.");
+    const out = join(folder, "out");
+    writePlaybooks(out, folder);
+    const shipped = parsePlaybooks(readFileSync(join(out, "playbooks.json"), "utf8"));
+    assert.deepEqual(shipped, readPlaybooks(folder));
+    assert.deepEqual(
+      shipped.map((playbook) => playbook.id),
+      ["stepwise"],
+    );
+  }));
