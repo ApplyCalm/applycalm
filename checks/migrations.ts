@@ -16,12 +16,65 @@ const fault = (file: string, message: string, fix: string): Finding => ({
   fix,
 });
 
+/** Where a reading of a migration's text has come to, and the statements it has found. */
+interface Reading {
+  readonly text: string;
+  at: number;
+  readonly statements: string[];
+}
+
 /**
- * Each SQL statement of a migration's `sql` templates, as written. An escaped backtick, as in a
- * comment of the SQL, does not end the template.
+ * Reads a template from just after its opening backtick to its end, and answers its text with each
+ * `${…}` in its place. An escaped backtick, as in a comment of the SQL, does not end it.
  */
-const statements = (text: string): string[] =>
-  [...text.matchAll(/\bsql\s*`((?:\\[\s\S]|[^`\\])*)`/g)].map((match) => match[1] ?? "");
+function template(reading: Reading): string {
+  let body = "";
+  while (reading.at < reading.text.length) {
+    const char = reading.text.charAt(reading.at);
+    reading.at += 1;
+    if (char === "`") return body;
+    if (char === "$" && reading.text.charAt(reading.at) === "{") {
+      reading.at += 1;
+      interpolation(reading);
+      body += "${…}";
+    } else {
+      const escaped = char === "\\" ? reading.text.charAt(reading.at) : "";
+      reading.at += escaped.length;
+      body += char + escaped;
+    }
+  }
+  return body;
+}
+
+/** Reads a `${…}` to its closing brace. A `sql` template inside it is a statement, run first. */
+function interpolation(reading: Reading): void {
+  let depth = 1;
+  while (depth > 0 && reading.at < reading.text.length) {
+    const char = reading.text.charAt(reading.at);
+    reading.at += 1;
+    if (char === "{") depth += 1;
+    else if (char === "}") depth -= 1;
+    else if (char === "`") inner(reading);
+  }
+}
+
+function inner(reading: Reading): void {
+  const sql = /\bsql\s*$/.test(reading.text.slice(0, reading.at - 1));
+  const body = template(reading);
+  if (sql) reading.statements.push(body);
+}
+
+/** Each SQL statement of a migration's `sql` templates, as written, nested ones first. */
+function statements(text: string): string[] {
+  const reading: Reading = { text, at: 0, statements: [] };
+  const start = /\bsql\s*`/g;
+  for (let found = start.exec(text); found !== null; found = start.exec(text)) {
+    reading.at = start.lastIndex;
+    reading.statements.push(template(reading));
+    start.lastIndex = reading.at;
+  }
+  return reading.statements;
+}
 
 // A word in quotes or in a comment is data or a note, not what the statement runs.
 const QUOTED_OR_NOTE = /'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\//g;

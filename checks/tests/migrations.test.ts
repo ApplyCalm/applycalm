@@ -74,3 +74,18 @@ void test("a statement after an escaped backtick in a sql template is still read
     `${PATH}: It runs DROP: "-- Remove the \\\`legacy\\\` table. DROP TABLE legacy".`,
   ]);
 });
+
+void test("a sql template inside another's ${…} is read too, past an escaped backtick", () => {
+  const nested = `  yield* sql\`SELECT 1 -- \\\`note\\\`\n    WHERE 1 = \${(yield* sql\`DROP TABLE legacy\`).length}\`;`;
+  const text = `${migration()}\nexport const late = Effect.gen(function* () {\n${nested}\n});`;
+  assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE legacy".`]);
+});
+
+void test("the SQL after a ${…} that holds a sql template is read too", () => {
+  const text = migration(
+    "UPDATE notes SET text = ${(yield* sql`SELECT 1`).length};\n    DROP TABLE legacy",
+  );
+  assert.deepEqual(messagesOf(text), [
+    `${PATH}: It runs DROP: "UPDATE notes SET text = \${…}; DROP TABLE legacy".`,
+  ]);
+});
