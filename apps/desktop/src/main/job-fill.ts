@@ -92,7 +92,10 @@ export async function fillingTurn(
         owner.toPerson();
         next.changed(application);
       };
-      return startFillTools(scope, filling(next, scope, await browser(), owner), handedOver);
+      // A question's card shows at once, as the agent ends its turn.
+      const asked = () => next.changed(application);
+      const browsing = filling(next, scope, await browser(), owner);
+      return startFillTools(scope, browsing, { handedOver, asked });
     },
   };
 }
