@@ -76,6 +76,12 @@ export const PauseReason = Schema.Literals([
 ]);
 export type PauseReason = typeof PauseReason.Type;
 
+/**
+ * Where a filled value came from: the person's answer on a card of the application, an answer they
+ * saved, or a fact of the profile, when it matches one, and otherwise none of these.
+ */
+export const FilledFrom = Schema.Literals(["answered", "saved", "profile", "other"]);
+
 const at = { at: Schema.String };
 export const RunEvent = Schema.Union([
   Schema.Struct({ ...Step.fields, ...at }),
@@ -116,13 +122,13 @@ export const RunEvent = Schema.Union([
     ...at,
   }),
   /**
-   * A field the agent filled, by the name the page gives it, from the profile when its value
-   * matched a fact of it (fill.ts).
+   * A field the agent filled, by the name the page gives it, and where its value came from when it
+   * matched one (fill.ts).
    */
   Schema.Struct({
     kind: Schema.Literal("filled"),
     field: Schema.String,
-    from: Schema.Literals(["profile", "other"]),
+    from: FilledFrom,
     ...at,
   }),
   /** A file of the application's folder the agent attached to the field `field`. */
@@ -137,6 +143,26 @@ export const RunEvent = Schema.Union([
     kind: Schema.Literal("handoff"),
     reason: PauseReason,
     message: Schema.String,
+    ...at,
+  }),
+  /**
+   * A question the agent asked the person, the `number`th of its application, with its draft, and
+   * whether the person may save the answer for later applications (questions.ts).
+   */
+  Schema.Struct({
+    kind: Schema.Literal("question"),
+    number: Schema.Int,
+    question: Schema.String,
+    draft: Schema.String,
+    saveable: Schema.Boolean,
+    ...at,
+  }),
+  /** The person's answer to question `number`, and whether they saved it for later applications. */
+  Schema.Struct({
+    kind: Schema.Literal("answer"),
+    number: Schema.Int,
+    text: Schema.String,
+    saved: Schema.Boolean,
     ...at,
   }),
   Schema.Struct({ ...Ended.fields, ...at }),

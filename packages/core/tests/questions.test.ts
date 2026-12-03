@@ -1,0 +1,206 @@
+// The questions the agent asks the person while it fills (PRD, Journey B step 7), their answers,
+// and the answers the person saves for later applications (ARCHITECTURE §6.2). Claude chose these
+// while the owner was away (PROGRESS, Questions 14).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { handOff, keepFilled } from "../src/fill.ts";
+import { dueTurn } from "../src/fit.ts";
+import {
+  AlreadyAnswered,
+  AlreadyAsked,
+  answerQuestion,
+  askQuestion,
+  givenAnswers,
+  NoSuchQuestion,
+  QuestionAnswered,
+  savedAnswers,
+  waitingQuestions,
+} from "../src/questions.ts";
+import { endRun, RunEnded, runsOf, startRun } from "../src/runs.ts";
+import {
+  approved,
+  atTime,
+  failure,
+  inStore,
+  iso,
+  lastEvents,
+  MINUTE,
+  NOW,
+  status,
+} from "./filling.ts";
+import { inFolder } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const WHY = "Why do you want to work at Kestrel Maps?";
+const START = "When could you start?";
+const READY = { reason: "ready_to_submit" as const, message: "Read the form, then submit." };
+
+/** A fill run of an approved application, which has asked `questions`. */
+const asking = async (folder: string, ...questions: Parameters<typeof askQuestion>[1][]) => {
+  const application = await approved(folder);
+  const fill = await atTime(folder, NOW, startRun(application, "codex"));
+  for (const question of questions) await atTime(folder, NOW, askQuestion(fill, question));
+  return { application, fill };
+};
+
+/** The person's answer to question `number` of `application`, a minute after the questions. */
+const reply = (folder: string, application: number, number: number, text: string) =>
+  atTime(folder, NOW + MINUTE, answerQuestion(application, { number, text, save: false }));
+/** The same, saved for later applications. */
+const replySaving = (folder: string, application: number, number: number, text: string) =>
+  atTime(folder, NOW + MINUTE, answerQuestion(application, { number, text, save: true }));
+
+const eventsOf = async (folder: string, application: number, run: number) =>
+  (await inStore(folder, runsOf(application))).find((each) => each.id === run)?.events ?? [];
+
+void test("a question the agent asks waits on the person, numbered in its application, and no turn is due while it waits", () =>
+  inFolder(async (folder) => {
+    const why = { question: WHY, draft: "I like maps couriers can read.", saveable: false };
+    const { application } = await asking(folder, why, { question: START });
+    assert.deepEqual(await lastEvents(folder, application, 2), [
+      { kind: "question", number: 1, ...why, at: iso(NOW) },
+      { kind: "question", number: 2, question: START, draft: "", saveable: true, at: iso(NOW) },
+    ]);
+    assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    const waiting = await inStore(folder, waitingQuestions(application));
+    assert.deepEqual(
+      waiting.map((question) => question.number),
+      [1, 2],
+    );
+  }));
+
+void test("the answer to the last waiting question puts the application in progress, and the fill turn is due", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder, { question: WHY }, { question: START });
+    await atTime(folder, NOW, endRun(fill, "ended"));
+    await reply(folder, application, 2, "From 1 March");
+    assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    await reply(folder, application, 1, "Maps couriers read at a glance.");
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+    const at = iso(NOW + MINUTE);
+    assert.deepEqual((await eventsOf(folder, application, fill)).slice(-2), [
+      { kind: "answer", number: 2, text: "From 1 March", saved: false, at },
+      { kind: "answer", number: 1, text: "Maps couriers read at a glance.", saved: false, at },
+    ]);
+    assert.deepEqual(await inStore(folder, givenAnswers(application)), [
+      { question: WHY, answer: "Maps couriers read at a glance." },
+      { question: START, answer: "From 1 March" },
+    ]);
+  }));
+
+void test("an answer the person saves is kept for later applications, once per question, in its language", () =>
+  inFolder(async (folder) => {
+    const first = await asking(folder, { question: START }, { question: WHY, saveable: false });
+    await replySaving(folder, first.application, 1, "From 1 March");
+    await replySaving(folder, first.application, 2, "Maps couriers read.");
+    const kept = await inStore(folder, savedAnswers);
+    assert.deepEqual(
+      kept.map(({ question, answer, language }) => ({ question, answer, language })),
+      [{ question: START, answer: "From 1 March", language: "en" }],
+    );
+    assert.deepEqual((await eventsOf(folder, first.application, first.fill)).at(-1), {
+      kind: "answer",
+      number: 2,
+      text: "Maps couriers read.",
+      saved: false,
+      at: iso(NOW + MINUTE),
+    });
+    const second = await asking(folder, { question: "  when could you START? " });
+    await replySaving(folder, second.application, 1, "من أول مارس");
+    const again = await inStore(folder, savedAnswers);
+    assert.deepEqual(
+      again.map(({ question, answer, language }) => ({ question, answer, language })),
+      [{ question: START, answer: "من أول مارس", language: "ar" }],
+    );
+  }));
+
+void test("a question asked with a handoff ready to submit waits on the person, and after its answer the fill turn is due", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder, { question: WHY });
+    await atTime(folder, NOW, handOff(fill, READY));
+    assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    await reply(folder, application, 1, "Maps couriers read.");
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
+void test("a question asked after a handoff in the same turn waits, and its answer makes the fill turn due", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder);
+    await atTime(folder, NOW, handOff(fill, { reason: "button_needs_human", message: "Next." }));
+    await atTime(folder, NOW, askQuestion(fill, { question: WHY }));
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    await reply(folder, application, 1, "Maps couriers read.");
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
+void test("a handoff ready to submit after the answers were typed makes the application ready", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder, { question: WHY });
+    await atTime(folder, NOW, endRun(fill, "ended"));
+    await reply(folder, application, 1, "Maps couriers read.");
+    const next = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, handOff(next, READY));
+    assert.deepEqual(await status(folder), [{ status: "ready" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+  }));
+
+void test("asking again a question that waits is refused, and one the person answered is refused with their answer", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder, { question: WHY });
+    const same = askQuestion(fill, { question: "  why do you want to work at KESTREL maps? " });
+    assert.ok((await failure(folder, same)) instanceof AlreadyAsked);
+    await atTime(folder, NOW, endRun(fill, "ended"));
+    await reply(folder, application, 1, "Maps couriers read.");
+    const next = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    const refused = await failure(folder, askQuestion(next, { question: WHY }));
+    assert.ok(refused instanceof AlreadyAnswered);
+    assert.equal(refused.answer, "Maps couriers read.");
+  }));
+
+void test("an answer to a question that is not there, or answered already, is refused", () =>
+  inFolder(async (folder) => {
+    const { application } = await asking(folder, { question: WHY });
+    const none = answerQuestion(application, { number: 2, text: "Yes", save: false });
+    assert.ok((await failure(folder, none)) instanceof NoSuchQuestion);
+    await reply(folder, application, 1, "Maps couriers read.");
+    const twice = answerQuestion(application, { number: 1, text: "Again", save: false });
+    assert.ok((await failure(folder, twice)) instanceof QuestionAnswered);
+  }));
+
+void test("a run that ended asks nothing", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await asking(folder);
+    await atTime(folder, NOW, endRun(fill, "ended"));
+    const late = await failure(folder, askQuestion(fill, { question: WHY }));
+    assert.ok(late instanceof RunEnded);
+    assert.deepEqual(await inStore(folder, waitingQuestions(application)), []);
+  }));
+
+void test("a field filled with the person's answer counts as answered, and with a saved answer as saved", () =>
+  inFolder(async (folder) => {
+    const first = await asking(folder, { question: START }, { question: WHY });
+    await replySaving(folder, first.application, 1, "From 1 March");
+    await reply(folder, first.application, 2, "Maps couriers read.");
+    const typing = await atTime(folder, NOW + MINUTE, startRun(first.application, "codex"));
+    const typed = [
+      { field: "Start date", value: "From 1 March" },
+      { field: "Why Kestrel Maps?", value: " maps couriers READ. " },
+    ];
+    for (const filled of typed) await atTime(folder, NOW + MINUTE, keepFilled(typing, filled));
+    const at = iso(NOW + MINUTE);
+    assert.deepEqual(await lastEvents(folder, first.application, 2), [
+      { kind: "filled", field: "Start date", from: "answered", at },
+      { kind: "filled", field: "Why Kestrel Maps?", from: "answered", at },
+    ]);
+    const second = await asking(folder);
+    const value = { field: "Start date", value: "from 1 march" };
+    await atTime(folder, NOW + MINUTE, keepFilled(second.fill, value));
+    assert.deepEqual(await lastEvents(folder, second.application, 1), [
+      { kind: "filled", field: "Start date", from: "saved", at },
+    ]);
+  }));
