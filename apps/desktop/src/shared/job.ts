@@ -100,7 +100,7 @@ export const FeedEventSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("filled"),
     field: Schema.String,
-    from: Schema.Literals(["profile", "other"]),
+    from: Schema.Literals(["answered", "saved", "profile", "other"]),
     ...at,
   }),
   Schema.Struct({
@@ -121,6 +121,21 @@ export const FeedEventSchema = Schema.Union([
       "site_not_confirmed",
     ]),
     message: Schema.String,
+    ...at,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("question"),
+    number: Schema.Int,
+    question: Schema.String,
+    draft: Schema.String,
+    saveable: Schema.Boolean,
+    ...at,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("answer"),
+    number: Schema.Int,
+    text: Schema.String,
+    saved: Schema.Boolean,
     ...at,
   }),
   Schema.Struct({

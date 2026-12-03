@@ -1,0 +1,201 @@
+// The questions the agent asks the person while it fills (PRD, Journey B step 7), the person's
+// answers, and the answers they save for later applications (ARCHITECTURE §6.2, qa_memory). A
+// question answers at once and waits on the person, as the site card does. Claude chose these
+// while the owner was away (PROGRESS, Questions 14).
+import { Clock, Data, Effect, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+import type { RunEvent } from "./run-events.ts";
+import { append, atWork, changeApplication, runsOf } from "./runs.ts";
+
+const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
+
+/** A value as it is compared: its words in lower case, with single spaces. */
+export const plainOf = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** A question the agent asks (ac_ask_user), one object as MCP takes a tool's parameters. */
+export const QuestionAsk = Schema.Struct({
+  question: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1000)),
+  /** An answer the agent drafted from the profile, which the person edits. */
+  draft: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(4000))),
+  /** False for a question about this job only, whose answer the person may not save. */
+  saveable: Schema.optionalKey(Schema.Boolean),
+});
+export type QuestionAsk = typeof QuestionAsk.Type;
+
+/** The application already has this question, which waits on the person. */
+export class AlreadyAsked extends Data.TaggedError("AlreadyAsked")<{ readonly number: number }> {}
+
+/** The person already answered this question for the application, with `answer`. */
+export class AlreadyAnswered extends Data.TaggedError("AlreadyAnswered")<{
+  readonly answer: string;
+}> {}
+
+export class NoSuchQuestion extends Data.TaggedError("NoSuchQuestion")<{
+  readonly number: number;
+}> {}
+
+/** The person answered the question already, as from a card left from before. */
+export class QuestionAnswered extends Data.TaggedError("QuestionAnswered")<{
+  readonly number: number;
+}> {}
+
+type Asked = Extract<RunEvent, { kind: "question" }>;
+type Answer = Extract<RunEvent, { kind: "answer" }>;
+
+/** A question of an application, the run that asked it, and the person's answer once given. */
+interface Question {
+  readonly run: number;
+  readonly asked: Asked;
+  readonly answer: Answer | undefined;
+}
+
+/** The questions of `application`, in the order they were asked. */
+const questionsOf = (application: number) =>
+  Effect.gen(function* () {
+    const runs = yield* runsOf(application);
+    const events = runs.flatMap((run) => run.events.map((event) => ({ run: run.id, event })));
+    const answers = new Map<number, Answer>();
+    for (const { event } of events) if (event.kind === "answer") answers.set(event.number, event);
+    return events.flatMap(({ run, event }): Question[] =>
+      event.kind === "question" ? [{ run, asked: event, answer: answers.get(event.number) }] : [],
+    );
+  });
+
+/** The questions of `application` that wait on the person, the first first. */
+export const waitingQuestions = (application: number) =>
+  Effect.map(questionsOf(application), (questions) =>
+    questions.flatMap((question) => (question.answer === undefined ? [question.asked] : [])),
+  );
+
+/** The person's answers for `application`, each with its question, in the order they were asked. */
+export const givenAnswers = (application: number) =>
+  Effect.map(questionsOf(application), (questions) =>
+    questions.flatMap(({ asked, answer }) =>
+      answer === undefined ? [] : [{ question: asked.question, answer: answer.text }],
+    ),
+  );
+
+/** The application of run `id`, which is at work. */
+const applicationOf = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ application: number }>`
+      SELECT application_id AS application FROM agent_runs WHERE id = ${id}
+    `;
+    return rows[0]?.application ?? (yield* Effect.die(new Error(`Run ${id} has no application.`)));
+  });
+
+/**
+ * Asks the person `question` for run `id`'s application, and answers with its number there. The
+ * application waits on the person. A question the application has already is refused.
+ */
+export const askQuestion = (id: number, { question, draft, saveable }: QuestionAsk) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    const asking = Effect.gen(function* () {
+      yield* atWork(id);
+      const application = yield* applicationOf(id);
+      const asked = yield* questionsOf(application);
+      const same = asked.find((each) => plainOf(each.asked.question) === plainOf(question));
+      if (same?.answer !== undefined)
+        return yield* new AlreadyAnswered({ answer: same.answer.text });
+      if (same !== undefined) return yield* new AlreadyAsked({ number: same.asked.number });
+      const number = asked.length + 1;
+      const event: RunEvent = {
+        kind: "question",
+        number,
+        question,
+        draft: draft ?? "",
+        saveable: saveable ?? true,
+        at: happened,
+      };
+      yield* append(id, [event]);
+      yield* changeApplication(application, { status: "needs_you" });
+      return number;
+    });
+    return yield* sql.withTransaction(asking);
+  });
+
+/** The language of `text`: Arabic when it has an Arabic letter, else English. */
+const languageOf = (text: string) => (/\p{Script=Arabic}/u.test(text) ? "ar" : "en");
+
+/** Keeps `answer` to `question` for later applications, in place of an answer saved to it before. */
+const saveAnswer = (question: string, answer: string, at: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ id: number; question: string }>`
+      SELECT id, question_canonical AS question FROM qa_memory
+    `;
+    const same = rows.find((row) => plainOf(row.question) === plainOf(question));
+    const kept = { answer_text: answer, language: languageOf(answer), updated_at: at };
+    if (same !== undefined) {
+      yield* sql`UPDATE qa_memory SET ${sql.update(kept)} WHERE id = ${same.id}`;
+      return;
+    }
+    const row = {
+      question_canonical: question,
+      question_variants_json: "[]",
+      category: "custom",
+      auto_fill: 1,
+      ...kept,
+    };
+    yield* sql`INSERT INTO qa_memory ${sql.insert(row)}`;
+  });
+
+/** The person's answer `text` to question `number`, and whether they asked to save it. */
+export interface GivenAnswer {
+  readonly number: number;
+  readonly text: string;
+  readonly save: boolean;
+}
+
+/** Question `number` of `questions`, while it waits on the person. */
+const waitingOne = (questions: readonly Question[], number: number) => {
+  const found = questions.find((question) => question.asked.number === number);
+  if (found === undefined) return Effect.fail(new NoSuchQuestion({ number }));
+  if (found.answer !== undefined) return Effect.fail(new QuestionAnswered({ number }));
+  return Effect.succeed(found);
+};
+
+/**
+ * Keeps the person's answer `text` to question `number` of `application`, and saves it for later
+ * applications when they asked and the question allows it. Once no question waits, the fill goes on.
+ */
+export const answerQuestion = (application: number, { number, text, save }: GivenAnswer) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const happened = yield* now;
+    const answering = Effect.gen(function* () {
+      const questions = yield* questionsOf(application);
+      const found = yield* waitingOne(questions, number);
+      const saved = save && found.asked.saveable;
+      if (saved) yield* saveAnswer(found.asked.question, text, happened);
+      yield* append(found.run, [{ kind: "answer", number, text, saved, at: happened }]);
+      if (questions.every((question) => question === found || question.answer !== undefined))
+        yield* changeApplication(application, { status: "in_progress" });
+    });
+    yield* sql.withTransaction(answering);
+  });
+
+const SavedAnswer = Schema.Struct({
+  id: Schema.Int,
+  question: Schema.String,
+  answer: Schema.String,
+  language: Schema.Literals(["en", "ar"]),
+});
+export type SavedAnswer = typeof SavedAnswer.Type;
+
+/** The answers the person saved that the agent may type without asking, the first first. */
+export const savedAnswers = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const findAll = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: SavedAnswer,
+    execute: () => sql`
+      SELECT id, question_canonical AS question, answer_text AS answer, language
+      FROM qa_memory WHERE auto_fill = 1 ORDER BY id
+    `,
+  });
+  return yield* findAll(undefined);
+});
