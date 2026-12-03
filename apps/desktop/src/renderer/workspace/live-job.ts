@@ -4,6 +4,7 @@
 import type { FeedEvent, JobRun, JobView, TailoredCv } from "../../shared/job.ts";
 import type { Language } from "../../shared/settings.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
+import { atWork } from "../applications/live-record.ts";
 import { listed } from "../format.ts";
 import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled } from "./live-fill.ts";
@@ -160,7 +161,21 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   return [];
 }
 
-type FitAnswer = { readonly cv: string; readonly chosen: true } | { readonly skipped: true };
+type FitAnswer =
+  | { readonly cv: string; readonly chosen: true }
+  | { readonly skipped: true }
+  | { readonly reopened: true };
+
+const onCard = (event: FeedEvent) => ["fit", "cvChoice", "skip"].includes(event.kind);
+
+/**
+ * Whether the person's Skip leaves its card waiting: Skip archives the application, so an
+ * application at work after it, or a card answered after it, was moved back by the person.
+ */
+function reopens(skip: FeedEvent, { view }: Feeding): boolean {
+  const last = view.runs.flatMap((run) => run.events).findLast(onCard);
+  return last !== skip || atWork(view.application.status);
+}
 
 /** The person's choice, or Skip, settles the latest fit card that waits. */
 function settled(items: readonly FeedItem[], answer: FitAnswer): FeedItem[] {
@@ -176,7 +191,8 @@ function settled(items: readonly FeedItem[], answer: FitAnswer): FeedItem[] {
 function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
   if (event.kind === "siteAnswer") return answered(items, event.confirmed);
   if (event.kind === "cvChoice") return settled(items, { cv: String(event.cv), chosen: true });
-  if (event.kind === "skip") return settled(items, { skipped: true });
+  if (event.kind === "skip")
+    return settled(items, reopens(event, feeding) ? { reopened: true } : { skipped: true });
   if (event.kind === "tailorApproved") return approvedCv(items, date(event.at), event.kept);
   if (event.kind === "answer") return answeredCard(items, event);
   // The question about a provider stays only while nothing came after it.
@@ -255,12 +271,10 @@ function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
   return [...before.items, { kind: "closed", at: date(closing) }, ...after.items];
 }
 
-/** Whether the latest fit card waits on the person's choice. */
+/** Whether the latest fit card waits on the person's choice, as again once they moved a skipped one back. */
 function fitWaits(view: JobView): boolean {
-  const cards = view.runs
-    .flatMap((run) => run.events)
-    .filter((event) => ["fit", "cvChoice", "skip"].includes(event.kind));
-  return cards.at(-1)?.kind === "fit";
+  const last = view.runs.flatMap((run) => run.events).findLast(onCard);
+  return last?.kind === "fit" || (last?.kind === "skip" && atWork(view.application.status));
 }
 
 /** Whether the tailored CV waits on the person's approval. */
