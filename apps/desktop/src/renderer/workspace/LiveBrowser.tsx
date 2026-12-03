@@ -50,26 +50,40 @@ function usePlacement(area: RefObject<HTMLDivElement | null>, onTrouble: () => v
 }
 
 interface AddressProps {
-  /** The tab's address. The field starts from it, and is made again when it changes. */
+  /** The tab's address, which the field shows until the person types. */
   readonly shown: string;
   readonly onTrouble: () => void;
   /** The bridge answered, so a trouble shown before is over. */
   readonly onAnswer: () => void;
 }
 
-/** The address the person types. It shows the tab's address after each page opens. */
+/**
+ * The address the person types. What they type stays while the tab's address changes under it,
+ * as a file a load answers with changes it, and once they send it, the tab's next address shows.
+ */
 function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
   const { t } = useTranslation();
-  const [typed, setTyped] = useState(shown);
+  const [typed, setTyped] = useState<string | undefined>(undefined);
+  const [sent, setSent] = useState(false);
   const [refused, setRefused] = useState(false);
+  const [lastShown, setLastShown] = useState(shown);
+  if (shown !== lastShown) {
+    setLastShown(shown);
+    if (sent) {
+      setTyped(undefined);
+      setSent(false);
+    }
+  }
+  const text = typed ?? shown;
   const submit = async () => {
     // The bridge refuses an address it cannot take, which is the person's mistake, not a trouble.
-    if (!Schema.is(AddressTextSchema)(typed)) {
+    if (!Schema.is(AddressTextSchema)(text)) {
       setRefused(true);
       return;
     }
-    const opened = await window.applycalm.openPage(typed);
+    const opened = await window.applycalm.openPage(text);
     setRefused(!opened);
+    setSent(opened);
     onAnswer();
   };
   return (
@@ -89,7 +103,7 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
         aria-label={t("browser.address")}
         aria-invalid={refused}
         placeholder={t("browser.typeAddress")}
-        value={typed}
+        value={text}
         onChange={(event) => {
           setTyped(event.target.value);
           setRefused(false);
@@ -215,12 +229,7 @@ export function LiveBrowserPane({ agent = false, reads = false, control }: PaneP
             void window.applycalm.reload().catch(onTrouble);
           }}
         />
-        <LiveAddress
-          key={state?.address}
-          shown={state?.address ?? ""}
-          onTrouble={onTrouble}
-          onAnswer={onAnswer}
-        />
+        <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
         <DrivingMark agent={agent} reads={reads} />
         {control === undefined ? null : <ControlButton control={control} />}
         <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} disabled />
