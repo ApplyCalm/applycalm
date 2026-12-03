@@ -19,6 +19,7 @@ import { BrowserWindow, type WebContents } from "electron";
 import { browserTools, serveTools } from "../../../../packages/harness-bridge/src/tools/server.ts";
 import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
 import { actAsAgent } from "./tab-act.ts";
+import { crashDuringFrameWait } from "./tab-crash.ts";
 import { ownAsPerson } from "./tab-owner.ts";
 
 const SIZE = { width: 1000, height: 800 };
@@ -461,20 +462,20 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
     attachedAfterClose: await closeDuringFrameWait(tab.page, page),
     blankFrames: await readBlankFrames(tab.page, page),
   };
-  const still = { read: slow.read, loading: slow.loading };
   const saved = await downloads.all();
   const read = {
     blank,
     employer,
     widget,
     tools,
-    still,
+    still: { read: slow.read, loading: slow.loading },
     navigated,
     acted,
     owned,
     limited,
     lateForms,
     downloads: saved,
+    crashed: await crashDuringFrameWait(tab.page, page, SHORT_LIMIT_MS),
   };
   writeFileSync(result, `${JSON.stringify(read)}\n`);
 }
