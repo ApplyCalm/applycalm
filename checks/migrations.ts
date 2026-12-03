@@ -45,9 +45,23 @@ function template(reading: Reading): string {
   return body;
 }
 
+/** Reads a string of a `${…}`'s code from just after its opening `quote`, and answers it all. */
+function quoted(reading: Reading, quote: string): string {
+  let text = quote;
+  while (reading.at < reading.text.length) {
+    const char = reading.text.charAt(reading.at);
+    const escaped = char === "\\" ? reading.text.charAt(reading.at + 1) : "";
+    reading.at += 1 + escaped.length;
+    text += char + escaped;
+    if (char === quote) return text;
+  }
+  return text;
+}
+
 /**
  * Reads a `${…}` to its closing brace, and answers its code, which the statement runs too. A `sql`
- * template inside it is a statement of its own, run first, so the code keeps only its place.
+ * template inside it is a statement of its own, run first, so the code keeps only its place. A
+ * brace or backtick in a string of the code ends nothing.
  */
 function interpolation(reading: Reading): string {
   let depth = 1;
@@ -56,6 +70,7 @@ function interpolation(reading: Reading): string {
     const char = reading.text.charAt(reading.at);
     reading.at += 1;
     if (char === "`") code += `\`${inner(reading)}\``;
+    else if (char === '"' || char === "'") code += quoted(reading, char);
     else if (char === "}" && depth === 1) return code;
     else {
       depth += char === "{" ? 1 : char === "}" ? -1 : 0;
