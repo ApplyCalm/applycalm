@@ -32,6 +32,7 @@ import { type Move, MoveSchema } from "../shared/record.ts";
 import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
 import type { ProviderStore } from "./codex-provider.ts";
 import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
+import { savedPrint } from "./cv-saved.ts";
 import { handle } from "./ipc.ts";
 import { messagesTo } from "./job-next.ts";
 import type { JobRuns } from "./job-run.ts";
@@ -231,5 +232,8 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   );
   handle(window, CHANNELS.checkPosting, ApplicationIdSchema, (id) =>
     services.watch.opened(Number(id)),
+  );
+  handle(window, CHANNELS.savedCv, ApplicationIdSchema, (id) =>
+    savedPrint(services.workspace, services.files.folder, Number(id)),
   );
 }
