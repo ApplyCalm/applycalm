@@ -118,8 +118,9 @@ async function handedBack(services: JobServices, id: number): Promise<void> {
 
 /**
  * Keeps what the person wrote to the agent. While no turn works, the turn the application is due
- * starts and reads it, as Try again does, and a fill the agent handed over goes on, as Hand back
- * does. While a card waits on the person no turn is due, and the next turn reads it (Questions 19).
+ * starts and reads it, as Try again does. A fill starts nothing, since the tab is the person's
+ * until their Hand back (ARCHITECTURE §4.3), and while a card waits on the person no turn is due:
+ * the next turn reads the message then (Questions 19).
  */
 async function messaged(services: JobServices, { application, text }: AgentMessage) {
   const id = Number(application);
@@ -127,8 +128,7 @@ async function messaged(services: JobServices, { application, text }: AgentMessa
   services.changed(id);
   if (services.runs.working(id)) return;
   const due = await services.workspace(dueTurn(id));
-  if (due === "fill") await handedBack(services, id);
-  else if (due !== "none") await again(services, id);
+  if (due !== "none" && due !== "fill") await again(services, id);
 }
 
 /**
