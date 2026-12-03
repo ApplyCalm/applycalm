@@ -280,6 +280,31 @@ async function readLateForms(tab: WebContents, page: string) {
   }
 }
 
+/** What a reader made while the late form's frame is still on its way gives at once. */
+async function readMadeDuringLoad(tab: WebContents, page: string) {
+  const parsed = once(tab, "dom-ready");
+  void tab.loadURL(new URL("/late-form", page).href);
+  await parsed;
+  const reader = pageReaderFor(tab, SHORT_LIMIT_MS);
+  try {
+    return await reader.snapshot();
+  } finally {
+    await reader.close();
+  }
+}
+
+/** Whether Playwright is attached after a reader closes while its read waits for a frame. */
+async function closeDuringFrameWait(tab: WebContents, page: string) {
+  const reader = pageReaderFor(tab, SHORT_LIMIT_MS);
+  await navigateTab(tab, reader, new URL("/late-form", page).href, { kind: "job-link" });
+  const reading = reader.snapshot();
+  // One turn of the event loop, so the read waits on the frame when the reader closes.
+  await new Promise((next) => setImmediate(next));
+  await reader.close();
+  await reading;
+  return tab.debugger.isAttached();
+}
+
 // The form's first field takes no typing until its page's script allows it, a moment later.
 const LATE_FIELD = `const field = document.getElementById("first_name");
 field.disabled = true;
@@ -360,7 +385,11 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   const owned = await ownAsPerson(reader, tab.page, page);
   await reader.close();
   const limited = await readLimited(tab.page, page);
-  const lateForms = await readLateForms(tab.page, page);
+  const lateForms = {
+    ...(await readLateForms(tab.page, page)),
+    madeDuringLoad: await readMadeDuringLoad(tab.page, page),
+    attachedAfterClose: await closeDuringFrameWait(tab.page, page),
+  };
   const still = { read: slow.read, loading: slow.loading };
   const saved = await downloads.all();
   const read = {
