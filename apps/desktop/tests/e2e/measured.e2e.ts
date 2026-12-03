@@ -21,7 +21,8 @@ const SIZES = [
 // the states drawn on 2026-12-02, which the owner has not seen yet: at work before it read the
 // job, Codex not signed in, the person's Stop, the site the person turned down, a link on a
 // restricted site, and the question about another provider; and, drawn on 2026-12-03, no CV to
-// propose after the person's yes, and the fit card the person skipped. The CVs page opens
+// propose after the person's yes, and the fit card the person skipped, then moved back to In
+// progress (drawn while the owner was away). The CVs page opens
 // on the CV used last, "unused" opens a CV no application has used, and "empty" has none. A row
 // of My profile opens its form, and "remove" after it opens the dialog that asks first. Saved answers
 // shows a search some answers hold, one none holds, answers not read, and a long and an Arabic answer's
@@ -44,6 +45,7 @@ const SCREENS = [
   "workspace/kestrel/provider",
   "workspace/kestrel/nocv",
   "workspace/kestrel/skipped",
+  "workspace/kestrel/movedBack",
   "workspace/kestrel/tailored",
   "workspace/kestrel/unchanged",
   "workspace/kestrel/notSaved",
