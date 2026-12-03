@@ -67,3 +67,10 @@ void test("drop or rename in quotes or a comment of the SQL is data, and passes"
   );
   assert.deepEqual(messagesOf(text), []);
 });
+
+void test("a statement after an escaped backtick in a sql template is still read", () => {
+  const text = migration("-- Remove the \\`legacy\\` table.\n    DROP TABLE legacy");
+  assert.deepEqual(messagesOf(text), [
+    `${PATH}: It runs DROP: "-- Remove the \\\`legacy\\\` table. DROP TABLE legacy".`,
+  ]);
+});
