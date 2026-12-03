@@ -4,6 +4,7 @@ import { constants } from "node:fs";
 import { copyFile, mkdir } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { Clock, Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { append, runsOf } from "./runs.ts";
 
 /** The name a page gave a file, as a name in the downloads folder: its last part only. */
@@ -50,10 +51,17 @@ export interface Download {
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
-/** Notes `download` on the last run of `application`, ended or not, at the time it ended. */
+/**
+ * Notes `download` on the last run of `application`, ended or not, at the time it ended, in one
+ * transaction, as `append` reads the run's events and writes them back.
+ */
 export const noteDownload = (application: number, download: Download) =>
   Effect.gen(function* () {
-    const last = (yield* runsOf(application)).at(-1);
-    if (last === undefined) yield* Effect.die(new Error("No run to note the download on."));
-    else yield* append(last.id, [{ kind: "download", ...download, at: yield* now }]);
+    const sql = yield* SqlClient.SqlClient;
+    const noting = Effect.gen(function* () {
+      const last = (yield* runsOf(application)).at(-1);
+      if (last === undefined) yield* Effect.die(new Error("No run to note the download on."));
+      else yield* append(last.id, [{ kind: "download", ...download, at: yield* now }]);
+    });
+    yield* sql.withTransaction(noting);
   });

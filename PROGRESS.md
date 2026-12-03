@@ -6,9 +6,9 @@ Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 
 
 What `main` holds is in `docs/log/`. On 2026-12-03 the owner asked Claude to merge every open pull request, and each stack went in by rebase.
 
-The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 33. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
+The owner said on the night of 2026-12-02 to go on without asking, so Claude takes its own recommendation and lists it under Questions 9 to 34. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, and 82's watch of who drives the tab (ARCHITECTURE §4.3). Pictures of 70, 74, 76, 80, 83, 85, 92, 93 and 95 wait for the owner, so the measured pass fails on them.
 
-Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: the download notes, and where a failed download write shows.
+Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: Questions 34, then Next 13.
 
 ## Next
 
@@ -72,7 +72,7 @@ Now: Next 61 on `review-75`, after `post-handoff` (111). Next step: the download
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
-61. Answer CodeRabbit's review of 75 (23 findings), each fix test first. Races: two downloads' feed notes overwrite each other. A download's feed write and a throwing placement rise unhandled. Not changed: `ac_handoff`'s tab id is Questions 14's, `personDrives` counts any turn at work, as a first turn moves the tab without driving it, and realpath gives an upload's letter case as stored.
+61. Done on 2026-12-03 (112). Not changed: a failed download write rises (Questions 34), `ac_handoff`'s tab id is Questions 14's, `personDrives` counts any turn at work, as a first turn moves the tab without driving it, and realpath gives an upload's letter case as stored.
 
 ## Questions
 
@@ -112,15 +112,11 @@ Each one waits for the owner.
 31. Keep or change Claude's choice of 2026-12-03 (107): Playwright leaves a restricted site's page once the step in hand ends. A restricted frame on an allowed page keeps it.
 32. Keep or change Claude's choice of 2026-12-03 for Next 14: an act whose page then posts its form to a new window answers the agent `button_needs_human`, as §4.5 says, and its choice stays in the field, not counted as filled. The app makes no handoff of its own, so a post with no act in hand is refused with no word.
 33. Keep or change Claude's choice of 2026-12-03 for Next 61: after the person moves an application out of work, a late answer, card choice or tailoring is still kept, and the status they chose stays.
+34. Say where a failure of the app's own background work shows. A download whose place in the workspace cannot be made, or whose feed note cannot be written, rises as Electron's main-process error, and the download is cancelled or kept with no note. CodeRabbit asked that it be caught and logged, which rule 14 forbids. Claude recommends a note in the application's feed.
 
 ## Log
 
-- 2026-12-03 posting-watch.e2e.ts asks until the closing is kept, as the watch drops a check asked during one (Next 61).
-- 2026-12-03 A ready card shows the form as it was at its handoff (Next 61).
-- 2026-12-03 A CV's name keeps its own direction in the app's line that names its version (Next 61).
-- 2026-12-03 An address typed after one was sent stays when the tab moves (Next 61).
-- 2026-12-03 A save or move that ends after the person left its form or row changes nothing there (Next 61).
-- 2026-12-03 Ending the page reader's connection after it failed to open ends nothing, and fails nothing (Next 61).
-- 2026-12-03 Review of 75 (Next 61, 112): a move out of work stays; Take control stops its own turn; answers and approvals go one at a time; an act whose turn ended changes nothing; two checks.
+- 2026-12-03 A download's note is kept in one transaction (Next 61).
+- 2026-12-03 Review of 75 (Next 61, 112): a move out of work stays; Take control stops its own turn; answers and approvals go one at a time; an act whose turn ended changes nothing; late saves, moves and drafts; a CV's name isolated; a ready card as at its handoff; the reader's end; two checks and two tests.
 - 2026-12-03 An act whose page then posts its form to a new window answers the agent `button_needs_human`, in words of its own (Next 14).
 - 2026-12-03 A frame the page removes before its document comes no longer holds a read to its limit. Electron tells of no such end, so the frame watch looks for frames that left.
