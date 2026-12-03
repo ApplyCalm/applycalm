@@ -391,6 +391,8 @@ void test(
     assert.deepEqual([consent["posting"], consent["chose"]], [posted, "March"]);
     // With ten tabs open, the tab refuses the post at its limit, and the person still hears of it.
     assert.deepEqual(consent["atLimit"], posted);
+    // A press the person made before the agent's act sends nothing the page posts after it (§4.4).
+    assert.deepEqual([consent["afterPressChose"], consent["afterPressPost"]], [ACTED, "refused"]);
     const tree = text(consent["tree"]);
     assert.match(tree, /checkbox "I agree to the privacy notice" \[checked\]/);
     assert.match(tree, /radio "Phone" \[checked\]/);
