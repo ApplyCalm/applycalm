@@ -393,6 +393,9 @@ void test(
     assert.deepEqual(consent["atLimit"], posted);
     // A press the person made before the agent's act sends nothing the page posts after it (§4.4).
     assert.deepEqual([consent["afterPressChose"], consent["afterPressPost"]], [ACTED, "refused"]);
+    // A popup's form that the agent's act on the first tab sends goes nowhere, though the person
+    // had just pressed in the popup (§4.4).
+    assert.deepEqual([consent["popupChose"], consent["popupPath"]], [ACTED, "/choice-posts-here"]);
     const tree = text(consent["tree"]);
     assert.match(tree, /checkbox "I agree to the privacy notice" \[checked\]/);
     assert.match(tree, /radio "Phone" \[checked\]/);
