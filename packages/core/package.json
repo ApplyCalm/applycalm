@@ -15,7 +15,8 @@
     "./tailor": "./src/tailor.ts",
     "./fit": "./src/fit.ts",
     "./fill": "./src/fill.ts",
-    "./questions": "./src/questions.ts"
+    "./questions": "./src/questions.ts",
+    "./tracking": "./src/tracking.ts"
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "4.1.6",
