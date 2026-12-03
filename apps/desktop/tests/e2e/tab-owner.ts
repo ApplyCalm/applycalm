@@ -169,10 +169,35 @@ async function postsWhileDriven(reader: PageReader, tab: WebContents, later: str
   return { afterTake, afterNextPress, afterHandBack };
 }
 
+/**
+ * The form of a page's `<object>` frame, sent with no press of the person's. Gives the frame's
+ * path once the navigation it starts stops loading.
+ */
+async function objectPost(reader: PageReader, tab: WebContents, page: string): Promise<string> {
+  await navigateTab(tab, reader, new URL("/object-posts", page).href, { kind: "job-link" });
+  const loads = `new Promise((loaded) => {
+    const object = document.querySelector("object");
+    if (object.contentDocument?.forms.length) loaded();
+    else object.addEventListener("load", () => loaded(), { once: true });
+  })`;
+  await tab.mainFrame.executeJavaScript(loads);
+  const stopped = new Promise<void>((resolve) => {
+    tab.once("did-start-navigation", () => {
+      tab.once("did-stop-loading", () => resolve());
+    });
+  });
+  const sends = 'document.querySelector("object").contentDocument.forms[0].requestSubmit()';
+  await tab.mainFrame.executeJavaScript(sends);
+  await stopped;
+  const frame = tab.mainFrame.frames.find(({ name }) => name === "form");
+  return frame === undefined ? "no frame" : new URL(frame.url).pathname;
+}
+
 /** Everything the person's input did to who drives the tab, on pages of the form server. */
 export async function ownAsPerson(reader: PageReader, tab: WebContents, page: string) {
   const consent = await onConsent(reader, tab, new URL("/consent", page).href);
   const employer = await onEmployer(reader, tab, new URL("/employer", page).href);
   const later = new URL("/choice-posts-later", page).href;
-  return { consent, employer, posts: await postsWhileDriven(reader, tab, later) };
+  const posts = await postsWhileDriven(reader, tab, later);
+  return { consent, employer, posts: { ...posts, inObject: await objectPost(reader, tab, page) } };
 }
