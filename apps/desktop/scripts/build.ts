@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { build as pack, Platform } from "electron-builder";
 import { build as buildPage } from "vite";
 import { copyCvFonts } from "./cv-fonts.ts";
+import { writePlaybooks } from "./playbooks.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 const stage = join(desktop, "dist", "app");
@@ -60,6 +61,7 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
     if (!result.success) throw new AggregateError(result.logs, "Bun.build failed");
   }
   copyCvFonts(outdir);
+  writePlaybooks(outdir);
 }
 
 rmSync(join(desktop, "dist", "app"), { recursive: true, force: true });
