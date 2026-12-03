@@ -69,7 +69,7 @@ function listed(): string[] {
 }
 
 void test(
-  "the page lists the kept applications by status, and a job not read yet as a new one",
+  "the page lists the kept applications by status, a row at work opens the Workspace, and any other its record",
   LIMIT,
   async () => {
     const folder = freshFolder("applications-rows");
@@ -93,12 +93,32 @@ void test(
         "# Inbox 1",
         say("start.newApplication"),
       ]);
-      const row = app.page.getByRole("link", { name: /Frontend Engineer, Maps/ });
-      await row.click();
+      // A row the agent works on opens the Workspace, and any other its record (Questions 16).
+      await app.page
+        .locator("main")
+        .getByRole("link", { name: /Frontend Engineer, Maps/ })
+        .click();
+      await app.page
+        .locator("[data-part=agent] h1")
+        .filter({ hasText: "Frontend Engineer, Maps" })
+        .waitFor({ timeout: STEP_MS });
+      await openApplications(app.page, say("frame.applications"));
+      await app.page
+        .locator("main")
+        .getByRole("link", { name: say("start.newApplication") })
+        .click();
+      const record = app.page.locator('section[data-part="record"]');
+      await record
+        .getByRole("heading", { name: say("start.newApplication") })
+        .waitFor({ timeout: STEP_MS });
+      assert.deepEqual(await record.locator("ol li span:last-child").allTextContents(), [
+        say("record.saved"),
+      ]);
+      assert.equal(await record.getByText(say("record.job"), { exact: true }).count(), 0);
       await app.page
         .locator('main a[aria-current="true"]')
-        .filter({ hasText: "Kestrel Maps" })
-        .waitFor({ timeout: STEP_MS });
+        .filter({ hasText: say("start.newApplication") })
+        .waitFor();
     } finally {
       await app.close();
     }
