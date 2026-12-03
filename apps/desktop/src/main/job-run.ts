@@ -24,6 +24,7 @@ import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
 import { goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StoppedBy, turnEnd } from "./job-turn-end.ts";
+import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobRunOptions {
@@ -286,25 +287,13 @@ async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise
 const personDrives = (runs: Runs): boolean =>
   runs.working.size === 0 || [...runs.driven.values()].some((driven) => runs.taken.has(driven));
 
-/** Runs each step once every step queued before it has run. */
-function oneAtATime() {
-  let last: Promise<unknown> = Promise.resolve();
-  const inTurn = <T>(step: () => Promise<T>): Promise<T> => {
-    const done = last.then(step);
-    last = Promise.allSettled([done]);
-    return done;
-  };
-  return { inTurn, idle: () => last };
-}
-type Queue = ReturnType<typeof oneAtATime>;
-
 /**
  * Starts the turn of `scope` once every step queued before it has run, so a second press cannot
  * start a turn the first one misses, and answers whether it ended with its work done. `when` is
  * asked just before. A posting closed before the person applied starts none (ARCHITECTURE §6.3),
  * nor an application not at work.
  */
-async function queuedTurn(runs: Runs, starting: Queue, scope: TurnScope, when: () => boolean) {
+async function queuedTurn(runs: Runs, starting: OneAtATime, scope: TurnScope, when: () => boolean) {
   const { workspace } = runs.options;
   const started = await starting.inTurn(async () => {
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
