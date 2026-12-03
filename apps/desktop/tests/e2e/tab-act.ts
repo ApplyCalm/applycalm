@@ -215,8 +215,9 @@ async function onPostingChoice(reader: PageReader, tab: WebContents, page: strin
 }
 
 /**
- * The person presses a key, then the agent chooses on a page that sends its form just after the
- * choice: the press came before the act, so it sends nothing (§4.4). Gives what became of the post.
+ * The person presses a key, then the agent chooses, and the page's script sends its form once the
+ * act has ended: the press came before the act, so it sends nothing (§4.4). Gives what became of
+ * the post.
  */
 async function onPressThenChoice(reader: PageReader, tab: WebContents, page: string) {
   await open(reader, tab, new URL("/choice-posts-later", page).href);
@@ -233,6 +234,7 @@ async function onPressThenChoice(reader: PageReader, tab: WebContents, page: str
   tab.sendInputEvent({ type: "keyUp", keyCode: "a" });
   const scope = { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal };
   const chose = await actTab(reader, scope, { kind: "select", ref, option: "March" });
+  await tab.mainFrame.executeJavaScript('document.querySelector("form").requestSubmit()');
   return { afterPressChose: chose, afterPressPost: await Promise.race([post, sent]) };
 }
 
