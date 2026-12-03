@@ -145,4 +145,33 @@ void test("back, forward and reload move between two pages", LIMIT, async () => 
   }
 });
 
+void test(
+  "what the person types stays while the tab's address changes (Next 57)",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("tab-typing"), SETTINGS);
+    try {
+      await open(
+        app,
+        forms.pageUrl("greenhouse"),
+        "Job Application for Support Engineer at Orchard Lane",
+      );
+      const field = app.page.getByRole("textbox", { name: "Address" });
+      const back = app.page.getByRole("button", { name: "Back" });
+      assert.equal(await back.isDisabled(), true);
+      await field.fill(forms.pageUrl("account"));
+      // The page moves its own address, as a file a load answers with does when it ends.
+      await tabPage(app, "greenhouse").evaluate(() => history.pushState(null, "", "/moved"));
+      await app.page.waitForFunction(
+        () => document.querySelector("button[aria-label=Back]")?.hasAttribute("disabled") === false,
+      );
+      assert.equal(await field.inputValue(), forms.pageUrl("account"));
+      await field.press("Enter");
+      await app.page.getByRole("button", { name: "Orchard Lane account" }).waitFor();
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);
