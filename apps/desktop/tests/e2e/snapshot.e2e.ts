@@ -318,6 +318,9 @@ void test(
     assert.deepEqual(lateForms.never, { refused: "read_timed_out" });
     assert.match(treeOf(lateForms.madeDuringLoad), /textbox "First name.*" \[ref=f\d+e\d+\]/);
     assert.equal(lateForms.attachedAfterClose, false);
+    // Empty frames on a page that never ends loading hold no read.
+    assert.match(treeOf(lateForms.blankFrames.madeBefore), /textbox "First name" \[ref=e\d+\]/);
+    assert.match(treeOf(lateForms.blankFrames.madeDuring), /textbox "First name" \[ref=e\d+\]/);
   },
 );
 
