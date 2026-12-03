@@ -136,6 +136,35 @@ function ControlButton({ control }: { readonly control: Control }) {
   );
 }
 
+interface LiveTabsProps {
+  readonly state: TabState | undefined;
+  readonly onTrouble: () => void;
+}
+
+/** The tabs: the agent's first, then those its pages opened, which can close (ARCHITECTURE §4.5). */
+function LiveTabs({ state, onTrouble }: LiveTabsProps) {
+  const { t } = useTranslation();
+  const tabs = (state?.tabs ?? [{ title: "", address: "" }]).map(({ title, address }) => ({
+    name: title === "" ? t("browser.newTab") : title,
+    host: address,
+    path: "",
+  }));
+  return (
+    <Tabs
+      tabs={tabs}
+      shown={state?.shown ?? 0}
+      off
+      canClose={(index) => index > 0}
+      onShow={(index) => {
+        void window.applycalm.showTab(index).catch(onTrouble);
+      }}
+      onClose={(index) => {
+        void window.applycalm.closeTab(index).catch(onTrouble);
+      }}
+    />
+  );
+}
+
 interface PaneProps {
   /** The agent drives the tab. */
   readonly agent?: boolean;
@@ -152,14 +181,13 @@ export function LiveBrowserPane({ agent = false, reads = false, control }: PaneP
   const onAnswer = useCallback(() => setTrouble(false), []);
   const state = useTabState(onTrouble);
   const open = state !== undefined;
-  const name = state?.title === undefined || state.title === "" ? t("browser.newTab") : state.title;
   return (
     <section
       data-part="browser"
       aria-label={t("browser.label")}
       className="flex min-w-0 flex-1 flex-col"
     >
-      <Tabs tabs={[{ name, host: "", path: "" }]} off />
+      <LiveTabs state={state} onTrouble={onTrouble} />
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
         <IconButton
           icon={ArrowLeft}
