@@ -332,22 +332,39 @@ async function passRestricted(reader: PageReader, tab: WebContents, account: str
   return reader.inTurn(async () => tab.debugger.isAttached());
 }
 
+/** Resolves once a frame of `tab` other than its main one begins to load `path`. */
+function frameStarts(tab: WebContents, path: string): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const started = ({ url, isMainFrame }: { url: string; isMainFrame: boolean }) => {
+    if (isMainFrame || new URL(url).pathname !== path) return;
+    tab.off("did-start-navigation", started);
+    resolve();
+  };
+  tab.on("did-start-navigation", started);
+  return promise;
+}
+
 /**
  * What a reader made before a move to a page with empty frames that never ends loading gives, and
- * one made while that page loads.
+ * one made while that page loads, each read asked for as the page removes a frame on its way.
  */
 async function readBlankFrames(tab: WebContents, page: string) {
   const open = async () => {
     const parsed = once(tab, "dom-ready");
+    const gone = frameStarts(tab, "/never");
     void tab.loadURL(new URL("/blank-frames", page).href);
-    await parsed;
+    await Promise.all([parsed, gone]);
   };
   const read = async (made: () => Promise<void>, opened: () => Promise<void>) => {
     await made();
     const reader = pageReaderFor(tab, SHORT_LIMIT_MS);
     try {
       await opened();
-      return await reader.snapshot();
+      const reading = reader.snapshot();
+      // The tab's own executeJavaScript waits for the page to end loading, which this one never does.
+      const slot = `document.querySelector('iframe[title="Gone slot"]').remove()`;
+      await tab.mainFrame.executeJavaScript(slot);
+      return await reading;
     } finally {
       await reader.close();
     }
