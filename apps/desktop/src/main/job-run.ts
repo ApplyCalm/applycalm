@@ -13,6 +13,7 @@ import { chooseCv, skipFit } from "@applycalm/core/fit";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { addRunEvent, answerSite, endRun, startRun } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
+import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
@@ -38,6 +39,8 @@ export interface JobRunOptions {
   readonly tab: () => WebContents;
   /** Tells the page that the application's feed changed. */
   readonly changed: (application: number) => void;
+  /** The playbooks the app ships, which a fill turn's agent reads (ATS_PLAYBOOKS §1). */
+  readonly playbooks: readonly Playbook[];
 }
 
 /** What a link the person sent started. A restricted site starts nothing (ARCHITECTURE §5). */
@@ -307,6 +310,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     workspace,
     folder: options.folder,
     changed,
+    playbooks: options.playbooks,
     runTurn: (scope) => queued(scope, () => true),
     // A turn that ended well left `working`, so any turn there now started after it.
     runIfIdle: (scope) => queued(scope, () => working.size === 0),

@@ -8,8 +8,10 @@ import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
 import { handoffHandlers, HandoffToolkit } from "./handoff.ts";
+import type { Playbook } from "../playbooks.ts";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { jobHandlers, JobToolkit } from "./job.ts";
+import { playbookHandlers, PlaybookToolkit } from "./playbook.ts";
 import { profileHandlers, ProfileToolkit } from "./profile.ts";
 import { questionHandlers, QuestionToolkit } from "./questions.ts";
 import { resumeHandlers, ResumeToolkit } from "./resume.ts";
@@ -150,13 +152,19 @@ export interface FillCalls {
 /**
  * The fill turn's tools that work on the workspace: the profile, the handoff that ends the turn,
  * and the saved answers and question cards (Questions 15). The job, route and CV tools are left
- * out, since their work is done (Questions 14).
+ * out, since their work is done (Questions 14). With them, the playbook of the form's system, from
+ * `playbooks`, those the app ships (Questions 26).
  */
-export const fillTools = ({ folder, run }: RunScope, calls: FillCalls) =>
+export const fillTools = (
+  { folder, run }: RunScope,
+  calls: FillCalls,
+  playbooks: readonly Playbook[],
+) =>
   Layer.mergeAll(
     McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
     McpServer.toolkit(HandoffToolkit).pipe(Layer.provide(handoffHandlers(run, calls.handedOver))),
     McpServer.toolkit(QuestionToolkit).pipe(Layer.provide(questionHandlers(run, calls.asked))),
+    McpServer.toolkit(PlaybookToolkit).pipe(Layer.provide(playbookHandlers(playbooks))),
   ).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
 
 /** Every tool of one fill turn, on one server: `fillTools`, and the browser tools on its tab. */
@@ -164,6 +172,7 @@ export function startFillTools(
   scope: RunScope,
   browser: BrowserRun,
   calls: FillCalls,
+  playbooks: readonly Playbook[],
 ): Promise<ToolServer> {
-  return serveTools(Layer.mergeAll(fillTools(scope, calls), browserTools(browser)));
+  return serveTools(Layer.mergeAll(fillTools(scope, calls, playbooks), browserTools(browser)));
 }
