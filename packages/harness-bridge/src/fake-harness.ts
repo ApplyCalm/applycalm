@@ -12,9 +12,11 @@ export type FakeCall = typeof FakeCallSchema.Type;
 /**
  * How a fake turn ends: as Codex says a turn ended, failing as Codex fails before a turn, failing
  * after its calls, as Codex fails when it stops mid-turn, not at all until it is stopped, as a turn
- * at work, or once `released` resolves, as a turn that ends when the test says.
+ * at work, or once `released` resolves, as a turn that ends when the test says. After its calls it
+ * says `says` to the turn, as Codex hands on the agent's answer.
  */
 export interface FakeEnd {
+  readonly says?: string;
   readonly ended?: string;
   readonly fails?: Error;
   readonly stops?: Error;
@@ -91,7 +93,7 @@ export function fakeHarness(
   end: FakeEnd = {},
   told?: (task: string) => Promise<void>,
 ): Harness<Error> {
-  const { ended = "completed", fails, stops, waits = false, released } = end;
+  const { says, ended = "completed", fails, stops, waits = false, released } = end;
   return {
     runTurn: (turn) => {
       if (fails !== undefined) return Effect.fail(fails);
@@ -111,6 +113,7 @@ export function fakeHarness(
               onSome: (read) => read.result.structuredContent.tree,
             });
           }
+          if (says !== undefined) await turn.said?.(says);
           if (stops !== undefined) throw stops;
           await released?.(signal);
           return ended;
