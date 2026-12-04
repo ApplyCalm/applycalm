@@ -5,13 +5,13 @@ import { latestReads } from "../latest.ts";
 import type { FrameData } from "./frame-data.ts";
 
 /**
- * The errors as the main process last told them, read again at each new one. A failed call rises
- * to the developer console, as the person's name does.
+ * The errors as the main process last told them, read again each time it tells of a change: a new
+ * error, or the person's Dismiss. A failed call rises to the developer console.
  */
 export function useErrors(): FrameData["errors"] {
   const [seen, setSeen] = useState<ErrorsSeen | undefined>(undefined);
-  const [reads] = useState(() => latestReads(setSeen));
   useEffect(() => {
+    const reads = latestReads(setSeen);
     const reload = () => void reads.read(() => window.applycalm.getErrors());
     reload();
     const stop = window.applycalm.onErrorsChanged(reload);
@@ -19,16 +19,11 @@ export function useErrors(): FrameData["errors"] {
       reads.stop();
       stop();
     };
-  }, [reads]);
+  }, []);
   if (seen === undefined) return undefined;
   return {
     seen,
     showFile: () => void window.applycalm.showErrorLog(),
-    // A new error told during the Dismiss is read after it, so its notice stays.
-    dismiss: () =>
-      void reads.read(async () => {
-        await window.applycalm.dismissErrors();
-        return undefined;
-      }),
+    dismiss: () => void window.applycalm.dismissErrors(),
   };
 }
