@@ -105,6 +105,30 @@ void test("every other click hands the tab to the person", () => {
     );
 });
 
+// The owner chose on 2026-12-04, after CodeRabbit on #115, that a click on a list the page draws
+// itself is refused as choosing in it is, and the tab stays the agent's (§4.4).
+void test("a click on a list the page draws itself is refused, and the tab stays the agent's", () => {
+  const drawn: readonly Element[] = [
+    { role: "combobox", name: "Country", tag: "div", inForm: true },
+    { role: "combobox", name: "Country", tag: "button", type: "button", inForm: true },
+    { role: "listbox", name: "Country", tag: "ul", inForm: true },
+    { role: "option", name: "Spain", tag: "li", inForm: true },
+  ];
+  for (const element of drawn)
+    assert.equal(
+      verdictOf({ kind: "click", ref: "e8" }, element),
+      "refuse:drawn_list",
+      element.tag,
+    );
+  // A <select> and its options take the select act, so a click on one goes to the person as before.
+  const native: readonly Element[] = [
+    { ...CHOICE, tag: "SELECT" },
+    { role: "option", name: "Spain", tag: "option", inForm: true },
+  ];
+  for (const element of native)
+    assert.equal(verdictOf({ kind: "click", ref: "e8" }, element), "handoff:button_needs_human");
+});
+
 void test("a draft playbook, or none, allows no click at all", () => {
   const draft = { ...CONTEXT, playbook: { ...TESTED, status: "draft" as const } };
   const none = { ...CONTEXT, playbook: undefined };

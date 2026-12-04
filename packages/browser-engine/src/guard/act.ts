@@ -50,7 +50,9 @@ export type ActRefusal =
   | "not_a_file_field"
   | "outside_application_folder"
   | "in_downloads"
-  | "line_break_in_field";
+  | "line_break_in_field"
+  /** The list is one the page draws itself, not a <select>, which only clicks choose in. */
+  | "drawn_list";
 
 export type ActDecision =
   | { readonly verdict: "allow" }
@@ -109,8 +111,19 @@ function pressable(element: Element): boolean {
 // A line break, typed key by key into a one-line field, presses Enter and can submit its form.
 const LINE_BREAK = /[\n\r\u2028\u2029]/;
 
+// The roles of a list and its options, which a page that draws its own list gives its parts.
+const LIST_ROLES = new Set(["combobox", "listbox", "option"]);
+
+/** Whether `element` is a list the page draws itself, or one of its options, and not a <select>. */
+function drawnList(element: Element): boolean {
+  const tag = tagOf(element);
+  return LIST_ROLES.has(element.role) && tag !== "select" && tag !== "option";
+}
+
 /** Layers 1 and 2 for a click. */
 function decideClick(element: Element, playbook: GuardPlaybook | undefined): ActDecision {
+  // Refused as choosing in it is, so the tab stays the agent's, as the owner chose on 2026-12-04.
+  if (drawnList(element)) return refuse("drawn_list");
   if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name))
     return NEEDS_HUMAN;
   if (element.role !== "button") return NEEDS_HUMAN;
