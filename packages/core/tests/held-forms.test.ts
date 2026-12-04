@@ -80,3 +80,24 @@ void test("a newer form a tab holds takes the line of the form it replaced, whos
       { kind: "held", form: "c3d4", site: SITE, at: iso(NOW + 4 * MINUTE) },
     ]);
   }));
+
+void test("a newer form takes the line of one its tab held that ended unsent, its end included", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, noteHeld(application, { form: "4f0c", site: SITE }));
+    await atTime(
+      folder,
+      NOW + 2 * MINUTE,
+      noteHeldEnded(application, { form: "4f0c", sent: false }),
+    );
+    await atTime(
+      folder,
+      NOW + 3 * MINUTE,
+      noteHeld(application, { form: "9a1b", site: SITE }, "4f0c"),
+    );
+    const [only] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(only?.events, [
+      { kind: "held", form: "9a1b", site: SITE, at: iso(NOW + 3 * MINUTE) },
+    ]);
+  }));

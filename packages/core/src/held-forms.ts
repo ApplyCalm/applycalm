@@ -19,15 +19,15 @@ export interface HeldEnd {
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
-/** Whether an event notes that the form `form` was held. */
-const notesHeld = (form: string) => (event: RunEvent) =>
-  event.kind === "held" && event.form === form;
+/** Whether an event notes that the form `form` was held, or how it ended. */
+const notesForm = (form: string) => (event: RunEvent) =>
+  (event.kind === "held" || event.kind === "heldEnded") && event.form === form;
 
-/** Removes the note of the held form `form` from the run of `runs` that has it. */
+/** Removes the notes of the held form `form`, held and ended, from the runs of `runs`. */
 const dropNote = (runs: readonly StoredRun[], form: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const noted = notesHeld(form);
+    const noted = notesForm(form);
     for (const run of runs.filter((each) => each.events.some(noted))) {
       const kept = JSON.stringify(run.events.filter((event) => !noted(event)));
       yield* sql`UPDATE agent_runs SET events_json = ${kept} WHERE id = ${run.id}`;
@@ -55,7 +55,7 @@ const noteOnLast = (application: number, made: (at: string) => RunEvent, replace
 
 /**
  * Notes on the last run of `application` that a page of its tab sent the form `held`. It takes the
- * line of the form `replaced` the tab held, which never ends, so a page that keeps sending cannot
+ * line of the form `replaced` the tab held, its end included, so a page that keeps sending cannot
  * fill the feed (ARCHITECTURE §4.4).
  */
 export const noteHeld = (application: number, held: HeldNote, replaced?: string) =>
