@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: the council's fourth round on 120 and 121 (31 findings). 122 is rebased on 120's fixes; next 123, a full e2e, push, replies.
+Now: the council's fourth round on 120 and 121 (31 findings); next a full e2e here, push, replies. Next 66 is done on `private-folders`.
 
 ## Next
 
@@ -77,7 +77,7 @@ Now: the council's fourth round on 120 and 121 (31 findings). 122 is rebased on 
 63. Find why the Arabic CV print and two `snapshot.e2e.ts` reads timed out in a full run on 2026-12-03 and passed alone (rule 18).
 64. Answer what the councils on 113, 114 and 119 left, listed on their pull requests: a fit card never answered still offers Tailor and fill once its posting closed (§6.3), and the guard's lesser findings (§4.4).
 65. Fit `playbooks/greenhouse.md` to the guard: it says to open a searchable dropdown, which the guard refuses as `drawn_list` since e8ef20a. Draw the feed when the guard gives the tab and the agent never calls `ac_handoff`: only the browser bar says so.
-66. On Linux, make the workspace folder, its database, CVs and downloads the person's alone, as the error log is (700 and 600). Today they take the umask, often 755 and 644 (council on 115).
+66. Done.
 67. Find why `held.e2e.ts`'s tab host ran past its 120 s in a full run on 2026-12-04, when it passes alone in about a second (rule 18), as Next 63 asks of `snapshot.e2e.ts`.
 68. Done.
 69. Mend, drawn first, what the measured pass's own measures found at the e2e waits on 2026-12-04: the feed's address cut at its beginning, a host and port read as a number in the machine's form, and axe on the CV import's switch and My profile's list.
