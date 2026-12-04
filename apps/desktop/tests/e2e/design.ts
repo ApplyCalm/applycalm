@@ -17,7 +17,7 @@ const SAME = 1;
  */
 function groundOf(all: readonly Drawn[], index: number, pointer = false): string {
   for (let at = all[index]; at !== undefined; at = all[at.parent]) {
-    const fill = pointer && at.parent >= 0 ? at.hoverFill : at.fill;
+    const fill = pointer && opaque(at.hoverFill) ? at.hoverFill : at.fill;
     if (opaque(fill)) return fill;
   }
   return "rgb(255, 255, 255)";
@@ -105,15 +105,16 @@ function offLine(starts: readonly Starts[]): [Starts, Starts, number, number] | 
 
 const PLACED = { centre: "has its middle", end: "ends" } as const;
 
-/** Rows with no edge that a column sets at its centre, or at its end, a few pixels apart there. */
+/** Rows that a column sets at its centre or end, a few pixels apart there. */
 function placedFaults(reading: Reading, members: readonly number[]): string[] {
   const { all, rtl } = reading;
   return (["centre", "end"] as const).flatMap((sits) => {
     const placed = members.flatMap((index) => {
       const one = all[index];
-      if (one?.sits !== sits || edged(reading, one)) return [];
+      if (one?.sits !== sits) return [];
       const { x, width } = one.box;
-      const at = sits === "centre" ? x + width / 2 : rtl ? x : x + width;
+      const inset = edged(reading, one) ? 0 : (one.padding[rtl ? 3 : 1] ?? 0);
+      const at = sits === "centre" ? x + width / 2 : rtl ? x + inset : x + width - inset;
       return [{ index, starts: [at] }];
     });
     const pair = offLine(placed);
@@ -135,10 +136,9 @@ export function lineFaults(all: readonly Drawn[]): string[] {
     const rtl = all[parent]?.rtl === true;
     const starts = members.flatMap((index) => {
       const one = all[index];
-      // A row the column sets at its centre or its end starts wherever its width puts it, and
-      // one with an edge of its own shows that start.
+      // Centred rows align by middle; unedged end rows align by end. An edged end block still shows its start.
       const edge = one !== undefined && edged({ all, children, rtl, litDraws: false }, one);
-      if (one?.sits !== "" && !edge) return [];
+      if (one?.sits === "centre" || (one?.sits !== "" && !edge)) return [];
       const both = [false, true]
         .map((litDraws) => inkStart({ all, children, rtl, litDraws }, index))
         .filter((start): start is number => start !== null);

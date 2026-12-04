@@ -404,3 +404,23 @@ void test("rows of one list that stand at different distances are found", () => 
   const list = [page, ...[0, 32, 64, 100].map((y) => block(0, 16, y, { kind: "li|||" }))];
   assert.deepEqual(gapFaults(list), [`The rows of div "16,0" stand 8, 8, 12 px apart`]);
 });
+
+void test("an outer closing border on the last row does not make the chosen first row's border a divider", () => {
+  const list = [0, 1, 2, 3].map((at) =>
+    block(0, 16, 24 * at, {
+      kind: "li|||",
+      current: at === 0,
+      borders: at === 0 || at === 3 ? [0, 0, 1, 0] : [0, 0, 0, 0],
+    }),
+  );
+  assert.deepEqual(siblingFaults([page, ...list]), []);
+});
+
+void test("an inline bdi child does not hide a missing start border in ownEdgeFaults", () => {
+  const list = [
+    block(0, 16, 0, { kind: "div|||", borders: [0, 0, 0, 2] }),
+    block(0, 16, 24, { kind: "div|||BDI", borders: [0, 0, 0, 0] }),
+    block(0, 16, 48, { kind: "div|||", borders: [0, 0, 0, 2] }),
+  ];
+  assert.equal(siblingFaults([page, ...list]).length, 1);
+});

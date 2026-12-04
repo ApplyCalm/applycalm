@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: round 5 on 120 and 121. Replaced the hand-rolled wait scanner with oxlint; next fix the remaining round-5 judge bugs.
+Now: finished round-5 fixes on 120 (`oxlint` wait check and design judges); next 121's judge paths, 122 and 123, then build speedups.
 
 ## Next
 
