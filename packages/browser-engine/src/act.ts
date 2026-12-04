@@ -32,8 +32,9 @@ function stillAtWork(ended: AbortSignal): void {
 /**
  * `not_read`: the tab's page has not been read since it came. `not_a_file`: an upload names no
  * regular file. `no_such_option`: the <select> has no option of that value or label.
+ * `drawn_list`: the list is one the page draws itself, not a <select>.
  */
-type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "no_such_option";
+type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "no_such_option" | "drawn_list";
 
 export type ActResult =
   | { readonly acted: true }
@@ -115,8 +116,9 @@ type ElementAct = Exclude<Act, { kind: "scroll" }>;
 
 /**
  * Chooses the option of a <select> whose value or label the agent named, as T3 Code does. A
- * dropdown a page draws itself needs clicks, so it goes to the person, as the owner chose on
- * 2026-12-02. The turn may end while the options are read, so it is looked at again after.
+ * dropdown a page draws itself needs clicks, so the act is refused and the tab stays the agent's,
+ * as the owner chose on 2026-12-04. The turn may end while the options are read, so it is looked
+ * at again after.
  */
 async function choose(
   element: ElementHandle,
@@ -124,8 +126,7 @@ async function choose(
   option: string,
   ended: AbortSignal,
 ) {
-  if (control.tag.toLowerCase() !== "select")
-    return { handoff: "button_needs_human" } satisfies ActResult;
+  if (control.tag.toLowerCase() !== "select") return { refused: "drawn_list" } satisfies ActResult;
   const options = await element.evaluate((node: PageNode) =>
     Array.from(node.options ?? [], ({ value, label }) => ({ value, label: label.trim() })),
   );
