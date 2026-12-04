@@ -400,6 +400,8 @@ void test(
     assert.deepEqual([consent["popupChose"], consent["popupPath"]], [ACTED, "/choice-posts-here"]);
     // Nor does one that a page the agent opens in the first tab sends as it loads.
     assert.equal(consent["movePath"], "/choice-posts-here");
+    // Nor does a form the first tab sends into the popup by its name, as the press was the popup's.
+    assert.equal(consent["namedPath"], "/choice-posts-here");
     const tree = text(consent["tree"]);
     assert.match(tree, /checkbox "I agree to the privacy notice" \[checked\]/);
     assert.match(tree, /radio "Phone" \[checked\]/);
