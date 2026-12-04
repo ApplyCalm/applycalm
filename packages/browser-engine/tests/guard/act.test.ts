@@ -207,6 +207,28 @@ void test("Enter in a form hands the tab over, and only moving keys are pressed"
   );
 });
 
+const keys = (key: string) => verdictOf({ kind: "press", ref: "e1", key }, FIELD);
+
+void test("a key that can press a button hands the tab over, and any other key is refused", () => {
+  // Enter and Space press a button, and so can an access key with Alt, Control or Meta. Any other
+  // key presses none, so the tab stays the agent's, as the owner chose on 2026-12-04 (council on 115).
+  for (const key of [
+    "Enter",
+    "NumpadEnter",
+    "\n",
+    "\r",
+    " ",
+    "Space",
+    "Shift+Enter",
+    "Shift+Space",
+  ])
+    assert.equal(keys(key), "handoff:button_needs_human", JSON.stringify(key));
+  for (const key of ["Alt+s", "Control+Enter", "Meta+a", "ControlOrMeta+Shift+x", "Alt++"])
+    assert.equal(keys(key), "handoff:button_needs_human", key);
+  for (const key of ["Backspace", "Delete", "a", "PageDown", "F5", "+", "Shift+a", "Shift+Tab"])
+    assert.equal(keys(key), "refuse:not_a_moving_key", key);
+});
+
 void test("a file uploads only from the application's own folder", () => {
   const upload = (path: string) => verdictOf({ kind: "upload", ref: "e8", path }, FILE);
   assert.equal(upload("/workspace/applications/orchard-lane/cv.pdf"), "allow");

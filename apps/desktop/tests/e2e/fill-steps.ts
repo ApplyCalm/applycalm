@@ -27,6 +27,9 @@ export const upload = (name: string, path: string) =>
 /** Clicks the element the latest read names `name`, a button unless `role` says otherwise. */
 export const click = (name: string, role = "button") =>
   act({ kind: "click", ref: named(role, name) });
+/** Presses `key` on the textbox the latest read names `name`. */
+export const press = (name: string, key: string) =>
+  act({ kind: "press", ref: named("textbox", name), key });
 /** Chooses `option` in the list the latest read names `name`. */
 export const choose = (name: string, option: string) =>
   act({ kind: "select", ref: named("combobox", name), option });
