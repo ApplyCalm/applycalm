@@ -37,9 +37,12 @@ jobs:
         # 2026-11-30. Remove the flag once electron-builder depends on minimatch 11.0.1 or later.
         # electron-builder also needs minimatch below 11.0.8 (GHSA-c859-jr93-m5j4). The owner chose to
         # ignore it on 2026-12-02. Remove the flag once electron-builder depends on minimatch 11.0.8 or later.
+        # electron-builder also pulls glob 7.2.3 via @electron/asar 3.4.1 (GHSA-c6wh-w8c3-cv3g). The owner
+        # chose to ignore it on 2026-12-05. Remove the flag once electron-builder depends on glob 15.0.0 or later.
         run: >-
           bun audit --ignore=GHSA-g3hv-75wg-m249
           --ignore=GHSA-c859-jr93-m5j4
+          --ignore=GHSA-c6wh-w8c3-cv3g
 
   secrets:
     name: secrets
