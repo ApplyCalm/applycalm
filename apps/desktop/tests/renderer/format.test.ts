@@ -38,6 +38,9 @@ void test("each form follows the language", () => {
 });
 
 void test("a duration, a date and a range of money are written in words and the language's marks", () => {
+  assert.equal(duration(0, "en"), "0 sec");
+  assert.equal(duration(0, "ar"), "0 ث");
+  assert.equal(duration(60, "en"), "1 min");
   assert.equal(duration(134, "en"), "2 min, 14 sec");
   assert.equal(dayMonth(new Date(2026, 11, 12), "en"), "Dec 12");
   assert.equal(

@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: aligned `playbooks/greenhouse.md` with the action guard (`drawn_list` and `button_needs_human`, Next 65); next live screen formatting fixes (Next 56).
+Now: fixed zero-second run duration and unread-row leading dot (Next 56); next Effect 4.2.0 upgrade (Next 58).
 
 ## Next
 
@@ -67,7 +67,7 @@ Now: aligned `playbooks/greenhouse.md` with the action guard (`drawn_list` and `
 53. Make `navigateTab` answer `download` for a file opened from a loaded page, not `failed: ERR_FAILED`. Electron stops loading 1 to 8 ms before `will-download`, and nothing before the stop tells a file from a 204, so Claude left it (Questions 22). Its test waits on it.
 54. Find why `fit-card`'s "a yes while the first turn still works" once saw no site event in 30 s.
 55. Have the posting watch read a playbook's `posting_closed` once one records it from a real closed posting. Until then a site that answers a closed posting with a page or a redirect counts as open (Questions 24).
-56. Mend two faults of the live screens, drawn first: a run shorter than a second says "Worked for" with no time, as `Intl.DurationFormat` writes nothing for 0 s, and the row of a job not read yet starts its second line with a dot.
+56. Done (132).
 57. Done (104).
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.

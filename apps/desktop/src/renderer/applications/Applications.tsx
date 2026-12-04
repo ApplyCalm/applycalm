@@ -1,5 +1,5 @@
 import { Building2, LayoutList, type LucideIcon, Mail, Plus } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { count, sinceShort } from "../format.ts";
@@ -69,8 +69,50 @@ function useShownWhenSelected(selected: boolean) {
   return row;
 }
 
-function Row({ application, href, now, selected, narrow }: RowProps) {
+/** The row's second line, joining only present facts with dots so an unread row never leads with a dot. */
+function RowMeta({
+  application,
+  narrow,
+}: {
+  readonly application: Listed;
+  readonly narrow: boolean;
+}) {
   const { t } = useTranslation();
+  const items: { readonly key: string; readonly node: ReactNode }[] = [];
+  if (application.company !== "")
+    items.push({
+      key: "company",
+      node: <CutText text={application.company} className="min-w-0" />,
+    });
+  if (!narrow && application.location !== undefined)
+    items.push({
+      key: "location",
+      node: <CutText text={application.location} className="min-w-0" />,
+    });
+  if (application.route !== undefined)
+    items.push({
+      key: "route",
+      node: (
+        <>
+          <Icon icon={ROUTE_ICONS[application.route]} />
+          <span className="sr-only">{routeWord(t, application.route)}</span>
+        </>
+      ),
+    });
+  if (closedBeforeApplying(application)) items.push({ key: "closed", node: <PostingMark /> });
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2 text-small text-ink-muted">
+      {items.map((item, index) => (
+        <Fragment key={item.key}>
+          {index === 0 ? null : <Dot />}
+          {item.node}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+function Row({ application, href, now, selected, narrow }: RowProps) {
   const language = useLanguage();
   const row = useShownWhenSelected(selected);
   return (
@@ -93,28 +135,7 @@ function Row({ application, href, now, selected, narrow }: RowProps) {
           </span>
         </span>
         <span className="flex items-center gap-3">
-          <span className="flex min-w-0 flex-1 items-center gap-2 text-small text-ink-muted">
-            <CutText text={application.company} className="min-w-0" />
-            {narrow || application.location === undefined ? null : (
-              <>
-                <Dot />
-                <CutText text={application.location} className="min-w-0" />
-              </>
-            )}
-            {application.route === undefined ? null : (
-              <>
-                <Dot />
-                <Icon icon={ROUTE_ICONS[application.route]} />
-                <span className="sr-only">{routeWord(t, application.route)}</span>
-              </>
-            )}
-            {closedBeforeApplying(application) ? (
-              <>
-                <Dot />
-                <PostingMark />
-              </>
-            ) : null}
-          </span>
+          <RowMeta application={application} narrow={narrow} />
           <NextStep application={application} />
         </span>
       </span>

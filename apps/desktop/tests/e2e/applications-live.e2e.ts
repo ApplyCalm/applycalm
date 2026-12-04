@@ -187,4 +187,30 @@ void test(
   },
 );
 
+void test(
+  "an unread application row whose posting closed starts its second line with no leading dot",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("applications-unread-meta");
+    const [unreadId] = await seed(folder, [{ ...UNREAD, status: "in_progress" }]);
+    if (unreadId === undefined) throw new Error("No unread application kept");
+    await Effect.runPromise(
+      Effect.provide(
+        keepPostingAnswer(unreadId, "closed"),
+        storageLayer(join(folder, "workspace")),
+      ),
+    );
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      await openApplications(app.page, say("frame.applications"));
+      const row = app.page.locator("main li a").filter({ hasText: say("start.newApplication") });
+      await row.getByText(say("posting.closed")).waitFor({ timeout: STEP_MS });
+      assert.equal(await row.locator("span.rounded-full").count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);
