@@ -138,10 +138,18 @@ function answerNothing(path: string, request: IncomingMessage): boolean {
   return true;
 }
 
-/** Moves a form sent to /moves-to on with a 307 to the address its query names. */
-function answerMovesTo(url: URL, response: ServerResponse): boolean {
-  if (url.pathname !== "/moves-to") return false;
-  response.writeHead(307, { location: url.searchParams.get("to") ?? "/" }).end();
+/** An address of this computer where nothing listens, so a form sent there never leaves it. */
+export async function refusingAddress(): Promise<string> {
+  const spare = createServer();
+  const port = await listen(spare);
+  await new Promise<void>((resolve) => spare.close(() => resolve()));
+  return `http://127.0.0.1:${port}/applications`;
+}
+
+/** Moves a form sent to /moves-nowhere on with a 307 to `nowhere`, where nothing listens. */
+function answerMovesNowhere(path: string, response: ServerResponse, nowhere: string): boolean {
+  if (path !== "/moves-nowhere") return false;
+  response.writeHead(307, { location: nowhere }).end();
   return true;
 }
 
@@ -164,16 +172,16 @@ export async function startFormServer(): Promise<FormServer> {
   let board = "";
   const held: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const closed = new Set<string>();
+  const nowhere = await refusingAddress();
   const server = createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://form.invalid");
-    const { pathname: path, search } = url;
+    const { pathname: path, search } = new URL(request.url ?? "/", "http://form.invalid");
     const { method, submit } = noted(request, path);
     requests.push(noted(request, path));
     // The body is read to its end so the sender sees a finished request.
     request.resume();
     const page = method === "GET" ? pages.get(path) : undefined;
     if (answerAlike(path, response, port) || answerLate(path, response, pages)) return;
-    if (answerNothing(path, request) || answerMovesTo(url, response)) return;
+    if (answerNothing(path, request) || answerMovesNowhere(path, response, nowhere)) return;
     // The old page ends once the next one is asked for, and the next one is answered only once
     // the old page is parsed, so the old page's events come while the next page loads.
     if (path === "/parsing") {

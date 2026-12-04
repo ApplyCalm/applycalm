@@ -3,7 +3,6 @@
 // from tab-run.ts, whose tests find no form sent. It writes what it saw to the file the test names.
 import { EventEmitter, once } from "node:events";
 import { writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import { dropForms, type FormEnd, type HeldForm, sendForm } from "@applycalm/browser-engine/held";
@@ -11,6 +10,7 @@ import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { app, BrowserWindow, type WebContents, type WebFrameMain } from "electron";
+import { refusingAddress } from "../forms/server.ts";
 
 const SIZE = { width: 1000, height: 800 };
 const SENDS = 'document.querySelector("form").requestSubmit()';
@@ -346,24 +346,11 @@ const movedUnanswered = (tab: Tab) => movedOn(tab, "/moves");
 /** Its site moves the form on with a 307, and the new address takes it. */
 const movedReceived = (tab: Tab) => movedOn(tab, "/moves-on");
 
-/** An address of this computer where nothing listens, so a form sent there never leaves it. */
-async function nowhere(): Promise<string> {
-  const server = createServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  server.close();
-  await once(server, "close");
-  if (address === null || typeof address === "string") throw new Error("No port");
-  return `http://127.0.0.1:${address.port}/applications`;
-}
-
 /** A form Send it lets go to an address that refuses its connection: how it ended. */
-const refused = async (tab: Tab) => movedOn(tab, await nowhere());
+const refused = async (tab: Tab) => movedOn(tab, await refusingAddress());
 
 /** Its site has the form and moves it on with a 307 to an address that refuses it. */
-const movedNowhere = async (tab: Tab) =>
-  movedOn(tab, `/moves-to?to=${encodeURIComponent(await nowhere())}`);
+const movedNowhere = (tab: Tab) => movedOn(tab, "/moves-nowhere");
 
 /** A form Send it let go to a site that never answers, whose new tab then closes: how it ended. */
 async function closedOnItsWay(tab: Tab) {
