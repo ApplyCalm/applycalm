@@ -143,11 +143,14 @@ export interface JobRuns {
   readonly takeControl: (application: number) => Promise<void>;
   /** Whether the turn of `application` at work drives the tab, as a fill turn does. */
   readonly drives: (application: number) => boolean;
+  /** Whether the tab the turn of `application` drives is the person's, though the turn works. */
+  readonly personsTab: (application: number) => boolean;
   /** The application whose turn last used the tab, or undefined when none did since the start. */
   readonly tabUser: () => number | undefined;
   /**
-   * Whether no turn is at work, or the person took the tab from the one that drives it. A turn
-   * that does not drive the tab still counts, as a first turn moves it without driving it.
+   * Whether no turn is at work, or the tab the one that drives it is the person's: they took it,
+   * the agent handed it over, or a button the guard refused gave it to them. A turn that does not
+   * drive the tab still counts, as a first turn moves it without driving it.
    */
   readonly personDrives: () => boolean;
 }
@@ -163,8 +166,6 @@ interface Runs {
   readonly stoppedBy: WeakMap<Fiber.Fiber<string, unknown>, StoppedBy>;
   /** Who drives the tab, for each application whose turn at work drives it. */
   readonly driven: Map<number, Driven>;
-  /** The drives the person took, by a click or key in the tab or by Take control. */
-  readonly taken: WeakSet<Driven>;
   readonly readerFor: (application: number) => Promise<PageReader>;
 }
 
@@ -173,9 +174,8 @@ interface Runs {
  * control, so the turn ends. A turn that handed the tab over ends by itself.
  */
 async function tookControl(runs: Runs, application: number, driven: Driven): Promise<void> {
-  driven.owner.toPerson();
   // Before the turn has ended, the tab is already the person's: a form they send opens.
-  runs.taken.add(driven);
+  driven.owner.toPerson();
   if (runs.driven.get(application) !== driven) return;
   // The turn that drives the tab now is the one to stop, not one that starts while this waits.
   const fiber = runs.working.get(application);
@@ -289,9 +289,9 @@ async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise
   await stopFiber(fiber);
 }
 
-/** Whether no turn is at work, or the person took the tab from the one that drives it. */
+/** Whether no turn is at work, or the tab a turn drives is the person's, as its owner says. */
 const personDrives = (runs: Runs): boolean =>
-  runs.working.size === 0 || [...runs.driven.values()].some((driven) => runs.taken.has(driven));
+  runs.working.size === 0 || [...runs.driven.values()].some((driven) => driven.owner.isPersons());
 
 /**
  * Starts the turn of `scope` once every step queued before it has run, so a second press cannot
@@ -325,8 +325,8 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     return reading.reader;
   };
   const stoppedBy = new WeakMap<Fiber.Fiber<string, unknown>, StoppedBy>();
-  const owners = { driven: new Map<number, Driven>(), taken: new WeakSet<Driven>() };
-  const runs: Runs = { options, working, asked, stoppedBy, ...owners, readerFor };
+  const owners = new Map<number, Driven>();
+  const runs: Runs = { options, working, asked, stoppedBy, driven: owners, readerFor };
 
   const starting = oneAtATime();
   const queued = (scope: TurnScope, when: () => boolean) => queuedTurn(runs, starting, scope, when);
@@ -372,6 +372,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
       if (driven !== undefined) await tookControl(runs, application, driven);
     },
     drives: (application) => runs.driven.has(application),
+    personsTab: (application) => runs.driven.get(application)?.owner.isPersons() ?? false,
     tabUser: () => reading?.application,
     personDrives: () => personDrives(runs),
   };

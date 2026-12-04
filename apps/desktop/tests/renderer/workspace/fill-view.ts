@@ -22,6 +22,7 @@ const kestrel: JobView["application"] = {
 interface Shape {
   readonly working?: boolean;
   readonly drives?: boolean;
+  readonly personsTab?: boolean;
   readonly fillDue?: boolean;
   readonly status?: JobView["application"]["status"];
 }
@@ -35,6 +36,7 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   cvs: [],
   tailored: null,
   drives: shape.drives ?? false,
+  personsTab: shape.personsTab ?? false,
   fillDue: shape.fillDue ?? true,
   messages: [],
 });
