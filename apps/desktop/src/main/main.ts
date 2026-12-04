@@ -41,6 +41,7 @@ import { menuTemplate } from "./menu.ts";
 import { serveJobs } from "./job-ipc.ts";
 import { type JobRuns, jobRuns } from "./job-run.ts";
 import { postingWatch, watchDaily } from "./posting-watch.ts";
+import { keepPrivate } from "./private-folder.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
@@ -222,6 +223,8 @@ function serveJobRuns(
 
 async function start(): Promise<void> {
   if (fail === "start") throw new Error("A made-up failure as the app starts");
+  // Beside the workspace, the data folder holds the settings, the tab's sign-ins and the runs.
+  keepPrivate(app.getPath("userData"));
   const file = join(app.getPath("userData"), "settings.json");
   const loaded = await readSettings(file, app.getPreferredSystemLanguages());
   startLanguage = loaded.settings.language;
