@@ -78,6 +78,7 @@ const bridge: ApplyCalmBridge = {
   approveCv: (approval) => done(CHANNELS.approveCv, approval),
   takeControl: (application) => done(CHANNELS.takeControl, application),
   handBack: (application) => done(CHANNELS.handBack, application),
+  sendHeldForm: (send) => done(CHANNELS.sendHeldForm, send),
   answerQuestion: (answer) => done(CHANNELS.answerQuestion, answer),
   sendJobMessage: (message) => done(CHANNELS.sendJobMessage, message),
   moveApplication: (move) => answeredTrue(CHANNELS.moveApplication, move),

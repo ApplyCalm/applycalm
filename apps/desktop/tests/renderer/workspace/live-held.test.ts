@@ -1,0 +1,43 @@
+// The line of a form a page sent with no press of the person's, held for Send it (ARCHITECTURE
+// §4.4), which says sent or not sent once the form ends, at that time.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { FeedEvent } from "../../../src/shared/job.ts";
+import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
+import { at, NOW, run, view, WORDS } from "./fill-view.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const SITE = "apply.workable.example";
+const held = (form: string, second: number) =>
+  ({ kind: "held", form, site: SITE, at: at(second) }) as const;
+const ended = (form: string, sent: boolean, second: number) =>
+  ({ kind: "heldEnded", form, sent, at: at(second) }) as const;
+const helds = (runs: readonly (readonly FeedEvent[])[], heldOpen: readonly string[]) =>
+  applicationOf(
+    view(
+      runs.map((events) => run(events)),
+      { heldOpen },
+    ),
+    WORDS,
+    NOW,
+  ).feed.filter((item) => item.kind === "held");
+
+void test("a form held now, or let go by Send it and on its way, shows its line with Send it", () => {
+  assert.deepEqual(helds([[held("4f0c", 12)]], ["4f0c"]), [
+    { kind: "held", at: new Date(at(12)), site: SITE, form: "4f0c" },
+  ]);
+});
+
+void test("a form sent, or dropped, says so at the time it ended, in a later run too", () => {
+  const first = [held("4f0c", 12), ended("4f0c", true, 18), held("9a1b", 20)];
+  assert.deepEqual(helds([first, [ended("9a1b", false, 30)]], []), [
+    { kind: "held", at: new Date(at(12)), site: SITE, form: "4f0c", sent: new Date(at(18)) },
+    { kind: "held", at: new Date(at(20)), site: SITE, form: "9a1b", notSent: new Date(at(30)) },
+  ]);
+});
+
+void test("a form no longer held that never ended, as when the app closed, was not sent", () => {
+  assert.deepEqual(helds([[held("4f0c", 12)]], []), [
+    { kind: "held", at: new Date(at(12)), site: SITE, form: "4f0c", notSent: new Date(at(12)) },
+  ]);
+});
