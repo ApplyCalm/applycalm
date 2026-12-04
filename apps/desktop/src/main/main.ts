@@ -202,7 +202,8 @@ function serveJobRuns(
   const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed });
   const files = { workspace, folder, ...print };
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
-  serveJobs(window, { runs, watch, workspace, providers: setup.providers, files, changed });
+  const { providers, tab } = setup;
+  serveJobs(window, { runs, watch, workspace, providers, files, changed, tab });
   watchDaily(watch);
   return runs;
 }
