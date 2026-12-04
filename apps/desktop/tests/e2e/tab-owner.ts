@@ -69,10 +69,12 @@ async function onConsent(reader: PageReader, tab: WebContents, consent: string) 
     actTab(reader, scope, { kind: "check", ref: agree, checked: true }),
   );
   const afterAgent = taken();
+  const personsBefore = owner.isPersons();
   // A step that sends no input, such as opening a page, asks the same.
   const mayBefore = await answerOf(async () => owner.agentMay());
   await personClicks(reader, heading);
   const afterClick = taken();
+  const personsAfter = owner.isPersons();
   const late = await answerOf(() =>
     owner.agentActs(() => actTab(reader, scope, { kind: "check", ref: agree, checked: false })),
   );
@@ -80,7 +82,8 @@ async function onConsent(reader: PageReader, tab: WebContents, consent: string) 
   await personClicks(reader, heading);
   owner.stop();
   const afterSecondClick = taken();
-  return { check, afterAgent, mayBefore, afterClick, late, mayAfter, afterSecondClick };
+  const persons = { before: personsBefore, afterClick: personsAfter };
+  return { check, afterAgent, mayBefore, afterClick, late, mayAfter, afterSecondClick, persons };
 }
 
 /**
@@ -114,6 +117,7 @@ async function onEmployer(reader: PageReader, tab: WebContents, employer: string
   );
   const handedOver = watched(tab);
   handedOver.owner.toPerson();
+  const personsAfterHandOver = handedOver.owner.isPersons();
   await personClicks(reader, boardField);
   personPresses(tab);
   handedOver.owner.stop();
@@ -125,6 +129,7 @@ async function onEmployer(reader: PageReader, tab: WebContents, employer: string
     inFrame: frame.taken(),
     focused,
     afterHandOver: handedOver.taken(),
+    personsAfterHandOver,
     afterStop: stopped.taken(),
     duringActElsewhere: await pressWhileActingElsewhere(tab),
   };

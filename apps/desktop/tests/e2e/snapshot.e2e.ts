@@ -429,6 +429,8 @@ void test(
     assert.deepEqual(owned.consent.late, { refused: "The tab is the person's now." });
     assert.deepEqual(owned.consent.mayAfter, { refused: "The tab is the person's now." });
     assert.equal(owned.consent.afterSecondClick, 1);
+    // The owner says whose the tab is, so the app shows the person's popup at once (council, #115).
+    assert.deepEqual(owned.consent.persons, { before: false, afterClick: true });
     // A key, and a click that focused a field of the board's frame from localhost, each give the
     // tab to the person, as does a key while an act runs on another page. Input after the agent
     // handed it over, or after the watch stopped, takes nothing.
@@ -437,6 +439,7 @@ void test(
       inFrame: 1,
       focused: true,
       afterHandOver: 0,
+      personsAfterHandOver: true,
       afterStop: 0,
       duringActElsewhere: 1,
     });
