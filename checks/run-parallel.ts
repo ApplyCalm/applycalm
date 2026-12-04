@@ -1,6 +1,4 @@
 // Runs independent check, typecheck and test commands concurrently without a shell.
-import { spawn } from "node:child_process";
-
 export interface Task {
   readonly name: string;
   readonly command: string;
@@ -69,19 +67,19 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
   ],
 ]);
 
-function runOne(task: Task): Promise<TaskResult> {
+async function runOne(task: Task): Promise<TaskResult> {
   const started = Date.now();
-  return new Promise((resolve, reject) => {
-    const child = spawn(task.command, [...task.args], { stdio: ["ignore", "pipe", "pipe"] });
-    const chunks: Buffer[] = [];
-    child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => chunks.push(chunk));
-    child.on("error", reject);
-    child.on("close", (code) => {
-      const output = Buffer.concat(chunks).toString("utf8");
-      resolve({ name: task.name, code: code ?? 1, output, ms: Date.now() - started });
-    });
+  const child = Bun.spawn([task.command, ...task.args], {
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
   });
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { name: task.name, code, output: `${stdout}${stderr}`, ms: Date.now() - started };
 }
 
 /** Runs every command in `tasks` concurrently and returns their results in input order. */
