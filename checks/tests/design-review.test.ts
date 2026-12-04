@@ -35,3 +35,28 @@ void test("shown itself, and code outside the end-to-end tests, may wait", () =>
   assert.deepEqual(messagesOf(wait, "packages/browser-engine/tests/tab.test.ts"), []);
   assert.equal(messagesOf(wait, `${E2E}/app.ts`).length, 1);
 });
+
+void test("a wait for an address, a test or a selector skips the review too", () => {
+  const text = [
+    'await page.waitForURL("**/workspace");',
+    "await page.waitForFunction(() => document.body.dataset.ready);",
+    'await page.waitForSelector("[data-part=feed]");',
+    'await locator["waitFor"]({ timeout: STEP_MS });',
+  ].join("\n");
+  assert.deepEqual(
+    messagesOf(text).map((message) => message.split(":")[0]),
+    [1, 2, 3, 4].map((line) => `Line ${line} waits without the design review`),
+  );
+});
+
+void test("a wait named in a string, a type or a wait for an event is no wait for the screen", () => {
+  const text = [
+    'void test("replaces .waitFor() with shown", () => {});',
+    "const name = 'page.waitForURL(address)';",
+    "const said = `uses .waitForFunction( in shown.ts`;",
+    'type Options = Parameters<Locator["waitFor"]>[0];',
+    'const download = page.waitForEvent("download");',
+    'await opened.waitForLoadState("domcontentloaded");',
+  ].join("\n");
+  assert.deepEqual(messagesOf(text), []);
+});
