@@ -17,6 +17,8 @@ const SENDS = 'document.querySelector("form").requestSubmit()';
 /** What the form watch heard. It emits "held" and "ended" as it hears each. */
 interface Heard {
   readonly held: HeldForm[];
+  /** The id of the form each held form replaced, by the held form's id. */
+  readonly replaced: Map<string, string | undefined>;
   readonly ended: { readonly id: string; readonly sent: boolean }[];
   readonly events: EventEmitter;
 }
@@ -199,11 +201,24 @@ async function twoFrames(tab: Tab) {
   const secondSent = sendForm(newer.id);
   await untilTitle(tab.page, second.frameTreeNodeId, "Application received");
   return {
+    named: tab.heard.replaced.get(newer.id) === older.id,
     firstSent,
     secondSent,
     first: await frameState(tab.page, first.frameTreeNodeId),
     second: await frameState(tab.page, second.frameTreeNodeId),
   };
+}
+
+/** A frame sends its form, which Send it lets go, then another frame sends its own. */
+async function sentThenNewer(tab: Tab) {
+  await openPage(tab, "/frame-forms");
+  const [first, second] = framesIn(tab.page);
+  const older = await sendIn(tab.heard, first);
+  sendForm(older.id);
+  const newer = await sendIn(tab.heard, second);
+  const olderSent = await endOf(tab.heard, older.id);
+  dropForms();
+  return { named: tab.heard.replaced.get(newer.id) ?? "none", olderSent };
 }
 
 /** A frame whose page makes window.stop() do nothing sends its form, then another frame does. */
@@ -229,11 +244,12 @@ async function ancestor(tab: Tab) {
 }
 
 function heardForms(): { heard: Heard; watch: Parameters<typeof openTab>[1]["forms"] } {
-  const heard: Heard = { held: [], ended: [], events: new EventEmitter() };
+  const heard: Heard = { held: [], replaced: new Map(), ended: [], events: new EventEmitter() };
   const watch = {
     takes: () => true,
-    held: (form: HeldForm) => {
+    held: (form: HeldForm, replaced: string | undefined) => {
       heard.held.push(form);
+      heard.replaced.set(form.id, replaced);
       heard.events.emit("held", form);
     },
     ended: (form: HeldForm, sent: boolean) => {
@@ -265,6 +281,7 @@ export async function holdTab({ page, result }: { page: string; result: string }
     newWindow,
     newWindowDropped,
     twoFrames,
+    sentThenNewer,
     stopChanged,
     ancestor,
   };
