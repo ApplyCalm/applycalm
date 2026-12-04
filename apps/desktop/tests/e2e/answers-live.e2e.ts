@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, setPageSize, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -29,11 +29,11 @@ const ASK_TWO_TURN = {
 /** Answers the card that asks `question` with `text`, saved for later applications. */
 async function answerSaving(page: Page, say: Say, question: string, text: string) {
   const card = page.locator("article").filter({ hasText: question });
-  await card.getByText(question).first().waitFor({ timeout: STEP_MS });
+  await shown(card.getByText(question).first(), { timeout: STEP_MS });
   await card.getByRole("textbox", { name: say("question.answer") }).fill(text);
   await card.getByRole("checkbox", { name: say("question.save") }).click();
   await card.getByRole("button", { name: say("question.send") }).click();
-  await card.getByText(say("question.saved")).waitFor({ timeout: STEP_MS });
+  await shown(card.getByText(say("question.saved")), { timeout: STEP_MS });
 }
 
 /** The questions of the rows Saved answers shows, top to bottom. */
@@ -45,13 +45,13 @@ const questionsShown = (page: Page) =>
 /** Searches the two saved answers: the last saved comes first, and a second word narrows. */
 async function searchBoth(page: Page, say: Say) {
   const search = page.getByRole("searchbox", { name: say("answers.search") });
-  await search.waitFor({ timeout: STEP_MS });
+  await shown(search, { timeout: STEP_MS });
   assert.deepEqual(await questionsShown(page), [START, WHY]);
   // Each word must be in the question or the answer.
   await search.fill("work");
   assert.deepEqual(await questionsShown(page), [WHY]);
   await search.fill("work march");
-  await page.getByRole("status").waitFor();
+  await shown(page.getByRole("status"));
   assert.deepEqual(await questionsShown(page), []);
   await search.press("Escape");
   assert.deepEqual(await questionsShown(page), [START, WHY]);
@@ -64,11 +64,11 @@ async function editStart(page: Page, say: Say, text: string) {
   assert.equal(await answer.inputValue(), FROM);
   await answer.fill("  ");
   await page.getByRole("button", { name: say("answers.save") }).click();
-  await page.getByText(say("form.required"), { exact: true }).waitFor();
+  await shown(page.getByText(say("form.required"), { exact: true }));
   await answer.fill(text);
   await page.getByRole("button", { name: say("answers.save") }).click();
   const edited = page.locator("main ul > li").filter({ hasText: START });
-  await edited.getByText(text, { exact: true }).waitFor({ timeout: STEP_MS });
+  await shown(edited.getByText(text, { exact: true }), { timeout: STEP_MS });
 }
 
 /** Opens the form of the answer to `question`, and removes it after the dialog asks. */
@@ -77,10 +77,7 @@ async function removeAnswer(page: Page, say: Say, question: string) {
   await page.getByRole("button", { name: say("answers.remove") }).click();
   const dialog = page.getByRole("alertdialog", { name: say("answers.removeTitle") });
   await dialog.getByRole("button", { name: say("remove.confirm") }).click();
-  await page
-    .getByRole("searchbox")
-    .or(page.getByText(say("answers.none")))
-    .waitFor();
+  await shown(page.getByRole("searchbox").or(page.getByText(say("answers.none"))));
 }
 
 for (const language of ["en", "ar"] as const) {
@@ -96,10 +93,9 @@ for (const language of ["en", "ar"] as const) {
         await toFill(page, say, FORM);
         await answerSaving(page, say, WHY, ANSWER);
         await answerSaving(page, say, START, FROM);
-        await page
-          .locator("article")
-          .filter({ hasText: say("ready.filled") })
-          .waitFor({ timeout: STEP_MS });
+        await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
+          timeout: STEP_MS,
+        });
         await untilEnded(page, "ended");
         // The sidebar shows at a size where the Workspace leaves room for it, as a person sees it.
         await setPageSize(page, { width: 1280, height: 800 });
@@ -109,9 +105,9 @@ for (const language of ["en", "ar"] as const) {
           .click();
         await searchBoth(page, say);
         await editStart(page, say, EDITED[language]);
-        const shown = page.locator("main ul > li").filter({ hasText: START });
+        const row = page.locator("main ul > li").filter({ hasText: START });
         assert.equal(
-          await shown.getByText(EDITED[language], { exact: true }).getAttribute("lang"),
+          await row.getByText(EDITED[language], { exact: true }).getAttribute("lang"),
           language,
         );
         const kept = await page.evaluate(() => window.applycalm.listSavedAnswers());
@@ -125,7 +121,7 @@ for (const language of ["en", "ar"] as const) {
         await removeAnswer(page, say, WHY);
         assert.deepEqual(await questionsShown(page), [START]);
         await removeAnswer(page, say, START);
-        await page.getByText(say("answers.none"), { exact: true }).waitFor();
+        await shown(page.getByText(say("answers.none"), { exact: true }));
         assert.deepEqual(await page.evaluate(() => window.applycalm.listSavedAnswers()), []);
         assert.deepEqual(
           forms.requests.filter((request) => request.submit),

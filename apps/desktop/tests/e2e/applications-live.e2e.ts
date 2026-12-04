@@ -9,7 +9,7 @@ import { keepPostingAnswer } from "@applycalm/core/postings";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
-import { freshFolder, LIMIT, setPageSize, startApp, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -17,7 +17,7 @@ const neverInFront = watchFront();
 async function openApplications(page: Page, name: string): Promise<void> {
   await setPageSize(page, { width: 1280, height: 800 });
   await page.locator("[data-part=sidebar]").getByRole("link", { name }).click();
-  await page.locator('[data-screen="applications"]').waitFor({ timeout: STEP_MS });
+  await shown(page.locator('[data-screen="applications"]'), { timeout: STEP_MS });
 }
 
 for (const language of ["en", "ar"] as const) {
@@ -32,11 +32,11 @@ for (const language of ["en", "ar"] as const) {
       const say = messagesOf(language);
       try {
         await openApplications(app.page, say("frame.applications"));
-        await app.page
-          .getByText(say("applications.none"), { exact: true })
-          .waitFor({ timeout: STEP_MS });
+        await shown(app.page.getByText(say("applications.none"), { exact: true }), {
+          timeout: STEP_MS,
+        });
         await app.page.getByRole("button", { name: say("applications.addJob") }).click();
-        await app.page.locator('[data-screen="workspace"]').waitFor({ timeout: STEP_MS });
+        await shown(app.page.locator('[data-screen="workspace"]'), { timeout: STEP_MS });
       } finally {
         await app.close();
       }
@@ -99,7 +99,7 @@ void test(
       const { page } = app;
       await setPageSize(page, { width: 1280, height: 800 });
       const sidebar = page.locator("[data-part=sidebar] nav[aria-labelledby]");
-      await sidebar.locator("li").nth(1).waitFor({ timeout: STEP_MS });
+      await shown(sidebar.locator("li").nth(1), { timeout: STEP_MS });
       assert.deepEqual((await workingOnRoles(page)).toSorted(), [
         "Frontend Engineer, Maps",
         "Support Engineer",
@@ -112,7 +112,7 @@ void test(
         (application) => window.applycalm.moveApplication({ application, status: "applied" }),
         String(kestrel),
       );
-      await sidebar.locator("li").nth(1).waitFor({ state: "detached", timeout: STEP_MS });
+      await shown(sidebar.locator("li").nth(1), { state: "detached", timeout: STEP_MS });
       assert.deepEqual(await workingOnRoles(page), ["Support Engineer"]);
     } finally {
       await app.close();
@@ -147,7 +147,7 @@ void test(
     const say = messagesOf("en");
     try {
       await openApplications(app.page, say("frame.applications"));
-      await app.page.locator("main li").nth(1).waitFor({ timeout: STEP_MS });
+      await shown(app.page.locator("main li").nth(1), { timeout: STEP_MS });
       assert.deepEqual(await app.page.evaluate(listed), [
         "# Needs you 1",
         "Frontend Engineer, Maps",
@@ -159,27 +159,28 @@ void test(
         .locator("main")
         .getByRole("link", { name: /Frontend Engineer, Maps/ })
         .click();
-      await app.page
-        .locator("[data-part=agent] h1")
-        .filter({ hasText: "Frontend Engineer, Maps" })
-        .waitFor({ timeout: STEP_MS });
+      await shown(
+        app.page.locator("[data-part=agent] h1").filter({ hasText: "Frontend Engineer, Maps" }),
+        { timeout: STEP_MS },
+      );
       await openApplications(app.page, say("frame.applications"));
       await app.page
         .locator("main")
         .getByRole("link", { name: say("start.newApplication") })
         .click();
       const record = app.page.locator('section[data-part="record"]');
-      await record
-        .getByRole("heading", { name: say("start.newApplication") })
-        .waitFor({ timeout: STEP_MS });
+      await shown(record.getByRole("heading", { name: say("start.newApplication") }), {
+        timeout: STEP_MS,
+      });
       assert.deepEqual(await record.locator("ol li span:last-child").allTextContents(), [
         say("record.saved"),
       ]);
       assert.equal(await record.getByText(say("record.job"), { exact: true }).count(), 0);
-      await app.page
-        .locator('main a[aria-current="true"]')
-        .filter({ hasText: say("start.newApplication") })
-        .waitFor();
+      await shown(
+        app.page
+          .locator('main a[aria-current="true"]')
+          .filter({ hasText: say("start.newApplication") }),
+      );
     } finally {
       await app.close();
     }

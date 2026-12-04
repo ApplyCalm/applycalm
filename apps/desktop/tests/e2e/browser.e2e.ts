@@ -8,6 +8,7 @@ import {
   LIMIT,
   type RunningApp,
   setPageSize,
+  shown,
   startApp,
   STEP_MS,
   watchFront,
@@ -27,7 +28,7 @@ void test("the app opens on a new application, with an address to type into", LI
     assert.equal(await app.page.locator("h1").textContent(), "New application");
     assert.equal(await app.page.getByText("Nothing in progress").count(), 1);
     await app.page.getByRole("link", { name: "Settings" }).click();
-    await app.page.getByRole("radiogroup", { name: "Language" }).waitFor();
+    await shown(app.page.getByRole("radiogroup", { name: "Language" }));
     assert.equal(await app.page.locator("h1").textContent(), "Settings");
   } finally {
     await app.close();
@@ -39,7 +40,7 @@ async function openForm(app: RunningApp): Promise<void> {
   const address = app.page.getByRole("textbox", { name: "Address" });
   await address.fill(forms.pageUrl("greenhouse"));
   await address.press("Enter");
-  await app.page.getByRole("button", { name: TITLE }).waitFor();
+  await shown(app.page.getByRole("button", { name: TITLE }));
 }
 
 /** The tab's own page, as the DevTools connection sees it. */
@@ -88,7 +89,7 @@ void test("a person opens a job's page in the tab, and nothing is submitted", LI
     assert.ok(area.y >= 0 && area.y + area.height <= window.height, "the tab leaves the window");
     assert.equal(inside.bridge, false, "the site's page can reach the app's calls");
     const notice = tabPage(app).frameLocator('iframe[title="Privacy notice"]');
-    await notice.getByText("Orchard Lane keeps your application for twelve months.").waitFor();
+    await shown(notice.getByText("Orchard Lane keeps your application for twelve months."));
   } finally {
     await app.close();
   }
@@ -104,11 +105,11 @@ void test("the tab keeps its page while the person visits Settings", LIMIT, asyn
     await app.page.evaluate(() => {
       location.hash = "settings";
     });
-    await app.page.getByRole("radiogroup", { name: "Language" }).waitFor();
+    await shown(app.page.getByRole("radiogroup", { name: "Language" }));
     await app.page.evaluate(() => {
       location.hash = "workspace";
     });
-    await app.page.getByRole("button", { name: TITLE }).waitFor();
+    await shown(app.page.getByRole("button", { name: TITLE }));
     const address = app.page.getByRole("textbox", { name: "Address" });
     assert.equal(await address.inputValue(), forms.pageUrl("greenhouse"));
     assert.equal(await app.page.getByText("No page open").count(), 0);
@@ -142,7 +143,7 @@ void test("an address the browser may not open is refused, and nothing loads", L
     const address = app.page.getByRole("textbox", { name: "Address" });
     await address.fill("file:///etc/hosts");
     await address.press("Enter");
-    await app.page.locator("input[aria-invalid=true]").waitFor();
+    await shown(app.page.locator("input[aria-invalid=true]"));
     assert.equal(await app.page.getByText("No page open").count(), 1);
   } finally {
     await app.close();
@@ -158,7 +159,7 @@ void test("an address too long to open is refused, and the open page stays", LIM
     const address = app.page.getByRole("textbox", { name: "Address" });
     await address.fill(`${forms.pageUrl("greenhouse")}?${"a".repeat(2100)}`);
     await address.press("Enter");
-    await app.page.locator("input[aria-invalid=true]").waitFor();
+    await shown(app.page.locator("input[aria-invalid=true]"));
     assert.equal(await app.page.getByText("The browser did not answer").count(), 0);
     assert.equal(await app.page.locator("[data-part=browser] [data-part=page]").count(), 1);
   } finally {

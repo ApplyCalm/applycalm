@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { exitCodeOf, freshFolder, LIMIT, startApp, STEP_MS, watchFront } from "./app.ts";
+import { exitCodeOf, freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
 const ENGLISH = { language: "en", appearance: "light" } as const;
@@ -27,11 +27,11 @@ const clockOf = (page: Page, time: string): Promise<string> =>
 
 async function openAt(page: Page, route: string): Promise<void> {
   await page.goto(`applycalm://app/index.html#${route}`);
-  await page.locator(`[data-screen^="${route}"]`).waitFor({ timeout: STEP_MS });
+  await shown(page.locator(`[data-screen^="${route}"]`), { timeout: STEP_MS });
 }
 
 async function noticeText(page: Page, says: string): Promise<string> {
-  await notice(page).filter({ hasText: says }).waitFor({ timeout: STEP_MS });
+  await shown(notice(page).filter({ hasText: says }), { timeout: STEP_MS });
   return (await notice(page).textContent()) ?? "";
 }
 
@@ -69,7 +69,7 @@ void test("an error nothing catches is logged and shown, and the app goes on", L
     );
 
     await notice(page).getByRole("button", { name: "Dismiss" }).click();
-    await notice(page).waitFor({ state: "detached", timeout: STEP_MS });
+    await shown(notice(page), { state: "detached", timeout: STEP_MS });
     await openAt(page, "answers");
     const anew = await noticeText(page, log);
     assert.ok(!anew.includes("in all"), anew);

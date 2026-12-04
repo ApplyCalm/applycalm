@@ -10,7 +10,7 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { isolated } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { SUMMARY, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { JOB, send, shownId } from "./job-steps.ts";
@@ -26,7 +26,7 @@ const FORM = forms.pageUrl("greenhouse");
 /** The record beside the list, once the page shows it. */
 async function recordOf(page: Page) {
   const record = page.locator('section[data-part="record"]');
-  await record.waitFor({ timeout: STEP_MS });
+  await shown(record, { timeout: STEP_MS });
   return record;
 }
 
@@ -41,7 +41,7 @@ async function showSavedCv(page: Page, say: Say) {
   const record = await recordOf(page);
   await record.getByRole("button", { name: say("record.showCv") }).click({ timeout: STEP_MS });
   const sheet = record.locator('[data-sheet][aria-busy="false"]');
-  await sheet.waitFor({ timeout: STEP_MS });
+  await shown(sheet, { timeout: STEP_MS });
   return sheet;
 }
 
@@ -74,9 +74,7 @@ async function checkCvGone(
   await page.evaluate(() => {
     location.hash = "#applications";
   });
-  await page
-    .locator('section[data-part="record"]')
-    .waitFor({ state: "detached", timeout: STEP_MS });
+  await shown(page.locator('section[data-part="record"]'), { state: "detached", timeout: STEP_MS });
   await page.evaluate((application) => {
     location.hash = `#applications/${application}`;
   }, id);
@@ -92,7 +90,7 @@ const activity = (page: Page) =>
 async function untilRunEnded(page: Page, id: string, ending: string): Promise<void> {
   const deadline = Date.now() + STEP_MS;
   const ended = async (): Promise<void> => {
-    const { runs } = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
+    const { runs } = await page.evaluate((job) => window.applycalm.getJob(job), id);
     const last = runs.at(-1)?.events.at(-1);
     if (last?.kind === "ended" && `${runs.at(-1)?.state}: ${last.reason}` === ending) return;
     if (Date.now() > deadline) throw new Error(`The last run did not end as ${ending} in time`);
@@ -109,39 +107,38 @@ for (const language of ["en", "ar"] as const) {
       const turns = turnsIn(language, FORM, [ASK_TURN, ANSWERED_TURN]);
       const app = await appWith(`tracking-${language}`, language, turns);
       const say = messagesOf(language);
-      const shown = (value: number) => new Intl.NumberFormat(language).format(value);
+      const figure = (value: number) => new Intl.NumberFormat(language).format(value);
       try {
         const { page } = app;
         await toFill(page, say, FORM);
         const card = page.locator("article").filter({ hasText: say("question.title") });
         await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
         await card.getByRole("button", { name: say("question.send") }).click({ timeout: STEP_MS });
-        await page
-          .locator("article")
-          .filter({ hasText: say("ready.filled") })
-          .waitFor({ timeout: STEP_MS });
+        await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
+          timeout: STEP_MS,
+        });
         await untilEnded(page, "ended");
         const header = page.locator("header");
         await header.getByRole("button", { name: say("workspace.markApplied") }).click();
         const record = await recordOf(page);
-        await record.getByRole("heading", { name: JOB.role }).waitFor();
+        await shown(record.getByRole("heading", { name: JOB.role }));
         assert.equal(
           await record.locator('[data-part="status"]').textContent(),
           `${say("workspace.status")}${say("status.applied")}`,
         );
-        const version = say("facts.cvVersion", { cv: isolated("Support"), version: shown(1) });
-        await record.getByText(version, { exact: true }).first().waitFor();
-        await record.getByText("resume.pdf", { exact: true }).waitFor();
+        const version = say("facts.cvVersion", { cv: isolated("Support"), version: figure(1) });
+        await shown(record.getByText(version, { exact: true }).first());
+        await shown(record.getByText("resume.pdf", { exact: true }));
         const id = await checkSavedCv(page, say);
-        await record.getByText(WHY, { exact: true }).waitFor();
-        await record.getByText(ANSWER, { exact: true }).waitFor();
-        await record.getByText(JOB.description, { exact: true }).waitFor();
+        await shown(record.getByText(WHY, { exact: true }));
+        await shown(record.getByText(ANSWER, { exact: true }));
+        await shown(record.getByText(JOB.description, { exact: true }));
         assert.deepEqual(await activity(page), [say("record.saved"), say("record.applied")]);
         const row = page.locator('main a[aria-current="true"]');
-        await row.filter({ hasText: JOB.role }).waitFor();
+        await shown(row.filter({ hasText: JOB.role }));
         await moveTo(page, 'section[data-part="record"]', say, "interview");
         const moved = say("record.moved", { status: say("status.interview") });
-        await record.getByText(moved, { exact: true }).waitFor({ timeout: STEP_MS });
+        await shown(record.getByText(moved, { exact: true }), { timeout: STEP_MS });
         assert.deepEqual(await activity(page), [say("record.saved"), say("record.applied"), moved]);
         const [application] = await page.evaluate(() => window.applycalm.listApplications());
         assert.equal(application?.status, "interview");
@@ -180,17 +177,17 @@ void test(
     try {
       const { page } = app;
       await send(page, say, LINK);
-      await page.getByRole("button", { name: say("composer.stop") }).waitFor({ timeout: STEP_MS });
+      await shown(page.getByRole("button", { name: say("composer.stop") }), { timeout: STEP_MS });
       const id = shownId(page);
       await moveTo(page, "header", say, "archived");
       const record = await recordOf(page);
-      await record.getByRole("heading", { name: say("start.newApplication") }).waitFor();
+      await shown(record.getByRole("heading", { name: say("start.newApplication") }));
       await untilRunEnded(page, id, "ended: byPerson");
       assert.deepEqual(await activity(page), [
         say("record.saved"),
         say("record.moved", { status: say("status.archived") }),
       ]);
-      const { runs } = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
+      const { runs } = await page.evaluate((job) => window.applycalm.getJob(job), id);
       assert.equal(runs.length, 1);
       const [application] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(application?.status, "archived");

@@ -10,6 +10,10 @@ import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { type Browser, type CDPSession, chromium, type Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
+import { shown } from "./shown.ts";
+
+// Every wait of a test goes through `shown`, so the tests take it with the rest from here.
+export { shown };
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const BUNDLE_ID = "com.applycalm.desktop.test";
@@ -53,10 +57,10 @@ export async function openScreen(page: Page, screen: string): Promise<void> {
   const drawn = page.locator(`[data-screen="${screen}"]`);
   await fontsLoaded(page);
   await page.goto(`applycalm://app/index.html#preview/${screen}`);
-  await drawn.waitFor();
+  await shown(drawn);
   await fontsLoaded(page);
   await page.reload();
-  await drawn.waitFor();
+  await shown(drawn);
   await fontsLoaded(page);
   // A part still drawing, such as a CV's sheet, says so, and the page is shot once it is done.
   await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
@@ -327,7 +331,7 @@ export async function startApp(
     // Playwright emulates a light scheme on the page it attaches to. Raw CDP read dark there, so
     // the test turns the emulation off and sees the scheme the app itself set.
     await page.emulateMedia({ colorScheme: null });
-    await page.locator("[data-screen]").waitFor({ timeout: STEP_MS });
+    await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
     const opened = browser;
     const close = async () => {
       await stop(child, opened);
@@ -378,5 +382,5 @@ export async function startDevApp(
 /** Opens the Settings page, which a person reaches from the frame's navigation. */
 export async function openSettings(page: Page): Promise<void> {
   await page.goto("applycalm://app/index.html#settings");
-  await page.getByRole("radiogroup").first().waitFor({ timeout: STEP_MS });
+  await shown(page.getByRole("radiogroup").first(), { timeout: STEP_MS });
 }
