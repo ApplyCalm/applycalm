@@ -19,9 +19,16 @@ const watches = new WeakMap<WebContents, FrameWatch>();
 // Electron tells of no frame removed before its document commits, so a wait looks this often.
 const LOOK_MS = 100;
 
+/**
+ * The frames on `page`, none once it has no main frame to read. A renderer that crashes while its
+ * page waits on a navigation leaves the main frame disposed, and reading its frames would throw.
+ */
+const framesOf = (page: WebContents): WebFrameMain[] =>
+  page.isDestroyed() || page.mainFrame.isDestroyed() ? [] : page.mainFrame.framesInSubtree;
+
 /** Lets go of each frame in `coming` that has left the page. */
 function forgetRemoved(page: WebContents, coming: Set<number>): void {
-  const frames = page.isDestroyed() ? [] : page.mainFrame.framesInSubtree;
+  const frames = framesOf(page);
   const present = new Set(frames.map((each) => each.frameTreeNodeId));
   for (const id of coming) if (!present.has(id)) coming.delete(id);
 }
@@ -44,9 +51,7 @@ function followFrames(page: WebContents): FrameWatch {
   const ended = (isMainFrame: boolean, processId: number, routingId: number) => {
     const frame = isMainFrame
       ? undefined
-      : page.mainFrame.framesInSubtree.find(
-          (each) => each.processId === processId && each.routingId === routingId,
-        );
+      : framesOf(page).find((each) => each.processId === processId && each.routingId === routingId);
     if (frame !== undefined) coming.delete(frame.frameTreeNodeId);
     settle();
   };
