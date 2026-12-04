@@ -167,6 +167,33 @@ void test(
   },
 );
 
+// The owner chose on 2026-12-04, after CodeRabbit on #115, that a click on such a list is refused
+// as choosing in it is.
+void test(
+  "a click on a list the page draws itself is refused, the tab stays the agent's, and it fills the field after it",
+  LIMIT,
+  async () => {
+    const turn = {
+      calls: [
+        read,
+        click("Country", "combobox"),
+        type("City", "Valencia"),
+        handoff("button_needs_human", LIST_LEFT),
+      ],
+    };
+    const app = await appWith("fill-drawn-click", "en", turnsIn("en", DRAWN, [turn]));
+    try {
+      await toFill(app.page, messagesOf("en"), DRAWN, "handoff");
+      const [clicked, ...more] = heard(app.userData, "ac_browser_act");
+      assert.equal(more.length, 1);
+      assert.match(JSON.stringify(clicked), /a list the page draws itself/);
+      assert.equal(await tabPage(app, DRAWN).locator("#city").inputValue(), "Valencia");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 // Found by the council on #115: an agent that calls two tools at once. The two go one after the
 // other, in either order, and an act after the refused button finds the tab the person's.
 void test(
