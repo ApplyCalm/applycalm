@@ -159,6 +159,25 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+// The person may use ApplyCalm in Arabic and apply in English (README), so the agent may answer in
+// English: its words take the direction of their own language, as the person's do.
+void test("in ar, the agent's words in English read left to right", LIMIT, async () => {
+  const userData = freshFolder("agent-messages-direction");
+  const turns = [{ calls: CALLS, says: REPLY.en }];
+  writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+  const app = await startApp(userData, { language: "ar", appearance: "light" });
+  const say = messagesOf("ar");
+  try {
+    const { page } = app;
+    await send(page, say, LINK);
+    const reply = page.getByText(REPLY.en, { exact: true });
+    await reply.waitFor({ timeout: STEP_MS });
+    assert.equal(await reply.evaluate((shown) => getComputedStyle(shown).direction), "ltr");
+  } finally {
+    await app.close();
+  }
+});
+
 void test(
   "in en, a message is new only to the first turn that reads it, so a later turn does not answer it again",
   LIMIT,
