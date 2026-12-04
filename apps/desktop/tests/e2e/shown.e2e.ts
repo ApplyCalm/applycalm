@@ -6,6 +6,7 @@ import { drawnWhole, freshFolder, LIMIT, shown, startApp, watchFront } from "./a
 import {
   plantEndlessFonts,
   plantFieldOnPage,
+  plantHiddenPart,
   plantHiddenScreen,
   plantFilledButton,
   plantLateFade,
@@ -104,7 +105,8 @@ void test(
         const flaws = String(error);
         for (const words of ["Orchard Lane", "Kestrel Maps", "Saffron Pay"])
           assert.ok(flaws.includes(`div "${words}" has corners of 10 px`), flaws);
-        assert.ok(!flaws.includes("Tallbird"), flaws);
+        for (const words of ["Tallbird", "Wrenfield", "Marlow"])
+          assert.ok(!flaws.includes(words), flaws);
         return true;
       });
     } finally {
@@ -113,6 +115,28 @@ void test(
   },
 );
 
+void test("a row that hides a part is still a row of the list it stands in", LIMIT, async () => {
+  const app = await startApp(freshFolder("shown-hidden"), { language: "en", appearance: "light" });
+  try {
+    await shown(app.page.locator("[data-screen]"));
+    await app.page.evaluate(plantHiddenPart);
+    await assert.rejects(shown(app.page.locator("#rows")), (error: unknown) => {
+      const flaws = String(error);
+      const lost = `div "Kestrel Maps" has no bottom border, where 2 of its 3 siblings have one`;
+      assert.ok(flaws.includes(lost), flaws);
+      return true;
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+/** In the page: the rules of every sheet and how many sheets the page adopted. */
+const pageRules = () => [
+  String(document.adoptedStyleSheets.length),
+  ...[...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)),
+];
+
 void test("reading the page changes nothing on it, as the focused choice", LIMIT, async () => {
   const app = await startApp(freshFolder("shown-radios"), { language: "en", appearance: "light" });
   try {
@@ -120,8 +144,10 @@ void test("reading the page changes nothing on it, as the focused choice", LIMIT
     await app.page.evaluate(plantRadios);
     const choice = app.page.getByRole("radio", { name: "Kestrel Maps" });
     await choice.check();
+    const before = await app.page.evaluate(pageRules);
     await shown(choice);
     assert.equal(await choice.isChecked(), true);
+    assert.deepEqual(await app.page.evaluate(pageRules), before);
   } finally {
     await app.close();
   }

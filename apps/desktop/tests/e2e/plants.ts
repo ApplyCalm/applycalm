@@ -79,18 +79,20 @@ export function plantFieldOnPage(): void {
 }
 
 /**
- * Four tiles with rounded corners on a light panel. Under the pointer the first fills only on a
+ * Six tiles with rounded corners on a light panel. Under the pointer the first fills only on a
  * screen 1 px wide, the second drops a shadow it never had, the third fills as the panel does,
- * and the fourth fills as a tab does.
+ * and the others fill as a tab does: the fifth by a rule a later one of one class follows, and
+ * the sixth by a class whose name holds the word hover, as `wide:hover:` names one.
  */
 export function plantHoverTiles(): void {
   const panel = document.createElement("div");
   panel.id = "tiles";
   panel.style.cssText = "background: rgb(250, 250, 250); padding: 8px";
-  for (const [at, words] of ["Orchard Lane", "Kestrel Maps", "Saffron Pay", "Tallbird"].entries()) {
+  const words = ["Orchard Lane", "Kestrel Maps", "Saffron Pay", "Tallbird", "Wrenfield", "Marlow"];
+  for (const [at, word] of words.entries()) {
     const tile = panel.appendChild(document.createElement("div"));
-    tile.className = `planted-tile-${at}`;
-    tile.textContent = words;
+    tile.className = at === 5 ? "wide:hover:fill" : `planted-tile-${at}`;
+    tile.textContent = word;
     tile.style.cssText = "border-radius: 10px; padding: 8px";
   }
   // The page's own first sheet takes rules its policy would refuse in a new style element.
@@ -100,6 +102,9 @@ export function plantHoverTiles(): void {
     ".planted-tile-1:hover { box-shadow: none }",
     ".planted-tile-2:hover { background: rgb(250, 250, 250) }",
     ".planted-tile-3:hover { background: rgb(230, 226, 216) }",
+    ".planted-tile-4:hover { background: rgb(230, 226, 216) }",
+    ".planted-tile-4 { background: transparent }",
+    ".wide\\:hover\\:fill:hover { background: rgb(230, 226, 216) }",
   ])
     sheet?.insertRule(rule, sheet.cssRules.length);
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(panel);
@@ -122,6 +127,19 @@ export function plantRowField(): void {
   ])
     sheet?.insertRule(rule, sheet.cssRules.length);
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(row);
+}
+
+/** Three rows of text, each with a line under it but the middle one, which holds a hidden part. */
+export function plantHiddenPart(): void {
+  const list = document.createElement("div");
+  list.id = "rows";
+  for (const [at, words] of ["Orchard Lane", "Kestrel Maps", "Saffron Pay"].entries()) {
+    const row = list.appendChild(document.createElement("div"));
+    row.textContent = words;
+    row.style.cssText = `padding: 8px; border-bottom: ${at === 1 ? 0 : 1}px solid rgb(140, 135, 124)`;
+    if (at === 1) row.appendChild(document.createElement("span")).hidden = true;
+  }
+  (document.querySelector("[data-part=agent]") ?? document.body).prepend(list);
 }
 
 /** Two choices of one group, each a round radio with a clear edge inside its label. */

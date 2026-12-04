@@ -24,6 +24,9 @@ function partsOf(kind: string): { readonly head: string; readonly tags: readonly
 /** A list's item, by its tag and role: whatever each holds, its siblings are rows of one list. */
 const ITEM = /^(li|tr)\||^[a-z0-9]+\|(listitem|option|row|tab|treeitem|menuitem\w*)\|/;
 const HEADING = /^h[1-6]$/i;
+/** What sets a word apart inside a line of text, as a name in its own direction, and is no part. */
+const MARK = /^(BDI|BR|B|STRONG|EM|I|KBD|CODE|SMALL|TIME|ABBR|MARK)$/;
+const textAlone = (tags: readonly string[]) => tags.every((tag) => MARK.test(tag));
 
 interface Run {
   readonly members: number[];
@@ -32,7 +35,7 @@ interface Run {
   readonly headed: boolean;
   /** The parts every row of it holds, and whether its rows hold none: text alone. */
   shared: ReadonlySet<string>;
-  readonly bare: boolean;
+  bare: boolean;
 }
 
 /**
@@ -48,17 +51,19 @@ export function runsOf(all: readonly Drawn[], members: readonly number[]): numbe
     const same =
       run?.head === head && run.headed === (headed || tags.some((tag) => HEADING.test(tag)));
     const shares =
-      run !== undefined && (run.bare ? tags.length === 0 : tags.some((tag) => run.shared.has(tag)));
+      run !== undefined &&
+      ((run.bare && textAlone(tags)) || tags.some((tag) => run.shared.has(tag)));
     if (run !== undefined && same && (ITEM.test(head) || shares)) {
       run.members.push(index);
       run.shared = new Set(tags.filter((tag) => run.shared.has(tag)));
+      run.bare &&= textAlone(tags);
     } else
       runs.push({
         members: [index],
         head,
         headed: headed || tags.some((tag) => HEADING.test(tag)),
         shared: new Set(tags),
-        bare: tags.length === 0,
+        bare: textAlone(tags),
       });
   }
   return runs.map((run) => run.members);
@@ -128,6 +133,23 @@ const drawsLine = (rows: Rows, index: number, side: number) =>
 
 const chosen = (rows: Rows, index: number) => rows.all[index]?.current === true;
 
+/** Whether a row that is not chosen draws between rows the line `index` draws on `side`. */
+function drawnByOthers(rows: Rows, index: number, side: number): boolean {
+  const { all, group } = rows;
+  const width = all[index]?.borders[side];
+  const colour = all[index]?.borderColours[side];
+  return group.some(
+    (other) =>
+      !chosen(rows, other) &&
+      [side, (side + 2) % 4].some(
+        (on) =>
+          drawsLine(rows, other, on) &&
+          all[other]?.borders[on] === width &&
+          all[other]?.borderColours[on] === colour,
+      ),
+  );
+}
+
 function lost(rows: Rows, index: number, side: number): string {
   const count = rows.group.filter((other) => drawsLine(rows, other, side)).length;
   return `${rows.all[index]?.name} has no ${SIDES[side]} border, where ${count} of its ${rows.group.length} siblings have one`;
@@ -148,7 +170,8 @@ function frameFaults(rows: Rows): string[] {
 /**
  * Between rows side by side on `side` (right or bottom): when a row that is not chosen draws a line
  * between two of them, every two have one, drawn by either. One line before the last row alone
- * sets that row apart, and the chosen row with the lines it touches may differ.
+ * sets that row apart, and the chosen row with the lines it touches may differ. The chosen row's
+ * line counts as one of them when a row that is not chosen draws the same.
  */
 function dividerFaults(rows: Rows, side: number): string[] {
   const facing = (side + 2) % 4;
@@ -156,7 +179,8 @@ function dividerFaults(rows: Rows, side: number): string[] {
     const next = neighbour(rows.all, rows.group, index, side);
     return next === undefined ? [] : [{ index, next }];
   });
-  const lineBy = (index: number, on: number) => drawsLine(rows, index, on) && !chosen(rows, index);
+  const lineBy = (index: number, on: number) =>
+    drawsLine(rows, index, on) && (!chosen(rows, index) || drawnByOthers(rows, index, on));
   const shown = gaps.filter(({ index, next }) => lineBy(index, side) || lineBy(next, facing));
   const ends = rows.group.slice(-2);
   const beforeLast = ({ index, next }: (typeof gaps)[number]) =>

@@ -132,13 +132,15 @@ export function pageTools(): PageTools {
   const others = () => document.adoptedStyleSheets.filter((sheet) => sheet !== still);
   const set = (state: "rest" | "hover" | "page") => {
     if (state !== "page") document.adoptedStyleSheets = [...others(), still];
+    // `:is(*, .hover)` weighs as `:hover` does, so a later rule of one class still loses to it.
+    // A colon after a backslash is part of a class's name, as `wide:hover:` writes one.
     for (const { rule, text } of rules)
       rule.selectorText =
         state === "page"
           ? text
           : text
-              .replace(/:hover\b/g, state === "hover" ? ":is(*)" : ":not(*)")
-              .replace(/:(focus-visible|focus-within|focus|active)\b/g, ":not(*)");
+              .replace(/(?<!\\):hover\b/g, state === "hover" ? ":is(*, .hover)" : ":not(*)")
+              .replace(/(?<!\\):(focus-visible|focus-within|focus|active)\b/g, ":not(*)");
     if (state !== "page") return;
     // The page is styled as it was before transitions come back, so going back starts none.
     document.body.getBoundingClientRect();
@@ -191,7 +193,11 @@ export function seen({ properties, tools }: Look): Seen[] {
         label: (element.getAttribute("aria-label") ?? element.textContent ?? "")
           .trim()
           .slice(0, 28),
-        children: [...element.children].map((child) => child.tagName).join(),
+        // A part a row hides makes it no other kind of row.
+        children: [...element.children]
+          .filter((child) => child.checkVisibility())
+          .map((child) => child.tagName)
+          .join(),
         box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
         pieces: tools.pieces(element),
         tabbable: element.hasAttribute("tabindex"),
