@@ -210,10 +210,10 @@ export function ApplicationRecord({
             <bdi>{kept.role}</bdi>
           </h2>
           <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
-            <bdi>{kept.company}</bdi>
+            {kept.company === "" ? null : <bdi>{kept.company}</bdi>}
             {kept.site === undefined ? null : (
               <>
-                <Dot />
+                {kept.company === "" ? null : <Dot />}
                 <bdi dir="ltr">{kept.site}</bdi>
               </>
             )}

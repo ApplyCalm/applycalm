@@ -47,8 +47,12 @@ export function clock(date: Date, language: Language): string {
 }
 
 export function duration(seconds: number, language: Language): string {
-  const parts = { minutes: Math.floor(seconds / 60), seconds: seconds % 60 };
-  return new Intl.DurationFormat(language, { style: "short" }).format(parts);
+  const minutes = Math.floor(seconds / 60);
+  const remaining = seconds % 60;
+  return new Intl.DurationFormat(language, {
+    style: "short",
+    secondsDisplay: minutes === 0 && remaining === 0 ? "always" : "auto",
+  }).format({ minutes, seconds: remaining });
 }
 
 export function count(value: number, language: Language): string {
