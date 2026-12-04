@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: 124 done.
+Now: fit-turn tool lockdown (Next 46, rule 28) ready for review; next Codex probe lockdown (Next 30).
 
 ## Next
 
@@ -57,7 +57,7 @@ Now: 124 done.
 43. Done (99).
 44. Test the path of `job-run.ts` no test runs: a turn whose start fails, which ends its run. A failing step needs a stand-in for the tab or the disk, which rule 19 does not allow.
 45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one. A link sent just before the person leaves the new application still opens its Workspace when the answer comes; CodeRabbit found both on pull request 71.
-46. As a task of its own, which the owner reads line by line (rule 28), give the fit turn only the tools it needs, the profile and CV tools. Today only its prompt stops it typing into a field of the site the person confirmed.
+46. Done on 2026-12-05.
 47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
 48. Keep the measured pass inside its 120 s limit as end-to-end files grow: on 2026-12-03 its light run took 104 s, and once timed out.
 49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it (CodeRabbit, pull request 74). No test makes it happen (Next 21).
