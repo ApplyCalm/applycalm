@@ -120,6 +120,6 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-04 An error whose description throws, or one longer than the log file's limit, is still logged, and the app goes on (council on 115).
 - 2026-12-04 The notice of an error nothing catches shows in the dev build too, and the main process tells only the app's window.
 - 2026-12-04 An end-to-end test fails when its app's main process logged an error nothing caught.
-- 2026-12-04 An error nothing catches in the main process goes to a log file and a notice above every pane, and the app goes on (§9).
