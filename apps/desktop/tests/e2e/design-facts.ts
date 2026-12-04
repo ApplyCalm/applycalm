@@ -17,6 +17,8 @@ export interface Seen {
   readonly pieces: readonly Box[];
   readonly tabbable: boolean;
   readonly current: boolean;
+  /** Whether a rule of the page fills it, or gives it a shadow, under the pointer. */
+  readonly hovered: boolean;
   /** The computed styles a designer looks at, by property name, as it is at rest. */
   readonly style: Readonly<Record<string, string>>;
 }
@@ -46,7 +48,7 @@ export interface Drawn {
   readonly shadow: boolean;
   /** The largest of its corners. */
   readonly radius: number;
-  /** Top left, top right, bottom right and bottom left. */
+  /** Each corner's radius across and down: top left, top right, bottom right, bottom left. */
   readonly corners: readonly number[];
   readonly padding: readonly number[];
   /** The space between its rows, and between its columns. */
@@ -57,6 +59,8 @@ export interface Drawn {
   readonly current: boolean;
   /** Whether it, or a child of its own, is chosen, so its fill may be a highlight. */
   readonly lit: boolean;
+  /** Whether it fills, or casts a shadow, under the pointer. */
+  readonly drawsOnHover: boolean;
   readonly clips: boolean;
   readonly floats: boolean;
 }
@@ -86,8 +90,35 @@ export const LOOKED_AT = [
   ...SIDES.flatMap((side) => [`border-${side}-width`, `padding-${side}`]),
 ];
 
-/** Every element of the body that shows, parents before their children, with its `properties`. */
-export function seen(properties: readonly string[]): Seen[] {
+/** What `seen` reads: the styles a designer looks at, and the rules that draw under the pointer. */
+export interface Look {
+  readonly properties: readonly string[];
+  readonly hovers: readonly string[];
+}
+
+/**
+ * In the page: the selectors, without their :hover, of the rules that fill an element or give it
+ * a shadow under the pointer.
+ */
+export function hoverRules(): string[] {
+  const found: string[] = [];
+  const walk = (rules: CSSRuleList): void => {
+    for (const rule of rules) {
+      if (rule instanceof CSSGroupingRule) walk(rule.cssRules);
+      if (!(rule instanceof CSSStyleRule) || !rule.selectorText.includes(":hover")) continue;
+      const fill = rule.style.backgroundColor;
+      const draws = (fill !== "" && fill !== "transparent") || rule.style.boxShadow !== "";
+      const plain = rule.selectorText.replaceAll(":hover", "");
+      // A nested rule's selector is read against its parent's, which this does not follow.
+      if (draws && !plain.includes("&") && CSS.supports(`selector(${plain})`)) found.push(plain);
+    }
+  };
+  for (const sheet of document.styleSheets) walk(sheet.cssRules);
+  return found;
+}
+
+/** Every element of the body that shows, parents before their children, with what `look` reads. */
+export function seen({ properties, hovers }: Look): Seen[] {
   const all: Seen[] = [];
   const indexOf = new Map<Element, number>();
   const current =
@@ -107,6 +138,9 @@ export function seen(properties: readonly string[]): Seen[] {
       properties.map((name) => [name, style.getPropertyValue(name)]),
     );
     if (copy instanceof Element) copy.remove();
+    // A body with no fill of its own shows the page's, which the root element sets.
+    if (element === document.body && style.backgroundColor === "rgba(0, 0, 0, 0)")
+      values["background-color"] = getComputedStyle(document.documentElement).backgroundColor;
     let up = element.parentElement;
     while (up !== null && !indexOf.has(up)) up = up.parentElement;
     indexOf.set(element, all.length);
@@ -132,6 +166,7 @@ export function seen(properties: readonly string[]): Seen[] {
       })),
       tabbable: element.hasAttribute("tabindex"),
       current: near.some((one) => one.matches(current)),
+      hovered: hovers.some((selector) => element.matches(selector)),
       style: values,
     });
   }
@@ -221,7 +256,10 @@ export function drawnFrom(all: readonly Seen[]): Drawn[] {
 
 function drawnOf(one: Seen, parent: Seen | undefined): Drawn {
   const control = controlOf(one);
-  const corners = CORNERS.map((corner) => px(one.style[`border-${corner}-radius`]));
+  // A corner rounder one way than the other has two radii, as "6px 7px".
+  const corners = CORNERS.flatMap((corner) =>
+    (one.style[`border-${corner}-radius`] ?? "").split(" ").map(px),
+  );
   return {
     parent: one.parent,
     name: `${one.tag}${one.part === "" ? "" : `[data-part=${one.part}]`} "${one.label}"`,
@@ -248,7 +286,9 @@ function drawnOf(one: Seen, parent: Seen | undefined): Drawn {
     control,
     current: one.current,
     lit: one.current,
+    drawsOnHover: one.hovered,
     clips: (one.style["overflow"] ?? "visible") !== "visible",
-    floats: /^(fixed|absolute|sticky)$/.test(one.style["position"] ?? ""),
+    // A part that sticks as its column scrolls still sits in that column.
+    floats: /^(fixed|absolute)$/.test(one.style["position"] ?? ""),
   };
 }
