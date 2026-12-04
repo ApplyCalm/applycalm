@@ -243,6 +243,19 @@ async function ancestor(tab: Tab) {
   return { childSent: await endOf(tab.heard, child.id) };
 }
 
+/**
+ * The page sends its own form, then sends it again while the first is held. Chromium ends the
+ * first before the guard sees the second, which takes the first's line all the same.
+ */
+async function sentTwice(tab: Tab) {
+  await openPage(tab, "/frame-forms");
+  const older = await sendIn(tab.heard, tab.page.mainFrame);
+  const newer = await sendIn(tab.heard, tab.page.mainFrame);
+  dropForms();
+  await endOf(tab.heard, newer.id);
+  return { named: tab.heard.replaced.get(newer.id) === older.id };
+}
+
 function heardForms(): { heard: Heard; watch: Parameters<typeof openTab>[1]["forms"] } {
   const heard: Heard = { held: [], replaced: new Map(), ended: [], events: new EventEmitter() };
   const watch = {
@@ -284,6 +297,7 @@ export async function holdTab({ page, result }: { page: string; result: string }
     sentThenNewer,
     stopChanged,
     ancestor,
+    sentTwice,
   };
   const seen: Record<string, unknown> = {};
   for (const [name, run] of Object.entries(runs)) {

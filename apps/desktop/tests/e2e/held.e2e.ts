@@ -43,6 +43,7 @@ const readSeen = Schema.decodeUnknownSync(
       newerEnded: Schema.Boolean,
     }),
     ancestor: Schema.Struct({ childSent: Schema.Boolean }),
+    sentTwice: Schema.Struct({ named: Schema.Boolean }),
   }),
 );
 type Seen = ReturnType<typeof readSeen>;
@@ -122,6 +123,10 @@ void test("an older form whose page makes window.stop() do nothing is cancelled 
 
 void test("a newer form in a frame of the page whose own form is held ends unsent", () => {
   assert.equal(seen().ancestor.childSent, false);
+});
+
+void test("a page that sends its form again while it is held: the newer takes the older's line", () => {
+  assert.equal(seen().sentTwice.named, true, "the newer form names the one it replaced");
 });
 
 void test("only the forms Send it let go reached the server", () => {
