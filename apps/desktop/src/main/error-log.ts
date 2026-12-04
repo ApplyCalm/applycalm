@@ -1,6 +1,15 @@
 // The log file of the errors nothing caught in the main process, and what the page shows of them
 // (ARCHITECTURE §9). It is written at once, since the process may be failing as it writes.
-import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, renameSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  fstatSync,
+  ftruncateSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname } from "node:path";
 import { inspect } from "node:util";
 import type { ErrorsSeen } from "../shared/errors.ts";
@@ -23,25 +32,24 @@ export interface ErrorLog {
 const LIMIT_BYTES = 1_000_000;
 
 /**
- * `file`, open to add `entry` to, moved aside first when `entry` would take it past the limit. The
- * size is read from the open file, not its path, so no other file can come between (CodeQL, 115).
+ * Moves what the open `file` holds to `file.1` when `entry` would take it past the limit. It reads
+ * and empties the open file, never its path again, so no other file can come between (CodeQL, 115).
  */
-function opened(file: string, entry: string): number {
-  // An error may carry the person's data, so only they may read the log (council on 115).
-  const fd = openSync(file, "a", 0o600);
+function makeRoom(fd: number, file: string, entry: string): void {
   const { size } = fstatSync(fd);
-  if (size === 0 || size + Buffer.byteLength(entry) <= LIMIT_BYTES) return fd;
-  closeSync(fd);
-  renameSync(file, `${file}.1`);
-  return openSync(file, "a", 0o600);
+  if (size === 0 || size + Buffer.byteLength(entry) <= LIMIT_BYTES) return;
+  writeFileSync(`${file}.1`, readFileSync(fd), { mode: 0o600 });
+  ftruncateSync(fd, 0);
 }
 
 /** Adds `entry` to `file`, or gives false when the system refuses the folder or the file. */
 function append(file: string, entry: string): boolean {
   try {
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-    const fd = opened(file, entry);
+    // An error may carry the person's data, so only they may read the log (council on 115).
+    const fd = openSync(file, "a+", 0o600);
     try {
+      makeRoom(fd, file, entry);
       appendFileSync(fd, entry);
     } finally {
       closeSync(fd);
