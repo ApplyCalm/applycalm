@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { profileSaves } from "../../../src/renderer/profile/saves.ts";
+import { formShowing, profileSaves } from "../../../src/renderer/profile/saves.ts";
 import type { ApplyCalmBridge } from "../../../src/shared/bridge.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -70,4 +70,16 @@ void test("after a removal the page goes back to My profile, which no longer sho
   );
   await saves.remove?.("4");
   assert.deepEqual({ removed, visits }, { removed: ["4"], visits: ["#profile"] });
+});
+
+void test("a save that ends after the person left and reopened the same form takes them nowhere", async () => {
+  const form = formShowing("profile/contact", () => "#profile/contact");
+  const visits: string[] = [];
+  const saves = profileSaves(bridge(), form.open, (address) => visits.push(address));
+  const leave = form.shown();
+  assert.equal(form.open(), true);
+  // Leaving draws another screen. Coming back to the same address draws a new one.
+  leave();
+  await saves.contact?.(CONTACT);
+  assert.deepEqual(visits, []);
 });

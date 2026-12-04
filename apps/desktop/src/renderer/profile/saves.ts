@@ -7,6 +7,23 @@ type Bridge = Pick<
 >;
 
 /**
+ * Whether the form at `route` is still on the screen. `shown` marks while its screen shows, so a
+ * save that ends after the person left and reopened the same form moves nothing.
+ */
+export function formShowing(route: string, address: () => string) {
+  let showing = false;
+  return {
+    open: () => showing && address() === `#${route}`,
+    shown: () => {
+      showing = true;
+      return () => {
+        showing = false;
+      };
+    },
+  };
+}
+
+/**
  * The forms' saves and the removal. After each one the page goes back to My profile, which reads
  * the profile again, unless the person left the form's screen while it saved.
  */
