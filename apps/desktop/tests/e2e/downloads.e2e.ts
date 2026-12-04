@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import type { FeedEvent } from "../../src/shared/job.ts";
 import { startFormServer } from "../forms/server.ts";
@@ -23,6 +23,9 @@ import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = forms.pageUrl("employer");
@@ -190,7 +193,3 @@ void test("a file opened in the tab before any turn used it is not kept", LIMIT,
 });
 
 void test("the app never came to the front while the tests ran", neverInFront);
-
-void test("the form server stops", async () => {
-  await forms.close();
-});

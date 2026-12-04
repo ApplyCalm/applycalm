@@ -3,7 +3,7 @@
 // goes to the next turn, and a message sent once a turn is due starts it (PROGRESS, Questions 19).
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -21,6 +21,9 @@ import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = forms.pageUrl("employer");
@@ -223,7 +226,3 @@ void test(
 );
 
 void test("the app never came to the front while the tests ran", neverInFront);
-
-void test("the form server stops", async () => {
-  await forms.close();
-});
