@@ -10,10 +10,10 @@ import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { type Browser, type CDPSession, chromium, type Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
-import { reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
+import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
 
 // Every wait of a test goes through `shown`, so the tests take it with the rest from here.
-export { shown, shownAt, shownWhen };
+export { drawnWhole, openScreen, shown, shownAt, shownWhen };
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const BUNDLE_ID = "com.applycalm.desktop.test";
@@ -39,38 +39,6 @@ export async function setPageSize(
     deviceScaleFactor: 1,
     mobile: false,
   });
-}
-
-/**
- * Waits until every face the page's text uses has loaded. Leaving the page earlier cancels a
- * load, and the cancelled request reads as a failed one. Laying the page out starts each load.
- */
-async function fontsLoaded(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    document.body.getBoundingClientRect();
-    return document.fonts.ready.then(() => undefined);
-  });
-}
-
-/**
- * Whether the page draws `screen` with no part still drawing. A part such as a CV's sheet says so
- * while it draws, and the page is reviewed and shot once it is done.
- */
-export const drawnWhole = ({ screen }: Readonly<Record<string, string | number>>) =>
-  document.querySelector('[aria-busy="true"]') === null &&
-  [...document.querySelectorAll("[data-screen]")].some(
-    (one) => one.getAttribute("data-screen") === screen && one.checkVisibility(),
-  );
-
-/** Opens one preview page afresh and waits until it is drawn in its own fonts. */
-export async function openScreen(page: Page, screen: string): Promise<void> {
-  await fontsLoaded(page);
-  await page.goto(`applycalm://app/index.html#preview/${screen}`);
-  await shownWhen(page, drawnWhole, { screen });
-  await fontsLoaded(page);
-  await page.reload();
-  await shownWhen(page, drawnWhole, { screen });
-  await fontsLoaded(page);
 }
 
 /** An empty folder of its own under dist/e2e, for one test's app data or pictures. */
