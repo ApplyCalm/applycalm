@@ -50,6 +50,8 @@ const readSeen = Schema.decodeUnknownSync(
     unanswered: Schema.Struct({ end: Schema.String, failed: Schema.Unknown }),
     movedUnanswered: Schema.Struct({ end: Schema.String }),
     movedReceived: Schema.Struct({ end: Schema.String }),
+    refused: Schema.Struct({ end: Schema.String }),
+    closedOnItsWay: Schema.Struct({ end: Schema.String }),
   }),
 );
 type Seen = ReturnType<typeof readSeen>;
@@ -160,6 +162,14 @@ void test("a form Send it let go that its site moves on ends as the new address 
   assert.deepEqual([seen().movedUnanswered.end, seen().movedReceived.end], ["noAnswer", "sent"]);
   const moved = forms.requests.filter((request) => request.path === "/moved-unanswered");
   assert.equal(moved.length, 1);
+});
+
+void test("a form Send it let go whose connection is refused never left this computer, so it ends unsent", () => {
+  assert.equal(seen().refused.end, "unsent");
+});
+
+void test("a form Send it let go whose tab closes before its site answers ends with no answer", () => {
+  assert.equal(seen().closedOnItsWay.end, "noAnswer");
 });
 
 void test("only the forms Send it let go reached the server", () => {
