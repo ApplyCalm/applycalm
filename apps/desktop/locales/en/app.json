@@ -489,6 +489,8 @@
     "logged": "The details are in a log file on this computer:",
     "unwritten": "The last one could not be written to the log file, so its details are lost:",
     "showFile": "Show log file",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "startTitle": "ApplyCalm could not start",
+    "startLost": "The details could not be written to the log file, so they are lost:"
   }
 }
