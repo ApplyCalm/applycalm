@@ -368,6 +368,10 @@ async function nowhere(): Promise<string> {
 /** A form Send it lets go to an address that refuses its connection: how it ended. */
 const refused = async (tab: Tab) => movedOn(tab, await nowhere());
 
+/** Its site has the form and moves it on with a 307 to an address that refuses it. */
+const movedNowhere = async (tab: Tab) =>
+  movedOn(tab, `/moves-to?to=${encodeURIComponent(await nowhere())}`);
+
 /** A form Send it let go to a site that never answers, whose new tab then closes: how it ended. */
 async function closedOnItsWay(tab: Tab) {
   const held = nextHeld(tab.heard);
@@ -434,6 +438,7 @@ export async function holdTab({ page, result }: { page: string; result: string }
     movedUnanswered,
     movedReceived,
     refused,
+    movedNowhere,
     closedOnItsWay,
   };
   const seen: Record<string, unknown> = {};

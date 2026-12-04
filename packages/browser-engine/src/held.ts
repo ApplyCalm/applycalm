@@ -58,6 +58,8 @@ const heldIn = new Map<number, Holding>();
 // each waits for its site's answer, which tells that the form was sent.
 const released = new Set<number>();
 const sending = new Map<number, Holding>();
+// The requests Send it let go that a site moved on, so a site had them though the next one fails.
+const movedOn = new Set<number>();
 // The last form each tab held that ended unsent, kept by the tab's page so it goes when the tab
 // closes. The tab's next form takes its line, as the owner chose on 2026-12-04, since a page that
 // sends its form again ends the held one before the newer reaches the guard.
@@ -194,13 +196,15 @@ const neverLeft = (error: string) => NEVER_LEFT.has(error) || error.startsWith("
  */
 function failed(request: number, error: string): void {
   released.delete(request);
+  const wasMoved = movedOn.delete(request);
   const holding = heldRequests.get(request) ?? sending.get(request);
   if (holding === undefined) return;
   const wasHeld = heldRequests.has(request);
   if (wasHeld) lapsed.set(holding.page, holding.form.id);
   forget(holding);
   sending.delete(request);
-  holding.watch.ended(holding.form, wasHeld || neverLeft(error) ? "unsent" : "noAnswer");
+  const unsent = wasHeld || (!wasMoved && neverLeft(error));
+  holding.watch.ended(holding.form, unsent ? "unsent" : "noAnswer");
 }
 
 // A 307 or 308, Chromium's own move to https among them, sends the same form again to the new
@@ -211,8 +215,12 @@ const SENDS_AGAIN: ReadonlySet<number> = new Set([307, 308]);
 export function followForms(tabs: Session): void {
   tabs.webRequest.onBeforeRedirect((details) => {
     if (!SENDS_AGAIN.has(details.statusCode)) reached(details.id);
+    else if (sending.has(details.id)) movedOn.add(details.id);
   });
   tabs.webRequest.onResponseStarted((details) => reached(details.id));
-  tabs.webRequest.onCompleted((details) => released.delete(details.id));
+  tabs.webRequest.onCompleted((details) => {
+    released.delete(details.id);
+    movedOn.delete(details.id);
+  });
   tabs.webRequest.onErrorOccurred((details) => failed(details.id, details.error));
 }
