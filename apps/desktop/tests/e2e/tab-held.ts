@@ -45,17 +45,13 @@ async function nextHeld(heard: Heard): Promise<HeldForm> {
 }
 
 /** How the form `id` ended, once the watch hears that it ended. */
-async function endIn(heard: Heard, id: string): Promise<FormEnd> {
+async function endOf(heard: Heard, id: string): Promise<FormEnd> {
   for (;;) {
     const seen = heard.ended.find((each) => each.id === id);
     if (seen !== undefined) return seen.end;
     await once(heard.events, "ended");
   }
 }
-
-/** Whether the form `id` was sent, once the watch hears that it ended. */
-const endOf = async (heard: Heard, id: string): Promise<boolean> =>
-  (await endIn(heard, id)) === "sent";
 
 async function openPage(tab: Tab, path: string): Promise<void> {
   await navigateTab(tab.page, tab.reader, new URL(path, tab.server).href, { kind: "job-link" });
@@ -279,9 +275,9 @@ async function sentThenNewer(tab: Tab) {
   const older = await sendIn(tab.heard, first);
   sendForm(older.id);
   const newer = await sendIn(tab.heard, second);
-  const olderSent = await endOf(tab.heard, older.id);
+  const olderEnd = await endOf(tab.heard, older.id);
   dropForms();
-  return { named: tab.heard.replaced.get(newer.id) ?? "none", olderSent };
+  return { named: tab.heard.replaced.get(newer.id) ?? "none", olderEnd };
 }
 
 /** A frame whose page makes window.stop() do nothing sends its form, then another frame does. */
@@ -303,7 +299,7 @@ async function ancestor(tab: Tab) {
   const [first] = framesIn(tab.page);
   await sendIn(tab.heard, tab.page.mainFrame);
   const child = await sendIn(tab.heard, first);
-  return { childSent: await endOf(tab.heard, child.id) };
+  return { childEnd: await endOf(tab.heard, child.id) };
 }
 
 /**
@@ -319,12 +315,17 @@ async function sentTwice(tab: Tab) {
   return { named: tab.heard.replaced.get(newer.id) === older.id };
 }
 
-/** A page sends its form, Send it lets it go, and its site answers with bytes that are not HTTP. */
+/**
+ * A page sends its form, Send it lets it go, and its site answers with bytes that are not HTTP: how
+ * the form ended, and the error the tab's load failed with.
+ */
 async function unanswered(tab: Tab) {
   await openPage(tab, "/choice-posts-unanswered");
   const form = await sendIn(tab.heard, tab.page.mainFrame);
+  const failed = once(tab.page, "did-fail-load");
   sendForm(form.id);
-  return { end: await endIn(tab.heard, form.id) };
+  const [, code]: unknown[] = await failed;
+  return { end: await endOf(tab.heard, form.id), failed: code };
 }
 
 function heardForms(): { heard: Heard; watch: Parameters<typeof openTab>[1]["forms"] } {

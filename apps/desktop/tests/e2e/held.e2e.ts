@@ -11,7 +11,7 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 
 const Chose = { answer: Schema.Unknown, actMs: Schema.Number };
-const Loaded = { sent: Schema.Boolean, title: Schema.Unknown, ended: Schema.Boolean };
+const Loaded = { sent: Schema.Boolean, title: Schema.Unknown, ended: Schema.String };
 const Committed = Schema.Struct({ url: Schema.String, entries: Schema.Number });
 const Frame = Schema.Struct({ path: Schema.String, title: Schema.Unknown, value: Schema.Unknown });
 const readSeen = Schema.decodeUnknownSync(
@@ -21,13 +21,13 @@ const readSeen = Schema.decodeUnknownSync(
       value: Schema.Unknown,
       path: Schema.String,
       read: Schema.Boolean,
-      ended: Schema.Boolean,
+      ended: Schema.String,
     }),
     newWindow: Schema.Struct({ ...Chose, ...Loaded, committed: Committed }),
     newWindowDropped: Schema.Struct({
       committed: Committed,
       end: Schema.String,
-      ended: Schema.Boolean,
+      ended: Schema.String,
     }),
     pressedAfterOpen: Schema.Struct({ end: Schema.Unknown }),
     cancelledAtOpening: Schema.Struct({ closed: Schema.Boolean, linesLeft: Schema.Unknown }),
@@ -39,15 +39,15 @@ const readSeen = Schema.decodeUnknownSync(
       first: Frame,
       second: Frame,
     }),
-    sentThenNewer: Schema.Struct({ named: Schema.String, olderSent: Schema.Boolean }),
+    sentThenNewer: Schema.Struct({ named: Schema.String, olderEnd: Schema.String }),
     stopChanged: Schema.Struct({
       changedSent: Schema.Boolean,
       failed: Schema.Unknown,
-      newerEnded: Schema.Boolean,
+      newerEnded: Schema.String,
     }),
-    ancestor: Schema.Struct({ childSent: Schema.Boolean }),
+    ancestor: Schema.Struct({ childEnd: Schema.String }),
     sentTwice: Schema.Struct({ named: Schema.Boolean }),
-    unanswered: Schema.Struct({ end: Schema.Unknown }),
+    unanswered: Schema.Struct({ end: Schema.String, failed: Schema.Unknown }),
   }),
 );
 type Seen = ReturnType<typeof readSeen>;
@@ -72,7 +72,7 @@ void test("a form a page sends in its own window is held, the act answers at onc
   assert.ok(sameWindow.actMs < 5000, `the act took ${String(sameWindow.actMs)} ms`);
   assert.equal(sameWindow.heldTitle, "Orchard Lane start date");
   assert.deepEqual([sameWindow.sent, sameWindow.title], [true, "Application received"]);
-  assert.equal(sameWindow.ended, true);
+  assert.equal(sameWindow.ended, "sent");
 });
 
 void test("a dropped form stays on its page unsent, and the tab reads again", () => {
@@ -80,7 +80,7 @@ void test("a dropped form stays on its page unsent, and the tab reads again", ()
     value: "March",
     path: "/choice-posts-here",
     read: true,
-    ended: false,
+    ended: "unsent",
   });
 });
 
@@ -90,7 +90,7 @@ void test("a form a page sends to a new window opens a tab that holds it, and Se
   assert.ok(newWindow.actMs < 5000, `the act took ${String(newWindow.actMs)} ms`);
   assert.deepEqual(
     [newWindow.sent, newWindow.title, newWindow.ended],
-    [true, "Application received", true],
+    [true, "Application received", "sent"],
   );
 });
 
@@ -98,7 +98,7 @@ void test("a tab a page opened only to send its form closes when that form is dr
   const { newWindowDropped } = seen();
   assert.deepEqual(newWindowDropped.committed, seen().newWindow.committed);
   assert.equal(newWindowDropped.end, "closed");
-  assert.equal(newWindowDropped.ended, false);
+  assert.equal(newWindowDropped.ended, "unsent");
 });
 
 void test("a form a page sends to a new window with no press stays held, whatever the person presses after", () => {
@@ -127,7 +127,7 @@ void test("a tab holds one form: a newer one from another frame replaces it, and
 });
 
 void test("a form Send it let go is no longer held, so a newer form on its tab replaces none", () => {
-  assert.deepEqual(seen().sentThenNewer, { named: "none", olderSent: true });
+  assert.deepEqual(seen().sentThenNewer, { named: "none", olderEnd: "sent" });
 });
 
 void test("an older form whose page makes window.stop() do nothing is cancelled all the same", () => {
@@ -135,19 +135,22 @@ void test("an older form whose page makes window.stop() do nothing is cancelled 
   assert.equal(stopChanged.changedSent, false);
   // Chromium's net::ERR_BLOCKED_BY_CLIENT: the session cancelled the request.
   assert.equal(stopChanged.failed, -20);
-  assert.equal(stopChanged.newerEnded, false);
+  assert.equal(stopChanged.newerEnded, "unsent");
 });
 
 void test("a newer form in a frame of the page whose own form is held ends unsent", () => {
-  assert.equal(seen().ancestor.childSent, false);
+  assert.equal(seen().ancestor.childEnd, "unsent");
 });
 
 void test("a page that sends its form again while it is held: the newer takes the older's line", () => {
   assert.equal(seen().sentTwice.named, true, "the newer form names the one it replaced");
 });
 
-void test("a form Send it let go whose site gives no answer ends with no answer", () => {
-  assert.equal(seen().unanswered.end, "noAnswer");
+void test("a form Send it let go whose site gives no answer ends with no answer, and reached it once", () => {
+  // Chromium's net::ERR_INVALID_HTTP_RESPONSE: the site's answer was not HTTP.
+  assert.deepEqual(seen().unanswered, { end: "noAnswer", failed: -370 });
+  const unanswered = forms.requests.filter((request) => request.path === "/unanswered");
+  assert.equal(unanswered.length, 1);
 });
 
 void test("only the forms Send it let go reached the server", () => {
