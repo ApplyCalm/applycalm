@@ -107,6 +107,7 @@ Read the diff against each row whose trigger matches. A fresh agent, given only 
 | 28. The guard is never a side effect                   | A change near the guard            | A change to the guard, a tool definition, the lockdown or the restricted-site list inside another task                                                          |
 | 29. Build what T3 Code has                             | A feature, or the T3 map           | A T3 Code feature left out with no reason in its row. A feature built without reading its row and T3 Code's source                                              |
 | 30. Read each changed screen as a designer             | A change to a screen               | A hand-off for a screen whose pictures changed that names no picture read, or no flaw seen and what was done                                                    |
+| 31. The council on every code pull request             | A pull request that changes code   | A merge asked for before three vendors reviewed the diff. A finding left with neither a failing test nor a written dismissal on the pull request                |
 
 ## Checks to build with the first app code
 
