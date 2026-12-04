@@ -328,6 +328,23 @@ async function unanswered(tab: Tab) {
   return { end: await endOf(tab.heard, form.id), failed: code };
 }
 
+/** A form Send it lets go to `action`, on the page whose site gives no answer: how it ended. */
+async function movedOn(tab: Tab, action: string) {
+  await openPage(tab, "/choice-posts-unanswered");
+  await tab.page.mainFrame.executeJavaScript(
+    `document.querySelector("form").action = ${JSON.stringify(action)}`,
+  );
+  const form = await sendIn(tab.heard, tab.page.mainFrame);
+  sendForm(form.id);
+  return { end: await endOf(tab.heard, form.id) };
+}
+
+/** Its site moves the form on with a 307, and the new address gives no answer. */
+const movedUnanswered = (tab: Tab) => movedOn(tab, "/moves");
+
+/** Its site moves the form on with a 307, and the new address takes it. */
+const movedReceived = (tab: Tab) => movedOn(tab, "/moves-on");
+
 function heardForms(): { heard: Heard; watch: Parameters<typeof openTab>[1]["forms"] } {
   const heard: Heard = { held: [], replaced: new Map(), ended: [], events: new EventEmitter() };
   const watch = {
@@ -381,6 +398,8 @@ export async function holdTab({ page, result }: { page: string; result: string }
     sentTwice,
     cancelledAtOpening,
     unanswered,
+    movedUnanswered,
+    movedReceived,
   };
   const seen: Record<string, unknown> = {};
   for (const [name, run] of Object.entries(runs)) {

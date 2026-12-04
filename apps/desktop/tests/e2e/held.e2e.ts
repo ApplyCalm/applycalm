@@ -48,6 +48,8 @@ const readSeen = Schema.decodeUnknownSync(
     ancestor: Schema.Struct({ childEnd: Schema.String }),
     sentTwice: Schema.Struct({ named: Schema.Boolean }),
     unanswered: Schema.Struct({ end: Schema.String, failed: Schema.Unknown }),
+    movedUnanswered: Schema.Struct({ end: Schema.String }),
+    movedReceived: Schema.Struct({ end: Schema.String }),
   }),
 );
 type Seen = ReturnType<typeof readSeen>;
@@ -153,8 +155,15 @@ void test("a form Send it let go whose site gives no answer ends with no answer,
   assert.equal(unanswered.length, 1);
 });
 
+void test("a form Send it let go that its site moves on ends as the new address answers", () => {
+  // A 307 sends the same form again, so the first site's answer is not the last.
+  assert.deepEqual([seen().movedUnanswered.end, seen().movedReceived.end], ["noAnswer", "sent"]);
+  const moved = forms.requests.filter((request) => request.path === "/moved-unanswered");
+  assert.equal(moved.length, 1);
+});
+
 void test("only the forms Send it let go reached the server", () => {
-  assert.equal(forms.requests.filter((request) => request.submit).length, 5);
+  assert.equal(forms.requests.filter((request) => request.submit).length, 6);
 });
 
 void test("the app never came to the front while the tests ran", neverInFront);

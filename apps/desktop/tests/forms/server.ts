@@ -114,6 +114,9 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A link the person follows that leads on to the restricted site's account page.
   else if (path === "/to-account")
     response.writeHead(302, { location: `http://www.linkedin.com:${port}/account` }).end();
+  // A form's site that moves it on, which Chromium sends again, body and all, to the new address.
+  else if (path === "/moves") response.writeHead(307, { location: "/moved-unanswered" }).end();
+  else if (path === "/moves-on") response.writeHead(307, { location: "/applications" }).end();
   else if (path === "/cv.pdf") {
     const attachment = { "content-disposition": 'attachment; filename="cv.pdf"' };
     response.writeHead(200, { "content-type": "application/pdf", ...attachment }).end("%PDF-1.4");
@@ -122,11 +125,12 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
 }
 
 /**
- * Answers a form sent to /unanswered, once its body has come, with bytes that are not HTTP, which
- * Chromium refuses without asking again, so the tab hears no answer. Gives whether `path` is that.
+ * Answers a form sent to /unanswered or /moved-unanswered, once its body has come, with bytes that
+ * are not HTTP, which Chromium refuses without asking again, so the tab hears no answer. Gives
+ * whether `path` is one.
  */
 function answerNothing(path: string, request: IncomingMessage): boolean {
-  if (path !== "/unanswered") return false;
+  if (path !== "/unanswered" && path !== "/moved-unanswered") return false;
   request.once("end", () => request.socket.end("No answer\r\n\r\n"));
   return true;
 }
