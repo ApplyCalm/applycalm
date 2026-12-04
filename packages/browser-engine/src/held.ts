@@ -52,10 +52,10 @@ const heldIn = new Map<number, Holding>();
 // each waits for its site's answer, which tells that the form was sent.
 const released = new Set<number>();
 const sending = new Map<number, Holding>();
-// The last form each tab held that ended unsent, by the id of the tab's page, whose line the tab's
-// next form takes, as the owner chose on 2026-12-04. A page that sends its form again ends the
-// held one before the newer reaches the guard, so the newer finds no form held to replace.
-const lapsed = new Map<number, string>();
+// The last form each tab held that ended unsent, kept by the tab's page so it goes when the tab
+// closes. The tab's next form takes its line, as the owner chose on 2026-12-04, since a page that
+// sends its form again ends the held one before the newer reaches the guard.
+const lapsed = new WeakMap<WebContents, string>();
 
 // A form's line names the host it goes to, or the whole address when it has none.
 function siteOf(url: string): string {
@@ -112,10 +112,10 @@ function replace(page: WebContents, frame: number | undefined): string | undefin
   return prior.form.id;
 }
 
-/** The last form the tab `tab` held that ended unsent, which its next form replaces, once. */
-function lapsedIn(tab: number): string | undefined {
-  const form = lapsed.get(tab);
-  lapsed.delete(tab);
+/** The last form `page`'s tab held that ended unsent, which its next form replaces, once. */
+function lapsedIn(page: WebContents): string | undefined {
+  const form = lapsed.get(page);
+  lapsed.delete(page);
   return form;
 }
 
@@ -127,7 +127,7 @@ export function holdForm(
   watch: FormWatch,
 ): void {
   const frame = details.frame?.frameTreeNodeId;
-  const replaced = replace(page, frame) ?? lapsedIn(page.id);
+  const replaced = replace(page, frame) ?? lapsedIn(page);
   const form = { id: randomUUID(), tab: page.id, site: siteOf(details.url) };
   const holding = { form, page, request: details.id, frame, answer, watch };
   held.set(form.id, holding);
@@ -155,7 +155,7 @@ export function sendForm(id: string): boolean {
 export function dropForms(): void {
   for (const holding of held.values()) {
     forget(holding);
-    if (!showsNothing(holding.page)) lapsed.set(holding.form.tab, holding.form.id);
+    if (!showsNothing(holding.page)) lapsed.set(holding.page, holding.form.id);
     cancelForm(holding.page, holding.answer);
     holding.watch.ended(holding.form, false);
   }
@@ -174,7 +174,7 @@ function failed(request: number): void {
   released.delete(request);
   const holding = heldRequests.get(request) ?? sending.get(request);
   if (holding === undefined) return;
-  if (heldRequests.has(request)) lapsed.set(holding.form.tab, holding.form.id);
+  if (heldRequests.has(request)) lapsed.set(holding.page, holding.form.id);
   forget(holding);
   sending.delete(request);
   holding.watch.ended(holding.form, false);
