@@ -403,7 +403,8 @@ void test(
     // Nor does a form the first tab sends into the popup by its name, as the press was the popup's,
     // to an address with a fragment too, which the request leaves out.
     const HELPER = "/choice-posts-here";
-    assert.deepEqual([consent["namedPath"], consent["namedHashPath"]], [HELPER, HELPER]);
+    const named = [consent["namedPath"], consent["namedHashPath"], consent["namedGonePath"]];
+    assert.deepEqual(named, [HELPER, HELPER, HELPER]);
     const tree = text(consent["tree"]);
     assert.match(tree, /checkbox "I agree to the privacy notice" \[checked\]/);
     assert.match(tree, /radio "Phone" \[checked\]/);

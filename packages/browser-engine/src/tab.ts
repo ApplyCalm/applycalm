@@ -110,24 +110,32 @@ function place(event: Event, item: DownloadItem, from: WebContents): void {
 
 // For each frame that a page of another tab sent somewhere, by the frame's id, that page and the
 // address: a page can send its form into a window it named, and the form leaves on that page's
-// presses (§4.4). Each frame has its own note, so another frame's navigation changes none.
-const sentInto = new Map<number, { readonly url: string; readonly page: WebContents }>();
+// presses (§4.4). No page when the frame that sent it was removed, so no press counts for it.
+// Each frame has its own note, so another frame's navigation changes none.
+const sentInto = new Map<
+  number,
+  { readonly url: string; readonly page: WebContents | undefined }
+>();
 
 /** An address without its fragment, which a request leaves out. */
 const unhashed = (url: string): string => url.split("#", 1)[0] ?? url;
 
-/** Notes which tab's page starts the navigation of `details` in `page`, when another tab's did. */
+/**
+ * Notes which tab's page starts the navigation of `details` in `page`, when it is not `page`:
+ * another tab's, or none known once the frame that started it was removed.
+ */
 function noteSender(page: WebContents, details: WebContentsWillFrameNavigateEventParams): void {
   if (details.frame === null) return;
   const id = details.frame.frameTreeNodeId;
   const from = details.initiator ? contents.fromFrame(details.initiator) : undefined;
-  if (from === undefined || from === page) sentInto.delete(id);
+  if (from === page) sentInto.delete(id);
   else sentInto.set(id, { url: unhashed(details.url), page: from });
 }
 
 /**
  * The page whose form `details` carries: the other tab's that sent its frame there, or its own.
- * None when another tab's page sent the frame to another address, so the form leaves on no press.
+ * None when that page is not known, or sent the frame to another address, so the form leaves on
+ * no press.
  */
 function senderOf(
   page: WebContents,
