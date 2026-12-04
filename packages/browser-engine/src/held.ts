@@ -177,17 +177,19 @@ function reached(request: number): void {
   holding.watch.ended(holding.form, "sent");
 }
 
-// The errors Chromium gives before any byte of a form leaves this computer: no network, a name it
-// cannot find, a connection refused or never made, or a certificate it refuses.
+// Errors Chromium gives only before any byte leaves this computer. ERR_INTERNET_DISCONNECTED can
+// also fire on a socket read after upload, so it stays out and ends as noAnswer.
 const NEVER_LEFT: ReadonlySet<string> = new Set([
-  "net::ERR_INTERNET_DISCONNECTED",
   "net::ERR_NAME_NOT_RESOLVED",
   "net::ERR_NAME_RESOLUTION_FAILED",
   "net::ERR_ADDRESS_UNREACHABLE",
   "net::ERR_CONNECTION_REFUSED",
   "net::ERR_CONNECTION_TIMED_OUT",
+  "net::ERR_PROXY_CONNECTION_FAILED",
 ]);
-const neverLeft = (error: string) => NEVER_LEFT.has(error) || error.startsWith("net::ERR_CERT_");
+/** Whether Chromium's `error` occurs only before any byte of a form can leave this computer. */
+export const neverLeft = (error: string): boolean =>
+  NEVER_LEFT.has(error) || error.startsWith("net::ERR_CERT_");
 
 /**
  * The request `request` ended with `error`, without its site's answer: a form held is gone, and
