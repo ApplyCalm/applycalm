@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- A made-up page with a form of its own and three frames, each holding a form its script may
+     send, as a page with a sign-in frame beside its application frame. The third frame's page
+     changes window.stop(). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane forms in frames</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label for="note">Note</label>
+      <input id="note" name="note" />
+    </form>
+    <iframe title="First form" src="/choice-posts-here"></iframe>
+    <iframe title="Second form" src="/choice-posts-here"></iframe>
+    <iframe title="Third form" src="/stops-nothing"></iframe>
+  </body>
+</html>
