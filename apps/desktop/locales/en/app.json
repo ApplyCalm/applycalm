@@ -193,7 +193,8 @@
     "heldAsThen": "Send it sends the form as it was then. To send your changes, press the form's own button.",
     "sendIt": "Send it",
     "heldSent": "Sent on your press: the form {{site}} tried to send",
-    "heldNotSent": "Not sent: the form {{site}} tried to send"
+    "heldNotSent": "Not sent: the form {{site}} tried to send",
+    "heldNoAnswer": "No answer from the site: the form {{site}} tried to send"
   },
   "site": {
     "question": "Is this the employer's site?",
