@@ -59,8 +59,9 @@ interface FillIds {
 }
 
 /**
- * The tab's tools of fill run `run`, as the agent drives the tab for `owner`. Acts and moves stop
- * once the tab is the person's, as after the agent's handoff. Each act that filled a field is
+ * The tab's tools of fill run `run`, as the agent drives the tab for `owner`. Reads, acts and
+ * moves stop once the tab is the person's, as after the agent's handoff, so the agent reads nothing
+ * the person types there (owner, after Claude's review of #115). Each act that filled a field is
  * kept, under the name the agent's latest read gave the field.
  */
 function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwner): BrowserRun {
@@ -73,6 +74,11 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwne
     handsOver: true,
     snapshot: () =>
       steps.inTurn(async () => {
+        try {
+          owner.agentMay();
+        } catch (cause) {
+          return personsTab(cause);
+        }
         const read = await base.snapshot();
         if ("read" in read) tree = read.read.tree;
         return read;
