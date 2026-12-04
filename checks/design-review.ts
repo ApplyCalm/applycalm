@@ -7,12 +7,30 @@ import type { TextFile } from "./messages.ts";
 const e2eCode = /^apps\/desktop\/tests\/e2e\/.*\.tsx?$/;
 const SHOWN = "apps/desktop/tests/e2e/shown.ts";
 const WAIT = String.raw`waitFor(?:Function|URL|Selector|Navigation)?`;
-const CALL = String.raw`\s*(?:<[^()]*>\s*)?(?:\?\.\s*)?\(`;
 const waitName = new RegExp(String.raw`^${WAIT}$`);
-const dottedWait = new RegExp(String.raw`\.\s*${WAIT}${CALL}`, "g");
-const bracketWait = new RegExp(String.raw`\[\s*(["'\x60])${WAIT}\1\s*\]${CALL}`, "g");
+// A member named as a wait is refused whatever follows it, as a call with a type of any shape.
+// In brackets the name may also stand in a type, so there it is refused only when called.
+const dottedWait = new RegExp(String.raw`\.\s*${WAIT}\b`, "g");
+const bracketWait = new RegExp(String.raw`\[\s*(["'\x60])${WAIT}\1\s*\]\s*(?:[(<]|\?\.)`, "g");
 /** What may stand before a regular expression, where a slash cannot be a division. */
 const beforePattern = /^$|[(,=:[!&|?{};+\-*%<>~^]$/;
+/** The words after which a slash opens a pattern, as in `return /x/`. */
+const KEYWORDS = new Set([
+  "return",
+  "typeof",
+  "instanceof",
+  "in",
+  "of",
+  "new",
+  "delete",
+  "void",
+  "throw",
+  "case",
+  "do",
+  "else",
+  "yield",
+  "await",
+]);
 
 interface Scan {
   readonly text: string;
@@ -88,11 +106,15 @@ function closing(scan: Scan, at: number): number {
   return -1;
 }
 
-/** The last character of code before `at`, or "" at the start. */
-function codeBefore(out: readonly string[], at: number): string {
-  let before = at - 1;
-  while (before >= 0 && /\s/.test(out[before] ?? "")) before -= 1;
-  return out[before] ?? "";
+/** Whether a slash at `at` opens a pattern: after an operator, a bracket or a keyword. */
+function opensPattern(out: readonly string[], at: number): boolean {
+  let end = at - 1;
+  while (end >= 0 && /\s/.test(out[end] ?? "")) end -= 1;
+  if (beforePattern.test(out[end] ?? "")) return true;
+  let start = end;
+  while (start >= 0 && /\w/.test(out[start] ?? "")) start -= 1;
+  // A property with a keyword's name, as `x.return`, is a value a slash divides.
+  return out[start] !== "." && KEYWORDS.has(out.slice(start + 1, end + 1).join(""));
 }
 
 /** Blanks one comment, string or pattern at `at`, or steps over one character of code. */
@@ -105,7 +127,7 @@ function step(scan: Scan, at: number): number {
     return end;
   }
   if (text[at] === '"' || text[at] === "'" || text[at] === "`") return quoted(scan, at);
-  if (text[at] === "/" && beforePattern.test(codeBefore(out, at))) {
+  if (text[at] === "/" && opensPattern(out, at)) {
     const end = patternEnd(text, at);
     blankOut(out, at + 1, end - 1);
     return end;

@@ -104,3 +104,26 @@ void test("a wait called in brackets inside a string, or named in a pattern, is 
   ].join("\n");
   assert.deepEqual(messagesOf(text), []);
 });
+
+void test("a wait given a type of any shape, or taken from its object, skips the review too", () => {
+  const text = [
+    "await page.waitForFunction<{ ready(): boolean }>(() => true);",
+    "await page.waitForFunction<() => boolean>(() => true);",
+    "await page.waitForFunction?.<boolean>(() => true);",
+    'await page["waitForFunction"]?.<boolean>(() => true);',
+    'await page["waitForFunction"]<() => boolean>(() => true);',
+    "await card.waitFor.call(card);",
+  ].join("\n");
+  assert.deepEqual(linesOf(text), [1, 2, 3, 4, 5, 6]);
+});
+
+void test("a pattern after a keyword is read as a pattern, whatever it holds", () => {
+  const text = [
+    "function blank(path: string) { return /^\\/*$/.test(path); }",
+    "await card.waitFor();",
+    "function tick(said: string) { return /`/.test(said); }",
+    "await card.waitFor();",
+    'function named(said: string) { return /page["waitFor"]()/.test(said); }',
+  ].join("\n");
+  assert.deepEqual(linesOf(text), [2, 4]);
+});
