@@ -1,0 +1,65 @@
+import { CircleAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import type { ErrorsSeen } from "../../shared/errors.ts";
+import { clock, count } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import { Button, Icon } from "@applycalm/ui";
+
+interface ErrorNoticeProps {
+  readonly seen: ErrorsSeen;
+  /** Opens the log file's folder, with the file chosen. */
+  readonly showFile: (() => void) | undefined;
+  readonly dismiss: (() => void) | undefined;
+}
+
+/**
+ * An error nothing caught in the app, above every pane, so the tab's page never covers it. The
+ * app kept running, and the log file on this computer holds the details (ARCHITECTURE §9).
+ */
+export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const at = (time: string) => clock(new Date(time), language);
+  const when =
+    seen.count === 1
+      ? t("errors.once", { time: at(seen.last) })
+      : t("errors.again", {
+          first: at(seen.first),
+          last: at(seen.last),
+          times: count(seen.count, language),
+        });
+  return (
+    <div
+      role="alert"
+      data-part="error-notice"
+      className="flex shrink-0 items-start gap-3 border-b border-line bg-raised px-4 py-3"
+    >
+      <Icon icon={CircleAlert} className="mt-0.5 text-danger" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-body font-medium">{t("errors.title")}</p>
+        {seen.written ? (
+          <p className="flex flex-wrap gap-x-1 text-small text-ink-muted">
+            {when} {t("errors.logged")}
+            <bdi dir="ltr" className="break-all">
+              {seen.file}
+            </bdi>
+          </p>
+        ) : (
+          <>
+            <p className="text-small text-ink-muted">{when}</p>
+            <p className="flex flex-wrap gap-x-1 text-small text-danger">
+              {t("errors.unwritten")}
+              <bdi dir="ltr" className="break-all">
+                {seen.file}
+              </bdi>
+            </p>
+          </>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-wrap justify-end gap-2">
+        {seen.written ? <Button onClick={showFile}>{t("errors.showFile")}</Button> : null}
+        <Button onClick={dismiss}>{t("errors.dismiss")}</Button>
+      </div>
+    </div>
+  );
+}
