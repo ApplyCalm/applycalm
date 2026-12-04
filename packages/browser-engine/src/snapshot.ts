@@ -22,8 +22,16 @@ export type SnapshotResult =
   /**
    * `page_changed`: a frame moved or went while the page was read, so nothing of it is given.
    * `read_timed_out`: the page gave no read within the reader's limit, as one still loading does.
+   * `persons_tab`: the tab is the person's, so the agent reads it no more (ARCHITECTURE §4.3).
    */
-  | { readonly refused: "restricted_site" | "no_page" | "page_changed" | "read_timed_out" };
+  | {
+      readonly refused:
+        | "restricted_site"
+        | "no_page"
+        | "page_changed"
+        | "read_timed_out"
+        | "persons_tab";
+    };
 
 export interface PageReader {
   readonly snapshot: () => Promise<SnapshotResult>;
