@@ -26,6 +26,7 @@ import {
   REVIEW,
 } from "./data/import.ts";
 import { SAVED_ANSWERS } from "./data/answers.ts";
+import { ERRORS } from "./data/errors.ts";
 import { previewCvsView } from "./data/cvs-view.ts";
 import { APPLICATIONS, NOW, PERSON, SETTLED, WORKING_ON } from "./data/index.ts";
 import { findKept } from "./data/others.ts";
@@ -35,6 +36,9 @@ interface PreviewProps {
   readonly route: string;
   readonly state: SettingsState;
 }
+
+/** A preview page of made-up data: its whole address, and the parts that name the page. */
+type MadeUpProps = PreviewProps & { readonly path: readonly string[] };
 
 /** An application in progress opens in the Workspace, and any other in its record. */
 function previewHref(application: Listed): string {
@@ -71,8 +75,8 @@ const SEARCHES: Readonly<Record<string, string>> = { search: "week", none: "pens
  * Saved answers on Maya's answers, by the address after "answers/": a search, the answers not
  * read, or an answer's form with "remove" for its dialog.
  */
-function PreviewAnswers({ route, state }: PreviewProps) {
-  const path = route.split("/").slice(1);
+function PreviewAnswers({ route, path: whole, state }: MadeUpProps) {
+  const path = whole.slice(1);
   const [id] = path;
   if (id === "failed")
     return <SavedAnswers route={route} state={state} answers={undefined} readFailed />;
@@ -121,9 +125,9 @@ function PreviewCvs({ route, id, state }: PreviewProps & { readonly id: string |
  * The Applications page on made-up data, with the record of the application the address names,
  * and with the CV it sent shown when "cv" comes after it.
  */
-function PreviewApplications({ route, state }: PreviewProps) {
+function PreviewApplications({ route, path, state }: MadeUpProps) {
   const { i18n } = useTranslation();
-  const [, id, part] = route.split("/");
+  const [, id, part] = path;
   const read = useCallback(
     async (application: string) => {
       const from = findKept(application)?.cv?.from;
@@ -148,8 +152,8 @@ function PreviewApplications({ route, state }: PreviewProps) {
   );
 }
 
-function MadeUpPage({ route, state }: PreviewProps) {
-  const [page, id, part] = route.split("/");
+function MadeUpPage({ route, path, state }: MadeUpProps) {
+  const [page, id, part] = path;
   if (page === "cv" && id === "import") {
     return (
       <ImportPage
@@ -163,9 +167,10 @@ function MadeUpPage({ route, state }: PreviewProps) {
   if (page === "workspace" && id === "new") return <NewWorkspace route={route} state={state} />;
   if (page === "workspace")
     return <Workspace route={route} openId={id} variant={part} state={state} />;
-  if (page === "applications") return <PreviewApplications route={route} state={state} />;
+  if (page === "applications")
+    return <PreviewApplications route={route} path={path} state={state} />;
   if (page === "profile") return <ProfilePage route={route} state={state} profile={PROFILE} />;
-  if (page === "answers") return <PreviewAnswers route={route} state={state} />;
+  if (page === "answers") return <PreviewAnswers route={route} path={path} state={state} />;
   if (page === "cv") return <PreviewCvs route={route} id={id} state={state} />;
   if (page === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
   return <NotDrawn route={route} current="workspace" state={state} />;
@@ -185,22 +190,33 @@ function FirstRun({ route, state }: PreviewProps) {
   return <NewWorkspace route={route} state={state} />;
 }
 
-const MADE_UP: FrameData = { workingOn: WORKING_ON, person: PERSON, base: "#preview/", now: NOW };
+const MADE_UP: FrameData = {
+  workingOn: WORKING_ON,
+  person: PERSON,
+  base: "#preview/",
+  now: NOW,
+  errors: undefined,
+};
 const FIRST_RUN_PREVIEW: FrameData = { ...FIRST_RUN, base: "#preview/first/" };
 
 /**
  * The preview pages of DESIGN.md step 4, on made-up data, and under first/ the pages of a first
- * run. Step 7 deletes them.
+ * run. Under error/, errors/ or error-lost/ a page shows the errors nothing caught. Step 7 deletes
+ * them.
  */
 export function Preview({ route, state }: PreviewProps) {
-  const firstRun = route.split("/")[0] === "first";
-  return (
-    <FrameDataContext value={firstRun ? FIRST_RUN_PREVIEW : MADE_UP}>
-      {firstRun ? (
+  const [first = "", ...rest] = route.split("/");
+  if (first === "first")
+    return (
+      <FrameDataContext value={FIRST_RUN_PREVIEW}>
         <FirstRun route={route} state={state} />
-      ) : (
-        <MadeUpPage route={route} state={state} />
-      )}
+      </FrameDataContext>
+    );
+  const seen = ERRORS[first];
+  const errors = seen === undefined ? undefined : { seen, showFile: undefined, dismiss: undefined };
+  return (
+    <FrameDataContext value={{ ...MADE_UP, errors }}>
+      <MadeUpPage route={route} path={seen === undefined ? [first, ...rest] : rest} state={state} />
     </FrameDataContext>
   );
 }

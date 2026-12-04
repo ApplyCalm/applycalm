@@ -16,6 +16,7 @@ import { NextStep } from "../applications/NextStep.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { ErrorNotice } from "./ErrorNotice.tsx";
 import { useFrameData } from "./frame-data.ts";
 
 export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
@@ -97,7 +98,7 @@ interface AppFrameProps {
 export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { workingOn, base, now } = useFrameData();
+  const { workingOn, base, now, errors } = useFrameData();
   const rows = workingOn.map((application) => ({
     id: application.id,
     href: `${base}workspace/${application.id}`,
@@ -122,7 +123,12 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
     />
   );
   return (
-    <Frame screen={screen} sidebar={sidebar} showSidebar={t("frame.showSidebar")}>
+    <Frame
+      screen={screen}
+      sidebar={sidebar}
+      showSidebar={t("frame.showSidebar")}
+      notice={errors === undefined ? undefined : <ErrorNotice {...errors} />}
+    >
       {children}
     </Frame>
   );
