@@ -259,9 +259,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   });
   handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, Number(id)));
-  handle(window, CHANNELS.sendHeldForm, HeldSendSchema, ({ application, form }) => {
-    services.held.send(Number(application), form);
-  });
+  handle(window, CHANNELS.sendHeldForm, HeldSendSchema, ({ application, form }) =>
+    services.held.send(Number(application), form),
+  );
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
     answeredQuestion(services, answering, given),
   );

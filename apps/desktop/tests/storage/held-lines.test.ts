@@ -126,9 +126,32 @@ void test("a form Send it let go whose site gave no answer is noted so", async (
 });
 
 void test("Send it on a form no line shows sends nothing and tells the page again", async () => {
-  const { application, held, told } = await lines((id) => id);
-  held.send(application, "c3d4");
+  const { application, held, told, notes } = await lines((id) => id);
+  await held.send(application, "c3d4");
   assert.deepEqual(told, [application]);
+  assert.deepEqual(await notes(), []);
+});
+
+void test("Send it notes that it let the form go before the form goes, and the page is told", async () => {
+  const { application, held, told, untilTold, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  await held.send(application, "4f0c");
+  assert.deepEqual(await notes(), [
+    { kind: "held", form: "4f0c", site: SITE },
+    { kind: "heldLetGo", form: "4f0c" },
+  ]);
+  assert.deepEqual(told, [application, application]);
+});
+
+void test("Send it on another application's form notes nothing", async () => {
+  const { workspace, held, untilTold, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const other = await atWork(workspace, "Orchard Lane");
+  await held.send(other, "4f0c");
+  assert.deepEqual(await notes(), [{ kind: "held", form: "4f0c", site: SITE }]);
+  assert.deepEqual(await notes(other), []);
 });
 
 void test("a form that replaces one on another application's line ends that one there, unsent", async () => {
