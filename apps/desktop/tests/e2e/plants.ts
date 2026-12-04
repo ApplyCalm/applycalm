@@ -60,3 +60,20 @@ export function plantFilledButton(): void {
     "display: block; margin-inline-start: -8px; padding: 4px 8px; border: 0; text-align: start; background: rgb(43, 74, 120); color: white";
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(column);
 }
+
+/** A preview screen kept in the page but not shown. */
+export function plantHiddenScreen(): void {
+  const screen = document.body.appendChild(document.createElement("div"));
+  screen.dataset["screen"] = "kestrel-hidden";
+  screen.textContent = "Kestrel Maps";
+  screen.hidden = true;
+}
+
+/** A field straight on the page, its light edge drawn for the page's dark ground. */
+export function plantFieldOnPage(): void {
+  const field = document.body.appendChild(document.createElement("input"));
+  field.id = "on-page";
+  field.setAttribute("aria-label", "Orchard Lane");
+  field.style.cssText =
+    "position: absolute; inset-block-start: 8px; inset-inline-start: 8px; border: 1px solid rgb(200, 200, 200); background: transparent";
+}
