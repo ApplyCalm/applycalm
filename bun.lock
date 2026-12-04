@@ -138,6 +138,12 @@
         "playwright-core": "1.65.1",
       },
     },
+    "spikes/held-post": {
+      "name": "spike-held-post",
+      "dependencies": {
+        "electron": "45.4.1",
+      },
+    },
     "spikes/opencode-lockdown": {
       "name": "spike-opencode-lockdown",
       "dependencies": {
@@ -1066,6 +1072,8 @@
     "spike-electron-e2e": ["spike-electron-e2e@workspace:spikes/electron-e2e"],
 
     "spike-electron-snapshot": ["spike-electron-snapshot@workspace:spikes/electron-snapshot"],
+
+    "spike-held-post": ["spike-held-post@workspace:spikes/held-post"],
 
     "spike-opencode-lockdown": ["spike-opencode-lockdown@workspace:spikes/opencode-lockdown"],
 
