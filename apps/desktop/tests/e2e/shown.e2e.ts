@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
-import { plantOffLine, plantSlowFade, plantStillFade } from "./plants.ts";
+import {
+  plantEndlessFonts,
+  plantLateFade,
+  plantOffLine,
+  plantSlowFade,
+  plantStillFade,
+} from "./plants.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -40,9 +46,36 @@ void test("a wait whose page still moves past the wait's limit fails at once", L
   try {
     await shown(app.page.locator("[data-screen]"));
     await app.page.evaluate(plantSlowFade);
-    await assert.rejects(shown(app.page.locator("#slow"), { timeout: 2000 }), /runs past/);
+    await assert.rejects(
+      shown(app.page.locator("#slow"), { timeout: 2000 }),
+      /: slow fade runs past/,
+    );
+    // The slow fade ends here, so only the still one can fail the next wait.
+    await app.page.evaluate(() => {
+      for (const animation of document.getAnimations()) animation.cancel();
+    });
     await app.page.evaluate(plantStillFade);
-    await assert.rejects(shown(app.page.locator("#still"), { timeout: 2000 }), /runs past/);
+    await assert.rejects(
+      shown(app.page.locator("#still"), { timeout: 2000 }),
+      /: still fade runs past/,
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+void test("the time the screen took to show counts toward the wait's limit", LIMIT, async () => {
+  const app = await startApp(freshFolder("shown-late"), { language: "en", appearance: "light" });
+  try {
+    await shown(app.page.locator("[data-screen]"));
+    await app.page.evaluate(plantLateFade);
+    // The line shows after 2 s of the 3 s, and its fade needs 2 s, more than the 1 s left.
+    await assert.rejects(
+      shown(app.page.locator("#late"), { timeout: 3000 }),
+      /: late fade runs past the wait's 3000 ms/,
+    );
+    await app.page.evaluate(plantEndlessFonts);
+    await assert.rejects(shown(app.page.locator("#late"), { timeout: 2000 }), /: fonts runs past/);
   } finally {
     await app.close();
   }

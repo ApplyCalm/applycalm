@@ -25,9 +25,21 @@ export function reviewPagesAt(address: string): void {
  * within `bound` ms, and gives the names of those that would run past it.
  */
 async function atRest(bound: number): Promise<string[]> {
+  const deadline = performance.now() + bound;
+  const left = () => Math.max(0, deadline - performance.now());
+  /** Whether `wait` settles before the deadline. */
+  const inTime = async (wait: Promise<unknown>) => {
+    let timer = 0;
+    const late = new Promise<boolean>((resolve) => {
+      timer = window.setTimeout(resolve, left(), false);
+    });
+    const settled = await Promise.race([wait.then(() => true), late]);
+    window.clearTimeout(timer);
+    return settled;
+  };
   // Laying the page out starts the loads of the fonts its text needs, which `ready` then awaits.
   document.body.getBoundingClientRect();
-  await document.fonts.ready;
+  if (!(await inTime(document.fonts.ready))) return ["fonts"];
   // A paused animation never finishes, and the picture tests pause every one.
   const ending = document
     .getAnimations()
@@ -36,37 +48,40 @@ async function atRest(bound: number): Promise<string[]> {
         animation.playState === "running" && animation.effect?.getTiming().iterations !== Infinity,
     )
     .map((animation) => {
-      const end = animation.effect?.getComputedTiming().endTime;
-      const now = animation.currentTime;
       const name =
         animation instanceof CSSAnimation
           ? animation.animationName
           : animation instanceof CSSTransition
             ? animation.transitionProperty
             : animation.id || "an animation";
-      const left =
-        typeof end === "number" && typeof now === "number"
-          ? (end - now) / Math.abs(animation.playbackRate)
-          : 0;
-      return { animation, name, left };
+      const end = animation.effect?.getComputedTiming().endTime;
+      const now = animation.currentTime;
+      const rate = animation.playbackRate;
+      // One run backwards ends at its start, and one at no speed never ends.
+      let runs = 0;
+      if (typeof end === "number" && typeof now === "number")
+        runs = rate === 0 ? Infinity : rate > 0 ? (end - now) / rate : now / -rate;
+      return { animation, name, runs };
     });
-  if (ending.some((one) => one.left > bound)) return ending.map((one) => one.name);
+  if (ending.some((one) => one.runs > left())) return ending.map((one) => one.name);
   // A cancelled animation has stopped as well, which is all the wait is for.
-  let timer = 0;
-  await Promise.race([
-    Promise.allSettled(ending.map((one) => one.animation.finished)),
-    new Promise((resolve) => (timer = window.setTimeout(resolve, bound))),
-  ]);
-  window.clearTimeout(timer);
+  await inTime(Promise.allSettled(ending.map((one) => one.animation.finished)));
   return ending
     .filter((one) => !/^(finished|idle)$/.test(one.animation.playState))
     .map((one) => one.name);
 }
 
-/** Fails with each design flaw the app's own page shows now. A site's page is not the app's to judge. */
-async function review(page: Page, limit = WAIT_MS): Promise<void> {
+/** The limit of a wait given `timeout`. Playwright reads 0 as no limit, and the review keeps its own. */
+const limitOf = (timeout: number | undefined) =>
+  timeout === undefined || timeout === 0 ? WAIT_MS : timeout;
+
+/**
+ * Fails with each design flaw the app's own page shows now, within what is left of the wait's
+ * `limit` that began at `start`. A site's page is not the app's to judge.
+ */
+async function review(page: Page, start: number, limit: number): Promise<void> {
   if (![...appAddresses].some((address) => page.url().startsWith(address))) return;
-  const late = await page.evaluate(atRest, limit);
+  const late = await page.evaluate(atRest, Math.max(0, limit - (Date.now() - start)));
   assert.deepEqual(late, [], `${page.url()}: ${late.join(", ")} runs past the wait's ${limit} ms`);
   const drawn = drawnFrom(await page.evaluate(seen, LOOKED_AT));
   const key = createHash("sha256").update(JSON.stringify(drawn)).digest("hex");
@@ -81,8 +96,9 @@ export async function shown(
   locator: Locator,
   options?: Parameters<Locator["waitFor"]>[0],
 ): Promise<void> {
+  const start = Date.now();
   await locator.waitFor(options);
-  await review(locator.page(), options?.timeout);
+  await review(locator.page(), start, limitOf(options?.timeout));
 }
 
 /** Waits for the page's address as Playwright's `waitForURL` does, then reviews the page. */
@@ -91,8 +107,9 @@ export async function shownAt(
   address: Parameters<Page["waitForURL"]>[0],
   options?: Parameters<Page["waitForURL"]>[1],
 ): Promise<void> {
+  const start = Date.now();
   await page.waitForURL(address, options);
-  await review(page, options?.timeout);
+  await review(page, start, limitOf(options?.timeout));
 }
 
 type Values = Readonly<Record<string, string | number>>;
@@ -104,6 +121,7 @@ export async function shownWhen(
   values: Values = {},
   options?: { readonly timeout?: number },
 ): Promise<void> {
+  const start = Date.now();
   await page.waitForFunction(test, values, options);
-  await review(page, options?.timeout);
+  await review(page, start, limitOf(options?.timeout));
 }
