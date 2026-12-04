@@ -36,6 +36,10 @@ void test("Greenhouse's playbook ships its facts and its text, and none of the g
   assert.ok(guidance.includes("## Form quirks"));
   assert.ok(guidance.endsWith("The agent does not click the final button. The user does."));
   assert.ok(!guidance.includes("allowed_buttons:"));
+  assert.ok(!guidance.includes("Open the box"));
+  assert.ok(!guidance.includes("then click the button"));
+  assert.ok(guidance.includes("drawn_list"));
+  assert.ok(guidance.includes("button_needs_human"));
 });
 
 const FRONT = [

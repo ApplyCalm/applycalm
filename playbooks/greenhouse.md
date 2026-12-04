@@ -24,14 +24,14 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 ## Reading the job description
 
 - The description usually sits above the form on the same page.
-- If the form is hidden behind an **Apply for this job** button, read the full description first, then click the button.
+- If the form is hidden behind an **Apply for this job** button, read the full description first, then hand over with `ac_handoff` using `button_needs_human` while this playbook is still a draft.
 - If the form is embedded in a frame on the employer's site, make sure `ac_browser_snapshot` includes the frame's content.
 
 ## Form quirks
 
 - **CV upload.** Upload the approved `resume.pdf` from this application's folder. Wait until the file name appears before continuing. If an "autofill from resume" feature runs, check every field again afterwards, because it can overwrite tailored values.
-- **Location.** Often a search box with suggestions. Type the city, wait for the suggestions to appear in the next snapshot, and choose the matching option. Do not leave free text.
-- **Searchable dropdowns.** Open the box, type the answer, choose the option from the list, and confirm in the next snapshot that it was selected.
+- **Location.** Often a custom suggestion list the page draws itself. ApplyCalm refuses clicking or choosing in custom drawn lists (`drawn_list`). If it is a plain text box or native `<select>`, fill it; otherwise leave it for the person and name it in your handoff summary.
+- **Searchable dropdowns.** ApplyCalm only chooses in native `<select>` elements and refuses custom dropdown lists (`drawn_list`). Fill the remaining fields, then list any skipped dropdowns when you call `ac_handoff` so the person picks them before submitting.
 - **School, degree, discipline.** If the user's exact entry is not offered, do not pick a near match on your own. Ask the user with `ac_ask_user`.
 - **Screening questions.** Call `ac_qa_lookup` first. For any question without a saved answer, call `ac_ask_user` with a draft grounded in the profile. Do not guess.
 - **Voluntary demographic questions.** Never guess. Use the user's saved choice if one exists. Otherwise ask.
