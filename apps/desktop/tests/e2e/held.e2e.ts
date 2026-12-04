@@ -1,7 +1,7 @@
 // Forms a page sends with no press of the person's, held for Send it (ARCHITECTURE §4.4), in a
 // tab of tab-host.ts. Its forms reach the form server on purpose, so it has a server of its own.
 import assert from "node:assert/strict";
-import { before, test } from "node:test";
+import { after, before, test } from "node:test";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, watchFront } from "./app.ts";
@@ -9,6 +9,9 @@ import { holdInHost } from "./tab-host-run.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
 
 const Chose = { answer: Schema.Unknown, actMs: Schema.Number };
 const Loaded = { sent: Schema.Boolean, title: Schema.Unknown, ended: Schema.String };
@@ -182,7 +185,3 @@ void test("only the forms Send it let go reached the server", () => {
 });
 
 void test("the app never came to the front while the tests ran", neverInFront);
-
-void test("the form server stops", async () => {
-  await forms.close();
-});
