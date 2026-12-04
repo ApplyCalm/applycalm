@@ -141,6 +141,14 @@ export function HeldForm({ item }: { readonly item: Item<"held"> }) {
         <span>{t("feed.heldNotSent", { site: item.site })}</span>
       </p>
     );
+  if (item.noAnswer !== undefined)
+    return (
+      <p className="flex items-baseline gap-2 text-small">
+        <When at={item.noAnswer} />
+        <Icon icon={CircleAlert} className="mt-0.5 self-start text-attention" />
+        <span>{t("feed.heldNoAnswer", { site: item.site })}</span>
+      </p>
+    );
   return (
     <article className={CARD}>
       <h2 className={`flex items-center gap-2 ${HEADING}`}>

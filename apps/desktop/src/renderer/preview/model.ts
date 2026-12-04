@@ -150,6 +150,7 @@ export type FeedItem =
    * A page of `site` sent a form no one pressed to send, and ApplyCalm held it, so the tab is the
    * person's. Send it sends that form once, and `sent` is when (ARCHITECTURE §4.4). `notSent` is
    * when it ended unsent: Hand back or a new turn dropped it, or its page was left or closed.
+   * `noAnswer` is when the form Send it let go ended with no answer from the site.
    */
   | {
       readonly kind: "held";
@@ -159,6 +160,7 @@ export type FeedItem =
       readonly form: string;
       readonly sent?: Date;
       readonly notSent?: Date;
+      readonly noAnswer?: Date;
     }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
   | { readonly kind: "provider"; readonly at: Date; readonly provider: string }
