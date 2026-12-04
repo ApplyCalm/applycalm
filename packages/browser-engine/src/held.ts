@@ -17,8 +17,11 @@ export interface HeldForm {
 export interface FormWatch {
   /** Whether a line can show a form held now. When none can, a refused form is cancelled. */
   readonly takes: () => boolean;
-  /** `form` is held. It replaces the form its tab held, which is cancelled and never ended. */
-  readonly held: (form: HeldForm) => void;
+  /**
+   * `form` is held. It replaces the form its tab held, whose id is `replaced`, which is cancelled
+   * and never ended. A form Send it let go is held no more, so a newer one replaces none.
+   */
+  readonly held: (form: HeldForm, replaced: string | undefined) => void;
   /**
    * `form`, matched by its id, reached its site after Send it, or is gone: dropped, its page
    * left, closed or stopped. A form the person sent can end after a newer one took its tab's line.
@@ -85,14 +88,18 @@ function stopIn(holding: Holding): void {
   void frame.executeJavaScript("window.stop(); null").then(cancel, cancel);
 }
 
-/** Lets go of the form `page`'s tab held, since its frame `frame` sent a newer one. */
-function replace(page: WebContents, frame: number | undefined): void {
+/**
+ * Lets go of the form `page`'s tab held, since its frame `frame` sent a newer one, and answers
+ * with that form's id.
+ */
+function replace(page: WebContents, frame: number | undefined): string | undefined {
   const prior = heldIn.get(page.id);
-  if (prior === undefined) return;
+  if (prior === undefined) return undefined;
   forget(prior);
   // A newer form from the same frame has already ended the older one's navigation.
   if (prior.frame === frame) prior.answer({ cancel: true });
   else stopIn(prior);
+  return prior.form.id;
 }
 
 /** Holds the request of `details`, a form `page` sent, in place of any its tab held. */
@@ -103,13 +110,13 @@ export function holdForm(
   watch: FormWatch,
 ): void {
   const frame = details.frame?.frameTreeNodeId;
-  replace(page, frame);
+  const replaced = replace(page, frame);
   const form = { id: randomUUID(), tab: page.id, site: siteOf(details.url) };
   const holding = { form, page, request: details.id, frame, answer, watch };
   held.set(form.id, holding);
   heldRequests.set(details.id, holding);
   heldIn.set(page.id, holding);
-  watch.held(form);
+  watch.held(form, replaced);
 }
 
 /** The person's Send it: lets the form `id` go, once. False when no form `id` is held. */
