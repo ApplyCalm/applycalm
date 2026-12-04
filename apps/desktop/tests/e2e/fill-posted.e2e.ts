@@ -19,6 +19,7 @@ import {
   toFill,
   turnsIn,
   type,
+  untilEnded,
 } from "./fill-steps.ts";
 import { endings, heard, kindsShown } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -131,6 +132,28 @@ void test(
       assert.match(JSON.stringify(clicked), /This is for the person/);
       assert.match(JSON.stringify(chose), /The tab is the person's now/);
       assert.equal(await tabPage(app, HERE).locator("#start").inputValue(), "");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// The owner chose on 2026-12-04, after Claude's review of #115, that the agent reads the tab no
+// more once it is the person's, so it reads nothing the person types there (§4.3).
+void test(
+  "once a refused button or the agent's handoff gives the person the tab, a read of it is refused",
+  LIMIT,
+  async () => {
+    const turn = { calls: [read, click("Send"), read, handoff("button_needs_human", LEFT), read] };
+    const app = await appWith("fill-refused-read", "en", turnsIn("en", HERE, [turn]));
+    try {
+      await toFill(app.page, messagesOf("en"), HERE, "handoff");
+      await untilEnded(app.page, "ended");
+      // The fill turn's three reads, after the first turn's own.
+      const [first, ...after] = heard(app.userData, "ac_browser_snapshot").slice(-3);
+      assert.doesNotMatch(JSON.stringify(first), /the person's now/);
+      assert.equal(after.length, 2);
+      for (const reply of after) assert.match(JSON.stringify(reply), /The tab is the person's now/);
     } finally {
       await app.close();
     }
