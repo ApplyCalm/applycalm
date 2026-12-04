@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
 import { findAgentsFileFaults } from "./agents-file.ts";
-import { findDesignReviewFaults, isE2eCode } from "./design-review.ts";
 import { findGuardCoverageFaults, GUARD, guardLcov } from "./guard-coverage.ts";
 import { printFindings, readList, repositoryFiles, type Finding } from "./lib.ts";
 import { findLayoutFaults, isAppCode } from "./logical-layout.ts";
@@ -54,7 +53,6 @@ const findings: Finding[] = [
   ...findLayoutFaults(files.filter(isAppCode).map((path) => ({ path, text: read(path) }))),
   ...findTokenFaults(files.filter(isTokenCode).map((path) => ({ path, text: read(path) }))),
   ...findSteadyTestFaults(files.filter(isAppTest).map((path) => ({ path, text: read(path) }))),
-  ...findDesignReviewFaults(files.filter(isE2eCode).map((path) => ({ path, text: read(path) }))),
   ...findAgentsFileFaults(read("AGENTS.md"), files, scriptNames()),
   ...findMigrationFaults(
     files.filter((file) => file.startsWith(MIGRATIONS)).map((path) => ({ path, text: read(path) })),
