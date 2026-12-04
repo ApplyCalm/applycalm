@@ -23,6 +23,9 @@ import { pageEnds } from "./tab-crash.ts";
 import { ownAsPerson } from "./tab-owner.ts";
 
 const SIZE = { width: 1000, height: 800 };
+const HIDDEN = { show: false, ...SIZE, webPreferences: { backgroundThrottling: false } };
+// No line shows a form here, so the guard cancels each form it refuses.
+const NO_LINE = { takes: () => false, held: () => undefined, ended: () => undefined };
 
 interface Run {
   /** The employer's page the tab opens. */
@@ -430,16 +433,13 @@ function placeDownloads(folder: string) {
 }
 
 export async function readTab({ page, result, restricted }: Run): Promise<void> {
-  const window = new BrowserWindow({
-    show: false,
-    ...SIZE,
-    webPreferences: { backgroundThrottling: false },
-  });
+  const window = new BrowserWindow(HIDDEN);
   const downloads = placeDownloads(join(dirname(result), "downloading"));
   const tab = openTab(window, {
     onState: () => undefined,
     downloads: downloads.place,
     personDrives: () => false,
+    forms: NO_LINE,
   });
   tab.place({ x: 0, y: 0, ...SIZE });
   const reader = pageReaderFor(tab.page);

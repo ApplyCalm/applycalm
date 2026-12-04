@@ -49,6 +49,8 @@ const PAGES = {
   "object-posts": {},
   "wheel-posts": { action: "/applications" },
   "drawn-list": { action: "/applications" },
+  "frame-forms": { action: "/applications" },
+  "stops-nothing": { action: "/applications" },
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 

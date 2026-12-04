@@ -1,5 +1,6 @@
 // The main process's side of the built-in browser: one tab for the open application.
 import { addressToOpen } from "@applycalm/browser-engine/address";
+import type { FormWatch } from "@applycalm/browser-engine/held";
 import {
   type BrowserTab,
   openTab,
@@ -23,6 +24,7 @@ export interface BrowserOptions {
   readonly downloads: PlaceDownload;
   /** Whether no turn of the agent's is at work, or the person took the tab, so a form may post. */
   readonly personDrives: () => boolean;
+  readonly forms: FormWatch;
 }
 
 /**
