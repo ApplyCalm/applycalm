@@ -1,5 +1,6 @@
 // The frame of a first run, before the person has an application or a profile.
 import assert from "node:assert/strict";
+import { chmodSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
 
@@ -58,5 +59,19 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+// The data folder holds the settings, the tab's sign-ins and the runs beside the workspace.
+void test("the app makes its data folder the person's alone as it starts", LIMIT, async () => {
+  const folder = freshFolder("first-run-private");
+  chmodSync(folder, 0o755);
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  try {
+    await setPageSize(app.page, { width: 1280, height: 800 });
+    await openScreen(app.page, "first");
+    assert.equal(statSync(folder).mode & 0o777, 0o700);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);
