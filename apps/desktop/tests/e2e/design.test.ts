@@ -245,6 +245,21 @@ void test("a tab that fills under the pointer shows its corners then, and one th
   assert.deepEqual(edgeFaults(tab({ hoverFill: CLEAR })), never);
 });
 
+void test("a fill under the pointer shows nothing on a row the pointer fills the same", () => {
+  const sunken = "rgb(239, 237, 231)";
+  const row = [
+    page,
+    block(0, 0, 0, { box: { x: 0, y: 0, width: 400, height: 48 }, hoverFill: sunken }),
+    block(1, 16, 8, {
+      radius: 6,
+      name: "li",
+      box: { x: 16, y: 8, width: 74, height: 32 },
+      hoverFill: sunken,
+    }),
+  ];
+  assert.deepEqual(edgeFaults(row), ["li has corners of 6 px that no edge, fill or shadow shows"]);
+});
+
 void test("a framed block that pushes what it holds to its end still starts at its frame", () => {
   const column = [
     page,
