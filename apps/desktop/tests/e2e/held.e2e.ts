@@ -51,6 +51,7 @@ const readSeen = Schema.decodeUnknownSync(
     movedUnanswered: Schema.Struct({ end: Schema.String }),
     movedReceived: Schema.Struct({ end: Schema.String }),
     refused: Schema.Struct({ end: Schema.String }),
+    movedNowhere: Schema.Struct({ end: Schema.String }),
     closedOnItsWay: Schema.Struct({ end: Schema.String }),
   }),
 );
@@ -166,6 +167,10 @@ void test("a form Send it let go that its site moves on ends as the new address 
 
 void test("a form Send it let go whose connection is refused never left this computer, so it ends unsent", () => {
   assert.equal(seen().refused.end, "unsent");
+});
+
+void test("a form Send it let go that its site had and moved on to an address that refuses it ends with no answer", () => {
+  assert.equal(seen().movedNowhere.end, "noAnswer");
 });
 
 void test("a form Send it let go whose tab closes before its site answers ends with no answer", () => {
