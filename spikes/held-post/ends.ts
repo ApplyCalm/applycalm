@@ -105,5 +105,7 @@ async function run(): Promise<void> {
 }
 
 if (process.platform === "darwin") app.setActivationPolicy("accessory");
+// Closing the only window would quit the app before `close` mode reaches the release.
+app.on("window-all-closed", () => undefined);
 // A top-level await before "ready" holds the ready event back, so the run starts from it.
 app.once("ready", () => void run());
