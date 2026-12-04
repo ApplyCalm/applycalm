@@ -18,8 +18,9 @@ export interface FormWatch {
   /** Whether a line can show a form held now. When none can, a refused form is cancelled. */
   readonly takes: () => boolean;
   /**
-   * `form` is held. It replaces the form its tab held, whose id is `replaced`, which is cancelled
-   * and never ended. A form Send it let go is held no more, so a newer one replaces none.
+   * `form` is held. It takes the line of the form `replaced`: the one its tab held, which is
+   * cancelled and never ended, or else the last one its tab held that ended unsent. A form Send it
+   * let go is held no more, so a newer one replaces none.
    */
   readonly held: (form: HeldForm, replaced: string | undefined) => void;
   /**
@@ -51,6 +52,10 @@ const heldIn = new Map<number, Holding>();
 // each waits for its site's answer, which tells that the form was sent.
 const released = new Set<number>();
 const sending = new Map<number, Holding>();
+// The last form each tab held that ended unsent, by the id of the tab's page, whose line the tab's
+// next form takes, as the owner chose on 2026-12-04. A page that sends its form again ends the
+// held one before the newer reaches the guard, so the newer finds no form held to replace.
+const lapsed = new Map<number, string>();
 
 // A form's line names the host it goes to, or the whole address when it has none.
 function siteOf(url: string): string {
@@ -102,6 +107,13 @@ function replace(page: WebContents, frame: number | undefined): string | undefin
   return prior.form.id;
 }
 
+/** The last form the tab `tab` held that ended unsent, which its next form replaces, once. */
+function lapsedIn(tab: number): string | undefined {
+  const form = lapsed.get(tab);
+  lapsed.delete(tab);
+  return form;
+}
+
 /** Holds the request of `details`, a form `page` sent, in place of any its tab held. */
 export function holdForm(
   page: WebContents,
@@ -110,7 +122,7 @@ export function holdForm(
   watch: FormWatch,
 ): void {
   const frame = details.frame?.frameTreeNodeId;
-  const replaced = replace(page, frame);
+  const replaced = replace(page, frame) ?? lapsedIn(page.id);
   const form = { id: randomUUID(), tab: page.id, site: siteOf(details.url) };
   const holding = { form, page, request: details.id, frame, answer, watch };
   held.set(form.id, holding);
@@ -139,7 +151,10 @@ export function dropForms(): void {
     forget(holding);
     const { page } = holding;
     if (!page.isDestroyed() && page.getURL() === "") page.close();
-    else cancelForm(page, holding.answer);
+    else {
+      cancelForm(page, holding.answer);
+      lapsed.set(holding.form.tab, holding.form.id);
+    }
     holding.watch.ended(holding.form, false);
   }
 }
@@ -157,6 +172,7 @@ function failed(request: number): void {
   released.delete(request);
   const holding = heldRequests.get(request) ?? sending.get(request);
   if (holding === undefined) return;
+  if (heldRequests.has(request)) lapsed.set(holding.form.tab, holding.form.id);
   forget(holding);
   sending.delete(request);
   holding.watch.ended(holding.form, false);
