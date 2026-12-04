@@ -120,6 +120,6 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-04 The error log moves a full file aside through the file it opened, never by its path again (CodeQL on 115).
 - 2026-12-04 A click on a list the page draws itself is refused and the tab stays the agent's, as the owner chose (CodeRabbit on 115).
 - 2026-12-04 After a button the guard refused, the bar shows the person driving and a tab the page opens shows at once (council on 115).
-- 2026-12-04 A fill turn's tab steps run one at a time, so a step sent with a refused button finds the tab the person's (council on 115).
