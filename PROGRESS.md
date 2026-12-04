@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 34. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, 82's watch of who drives the tab (ARCHITECTURE §4.3), 110's frame watch, 111's `posts.ts`, `tab.ts`, `actTab`, `inRead` and `PAGE_POSTED` words, 112's act end checks, reader's end, turn gate, `leaveWork`, `tab.ts`, `personDrives` words and migrations check, and `guard-posts`' `job-ipc.ts` Hand back, `presses.ts`, `owner.ts`, `tab.ts`, `navigate.ts`, `actTab` and `PAGE_POSTED` words, and `refused-forms`' `owner.ts`, `job-fill.ts`, `act.ts`, the guard's keys, act and read words and `frames.ts`, and `held-forms`' `held.ts`, `tab.ts`, `held-lines.ts`, `heldFor` and drops. Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95 and 113 wait for the owner.
 
-Now: upgraded transitive `cross-spawn` to 7.1.2 for GHSA-w3gc-668g-rf8f; next private file modes and Greenhouse playbook.
+Now: ignore `GHSA-c6wh-w8c3-cv3g` in `security.yml` as approved, then merge open PRs.
 
 ## Next
 
@@ -16,7 +16,7 @@ Now: upgraded transitive `cross-spawn` to 7.1.2 for GHSA-w3gc-668g-rf8f; next pr
 2. When Phase 1 packages the desktop app, give it the bundle ID `com.applycalm.desktop` and apply the findings in [spikes/electron-package](./spikes/electron-package/README.md).
 3. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
-5. In the audit step in `.github/workflows/security.yml`, remove `--ignore=GHSA-g3hv-75wg-m249` once `electron-builder` depends on `minimatch` 11.0.1 or later, and `--ignore=GHSA-c859-jr93-m5j4` once it depends on 11.0.8 or later.
+5. In the audit step in `.github/workflows/security.yml`, remove `--ignore=GHSA-g3hv-75wg-m249` once `electron-builder` depends on `minimatch` 11.0.1 or later, `--ignore=GHSA-c859-jr93-m5j4` once it depends on 11.0.8 or later, and `--ignore=GHSA-c6wh-w8c3-cv3g` once it depends on `glob` 15.0.0 or later.
 6. When Phase 1 builds the Codex profile, apply the findings in [spikes/codex-lockdown](./spikes/codex-lockdown/README.md). The owner chose on 2026-12-02 that ApplyCalm writes its own Codex client, which ARCHITECTURE §3.1 says.
 7. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
 8. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
@@ -121,5 +121,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-05 Upgraded transitive `cross-spawn` from 7.1.0 to 7.1.2 in `bun.lock` to clear GHSA-w3gc-668g-rf8f.
-- 2026-12-04 The agent's words in the feed take the direction of their own language, so English reads left to right in the Arabic app.
+- 2026-12-05 Ignored build-time `glob` advisory GHSA-c6wh-w8c3-cv3g in `.github/workflows/security.yml` until `electron-builder` depends on `glob` 15.0.0 or later.
