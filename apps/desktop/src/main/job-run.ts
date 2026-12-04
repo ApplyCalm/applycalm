@@ -314,9 +314,11 @@ async function leaveWork(
   if (!latest()) return false;
   await stopTurn(runs, application, "byPerson");
   if (!latest()) return false;
-  // Out of work, as after a closed posting, no form held is the person's to send (§4.4).
-  dropForms();
+  // Out of work, as after a closed posting, no form held is the person's to send (§4.4). A move
+  // from one status out of work to another, or one that fails, drops none.
+  const leaving = AT_WORK.includes(await runs.options.workspace(statusOf(application)));
   await move();
+  if (leaving) dropForms();
   return true;
 }
 
