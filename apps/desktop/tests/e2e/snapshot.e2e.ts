@@ -383,9 +383,9 @@ void test(
     assert.deepEqual(consent["arrow"], { handoff: "site_not_confirmed" });
     assert.doesNotMatch(text(consent["afterArrow"]), /radio "[^"]*" \[checked\]/);
     for (const done of ["agree", "phone", "scroll"]) assert.deepEqual(consent[done], ACTED, done);
-    // A dropdown that is not a <select> needs clicks, so it goes to the person, as the owner chose
-    // on 2026-12-02.
-    assert.deepEqual(consent["country"], { handoff: "button_needs_human" });
+    // A dropdown that is not a <select> needs clicks, so the act is refused and the tab stays the
+    // agent's, as the owner chose on 2026-12-04.
+    assert.deepEqual(consent["country"], { refused: "drawn_list" });
     // The choice is made, and the form the page then sends is the person's to send (§4.4).
     const posted = { handoff: "button_needs_human", pagePosted: true };
     assert.deepEqual([consent["posting"], consent["chose"]], [posted, "March"]);
