@@ -345,13 +345,17 @@ export async function startApp(
  * Starts the dev build that `bun run desktop:dev` runs, hidden, on `userData`, with its page
  * from `devUrl`, and gives the first page its window opens. The test runner is Electron itself.
  */
-export async function startDevApp(userData: string, devUrl: string): Promise<RunningApp> {
+export async function startDevApp(
+  userData: string,
+  devUrl: string,
+  cues: Cues = {},
+): Promise<RunningApp> {
   const main = join(desktop, "dist", "dev-test", "main.js");
   if (!existsSync(main))
     throw new Error("No dev build. Run bun apps/desktop/scripts/build.ts --test");
   const child = spawn(process.execPath, [main, "--remote-debugging-port=0"], {
     stdio: ["ignore", "ignore", "pipe"],
-    env: { ...backgroundEnv(userData, {}), APPLYCALM_DEV_URL: devUrl },
+    env: { ...backgroundEnv(userData, cues), APPLYCALM_DEV_URL: devUrl },
   });
   let browser: Browser | undefined;
   try {
@@ -360,8 +364,9 @@ export async function startDevApp(userData: string, devUrl: string): Promise<Run
     const opened = browser;
     const close = async () => {
       await stop(child, opened);
-      // A dev build keeps its data in a folder of its own (main.ts).
-      assertNoErrorsLogged(`${userData} Dev`);
+      // A dev build keeps its data in a folder of its own (main.ts). A test that cues a failure
+      // reads the log itself.
+      if (cues.APPLYCALM_FAIL === undefined) assertNoErrorsLogged(`${userData} Dev`);
     };
     return { page, close };
   } catch (error) {

@@ -43,7 +43,7 @@ import { postingWatch, watchDaily } from "./posting-watch.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
-import { catchUncaught, failOnMoves, serveErrors } from "./uncaught.ts";
+import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -81,7 +81,7 @@ if (devPage !== undefined) {
 }
 // An error nothing catches goes to a log file in the app's data folder (ARCHITECTURE §9).
 const errors = errorLog(join(app.getPath("userData"), "logs", "errors.log"));
-catchUncaught(errors);
+const caught = catchUncaught(errors);
 // The language of the system's box, should the start fail: the person's, once it is read.
 let startLanguage: Language | undefined;
 
@@ -230,7 +230,7 @@ async function start(): Promise<void> {
   // the app before its window opens, as a missing CV face stops a print.
   const playbooks = parsePlaybooks(await readFile(join(here, "playbooks.json"), "utf8"));
   const window = openWindow();
-  serveErrors(window, errors);
+  caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
   app.on("second-instance", () => {
     if (window.isMinimized()) window.restore();
