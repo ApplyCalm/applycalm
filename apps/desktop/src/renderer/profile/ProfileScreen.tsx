@@ -3,7 +3,7 @@ import type { Profile as ProfileData } from "../../shared/profile.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Profile } from "./Profile.tsx";
 import { ProfilePages } from "./ProfilePages.tsx";
-import { profileSaves } from "./saves.ts";
+import { formShowing, profileSaves } from "./saves.ts";
 
 type Loaded = { readonly profile: ProfileData } | { readonly failed: true } | undefined;
 
@@ -20,6 +20,8 @@ export function ProfileScreen({
   readonly state: SettingsState;
 }) {
   const [loaded, setLoaded] = useState<Loaded>(undefined);
+  const [form] = useState(() => formShowing(route, () => location.hash));
+  useEffect(() => form.shown(), [form]);
   // Root gives each address its own screen, so the profile is read again after each save.
   useEffect(() => {
     let current = true;
@@ -49,8 +51,7 @@ export function ProfileScreen({
       path={path}
       state={state}
       profile={loaded.profile}
-      // Root gives each address its own screen, so the form is open while the address is its own.
-      saves={profileSaves(window.applycalm, () => location.hash === `#${route}`, visit)}
+      saves={profileSaves(window.applycalm, form.open, visit)}
     />
   );
 }
