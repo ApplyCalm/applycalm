@@ -1,6 +1,6 @@
 // The log file of the errors nothing caught in the main process, and what the page shows of them
 // (ARCHITECTURE §9). It is written at once, since the process may be failing as it writes.
-import { appendFileSync, mkdirSync, renameSync, statSync } from "node:fs";
+import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
 import { inspect } from "node:util";
 import type { ErrorsSeen } from "../shared/errors.ts";
@@ -22,14 +22,30 @@ export interface ErrorLog {
 // logs do, and only the one before it is kept.
 const LIMIT_BYTES = 1_000_000;
 
+/**
+ * `file`, open to add `entry` to, moved aside first when `entry` would take it past the limit. The
+ * size is read from the open file, not its path, so no other file can come between (CodeQL, 115).
+ */
+function opened(file: string, entry: string): number {
+  // An error may carry the person's data, so only they may read the log (council on 115).
+  const fd = openSync(file, "a", 0o600);
+  const { size } = fstatSync(fd);
+  if (size === 0 || size + Buffer.byteLength(entry) <= LIMIT_BYTES) return fd;
+  closeSync(fd);
+  renameSync(file, `${file}.1`);
+  return openSync(file, "a", 0o600);
+}
+
 /** Adds `entry` to `file`, or gives false when the system refuses the folder or the file. */
 function append(file: string, entry: string): boolean {
   try {
-    // An error may carry the person's data, so only they may read the log (council on 115).
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-    const size = statSync(file, { throwIfNoEntry: false })?.size ?? 0;
-    if (size > 0 && size + Buffer.byteLength(entry) > LIMIT_BYTES) renameSync(file, `${file}.1`);
-    appendFileSync(file, entry, { mode: 0o600 });
+    const fd = opened(file, entry);
+    try {
+      appendFileSync(fd, entry);
+    } finally {
+      closeSync(fd);
+    }
     return true;
   } catch (error) {
     if (isFileError(error)) return false;
