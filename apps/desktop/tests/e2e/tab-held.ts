@@ -3,6 +3,7 @@
 // from tab-run.ts, whose tests find no form sent. It writes what it saw to the file the test names.
 import { EventEmitter, once } from "node:events";
 import { writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import { dropForms, type FormEnd, type HeldForm, sendForm } from "@applycalm/browser-engine/held";
@@ -136,14 +137,21 @@ async function opening(tab: Tab) {
   return { chose, opened, form, committed: committed(opened) };
 }
 
-/** Sends the form of the page on show to `target` by its script, and gives the tab it opens. */
-async function sendToNewWindow(tab: Tab, target: string): Promise<WebContents> {
+/**
+ * Sends the form of the page on show to `target` by its script, to `action` when one is given,
+ * and gives the tab it opens.
+ */
+async function sendToNewWindow(tab: Tab, target: string, action?: string): Promise<WebContents> {
   await openPage(tab, "/choice-posts");
   const made = new Promise<WebContents>((resolve) => {
     app.once("web-contents-created", (_event, opened) => resolve(opened));
   });
+  const moved =
+    action === undefined
+      ? ""
+      : `document.querySelector("form").action = ${JSON.stringify(action)};`;
   await tab.page.mainFrame.executeJavaScript(
-    `document.getElementById("start").value = "March";
+    `document.getElementById("start").value = "March"; ${moved}
      document.querySelector("form").target = ${JSON.stringify(target)}; ${SENDS}`,
   );
   return made;
@@ -345,6 +353,31 @@ const movedUnanswered = (tab: Tab) => movedOn(tab, "/moves");
 /** Its site moves the form on with a 307, and the new address takes it. */
 const movedReceived = (tab: Tab) => movedOn(tab, "/moves-on");
 
+/** An address of this computer where nothing listens, so a form sent there never leaves it. */
+async function nowhere(): Promise<string> {
+  const server = createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  server.close();
+  await once(server, "close");
+  if (address === null || typeof address === "string") throw new Error("No port");
+  return `http://127.0.0.1:${address.port}/applications`;
+}
+
+/** A form Send it lets go to an address that refuses its connection: how it ended. */
+const refused = async (tab: Tab) => movedOn(tab, await nowhere());
+
+/** A form Send it let go to a site that never answers, whose new tab then closes: how it ended. */
+async function closedOnItsWay(tab: Tab) {
+  const held = nextHeld(tab.heard);
+  const opened = await sendToNewWindow(tab, "_blank", "/silent");
+  const form = await held;
+  sendForm(form.id);
+  opened.close();
+  return { end: await endOf(tab.heard, form.id) };
+}
+
 function heardForms(): { heard: Heard; watch: Parameters<typeof openTab>[1]["forms"] } {
   const heard: Heard = { held: [], replaced: new Map(), ended: [], events: new EventEmitter() };
   const watch = {
@@ -400,6 +433,8 @@ export async function holdTab({ page, result }: { page: string; result: string }
     unanswered,
     movedUnanswered,
     movedReceived,
+    refused,
+    closedOnItsWay,
   };
   const seen: Record<string, unknown> = {};
   for (const [name, run] of Object.entries(runs)) {
