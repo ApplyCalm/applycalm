@@ -16,6 +16,7 @@ import { startFillTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
 import type { NextTurns } from "./job-next.ts";
 import type { TurnScope } from "./job-run.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
 
 /**
  * What the fill turn of `application` reads: the job, the form's address, the approved CV and the
@@ -65,40 +66,47 @@ interface FillIds {
 function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwner): BrowserRun {
   const { application, run } = ids;
   let tree = "";
+  // An agent may call two tools at once. Each waits for the one before to end, so a step after a
+  // refused button finds the tab the person's (council on #115).
+  const steps = oneAtATime();
   return {
     handsOver: true,
-    snapshot: async () => {
-      const read = await base.snapshot();
-      if ("read" in read) tree = read.read.tree;
-      return read;
-    },
-    navigate: async (target) => {
-      try {
-        owner.agentMay();
-      } catch (cause) {
-        return personsTab(cause);
-      }
-      return base.navigate(target);
-    },
-    act: async (action) => {
-      const result = await owner.agentActs(() => base.act(action)).catch(personsTab);
-      // A button the guard refused is the person's to press, so the tab is theirs at once, as the
-      // owner chose on 2026-12-04, with no wait on the agent's handoff (ARCHITECTURE §4.4).
-      if ("handoff" in result && result.handoff === "button_needs_human") {
-        owner.toPerson();
-        next.changed(application);
-      }
-      const field = "ref" in action ? (elementsOf(tree).get(action.ref)?.name ?? "") : "";
-      // An act whose page then tried to send its form went in all the same, so it is kept.
-      const went = "acted" in result || "pagePosted" in result;
-      const kept = went ? keptOf(run, action, field) : undefined;
-      if (kept !== undefined) {
-        await next.workspace(kept);
-        next.changed(application);
-      }
-      return result;
-    },
+    snapshot: () =>
+      steps.inTurn(async () => {
+        const read = await base.snapshot();
+        if ("read" in read) tree = read.read.tree;
+        return read;
+      }),
+    navigate: (target) =>
+      steps.inTurn(async () => {
+        try {
+          owner.agentMay();
+        } catch (cause) {
+          return personsTab(cause);
+        }
+        return base.navigate(target);
+      }),
+    act: (action) => steps.inTurn(() => actFor(action)),
   };
+
+  async function actFor(action: Act) {
+    const result = await owner.agentActs(() => base.act(action)).catch(personsTab);
+    // A button the guard refused is the person's to press, so the tab is theirs at once, as the
+    // owner chose on 2026-12-04, with no wait on the agent's handoff (ARCHITECTURE §4.4).
+    if ("handoff" in result && result.handoff === "button_needs_human") {
+      owner.toPerson();
+      next.changed(application);
+    }
+    const field = "ref" in action ? (elementsOf(tree).get(action.ref)?.name ?? "") : "";
+    // An act whose page then tried to send its form went in all the same, so it is kept.
+    const went = "acted" in result || "pagePosted" in result;
+    const kept = went ? keptOf(run, action, field) : undefined;
+    if (kept !== undefined) {
+      await next.workspace(kept);
+      next.changed(application);
+    }
+    return result;
+  }
 }
 
 /** The fill turn of `application`, whose job link is `link`. */

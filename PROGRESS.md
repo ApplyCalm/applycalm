@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 34. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, 82's watch of who drives the tab (ARCHITECTURE §4.3), 110's frame watch, 111's `posts.ts`, `tab.ts`, `actTab`, `inRead` and `PAGE_POSTED` words, 112's act end checks, reader's end, turn gate, `leaveWork`, `tab.ts`, `personDrives` words and migrations check, and `guard-posts`' `job-ipc.ts` Hand back, `presses.ts`, `owner.ts`, `tab.ts`, `navigate.ts`, `actTab` and `PAGE_POSTED` words, and `refused-forms`' `owner.ts`, `job-fill.ts`, `act.ts`, act words and `frames.ts`. Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95 and 113 wait for the owner, so the measured pass fails on them.
 
-Now: on `refused-forms`, push it, open its pull request on 114 and run the council. Then Next 14's held form (§4.4): an act returns while a form is held, a read does not.
+Now: on `refused-forms`, answer the council on 115. Next is the bar after a refused button: it still offers Take control. Then Next 14's held form (§4.4).
 
 ## Next
 
@@ -120,6 +120,6 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-04 A fill turn's tab steps run one at a time, so a step sent with a refused button finds the tab the person's (council on 115).
 - 2026-12-04 The error log takes an error whose description throws or that is too long, and only the person may read it (council on 115).
 - 2026-12-04 The notice of an error nothing catches shows in the dev build too, and the main process tells only the app's window.
-- 2026-12-04 An end-to-end test fails when its app's main process logged an error nothing caught.
