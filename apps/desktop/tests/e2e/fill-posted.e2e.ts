@@ -12,6 +12,7 @@ import {
   choose,
   click,
   handoff,
+  press,
   read,
   tabPage,
   together,
@@ -187,6 +188,34 @@ void test(
       const [clicked, ...more] = heard(app.userData, "ac_browser_act");
       assert.equal(more.length, 1);
       assert.match(JSON.stringify(clicked), /a list the page draws itself/);
+      assert.equal(await tabPage(app, DRAWN).locator("#city").inputValue(), "Valencia");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// The owner chose on 2026-12-04, after Claude's review of #115, that a key which can press no
+// button is refused, and the tab stays the agent's (§4.4).
+void test(
+  "a key that presses no button is refused, the tab stays the agent's, and it fills the field after it",
+  LIMIT,
+  async () => {
+    const turn = {
+      calls: [
+        read,
+        press("City", "Backspace"),
+        type("City", "Valencia"),
+        handoff("button_needs_human", LIST_LEFT),
+      ],
+    };
+    const app = await appWith("fill-key", "en", turnsIn("en", DRAWN, [turn]));
+    try {
+      await toFill(app.page, messagesOf("en"), DRAWN, "handoff");
+      const [pressed, ...more] = heard(app.userData, "ac_browser_act");
+      assert.equal(more.length, 1);
+      assert.match(JSON.stringify(pressed), /presses only Tab/);
+      assert.doesNotMatch(JSON.stringify(pressed), /the person's now/);
       assert.equal(await tabPage(app, DRAWN).locator("#city").inputValue(), "Valencia");
     } finally {
       await app.close();
