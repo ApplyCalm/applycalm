@@ -138,29 +138,37 @@ void test(
     const turns = turnsIn("ar", unanswered, [CHOICE_TURN]);
     const app = await appWith("held-no-answer-ar", "ar", turns);
     const say = messagesOf("ar");
+    const before = sent();
     try {
       await toFill(app.page, say, unanswered, "handoff");
       const card = await heldCard(app.page, say);
+      assert.equal(sent(), before);
       await card.getByRole("button", { name: say("feed.sendIt") }).click();
       await app.page
         .getByText(say("feed.heldNoAnswer", { site: SITE }))
         .waitFor({ timeout: STEP_MS });
       assert.equal(await card.count(), 0, "the card gives way to its line");
+      // The site had the form once, though its answer was not HTTP.
+      assert.equal(sent(), before + 1);
     } finally {
       await app.close();
     }
   },
 );
 
-/** Reads application `id` until a form it held ended, and gives whether each that ended was sent. */
-async function untilHeldEnded(page: Page, id: string): Promise<boolean[]> {
+/** How a form noted as ended ended, in the engine's words. */
+const endIn = (wasSent: boolean, noAnswer: true | undefined) =>
+  noAnswer === true ? "noAnswer" : wasSent ? "sent" : "unsent";
+
+/** Reads application `id` until a form it held ended, and gives how each that ended ended. */
+async function untilHeldEnded(page: Page, id: string): Promise<string[]> {
   const deadline = Date.now() + STEP_MS;
-  const ends = async (): Promise<boolean[]> => {
+  const ends = async (): Promise<string[]> => {
     const view = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
-    const sentEach = view.runs
+    const each = view.runs
       .flatMap((run) => run.events)
-      .flatMap((event) => (event.kind === "heldEnded" ? [event.sent] : []));
-    if (sentEach.length > 0) return sentEach;
+      .flatMap((event) => (event.kind === "heldEnded" ? [endIn(event.sent, event.noAnswer)] : []));
+    if (each.length > 0) return each;
     if (Date.now() > deadline) throw new Error("No form the application held ended in time");
     return ends();
   };
@@ -193,7 +201,7 @@ void test(
       // A handoff leaves the application at work but not ready, so Move to, not Mark as applied.
       await app.page.locator('header [data-part="status"]').click();
       await app.page.getByRole("menuitemradio", { name: say("status.archived") }).click();
-      assert.deepEqual(await untilHeldEnded(app.page, id), [false]);
+      assert.deepEqual(await untilHeldEnded(app.page, id), ["unsent"]);
       assert.equal(sent(), before);
     } finally {
       await app.close();
@@ -267,7 +275,7 @@ void test(
       const id = shownId(app.page);
       forms.closePosting(posting);
       await openAgain(app.page, id);
-      assert.deepEqual(await untilHeldEnded(app.page, id), [false]);
+      assert.deepEqual(await untilHeldEnded(app.page, id), ["unsent"]);
       assert.equal(sent(), before);
     } finally {
       await app.close();
@@ -303,7 +311,7 @@ void test(
           reply.isError === true,
       );
       assert.equal(failed.length, 0, "a read gave the agent no page");
-      assert.deepEqual(await untilHeldEnded(app.page, id), [false]);
+      assert.deepEqual(await untilHeldEnded(app.page, id), ["unsent"]);
       assert.equal(sent(), before);
     } finally {
       await app.close();
