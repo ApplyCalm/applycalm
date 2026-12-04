@@ -78,17 +78,18 @@ export interface BrowserRun {
 const RESTRICTED =
   "The tab shows a restricted site, LinkedIn or Indeed, which ApplyCalm does not read or act on. Look for the employer's own page.";
 
+// The person took the tab, or it went to them with a button or a form only they may send.
+const PERSONS_TAB =
+  "The tab is the person's now, and ApplyCalm reads and acts on it no more. If you have not handed over yet, call ac_handoff, telling the person what is still to do there. Then end your turn.";
+
 const REFUSALS = {
   restricted_site: RESTRICTED,
   no_page: "The tab shows no page yet.",
   page_changed: "The page kept changing while it was read. Read it again.",
   read_timed_out:
     "The page gave no read within 10 seconds, as a page still loading or stopped half built does. Read it once more, and if it gives none again, open the job link or another page.",
+  persons_tab: PERSONS_TAB,
 } as const;
-
-// The person took the tab, or it went to them with a button or a form only they may send.
-const PERSONS_TAB =
-  "The tab is the person's now, and ApplyCalm acts on it no more. If you have not handed over yet, call ac_handoff, telling the person what is still to do there. Then end your turn.";
 
 const NAVIGATE_REFUSALS = {
   restricted_site: `${RESTRICTED} The tab stays on the page it was on.`,
