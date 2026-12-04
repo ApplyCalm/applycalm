@@ -10,7 +10,7 @@ import { Effect, Schema } from "effect";
 import { makeCodexClient } from "../src/codex/client.ts";
 import { startCodex } from "../src/codex/process.ts";
 import { probeCodex } from "../src/codex/probe.ts";
-import { Catalog } from "../src/codex/lockdown.ts";
+import { Catalog, probeLaunchArguments } from "../src/codex/lockdown.ts";
 import { machineDetails, makeRecorder, pinnedCodex, standInEnv } from "./codex/recording.ts";
 
 const bridge = join(import.meta.dirname, "..");
@@ -51,7 +51,7 @@ async function record(name: string, home: string, env: Readonly<Record<string, s
       Effect.gen(function* () {
         const transport = yield* startCodex({
           program: "codex",
-          args: ["app-server"],
+          args: probeLaunchArguments(),
           cwd: home,
           env,
         });

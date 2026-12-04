@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: PR 127 (Next 46, rule 28) council review answered; next Codex probe lockdown (Next 30).
+Now: Codex probe launch lockdown (Next 30, rule 28) ready for review; next private file modes (Next 66).
 
 ## Next
 
@@ -41,7 +41,7 @@ Now: PR 127 (Next 46, rule 28) council review answered; next Codex probe lockdow
 27. Let the person have the saved CV file itself, as Journey C's email route will need. Show in folder or another app's window takes the front, so no end-to-end test may run it (rule 1).
 28. Ask the owner whether the logical-layout check may let Word's page margins through in the DOCX writer: `w:pgMar` has only `w:left` and `w:right`, which the check refuses, so the DOCX uses Word's default margins and not the PDF's. Changing the check needs the owner's yes (rule 20).
 29. Find a check for a conflict a rebase settles wrongly, as rule 22 asks: it happened twice on 2026-12-02, once keeping both sides of PROGRESS.md (item 24) and once dropping dev mode's lines from `main.ts`.
-30. As its own task, which the owner reads line by line (rule 28): CodeRabbit found on pull request 51 that the Codex probe starts the app server without the lockdown's launch arguments, so a plugin can sync before the locked thread starts. Give the probe the arguments that do not hide what it reads, and record a probe on a person's own setup apart from the locked turn.
+30. Launch arguments done on 2026-12-05 (`probeLaunchArguments` in `lockdown.ts` and `harness.ts`, rule 28). Still to do when Codex matches `PINNED_VERSION`: record a probe on a person's own setup apart from the locked turn.
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
 32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
 33. Done.
