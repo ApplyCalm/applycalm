@@ -284,6 +284,24 @@ async function onPopupChoice(reader: PageReader, tab: WebContents, page: string)
   return { popupChose: chose, popupPath, movePath };
 }
 
+/**
+ * The person presses in a helper window, then the page that opened it sends a form of its own into
+ * the helper by its name. The form is that page's, so the press in the helper sends nothing
+ * (§4.4). Gives the helper's path after, and closes it.
+ */
+async function intoNamedWindow(reader: PageReader, tab: WebContents, page: string) {
+  await open(reader, tab, new URL("/choice-posts-popup", page).href);
+  const named = await pressedHelper(tab, "target");
+  const sends = `const form = document.createElement("form");
+    Object.assign(form, { method: "post", action: "/applications", target: "target" });
+    document.body.append(form);
+    form.requestSubmit();`;
+  await tab.mainFrame.executeJavaScript(sends);
+  const namedPath = await named.path;
+  named.helper.close();
+  return { namedPath };
+}
+
 /** The agent's turn of the wheel on a page that then sends its form to a new window (§4.4). */
 async function onWheel(reader: PageReader, tab: WebContents, page: string) {
   await open(reader, tab, new URL("/wheel-posts", page).href);
@@ -305,6 +323,7 @@ export async function actAsAgent(
   const popup = {
     ...(await onPopupChoice(reader, tab, page)),
     ...(await onWheel(reader, tab, page)),
+    ...(await intoNamedWindow(reader, tab, page)),
   };
   const posting = await onPostingChoice(reader, tab, page);
   return {
