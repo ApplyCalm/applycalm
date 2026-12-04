@@ -34,3 +34,5 @@ apps/desktop/tests/e2e/design-ground.test.ts
 apps/desktop/tests/e2e/measure.test.ts
 apps/desktop/tests/e2e/design-lists.ts
 apps/desktop/tests/e2e/page-facts.ts
+# The runner that picks which end-to-end files run.
+apps/desktop/scripts/e2e.ts

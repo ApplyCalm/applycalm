@@ -56,7 +56,8 @@ function leavesProgressUnchanged(commit: Commit, code: readonly string[]): Findi
 /** The rules one commit must keep. `judge` is the list in checks/judge-paths.txt. */
 export function findCommitFaults(commit: Commit, judge: readonly string[]): Finding[] {
   if (isDependencyBot(commit)) return [];
-  const code = commit.files.filter((file) => !isDocument(file));
+  // A list the checks read, as judge-paths.txt, changes what they refuse, so it counts as code.
+  const code = commit.files.filter((file) => !isDocument(file) || matchesAny(file, judge));
   return [
     ...missingVerifiedLine(commit, code),
     ...mixesJudgeAndCode(commit, code, judge),

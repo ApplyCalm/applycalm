@@ -50,6 +50,12 @@ void test("a commit that changes only checks passes", () => {
   assert.deepEqual(checksOf(commit(["checks/pins.ts", ".oxlintrc.json", "PROGRESS.md"])), []);
 });
 
+void test("a commit that changes only a list the checks read needs a Verified line and PROGRESS.md", () => {
+  const found = commit(["checks/skip-list.txt"], "Skip a test");
+  assert.deepEqual(checksOf(found), ["verified-line", "handover"]);
+  assert.deepEqual(checksOf(commit(["checks/judge-paths.txt", "PROGRESS.md"])), []);
+});
+
 void test("a code commit that leaves PROGRESS.md as it was is a fault", () => {
   assert.deepEqual(checksOf(commit(["packages/core/profile.ts"])), ["handover"]);
 });
