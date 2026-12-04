@@ -93,6 +93,18 @@ void test("after its handoff the person drives the tab, though the turn may stil
   assert.equal(applicationOf(ending, WORDS, NOW).agentDriving, false);
 });
 
+// Found by the council on #115: a button the guard refused gives the person the tab before the
+// agent's handoff, and the bar shows it at once.
+void test("after a button the guard refused, the person drives the tab while the turn works", () => {
+  const refused = view([run(FILLING, "working")], {
+    working: true,
+    drives: true,
+    personsTab: true,
+  });
+  const shown = applicationOf(refused, WORDS, NOW);
+  assert.deepEqual([shown.agentDriving, shown.agentReads], [false, undefined]);
+});
+
 void test("a form that goes on only after a button waits on the person, with Hand back", () => {
   const events = [filled("First name", 3), handoff("button_needs_human", NEXT)];
   const shown = applicationOf(view([run(events)], { status: "needsYou" }), WORDS, NOW);
