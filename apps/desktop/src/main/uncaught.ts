@@ -6,27 +6,41 @@ import { CHANNELS } from "../shared/bridge.ts";
 import type { ErrorKind, ErrorLog } from "./error-log.ts";
 import { handle } from "./ipc.ts";
 
-function record(log: ErrorLog, error: unknown, kind: ErrorKind): void {
-  // A developer's terminal shows it too, as it does when nothing handles it.
-  console.error(error);
-  log.write(error, kind, new Date());
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed() && !window.webContents.isDestroyed())
-      window.webContents.send(CHANNELS.errorsChanged);
-  }
+export interface CaughtErrors {
+  /** Serves the page's calls behind the notice, and tells `window`'s page of each new error. */
+  readonly serve: (window: BrowserWindow) => void;
 }
 
 /** From now on, an error nothing catches is written to `log` and shown, and the app goes on. */
-export function catchUncaught(log: ErrorLog): void {
-  process.on("uncaughtException", (error) => record(log, error, "uncaughtException"));
-  process.on("unhandledRejection", (reason) => record(log, reason, "unhandledRejection"));
-}
-
-/** The page's calls behind the notice. */
-export function serveErrors(window: BrowserWindow, log: ErrorLog): void {
-  handle(window, CHANNELS.getErrors, Schema.Undefined, () => log.seen() ?? null);
-  handle(window, CHANNELS.dismissErrors, Schema.Undefined, () => log.dismiss());
-  handle(window, CHANNELS.showErrorLog, Schema.Undefined, () => shell.showItemInFolder(log.file));
+export function catchUncaught(log: ErrorLog): CaughtErrors {
+  let shown: BrowserWindow | undefined;
+  // A send to a page whose frame is gone only warns (Electron's WebFrameMain::DeliverMessage), so
+  // telling the page cannot throw inside the handler.
+  const tell = () => {
+    if (shown !== undefined && !shown.isDestroyed() && !shown.webContents.isDestroyed())
+      shown.webContents.send(CHANNELS.errorsChanged);
+  };
+  const record = (error: unknown, kind: ErrorKind) => {
+    // A developer's terminal shows it too, as it does when nothing handles it.
+    console.error(error);
+    log.write(error, kind, new Date());
+    tell();
+  };
+  process.on("uncaughtException", (error) => record(error, "uncaughtException"));
+  process.on("unhandledRejection", (reason) => record(reason, "unhandledRejection"));
+  return {
+    serve: (window) => {
+      shown = window;
+      handle(window, CHANNELS.getErrors, Schema.Undefined, () => log.seen() ?? null);
+      handle(window, CHANNELS.dismissErrors, Schema.Undefined, () => {
+        log.dismiss();
+        tell();
+      });
+      handle(window, CHANNELS.showErrorLog, Schema.Undefined, () =>
+        shell.showItemInFolder(log.file),
+      );
+    },
+  };
 }
 
 /**
