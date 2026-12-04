@@ -1,5 +1,6 @@
 // Runs tab-host.ts, which holds a tab in an Electron of its own, never shown, and gives what it
-// read, for the tests of the relay and the snapshot (snapshot.e2e.ts).
+// read, for the tests of the relay and the snapshot (snapshot.e2e.ts) and of held forms
+// (held.e2e.ts).
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -14,8 +15,8 @@ after(() => {
   for (const host of hosts) host.kill("SIGKILL");
 });
 
-/** Runs tab-host.ts on `address`, and gives what it read. */
-export async function readInHost(folder: string, address: string) {
+/** Runs tab-host.ts's `run` on `address`, and gives what it wrote. */
+async function runHost(folder: string, address: string, run: "read" | "held"): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
   const result = join(folder, "result.json");
@@ -30,6 +31,7 @@ export async function readInHost(folder: string, address: string) {
       APPLYCALM_USER_DATA: join(folder, "user-data"),
       APPLYCALM_TAB_URL: address,
       APPLYCALM_RESULT: result,
+      APPLYCALM_TAB_RUN: run,
     },
   });
   hosts.add(child);
@@ -39,5 +41,12 @@ export async function readInHost(folder: string, address: string) {
   });
   hosts.delete(child);
   assert.equal(code, 0, "tab-host.ts failed");
-  return readResult(JSON.parse(readFileSync(result, "utf8")));
+  return JSON.parse(readFileSync(result, "utf8"));
 }
+
+/** Runs tab-host.ts on `address`, and gives what it read. */
+export const readInHost = async (folder: string, address: string) =>
+  readResult(await runHost(folder, address, "read"));
+
+/** Runs tab-host.ts's held forms on the form server's `address`, and gives what it saw. */
+export const holdInHost = (folder: string, address: string) => runHost(folder, address, "held");
