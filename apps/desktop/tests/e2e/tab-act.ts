@@ -285,21 +285,33 @@ async function onPopupChoice(reader: PageReader, tab: WebContents, page: string)
 }
 
 /**
- * The person presses in a helper window, then the page that opened it sends a form of its own into
- * the helper by its name. The form is that page's, so the press in the helper sends nothing
- * (§4.4). Gives the helper's path after, and closes it.
+ * The person presses in a helper window called `name`, then the page that opened it sends a form
+ * of its own to `action` in the helper. The form is that page's, so the press in the helper sends
+ * nothing (§4.4). Gives the helper's path after, and closes it.
  */
+async function intoNamed(tab: WebContents, name: string, action: string): Promise<string> {
+  const named = await pressedHelper(tab, name);
+  const form = JSON.stringify({ method: "post", action, target: name });
+  // A block of its own, as each script on the page shares its top-level names.
+  const sends = `{
+    const form = document.createElement("form");
+    Object.assign(form, ${form});
+    document.body.append(form);
+    form.requestSubmit();
+  }`;
+  await tab.mainFrame.executeJavaScript(sends);
+  const path = await named.path;
+  named.helper.close();
+  return path;
+}
+
+/** A form sent into a named helper, to an address with no fragment and with one (§4.4). */
 async function intoNamedWindow(reader: PageReader, tab: WebContents, page: string) {
   await open(reader, tab, new URL("/choice-posts-popup", page).href);
-  const named = await pressedHelper(tab, "target");
-  const sends = `const form = document.createElement("form");
-    Object.assign(form, { method: "post", action: "/applications", target: "target" });
-    document.body.append(form);
-    form.requestSubmit();`;
-  await tab.mainFrame.executeJavaScript(sends);
-  const namedPath = await named.path;
-  named.helper.close();
-  return { namedPath };
+  return {
+    namedPath: await intoNamed(tab, "target", "/applications"),
+    namedHashPath: await intoNamed(tab, "anchored", "/applications#apply"),
+  };
 }
 
 /** The agent's turn of the wheel on a page that then sends its form to a new window (§4.4). */
