@@ -58,6 +58,17 @@ void test("a held form and how it ended are noted on the application's last run,
     ]);
   }));
 
+void test("a form Send it let go whose site gave no answer is noted so, and read back so", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, noteHeld(application, { form: "4f0c", site: SITE }));
+    const end = { form: "4f0c", sent: false, noAnswer: true } as const;
+    await atTime(folder, NOW + 2 * MINUTE, noteHeldEnded(application, end));
+    const [only] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(only?.events.at(-1), { kind: "heldEnded", ...end, at: iso(NOW + 2 * MINUTE) });
+  }));
+
 void test("a newer form a tab holds takes the line of the form it replaced, whose note goes from any run", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(ORCHARD));

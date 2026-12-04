@@ -1,6 +1,6 @@
 // The line of each form a page sent with no press of the person's, held for Send it (ARCHITECTURE
 // §4.4). Each tab has one line, since a newer form takes the note of the one its tab held. A line
-// says sent or not sent once its form ended, at that time.
+// says sent, not sent or no answer once its form ended, at that time.
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import type { FeedItem } from "../preview/model.ts";
 
@@ -12,6 +12,7 @@ export function heldLine(held: Extract<FeedEvent, { kind: "held" }>, view: JobVi
     .find((event) => event.kind === "heldEnded" && event.form === held.form);
   if (end?.kind === "heldEnded") {
     const at = new Date(end.at);
+    if (end.noAnswer === true) return { ...line, noAnswer: at };
     return end.sent ? { ...line, sent: at } : { ...line, notSent: at };
   }
   // A form neither held now nor ended went when the app closed.

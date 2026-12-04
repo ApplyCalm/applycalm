@@ -11,10 +11,11 @@ export interface HeldNote {
   readonly site: string;
 }
 
-/** How the held form `form` ended: sent after Send it, or not. */
+/** How the held form `form` ended: sent after Send it, or not, and whether its site gave no answer. */
 export interface HeldEnd {
   readonly form: string;
   readonly sent: boolean;
+  readonly noAnswer?: true;
 }
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());

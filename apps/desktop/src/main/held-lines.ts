@@ -54,9 +54,9 @@ export function heldLines(options: HeldOptions): HeldLines {
     const application = owners.get(form.id);
     if (application === undefined) return;
     owners.delete(form.id);
-    keep(application, noteHeldEnded(application, { form: form.id, sent: end === "sent" }), () =>
-      shown.delete(form.id),
-    );
+    const noted = { form: form.id, sent: end === "sent" };
+    const note = end === "noAnswer" ? { ...noted, noAnswer: true as const } : noted;
+    keep(application, noteHeldEnded(application, note), () => shown.delete(form.id));
   };
   const held = (form: HeldForm, prior: string | undefined) => {
     const application = options.lineFor();
