@@ -67,5 +67,6 @@ export const readResult = Schema.decodeUnknownSync(
     }),
     downloads: Schema.Array(Schema.Unknown),
     crashed: Schema.Struct({ ended: Schema.Unknown, thrown: Schema.Array(Schema.String) }),
+    crashedLoading: Schema.Struct({ thrown: Schema.Array(Schema.String) }),
   }),
 );
