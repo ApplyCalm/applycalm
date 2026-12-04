@@ -1,12 +1,13 @@
 // What the three profile forms share: reading on Submit, naming problems, and a save that failed.
 import { Check } from "lucide-react";
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { count, year } from "../format.ts";
 import { ENTRY_TEXT_MAX } from "../../shared/profile.ts";
 import { useLanguage } from "../i18n.ts";
 import { Button } from "@applycalm/ui";
 import { type Fields, fieldsOf, type Problem, type Read } from "./form-values.ts";
+import { saveGate } from "./save-gate.ts";
 
 /** Saves what the form read. Undefined on a preview page, which saves nothing. */
 export type Save<I> = ((input: I) => Promise<void>) | undefined;
@@ -23,11 +24,10 @@ export function useSubmit<I, K extends string>(
 ): Submit<K> {
   const [problems, setProblems] = useState<Partial<Record<K, Problem>>>({});
   const [failed, setFailed] = useState(false);
-  // A second Submit while the first still saves would add a new job or entry twice.
-  const saving = useRef(false);
+  const [gate] = useState(saveGate);
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    if (saving.current) return;
+    if (!gate.open()) return;
     const result = read(fieldsOf(event.currentTarget));
     if ("problems" in result) {
       setProblems(result.problems);
@@ -36,15 +36,12 @@ export function useSubmit<I, K extends string>(
     setProblems({});
     setFailed(false);
     if (save === undefined) return;
-    saving.current = true;
-    save(result.input)
+    gate
+      .run(() => save(result.input))
       .catch((error: unknown) => {
         // The person sees that nothing was saved. The cause goes to the developer console.
         console.error(error);
         setFailed(true);
-      })
-      .finally(() => {
-        saving.current = false;
       });
   }
   return { problems, failed, onSubmit };
