@@ -71,6 +71,31 @@ void test("a block its column sets at the end starts wherever its width puts it"
   assert.deepEqual(lineFaults(ended), []);
 });
 
+const placed = (sits: "centre" | "end", x: number, y: number, width: number): Drawn => ({
+  ...narrower(x, y, width),
+  sits,
+});
+
+void test("rows a column sets at its centre or its end, 2 px apart there, are off one line", () => {
+  assert.deepEqual(
+    lineFaults([page, placed("centre", 16, 0, 200), placed("centre", 18, 30, 200)]),
+    [`div "16,0" has its middle at 116.0, and div "18,30" at 118.0: off one line`],
+  );
+  assert.deepEqual(lineFaults([page, placed("end", 16, 0, 200), placed("end", 18, 30, 200)]), [
+    `div "16,0" ends at 216.0, and div "18,30" at 218.0: off one line`,
+  ]);
+  // Rows of different widths that share a middle or an end stand on one line.
+  assert.deepEqual(
+    lineFaults([page, placed("centre", 16, 0, 200), placed("centre", 66, 30, 100)]),
+    [],
+  );
+  assert.deepEqual(lineFaults([page, placed("end", 16, 0, 200), placed("end", 116, 30, 100)]), []);
+  const endsRtl = [page, placed("end", 16, 0, 200), placed("end", 18, 30, 100)].map(rtl);
+  assert.deepEqual(lineFaults(endsRtl), [
+    `div "16,0" ends at 16.0, and div "18,30" at 18.0: off one line`,
+  ]);
+});
+
 void test("a filled button lines up by its fill, with the pointer on it or not", () => {
   const fill = "rgb(43, 74, 120)";
   // The page, a line of text at 16, and under it a button at `x` whose label is `inset` px in.
