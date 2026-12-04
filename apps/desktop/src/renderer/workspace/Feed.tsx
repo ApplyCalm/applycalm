@@ -66,7 +66,7 @@ function Run({ item }: { readonly item: Extract<FeedItem, { kind: "run" }> }) {
 
 function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
   const language = useLanguage();
-  return <p className="text-body leading-relaxed">{item.text[language]}</p>;
+  return <ContentText className="text-body leading-relaxed">{item.text[language]}</ContentText>;
 }
 
 /** What the person wrote, at the end side, as in T3 Code. */
