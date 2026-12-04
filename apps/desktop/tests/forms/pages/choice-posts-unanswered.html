@@ -15,5 +15,14 @@
       </select>
       <button>Send</button>
     </form>
+    <script>
+      // A test names where the form goes, and the window it opens in, in the page's own address.
+      {
+        const asked = new URLSearchParams(location.search);
+        const form = document.querySelector("form");
+        if (asked.has("to")) form.action = asked.get("to");
+        if (asked.has("target")) form.target = asked.get("target");
+      }
+    </script>
   </body>
 </html>
