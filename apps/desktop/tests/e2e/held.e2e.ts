@@ -1,0 +1,127 @@
+// Forms a page sends with no press of the person's, held for Send it (ARCHITECTURE §4.4), in a
+// tab of tab-host.ts. Its forms reach the form server on purpose, so it has a server of its own.
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+import { Schema } from "effect";
+import { startFormServer } from "../forms/server.ts";
+import { freshFolder, LIMIT, watchFront } from "./app.ts";
+import { holdInHost } from "./tab-host-run.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+
+const Chose = { answer: Schema.Unknown, actMs: Schema.Number };
+const Loaded = { sent: Schema.Boolean, title: Schema.Unknown, ended: Schema.Boolean };
+const Committed = Schema.Struct({ url: Schema.String, entries: Schema.Number });
+const Frame = Schema.Struct({ path: Schema.String, title: Schema.Unknown, value: Schema.Unknown });
+const readSeen = Schema.decodeUnknownSync(
+  Schema.Struct({
+    sameWindow: Schema.Struct({ ...Chose, ...Loaded, heldTitle: Schema.Unknown }),
+    dropped: Schema.Struct({
+      value: Schema.Unknown,
+      path: Schema.String,
+      read: Schema.Boolean,
+      ended: Schema.Boolean,
+    }),
+    newWindow: Schema.Struct({ ...Chose, ...Loaded, committed: Committed }),
+    newWindowDropped: Schema.Struct({
+      committed: Committed,
+      end: Schema.String,
+      ended: Schema.Boolean,
+    }),
+    twoFrames: Schema.Struct({
+      firstSent: Schema.Boolean,
+      secondSent: Schema.Boolean,
+      first: Frame,
+      second: Frame,
+    }),
+    stopChanged: Schema.Struct({
+      changedSent: Schema.Boolean,
+      failed: Schema.Unknown,
+      newerEnded: Schema.Boolean,
+    }),
+    ancestor: Schema.Struct({ childSent: Schema.Boolean }),
+  }),
+);
+type Seen = ReturnType<typeof readSeen>;
+
+const ran: Seen[] = [];
+before(async () => {
+  ran.push(readSeen(await holdInHost(freshFolder("held"), forms.pageUrl("employer"))));
+}, LIMIT);
+
+function seen(): Seen {
+  const [first] = ran;
+  if (first === undefined) throw new Error("The tab host gave nothing");
+  return first;
+}
+
+const PAGE_POSTED = { handoff: "button_needs_human", pagePosted: true };
+
+void test("a form a page sends in its own window is held, the act answers at once, and Send it sends it", () => {
+  const { sameWindow } = seen();
+  assert.deepEqual(sameWindow.answer, PAGE_POSTED);
+  assert.ok(sameWindow.actMs < 5000, `the act took ${String(sameWindow.actMs)} ms`);
+  assert.equal(sameWindow.heldTitle, "Orchard Lane start date");
+  assert.deepEqual([sameWindow.sent, sameWindow.title], [true, "Application received"]);
+  assert.equal(sameWindow.ended, true);
+});
+
+void test("a dropped form stays on its page unsent, and the tab reads again", () => {
+  assert.deepEqual(seen().dropped, {
+    value: "March",
+    path: "/choice-posts-here",
+    read: true,
+    ended: false,
+  });
+});
+
+void test("a form a page sends to a new window opens a tab that holds it, and Send it sends it there", () => {
+  const { newWindow } = seen();
+  assert.deepEqual(newWindow.answer, PAGE_POSTED);
+  assert.ok(newWindow.actMs < 5000, `the act took ${String(newWindow.actMs)} ms`);
+  assert.deepEqual(
+    [newWindow.sent, newWindow.title, newWindow.ended],
+    [true, "Application received", true],
+  );
+});
+
+void test("a tab a page opened only to send its form closes when that form is dropped", () => {
+  const { newWindowDropped } = seen();
+  assert.deepEqual(newWindowDropped.committed, seen().newWindow.committed);
+  assert.equal(newWindowDropped.end, "closed");
+  assert.equal(newWindowDropped.ended, false);
+});
+
+void test("a tab holds one form: a newer one from another frame replaces it, and that frame keeps its form", () => {
+  const { twoFrames } = seen();
+  assert.deepEqual([twoFrames.firstSent, twoFrames.secondSent], [false, true]);
+  assert.deepEqual(twoFrames.first, {
+    path: "/choice-posts-here",
+    title: "Orchard Lane start date",
+    value: "March",
+  });
+  assert.equal(twoFrames.second.title, "Application received");
+});
+
+void test("an older form whose page makes window.stop() do nothing is cancelled all the same", () => {
+  const { stopChanged } = seen();
+  assert.equal(stopChanged.changedSent, false);
+  // Chromium's net::ERR_BLOCKED_BY_CLIENT: the session cancelled the request.
+  assert.equal(stopChanged.failed, -20);
+  assert.equal(stopChanged.newerEnded, false);
+});
+
+void test("a newer form in a frame of the page whose own form is held ends unsent", () => {
+  assert.equal(seen().ancestor.childSent, false);
+});
+
+void test("only the forms Send it let go reached the server", () => {
+  assert.equal(forms.requests.filter((request) => request.submit).length, 3);
+});
+
+void test("the app never came to the front while the tests ran", neverInFront);
+
+void test("the form server stops", async () => {
+  await forms.close();
+});

@@ -8,6 +8,7 @@
     "./act": "./src/act.ts",
     "./address": "./src/address.ts",
     "./elements": "./src/elements.ts",
+    "./held": "./src/held.ts",
     "./navigate": "./src/navigate.ts",
     "./owner": "./src/owner.ts",
     "./presses": "./src/presses.ts",

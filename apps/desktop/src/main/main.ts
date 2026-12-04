@@ -256,7 +256,13 @@ async function start(): Promise<void> {
   const tabUser = () => runs?.tabUser();
   const downloads = placeDownloads({ workspace, folder, tabUser, changed: changedIn(window) });
   // Before the runs are served, no turn drives the tab.
-  const tab = serveBrowser(window, { downloads, personDrives: () => runs?.personDrives() ?? true });
+  // No line shows a held form yet, so the guard cancels each form it refuses, as before.
+  const forms = { takes: () => false, held: () => undefined, ended: () => undefined };
+  const tab = serveBrowser(window, {
+    downloads,
+    personDrives: () => runs?.personDrives() ?? true,
+    forms,
+  });
   serveProfile(window, workspace);
   const setup = { ...(await runSetup(playbooks)), tab };
   serveCvImport(window, text, importFlow({ ...setup, workspace }));

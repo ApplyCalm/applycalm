@@ -23,7 +23,7 @@ const LOOK_MS = 100;
  * The frames on `page`, none once it has no main frame to read. A renderer that crashes while its
  * page waits on a navigation leaves the main frame disposed, and reading its frames would throw.
  */
-const framesOf = (page: WebContents): WebFrameMain[] =>
+export const framesOf = (page: WebContents): WebFrameMain[] =>
   page.isDestroyed() || page.mainFrame.isDestroyed() ? [] : page.mainFrame.framesInSubtree;
 
 /** Lets go of each frame in `coming` that has left the page. */
