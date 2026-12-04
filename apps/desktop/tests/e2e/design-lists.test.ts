@@ -41,6 +41,19 @@ void test("a row of a list with no parts of its own is still a row of that list"
   ]);
 });
 
+void test("a line of text with a word set apart in it, as a name, is still a bare row", () => {
+  const list = listOf([
+    ["div|||", 1],
+    ["div|||", 1],
+    ["div|||BDI", 0],
+    ["div|||", 1],
+    ["div|||", 1],
+  ]);
+  assert.deepEqual(siblingFaults(list), [
+    `div "16,80" has no bottom border, where 4 of its 5 siblings have one`,
+  ]);
+});
+
 void test("rows that share a part are one list, whatever other parts each adds", () => {
   const list = listOf([
     ["div|||SPAN", 1],
@@ -119,7 +132,7 @@ void test("a line under the first row only is a line the middle rows lost, which
   ]);
 });
 
-void test("blocks that each add a part of their own to the one they share are no list", () => {
+void test("a block with a heading is no row of the blocks after it, whatever part they share", () => {
   const panel = listOf([
     ["div|||H2,BUTTON", 1],
     ["div|||BUTTON", 0],
@@ -148,6 +161,18 @@ void test("the chosen row hides no line a row away from it lost", () => {
   ]).map((one, at) => (at === 1 ? { ...one, current: true } : one));
   assert.deepEqual(siblingFaults([page, ...list]), [
     `div "16,80" has no bottom border, where 1 of its 4 siblings have one`,
+  ]);
+});
+
+void test("the chosen row's line counts when a row that is not chosen draws the same", () => {
+  const list = rows([
+    [0, 0, 1, 0],
+    [0, 0, 0, 0],
+    [0, 0, 1, 0],
+    [0, 0, 0, 0],
+  ]).map((one, at) => (at === 0 ? { ...one, current: true } : one));
+  assert.deepEqual(siblingFaults([page, ...list]), [
+    `div "16,40" has no bottom border, where 2 of its 4 siblings have one`,
   ]);
 });
 
