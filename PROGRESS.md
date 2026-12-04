@@ -6,9 +6,9 @@ Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 
 
 What `main` holds is in `docs/log/`.
 
-On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113 and 119 wait for the owner.
+On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: the design review in e2e. Its judges are in, and no longer flag a message pushed to the feed's end, a hovered block or an English title in Arabic. Next, fix the screens they flag, then run them at every wait.
+Now: the design review in e2e. Its judges are in, and the screens they flagged are fixed. Next, run them at every wait, and make a repository check keep it so.
 
 ## Next
 

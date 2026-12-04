@@ -95,7 +95,7 @@ function Address({ tab }: { readonly tab: Tab }) {
   return (
     <p
       dir="ltr"
-      className="mx-1 flex h-8 min-w-0 flex-1 items-center rounded-control bg-sunken px-3 text-small"
+      className="mx-1 flex h-8 min-w-0 flex-1 items-center rounded-control border border-line-strong bg-surface px-3 text-small"
     >
       <span className="sr-only">{t("browser.address")}</span>
       <span className="truncate">
@@ -118,7 +118,7 @@ function AddressField() {
       autoComplete="off"
       aria-label={t("browser.address")}
       placeholder={t("browser.typeAddress")}
-      className={`mx-1 h-8 min-w-0 flex-1 rounded-control bg-sunken px-3 text-small text-ink placeholder:text-ink-muted ${FOCUS}`}
+      className={`mx-1 h-8 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 text-small text-ink placeholder:text-ink-muted ${FOCUS}`}
     />
   );
 }
