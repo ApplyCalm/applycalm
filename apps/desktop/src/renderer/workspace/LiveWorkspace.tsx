@@ -70,6 +70,9 @@ const actionsFor = (application: string): RunActions => ({
   move: (status) => {
     void moved(application, status);
   },
+  sendHeldForm: (form) => {
+    void window.applycalm.sendHeldForm({ application, form });
+  },
 });
 
 /**
