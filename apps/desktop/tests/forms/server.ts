@@ -138,6 +138,13 @@ function answerNothing(path: string, request: IncomingMessage): boolean {
   return true;
 }
 
+/** Moves a form sent to /moves-to on with a 307 to the address its query names. */
+function answerMovesTo(url: URL, response: ServerResponse): boolean {
+  if (url.pathname !== "/moves-to") return false;
+  response.writeHead(307, { location: url.searchParams.get("to") ?? "/" }).end();
+  return true;
+}
+
 /** How long a page under /late/ waits before it answers, as a slow embedded board does. */
 const LATE_MS = 300;
 
@@ -158,14 +165,15 @@ export async function startFormServer(): Promise<FormServer> {
   const held: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const closed = new Set<string>();
   const server = createServer((request, response) => {
-    const { pathname: path, search } = new URL(request.url ?? "/", "http://form.invalid");
+    const url = new URL(request.url ?? "/", "http://form.invalid");
+    const { pathname: path, search } = url;
     const { method, submit } = noted(request, path);
     requests.push(noted(request, path));
     // The body is read to its end so the sender sees a finished request.
     request.resume();
     const page = method === "GET" ? pages.get(path) : undefined;
     if (answerAlike(path, response, port) || answerLate(path, response, pages)) return;
-    if (answerNothing(path, request)) return;
+    if (answerNothing(path, request) || answerMovesTo(url, response)) return;
     // The old page ends once the next one is asked for, and the next one is answered only once
     // the old page is parsed, so the old page's events come while the next page loads.
     if (path === "/parsing") {
