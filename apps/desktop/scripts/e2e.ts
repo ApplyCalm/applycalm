@@ -15,10 +15,7 @@ export function selectE2eFiles(
   const chosen: string[] = [];
   for (const raw of requested) {
     const target = basename(raw);
-    const matches = all.filter(
-      (name) =>
-        name === target || name === `${target}.e2e.ts` || name.replace(/\.e2e\.ts$/, "") === target,
-    );
+    const matches = all.filter((name) => name === target || name === `${target}.e2e.ts`);
     if (matches.length === 0) throw new Error(`No e2e test matches "${raw}".`);
     for (const match of matches) if (!chosen.includes(match)) chosen.push(match);
   }

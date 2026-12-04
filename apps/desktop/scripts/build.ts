@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as pack, Platform } from "electron-builder";
 import { build as buildPage } from "vite";
-import { canReuseTestApp, syncTestApp } from "./build-cache.ts";
+import { canReuseTestApp, stampOf, syncTestApp } from "./build-cache.ts";
 import { copyCvFonts } from "./cv-fonts.ts";
 import { writePlaybooks } from "./playbooks.ts";
 
@@ -70,10 +70,15 @@ rmSync(join(desktop, "dist", "app"), { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 
 // bun install can relink electron without its binary. Reading its path puts the binary back.
-const electronBinary: unknown = createRequire(join(desktop, "package.json"))("electron");
+const desktopRequire = createRequire(join(desktop, "package.json"));
+const electronBinary: unknown = desktopRequire("electron");
 if (typeof electronBinary !== "string") throw new Error("electron gave no path to its binary");
 const electron = manifestOf(join(desktop, "node_modules", "electron", "package.json"));
 const electronVersion = stringField(electron, "version");
+const builderVersion = stringField(
+  manifestOf(desktopRequire.resolve("electron-builder/package.json")),
+  "version",
+);
 const version = stringField(manifestOf(join(desktop, "package.json")), "version");
 
 const appManifest = {
@@ -106,44 +111,46 @@ if (forTests) {
 }
 writeFileSync(join(stage, "package.json"), `${JSON.stringify(appManifest, null, 2)}\n`);
 
+const packConfig = {
+  // The tests watch which app is in front by bundle ID, so a person's own copy must not share it.
+  appId: forTests ? "com.applycalm.desktop.test" : "com.applycalm.desktop",
+  productName: "ApplyCalm",
+  // Test builds unpack resources/app so unchanged Electron binaries can be updated in place.
+  asar: !forTests,
+  directories: { output },
+  files: ["**/*"],
+  electronVersion,
+  electronDist: join(desktop, "node_modules", "electron", "dist"),
+  npmRebuild: false,
+  nodeGypRebuild: false,
+  // As a shipped build: no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS, no --inspect.
+  electronFuses: {
+    runAsNode: false,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    resetAdHocDarwinSignature: true,
+  },
+  mac: {
+    identity: null,
+    // A test build has no Dock icon. A person's build keeps it (spikes/electron-package).
+    ...(forTests ? { extendInfo: { LSUIElement: true } } : {}),
+  },
+};
+
 const macDir = process.arch === "arm64" ? "mac-arm64" : "mac";
 const resourcesApp = join(output, macDir, "ApplyCalm.app", "Contents", "Resources", "app");
 const stampFile = join(output, ".electron-stamp");
-const stamp = `${electronVersion}|${version}|${process.arch}|asar=false`;
+const stamp = stampOf({ packConfig, version, arch: process.arch, builderVersion });
 
 if (forTests && !clean && canReuseTestApp(stampFile, stamp, resourcesApp)) {
-  syncTestApp(stage, resourcesApp);
+  syncTestApp(stage, resourcesApp, stampFile, stamp);
   console.log(`Updated ApplyCalm ${version} test bundle in place (Electron ${electronVersion}).`);
 } else {
   rmSync(output, { recursive: true, force: true });
   await pack({
     projectDir: stage,
     targets: Platform.MAC.createTarget("dir"),
-    config: {
-      // The tests watch which app is in front by bundle ID, so a person's own copy must not share it.
-      appId: forTests ? "com.applycalm.desktop.test" : "com.applycalm.desktop",
-      productName: "ApplyCalm",
-      // Test builds unpack resources/app so unchanged Electron binaries can be updated in place.
-      asar: !forTests,
-      directories: { output },
-      files: ["**/*"],
-      electronVersion,
-      electronDist: join(desktop, "node_modules", "electron", "dist"),
-      npmRebuild: false,
-      nodeGypRebuild: false,
-      // As a shipped build: no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS, no --inspect.
-      electronFuses: {
-        runAsNode: false,
-        enableNodeOptionsEnvironmentVariable: false,
-        enableNodeCliInspectArguments: false,
-        resetAdHocDarwinSignature: true,
-      },
-      mac: {
-        identity: null,
-        // A test build has no Dock icon. A person's build keeps it (spikes/electron-package).
-        ...(forTests ? { extendInfo: { LSUIElement: true } } : {}),
-      },
-    },
+    config: packConfig,
   });
   if (forTests) writeFileSync(stampFile, `${stamp}\n`);
   console.log(
