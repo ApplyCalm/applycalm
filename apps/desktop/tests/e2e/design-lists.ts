@@ -144,6 +144,7 @@ function drawnByOthers(rows: Rows, index: number, side: number): boolean {
       [side, (side + 2) % 4].some(
         (on) =>
           drawsLine(rows, other, on) &&
+          neighbour(all, group, other, on) !== undefined &&
           all[other]?.borders[on] === width &&
           all[other]?.borderColours[on] === colour,
       ),
@@ -201,6 +202,11 @@ function dividerFaults(rows: Rows, side: number): string[] {
     );
 }
 
+const shapeOf = (kind: string): string => {
+  const { head, tags } = partsOf(kind);
+  return `${head}|${tags.filter((tag) => !MARK.test(tag)).join(",")}`;
+};
+
 /**
  * On a side that faces no other row, as the start of a stacked row, rows alike keep a border one
  * of them draws. A row unlike the others, as a changed line of a CV, may be marked by one.
@@ -212,7 +218,7 @@ function ownEdgeFaults(rows: Rows, side: number): string[] {
     if (chosen(rows, index) || drawsLine(rows, index, side)) return [];
     const alike = group.some(
       (other) =>
-        all[other]?.kind === all[index]?.kind &&
+        shapeOf(all[other]?.kind ?? "") === shapeOf(all[index]?.kind ?? "") &&
         !chosen(rows, other) &&
         drawsLine(rows, other, side),
     );
