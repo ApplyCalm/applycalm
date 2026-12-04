@@ -1,0 +1,164 @@
+// The forms the guard refused (ARCHITECTURE §4.4), held rather than cancelled, so the person's
+// Send it lets that same request go once, files included, as the owner chose on 2026-12-04. A
+// change here is the owner's to read line by line (rule 28).
+import { randomUUID } from "node:crypto";
+import type { OnBeforeRequestListenerDetails, Session, WebContents } from "electron";
+import { framesOf } from "./frames.ts";
+
+/** A form a tab holds: its id, which Send it names once, its tab, and the site it goes to. */
+export interface HeldForm {
+  readonly id: string;
+  /** The id of the tab's page. A tab holds one form at most. */
+  readonly tab: number;
+  readonly site: string;
+}
+
+/** Who shows the forms the tabs hold, one line for each tab, with Send it. */
+export interface FormWatch {
+  /** Whether a line can show a form held now. When none can, a refused form is cancelled. */
+  readonly takes: () => boolean;
+  /** `form` is held. It replaces the form its tab held, which is cancelled and never ended. */
+  readonly held: (form: HeldForm) => void;
+  /**
+   * `form`, matched by its id, reached its site after Send it, or is gone: dropped, its page
+   * left, closed or stopped. A form the person sent can end after a newer one took its tab's line.
+   */
+  readonly ended: (form: HeldForm, sent: boolean) => void;
+}
+
+/** How the session answers a request it was asked about in onBeforeRequest. */
+export type Answer = (response: { readonly cancel: boolean }) => void;
+
+interface Holding {
+  readonly form: HeldForm;
+  readonly page: WebContents;
+  readonly request: number;
+  /** The frame that sent it, by its frame tree node, found again when it must stop. */
+  readonly frame: number | undefined;
+  readonly answer: Answer;
+  readonly watch: FormWatch;
+}
+
+// Each held form by its id, and by the id of its request.
+const held = new Map<string, Holding>();
+const heldRequests = new Map<number, Holding>();
+// The form each tab holds, by the id of the tab's page.
+const heldIn = new Map<number, Holding>();
+// The requests Send it let go: a redirect brings one back to onBeforeRequest, where it passes, and
+// each waits for its site's answer, which tells that the form was sent.
+const released = new Set<number>();
+const sending = new Map<number, Holding>();
+
+// A form's line names the host it goes to, or the whole address when it has none.
+function siteOf(url: string): string {
+  const host = URL.parse(url)?.host;
+  return host === undefined || host === "" ? url : host;
+}
+
+/** Whether the request `request` is one Send it let go, which the guard weighs no more. */
+export const passes = (request: number): boolean => released.has(request);
+
+/**
+ * Cancels a refused form in `page`. Stopping the page first ends its navigation as a newer one
+ * would, so it keeps showing the form rather than an error page.
+ */
+export function cancelForm(page: WebContents, answer: Answer): void {
+  if (!page.isDestroyed()) page.stop();
+  answer({ cancel: true });
+}
+
+function forget(holding: Holding): void {
+  held.delete(holding.form.id);
+  heldRequests.delete(holding.request);
+  if (heldIn.get(holding.form.tab) === holding) heldIn.delete(holding.form.tab);
+}
+
+/**
+ * Cancels the form `holding` in its own frame. `window.stop()` there ends its navigation as a newer
+ * one would, so the frame keeps its form. The page can change `stop` or make it throw, so the
+ * request is cancelled however the script ends. A frame that is gone took its request with it.
+ */
+function stopIn(holding: Holding): void {
+  const cancel = () => holding.answer({ cancel: true });
+  const frame = framesOf(holding.page).find((each) => each.frameTreeNodeId === holding.frame);
+  if (frame === undefined) return cancel();
+  void frame.executeJavaScript("window.stop(); null").then(cancel, cancel);
+}
+
+/** Lets go of the form `page`'s tab held, since its frame `frame` sent a newer one. */
+function replace(page: WebContents, frame: number | undefined): void {
+  const prior = heldIn.get(page.id);
+  if (prior === undefined) return;
+  forget(prior);
+  // A newer form from the same frame has already ended the older one's navigation.
+  if (prior.frame === frame) prior.answer({ cancel: true });
+  else stopIn(prior);
+}
+
+/** Holds the request of `details`, a form `page` sent, in place of any its tab held. */
+export function holdForm(
+  page: WebContents,
+  details: OnBeforeRequestListenerDetails,
+  answer: Answer,
+  watch: FormWatch,
+): void {
+  const frame = details.frame?.frameTreeNodeId;
+  replace(page, frame);
+  const form = { id: randomUUID(), tab: page.id, site: siteOf(details.url) };
+  const holding = { form, page, request: details.id, frame, answer, watch };
+  held.set(form.id, holding);
+  heldRequests.set(details.id, holding);
+  heldIn.set(page.id, holding);
+  watch.held(form);
+}
+
+/** The person's Send it: lets the form `id` go, once. False when no form `id` is held. */
+export function sendForm(id: string): boolean {
+  const holding = held.get(id);
+  if (holding === undefined) return false;
+  forget(holding);
+  released.add(holding.request);
+  sending.set(holding.request, holding);
+  holding.answer({ cancel: false });
+  return true;
+}
+
+/**
+ * Drops every form held, in every tab, as Hand back and a new fill turn do (§4.4). A tab that
+ * shows no page, which a page opened only to send its form, closes.
+ */
+export function dropForms(): void {
+  for (const holding of held.values()) {
+    forget(holding);
+    const { page } = holding;
+    if (!page.isDestroyed() && page.getURL() === "") page.close();
+    else cancelForm(page, holding.answer);
+    holding.watch.ended(holding.form, false);
+  }
+}
+
+/** The request `request` reached its site, so a form Send it let go was sent. */
+function reached(request: number): void {
+  const holding = sending.get(request);
+  if (holding === undefined) return;
+  sending.delete(request);
+  holding.watch.ended(holding.form, true);
+}
+
+/** The request `request` ended without its site's answer: a form held or let go is gone. */
+function failed(request: number): void {
+  released.delete(request);
+  const holding = heldRequests.get(request) ?? sending.get(request);
+  if (holding === undefined) return;
+  forget(holding);
+  sending.delete(request);
+  holding.watch.ended(holding.form, false);
+}
+
+/** Follows how each held form ends, on the session of the tabs. */
+export function followForms(tabs: Session): void {
+  tabs.webRequest.onBeforeRedirect((details) => reached(details.id));
+  tabs.webRequest.onResponseStarted((details) => reached(details.id));
+  tabs.webRequest.onCompleted((details) => released.delete(details.id));
+  tabs.webRequest.onErrorOccurred((details) => failed(details.id));
+}
