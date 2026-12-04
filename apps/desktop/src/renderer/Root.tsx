@@ -6,6 +6,7 @@ import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
+import { useErrors } from "./frame/use-errors.ts";
 import { usePerson } from "./frame/use-person.ts";
 import { useWorkingOn } from "./frame/use-working-on.ts";
 import { Preview } from "./preview/Preview.tsx";
@@ -49,12 +50,18 @@ function AppPage({ route, state, setAside }: PageProps) {
   return <NewWorkspace route="workspace" state={state} live />;
 }
 
-/** The frame's data from the person's own files: their name and the applications at work. */
+/**
+ * The frame's data from the person's own files, their name and the applications at work, and the
+ * errors nothing caught in the main process.
+ */
 function LiveFrame({ children }: { readonly children: ReactNode }) {
   const person = usePerson();
   const workingOn = useWorkingOn();
+  const errors = useErrors();
   return (
-    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn }}>{children}</FrameDataContext>
+    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, errors }}>
+      {children}
+    </FrameDataContext>
   );
 }
 
