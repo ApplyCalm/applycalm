@@ -7,7 +7,7 @@ import {
   type HeldForm,
   sendForm,
 } from "@applycalm/browser-engine/held";
-import { noteHeld, noteHeldEnded } from "@applycalm/core/held-forms";
+import { noteHeld, noteHeldEnded, noteLetGo } from "@applycalm/core/held-forms";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -31,7 +31,7 @@ export interface HeldLines {
   /** The forms of `application` that may still end: held, or let go by Send it and on their way. */
   readonly open: (application: number) => string[];
   /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
-  readonly send: (application: number, form: string) => void;
+  readonly send: (application: number, form: string) => Promise<void>;
 }
 
 /** The lines of the forms the tabs hold, each noted on its application's last run. */
@@ -78,9 +78,13 @@ export function heldLines(options: HeldOptions): HeldLines {
   return {
     watch: { takes: () => options.lineFor() !== undefined, held, ended },
     open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
-    send: (application, form) => {
+    send: async (application, form) => {
       // A form another application's feed shows, or one gone since the page drew it, is not sent.
-      if (owners.get(form) === application) sendForm(form);
+      if (owners.get(form) === application) {
+        // The note goes first, so a form on its way when the app quits says no answer, never unsent.
+        await writes.inTurn(() => workspace(noteLetGo(application, form)));
+        sendForm(form);
+      }
       changed(application);
     },
   };

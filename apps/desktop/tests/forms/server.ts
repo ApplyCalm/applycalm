@@ -52,6 +52,7 @@ const PAGES = {
   "frame-forms": { action: "/applications" },
   "stops-nothing": { action: "/applications" },
   "choice-posts-unanswered": { action: "/unanswered" },
+  "choice-posts-never": { action: "/never" },
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 
@@ -101,8 +102,8 @@ function listen(server: Server): Promise<number> {
 
 /** Answers a path whose answer is the same each time, and gives whether `path` is one. */
 function answerAlike(path: string, response: ServerResponse, port: number): boolean {
-  // The slow page's picture is never answered, so the page never ends loading. The server's
-  // close ends the request.
+  // The slow page's picture and the never page's form are never answered, so the page never ends
+  // loading. The server's close ends the request.
   if (path === "/never") return true;
   // Leaves the page as it is, and while that page still loads, the tab sends no event.
   if (path === "/no-content") response.writeHead(204).end();
