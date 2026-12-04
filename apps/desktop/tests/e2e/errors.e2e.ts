@@ -2,7 +2,7 @@
 // a log file, says so above every pane and goes on. One as the app starts quits it, in a test run
 // with no box. The test build fails on cue (test-run.ts).
 import assert from "node:assert/strict";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
@@ -78,7 +78,6 @@ void test("an error nothing catches is logged and shown, and the app goes on", L
   } finally {
     await app.close();
   }
-  rmSync(log);
 });
 
 void test("an error the log cannot take says its details are lost", LIMIT, async () => {
@@ -109,7 +108,6 @@ void test(
       readFileSync(log, "utf8"),
       /^\S+Z start\nError: A made-up failure as the app starts\n/,
     );
-    rmSync(log);
     neverInFront();
   },
 );
