@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { WORKING_ON } from "../../src/renderer/preview/data/index.ts";
-import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
 const SIZES = [
@@ -426,7 +426,7 @@ for (const language of ["en", "ar"] as const) {
         await setPageSize(app.page, SIZES[0]);
         await openScreen(app.page, "applications");
         await app.page.getByRole("button", { name: words.addJob }).click();
-        await app.page.locator('[data-screen="workspace/new"]').waitFor();
+        await shown(app.page.locator('[data-screen="workspace/new"]'));
         assert.equal(await app.page.locator("h1").textContent(), words.title);
         const sidebar = app.page.locator("[data-part=sidebar]");
         const open = sidebar.locator("[aria-current=page][href^='#preview/workspace/']");

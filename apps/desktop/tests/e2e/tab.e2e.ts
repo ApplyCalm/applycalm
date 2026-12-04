@@ -4,7 +4,7 @@ import { createServer } from "node:net";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { type PageName, startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, type RunningApp, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, type RunningApp, shown, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -18,7 +18,7 @@ async function open(app: RunningApp, address: string, title: string): Promise<vo
   const field = app.page.getByRole("textbox", { name: "Address" });
   await field.fill(address);
   await field.press("Enter");
-  await app.page.getByRole("button", { name: title }).waitFor();
+  await shown(app.page.getByRole("button", { name: title }));
 }
 
 /** The tab's own page, as the DevTools connection sees it. */
@@ -114,7 +114,7 @@ void test("a page that does not open says so in the page area", LIMIT, async () 
     const field = app.page.getByRole("textbox", { name: "Address" });
     await field.fill(`http://127.0.0.1:${await closedPort()}/`);
     await field.press("Enter");
-    await app.page.getByText("This page did not open").waitFor();
+    await shown(app.page.getByText("This page did not open"));
   } finally {
     await app.close();
   }
@@ -130,11 +130,13 @@ void test("back, forward and reload move between two pages", LIMIT, async () => 
     );
     await open(app, forms.pageUrl("account"), "Orchard Lane account");
     await app.page.getByRole("button", { name: "Back" }).click();
-    await app.page
-      .getByRole("button", { name: "Job Application for Support Engineer at Orchard Lane" })
-      .waitFor();
+    await shown(
+      app.page.getByRole("button", {
+        name: "Job Application for Support Engineer at Orchard Lane",
+      }),
+    );
     await app.page.getByRole("button", { name: "Forward" }).click();
-    await app.page.getByRole("button", { name: "Orchard Lane account" }).waitFor();
+    await shown(app.page.getByRole("button", { name: "Orchard Lane account" }));
     const before = gets("account");
     const loaded = tabPage(app, "account").waitForEvent("load");
     await app.page.getByRole("button", { name: "Reload" }).click();
@@ -167,7 +169,7 @@ void test(
       );
       assert.equal(await field.inputValue(), forms.pageUrl("account"));
       await field.press("Enter");
-      await app.page.getByRole("button", { name: "Orchard Lane account" }).waitFor();
+      await shown(app.page.getByRole("button", { name: "Orchard Lane account" }));
     } finally {
       await app.close();
     }

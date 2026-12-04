@@ -6,7 +6,15 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
-import { freshFolder, LIMIT, type RunningApp, STEP_MS, startDevApp, watchFront } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  type RunningApp,
+  shown,
+  STEP_MS,
+  startDevApp,
+  watchFront,
+} from "./app.ts";
 
 const desktop = fileURLToPath(new URL("../..", import.meta.url));
 const neverInFront = watchFront();
@@ -46,13 +54,13 @@ void test(
     assert.ok(page !== undefined);
     const notice = page.locator('[data-part="error-notice"]');
     const log = join(`${userData} Dev`, "logs", "errors.log");
-    await page.locator("[data-screen]").waitFor({ timeout: STEP_MS });
+    await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
     await page.goto(`${origin}/index.html#settings`);
-    await notice.filter({ hasText: log }).waitFor({ timeout: STEP_MS });
+    await shown(notice.filter({ hasText: log }), { timeout: STEP_MS });
     await notice.getByRole("button").last().click();
-    await notice.waitFor({ state: "detached", timeout: STEP_MS });
+    await shown(notice, { state: "detached", timeout: STEP_MS });
     await page.goto(`${origin}/index.html#applications`);
-    await notice.filter({ hasText: log }).waitFor({ timeout: STEP_MS });
+    await shown(notice.filter({ hasText: log }), { timeout: STEP_MS });
     neverInFront();
   },
 );

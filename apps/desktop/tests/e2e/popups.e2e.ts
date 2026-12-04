@@ -12,6 +12,7 @@ import {
   freshFolder,
   LIMIT,
   type RunningApp,
+  shown,
   STEP_MS,
   startApp,
   watchFront,
@@ -32,7 +33,7 @@ async function open(app: RunningApp, address: string, title: string): Promise<vo
   const field = app.page.getByRole("textbox", { name: say("browser.address") });
   await field.fill(address);
   await field.press("Enter");
-  await app.page.getByRole("button", { name: title }).waitFor({ timeout: STEP_MS });
+  await shown(app.page.getByRole("button", { name: title }), { timeout: STEP_MS });
 }
 
 /** The tab's own page, as the DevTools connection sees it. */
@@ -82,10 +83,10 @@ async function stripOf(app: RunningApp): Promise<{ names: string[]; shown: strin
   };
 }
 
-/** Waits until the tab strip names `names`, in order, with `shown` on show. */
-async function untilStrip(app: RunningApp, names: readonly string[], shown: string) {
+/** Waits until the tab strip names `names`, in order, with `current` on show. */
+async function untilStrip(app: RunningApp, names: readonly string[], current: string) {
   const deadline = Date.now() + STEP_MS;
-  const wanted = JSON.stringify({ names, shown });
+  const wanted = JSON.stringify({ names, shown: current });
   const seen = async (): Promise<void> => {
     const strip = JSON.stringify(await stripOf(app));
     if (strip === wanted) return;

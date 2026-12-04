@@ -1,7 +1,7 @@
 // What the fill turn's end-to-end tests share: the fake agent's calls on the board's form, the
 // turns up to the fill, and the steps from the job link to it (Questions 14 and 15).
 import type { Page } from "playwright-core";
-import { type RunningApp, STEP_MS } from "./app.ts";
+import { type RunningApp, shown, STEP_MS } from "./app.ts";
 import { FIT_TURN, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
 import { endings, firstTurnCalls, untilKind } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
@@ -77,7 +77,7 @@ export async function toFill(
   await importCvs(page);
   const fit = await toFitCard(page, say, { link: form, form });
   await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-  await page.getByText(SUMMARY).waitFor({ timeout: STEP_MS });
+  await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
   const header = page.locator("header");
   await header.getByRole("button", { name: say("workspace.approveCv") }).click();
   await untilKind(page, until);

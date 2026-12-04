@@ -7,7 +7,15 @@ import { test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { fakeHarnessFile, freshFolder, LIMIT, startApp, STEP_MS, watchFront } from "./app.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import { firstTurnCalls, follows, JOB, runsShown, send, siteCard, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -44,10 +52,9 @@ const readNew = Schema.decodeUnknownSync(
 /** Sends `text` from the Workspace's message box, and waits for the feed to show it. */
 async function message(page: Page, say: Say, text: string): Promise<void> {
   await send(page, say, text);
-  await page
-    .locator('[data-from="person"]')
-    .getByText(text, { exact: true })
-    .waitFor({ timeout: STEP_MS });
+  await shown(page.locator('[data-from="person"]').getByText(text, { exact: true }), {
+    timeout: STEP_MS,
+  });
 }
 
 /** Whether the person's message `text` comes after the first site card in the feed. */
@@ -73,7 +80,7 @@ for (const language of ["en", "ar"] as const) {
       try {
         const { page } = app;
         await send(page, say, LINK);
-        await page.getByRole("heading", { name: JOB.role }).waitFor({ timeout: STEP_MS });
+        await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
         const card = await siteCard(page, say, FORM);
         const sendButton = page.getByRole("button", { name: say("composer.send") });
         assert.equal(await sendButton.isDisabled(), true);
@@ -82,7 +89,7 @@ for (const language of ["en", "ar"] as const) {
         assert.equal((await runsShown(page)).length, 1);
         // "Not this site" starts the turn that looks again, which reads the message.
         await card.getByRole("button", { name: say("site.reject") }).click();
-        await page.getByText(say("site.refused"), { exact: true }).waitFor({ timeout: STEP_MS });
+        await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
         await siteCard(page, say, FORM);
         assert.deepEqual(told(userData), [
           { link: LINK, messages: [] },
@@ -109,16 +116,16 @@ for (const language of ["en", "ar"] as const) {
         await send(page, say, LINK);
         const stop = page.getByRole("button", { name: say("composer.stop") });
         await stop.click({ timeout: STEP_MS });
-        await page.getByText(say("run.ended.byPerson")).waitFor({ timeout: STEP_MS });
+        await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
         await message(page, say, MESSAGE[language]);
-        await stop.waitFor({ timeout: STEP_MS });
+        await shown(stop, { timeout: STEP_MS });
         assert.equal((await runsShown(page)).length, 2);
         assert.deepEqual(told(userData), [
           { link: LINK, messages: [] },
           { link: LINK, messages: [MESSAGE[language]] },
         ]);
         await stop.click();
-        await page.getByText(say("run.ended.byPerson")).nth(1).waitFor({ timeout: STEP_MS });
+        await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
       } finally {
         await app.close();
       }
@@ -143,7 +150,7 @@ for (const language of ["en", "ar"] as const) {
         const card = await siteCard(page, say, FORM);
         await message(page, say, MESSAGE[language]);
         await card.getByRole("button", { name: say("site.reject") }).click();
-        await page.getByText(REPLY[language], { exact: true }).waitFor({ timeout: STEP_MS });
+        await shown(page.getByText(REPLY[language], { exact: true }), { timeout: STEP_MS });
         assert.equal(await follows(page, MESSAGE[language], REPLY[language]), true);
         // The site card still waits: its yes is taken, and the fit turn finds no CV to propose.
         const asked = page.locator("article").filter({ hasText: say("site.question") });
@@ -151,7 +158,7 @@ for (const language of ["en", "ar"] as const) {
           .last()
           .getByRole("button", { name: say("site.confirm") })
           .click();
-        await page.getByText(say("run.ended.noCv")).waitFor({ timeout: STEP_MS });
+        await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
       } finally {
         await app.close();
       }
@@ -171,8 +178,8 @@ void test("in ar, the agent's words in English read left to right", LIMIT, async
     const { page } = app;
     await send(page, say, LINK);
     const reply = page.getByText(REPLY.en, { exact: true });
-    await reply.waitFor({ timeout: STEP_MS });
-    assert.equal(await reply.evaluate((shown) => getComputedStyle(shown).direction), "ltr");
+    await shown(reply, { timeout: STEP_MS });
+    assert.equal(await reply.evaluate((element) => getComputedStyle(element).direction), "ltr");
   } finally {
     await app.close();
   }
@@ -193,22 +200,22 @@ void test(
       await send(page, say, LINK);
       const stop = page.getByRole("button", { name: say("composer.stop") });
       await stop.click({ timeout: STEP_MS });
-      await page.getByText(say("run.ended.byPerson")).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
       await message(page, say, MESSAGE.en);
       await stop.click({ timeout: STEP_MS });
-      await page.getByText(say("run.ended.byPerson")).nth(1).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
       await page
         .getByRole("button", { name: say("run.tryAgain") })
         .last()
         .click();
-      await stop.waitFor({ timeout: STEP_MS });
+      await shown(stop, { timeout: STEP_MS });
       assert.equal((await runsShown(page)).length, 3);
       assert.deepEqual(
         toldData(userData).map((data) => readNew(data).newMessages),
         [[], [MESSAGE.en], []],
       );
       await stop.click();
-      await page.getByText(say("run.ended.byPerson")).nth(2).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(say("run.ended.byPerson")).nth(2), { timeout: STEP_MS });
     } finally {
       await app.close();
     }

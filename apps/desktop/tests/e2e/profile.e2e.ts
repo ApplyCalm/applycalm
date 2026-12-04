@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { WORKING_ON } from "../../src/renderer/preview/data/index.ts";
 import { findEntry, PROFILE } from "../../src/renderer/preview/data/profile.ts";
-import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
 const ENGLISH = { language: "en", appearance: "light" } as const;
@@ -24,13 +24,13 @@ void test("every entry a CV cites is in the profile", LIMIT, async () => {
   try {
     await setPageSize(app.page, USUAL);
     await openScreen(app.page, "profile");
-    const shown = await app.page
+    const listed = await app.page
       .locator("[data-entry]")
       .evaluateAll((entries) => entries.map((entry) => entry.getAttribute("data-entry") ?? ""));
     const cited = citedEntries();
     assert.ok(cited.length > 0, "no CV cites an entry");
     assert.deepEqual(
-      cited.filter((entry) => !shown.includes(entry)),
+      cited.filter((entry) => !listed.includes(entry)),
       [],
     );
   } finally {
@@ -44,7 +44,7 @@ void test("an entry's Edit opens its form, filled with that entry", LIMIT, async
     await setPageSize(app.page, USUAL);
     await openScreen(app.page, "profile");
     await app.page.locator('[data-entry="Corvid Studio · Clinic booking"] a').click();
-    await app.page.locator('[data-screen="profile/clinic-booking"]').waitFor();
+    await shown(app.page.locator('[data-screen="profile/clinic-booking"]'));
     assert.equal(await app.page.getByLabel("Name", { exact: true }).inputValue(), "Clinic booking");
     assert.match(
       await app.page.getByLabel("What you did").inputValue(),

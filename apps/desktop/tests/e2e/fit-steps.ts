@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
-import { fakeHarnessFile, freshFolder, type RunningApp, startApp, STEP_MS } from "./app.ts";
+import { fakeHarnessFile, freshFolder, type RunningApp, shown, startApp, STEP_MS } from "./app.ts";
 import { send, siteCard } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
 
@@ -118,7 +118,7 @@ export async function importCvs(page: Page): Promise<void> {
 /** Waits for the fit card the fit turn shows. */
 export async function fitCard(page: Page, say: Say) {
   const card = page.locator("article").filter({ hasText: say("fit.title") });
-  await card.getByText(REASONS[0] ?? "").waitFor({ timeout: STEP_MS });
+  await shown(card.getByText(REASONS[0] ?? ""), { timeout: STEP_MS });
   return card;
 }
 

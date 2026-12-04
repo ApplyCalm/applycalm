@@ -13,6 +13,7 @@ import {
   freshFolder,
   LIMIT,
   setPageSize,
+  shown,
   startApp,
   STEP_MS,
   watchFront,
@@ -124,10 +125,10 @@ async function editHelpPages(page: Page, say: Say): Promise<void> {
   await entryField(page, say, "entry.name", "Help pages").fill("");
   await page.getByRole("button", { name: say("import.done") }).click();
   await page.getByRole("button", { name: say("import.save") }).click();
-  await page.getByText(say("form.required"), { exact: true }).waitFor({ timeout: STEP_MS });
+  await shown(page.getByText(say("form.required"), { exact: true }), { timeout: STEP_MS });
   await entryField(page, say, "entry.name", "").fill(EDITED.name);
   await page.getByRole("button", { name: say("import.done") }).click();
-  await page.getByRole("checkbox", { name: EDITED.name }).waitFor();
+  await shown(page.getByRole("checkbox", { name: EDITED.name }));
 }
 
 /** The page's own width of an A4 sheet's picture, which is drawn at twice its CSS pixels. */
@@ -143,7 +144,7 @@ async function checkCvsPage(page: Page, say: Say): Promise<void> {
     .getByRole("link", { name: say("frame.cv") })
     .click();
   const record = page.locator("[data-part=record]");
-  await record.getByRole("heading", { name: "Support" }).waitFor({ timeout: STEP_MS });
+  await shown(record.getByRole("heading", { name: "Support" }), { timeout: STEP_MS });
   assert.equal(await page.getByText(say("cvs.notUsed"), { exact: true }).count(), 2);
   assert.deepEqual(await record.locator("[data-entry]").allInnerTexts(), [
     "Support engineer",
@@ -151,7 +152,7 @@ async function checkCvsPage(page: Page, say: Say): Promise<void> {
     "BSc in Computing",
   ]);
   const sheet = record.locator("[data-sheet] img");
-  await sheet.waitFor({ timeout: STEP_MS });
+  await shown(sheet, { timeout: STEP_MS });
   assert.equal(
     await sheet.evaluate((picture) =>
       picture instanceof HTMLImageElement ? picture.naturalWidth : 0,
@@ -172,21 +173,21 @@ async function removeStudy(page: Page, say: Say): Promise<void> {
   await page.getByRole("link", { name: say("profile.editEntry", { entry: STUDY }) }).click();
   await page.getByRole("button", { name: say("study.remove") }).click();
   const dialog = page.getByRole("alertdialog", { name: say("remove.title", { name: STUDY }) });
-  await dialog.getByText(say("remove.cvs")).waitFor({ timeout: STEP_MS });
+  await shown(dialog.getByText(say("remove.cvs")), { timeout: STEP_MS });
   assert.deepEqual(await dialog.locator("li").allInnerTexts(), ["Support"]);
   await dialog.getByRole("button", { name: say("remove.confirm") }).click();
-  await page.locator('[data-screen="profile"]').getByText(say("profile.noStudies")).waitFor();
+  await shown(page.locator('[data-screen="profile"]').getByText(say("profile.noStudies")));
   await page
     .locator("[data-part=sidebar]")
     .getByRole("link", { name: say("frame.cv") })
     .click();
   const record = page.locator("[data-part=record]");
-  await record.getByRole("heading", { name: "Support" }).waitFor({ timeout: STEP_MS });
+  await shown(record.getByRole("heading", { name: "Support" }), { timeout: STEP_MS });
   assert.deepEqual(await record.locator("[data-entry]").allInnerTexts(), [
     "Support engineer",
     EDITED.name,
   ]);
-  await record.locator("[data-sheet] img").waitFor({ timeout: STEP_MS });
+  await shown(record.locator("[data-sheet] img"), { timeout: STEP_MS });
 }
 
 async function importCv(page: Page, say: Say, file: string): Promise<void> {
@@ -196,16 +197,16 @@ async function importCv(page: Page, say: Say, file: string): Promise<void> {
     .getByRole("link", { name: say("frame.cv") })
     .click();
   await page.getByRole("button", { name: say("cvs.add") }).click();
-  await page.locator('[data-screen="cv/import"]').waitFor({ timeout: STEP_MS });
+  await shown(page.locator('[data-screen="cv/import"]'), { timeout: STEP_MS });
   await dropFile(page, file);
-  await page.getByText(say("import.read"), { exact: true }).waitFor({ timeout: STEP_MS });
+  await shown(page.getByText(say("import.read"), { exact: true }), { timeout: STEP_MS });
   await page.getByRole("button", { name: say("import.find") }).click();
-  await page.getByText(say("import.found"), { exact: true }).waitFor({ timeout: STEP_MS });
-  await page.getByRole("heading", { name: say("import.otherEntries") }).waitFor();
+  await shown(page.getByText(say("import.found"), { exact: true }), { timeout: STEP_MS });
+  await shown(page.getByRole("heading", { name: say("import.otherEntries") }));
   await editHelpPages(page, say);
   await page.getByRole("checkbox", { name: "Refund tickets" }).click();
   await page.getByRole("button", { name: say("import.save") }).click();
-  await page.locator('[data-screen="profile"]').waitFor({ timeout: STEP_MS });
+  await shown(page.locator('[data-screen="profile"]'), { timeout: STEP_MS });
 }
 
 for (const [language, file] of [
