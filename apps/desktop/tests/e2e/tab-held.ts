@@ -14,6 +14,8 @@ import { app, BrowserWindow, type WebContents, type WebFrameMain } from "electro
 
 const SIZE = { width: 1000, height: 800 };
 const SENDS = 'document.querySelector("form").requestSubmit()';
+// Chooses March in the page's list, which sends its form.
+const MARCH_SENT = `document.getElementById("start").value = "March"; ${SENDS}`;
 
 /** What the form watch heard. It emits "held" and "ended" as it hears each. */
 interface Heard {
@@ -142,18 +144,12 @@ async function opening(tab: Tab) {
  * and gives the tab it opens.
  */
 async function sendToNewWindow(tab: Tab, target: string, action?: string): Promise<WebContents> {
-  await openPage(tab, "/choice-posts");
+  const asked = new URLSearchParams(action === undefined ? { target } : { target, to: action });
+  await openPage(tab, `/choice-posts?${asked}`);
   const made = new Promise<WebContents>((resolve) => {
     app.once("web-contents-created", (_event, opened) => resolve(opened));
   });
-  const moved =
-    action === undefined
-      ? ""
-      : `document.querySelector("form").action = ${JSON.stringify(action)};`;
-  await tab.page.mainFrame.executeJavaScript(
-    `document.getElementById("start").value = "March"; ${moved}
-     document.querySelector("form").target = ${JSON.stringify(target)}; ${SENDS}`,
-  );
+  await tab.page.mainFrame.executeJavaScript(MARCH_SENT);
   return made;
 }
 
@@ -338,10 +334,7 @@ async function unanswered(tab: Tab) {
 
 /** A form Send it lets go to `action`, on the page whose site gives no answer: how it ended. */
 async function movedOn(tab: Tab, action: string) {
-  await openPage(tab, "/choice-posts-unanswered");
-  await tab.page.mainFrame.executeJavaScript(
-    `document.querySelector("form").action = ${JSON.stringify(action)}`,
-  );
+  await openPage(tab, `/choice-posts-unanswered?${new URLSearchParams({ to: action })}`);
   const form = await sendIn(tab.heard, tab.page.mainFrame);
   sendForm(form.id);
   return { end: await endOf(tab.heard, form.id) };
