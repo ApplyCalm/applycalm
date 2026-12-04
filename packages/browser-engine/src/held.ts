@@ -66,11 +66,16 @@ function siteOf(url: string): string {
 /** Whether the request `request` is one Send it let go, which the guard weighs no more. */
 export const passes = (request: number): boolean => released.has(request);
 
+/** Whether `page` shows no page: a tab a page opened only to send the form it holds. */
+const showsNothing = (page: WebContents): boolean => !page.isDestroyed() && page.getURL() === "";
+
 /**
  * Cancels a refused form in `page`. Stopping the page first ends its navigation as a newer one
- * would, so it keeps showing the form rather than an error page.
+ * would, so it keeps showing the form rather than an error page. A tab that shows no page closes,
+ * and its request goes with it.
  */
 export function cancelForm(page: WebContents, answer: Answer): void {
+  if (showsNothing(page)) return page.close();
   if (!page.isDestroyed()) page.stop();
   answer({ cancel: true });
 }
@@ -150,12 +155,8 @@ export function sendForm(id: string): boolean {
 export function dropForms(): void {
   for (const holding of held.values()) {
     forget(holding);
-    const { page } = holding;
-    if (!page.isDestroyed() && page.getURL() === "") page.close();
-    else {
-      cancelForm(page, holding.answer);
-      lapsed.set(holding.form.tab, holding.form.id);
-    }
+    if (!showsNothing(holding.page)) lapsed.set(holding.form.tab, holding.form.id);
+    cancelForm(holding.page, holding.answer);
     holding.watch.ended(holding.form, false);
   }
 }

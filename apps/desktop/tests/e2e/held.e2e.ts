@@ -29,6 +29,9 @@ const readSeen = Schema.decodeUnknownSync(
       end: Schema.String,
       ended: Schema.Boolean,
     }),
+    pressedAfterOpen: Schema.Struct({ end: Schema.Unknown }),
+    cancelledAtOpening: Schema.Struct({ closed: Schema.Boolean, linesLeft: Schema.Unknown }),
+    namedDropped: Schema.Struct({ end: Schema.String }),
     twoFrames: Schema.Struct({
       named: Schema.Boolean,
       firstSent: Schema.Boolean,
@@ -95,6 +98,19 @@ void test("a tab a page opened only to send its form closes when that form is dr
   assert.deepEqual(newWindowDropped.committed, seen().newWindow.committed);
   assert.equal(newWindowDropped.end, "closed");
   assert.equal(newWindowDropped.ended, false);
+});
+
+void test("a form a page sends to a new window with no press stays held, whatever the person presses after", () => {
+  assert.deepEqual(seen().pressedAfterOpen, { end: "held" });
+});
+
+void test("a tab opened only to send a form that no line can show by then closes", () => {
+  // Asked as the tab opened, then again as its request came, when the form was cancelled.
+  assert.deepEqual(seen().cancelledAtOpening, { closed: true, linesLeft: -1 });
+});
+
+void test("a tab a page opened by a name only to send its form closes when that form is dropped", () => {
+  assert.equal(seen().namedDropped.end, "closed");
 });
 
 void test("a tab holds one form: a newer one from another frame replaces it, and that frame keeps its form", () => {

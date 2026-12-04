@@ -152,6 +152,18 @@ function senderOf(
   return sent.url === unhashed(details.url) ? sent.page : undefined;
 }
 
+// The address of the form each tab a page opened was to post, when the guard refused that form
+// as the tab opened. That form is held whatever the person presses before its request comes.
+const refusedOpenings = new WeakMap<WebContents, string>();
+
+/** Whether `details` is the opening form of `page`'s tab, which the guard refused as it opened. */
+function refusedOpening(page: WebContents, details: OnBeforeRequestListenerDetails): boolean {
+  const url = refusedOpenings.get(page);
+  // The first form a tab sends is the one it opened with, so the mark lasts for that one only.
+  refusedOpenings.delete(page);
+  return url === unhashed(details.url) && details.resourceType === "mainFrame";
+}
+
 // Where a form can go in a page's own window: the page, a frame, or an `<object>` or `<embed>`,
 // whose frame's navigations Chromium names "object".
 const FORM_PLACES: readonly string[] = ["mainFrame", "subFrame", "object"];
@@ -167,7 +179,8 @@ function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   const page = details.webContents;
   if (page === undefined) return answer({ cancel: true });
   const sender = senderOf(page, details);
-  if (sender !== undefined && mayPost(sender, Date.now())) return answer({ cancel: false });
+  const pressed = sender !== undefined && mayPost(sender, Date.now());
+  if (!refusedOpening(page, details) && pressed) return answer({ cancel: false });
   refusePost(sender ?? page);
   const watch = watching.get(page);
   if (watch?.takes() === true) holdForm(page, details, answer, watch);
@@ -312,7 +325,11 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
   return {
     action: "allow",
     outlivesOpener: true,
-    createWindow: (options) => adopt(tabs, page, options, !refused),
+    createWindow: (options) => {
+      const made = adopt(tabs, page, options, !refused);
+      if (refused) refusedOpenings.set(made, unhashed(details.url));
+      return made;
+    },
   };
 }
 
