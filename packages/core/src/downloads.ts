@@ -1,11 +1,11 @@
 // The files a page in the person's tab downloads, which go into the application's `downloads`
 // folder and which the feed names (ARCHITECTURE §4.5). Uploads never read from that folder.
 import { constants } from "node:fs";
-import { copyFile, mkdir } from "node:fs/promises";
+import { mkdir, open, rm } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { restrictFile } from "./private-file.ts";
+import { PRIVATE_FILE_MODE } from "./private-file.ts";
 import { append, runsOf } from "./runs.ts";
 
 /** The name a page gave a file, as a name in the downloads folder: its last part only. */
@@ -19,6 +19,35 @@ const taken = (cause: unknown) =>
 
 // A site that sends one file a hundred times is not given a hundred and first name.
 const MOST_NAMES = 100;
+
+const CHUNK_BYTES = 64 * 1024;
+
+/** Copies `staged` into a brand-new 0600 file at `destination`, removing it on any copy error. */
+async function copyPrivate(staged: string, destination: string): Promise<void> {
+  const source = await open(staged, "r");
+  let copied = false;
+  try {
+    // O_EXCL fails on a file already there, so no check can race the creation.
+    const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL;
+    const target = await open(destination, flags, PRIVATE_FILE_MODE);
+    try {
+      const chunk = Buffer.allocUnsafe(CHUNK_BYTES);
+      for (
+        let read = await source.read(chunk, 0, CHUNK_BYTES, null);
+        read.bytesRead > 0;
+        read = await source.read(chunk, 0, CHUNK_BYTES, null)
+      ) {
+        await target.write(chunk, 0, read.bytesRead);
+      }
+      copied = true;
+    } finally {
+      await target.close();
+      if (!copied) await rm(destination, { force: true });
+    }
+  } finally {
+    await source.close();
+  }
+}
 
 /**
  * Copies the downloaded file `staged` into the `downloads` folder of the application's `folder`,
@@ -34,10 +63,7 @@ export async function keepDownload(staged: string, folder: string, name: string)
   for (let tried = 0; tried < MOST_NAMES; tried += 1) {
     const file = tried === 0 ? kept : `${stem} (${tried})${extension}`;
     try {
-      // COPYFILE_EXCL fails on a file already there, so no check can race the copy.
-      const destination = join(into, file);
-      await copyFile(staged, destination, constants.COPYFILE_EXCL);
-      await restrictFile(destination);
+      await copyPrivate(staged, join(into, file));
       return file;
     } catch (cause) {
       if (!taken(cause)) throw cause;

@@ -44,13 +44,19 @@ const settings = (filename: string) =>
     }),
   );
 
+const prepareDatabaseFiles = async (filename: string): Promise<void> => {
+  await ensurePrivateFile(filename);
+  // Tighten any pre-existing WAL/SHM sidecars before SQLite opens them.
+  await restrictExistingFiles([`${filename}-wal`, `${filename}-shm`]);
+};
+
 /** The SQLite file in `folder`, ready once every migration has run. */
 export const storageLayer = (folder: string) => {
   const filename = join(folder, DATABASE_FILE);
   return Layer.mergeAll(settings(filename), SqliteMigrator.layer({ loader: migrations })).pipe(
     Layer.provideMerge(
       SqliteClient.layer({ filename }).pipe(
-        Layer.provide(Layer.effectDiscard(Effect.promise(() => ensurePrivateFile(filename)))),
+        Layer.provide(Layer.effectDiscard(Effect.promise(() => prepareDatabaseFiles(filename)))),
       ),
     ),
   );
