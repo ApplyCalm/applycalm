@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: fixed zero-second run duration and unread-row leading dot (Next 56); next Effect 4.2.0 upgrade (Next 58).
+Now: PR 132 (Next 56) CodeRabbit empty-location guard fixed; waiting for owner merges.
 
 ## Next
 
