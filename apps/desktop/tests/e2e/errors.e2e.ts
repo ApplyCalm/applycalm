@@ -6,7 +6,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { exitCodeOf, freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
+import {
+  exitCodeOf,
+  freshFolder,
+  LIMIT,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+  shownWhen,
+} from "./app.ts";
 
 const neverInFront = watchFront();
 const ENGLISH = { language: "en", appearance: "light" } as const;
@@ -54,7 +63,7 @@ void test("an error nothing catches is logged and shown, and the app goes on", L
     );
     // The main process still answers the page: a setting saves.
     await page.getByRole("radiogroup", { name: "Appearance" }).getByText("Dark").click();
-    await page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
+    await shownWhen(page, () => matchMedia("(prefers-color-scheme: dark)").matches);
     assert.match(readFileSync(join(userData, "settings.json"), "utf8"), /"dark"/);
 
     await openAt(page, "applications");

@@ -12,6 +12,7 @@ import {
   startApp,
   STEP_MS,
   watchFront,
+  shownWhen,
 } from "./app.ts";
 
 const neverInFront = watchFront();
@@ -79,7 +80,8 @@ void test("a person opens a job's page in the tab, and nothing is submitted", LI
     assert.ok(area !== null, "the page area is not on the page");
     const size = { width: Math.round(area.width), height: Math.round(area.height) };
     // The title can arrive before the view is placed, so wait for the tab to take its size.
-    await tabPage(app).waitForFunction(
+    await shownWhen(
+      tabPage(app),
       ({ width, height }) => innerWidth === width && innerHeight === height,
       size,
       { timeout: STEP_MS },

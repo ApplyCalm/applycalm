@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, type RunningApp, shown, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, type RunningApp, shown, STEP_MS, watchFront, shownWhen } from "./app.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import {
   browserBar,
@@ -350,7 +350,7 @@ void test(
       const tab = tabOf(app);
       await personClicks(tab, "#phone");
       // The field took the focus, so the app saw the click before the person's Stop below.
-      await tab.waitForFunction(() => document.activeElement?.id === "phone");
+      await shownWhen(tab, () => document.activeElement?.id === "phone");
       await page.getByRole("button", { name: say("composer.stop") }).click();
       await untilEnded(page, "ended: byPerson");
       assert.equal(await page.getByText(say("run.ended.tookControl")).count(), 0);

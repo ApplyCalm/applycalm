@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront, shownAt } from "./app.ts";
 import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import {
   endings,
@@ -204,7 +204,7 @@ for (const language of ["en", "ar"] as const) {
         const { page } = app;
         await importCvs(page);
         await send(page, say, LINK);
-        await page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
+        await shownAt(page, /workspace\/\d+/, { timeout: STEP_MS });
         // While a turn works, the page shows only what the browser tools changed (PROGRESS, Next
         // 43), so the site card is not drawn yet.
         await untilKind(page, "site");

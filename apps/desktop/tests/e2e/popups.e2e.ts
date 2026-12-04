@@ -16,6 +16,7 @@ import {
   STEP_MS,
   startApp,
   watchFront,
+  shownAt,
 } from "./app.ts";
 import { endings, send } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -94,6 +95,8 @@ async function untilStrip(app: RunningApp, names: readonly string[], current: st
     await seen();
   };
   await seen();
+  // The strip is reviewed as any other state a test waits for.
+  await shown(app.page.getByRole("list", { name: say("browser.tabs") }));
 }
 
 /** The close button of the tab at `index` of the strip. */
@@ -158,7 +161,7 @@ void test(
     const app = await startApp(userData, SETTINGS);
     try {
       await send(app.page, say, forms.pageUrl("popups"));
-      await app.page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
+      await shownAt(app.page, /workspace\/\d+/, { timeout: STEP_MS });
       await untilEnded(app.page);
       const tab = tabPage(app, "popups");
       const sent = submits();
@@ -243,7 +246,7 @@ void test(
     const sent = submits();
     try {
       await send(app.page, say, `${forms.pageUrl("new-window")}#now`);
-      await app.page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
+      await shownAt(app.page, /workspace\/\d+/, { timeout: STEP_MS });
       await untilEnded(app.page);
       assert.ok(
         forms.requests.some((request) => request.path === "/tried"),
