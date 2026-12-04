@@ -71,6 +71,8 @@ export interface BrowserRun {
   readonly snapshot: () => Promise<SnapshotResult>;
   readonly navigate: (target: Target) => Promise<NavigateResult>;
   readonly act: (action: Act) => Promise<ActResult>;
+  /** Whether a button the guard refuses gives the person the tab, as in a fill turn (§4.4). */
+  readonly handsOver: boolean;
 }
 
 const RESTRICTED =
@@ -132,19 +134,28 @@ const ACT_REFUSALS = {
 
 const HANDOFFS = {
   button_needs_human:
-    "This is for the person: ApplyCalm never clicks a button or presses Enter or Space, so the tab is the person's now. Call ac_handoff with button_needs_human, telling the person what to do there, and end your turn.",
+    "This is for the person: ApplyCalm never clicks a button or presses Enter or Space. Tell the person in the chat what to do there, and go on with your task.",
   site_not_confirmed:
     "The person has not confirmed this site for the application, so ApplyCalm puts nothing in its fields. Ask the person to confirm the site.",
 } as const;
 
 const PAGE_POSTED =
+  "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with your task.";
+
+// A fill turn's words once the tab went to the person on a refused button or form (§4.4).
+const HANDED_OVER =
+  "This is for the person: ApplyCalm never clicks a button or presses Enter or Space, so the tab is the person's now. Call ac_handoff with button_needs_human, telling the person what to do there, and end your turn.";
+const POSTED_HANDED_OVER =
   "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person, so the tab is the person's now. Call ac_handoff with button_needs_human, telling the person that the page wants to send the form, and end your turn.";
 
-/** What the act did, or why it did not, in words the agent can act on. */
-function acted(result: ActResult) {
+/** What the act did, or why it did not, in words for the agent of a turn that `handsOver` or not. */
+function acted(result: ActResult, handsOver: boolean) {
   if ("acted" in result) return Effect.succeed(result);
   if ("refused" in result) return Effect.fail({ message: ACT_REFUSALS[result.refused] });
-  if ("pagePosted" in result) return Effect.fail({ message: PAGE_POSTED });
+  if ("pagePosted" in result)
+    return Effect.fail({ message: handsOver ? POSTED_HANDED_OVER : PAGE_POSTED });
+  if (handsOver && "handoff" in result && result.handoff === "button_needs_human")
+    return Effect.fail({ message: HANDED_OVER });
   if ("handoff" in result) return Effect.fail({ message: HANDOFFS[result.handoff] });
   return Effect.fail({ message: `The act did not happen: ${result.failed}` });
 }
@@ -175,6 +186,6 @@ export const browserHandlers = (run: BrowserRun) =>
     ac_browser_act: ({ action }) =>
       Effect.flatMap(
         Effect.promise(() => run.act(action)),
-        acted,
+        (result) => acted(result, run.handsOver),
       ),
   });
