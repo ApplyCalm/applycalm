@@ -178,6 +178,24 @@ export const FeedEventSchema = Schema.Union([
     kept: Schema.Boolean,
     ...at,
   }),
+  /**
+   * A form a page in the tab sent with no press of the person's, which ApplyCalm held for Send it:
+   * its id, the id of its tab, and the site it goes to (ARCHITECTURE §4.4).
+   */
+  Schema.Struct({
+    kind: Schema.Literal("held"),
+    form: Schema.String,
+    tab: Schema.Int,
+    site: Schema.String,
+    ...at,
+  }),
+  /** The held form `form` reached its site after Send it, or ended unsent. */
+  Schema.Struct({
+    kind: Schema.Literal("heldEnded"),
+    form: Schema.String,
+    sent: Schema.Boolean,
+    ...at,
+  }),
 ]);
 export type FeedEvent = typeof FeedEventSchema.Type;
 
