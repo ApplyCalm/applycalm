@@ -8,7 +8,7 @@ import type { Application, FeedItem, StepRow } from "../preview/model.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
 import { FitCard, QuestionCard, ReadyCard, SiteCard } from "./Cards.tsx";
 import { CvChanges } from "./CvChanges.tsx";
-import { ProviderCard, RestrictedCard, RunEnded } from "./RunNotes.tsx";
+import { HeldForm, ProviderCard, RestrictedCard, RunEnded } from "./RunNotes.tsx";
 import { When } from "./When.tsx";
 import { stepWords } from "./words.ts";
 
@@ -123,6 +123,7 @@ function Item({ item }: { readonly item: FeedItem }) {
   if (item.kind === "ended") return <RunEnded item={item} />;
   if (item.kind === "provider") return <ProviderCard item={item} />;
   if (item.kind === "restricted") return <RestrictedCard item={item} live={item.live === true} />;
+  if (item.kind === "held") return <HeldForm item={item} />;
   return <ReadyCard item={item} />;
 }
 

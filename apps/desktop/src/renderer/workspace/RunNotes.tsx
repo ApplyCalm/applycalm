@@ -1,4 +1,14 @@
-import { Ban, CircleAlert, Globe, Hand, RotateCcw, Search, Square } from "lucide-react";
+import {
+  Ban,
+  CircleAlert,
+  CirclePause,
+  Globe,
+  Hand,
+  RotateCcw,
+  Search,
+  Send,
+  Square,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem, RunEnd } from "../preview/model.ts";
 import { Button, Icon, TextField } from "@applycalm/ui";
@@ -102,6 +112,36 @@ export function RestrictedCard({
         {/* Off until a run can start from a company and role (PROGRESS, Next 41). */}
         <Button kind="main" icon={Search} disabled={live}>
           {t("run.restricted.find")}
+        </Button>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * A form a page sent with no press of the person's, which ApplyCalm held, so the tab is theirs.
+ * Send it sends that same form once, as the owner chose on 2026-12-04 (ARCHITECTURE §4.4).
+ */
+export function HeldForm({ item }: { readonly item: Item<"held"> }) {
+  const { t } = useTranslation();
+  if (item.sent !== undefined)
+    return (
+      <p className="flex items-baseline gap-2 text-small">
+        <When at={item.sent} />
+        <Icon icon={Send} pointing className="mt-0.5 self-start text-ink-muted" />
+        <span>{t("feed.heldSent", { site: item.site })}</span>
+      </p>
+    );
+  return (
+    <article className={CARD}>
+      <h2 className={`flex items-center gap-2 ${HEADING}`}>
+        <Icon icon={CirclePause} className="text-attention" />
+        <span>{t("feed.held", { site: item.site })}</span>
+      </h2>
+      <p className="mt-2 text-body">{t("feed.heldBody")}</p>
+      <div className="mt-4">
+        <Button icon={Send} pointing>
+          {t("feed.sendIt")}
         </Button>
       </div>
     </article>

@@ -2,7 +2,8 @@
 // drawn on 2026-12-03 while the owner was away (PROGRESS, Questions 14): the turn at work on the
 // form, the person's Take control in the middle of it, the agent's handoff when the form goes on
 // only after a button the person presses, and a question about this job only, whose answer the
-// person may not save (Questions 15).
+// person may not save (Questions 15). On 2026-12-04, a form the page sent with no press of the
+// person's, held by ApplyCalm, and the same form once the person pressed Send it (Next 14).
 import type { Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
 import type { RunState } from "./kestrel-run.ts";
 import { KESTREL_APPROVED } from "./kestrel-run.ts";
@@ -56,6 +57,19 @@ const formPage = (filled: number): WebPage => {
   };
 };
 
+/** The form's next page, once the form the person sent with Send it has left. */
+const questionsPage: WebPage = {
+  language: "en",
+  company: "Kestrel Maps",
+  heading: "Frontend Engineer, Maps",
+  place: "Questions",
+  fields: [
+    { name: "Why do you want to work at Kestrel Maps?", value: "", kind: "long" },
+    { name: "Notice period", value: "", kind: "text" },
+  ],
+  submit: "Next",
+};
+
 const opened: StepRow = {
   at: at(11, 19),
   step: "openedForm",
@@ -85,6 +99,14 @@ const HANDOFF: FeedItem = {
     ar: "ملأت اسمك وبريدك وهاتفك وأرفقت سيرتك الذاتية. يتابع النموذج بعد زر Next، ولا يضغطه إلا أنت. اضغط Next، ثم «إعادة التحكم للوكيل»، فأملأ الصفحة التالية.",
   },
 };
+
+/** The page sent its form once the agent chose a country, and ApplyCalm held it. */
+const HELD: Extract<FeedItem, { kind: "held" }> = {
+  kind: "held",
+  at: at(11, 20),
+  site: "apply.workable.com",
+};
+const chose: StepRow = { at: at(11, 20), step: "filledFields", detail: "Country" };
 
 const WHY: FeedItem = {
   kind: "question",
@@ -173,6 +195,40 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
         ...onForm.feed,
         { kind: "run", at: at(11, 19), seconds: 84, steps: [opened, filledFour, attached] },
         HANDOFF,
+      ],
+    },
+  },
+  held: {
+    unread: false,
+    application: {
+      ...onForm,
+      status: "needsYou",
+      waiting: "form",
+      changed: at(11, 20),
+      agentDriving: false,
+      handBack: true,
+      page: formPage(5),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 62, steps: [opened, filledFour, attached, chose] },
+        HELD,
+      ],
+    },
+  },
+  heldSent: {
+    unread: false,
+    application: {
+      ...onForm,
+      status: "needsYou",
+      waiting: "form",
+      changed: at(11, 20),
+      agentDriving: false,
+      handBack: true,
+      page: questionsPage,
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 62, steps: [opened, filledFour, attached, chose] },
+        { ...HELD, sent: at(11, 20) },
       ],
     },
   },
