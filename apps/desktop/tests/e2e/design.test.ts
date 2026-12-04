@@ -24,6 +24,7 @@ const block = (parent: number, x: number, y: number, more: Partial<Drawn> = {}):
   box: { x, y, width: 200, height: 24 },
   rtl: false,
   line: null,
+  pushes: "",
   icon: false,
   borders: [0, 0, 0, 0],
   borderColour: LINE,
@@ -133,6 +134,18 @@ void test("a highlight on the chosen row may run past the text its neighbours li
   assert.deepEqual(lineFaults(nav), []);
   const resting = nav.map((one, at) => (at === 2 ? { ...one, lit: false } : one));
   assert.equal(lineFaults(resting).length, 1);
+});
+
+void test("what a row pushes to its end, as the person's message in the feed, lines up with nothing", () => {
+  const feed = [
+    page,
+    text(0, 16, 0),
+    block(0, 16, 30, { pushes: "right" }),
+    block(2, 21, 34, { fill: "rgb(239, 237, 231)", radius: 10 }),
+  ];
+  assert.deepEqual(lineFaults(feed), []);
+  const atStart = feed.map((one, at) => (at === 2 ? { ...one, pushes: "left" as const } : one));
+  assert.equal(lineFaults(atStart).length, 1);
 });
 
 void test("rows of one list that stand at different distances are found", () => {
