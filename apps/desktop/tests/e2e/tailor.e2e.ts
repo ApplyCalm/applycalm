@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { textOf } from "@applycalm/resume-engine/extract";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -17,6 +17,9 @@ import { assertInOrder } from "./read-back.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
 
 const FORM = forms.pageUrl("greenhouse");
 const PAGES = { link: forms.pageUrl("employer"), form: FORM };
@@ -212,7 +215,3 @@ void test(
 );
 
 void test("the app never came to the front while the tests ran", neverInFront);
-
-void test("the form server stops", async () => {
-  await forms.close();
-});
