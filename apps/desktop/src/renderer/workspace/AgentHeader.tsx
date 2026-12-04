@@ -31,7 +31,7 @@ export function StatusMenu({ status, onMove }: StatusMenuProps) {
     <Menu.Root>
       <Menu.Trigger
         data-part="status"
-        className={`inline-flex h-9 items-center gap-1.5 rounded-control px-2 text-body hover:bg-sunken ${FOCUS}`}
+        className={`-ms-2 inline-flex h-9 items-center gap-1.5 rounded-control px-2 text-body hover:bg-sunken ${FOCUS}`}
       >
         <span className="sr-only">{t("workspace.status")}</span>
         <Icon icon={mark.icon} className={mark.tone} />

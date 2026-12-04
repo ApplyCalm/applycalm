@@ -22,7 +22,7 @@ export function SidebarButton() {
       name={frame.showSidebar}
       aria-expanded={frame.shown}
       onClick={frame.toggle}
-      className="wide:hidden"
+      className="-ms-2 wide:hidden"
     />
   );
 }
