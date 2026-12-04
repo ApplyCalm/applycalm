@@ -78,9 +78,13 @@ These rules apply from the first line of app code. `docs/CHECKS.md` lists the ch
 29. **Build what T3 Code has, wherever it serves job applications.** `docs/T3_FEATURES.md` gives every T3 Code feature a phase. Leave one out only when it is specific to code or breaks a safety rule or a principle of the README, and say which in its row. Before you build a feature, read its row and how T3 Code's source does it. The owner chose this on 2026-12-01. By eye.
 30. **Test every screen as a designer would.** Wait in an end-to-end test with `shown(locator)`, which then reviews the app's page, so a design flaw fails the test as a broken button does: a row without the border its siblings have, a block or its text a few pixels off the line its neighbours share, rows of one list at uneven gaps, corners that nothing shows, a field whose edge shows under 3 to 1, a card inside a card, a part past the edge of its panel, or a corner or space off the tokens' scale. Read the pictures of every screen you changed as a designer, against `docs/DESIGN.md`, and name in the hand-off each flaw you found and what you did. The owner chose this on 2026-12-03. Checked by the design review in the e2e tests and by `checks/design-review.ts`. The reading is by eye.
 
+### Before a merge
+
+31. **Run the council on every pull request that changes code.** Three reviewers from three vendors, Claude, a GPT model through Codex and Gemini through Antigravity, each run the bug brief and the security brief of [ENGINEERING §4](./docs/ENGINEERING.md) on its diff, alone and read-only. Confirm each finding with a failing test and fix it, or dismiss it in writing on the pull request. Run it again after a push that changes the guard, a tool definition, the lockdown or a check. The owner chose this on 2026-12-03. By eye.
+
 ### When you hand off
 
-Say what you ran and what you saw. Say what you did not run. Name every change the owner should read: a change to the guard, to a tool definition, to the lockdown, to an Electron security setting, to where personal data is stored, to a check, or a new dependency. When there is none, say so.
+Say what you ran and what you saw. Say what you did not run. Say which pull requests the council reviewed and what it found. Name every change the owner should read: a change to the guard, to a tool definition, to the lockdown, to an Electron security setting, to where personal data is stored, to a check, or a new dependency. When there is none, say so.
 
 ## Skills
 
