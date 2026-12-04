@@ -7,7 +7,15 @@ import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { fakeHarnessFile, freshFolder, LIMIT, startApp, STEP_MS, watchFront } from "./app.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import { endings, firstTurnCalls, runsShown, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -30,17 +38,17 @@ async function openAgain(page: Page): Promise<void> {
   await page.evaluate(() => {
     location.hash = "#applications";
   });
-  await page.locator("main li").first().waitFor({ timeout: STEP_MS });
-  await page.evaluate((shown) => {
-    location.hash = `#workspace/${shown}`;
+  await shown(page.locator("main li").first(), { timeout: STEP_MS });
+  await page.evaluate((application) => {
+    location.hash = `#workspace/${application}`;
   }, id);
-  await page.locator("[data-part=feed]").waitFor({ timeout: STEP_MS });
+  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
 }
 
 /** Waits until the header marks the posting closed, and checks the feed ends with the closing. */
 async function untilSettled(page: Page): Promise<void> {
   const header = page.locator("[data-part=agent] header");
-  await header.locator("[data-posting]").waitFor({ timeout: STEP_MS });
+  await shown(header.locator("[data-posting]"), { timeout: STEP_MS });
   assert.equal(await header.locator("[data-posting]").textContent(), say("posting.closed"));
   const newest = page.locator("[data-part=feed] > ol > li:last-child");
   assert.equal(await newest.getByText(say("feed.postingClosed")).count(), 1);
@@ -80,7 +88,7 @@ void test(
       await toFitCard(page, say, { link: posting, form: FORM });
       const header = page.locator("[data-part=agent] header");
       const tailor = header.getByRole("button", { name: say("fit.tailor") });
-      await tailor.waitFor({ timeout: STEP_MS });
+      await shown(tailor, { timeout: STEP_MS });
       await untilIdle(page);
       const waiting = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
       forms.closePosting(posting);
@@ -117,11 +125,11 @@ void test(
       const { page } = app;
       await send(page, say, posting);
       const stop = page.getByRole("button", { name: say("composer.stop") });
-      await stop.waitFor({ timeout: STEP_MS });
+      await shown(stop, { timeout: STEP_MS });
       forms.closePosting(posting);
       await openAgain(page);
       await untilSettled(page);
-      await stop.waitFor({ state: "detached", timeout: STEP_MS });
+      await shown(stop, { state: "detached", timeout: STEP_MS });
       assert.deepEqual(await endings(page), ["ended: postingClosed"]);
       assert.equal(await page.getByText(say("run.ended.byPerson")).count(), 0);
     } finally {
@@ -144,7 +152,7 @@ void test(
       const field = page.getByRole("textbox", { name: say("browser.address") });
       await field.fill(forms.pageUrl("sign-in"));
       await field.press("Enter");
-      await page.getByRole("button", { name: "Signed in to Orchard Lane" }).waitFor({
+      await shown(page.getByRole("button", { name: "Signed in to Orchard Lane" }), {
         timeout: STEP_MS,
       });
       await send(page, say, posting);
@@ -191,9 +199,9 @@ async function untilNoCheck(page: Page, id: string, since: number): Promise<void
   const alone = async (): Promise<void> => {
     const before = heard();
     if (before > 0) {
-      await page.evaluate((shown) => window.applycalm.checkPosting(shown), id);
+      await page.evaluate((application) => window.applycalm.checkPosting(application), id);
       if (heard() > before) return;
-    } else await page.evaluate((shown) => window.applycalm.getJob(shown), id);
+    } else await page.evaluate((application) => window.applycalm.getJob(application), id);
     if (Date.now() > deadline) throw new Error(`A check of application ${id} still runs`);
     await alone();
   };
@@ -215,20 +223,20 @@ void test(
       await page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
       const id = shownId(page);
       await page.evaluate(
-        (shown) => window.applycalm.moveApplication({ application: shown, status: "applied" }),
+        (application) => window.applycalm.moveApplication({ application, status: "applied" }),
         id,
       );
       await untilNoCheck(page, id, since);
       // Opening the record asks about the posting, which now answers closed.
       forms.closePosting(posting);
-      await page.evaluate((shown) => {
-        location.hash = `#applications/${shown}`;
+      await page.evaluate((application) => {
+        location.hash = `#applications/${application}`;
       }, id);
-      await page.getByText(say("record.postingClosed"), { exact: true }).waitFor({
+      await shown(page.getByText(say("record.postingClosed"), { exact: true }), {
         timeout: STEP_MS,
       });
       assert.equal(await page.locator("main [data-posting]").count(), 0);
-      const view = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
+      const view = await page.evaluate((application) => window.applycalm.getJob(application), id);
       assert.equal(view.application.status, "applied");
     } finally {
       await app.close();
@@ -240,7 +248,8 @@ void test(
 async function untilWorking(page: Page, id: string): Promise<void> {
   const deadline = Date.now() + STEP_MS;
   const working = async (): Promise<void> => {
-    if ((await page.evaluate((shown) => window.applycalm.getJob(shown), id)).working) return;
+    if ((await page.evaluate((application) => window.applycalm.getJob(application), id)).working)
+      return;
     if (Date.now() > deadline) throw new Error(`No turn of application ${id} works`);
     await working();
   };

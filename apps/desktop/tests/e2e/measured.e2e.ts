@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
-import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
 import { measure, mirrorFaults, partsOf } from "./measure.ts";
 import { approvalFault, approvedPicture, pictureChange } from "./pictures.ts";
 import type { Part } from "./page-facts.ts";
@@ -205,15 +205,15 @@ void test(
       await setPageSize(app.page, SIZES[1]);
       await openScreen(app.page, "workspace");
       await app.page.locator("[data-part=sidebar-button]").click();
-      await app.page.locator("[data-overlay]").waitFor();
+      await shown(app.page.locator("[data-overlay]"));
       const faults = [...(await measure(app.page))];
       await app.page.locator("[data-overlay] [data-part=person]").click();
-      await app.page.getByRole("menu").waitFor();
+      await shown(app.page.getByRole("menu"));
       faults.push(...(await measure(app.page)));
       await app.page.keyboard.press("Escape");
       await app.page.keyboard.press("Escape");
       await app.page.locator("[data-part=status]").click();
-      await app.page.getByRole("menu").waitFor();
+      await shown(app.page.getByRole("menu"));
       faults.push(...(await measure(app.page)));
       assert.deepEqual(faults, []);
     } finally {

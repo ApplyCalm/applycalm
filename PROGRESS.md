@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: the design review in e2e. Its judges are in, and the screens they flagged are fixed. A block a few pixels in from its column no longer passes as a centred row. Next, run the judges at every wait, and make a repository check keep it so.
+Now: the design review in e2e. It runs at every wait of the e2e tests. Next, a repository check keeps it so, then rules 30 and 31 and the pull request.
 
 ## Next
 
@@ -78,6 +78,8 @@ Now: the design review in e2e. Its judges are in, and the screens they flagged a
 64. Answer what the councils on 113, 114 and 119 left, listed on their pull requests: a fit card never answered still offers Tailor and fill once its posting closed (§6.3), and the guard's lesser findings (§4.4).
 65. Fit `playbooks/greenhouse.md` to the guard: it says to open a searchable dropdown, which the guard refuses as `drawn_list` since e8ef20a. Draw the feed when the guard gives the tab and the agent never calls `ac_handoff`: only the browser bar says so.
 66. On Linux, make the workspace folder, its database, CVs and downloads the person's alone, as the error log is (700 and 600). Today they take the umask, often 755 and 644 (council on 115).
+67. Find why `held.e2e.ts`'s tab host ran past its 120 s in a full run on 2026-12-04, when it passes alone in about a second (rule 18), as Next 63 asks of `snapshot.e2e.ts`.
+68. Close each form server in `after()`, as `tab.e2e.ts` does. Ten e2e files close theirs in a test, which a failed `before` cancels, so the open server kept `held.e2e.ts` running for an hour on 2026-12-04.
 
 ## Questions
 

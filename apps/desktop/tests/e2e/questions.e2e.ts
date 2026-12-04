@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { browserBar, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { endings, follows, shownId, untilKind } from "./job-steps.ts";
@@ -31,7 +31,7 @@ for (const language of ["en", "ar"] as const) {
         const { page } = app;
         await toFill(page, say, FORM);
         const card = page.locator("article").filter({ hasText: say("question.title") });
-        await card.getByText(WHY).waitFor({ timeout: STEP_MS });
+        await shown(card.getByText(WHY), { timeout: STEP_MS });
         const answer = card.getByRole("textbox", { name: say("question.answer") });
         assert.equal(await answer.inputValue(), DRAFT);
         await untilEnded(page, "ended");
@@ -47,12 +47,12 @@ for (const language of ["en", "ar"] as const) {
         await card.getByRole("checkbox", { name: say("question.save") }).click();
         await card.getByRole("button", { name: say("question.send") }).click();
         const ready = page.locator("article").filter({ hasText: say("ready.filled") });
-        await ready.waitFor({ timeout: STEP_MS });
+        await shown(ready, { timeout: STEP_MS });
         // Four fields once each, three of them the profile's facts, and the person's answer.
-        const shown = (value: number) => new Intl.NumberFormat(language).format(value);
-        assert.deepEqual(await ready.locator("dd").allTextContents(), [4, 3, 0, 1].map(shown));
-        await card.getByText(ANSWER).waitFor();
-        await card.getByText(say("question.saved")).waitFor();
+        const figure = (value: number) => new Intl.NumberFormat(language).format(value);
+        assert.deepEqual(await ready.locator("dd").allTextContents(), [4, 3, 0, 1].map(figure));
+        await shown(card.getByText(ANSWER));
+        await shown(card.getByText(say("question.saved")));
         await untilEnded(page, "ended");
         // The application's folder keeps the answer given (ARCHITECTURE §6.1).
         const applications = join(app.userData, "workspace", "applications");
@@ -100,7 +100,7 @@ void test(
       assert.equal((await endings(page)).at(-1), "working");
       writeFileSync(cue, "");
       const ready = page.locator("article").filter({ hasText: say("ready.filled") });
-      await ready.waitFor({ timeout: STEP_MS });
+      await shown(ready, { timeout: STEP_MS });
       await untilEnded(page, "ended");
       assert.equal(await tabPage(app, FORM).locator("#question_why").inputValue(), ANSWER);
       assert.deepEqual((await endings(page)).slice(-2), ["ended", "ended"]);
@@ -126,16 +126,15 @@ void test(
     try {
       const { page } = app;
       await toFill(page, say, FORM);
-      await page.getByText(WORDS, { exact: true }).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(WORDS, { exact: true }), { timeout: STEP_MS });
       await untilEnded(page, "ended");
       assert.equal(await follows(page, WHY, WORDS), true);
       const card = page.locator("article").filter({ hasText: say("question.title") });
       await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
       await card.getByRole("button", { name: say("question.send") }).click();
-      await page
-        .locator("article")
-        .filter({ hasText: say("ready.filled") })
-        .waitFor({ timeout: STEP_MS });
+      await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
+        timeout: STEP_MS,
+      });
       assert.equal(await tabPage(app, FORM).locator("#question_why").inputValue(), ANSWER);
     } finally {
       await app.close();

@@ -8,7 +8,15 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import type { FeedEvent } from "../../src/shared/job.ts";
 import { startFormServer } from "../forms/server.ts";
-import { fakeHarnessFile, freshFolder, LIMIT, startApp, STEP_MS, watchFront } from "./app.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import { firstTurnCalls, JOB, runsShown, send, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -74,7 +82,7 @@ async function untilDownloads(page: Page, count: number): Promise<object[]> {
 /** Waits until the feed shows the line `words` with the file's name `file`. */
 async function feedLine(page: Page, words: string, file: string): Promise<void> {
   const line = page.locator("p").filter({ hasText: words }).filter({ hasText: file });
-  await line.waitFor({ timeout: STEP_MS });
+  await shown(line, { timeout: STEP_MS });
 }
 
 for (const language of ["en", "ar"] as const) {
@@ -172,7 +180,7 @@ void test("a file opened in the tab before any turn used it is not kept", LIMIT,
     await openInTab(page, say, FILE);
     // The tab opens pages one after another, so once the form shows, the file was answered.
     await openInTab(page, say, FORM);
-    await page.getByRole("button", { name: FORM_TITLE }).waitFor({ timeout: STEP_MS });
+    await shown(page.getByRole("button", { name: FORM_TITLE }), { timeout: STEP_MS });
     assert.deepEqual(keptIn(userData), {});
     assert.deepEqual(stillComing(userData), []);
   } finally {

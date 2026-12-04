@@ -12,6 +12,7 @@ import {
   openSettings,
   type RunningApp,
   runSecondCopy,
+  shown,
   startApp,
   watchFront,
 } from "./app.ts";
@@ -69,7 +70,7 @@ void test("a chosen appearance applies at once and survives a restart", LIMIT, a
     const dark = radios(first.page, "Appearance").filter({ hasText: "Dark" });
     await dark.click();
     // The choice shows as current only once the main process has saved it.
-    await dark.and(first.page.locator("[aria-checked=true]")).waitFor();
+    await shown(dark.and(first.page.locator("[aria-checked=true]")));
     await first.page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
   } finally {
     await first.close();
@@ -90,13 +91,13 @@ void test("Arabic turns the page right to left, and survives a restart", LIMIT, 
   const first = await startOnSettings(folder, ENGLISH);
   try {
     await radios(first.page, "Language").filter({ hasText: "العربية" }).click();
-    await first.page.locator("html[dir=rtl][lang=ar]").waitFor();
+    await shown(first.page.locator("html[dir=rtl][lang=ar]"));
   } finally {
     await first.close();
   }
   const second = await startOnSettings(folder);
   try {
-    await second.page.locator("html[dir=rtl][lang=ar]").waitFor();
+    await shown(second.page.locator("html[dir=rtl][lang=ar]"));
     assert.deepEqual(await checkedNames(second.page, "اللغة"), ["العربية"]);
     assert.deepEqual(await radios(second.page, "المظهر").allInnerTexts(), [
       "فاتح",
@@ -121,7 +122,7 @@ void test("two choices made before the first is saved are both kept", LIMIT, asy
     // The second group's second choice is Dark in either language. It shows as current only
     // once the second save has returned.
     const dark = app.page.getByRole("radiogroup").nth(1).getByRole("radio").nth(1);
-    await dark.and(app.page.locator("[aria-checked=true]")).waitFor();
+    await shown(dark.and(app.page.locator("[aria-checked=true]")));
   } finally {
     await app.close();
   }
@@ -239,7 +240,7 @@ void test(
     const app = await startOnSettings(folder);
     try {
       const setAside = join(folder, "settings.damaged.json");
-      await app.page.getByRole("status").filter({ hasText: setAside }).waitFor();
+      await shown(app.page.getByRole("status").filter({ hasText: setAside }));
       assert.equal(readFileSync(setAside, "utf8"), "{ not json");
     } finally {
       await app.close();
@@ -294,7 +295,7 @@ void test("the page can load its own address again", LIMIT, async () => {
   try {
     await app.page.evaluate(() => location.assign("./index.html?again"));
     await app.page.waitForURL("applycalm://app/index.html?again");
-    await app.page.locator("[data-screen]").waitFor();
+    await shown(app.page.locator("[data-screen]"));
   } finally {
     await app.close();
   }

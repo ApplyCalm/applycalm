@@ -1,7 +1,7 @@
 // The frame of a first run, before the person has an application or a profile.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
 const WORDS = {
@@ -48,7 +48,7 @@ for (const language of ["en", "ar"] as const) {
           words.you,
         );
         await openScreen(app.page, "first/answers");
-        await app.page.getByText(words.noAnswers, { exact: true }).waitFor();
+        await shown(app.page.getByText(words.noAnswers, { exact: true }));
         await openScreen(app.page, "first/settings");
         assert.equal(await app.page.locator("h1").textContent(), words.settings);
         assert.equal(await app.page.getByRole("radiogroup", { name: words.language }).count(), 1);

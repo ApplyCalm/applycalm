@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, type RunningApp, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, type RunningApp, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import {
   browserBar,
@@ -121,13 +121,13 @@ for (const language of ["en", "ar"] as const) {
         const { page } = app;
         await toForm(page, say);
         const ready = page.locator("article").filter({ hasText: say("ready.filled") });
-        await ready.waitFor({ timeout: STEP_MS });
-        await page.getByText(READY).waitFor();
+        await shown(ready, { timeout: STEP_MS });
+        await shown(page.getByText(READY));
         // Four fields once each, three of them the profile's facts, and the CV it attached.
         const counts = await ready.locator("dd").allTextContents();
-        const shown = (value: number) => new Intl.NumberFormat(language).format(value);
-        assert.deepEqual(counts, [4, 3, 0, 0].map(shown));
-        await ready.getByText("resume.pdf").waitFor();
+        const figure = (value: number) => new Intl.NumberFormat(language).format(value);
+        assert.deepEqual(counts, [4, 3, 0, 0].map(figure));
+        await shown(ready.getByText("resume.pdf"));
         await untilEnded(page, "ended");
         checkPlaybooks(app.userData);
         const tab = tabOf(app);
@@ -149,11 +149,10 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(files, ["resume.pdf"]);
         const [application] = await page.evaluate(() => window.applycalm.listApplications());
         assert.equal(application?.status, "ready");
-        await page
-          .locator("header")
-          .getByRole("button", { name: say("workspace.markApplied") })
-          .waitFor();
-        await browserBar(page).getByText(say("browser.personDriving")).waitFor();
+        await shown(
+          page.locator("header").getByRole("button", { name: say("workspace.markApplied") }),
+        );
+        await shown(browserBar(page).getByText(say("browser.personDriving")));
         assert.deepEqual(submitted(), []);
       } finally {
         await app.close();
@@ -173,16 +172,16 @@ void test(
       const { page } = app;
       await toForm(page, say);
       const bar = browserBar(page);
-      await bar.getByRole("button", { name: say("browser.takeControl") }).waitFor();
+      await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
       const tab = tabOf(app);
       await personClicks(tab, "#last_name");
       await untilEnded(page, "ended: tookControl");
-      await page.getByText(say("run.ended.tookControl")).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(say("run.ended.tookControl")), { timeout: STEP_MS });
       await tab.locator("#last_name").fill("Example");
       await bar.getByRole("button", { name: say("browser.handBack") }).click();
-      await page.getByText(NEXT).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(NEXT), { timeout: STEP_MS });
       await untilEnded(page, "ended");
-      await bar.getByRole("button", { name: say("browser.handBack") }).waitFor();
+      await shown(bar.getByRole("button", { name: say("browser.handBack") }));
       assert.deepEqual(
         await Promise.all(
           ["#first_name", "#last_name", "#email"].map((field) => tab.locator(field).inputValue()),
@@ -210,9 +209,9 @@ void test(
       const bar = browserBar(page);
       await bar.getByRole("button", { name: say("browser.takeControl") }).click();
       await untilEnded(page, "ended: tookControl");
-      await page.getByText(say("run.ended.tookControl")).waitFor({ timeout: STEP_MS });
-      await bar.getByText(say("browser.personDriving")).waitFor();
-      await bar.getByRole("button", { name: say("browser.handBack") }).waitFor();
+      await shown(page.getByText(say("run.ended.tookControl")), { timeout: STEP_MS });
+      await shown(bar.getByText(say("browser.personDriving")));
+      await shown(bar.getByRole("button", { name: say("browser.handBack") }));
       assert.deepEqual(submitted(), []);
     } finally {
       await app.close();
@@ -238,14 +237,13 @@ void test(
       await untilEnded(page, "ended: tookControl");
       const before = (await runsShown(page)).length;
       await send(page, say, MESSAGE);
-      await page
-        .locator('[data-from="person"]')
-        .getByText(MESSAGE, { exact: true })
-        .waitFor({ timeout: STEP_MS });
+      await shown(page.locator('[data-from="person"]').getByText(MESSAGE, { exact: true }), {
+        timeout: STEP_MS,
+      });
       assert.equal((await runsShown(page)).length, before);
-      await bar.getByText(say("browser.personDriving")).waitFor();
+      await shown(bar.getByText(say("browser.personDriving")));
       await bar.getByRole("button", { name: say("browser.handBack") }).click();
-      await page.getByText(NEXT).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(NEXT), { timeout: STEP_MS });
       const fills = toldData(app.userData)
         .slice(-2)
         .map((data) => readMessages(data).messages);
@@ -273,13 +271,13 @@ void test(
       await importCvs(page);
       const fit = await toFitCard(page, say, { link: EMPLOYER, form: BOARD });
       await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-      await page.getByText(SUMMARY).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
       await page
         .locator("header")
         .getByRole("button", { name: say("workspace.approveCv") })
         .click();
       const ready = page.locator("article").filter({ hasText: say("ready.filled") });
-      await ready.waitFor({ timeout: STEP_MS });
+      await shown(ready, { timeout: STEP_MS });
       await untilEnded(page, "ended");
       const form = tabPage(app, EMPLOYER).frameLocator('iframe[title="Application form"]');
       assert.deepEqual(
@@ -310,16 +308,15 @@ void test(
     try {
       const { page } = app;
       await toForm(page, say);
-      await page.getByText(WORDS, { exact: true }).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(WORDS, { exact: true }), { timeout: STEP_MS });
       await untilEnded(page, "ended");
       assert.equal(await follows(page, READY, WORDS), true);
       const [application] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(application?.status, "ready");
-      await page
-        .locator("header")
-        .getByRole("button", { name: say("workspace.markApplied") })
-        .waitFor();
-      await browserBar(page).getByText(say("browser.personDriving")).waitFor();
+      await shown(
+        page.locator("header").getByRole("button", { name: say("workspace.markApplied") }),
+      );
+      await shown(browserBar(page).getByText(say("browser.personDriving")));
       assert.equal(
         await browserBar(page)
           .getByRole("button", { name: say("browser.handBack") })
@@ -342,14 +339,13 @@ void test(
     try {
       const { page } = app;
       await toForm(page, say);
-      await page
-        .locator("article")
-        .filter({ hasText: say("ready.filled") })
-        .waitFor({ timeout: STEP_MS });
+      await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
+        timeout: STEP_MS,
+      });
       // The turn still works, and the person drives the tab, with no Take control to press.
       assert.equal((await endings(page)).at(-1), "working");
       const bar = browserBar(page);
-      await bar.getByText(say("browser.personDriving")).waitFor();
+      await shown(bar.getByText(say("browser.personDriving")));
       assert.equal(await bar.getByRole("button", { name: say("browser.takeControl") }).count(), 0);
       const tab = tabOf(app);
       await personClicks(tab, "#phone");

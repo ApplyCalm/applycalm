@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, STEP_MS, startApp, watchFront } from "./app.ts";
+import { LIMIT, shown, STEP_MS, startApp, watchFront } from "./app.ts";
 import { appWith, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
 import {
   browserBar,
@@ -49,7 +49,7 @@ const sent = () => forms.requests.filter((request) => request.submit).length;
 /** The card of the form the page tried to send, once the feed shows it. */
 async function heldCard(page: Page, say: Say) {
   const card = page.getByRole("article").filter({ hasText: say("feed.held", { site: SITE }) });
-  await card.waitFor({ timeout: STEP_MS });
+  await shown(card, { timeout: STEP_MS });
   return card;
 }
 
@@ -66,7 +66,7 @@ void test(
       // Chromium holds every read of a tab while it holds a form (§4.4), so only the feed is read.
       assert.equal(sent(), before);
       await card.getByRole("button", { name: say("feed.sendIt") }).click();
-      await app.page.getByText(say("feed.heldSent", { site: SITE })).waitFor({ timeout: STEP_MS });
+      await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
       assert.equal(sent(), before + 1);
       assert.equal(await card.count(), 0, "the card gives way to its line");
     } finally {
@@ -89,10 +89,10 @@ void test(
       await browserBar(app.page)
         .getByRole("button", { name: say("browser.handBack") })
         .click();
-      await app.page
-        .getByText(say("feed.heldNotSent", { site: SITE }))
-        .waitFor({ timeout: STEP_MS });
-      await app.page.getByText(AGAIN).waitFor({ timeout: STEP_MS });
+      await shown(app.page.getByText(say("feed.heldNotSent", { site: SITE })), {
+        timeout: STEP_MS,
+      });
+      await shown(app.page.getByText(AGAIN), { timeout: STEP_MS });
       assert.equal(await card.count(), 0, "the card gives way to its line");
       assert.equal(sent(), before);
       // The form dropped, the tab reads again.
@@ -118,10 +118,10 @@ void test(
       const question = app.page.locator("article").filter({ hasText: say("question.title") });
       await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
       await question.getByRole("button", { name: say("question.send") }).click();
-      await app.page
-        .getByText(say("feed.heldNotSent", { site: SITE }))
-        .waitFor({ timeout: STEP_MS });
-      await app.page.getByText(AGAIN).waitFor({ timeout: STEP_MS });
+      await shown(app.page.getByText(say("feed.heldNotSent", { site: SITE })), {
+        timeout: STEP_MS,
+      });
+      await shown(app.page.getByText(AGAIN), { timeout: STEP_MS });
       assert.equal(await card.count(), 0, "the card gives way to its line");
       assert.equal(sent(), before);
     } finally {
@@ -144,9 +144,9 @@ void test(
       const card = await heldCard(app.page, say);
       assert.equal(sent(), before);
       await card.getByRole("button", { name: say("feed.sendIt") }).click();
-      await app.page
-        .getByText(say("feed.heldNoAnswer", { site: SITE }))
-        .waitFor({ timeout: STEP_MS });
+      await shown(app.page.getByText(say("feed.heldNoAnswer", { site: SITE })), {
+        timeout: STEP_MS,
+      });
       assert.equal(await card.count(), 0, "the card gives way to its line");
       // The site had the form once, though its answer was not HTTP.
       assert.equal(sent(), before + 1);
@@ -192,9 +192,9 @@ void test(
     const again = await startApp(app.userData, { language: "en", appearance: "light" });
     try {
       await openAgain(again.page, id);
-      await again.page
-        .getByText(say("feed.heldNoAnswer", { site: SITE }))
-        .waitFor({ timeout: STEP_MS });
+      await shown(again.page.getByText(say("feed.heldNoAnswer", { site: SITE })), {
+        timeout: STEP_MS,
+      });
       assert.equal(sent(), before + 1);
     } finally {
       await again.close();
@@ -210,7 +210,7 @@ const endIn = (wasSent: boolean, noAnswer: true | undefined) =>
 async function untilHeldEnded(page: Page, id: string): Promise<string[]> {
   const deadline = Date.now() + STEP_MS;
   const ends = async (): Promise<string[]> => {
-    const view = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
+    const view = await page.evaluate((application) => window.applycalm.getJob(application), id);
     const each = view.runs
       .flatMap((run) => run.events)
       .flatMap((event) => (event.kind === "heldEnded" ? [endIn(event.sent, event.noAnswer)] : []));
@@ -226,11 +226,11 @@ async function openAgain(page: Page, id: string): Promise<void> {
   await page.evaluate(() => {
     location.hash = "#applications";
   });
-  await page.locator("main li").first().waitFor({ timeout: STEP_MS });
-  await page.evaluate((shown) => {
-    location.hash = `#workspace/${shown}`;
+  await shown(page.locator("main li").first(), { timeout: STEP_MS });
+  await page.evaluate((application) => {
+    location.hash = `#workspace/${application}`;
   }, id);
-  await page.locator("[data-part=feed]").waitFor({ timeout: STEP_MS });
+  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
 }
 
 void test(
@@ -275,13 +275,13 @@ void test(
       await page.locator('header [data-part="status"]').click();
       await page.getByRole("menuitemradio", { name: say("status.archived") }).click();
       const record = page.locator('section[data-part="record"]');
-      await record.waitFor({ timeout: STEP_MS });
+      await shown(record, { timeout: STEP_MS });
       await page.evaluate(() => {
         location.hash = "#workspace";
       });
       const fit = await toFitCard(page, say, { link: FORM, form: FORM });
       await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-      await page.getByText(SUMMARY).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
       await page
         .locator("header")
         .getByRole("button", { name: say("workspace.approveCv") })
@@ -289,17 +289,17 @@ void test(
       await untilKind(page, "handoff");
       await heldCard(page, say);
       const holding = shownId(page);
-      await page.evaluate((shown) => {
-        location.hash = `#applications/${shown}`;
+      await page.evaluate((application) => {
+        location.hash = `#applications/${application}`;
       }, archived);
       await record.locator('[data-part="status"]').click({ timeout: STEP_MS });
       await page.getByRole("menuitemradio", { name: say("status.interview") }).click();
       const moved = say("record.moved", { status: say("status.interview") });
-      await record.getByText(moved, { exact: true }).waitFor({ timeout: STEP_MS });
+      await shown(record.getByText(moved, { exact: true }), { timeout: STEP_MS });
       await openAgain(page, holding);
       const card = await heldCard(page, say);
       await card.getByRole("button", { name: say("feed.sendIt") }).click({ timeout: STEP_MS });
-      await page.getByText(say("feed.heldSent", { site: SITE })).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
       assert.equal(sent(), before + 1);
     } finally {
       await app.close();

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, setPageSize, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import {
   endings,
@@ -46,15 +46,15 @@ for (const language of ["en", "ar"] as const) {
         const card = await toFitCard(page, say, PAGES);
         const support = card.getByRole("radio", { name: /Support/ });
         assert.equal(await support.getAttribute("aria-checked"), "true");
-        await card.getByText(say("fit.proposed"), { exact: true }).waitFor();
+        await shown(card.getByText(say("fit.proposed"), { exact: true }));
         // The person picks Maps on the card, and the header's main action sends that one.
         await card.getByRole("radio", { name: /Maps/ }).click();
         await page
           .locator("header")
           .getByRole("button", { name: say("fit.tailor") })
           .click();
-        await card.getByText(say("fit.chosen"), { exact: true }).waitFor({ timeout: STEP_MS });
-        await card.locator("[data-cv]").getByText("Maps").waitFor();
+        await shown(card.getByText(say("fit.chosen"), { exact: true }), { timeout: STEP_MS });
+        await shown(card.locator("[data-cv]").getByText("Maps"));
         // The choice starts the tailoring turn, which ends before the app closes.
         await untilKind(page, "tailor");
         const kinds = await kindsShown(page);
@@ -85,7 +85,7 @@ for (const language of ["en", "ar"] as const) {
         await importCvs(page);
         const card = await toFitCard(page, say, PAGES);
         await card.getByRole("button", { name: say("fit.skip") }).click();
-        await card.getByText(say("fit.skipped"), { exact: true }).waitFor({ timeout: STEP_MS });
+        await shown(card.getByText(say("fit.skipped"), { exact: true }), { timeout: STEP_MS });
         assert.equal(await card.getByRole("radio").count(), 0);
         assert.deepEqual((await kindsShown(page)).slice(-2), ["fit", "skip"]);
         const [skipped] = await page.evaluate(() => window.applycalm.listApplications());
@@ -99,7 +99,7 @@ for (const language of ["en", "ar"] as const) {
           .click();
         await page.locator("main").getByRole("link", { name: JOB.role }).click();
         const activity = page.locator('section[data-part="record"] ol li span:last-child');
-        await activity.nth(1).waitFor({ timeout: STEP_MS });
+        await shown(activity.nth(1), { timeout: STEP_MS });
         assert.deepEqual(await activity.allTextContents(), [
           say("record.saved"),
           say("record.moved", { status: say("status.archived") }),
@@ -125,7 +125,7 @@ const BOARD_TURN = {
 /** Stops the turn at work with the composer's Stop, then presses Try again on the note. */
 async function stopThenTryAgain(page: Page, say: Say): Promise<void> {
   await page.getByRole("button", { name: say("composer.stop") }).click({ timeout: STEP_MS });
-  await page.getByText(say("run.ended.byPerson")).waitFor({ timeout: STEP_MS });
+  await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
   await page.getByRole("button", { name: say("run.tryAgain") }).click();
 }
 
@@ -276,17 +276,17 @@ void test(
       await importCvs(page);
       const card = await toFitCard(page, say, PAGES);
       await card.getByRole("button", { name: say("fit.skip") }).click();
-      await card.getByText(say("fit.skipped"), { exact: true }).waitFor({ timeout: STEP_MS });
+      await shown(card.getByText(say("fit.skipped"), { exact: true }), { timeout: STEP_MS });
       // The person moves it back with the header's Move to, as on any application.
       await page.locator('header [data-part="status"]').click();
       await page.getByRole("menuitemradio", { name: say("status.inProgress") }).click();
-      await card.getByText(say("fit.reopened"), { exact: true }).waitFor({ timeout: STEP_MS });
+      await shown(card.getByText(say("fit.reopened"), { exact: true }), { timeout: STEP_MS });
       assert.equal(await card.getByText(say("fit.skipped"), { exact: true }).count(), 0);
       // The card waits under the status the person chose, which no card answer changed yet.
       const [waiting] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(waiting?.status, "inProgress");
       await card.getByRole("button", { name: say("fit.tailor") }).click();
-      await card.getByText(say("fit.chosen"), { exact: true }).waitFor({ timeout: STEP_MS });
+      await shown(card.getByText(say("fit.chosen"), { exact: true }), { timeout: STEP_MS });
       await untilKind(page, "tailor");
       const kinds = await kindsShown(page);
       assert.deepEqual(kinds.slice(kinds.indexOf("fit")), ["fit", "skip", "cvChoice", "tailor"]);
