@@ -27,6 +27,8 @@ const SIZES = [
 // of My profile opens its form, and "remove" after it opens the dialog that asks first. Saved answers
 // shows a search some answers hold, one none holds, answers not read, and a long and an Arabic answer's
 // form, drawn on 2026-12-03 while the owner was away, as is Saltmarsh's record with its CV shown.
+// Under error/, errors/ and error-lost/ a page shows an error nothing caught: once, again and again,
+// and once with the log not written, which the owner approved on 2026-12-04.
 const SCREENS = [
   "workspace",
   "workspace/new",
@@ -102,6 +104,9 @@ const SCREENS = [
   "answers/accessibility",
   "answers/relocate",
   "answers/salary/remove",
+  "error/workspace/kestrel/filling",
+  "errors/applications",
+  "error-lost/answers",
 ] as const;
 const LANGUAGES = ["en", "ar"] as const;
 const shots = freshFolder("shots");
