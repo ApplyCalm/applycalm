@@ -59,7 +59,7 @@ function Keep({
       aria-describedby={line}
       className={`relative h-5 w-9 shrink-0 rounded-full border border-line-strong bg-sunken data-checked:border-accent data-checked:bg-accent ${FOCUS}`}
     >
-      <Switch.Thumb className="block size-4 translate-x-px rounded-full bg-paper shadow-sheet transition-transform data-checked:translate-x-4 motion-reduce:transition-none rtl:-translate-x-px rtl:data-checked:-translate-x-4" />
+      <Switch.Thumb className="ms-px block size-4 rounded-full bg-paper shadow-sheet transition-[margin] data-checked:ms-4 motion-reduce:transition-none" />
     </Switch.Root>
   );
 }
