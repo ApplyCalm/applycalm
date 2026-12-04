@@ -10,10 +10,10 @@ import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { type Browser, type CDPSession, chromium, type Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
-import { shown } from "./shown.ts";
+import { reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
 
 // Every wait of a test goes through `shown`, so the tests take it with the rest from here.
-export { shown };
+export { shown, shownAt, shownWhen };
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const BUNDLE_ID = "com.applycalm.desktop.test";
@@ -52,18 +52,25 @@ async function fontsLoaded(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Whether the page draws `screen` with no part still drawing. A part such as a CV's sheet says so
+ * while it draws, and the page is reviewed and shot once it is done.
+ */
+const drawnWhole = ({ screen }: Readonly<Record<string, string | number>>) =>
+  document.querySelector('[aria-busy="true"]') === null &&
+  [...document.querySelectorAll("[data-screen]")].some(
+    (one) => one.getAttribute("data-screen") === screen,
+  );
+
 /** Opens one preview page afresh and waits until it is drawn in its own fonts. */
 export async function openScreen(page: Page, screen: string): Promise<void> {
-  const drawn = page.locator(`[data-screen="${screen}"]`);
   await fontsLoaded(page);
   await page.goto(`applycalm://app/index.html#preview/${screen}`);
-  await shown(drawn);
+  await shownWhen(page, drawnWhole, { screen });
   await fontsLoaded(page);
   await page.reload();
-  await shown(drawn);
+  await shownWhen(page, drawnWhole, { screen });
   await fontsLoaded(page);
-  // A part still drawing, such as a CV's sheet, says so, and the page is shot once it is done.
-  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
 }
 
 /** An empty folder of its own under dist/e2e, for one test's app data or pictures. */
@@ -357,6 +364,7 @@ export async function startDevApp(
   const main = join(desktop, "dist", "dev-test", "main.js");
   if (!existsSync(main))
     throw new Error("No dev build. Run bun apps/desktop/scripts/build.ts --test");
+  reviewPagesAt(new URL("/", devUrl).href);
   const child = spawn(process.execPath, [main, "--remote-debugging-port=0"], {
     stdio: ["ignore", "ignore", "pipe"],
     env: { ...backgroundEnv(userData, cues), APPLYCALM_DEV_URL: devUrl },

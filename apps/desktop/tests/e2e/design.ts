@@ -2,41 +2,13 @@
 // these judges decide, so unit tests can feed them.
 import type { Drawn } from "./design-facts.ts";
 import { contrast } from "./measure.ts";
+import { clear, difference, opaque } from "./design-colour.ts";
 
 const RADII = [0, 4, 6, 10, 14];
 /** Two starts this close but apart were meant to be one line. A wider step is an indent. */
 const NEAR = 12;
 /** Two colours this close (CIE76) look the same, so a fill this close to its ground shows nothing. */
 const SAME = 1;
-
-function channels(colour: string): number[] | undefined {
-  const match = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(colour);
-  return match === null ? undefined : match.slice(1).map((part) => Number(part ?? 1));
-}
-
-const opaque = (colour: string) => channels(colour)?.[3] === 1;
-const clear = (colour: string) => channels(colour)?.[3] === 0;
-
-function lab(colour: string): number[] {
-  const [r = 0, g = 0, b = 0] = (channels(colour) ?? []).slice(0, 3).map((value) => {
-    const share = value / 255;
-    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-  });
-  const xyz = [
-    (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047,
-    0.2126 * r + 0.7152 * g + 0.0722 * b,
-    (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883,
-  ].map((t) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116));
-  const [x = 0, y = 0, z = 0] = xyz;
-  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-}
-
-/** How far apart two opaque colours look, as CIE76's distance in Lab. */
-export function difference(first: string, second: string): number {
-  const a = lab(first);
-  const b = lab(second);
-  return Math.hypot(...a.map((value, at) => value - (b[at] ?? 0)));
-}
 
 /** The first fill under `index` that is not see-through, its own included. */
 function groundOf(all: readonly Drawn[], index: number): string {
@@ -65,12 +37,36 @@ function childrenOf(all: readonly Drawn[]): Map<number, number[]> {
   return children;
 }
 
+/** A kind's tag, role and part, and the tags of the children of its kind. */
+function partsOf(kind: string): { readonly head: string; readonly tags: readonly string[] } {
+  const cut = kind.lastIndexOf("|");
+  const tags = kind.slice(cut + 1);
+  return { head: kind.slice(0, cut), tags: tags === "" ? [] : tags.split(",") };
+}
+
+/** Whether every tag of `fewer` is among `more`, as many times. */
+function within(fewer: readonly string[], more: readonly string[]): boolean {
+  const left = [...more];
+  return fewer.every((tag) => left.includes(tag) && left.splice(left.indexOf(tag), 1).length > 0);
+}
+
+/** Whether two neighbours are rows of one list, one of them with a part the other lacks. */
+function oneKind(a: string | undefined, b: string | undefined): boolean {
+  if (a === undefined || b === undefined || a === b) return a === b;
+  const first = partsOf(a);
+  const second = partsOf(b);
+  if (first.head !== second.head || first.tags.length === 0 || second.tags.length === 0)
+    return false;
+  return within(first.tags, second.tags) || within(second.tags, first.tags);
+}
+
 /** Each run of neighbouring siblings of one kind, as the rows of one list. */
 function runsOf(all: readonly Drawn[], members: readonly number[]): number[][] {
   const runs: number[][] = [];
   for (const index of members) {
     const last = runs.at(-1);
-    if (last !== undefined && all[last.at(-1) ?? -1]?.kind === all[index]?.kind) last.push(index);
+    if (last !== undefined && oneKind(all[last.at(-1) ?? -1]?.kind, all[index]?.kind))
+      last.push(index);
     else runs.push([index]);
   }
   return runs;
@@ -88,42 +84,62 @@ function stacked(all: readonly Drawn[], members: readonly number[]): boolean {
 }
 
 const startOf = (box: Drawn["box"], rtl: boolean) => (rtl ? box.x + box.width : box.x);
-const spread = (values: readonly number[]) => Math.max(...values) - Math.min(...values);
 
-/** Whether `one` shows its own start: an icon, a border on that side, or a fill or shadow at rest. */
-function edged(all: readonly Drawn[], one: Drawn, rtl: boolean): boolean {
+/**
+ * How a column's starts are read: the page, what each element holds, the column's direction, and
+ * whether a fill that may be a highlight counts as an edge.
+ */
+interface Reading {
+  readonly all: readonly Drawn[];
+  readonly children: Map<number, number[]>;
+  readonly rtl: boolean;
+  readonly litDraws: boolean;
+}
+
+/** Whether `one` shows its own start: an icon, a border on that side, or a fill or shadow. */
+function edged({ all, rtl, litDraws }: Reading, one: Drawn): boolean {
   // A highlight, and a line drawn under a row, run into the margin past where the row's content starts.
   return (
     one.icon ||
     (one.borders[rtl ? 1 : 3] ?? 0) > 0 ||
-    (!one.lit && draws(all, one) && !onlyLines(one))
+    ((litDraws || !one.lit) && draws(all, one) && !onlyLines(one))
   );
 }
 
 /**
- * Where what `index` shows begins, in `rtl`'s direction: the first edge, fill, icon or line of
- * text among it and what it holds, or null when it shows none of them that way.
+ * Where what `index` shows begins, in the reading's direction: the first edge, fill, icon or line
+ * of text among it and what it holds, or null when it shows none of them that way.
  */
-function inkStart(
-  all: readonly Drawn[],
-  index: number,
-  rtl: boolean,
-  children: Map<number, number[]>,
-): number | null {
+function inkStart(reading: Reading, index: number): number | null {
+  const { all, children, rtl } = reading;
   const one = all[index];
-  if (one === undefined) return null;
-  // What an edge, a fill or an icon holds starts after it, so the search stops there.
-  if (edged(all, one, rtl)) return startOf(one.box, rtl);
   // What a block pushes to the column's end starts wherever its width puts it.
-  if (one.pushes === (rtl ? "left" : "right")) return null;
+  if (one === undefined || one.pushes === (rtl ? "left" : "right")) return null;
+  // What an edge, a fill or an icon holds starts after it, so the search stops there.
+  if (edged(reading, one)) return startOf(one.box, rtl);
   const text = one.line === null ? null : one.line[rtl ? 1 : 0];
-  const starts = [
-    text,
-    ...(children.get(index) ?? []).map((child) => inkStart(all, child, rtl, children)),
-  ];
+  const starts = [text, ...(children.get(index) ?? []).map((child) => inkStart(reading, child))];
   const found = starts.filter((start): start is number => start !== null);
   if (found.length === 0) return null;
   return rtl ? Math.max(...found) : Math.min(...found);
+}
+
+interface Starts {
+  readonly index: number;
+  /** Where it starts with a lit fill read as a highlight, and as an edge, when they differ. */
+  readonly starts: readonly number[];
+}
+
+/** Two members of a column that start a few pixels apart, whichever way a lit fill is read. */
+function offLine(starts: readonly Starts[]): [Starts, Starts, number, number] | undefined {
+  for (const [at, a] of starts.entries())
+    for (const b of starts.slice(at + 1)) {
+      const pairs = a.starts.flatMap((x) => b.starts.map((y) => [x, y, Math.abs(x - y)] as const));
+      const near = pairs.find(([, , apart]) => apart > 0.5 && apart < NEAR);
+      if (near !== undefined && pairs.every(([, , apart]) => apart > 0.5))
+        return [a, b, near[0], near[1]];
+    }
+  return undefined;
 }
 
 /** Siblings stacked in a column whose content starts a few pixels apart, off one line. */
@@ -134,41 +150,80 @@ export function lineFaults(all: readonly Drawn[]): string[] {
     if (members.length < 2 || !stacked(all, members)) continue;
     // A column starts on the side its own direction reads from, whatever its parts are written in.
     const rtl = all[parent]?.rtl === true;
-    const boxes = members.map((index) => all[index]?.box).filter((box) => box !== undefined);
-    // A centred stack starts each row wherever its width puts it, and moves its end as far.
-    if (
-      spread(boxes.map((box) => box.x + box.width / 2)) <= 1 &&
-      Math.abs(spread(boxes.map((box) => box.x)) - spread(boxes.map((box) => box.x + box.width))) <=
-        0.5 &&
-      new Set(boxes.map((box) => Math.round(box.width))).size > 1
-    )
-      continue;
+    // A row the column sets at its centre or its end starts wherever its width puts it.
     const starts = members.flatMap((index) => {
-      const start = inkStart(all, index, rtl, children);
-      return start === null ? [] : [{ index, start }];
+      if (all[index]?.sits !== "") return [];
+      const both = [false, true]
+        .map((litDraws) => inkStart({ all, children, rtl, litDraws }, index))
+        .filter((start): start is number => start !== null);
+      return both.length === 0 ? [] : [{ index, starts: [...new Set(both)] }];
     });
-    const pair = starts
-      .flatMap((a, at) => starts.slice(at + 1).map((b) => [a, b] as const))
-      .find(([a, b]) => Math.abs(a.start - b.start) > 0.5 && Math.abs(a.start - b.start) < NEAR);
+    const pair = offLine(starts);
     if (pair !== undefined)
       faults.push(
-        `${all[pair[0].index]?.name} starts at ${pair[0].start.toFixed(1)}, and ${all[pair[1].index]?.name} at ${pair[1].start.toFixed(1)}: off one line`,
+        `${all[pair[0].index]?.name} starts at ${pair[2].toFixed(1)}, and ${all[pair[1].index]?.name} at ${pair[3].toFixed(1)}: off one line`,
       );
   }
   return faults;
 }
 
+const middle = (band: readonly [number, number]) => (band[0] + band[1]) / 2;
+
+/** How far apart the middles of two texts of one size stand, side by side on one row; else 0. */
+function rowStep(a: Drawn, b: Drawn): number {
+  if (a.band === null || b.band === null) return 0;
+  const apart = a.box.x + a.box.width <= b.box.x + 1 || b.box.x + b.box.width <= a.box.x + 1;
+  const level = a.band[0] < b.band[1] && b.band[0] < a.band[1];
+  const size = Math.abs(a.band[1] - a.band[0] - (b.band[1] - b.band[0]));
+  return apart && level && size <= 0.5 ? Math.abs(middle(a.band) - middle(b.band)) : 0;
+}
+
+/** Text of one size side by side on a row whose middles stand a few pixels apart. */
+export function rowFaults(all: readonly Drawn[]): string[] {
+  return [...childrenOf(all).values()].flatMap((members) => {
+    const texts = members.flatMap((index) => all[index] ?? []);
+    const pair = texts
+      .flatMap((a, at) => texts.slice(at + 1).map((b) => [a, b] as const))
+      .find(([a, b]) => rowStep(a, b) > 0.5 && rowStep(a, b) < NEAR);
+    return pair === undefined
+      ? []
+      : [
+          `${pair[0].name} and ${pair[1].name} stand ${rowStep(...pair).toFixed(1)} px apart on one row`,
+        ];
+  });
+}
+
+/**
+ * The rows of `group` in the order a line on `side` runs between them: down a stack for the top
+ * and bottom, across a row for the left and right. Empty when such a line runs along every row.
+ */
+function lineOrder(all: readonly Drawn[], group: readonly number[], side: number): number[] {
+  const down = stacked(all, group);
+  if (side === 0 || side === 2) return down ? [...group] : [];
+  return down ? [] : group.toSorted((a, b) => (all[a]?.box.x ?? 0) - (all[b]?.box.x ?? 0));
+}
+
 /** The rows of `group` without the border on `side` that other rows of it have. */
 function missingBorders(all: readonly Drawn[], group: readonly number[], side: number): string[] {
-  const bordered = group.filter((index) => (all[index]?.borders[side] ?? 0) > 0);
-  if (bordered.length < 2 || bordered.length === group.length) return [];
-  return group.flatMap((index, at) => {
+  const framed = group.filter((index) => all[index]?.borders.every((width) => width > 0));
+  // One row framed on every side, as a chip beside plain text, frames itself and no list.
+  const bordered = group.filter(
+    (index) =>
+      (all[index]?.borders[side] ?? 0) > 0 && (framed.length > 1 || !framed.includes(index)),
+  );
+  const order = lineOrder(all, group, side);
+  const step = side === 0 || side === 3 ? -1 : 1;
+  // The end row on that side, and the chosen row with the line it touches, may drop it.
+  const bound = group.filter((index) => {
+    const at = order.indexOf(index);
+    const next = at < 0 ? undefined : order[at + step];
+    const end = at >= 0 && next === undefined;
+    return all[index]?.current !== true && all[next ?? -1]?.current !== true && !end;
+  });
+  if (!bound.some((index) => bordered.includes(index))) return [];
+  return bound.flatMap((index) => {
     const one = all[index];
-    // The chosen row draws its own frame, so it and the line it touches may drop theirs.
-    const touches =
-      all[group[side === 0 ? at - 1 : side === 2 ? at + 1 : -1] ?? -1]?.current === true;
-    const end = (side === 0 && at === 0) || (side === 2 && at === group.length - 1);
-    if (one === undefined || one.current || touches || end || one.borders[side] !== 0) return [];
+    if (one === undefined || one.borders[side] !== 0) return [];
     const name = ["top", "right", "bottom", "left"][side];
     return [
       `${one.name} has no ${name} border, where ${bordered.length} of its ${group.length} siblings have one`,
@@ -206,34 +261,47 @@ export function gapFaults(all: readonly Drawn[]): string[] {
   return faults;
 }
 
-/** How well the edge of a field shows: its own, or that of the frame drawn around it. */
+/** How well the edge of a field shows: its own, or that of a frame drawn close around it. */
 function frameContrast(all: readonly Drawn[], index: number): number {
+  const field = all[index]?.box;
+  if (field === undefined) return 1;
   let best = 1;
   for (
     let at = all[index], depth = 0;
     at !== undefined && depth < 4;
     at = all[at.parent], depth += 1
   ) {
+    // A panel far around the field draws no edge of the field's own. A button beside the field
+    // widens its box, and only more above or below the field makes it a panel.
+    if (field.width < at.box.width / 2 || field.height < at.box.height / 2) break;
     const ground = groundOf(all, at.parent);
-    if (at.borders.some((width) => width > 0))
-      best = Math.max(best, contrast(at.borderColour, ground) ?? 1);
+    // The field's own edge may be a line under it, but a block around it frames it on every side.
+    const sides = at.borders.flatMap((width, side) =>
+      width > 0 ? [contrast(at.borderColours[side] ?? "", ground) ?? 1] : [],
+    );
+    if (sides.length === 4 || (depth === 0 && sides.length > 0))
+      best = Math.max(best, Math.min(...sides));
     if (opaque(at.fill)) best = Math.max(best, contrast(at.fill, ground) ?? 1);
     if (best >= 3) return best;
   }
   return best;
 }
 
-/** A box that a control inside it mostly fills, so its corners show on the control's hover. */
+/** A box that the controls inside it mostly fill, as a tab its title and close buttons fill. */
 function heldByControl(all: readonly Drawn[], index: number): boolean {
   const box = all[index]?.box;
   if (box === undefined) return false;
-  return all.some((one, at) => {
-    if (one.control === "" || one.box.width * one.box.height < (box.width * box.height) / 2)
-      return false;
+  const inside = (at: number) => {
     for (let up = all[at]; up !== undefined; up = all[up.parent])
       if (up.parent === index) return true;
     return false;
-  });
+  };
+  const filled = all.reduce(
+    (sum, one, at) =>
+      one.control === "" || !inside(at) ? sum : sum + one.box.width * one.box.height,
+    0,
+  );
+  return filled >= (box.width * box.height) / 2;
 }
 
 /** A box drawn with corners and nothing that shows them, and a field whose edge is too faint. */
@@ -295,10 +363,12 @@ export function spillFaults(all: readonly Drawn[]): string[] {
 export function scaleFaults(all: readonly Drawn[]): string[] {
   const faults = new Set<string>();
   for (const one of all) {
-    const round = one.radius * 2 >= Math.min(one.box.width, one.box.height) - 1;
-    if (!RADII.includes(Math.round(one.radius)) && !round)
-      faults.add(`${one.name} has corners of ${one.radius} px, off the scale ${RADII.join(", ")}`);
-    for (const space of [...one.padding, one.gap])
+    for (const radius of new Set([one.radius, ...one.corners])) {
+      const round = radius * 2 >= Math.min(one.box.width, one.box.height) - 1;
+      if (!RADII.includes(Math.round(radius)) && !round)
+        faults.add(`${one.name} has corners of ${radius} px, off the scale ${RADII.join(", ")}`);
+    }
+    for (const space of [...one.padding, one.gap, one.columnGap])
       if (Math.abs(space - Math.round(space / 2) * 2) > 0.01)
         faults.add(`${one.name} has a space of ${space} px, off the 2 px steps`);
   }
@@ -310,6 +380,7 @@ export function designFaults(all: readonly Drawn[]): string[] {
   return [
     ...siblingFaults(all),
     ...lineFaults(all),
+    ...rowFaults(all),
     ...gapFaults(all),
     ...edgeFaults(all),
     ...nestingFaults(all),

@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { existsSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { after, before, test } from "node:test";
-import { freshFolder, LIMIT, type RunningApp, shown, STEP_MS, startDevApp } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  type RunningApp,
+  shown,
+  shownAt,
+  STEP_MS,
+  startDevApp,
+} from "./app.ts";
 
 // `bun run desktop:dev` loads the page from Vite's dev server. A rebase once dropped the lines
 // of main.ts that do so, the window came up empty, and every check passed.
@@ -39,11 +47,9 @@ after(async () => {
 void test("a dev build loads its page from the dev server on this machine", LIMIT, async () => {
   const page = app?.page;
   assert.ok(page !== undefined);
-  const served = shown(page.locator('[data-screen="dev"]'), { timeout: STEP_MS });
-  await served.catch(() =>
-    assert.fail(`The window shows ${page.url()}, not the dev server's page`),
-  );
-  assert.equal(page.url(), `${origin}/index.html`);
+  // A design flaw fails the wait below on its own words, so the address is waited for first.
+  await shownAt(page, `${origin}/index.html`, { timeout: STEP_MS });
+  await shown(page.locator('[data-screen="dev"]'), { timeout: STEP_MS });
 });
 
 void test("a dev build keeps its data in a folder of its own", LIMIT, () => {

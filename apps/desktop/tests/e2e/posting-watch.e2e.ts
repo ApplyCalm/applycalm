@@ -15,6 +15,7 @@ import {
   startApp,
   STEP_MS,
   watchFront,
+  shownAt,
 } from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import { endings, firstTurnCalls, runsShown, send, shownId, siteCard } from "./job-steps.ts";
@@ -156,7 +157,7 @@ void test(
         timeout: STEP_MS,
       });
       await send(page, say, posting);
-      await page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
+      await shownAt(page, /workspace\/\d+/, { timeout: STEP_MS });
       const deadline = Date.now() + STEP_MS;
       // Each look reads the application through the page, so the watch's answer has time to come.
       const asked = async (): Promise<void> => {
@@ -220,7 +221,7 @@ void test(
     try {
       const { page } = app;
       await send(page, say, posting);
-      await page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
+      await shownAt(page, /workspace\/\d+/, { timeout: STEP_MS });
       const id = shownId(page);
       await page.evaluate(
         (application) => window.applycalm.moveApplication({ application, status: "applied" }),

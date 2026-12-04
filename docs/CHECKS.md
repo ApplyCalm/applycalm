@@ -143,16 +143,17 @@ Each line is a fault that fails the pass:
 
 ### What the design review finds
 
-`shown(locator)` waits for the state, then reviews the app's own page once its fonts have loaded and every animation that ends has ended. A screen it passed in a run is not reviewed again. A site's page in the tab is not reviewed. Each line is a fault that fails the test:
+`shown(locator)`, `shownAt(page, address)` and `shownWhen(page, test)` wait as `waitFor`, `waitForURL` and `waitForFunction` do. Then they review the app's own page, or a dev build's page, once its fonts have loaded and every animation that ends has ended. An animation that would still run when the wait's limit is up fails the wait at once. A screen it passed in a run is not reviewed again. A site's page in the tab is not reviewed. Each line is a fault that fails the test:
 
-- A row without the border its siblings have. The last row and the chosen row may drop it.
-- A block or its text a few pixels off the line its neighbours share. An indented block, a centred stack, a highlight on the chosen row and a message pushed to its end are left out.
+- A row without the border its siblings have. The row at the end of the line, the chosen row and the row before it may drop it. A row with a part its siblings lack is still a row of their list. One row framed on every side, such as a chip beside plain text, frames only itself.
+- A block or its text a few pixels off the line its neighbours share. An indented block, a row its column sets at the centre or the end, and a message pushed to its end are left out. A control with the pointer on it is read with its fill and without, and passes when either lines up.
+- Text of one size side by side on one row, whose middles stand a few pixels apart.
 - Rows of one list at uneven gaps.
 - Corners that no edge, fill or shadow shows.
-- A field whose edge shows under 3 to 1 against what it sits on.
+- A field whose faintest edge shows under 3 to 1 against what it sits on. A block around the field is its frame only when it draws all four sides or a fill, and the field fills at least half its width and half its height.
 - A card inside a card.
-- A part past the edge of its panel.
-- A corner off the scale 0, 4, 6, 10 and 14 px, or a space off the 2 px steps.
+- A part past the edge of its panel. A part that floats, such as a menu, may lie over it.
+- A corner off the scale 0, 4, 6, 10 and 14 px, at any of the four corners, or a space between rows or columns off the 2 px steps.
 
 The accessibility scanner, the pictures and the other measures stay in the measured pass. Claude chose these on 2026-12-04 (PROGRESS.md, Questions 36).
 
@@ -170,6 +171,8 @@ The accessibility scanner, the pictures and the other measures stay in the measu
   - The message check refuses plural keys such as `jobs_one` and `jobs_other`, which ARCHITECTURE §12.2 asks for. PROGRESS.md has it under Next.
   - The steady-tests check reads a test's options only when they are written in the call. Options kept in a variable pass.
   - The layout check refuses a string that is only `left` or `right`, such as a type `"left" | "right"`, because the app names start and end.
+- axe calls an empty field whose middle a menu covers `emptyValue`, not `bgOverlap`, so the measured pass fails on it, though it passes other text a menu covers. The message box sits low enough that the person's menu leaves its middle clear.
+- The design review runs at the waits for a screen. The helpers that read a stored run until it changes, such as `untilKind` and `untilEnded`, wait for data and review nothing. The next wait for a screen reviews the page.
 - Rule 25's check matches text too. A named colour such as `red` or `bg-[red]` passes, and so do a number in a style object such as `width: 12`, which React reads as pixels, and a style value kept in a constant outside the `style` attribute, such as `"1px solid #fff"`.
 
 ## Exceptions
