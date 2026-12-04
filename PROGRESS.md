@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 34. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, 82's watch of who drives the tab (ARCHITECTURE §4.3), 110's frame watch, 111's `posts.ts`, `tab.ts`, `actTab`, `inRead` and `PAGE_POSTED` words, 112's act end checks, reader's end, turn gate, `leaveWork`, `tab.ts`, `personDrives` words and migrations check, and `guard-posts`' `job-ipc.ts` Hand back, `presses.ts`, `owner.ts`, `tab.ts`, `navigate.ts`, `actTab` and `PAGE_POSTED` words, and `refused-forms`' `owner.ts`, `job-fill.ts` and `persons_tab` words. Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95 and 113 wait for the owner, so the measured pass fails on them.
 
-Now: Next 14 on `refused-forms`, after 114. `spikes/held-post` holds a refused form and sends it on release. The owner approved its card on 2026-12-04. A refused button gives the person the tab. Next step: the act's words say so.
+Now: Next 14 on `refused-forms`, after 114. `spikes/held-post` holds a refused form and sends it on release. The owner approved its card on 2026-12-04. A refused button gives the person the tab, and the act's words say so. Next step: hold a refused form in `tab.ts`.
 
 ## Next
 
@@ -119,7 +119,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-04 A button the guard refuses gives the person the tab at once, and the agent hears that it is theirs (Next 14).
 - 2026-12-04 A form a page sends leaves only on the person's press, never during an act (§4.4); the councils on 113 and 114 are answered.
 - 2026-12-03 A skipped fit card waits again once moved back into work, and Move to closes once a status is chosen (Next 13).
 - 2026-12-03 Review of 75 (Next 61, 112): each finding fixed test first, or recorded.
-- 2026-12-03 An act whose page then posts its form to a new window answers the agent `button_needs_human`, in words of its own (Next 14).

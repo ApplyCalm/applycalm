@@ -130,13 +130,13 @@ const ACT_REFUSALS = {
 
 const HANDOFFS = {
   button_needs_human:
-    "This is for the person: ApplyCalm never clicks a button, presses Enter or Space, or chooses in a list the page draws itself. Tell the person in the chat what to do there, and go on with the other fields.",
+    "This is for the person: ApplyCalm never clicks a button, presses Enter or Space, or chooses in a list the page draws itself, so the tab is the person's now. Call ac_handoff with button_needs_human, telling the person what to do there, and end your turn.",
   site_not_confirmed:
     "The person has not confirmed this site for the application, so ApplyCalm puts nothing in its fields. Ask the person to confirm the site.",
 } as const;
 
 const PAGE_POSTED =
-  "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with the other fields.";
+  "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person, so the tab is the person's now. Call ac_handoff with button_needs_human, telling the person that the page wants to send the form, and end your turn.";
 
 /** What the act did, or why it did not, in words the agent can act on. */
 function acted(result: ActResult) {
