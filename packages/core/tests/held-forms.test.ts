@@ -17,6 +17,7 @@ const ORCHARD: NewApplication = {
   sourceUrl: "https://jobs.example.com/orchard-lane/frontend",
   status: "in_progress",
 };
+const SITE = "careers.orchard-lane.example";
 const NOW = Date.UTC(2026, 11, 4, 11, 0);
 const MINUTE = 60_000;
 const iso = (at: number) => new Date(at).toISOString();
@@ -36,7 +37,7 @@ void test("a held form and how it ended are noted on the application's last run,
     await atTime(folder, NOW, startRun(application, "codex"));
     const last = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
     await atTime(folder, NOW + MINUTE, endRun(last, "ended"));
-    const held = { form: "4f0c", tab: 7, site: "careers.orchard-lane.example" };
+    const held = { form: "4f0c", site: SITE };
     await atTime(folder, NOW + 2 * MINUTE, noteHeld(application, held));
     await atTime(
       folder,
@@ -54,5 +55,28 @@ void test("a held form and how it ended are noted on the application's last run,
       { kind: "held", ...held, at: iso(NOW + 2 * MINUTE) },
       { kind: "heldEnded", form: "4f0c", sent: true, at: iso(NOW + 3 * MINUTE) },
       { kind: "heldEnded", form: "9a1b", sent: false, at: iso(NOW + 4 * MINUTE) },
+    ]);
+  }));
+
+void test("a newer form a tab holds takes the line of the form it replaced, whose note goes from any run", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, noteHeld(application, { form: "4f0c", site: SITE }));
+    await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + 3 * MINUTE,
+      noteHeld(application, { form: "9a1b", site: SITE }, "4f0c"),
+    );
+    await atTime(
+      folder,
+      NOW + 4 * MINUTE,
+      noteHeld(application, { form: "c3d4", site: SITE }, "9a1b"),
+    );
+    const [first, second] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(first?.events, []);
+    assert.deepEqual(second?.events, [
+      { kind: "held", form: "c3d4", site: SITE, at: iso(NOW + 4 * MINUTE) },
     ]);
   }));

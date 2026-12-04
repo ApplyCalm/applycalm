@@ -186,7 +186,6 @@ export const RunEvent = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("held"),
     form: Schema.String,
-    tab: Schema.Int,
     site: Schema.String,
     ...at,
   }),
