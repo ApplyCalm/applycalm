@@ -18,7 +18,7 @@ export function plantSlowFade(): void {
   const line = document.body.appendChild(document.createElement("p"));
   line.id = "slow";
   line.textContent = "Kestrel Maps";
-  line.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 180_000 });
+  line.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 180_000, id: "slow fade" });
 }
 
 /** A line whose short fade runs at no speed, so it never ends though it is not paused. */
@@ -26,5 +26,23 @@ export function plantStillFade(): void {
   const line = document.body.appendChild(document.createElement("p"));
   line.id = "still";
   line.textContent = "Orchard Lane";
-  line.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 500 }).playbackRate = 0;
+  line.animate([{ opacity: 0.5 }, { opacity: 1 }], {
+    duration: 500,
+    id: "still fade",
+  }).playbackRate = 0;
+}
+
+/** A line that shows after 2 s and fades in over 2 s more, so it ends after 4 s. */
+export function plantLateFade(): void {
+  window.setTimeout(() => {
+    const line = document.body.appendChild(document.createElement("p"));
+    line.id = "late";
+    line.textContent = "Saffron Pay";
+    line.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 2000, id: "late fade" });
+  }, 2000);
+}
+
+/** Fonts that never finish loading, as when a font's request gets no answer. */
+export function plantEndlessFonts(): void {
+  Object.defineProperty(document.fonts, "ready", { value: new Promise(() => undefined) });
 }
