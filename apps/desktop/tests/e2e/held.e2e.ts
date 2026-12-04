@@ -47,6 +47,7 @@ const readSeen = Schema.decodeUnknownSync(
     }),
     ancestor: Schema.Struct({ childSent: Schema.Boolean }),
     sentTwice: Schema.Struct({ named: Schema.Boolean }),
+    unanswered: Schema.Struct({ end: Schema.Unknown }),
   }),
 );
 type Seen = ReturnType<typeof readSeen>;
@@ -145,8 +146,12 @@ void test("a page that sends its form again while it is held: the newer takes th
   assert.equal(seen().sentTwice.named, true, "the newer form names the one it replaced");
 });
 
+void test("a form Send it let go whose site gives no answer ends with no answer", () => {
+  assert.equal(seen().unanswered.end, "noAnswer");
+});
+
 void test("only the forms Send it let go reached the server", () => {
-  assert.equal(forms.requests.filter((request) => request.submit).length, 4);
+  assert.equal(forms.requests.filter((request) => request.submit).length, 5);
 });
 
 void test("the app never came to the front while the tests ran", neverInFront);
