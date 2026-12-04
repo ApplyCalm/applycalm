@@ -24,7 +24,9 @@ export const type = (name: string, text: unknown) =>
   act({ kind: "type", ref: named("textbox", name), text });
 export const upload = (name: string, path: string) =>
   act({ kind: "upload", ref: named("button", name), path });
-export const click = (name: string) => act({ kind: "click", ref: named("button", name) });
+/** Clicks the element the latest read names `name`, a button unless `role` says otherwise. */
+export const click = (name: string, role = "button") =>
+  act({ kind: "click", ref: named(role, name) });
 /** Chooses `option` in the list the latest read names `name`. */
 export const choose = (name: string, option: string) =>
   act({ kind: "select", ref: named("combobox", name), option });

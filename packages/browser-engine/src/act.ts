@@ -32,9 +32,8 @@ function stillAtWork(ended: AbortSignal): void {
 /**
  * `not_read`: the tab's page has not been read since it came. `not_a_file`: an upload names no
  * regular file. `no_such_option`: the <select> has no option of that value or label.
- * `drawn_list`: the list is one the page draws itself, not a <select>.
  */
-type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "no_such_option" | "drawn_list";
+type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "no_such_option";
 
 export type ActResult =
   | { readonly acted: true }
