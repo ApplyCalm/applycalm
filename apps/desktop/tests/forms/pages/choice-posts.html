@@ -16,12 +16,20 @@
       </select>
     </form>
     <script>
-      // A test names where the form goes, and the window it opens in, in the page's own address.
+      // A test names where the form goes, and the window it opens in, in the page's own address,
+      // by names from these lists only.
       {
+        const actions = new Map([["silent", "/silent"]]);
+        const targets = new Map([
+          ["blank", "_blank"],
+          ["orchard", "orchard"],
+        ]);
         const asked = new URLSearchParams(location.search);
         const form = document.querySelector("form");
-        if (asked.has("to")) form.action = asked.get("to");
-        if (asked.has("target")) form.target = asked.get("target");
+        const action = actions.get(asked.get("to"));
+        if (action !== undefined) form.action = action;
+        const target = targets.get(asked.get("target"));
+        if (target !== undefined) form.target = target;
       }
     </script>
   </body>

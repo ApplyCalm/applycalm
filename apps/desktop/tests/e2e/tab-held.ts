@@ -10,7 +10,6 @@ import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { app, BrowserWindow, type WebContents, type WebFrameMain } from "electron";
-import { refusingAddress } from "../forms/server.ts";
 
 const SIZE = { width: 1000, height: 800 };
 const SENDS = 'document.querySelector("form").requestSubmit()';
@@ -140,8 +139,8 @@ async function opening(tab: Tab) {
 }
 
 /**
- * Sends the form of the page on show to `target` by its script, to `action` when one is given,
- * and gives the tab it opens.
+ * Sends the form of the choice page to the window its list names `target`, to the address it
+ * names `action` when one is given, and gives the tab it opens.
  */
 async function sendToNewWindow(tab: Tab, target: string, action?: string): Promise<WebContents> {
   const asked = new URLSearchParams(action === undefined ? { target } : { target, to: action });
@@ -160,7 +159,7 @@ async function sendToNewWindow(tab: Tab, target: string, action?: string): Promi
 async function pressedAfterOpen(tab: Tab) {
   tab.heard.pressAfterRefusal = tab.page;
   const held = nextHeld(tab.heard).then(() => "held");
-  const opened = await sendToNewWindow(tab, "_blank");
+  const opened = await sendToNewWindow(tab, "blank");
   const loaded = once(opened, "did-finish-load").then(async (): Promise<unknown> =>
     opened.mainFrame.executeJavaScript("document.title"),
   );
@@ -176,7 +175,7 @@ async function pressedAfterOpen(tab: Tab) {
  */
 async function cancelledAtOpening(tab: Tab) {
   tab.heard.linesLeft = 1;
-  const opened = await sendToNewWindow(tab, "_blank");
+  const opened = await sendToNewWindow(tab, "blank");
   await once(opened, "destroyed");
   const { linesLeft } = tab.heard;
   tab.heard.linesLeft = undefined;
@@ -332,7 +331,9 @@ async function unanswered(tab: Tab) {
   return { end: await endOf(tab.heard, form.id), failed: code };
 }
 
-/** A form Send it lets go to `action`, on the page whose site gives no answer: how it ended. */
+/**
+ * A form Send it lets go to the address the unanswered page's list names `action`: how it ended.
+ */
 async function movedOn(tab: Tab, action: string) {
   await openPage(tab, `/choice-posts-unanswered?${new URLSearchParams({ to: action })}`);
   const form = await sendIn(tab.heard, tab.page.mainFrame);
@@ -341,21 +342,21 @@ async function movedOn(tab: Tab, action: string) {
 }
 
 /** Its site moves the form on with a 307, and the new address gives no answer. */
-const movedUnanswered = (tab: Tab) => movedOn(tab, "/moves");
+const movedUnanswered = (tab: Tab) => movedOn(tab, "moves");
 
 /** Its site moves the form on with a 307, and the new address takes it. */
-const movedReceived = (tab: Tab) => movedOn(tab, "/moves-on");
+const movedReceived = (tab: Tab) => movedOn(tab, "moves-on");
 
 /** A form Send it lets go to an address that refuses its connection: how it ended. */
-const refused = async (tab: Tab) => movedOn(tab, await refusingAddress());
+const refused = (tab: Tab) => movedOn(tab, "nowhere");
 
 /** Its site has the form and moves it on with a 307 to an address that refuses it. */
-const movedNowhere = (tab: Tab) => movedOn(tab, "/moves-nowhere");
+const movedNowhere = (tab: Tab) => movedOn(tab, "moves-nowhere");
 
 /** A form Send it let go to a site that never answers, whose new tab then closes: how it ended. */
 async function closedOnItsWay(tab: Tab) {
   const held = nextHeld(tab.heard);
-  const opened = await sendToNewWindow(tab, "_blank", "/silent");
+  const opened = await sendToNewWindow(tab, "blank", "silent");
   const form = await held;
   sendForm(form.id);
   opened.close();
