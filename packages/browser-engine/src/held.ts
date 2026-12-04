@@ -175,11 +175,24 @@ function reached(request: number): void {
   holding.watch.ended(holding.form, "sent");
 }
 
+// The errors Chromium gives before any byte of a form leaves this computer: no network, a name it
+// cannot find, a connection refused or never made, or a certificate it refuses.
+const NEVER_LEFT: ReadonlySet<string> = new Set([
+  "net::ERR_INTERNET_DISCONNECTED",
+  "net::ERR_NAME_NOT_RESOLVED",
+  "net::ERR_NAME_RESOLUTION_FAILED",
+  "net::ERR_ADDRESS_UNREACHABLE",
+  "net::ERR_CONNECTION_REFUSED",
+  "net::ERR_CONNECTION_TIMED_OUT",
+]);
+const neverLeft = (error: string) => NEVER_LEFT.has(error) || error.startsWith("net::ERR_CERT_");
+
 /**
- * The request `request` ended without its site's answer: a form held is gone, and one Send it let
- * go had no answer, as the owner chose on 2026-12-04, since the site may have had it all the same.
+ * The request `request` ended with `error`, without its site's answer: a form held is gone, and
+ * one Send it let go had no answer, as the owner chose on 2026-12-04, since the site may have had
+ * it all the same, unless the error came before the form left this computer.
  */
-function failed(request: number): void {
+function failed(request: number, error: string): void {
   released.delete(request);
   const holding = heldRequests.get(request) ?? sending.get(request);
   if (holding === undefined) return;
@@ -187,7 +200,7 @@ function failed(request: number): void {
   if (wasHeld) lapsed.set(holding.page, holding.form.id);
   forget(holding);
   sending.delete(request);
-  holding.watch.ended(holding.form, wasHeld ? "unsent" : "noAnswer");
+  holding.watch.ended(holding.form, wasHeld || neverLeft(error) ? "unsent" : "noAnswer");
 }
 
 // A 307 or 308, Chromium's own move to https among them, sends the same form again to the new
@@ -201,5 +214,5 @@ export function followForms(tabs: Session): void {
   });
   tabs.webRequest.onResponseStarted((details) => reached(details.id));
   tabs.webRequest.onCompleted((details) => released.delete(details.id));
-  tabs.webRequest.onErrorOccurred((details) => failed(details.id));
+  tabs.webRequest.onErrorOccurred((details) => failed(details.id, details.error));
 }

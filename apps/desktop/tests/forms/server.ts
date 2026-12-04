@@ -105,6 +105,8 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // The slow page's picture and the never page's form are never answered, so the page never ends
   // loading. The server's close ends the request.
   if (path === "/never") return true;
+  // A form sent here waits for ever too, and is not counted among the forms a site had.
+  if (path === "/silent") return true;
   // Leaves the page as it is, and while that page still loads, the tab sends no event.
   if (path === "/no-content") response.writeHead(204).end();
   // A link of the links page that leads on to a restricted site, which tests map to this server.
