@@ -1,0 +1,19 @@
+# What the owner reads
+
+The changes the owner reads line by line (rule 28), by pull request or branch. They moved here from [PROGRESS.md](../../PROGRESS.md) on 2026-12-04, to keep it under 32 KB.
+
+- 60 to 66, 69 and 73.
+- 74: the fit prompt.
+- 79 and 83: the tools.
+- 81, 83, 87 and 89: the prompts. 89: the Codex client.
+- 92: the tab session and the navigate words. 93: the tab session.
+- 94: the request and turn gate. 96: the tool and the prompt.
+- 100 and 101: the tab's waits and their words.
+- 106: the frame wait and its start in `tab.ts`. 107: the detach. 108: the guard.
+- 82: the watch of who drives the tab (ARCHITECTURE §4.3). 110: the frame watch.
+- 111: `posts.ts`, `tab.ts`, `actTab`, `inRead` and the `PAGE_POSTED` words.
+- 112: the act end checks, the reader's end, the turn gate, `leaveWork`, `tab.ts`, the `personDrives` words and the migrations check.
+- `guard-posts`: Hand back in `job-ipc.ts`, `presses.ts`, `owner.ts`, `tab.ts`, `navigate.ts`, `actTab` and the `PAGE_POSTED` words.
+- `refused-forms`: `owner.ts`, `job-fill.ts`, `act.ts`, the guard's keys, the act and read words, and `frames.ts`.
+- `held-forms`: `held.ts`, `tab.ts`, `held-lines.ts`, `heldFor` and the drops.
+- `held-no-answer`: `held.ts` and `held-lines.ts`.

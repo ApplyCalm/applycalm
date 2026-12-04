@@ -113,6 +113,8 @@ function inkStart(
   if (one === undefined) return null;
   // What an edge, a fill or an icon holds starts after it, so the search stops there.
   if (edged(all, one, rtl)) return startOf(one.box, rtl);
+  // What a block pushes to the column's end starts wherever its width puts it.
+  if (one.pushes === (rtl ? "left" : "right")) return null;
   const text = one.line === null ? null : one.line[rtl ? 1 : 0];
   const starts = [
     text,
