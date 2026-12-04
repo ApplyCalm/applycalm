@@ -3,12 +3,11 @@
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import type { RunEvent } from "./run-events.ts";
-import { append, runsOf } from "./runs.ts";
+import { append, runsOf, type StoredRun } from "./runs.ts";
 
-/** A form held: its id, the id of its tab, and the site it goes to. */
+/** A form held: its id, and the site it goes to. */
 export interface HeldNote {
   readonly form: string;
-  readonly tab: number;
   readonly site: string;
 }
 
@@ -20,24 +19,47 @@ export interface HeldEnd {
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
+/** Whether an event notes that the form `form` was held. */
+const notesHeld = (form: string) => (event: RunEvent) =>
+  event.kind === "held" && event.form === form;
+
+/** Removes the note of the held form `form` from the run of `runs` that has it. */
+const dropNote = (runs: readonly StoredRun[], form: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const noted = notesHeld(form);
+    for (const run of runs.filter((each) => each.events.some(noted))) {
+      const kept = JSON.stringify(run.events.filter((event) => !noted(event)));
+      yield* sql`UPDATE agent_runs SET events_json = ${kept} WHERE id = ${run.id}`;
+    }
+  });
+
 /**
  * Notes the event `made` gives at this time on the last run of `application`, ended or not, in one
- * transaction, as `append` reads the run's events and writes them back.
+ * transaction, as `append` reads the run's events and writes them back. The note of the held form
+ * `replaced` goes first.
  */
-const noteOnLast = (application: number, made: (at: string) => RunEvent) =>
+const noteOnLast = (application: number, made: (at: string) => RunEvent, replaced?: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const noting = Effect.gen(function* () {
-      const last = (yield* runsOf(application)).at(-1);
-      if (last === undefined) yield* Effect.die(new Error("No run to note the held form on."));
-      else yield* append(last.id, [made(yield* now)]);
+      const runs = yield* runsOf(application);
+      const last = runs.at(-1);
+      if (last === undefined)
+        return yield* Effect.die(new Error("No run to note the held form on."));
+      if (replaced !== undefined) yield* dropNote(runs, replaced);
+      return yield* append(last.id, [made(yield* now)]);
     });
     yield* sql.withTransaction(noting);
   });
 
-/** Notes on the last run of `application` that a page of its tab sent the form `held`. */
-export const noteHeld = (application: number, held: HeldNote) =>
-  noteOnLast(application, (at) => ({ kind: "held", ...held, at }));
+/**
+ * Notes on the last run of `application` that a page of its tab sent the form `held`. It takes the
+ * line of the form `replaced` the tab held, which never ends, so a page that keeps sending cannot
+ * fill the feed (ARCHITECTURE §4.4).
+ */
+export const noteHeld = (application: number, held: HeldNote, replaced?: string) =>
+  noteOnLast(application, (at) => ({ kind: "held", ...held, at }), replaced);
 
 /** Notes on the last run of `application` how a form it held ended. */
 export const noteHeldEnded = (application: number, end: HeldEnd) =>
