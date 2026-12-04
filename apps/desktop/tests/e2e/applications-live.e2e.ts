@@ -205,7 +205,7 @@ void test(
     try {
       await openApplications(app.page, say("frame.applications"));
       const row = app.page.locator("main li a").filter({ hasText: say("start.newApplication") });
-      await row.getByText(say("posting.closed")).waitFor({ timeout: STEP_MS });
+      await shown(row.getByText(say("posting.closed")), { timeout: STEP_MS });
       assert.equal(await row.locator("span.rounded-full").count(), 0);
     } finally {
       await app.close();
