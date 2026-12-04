@@ -20,12 +20,11 @@ mkdirSync(runs, { recursive: true });
 const SITE = "apply.workable.example";
 const form = (id: string) => ({ id, tab: 3, site: SITE });
 
-/** Held lines on a new workspace, with one application at work, for which `line` says a line shows. */
-async function lines(line: (application: number) => number | undefined) {
-  const workspace = openWorkspace(mkdtempSync(join(runs, "held-lines-")));
+/** A new application at work, with a run, in `workspace`. */
+async function atWork(workspace: ReturnType<typeof openWorkspace>, company: string) {
   const application = await workspace(
     addApplication({
-      company: "Kestrel Maps",
+      company,
       roleTitle: "Frontend Engineer, Maps",
       location: null,
       sourceUrl: "https://kestrelmaps.example/careers/frontend-maps",
@@ -33,6 +32,13 @@ async function lines(line: (application: number) => number | undefined) {
     }),
   );
   await workspace(startRun(application, "codex"));
+  return application;
+}
+
+/** Held lines on a new workspace, with one application at work, for which `line` says a line shows. */
+async function lines(line: (application: number) => number | undefined) {
+  const workspace = openWorkspace(mkdtempSync(join(runs, "held-lines-")));
+  const application = await atWork(workspace, "Kestrel Maps");
   const told: number[] = [];
   const telling = new EventEmitter();
   const given = { times: 0 };
@@ -51,11 +57,15 @@ async function lines(line: (application: number) => number | undefined) {
   const untilTold = async (count: number) => {
     while (told.length < count) await once(telling, "told");
   };
-  const notes = async () =>
-    (await workspace(runsOf(application))).flatMap((run) =>
+  /** Waits until the page was told of a change to `changed`. */
+  const untilToldOf = async (changed: number) => {
+    while (!told.includes(changed)) await once(telling, "told");
+  };
+  const notes = async (of = application) =>
+    (await workspace(runsOf(of))).flatMap((run) =>
       run.events.map(({ at: _at, ...event }) => event),
     );
-  return { application, held, told, given, untilTold, notes };
+  return { workspace, application, held, told, given, untilTold, untilToldOf, notes };
 }
 
 void test("a form held while a line can show it is noted, gives the person the tab, and is open until it ends", async () => {
@@ -106,4 +116,25 @@ void test("Send it on a form no line shows sends nothing and tells the page agai
   const { application, held, told } = await lines((id) => id);
   held.send(application, "c3d4");
   assert.deepEqual(told, [application]);
+});
+
+void test("a form that replaces one on another application's line ends that one there, unsent", async () => {
+  const shows: { on?: number } = {};
+  const { workspace, application, held, told, untilTold, untilToldOf, notes } = await lines(
+    (id) => shows.on ?? id,
+  );
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  const other = await atWork(workspace, "Orchard Lane");
+  shows.on = other;
+  held.watch.held(form("9a1b"), "4f0c");
+  // The notes are written in turn, so the replaced form's end is written before the newer form's.
+  await untilToldOf(other);
+  assert.deepEqual(await notes(), [
+    { kind: "held", form: "4f0c", site: SITE },
+    { kind: "heldEnded", form: "4f0c", sent: false },
+  ]);
+  assert.deepEqual(await notes(other), [{ kind: "held", form: "9a1b", site: SITE }]);
+  assert.deepEqual([held.open(application), held.open(other)], [[], ["9a1b"]]);
+  assert.deepEqual(told, [application, application, other]);
 });

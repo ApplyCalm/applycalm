@@ -45,9 +45,22 @@ export function heldLines(options: HeldOptions): HeldLines {
       changed(application);
     });
   };
-  const held = (form: HeldForm, replaced: string | undefined) => {
+  const ended = (form: { readonly id: string }, sent: boolean) => {
+    const application = owners.get(form.id);
+    if (application === undefined) return;
+    owners.delete(form.id);
+    keep(application, noteHeldEnded(application, { form: form.id, sent }), () =>
+      shown.delete(form.id),
+    );
+  };
+  const held = (form: HeldForm, prior: string | undefined) => {
     const application = options.lineFor();
     if (application === undefined) throw new Error("A form was held with no line to show it");
+    // A form held on another application's line ends there, unsent, as the newer takes no line of
+    // that application's.
+    const other = prior !== undefined && owners.has(prior) && owners.get(prior) !== application;
+    if (other) ended({ id: prior }, false);
+    const replaced = other ? undefined : prior;
     owners.set(form.id, application);
     if (replaced !== undefined) owners.delete(replaced);
     options.toPerson();
@@ -56,14 +69,6 @@ export function heldLines(options: HeldOptions): HeldLines {
       if (replaced !== undefined) shown.delete(replaced);
       shown.set(form.id, application);
     });
-  };
-  const ended = (form: HeldForm, sent: boolean) => {
-    const application = owners.get(form.id);
-    if (application === undefined) return;
-    owners.delete(form.id);
-    keep(application, noteHeldEnded(application, { form: form.id, sent }), () =>
-      shown.delete(form.id),
-    );
   };
   return {
     watch: { takes: () => options.lineFor() !== undefined, held, ended },
