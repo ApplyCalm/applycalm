@@ -103,6 +103,28 @@ function offLine(starts: readonly Starts[]): [Starts, Starts, number, number] | 
   return undefined;
 }
 
+const PLACED = { centre: "has its middle", end: "ends" } as const;
+
+/** Rows with no edge that a column sets at its centre, or at its end, a few pixels apart there. */
+function placedFaults(reading: Reading, members: readonly number[]): string[] {
+  const { all, rtl } = reading;
+  return (["centre", "end"] as const).flatMap((sits) => {
+    const placed = members.flatMap((index) => {
+      const one = all[index];
+      if (one?.sits !== sits || edged(reading, one)) return [];
+      const { x, width } = one.box;
+      const at = sits === "centre" ? x + width / 2 : rtl ? x : x + width;
+      return [{ index, starts: [at] }];
+    });
+    const pair = offLine(placed);
+    return pair === undefined
+      ? []
+      : [
+          `${all[pair[0].index]?.name} ${PLACED[sits]} at ${pair[2].toFixed(1)}, and ${all[pair[1].index]?.name} at ${pair[3].toFixed(1)}: off one line`,
+        ];
+  });
+}
+
 /** Siblings stacked in a column whose content starts a few pixels apart, off one line. */
 export function lineFaults(all: readonly Drawn[]): string[] {
   const children = childrenOf(all);
@@ -127,6 +149,7 @@ export function lineFaults(all: readonly Drawn[]): string[] {
       faults.push(
         `${all[pair[0].index]?.name} starts at ${pair[2].toFixed(1)}, and ${all[pair[1].index]?.name} at ${pair[3].toFixed(1)}: off one line`,
       );
+    faults.push(...placedFaults({ all, children, rtl, litDraws: false }, members));
   }
   return faults;
 }
