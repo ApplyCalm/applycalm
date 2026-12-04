@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
 import { Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
+import { ensurePrivateFile, restrictExistingFiles } from "./private-file.ts";
 import profile from "./migrations/0001_profile.ts";
 import profileScreen from "./migrations/0002_profile_screen.ts";
 import entryUseInCvs from "./migrations/0003_entry_use_in_cvs.ts";
@@ -30,16 +31,27 @@ const migrations = SqliteMigrator.fromRecord({
 });
 
 // Every connection checks foreign keys and writes ahead, as T3 Code's server sets them.
-const settings = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql`PRAGMA foreign_keys = ON`;
-    yield* sql`PRAGMA journal_mode = WAL`;
-  }),
-);
+const settings = (filename: string) =>
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`PRAGMA foreign_keys = ON`;
+      yield* sql`PRAGMA journal_mode = WAL`;
+      // Tighten the database and any WAL sidecars to 0600 on Unix.
+      yield* Effect.promise(() =>
+        restrictExistingFiles([filename, `${filename}-wal`, `${filename}-shm`]),
+      );
+    }),
+  );
 
 /** The SQLite file in `folder`, ready once every migration has run. */
-export const storageLayer = (folder: string) =>
-  Layer.mergeAll(settings, SqliteMigrator.layer({ loader: migrations })).pipe(
-    Layer.provideMerge(SqliteClient.layer({ filename: join(folder, DATABASE_FILE) })),
+export const storageLayer = (folder: string) => {
+  const filename = join(folder, DATABASE_FILE);
+  return Layer.mergeAll(settings(filename), SqliteMigrator.layer({ loader: migrations })).pipe(
+    Layer.provideMerge(
+      SqliteClient.layer({ filename }).pipe(
+        Layer.provide(Layer.effectDiscard(Effect.promise(() => ensurePrivateFile(filename)))),
+      ),
+    ),
   );
+};

@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -16,13 +24,19 @@ void test("with no file yet, the language follows the system and the appearance 
   });
 });
 
-void test("written settings are read back after the file is closed", async () => {
+void test("written settings are read back after the file is closed, as 0600", async () => {
   const file = freshFile();
-  await writeSettings(file, { language: "en", appearance: "dark" });
+  const previous = process.umask(0o022);
+  try {
+    await writeSettings(file, { language: "en", appearance: "dark" });
+  } finally {
+    process.umask(previous);
+  }
   assert.deepEqual(await readSettings(file, ["ar"]), {
     settings: { language: "en", appearance: "dark" },
   });
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { language: "en", appearance: "dark" });
+  assert.equal(statSync(file).mode & 0o777, 0o600);
 });
 
 // The owner chose on 2026-12-01: keep the file aside under a new name, start from the defaults.

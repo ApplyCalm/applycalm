@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { chmodSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
@@ -28,11 +28,21 @@ const settings = Effect.gen(function* () {
   return [plain(journal), plain(keys)];
 });
 
-void test("the database is one file in the folder it is given", () =>
+void test("the database is one file in the folder it is given, readable only by the person", () =>
   inFolder(async (folder) => {
-    await run(storageLayer(folder), Effect.void);
+    const previous = process.umask(0o022);
+    try {
+      await run(storageLayer(folder), Effect.void);
+    } finally {
+      process.umask(previous);
+    }
     assert.equal(DATABASE_FILE, "applycalm.db");
-    assert.ok(existsSync(join(folder, DATABASE_FILE)));
+    const db = join(folder, DATABASE_FILE);
+    assert.ok(existsSync(db));
+    assert.equal(statSync(db).mode & 0o777, 0o600);
+    chmodSync(db, 0o644);
+    await run(storageLayer(folder), Effect.void);
+    assert.equal(statSync(db).mode & 0o777, 0o600);
   }));
 
 void test("the migrations make the profile's two tables, with the columns of §6.2", () =>

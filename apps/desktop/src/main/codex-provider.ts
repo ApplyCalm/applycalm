@@ -1,6 +1,7 @@
 // The provider the person confirmed for their Codex, kept in the app's data folder. ApplyCalm asks
 // once, and the answer holds until their Codex settings name another (ARCHITECTURE §3.3).
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { writePrivateFile } from "@applycalm/core/private-file";
 import { Schema } from "effect";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { isMissing } from "./file-errors.ts";
@@ -28,6 +29,6 @@ export function providerStore(file: string): ProviderStore {
         throw error;
       }
     },
-    write: (provider) => writeFile(file, `${JSON.stringify(provider)}\n`),
+    write: (provider) => writePrivateFile(file, `${JSON.stringify(provider)}\n`),
   };
 }
