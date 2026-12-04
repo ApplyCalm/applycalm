@@ -12,6 +12,8 @@ const held = (form: string, second: number) =>
   ({ kind: "held", form, site: SITE, at: at(second) }) as const;
 const ended = (form: string, sent: boolean, second: number) =>
   ({ kind: "heldEnded", form, sent, at: at(second) }) as const;
+const letGo = (form: string, second: number) =>
+  ({ kind: "heldLetGo", form, at: at(second) }) as const;
 const helds = (runs: readonly (readonly FeedEvent[])[], heldOpen: readonly string[]) =>
   applicationOf(
     view(
@@ -49,10 +51,24 @@ void test("a form no longer held that never ended, as when the app closed, was n
   ]);
 });
 
+void test("a form Send it let go that never ended, as when the app quit before its site answered, had no answer from it", () => {
+  assert.deepEqual(helds([[held("4f0c", 12), letGo("4f0c", 15)]], []), [
+    { kind: "held", at: new Date(at(12)), site: SITE, form: "4f0c", noAnswer: new Date(at(15)) },
+  ]);
+});
+
+void test("a form Send it let go that ended, or is on its way, says what its end says", () => {
+  const first = [held("4f0c", 12), letGo("4f0c", 15), ended("4f0c", true, 18)];
+  assert.deepEqual(helds([first, [held("9a1b", 20), letGo("9a1b", 22)]], ["9a1b"]), [
+    { kind: "held", at: new Date(at(12)), site: SITE, form: "4f0c", sent: new Date(at(18)) },
+    { kind: "held", at: new Date(at(20)), site: SITE, form: "9a1b" },
+  ]);
+});
+
 void test("a form a page sent after the provider question leaves the question showing", () => {
   const asks: FeedEvent = { kind: "provider", provider: "https://llm.example/v1", at: at(1) };
   const sent = [asks, held("4f0c", 9)];
-  for (const events of [sent, [...sent, ended("4f0c", false, 12)]]) {
+  for (const events of [sent, [...sent, letGo("4f0c", 10)], [...sent, ended("4f0c", false, 12)]]) {
     const waiting = applicationOf(view([run(events, "failed")]), WORDS, NOW);
     assert.equal(
       waiting.feed.some((item) => item.kind === "provider"),

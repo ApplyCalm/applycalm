@@ -198,5 +198,10 @@ export const RunEvent = Schema.Union([
     noAnswer: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
+  /**
+   * Send it let the held form `form` go, noted before it went, so a form whose site had not answered
+   * when the app quit says it had no answer.
+   */
+  Schema.Struct({ kind: Schema.Literal("heldLetGo"), form: Schema.String, ...at }),
 ]);
 export type RunEvent = typeof RunEvent.Type;
