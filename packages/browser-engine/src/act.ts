@@ -37,7 +37,8 @@ type EngineRefusal = "no_page" | "not_read" | "not_a_file" | "no_such_option";
 
 export type ActResult =
   | { readonly acted: true }
-  | { readonly refused: ActRefusal | EngineRefusal }
+  /** `persons_tab`: the tab is the person's, so the act did not run (ARCHITECTURE §4.3). */
+  | { readonly refused: ActRefusal | EngineRefusal | "persons_tab" }
   /** The tab goes to the person, with the reason of ARCHITECTURE §4.3. */
   | { readonly handoff: "button_needs_human" | "site_not_confirmed" }
   /** The act happened, and its page then sent its form to a new window, which the tab refused. */
