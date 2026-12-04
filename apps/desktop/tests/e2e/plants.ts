@@ -77,3 +77,95 @@ export function plantFieldOnPage(): void {
   field.style.cssText =
     "position: absolute; inset-block-start: 8px; inset-inline-start: 8px; border: 1px solid rgb(200, 200, 200); background: transparent";
 }
+
+/**
+ * Four tiles with rounded corners on a light panel. Under the pointer the first fills only on a
+ * screen 1 px wide, the second drops a shadow it never had, the third fills as the panel does,
+ * and the fourth fills as a tab does.
+ */
+export function plantHoverTiles(): void {
+  const panel = document.createElement("div");
+  panel.id = "tiles";
+  panel.style.cssText = "background: rgb(250, 250, 250); padding: 8px";
+  for (const [at, words] of ["Orchard Lane", "Kestrel Maps", "Saffron Pay", "Tallbird"].entries()) {
+    const tile = panel.appendChild(document.createElement("div"));
+    tile.className = `planted-tile-${at}`;
+    tile.textContent = words;
+    tile.style.cssText = "border-radius: 10px; padding: 8px";
+  }
+  // The page's own first sheet takes rules its policy would refuse in a new style element.
+  const sheet = document.styleSheets[0];
+  for (const rule of [
+    "@media (max-width: 1px) { .planted-tile-0:hover { background: rgb(43, 74, 120) } }",
+    ".planted-tile-1:hover { box-shadow: none }",
+    ".planted-tile-2:hover { background: rgb(250, 250, 250) }",
+    ".planted-tile-3:hover { background: rgb(230, 226, 216) }",
+  ])
+    sheet?.insertRule(rule, sheet.cssRules.length);
+  (document.querySelector("[data-part=agent]") ?? document.body).prepend(panel);
+}
+
+/** A row whose field has a faint edge that turns dark while the pointer is anywhere on the row. */
+export function plantRowField(): void {
+  const row = document.createElement("div");
+  row.id = "row";
+  row.className = "planted-row";
+  row.style.cssText = "display: flex; gap: 16px; padding: 8px 16px";
+  row.appendChild(document.createElement("span")).textContent = "Orchard Lane";
+  const field = row.appendChild(document.createElement("input"));
+  field.className = "planted-field";
+  field.setAttribute("aria-label", "Kestrel");
+  const sheet = document.styleSheets[0];
+  for (const rule of [
+    ".planted-field { border: 1px solid rgb(240, 240, 240); background: transparent }",
+    ".planted-row:hover .planted-field { border-color: rgb(0, 0, 0) }",
+  ])
+    sheet?.insertRule(rule, sheet.cssRules.length);
+  (document.querySelector("[data-part=agent]") ?? document.body).prepend(row);
+}
+
+/** Two choices of one group, each a round radio with a clear edge inside its label. */
+export function plantRadios(): void {
+  const group = document.createElement("div");
+  group.id = "radios";
+  for (const words of ["Orchard Lane", "Kestrel Maps"]) {
+    const label = group.appendChild(document.createElement("label"));
+    const radio = label.appendChild(document.createElement("input"));
+    radio.type = "radio";
+    radio.name = "planted";
+    radio.style.cssText =
+      "appearance: none; margin: 0; width: 16px; height: 16px; border: 1px solid rgb(60, 60, 60); border-radius: 50%";
+    label.append(words);
+  }
+  (document.querySelector("[data-part=agent]") ?? document.body).prepend(group);
+}
+
+/** Preview screens kept in the page, one hidden by visibility and one wholly see-through. */
+export function plantUnseenScreens(): void {
+  for (const [screen, style] of [
+    ["kestrel-unseen", "visibility: hidden"],
+    ["kestrel-faded", "opacity: 0"],
+  ]) {
+    const one = document.body.appendChild(document.createElement("div"));
+    one.dataset["screen"] = screen;
+    one.textContent = "Kestrel Maps";
+    one.style.cssText = style ?? "";
+  }
+}
+
+/** Three lines of one column, the second hidden 2 px in and the third see-through 4 px in. */
+export function plantUnseenOffLine(): void {
+  const column = document.createElement("div");
+  column.id = "unseen";
+  const hidden = [
+    "",
+    "margin-inline-start: 2px; visibility: hidden",
+    "margin-inline-start: 4px; opacity: 0",
+  ];
+  for (const [at, words] of ["Orchard Lane", "Kestrel Maps", "Saffron Pay"].entries()) {
+    const line = column.appendChild(document.createElement("p"));
+    line.textContent = words;
+    line.style.cssText = hidden[at] ?? "";
+  }
+  (document.querySelector("[data-part=agent]") ?? document.body).prepend(column);
+}

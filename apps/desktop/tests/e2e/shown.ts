@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import type { Locator, Page } from "playwright-core";
-import { drawnFrom, hoverRules, LOOKED_AT, seen } from "./design-facts.ts";
+import { drawnFrom, LOOKED_AT, pageTools, seen, type Seen } from "./design-facts.ts";
 import { designFaults } from "./design.ts";
 
 /** Playwright's own limit for a wait given none. */
@@ -71,9 +71,21 @@ async function atRest(bound: number): Promise<string[]> {
     .map((one) => one.name);
 }
 
-/** The limit of a wait given `timeout`. Playwright reads 0 as no limit, and the review keeps its own. */
-const limitOf = (timeout: number | undefined) =>
-  timeout === undefined || timeout === 0 ? WAIT_MS : timeout;
+/** The limit of a wait given `timeout`. Playwright reads 0 as no limit, which the review cannot keep. */
+function limitOf(timeout: number | undefined): number {
+  assert.notEqual(timeout, 0, "A wait that reviews the page needs a limit, and 0 is none");
+  return timeout ?? WAIT_MS;
+}
+
+/** Every part of the page as it is at rest, read with the tools the page keeps while it reads. */
+async function readPage(page: Page): Promise<Seen[]> {
+  const tools = await page.evaluateHandle(pageTools);
+  try {
+    return await page.evaluate(seen, { properties: LOOKED_AT, tools });
+  } finally {
+    await tools.dispose();
+  }
+}
 
 /**
  * Fails with each design flaw the app's own page shows now, within what is left of the wait's
@@ -83,8 +95,7 @@ async function review(page: Page, start: number, limit: number): Promise<void> {
   if (![...appAddresses].some((address) => page.url().startsWith(address))) return;
   const late = await page.evaluate(atRest, Math.max(0, limit - (Date.now() - start)));
   assert.deepEqual(late, [], `${page.url()}: ${late.join(", ")} runs past the wait's ${limit} ms`);
-  const hovers = await page.evaluate(hoverRules);
-  const drawn = drawnFrom(await page.evaluate(seen, { properties: LOOKED_AT, hovers }));
+  const drawn = drawnFrom(await readPage(page));
   const key = createHash("sha256").update(JSON.stringify(drawn)).digest("hex");
   if (passed.has(key)) return;
   const faults = designFaults(drawn);
@@ -97,9 +108,10 @@ export async function shown(
   locator: Locator,
   options?: Parameters<Locator["waitFor"]>[0],
 ): Promise<void> {
+  const limit = limitOf(options?.timeout);
   const start = Date.now();
   await locator.waitFor(options);
-  await review(locator.page(), start, limitOf(options?.timeout));
+  await review(locator.page(), start, limit);
 }
 
 /** Waits for the page's address as Playwright's `waitForURL` does, then reviews the page. */
@@ -108,9 +120,10 @@ export async function shownAt(
   address: Parameters<Page["waitForURL"]>[0],
   options?: Parameters<Page["waitForURL"]>[1],
 ): Promise<void> {
+  const limit = limitOf(options?.timeout);
   const start = Date.now();
   await page.waitForURL(address, options);
-  await review(page, start, limitOf(options?.timeout));
+  await review(page, start, limit);
 }
 
 type Values = Readonly<Record<string, string | number>>;
@@ -122,7 +135,42 @@ export async function shownWhen(
   values: Values = {},
   options?: { readonly timeout?: number },
 ): Promise<void> {
+  const limit = limitOf(options?.timeout);
   const start = Date.now();
   await page.waitForFunction(test, values, options);
-  await review(page, start, limitOf(options?.timeout));
+  await review(page, start, limit);
+}
+
+/**
+ * Waits until every face the page's text uses has loaded. Leaving the page earlier cancels a
+ * load, and the cancelled request reads as a failed one. Laying the page out starts each load.
+ */
+async function fontsLoaded(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.body.getBoundingClientRect();
+    return document.fonts.ready.then(() => undefined);
+  });
+}
+
+/**
+ * Whether the page draws `screen` with no part still drawing. A part such as a CV's sheet says so
+ * while it draws, and the page is reviewed and shot once it is done.
+ */
+export const drawnWhole = ({ screen }: Readonly<Record<string, string | number>>) =>
+  document.querySelector('[aria-busy="true"]') === null &&
+  [...document.querySelectorAll("[data-screen]")].some(
+    (one) =>
+      one.getAttribute("data-screen") === screen &&
+      one.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+  );
+
+/** Opens one preview page afresh and waits until it is drawn in its own fonts. */
+export async function openScreen(page: Page, screen: string): Promise<void> {
+  await fontsLoaded(page);
+  await page.goto(`applycalm://app/index.html#preview/${screen}`);
+  await shownWhen(page, drawnWhole, { screen });
+  await fontsLoaded(page);
+  await page.reload();
+  await shownWhen(page, drawnWhole, { screen });
+  await fontsLoaded(page);
 }

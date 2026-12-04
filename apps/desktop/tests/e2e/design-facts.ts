@@ -17,8 +17,9 @@ export interface Seen {
   readonly pieces: readonly Box[];
   readonly tabbable: boolean;
   readonly current: boolean;
-  /** Whether a rule of the page fills it, or gives it a shadow, under the pointer. */
-  readonly hovered: boolean;
+  /** Its fill and its shadow with the page's rules for the pointer on. */
+  readonly hoverFill: string;
+  readonly hoverShadow: string;
   /** The computed styles a designer looks at, by property name, as it is at rest. */
   readonly style: Readonly<Record<string, string>>;
 }
@@ -59,10 +60,13 @@ export interface Drawn {
   readonly current: boolean;
   /** Whether it, or a child of its own, is chosen, so its fill may be a highlight. */
   readonly lit: boolean;
-  /** Whether it fills, or casts a shadow, under the pointer. */
-  readonly drawsOnHover: boolean;
+  /** Its fill, and whether it casts a shadow, under the pointer. */
+  readonly hoverFill: string;
+  readonly hoverShadow: boolean;
   readonly clips: boolean;
   readonly floats: boolean;
+  /** Whether it sticks as its column scrolls, so rows pass under it. */
+  readonly sticks: boolean;
 }
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
@@ -90,87 +94,120 @@ export const LOOKED_AT = [
   ...SIDES.flatMap((side) => [`border-${side}-width`, `padding-${side}`]),
 ];
 
-/** What `seen` reads: the styles a designer looks at, and the rules that draw under the pointer. */
+/** What `seen` uses in the page, made there once before it runs, as it can reach nothing else. */
+export interface PageTools {
+  /**
+   * Switches the page's rules for the pointer, the focus and a press: off, as a page at rest
+   * shows, on for the pointer alone, or back as the page wrote them.
+   */
+  readonly set: (state: "rest" | "hover" | "page") => void;
+  /** The boxes of the first text `element` holds itself, one for each direction it runs in. */
+  readonly pieces: (element: Element) => Seen["pieces"];
+}
+
+/** What `seen` reads: the styles a designer looks at, with the tools it uses in the page. */
 export interface Look {
   readonly properties: readonly string[];
-  readonly hovers: readonly string[];
+  readonly tools: PageTools;
 }
 
 /**
- * In the page: the selectors, without their :hover, of the rules that fill an element or give it
- * a shadow under the pointer.
+ * In the page: the tools `seen` uses. The switch covers every rule whose selector names the
+ * pointer, the focus or a press, wherever it is nested, and turns transitions off while it is
+ * switched, so a change shows at once.
  */
-export function hoverRules(): string[] {
-  const found: string[] = [];
-  const walk = (rules: CSSRuleList): void => {
-    for (const rule of rules) {
+export function pageTools(): PageTools {
+  const rules: { readonly rule: CSSStyleRule; readonly text: string }[] = [];
+  const walk = (list: CSSRuleList): void => {
+    for (const rule of list) {
+      if (rule instanceof CSSStyleRule && /:(hover|focus|active)/.test(rule.selectorText))
+        rules.push({ rule, text: rule.selectorText });
       if (rule instanceof CSSGroupingRule) walk(rule.cssRules);
-      if (!(rule instanceof CSSStyleRule) || !rule.selectorText.includes(":hover")) continue;
-      const fill = rule.style.backgroundColor;
-      const draws = (fill !== "" && fill !== "transparent") || rule.style.boxShadow !== "";
-      const plain = rule.selectorText.replaceAll(":hover", "");
-      // A nested rule's selector is read against its parent's, which this does not follow.
-      if (draws && !plain.includes("&") && CSS.supports(`selector(${plain})`)) found.push(plain);
     }
   };
-  for (const sheet of document.styleSheets) walk(sheet.cssRules);
-  return found;
-}
-
-/** Every element of the body that shows, parents before their children, with what `look` reads. */
-export function seen({ properties, hovers }: Look): Seen[] {
-  const all: Seen[] = [];
-  const indexOf = new Map<Element, number>();
-  const current =
-    '[aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-checked="true"], [data-checked]';
-  for (const element of [document.body, ...document.body.querySelectorAll("*")]) {
-    // A drawn picture and a site's own page lay out their own parts, by others' rules.
-    if (element.parentElement?.closest('svg, [role="img"], [data-site]')) continue;
-    const rect = element.getBoundingClientRect();
-    if (!element.checkVisibility() || rect.width < 2 || rect.height < 2) continue;
-    // The pointer and the focus light an element up, and a copy without them shows it at rest. The
-    // copy is gone before the page paints again.
-    const lit = element !== document.body && element.matches(":hover, :focus, :focus-within");
-    const copy = lit ? element.cloneNode(false) : null;
-    if (copy instanceof Element) element.after(copy);
-    const style = getComputedStyle(copy instanceof Element ? copy : element);
-    const values = Object.fromEntries(
-      properties.map((name) => [name, style.getPropertyValue(name)]),
-    );
-    if (copy instanceof Element) copy.remove();
-    // A body with no fill of its own shows the page's, which the root element sets.
-    if (element === document.body && style.backgroundColor === "rgba(0, 0, 0, 0)")
-      values["background-color"] = getComputedStyle(document.documentElement).backgroundColor;
-    let up = element.parentElement;
-    while (up !== null && !indexOf.has(up)) up = up.parentElement;
-    indexOf.set(element, all.length);
+  for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets])
+    walk(sheet.cssRules);
+  const still = new CSSStyleSheet();
+  still.replaceSync("*, ::before, ::after { transition: none !important; }");
+  const others = () => document.adoptedStyleSheets.filter((sheet) => sheet !== still);
+  const set = (state: "rest" | "hover" | "page") => {
+    if (state !== "page") document.adoptedStyleSheets = [...others(), still];
+    for (const { rule, text } of rules)
+      rule.selectorText =
+        state === "page"
+          ? text
+          : text
+              .replace(/:hover\b/g, state === "hover" ? ":is(*)" : ":not(*)")
+              .replace(/:(focus-visible|focus-within|focus|active)\b/g, ":not(*)");
+    if (state !== "page") return;
+    // The page is styled as it was before transitions come back, so going back starts none.
+    document.body.getBoundingClientRect();
+    document.adoptedStyleSheets = others();
+  };
+  const range = document.createRange();
+  const pieces = (element: Element) => {
     const text = [...element.childNodes].find(
       (child) => child.nodeType === Node.TEXT_NODE && (child.textContent ?? "").trim() !== "",
     );
-    const range = document.createRange();
-    if (text !== undefined) range.selectNodeContents(text);
-    const near = [element, ...element.children];
-    all.push({
-      parent: up === null ? -1 : (indexOf.get(up) ?? -1),
-      tag: element.tagName.toLowerCase(),
-      role: element.getAttribute("role") ?? "",
-      part: element.getAttribute("data-part") ?? "",
-      label: (element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 28),
-      children: [...element.children].map((child) => child.tagName).join(),
-      box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-      pieces: [...(text === undefined ? [] : range.getClientRects())].map((piece) => ({
-        x: piece.x,
-        y: piece.y,
-        width: piece.width,
-        height: piece.height,
-      })),
-      tabbable: element.hasAttribute("tabindex"),
-      current: near.some((one) => one.matches(current)),
-      hovered: hovers.some((selector) => element.matches(selector)),
-      style: values,
+    if (text === undefined) return [];
+    range.selectNodeContents(text);
+    return [...range.getClientRects()].map(({ x, y, width, height }) => ({ x, y, width, height }));
+  };
+  return { set, pieces };
+}
+
+/**
+ * Every element of the body that shows at rest, parents before their children, with what `look`
+ * reads of it at rest and its fill and shadow under the pointer. The page paints none of it.
+ */
+export function seen({ properties, tools }: Look): Seen[] {
+  const all: Omit<Seen, "hoverFill" | "hoverShadow">[] = [];
+  const indexOf = new Map<Element, number>();
+  const current =
+    '[aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-checked="true"], [data-checked]';
+  tools.set("rest");
+  try {
+    for (const element of [document.body, ...document.body.querySelectorAll("*")]) {
+      // A drawn picture and a site's own page lay out their own parts, by others' rules.
+      if (element.parentElement?.closest('svg, [role="img"], [data-site]')) continue;
+      const rect = element.getBoundingClientRect();
+      const shows = element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+      if (!shows || rect.width < 2 || rect.height < 2) continue;
+      const style = getComputedStyle(element);
+      const values = Object.fromEntries(
+        properties.map((name) => [name, style.getPropertyValue(name)]),
+      );
+      // A body with no fill of its own shows the page's, which the root element sets.
+      if (element === document.body && style.backgroundColor === "rgba(0, 0, 0, 0)")
+        values["background-color"] = getComputedStyle(document.documentElement).backgroundColor;
+      let up = element.parentElement;
+      while (up !== null && !indexOf.has(up)) up = up.parentElement;
+      indexOf.set(element, all.length);
+      all.push({
+        parent: up === null ? -1 : (indexOf.get(up) ?? -1),
+        tag: element.tagName.toLowerCase(),
+        role: element.getAttribute("role") ?? "",
+        part: element.getAttribute("data-part") ?? "",
+        label: (element.getAttribute("aria-label") ?? element.textContent ?? "")
+          .trim()
+          .slice(0, 28),
+        children: [...element.children].map((child) => child.tagName).join(),
+        box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+        pieces: tools.pieces(element),
+        tabbable: element.hasAttribute("tabindex"),
+        current: [element, ...element.children].some((one) => one.matches(current)),
+        style: values,
+      });
+    }
+    tools.set("hover");
+    const elements = [...indexOf.keys()];
+    return all.map((one, at) => {
+      const style = getComputedStyle(elements[at] ?? document.body);
+      return { ...one, hoverFill: style.backgroundColor, hoverShadow: style.boxShadow };
     });
+  } finally {
+    tools.set("page");
   }
-  return all;
 }
 
 const FIELD = /^(input|textarea|select)$/;
@@ -286,9 +323,11 @@ function drawnOf(one: Seen, parent: Seen | undefined): Drawn {
     control,
     current: one.current,
     lit: one.current,
-    drawsOnHover: one.hovered,
+    hoverFill: one.hoverFill,
+    hoverShadow: one.hoverShadow !== "none",
     clips: (one.style["overflow"] ?? "visible") !== "visible",
     // A part that sticks as its column scrolls still sits in that column.
     floats: /^(fixed|absolute)$/.test(one.style["position"] ?? ""),
+    sticks: one.style["position"] === "sticky",
   };
 }

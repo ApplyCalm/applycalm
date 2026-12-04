@@ -24,7 +24,8 @@ const seen = (more: Partial<Seen> = {}, style: Record<string, string> = {}): See
   pieces: [],
   tabbable: false,
   current: false,
-  hovered: false,
+  hoverFill: "rgba(0, 0, 0, 0)",
+  hoverShadow: "none",
   ...more,
   style: {
     display: "block",
@@ -258,4 +259,33 @@ void test("a header that sticks as the page scrolls is read in the flow of its c
     seen({}, { position: "fixed" }),
   ]);
   assert.deepEqual([sticky?.floats, fixed?.floats], [false, true]);
+});
+
+void test("a header that sticks is told apart from the rows it scrolls over", () => {
+  const [sticky, plain] = drawnFrom([seen({}, { position: "sticky" }), seen()]);
+  assert.deepEqual([sticky?.sticks, plain?.sticks], [true, false]);
+});
+
+/** Borders on every side in `colour`. */
+const framed = (colour: string) =>
+  Object.fromEntries(
+    ["top", "right", "bottom", "left"].flatMap((side) => [
+      [`border-${side}-style`, "solid"],
+      [`border-${side}-width`, "1px"],
+      [`border-${side}-color`, colour],
+    ]),
+  );
+
+void test("a faint field shows no better for a panel that also holds its label element", () => {
+  const ground = { box: { x: 0, y: 0, width: 1280, height: 800 } };
+  const drawn = drawnFrom([
+    seen(ground, { "background-color": "rgb(255, 255, 255)" }),
+    seen({ parent: 0, box: { x: 16, y: 0, width: 320, height: 72 } }, framed("rgb(0, 0, 0)")),
+    seen({ parent: 1, tag: "label", box: at(28, 28, 120), pieces: [at(28, 28, 80)] }),
+    seen(
+      { parent: 1, tag: "input", label: "Kestrel", box: { x: 160, y: 17, width: 164, height: 38 } },
+      framed("rgb(240, 240, 240)"),
+    ),
+  ]);
+  assert.match(edgeFaults(drawn).join(), /input "Kestrel"'s edge shows at 1\.\d\d to 1/);
 });
