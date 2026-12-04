@@ -55,7 +55,7 @@ const BrowserAction = Schema.Union([
 // The page changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserAct = Tool.make("ac_browser_act", {
   description:
-    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a list by its value or label; check, a box or a choice, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button; press, a key on an element. Text goes in with no key pressed. ApplyCalm never submits a form: a click, Enter and Space go to the person, and so does a choice in a list the page draws itself. Acts on a field happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a restricted site (LinkedIn, Indeed), on a ref the latest read does not show, and on an element that does not take that act.",
+    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a list by its value or label; check, a box or a choice, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button; press, a key that moves between fields or options on an element: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: a click, and a key that can press a button, such as Enter or Space, go to the person. ApplyCalm does not choose in a list the page draws itself: fill the other fields, and name that list when you hand over. Acts on a field happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a restricted site (LinkedIn, Indeed), on a ref the latest read does not show, and on an element that does not take that act.",
   parameters: Schema.Struct({ action: BrowserAction }),
   success: Schema.Struct({ acted: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -129,6 +129,8 @@ const ACT_REFUSALS = {
     "That list has no option with that value or label. Name one the latest read shows.",
   drawn_list:
     "ApplyCalm does not choose in a list the page draws itself, as only clicks choose in it. Go on with the other fields, and when you hand over, tell the person to choose in this list.",
+  not_a_moving_key:
+    "ApplyCalm presses only Tab, an arrow key, Home, End or Escape. To change what a field holds, type its whole text: typing replaces it.",
   persons_tab: PERSONS_TAB,
 } as const;
 
