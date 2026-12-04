@@ -143,3 +143,16 @@ void test("a value whose own description throws is still written and counted", (
   assert.equal(log.write(unkind, "uncaughtException", AT).written, true);
   assert.ok(readFileSync(file, "utf8").includes("2026-12-04T11:14:03.120Z uncaughtException\n"));
 });
+
+void test("the log's folder and files are the person's own to read", () => {
+  const file = freshFile();
+  const log = errorLog(file);
+  log.write(new Error("private"), "uncaughtException", AT);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.equal(statSync(join(file, "..")).mode & 0o777, 0o700);
+  log.write(new Error(`big ${"x".repeat(1_500_000)}`), "uncaughtException", LATER);
+  log.write(new Error(`big ${"x".repeat(1_500_000)}`), "uncaughtException", LATER);
+  log.write(new Error(`big ${"x".repeat(1_500_000)}`), "uncaughtException", LATER);
+  assert.equal(statSync(`${file}.1`).mode & 0o777, 0o600);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+});
