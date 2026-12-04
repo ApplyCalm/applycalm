@@ -28,6 +28,11 @@ export const click = (name: string) => act({ kind: "click", ref: named("button",
 /** Chooses `option` in the list the latest read names `name`. */
 export const choose = (name: string, option: string) =>
   act({ kind: "select", ref: named("combobox", name), option });
+/** Sends `first` and `second` at the same time, as an agent that calls two tools at once. */
+export const together = (first: object, second: { name: string; arguments: unknown }) => ({
+  ...first,
+  alongside: second,
+});
 export const handoff = (reason: string, message: string) => ({
   name: "ac_handoff",
   arguments: { reason, message },
