@@ -108,21 +108,36 @@ function place(event: Event, item: DownloadItem, from: WebContents): void {
   item.once("done", (_done, state) => ended(state === "completed"));
 }
 
-// The page of another tab that started a tab's latest navigation, and its address: a page can send
-// its form into a window it named, and the form leaves on that page's presses (§4.4).
-const sentFrom = new WeakMap<WebContents, { readonly url: string; readonly page: WebContents }>();
+// For each frame that a page of another tab sent somewhere, by the frame's id, that page and the
+// address: a page can send its form into a window it named, and the form leaves on that page's
+// presses (§4.4). Each frame has its own note, so another frame's navigation changes none.
+const sentInto = new Map<number, { readonly url: string; readonly page: WebContents }>();
+
+/** An address without its fragment, which a request leaves out. */
+const unhashed = (url: string): string => url.split("#", 1)[0] ?? url;
 
 /** Notes which tab's page starts the navigation of `details` in `page`, when another tab's did. */
 function noteSender(page: WebContents, details: WebContentsWillFrameNavigateEventParams): void {
+  if (details.frame === null) return;
+  const id = details.frame.frameTreeNodeId;
   const from = details.initiator ? contents.fromFrame(details.initiator) : undefined;
-  if (from === undefined || from === page) sentFrom.delete(page);
-  else sentFrom.set(page, { url: details.url, page: from });
+  if (from === undefined || from === page) sentInto.delete(id);
+  else sentInto.set(id, { url: unhashed(details.url), page: from });
 }
 
-/** The page whose form goes to `url` in `page`: the other tab's that sent it there, or its own. */
-function senderOf(page: WebContents, url: string): WebContents {
-  const sent = sentFrom.get(page);
-  return sent !== undefined && sent.url === url ? sent.page : page;
+/**
+ * The page whose form `details` carries: the other tab's that sent its frame there, or its own.
+ * None when another tab's page sent the frame to another address, so the form leaves on no press.
+ */
+function senderOf(
+  page: WebContents,
+  details: OnBeforeRequestListenerDetails,
+): WebContents | undefined {
+  const id = details.frame?.frameTreeNodeId;
+  const sent = id === undefined ? undefined : sentInto.get(id);
+  if (id === undefined || sent === undefined) return page;
+  sentInto.delete(id);
+  return sent.url === unhashed(details.url) ? sent.page : undefined;
 }
 
 // Where a form can go in a page's own window: the page, a frame, or an `<object>` or `<embed>`,
@@ -138,9 +153,9 @@ function sendsForm(details: OnBeforeRequestListenerDetails): boolean {
   if (!FORM_PLACES.includes(details.resourceType)) return true;
   const page = details.webContents;
   if (page === undefined) return false;
-  const sender = senderOf(page, details.url);
-  if (mayPost(sender, Date.now())) return true;
-  refusePost(sender);
+  const sender = senderOf(page, details);
+  if (sender !== undefined && mayPost(sender, Date.now())) return true;
+  refusePost(sender ?? page);
   // Stopping the page ends its navigation as a newer one would, so it keeps showing the form.
   page.stop();
   return false;
