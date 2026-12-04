@@ -3,7 +3,7 @@
 import { BrowserWindow, shell, type WebContents } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
-import type { ErrorKind, ErrorLog } from "./error-log.ts";
+import { described, type ErrorKind, type ErrorLog } from "./error-log.ts";
 import { handle } from "./ipc.ts";
 
 export interface CaughtErrors {
@@ -22,7 +22,7 @@ export function catchUncaught(log: ErrorLog): CaughtErrors {
   };
   const record = (error: unknown, kind: ErrorKind) => {
     // A developer's terminal shows it too, as it does when nothing handles it.
-    console.error(error);
+    console.error(described(error));
     log.write(error, kind, new Date());
     tell();
   };
