@@ -60,3 +60,47 @@ void test("a wait named in a string, a type or a wait for an event is no wait fo
   ].join("\n");
   assert.deepEqual(messagesOf(text), []);
 });
+
+const linesOf = (text: string) =>
+  messagesOf(text).map((message) => Number(/^Line (\d+)/.exec(message)?.[1]));
+
+void test("a template with an expression in it leaves the code after it to be read", () => {
+  const text = [
+    "const title = `${company} opened`;",
+    "await card.waitFor();",
+    "const done = `done`;",
+    "const label = `${await card.waitFor()}`;",
+  ].join("\n");
+  assert.deepEqual(linesOf(text), [2, 4]);
+});
+
+void test("a glob, a // or a quote in a string or a pattern starts nothing", () => {
+  const text = [
+    'await page.route("**/*", allow);',
+    "await card.waitFor();",
+    'await page.route("**/*.png", deny);',
+    'const said = "a // b"; await card.waitFor();',
+    'assert.match(said, /the person\'s "now"/); await card.waitFor();',
+  ].join("\n");
+  assert.deepEqual(linesOf(text), [2, 4, 5]);
+});
+
+void test("a wait split by a comment, given a type or called if present skips the review too", () => {
+  const text = [
+    "await card. /* the card */ waitFor();",
+    "await page.waitForFunction<boolean>(() => true);",
+    "await card.waitFor?.();",
+    "await page.waitForNavigation();",
+    'await page[ "waitForURL" ]("**/record");',
+  ].join("\n");
+  assert.deepEqual(linesOf(text), [1, 2, 3, 4, 5]);
+});
+
+void test("a wait called in brackets inside a string, or named in a pattern, is no wait", () => {
+  const text = [
+    "const said = 'locator[\"waitFor\"](options)';",
+    "assert.match(source, /\\.waitFor\\(/);",
+    'const quoted = `page["waitForURL"](address)`;',
+  ].join("\n");
+  assert.deepEqual(messagesOf(text), []);
+});
