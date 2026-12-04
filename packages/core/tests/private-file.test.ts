@@ -4,7 +4,12 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { PRIVATE_FILE_MODE, restrictExistingFiles, writePrivateFile } from "../src/private-file.ts";
+import {
+  ensurePrivateFile,
+  PRIVATE_FILE_MODE,
+  restrictExistingFiles,
+  writePrivateFile,
+} from "../src/private-file.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-private-file-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -34,10 +39,26 @@ void test("writePrivateFile writes a new file as 0600 under an open umask and ti
     assert.equal(modeOf(open), PRIVATE_FILE_MODE);
   }));
 
-void test("restrictExistingFiles tightens present files and ignores only missing ones", async () => {
+void test("ensurePrivateFile creates missing files as 0600 and tightens existing ones without truncating", () =>
+  withOpenUmask(async () => {
+    const created = join(folder, "created.db");
+    await ensurePrivateFile(created);
+    assert.equal(modeOf(created), PRIVATE_FILE_MODE);
+
+    const existing = join(folder, "kept.db");
+    writeFileSync(existing, "keep-me");
+    chmodSync(existing, 0o644);
+    await ensurePrivateFile(existing);
+    assert.equal(modeOf(existing), PRIVATE_FILE_MODE);
+    assert.equal(readFileSync(existing, "utf8"), "keep-me");
+  }));
+
+void test("restrictExistingFiles tightens present files, ignores ENOENT and rethrows other errors", async () => {
   const existing = join(folder, "existing.db");
   writeFileSync(existing, "db");
   chmodSync(existing, 0o644);
   await restrictExistingFiles([existing, join(folder, "missing.db-wal")]);
   assert.equal(modeOf(existing), PRIVATE_FILE_MODE);
+
+  await assert.rejects(restrictExistingFiles([join(existing, "child")]), { code: "ENOTDIR" });
 });

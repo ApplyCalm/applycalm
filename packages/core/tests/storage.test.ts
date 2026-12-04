@@ -28,16 +28,25 @@ const settings = Effect.gen(function* () {
   return [plain(journal), plain(keys)];
 });
 
-void test("the database is one file in the folder it is given, readable only by the person", () =>
+void test("the database and its WAL sidecars are readable only by the person", () =>
   inFolder(async (folder) => {
+    const db = join(folder, DATABASE_FILE);
+    const wal = `${db}-wal`;
+    const shm = `${db}-shm`;
     const previous = process.umask(0o022);
     try {
-      await run(storageLayer(folder), Effect.void);
+      await run(
+        storageLayer(folder),
+        Effect.sync(() => {
+          assert.equal(statSync(db).mode & 0o777, 0o600);
+          if (existsSync(wal)) assert.equal(statSync(wal).mode & 0o777, 0o600);
+          if (existsSync(shm)) assert.equal(statSync(shm).mode & 0o777, 0o600);
+        }),
+      );
     } finally {
       process.umask(previous);
     }
     assert.equal(DATABASE_FILE, "applycalm.db");
-    const db = join(folder, DATABASE_FILE);
     assert.ok(existsSync(db));
     assert.equal(statSync(db).mode & 0o777, 0o600);
     chmodSync(db, 0o644);

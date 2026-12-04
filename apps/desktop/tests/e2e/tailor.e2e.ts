@@ -2,7 +2,15 @@
 // checked changes wait on the card, and Approve CV saves the CV with those kept, as a PDF a reader
 // gets whole and a DOCX for Arabic. Claude chose these while the owner was away (Questions 13).
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { textOf } from "@applycalm/resume-engine/extract";
@@ -105,17 +113,24 @@ void test(
   },
 );
 
+/** Opens `file` once, asserts mode 0600 on its descriptor, and returns its bytes. */
+function readPrivateBytes(file: string): Uint8Array {
+  const fd = openSync(file, "r");
+  try {
+    assert.equal(fstatSync(fd).mode & 0o777, 0o600);
+    return new Uint8Array(readFileSync(fd));
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** What the saved CV reads as: the PDF's text, or for an Arabic CV the DOCX's, which reads whole. */
 async function readBack(folder: string, language: "en" | "ar"): Promise<string> {
-  const pdfPath = join(folder, "resume.pdf");
-  assert.equal(statSync(pdfPath).mode & 0o777, 0o600);
-  assert.equal(statSync(join(folder, "resume.json")).mode & 0o777, 0o600);
-  const pdf = new Uint8Array(readFileSync(pdfPath));
+  const pdf = readPrivateBytes(join(folder, "resume.pdf"));
+  readPrivateBytes(join(folder, "resume.json"));
   assert.equal(Buffer.from(pdf.subarray(0, 5)).toString("latin1"), "%PDF-");
   if (language === "en") return textOf({ kind: "pdf", bytes: pdf });
-  const docxPath = join(folder, "resume.docx");
-  assert.equal(statSync(docxPath).mode & 0o777, 0o600);
-  return textOf({ kind: "docx", bytes: new Uint8Array(readFileSync(docxPath)) });
+  return textOf({ kind: "docx", bytes: readPrivateBytes(join(folder, "resume.docx")) });
 }
 
 for (const language of ["en", "ar"] as const) {

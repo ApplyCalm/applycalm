@@ -54,6 +54,8 @@ void test("a download is kept in the application's downloads folder under the pa
     const kept = join(application, "downloads", "benefits.pdf");
     assert.equal(readFileSync(kept, "utf8"), "%PDF-1.4 the job's benefits");
     assert.equal(statSync(kept).mode & 0o777, 0o600);
+    await assert.rejects(keepDownload(join(folder, "missing"), application, "failed.pdf"));
+    assert.deepEqual(readdirSync(join(application, "downloads")), ["benefits.pdf"]);
   }));
 
 void test("a download never takes the name of a file already there, whose bytes stay as they were", () =>
