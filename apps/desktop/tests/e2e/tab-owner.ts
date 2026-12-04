@@ -6,6 +6,7 @@ import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
+import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { type WebContents, webContents } from "electron";
 import type { Locator, Page } from "playwright-core";
@@ -148,8 +149,8 @@ async function pathAfterPost(tab: WebContents): Promise<string> {
 
 /**
  * The form a page sends after the person's click that took the tab from the agent, then after
- * their next press, then after Hand back that followed a press (§4.4, as the owner chose on
- * 2026-12-04). Gives the page's path after each.
+ * their next press, then after Hand back that followed a press, once the agent's turn drives the
+ * tab and before it does (§4.4, as the owner chose on 2026-12-04). Gives the page's path after each.
  */
 async function postsWhileDriven(reader: PageReader, tab: WebContents, later: string) {
   await navigateTab(tab, reader, later, { kind: "job-link" });
@@ -166,7 +167,12 @@ async function postsWhileDriven(reader: PageReader, tab: WebContents, later: str
   const handedBack = watched(tab);
   const afterHandBack = await pathAfterPost(tab);
   handedBack.owner.stop();
-  return { afterTake, afterNextPress, afterHandBack };
+  await navigateTab(tab, reader, later, { kind: "job-link" });
+  await tab.mainFrame.executeJavaScript('document.querySelector("form").action = "/sent"');
+  personPresses(tab);
+  personHandsBack(tab);
+  const beforeTurn = await pathAfterPost(tab);
+  return { afterTake, afterNextPress, afterHandBack, beforeTurn };
 }
 
 /**
