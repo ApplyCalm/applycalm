@@ -1,6 +1,7 @@
 // The design review: what a designer flags on a screen that works. design-facts.ts reads the page;
 // these judges decide, so unit tests can feed them.
 import type { Drawn } from "./design-facts.ts";
+import { childrenOf, gapFaults, siblingFaults, stacked } from "./design-lists.ts";
 import { contrast } from "./measure.ts";
 import { clear, difference, opaque } from "./design-colour.ts";
 
@@ -17,82 +18,22 @@ function groundOf(all: readonly Drawn[], index: number): string {
   return "rgb(255, 255, 255)";
 }
 
+/** Whether `fill` shows on the ground of the element `parent`: a fill unlike it, or one it shows through. */
+function fillShows(all: readonly Drawn[], fill: string, parent: number): boolean {
+  if (clear(fill)) return false;
+  return !opaque(fill) || difference(fill, groundOf(all, parent)) >= SAME;
+}
+
 /** Whether `one` draws anything of its own: an edge, a fill unlike its ground, or a shadow. */
 function draws(all: readonly Drawn[], one: Drawn): boolean {
   if (one.shadow || one.borders.some((width) => width > 0)) return true;
   // The page's own fill is the ground everything sits on, in light and in dark.
-  if (clear(one.fill) || one.parent < 0) return false;
-  return !opaque(one.fill) || difference(one.fill, groundOf(all, one.parent)) >= SAME;
+  return one.parent >= 0 && fillShows(all, one.fill, one.parent);
 }
 
 /** Whether all `one` draws is a line above or under it, with no fill or shadow. */
 const onlyLines = (one: Drawn) =>
   !one.shadow && clear(one.fill) && one.borders[1] === 0 && one.borders[3] === 0;
-
-function childrenOf(all: readonly Drawn[]): Map<number, number[]> {
-  const children = new Map<number, number[]>();
-  all.forEach((one, index) => {
-    if (one.floats) return;
-    children.set(one.parent, [...(children.get(one.parent) ?? []), index]);
-  });
-  return children;
-}
-
-/** A kind's tag, role and part, and the tags of the children of its kind. */
-function partsOf(kind: string): { readonly head: string; readonly tags: readonly string[] } {
-  const cut = kind.lastIndexOf("|");
-  const tags = kind.slice(cut + 1);
-  return { head: kind.slice(0, cut), tags: tags === "" ? [] : tags.split(",") };
-}
-
-/** A list's item, by its tag and role: whatever each holds, its siblings are rows of one list. */
-const ITEM = /^(li|tr)\||^[a-z0-9]+\|(listitem|option|row|tab|treeitem|menuitem\w*)\|/;
-
-interface Run {
-  readonly members: number[];
-  readonly head: string;
-  /** The parts of the row that starts the run. */
-  readonly tags: readonly string[];
-}
-
-/** How many parts one row holds that the other lacks, counted both ways. */
-function partsApart(a: readonly string[], b: readonly string[]): number {
-  const left = [...b];
-  let apart = 0;
-  for (const tag of a) {
-    const at = left.indexOf(tag);
-    if (at < 0) apart += 1;
-    else left.splice(at, 1);
-  }
-  return apart + left.length;
-}
-
-/**
- * Each run of neighbouring siblings of one kind, as the rows of one list: items of a list, or
- * blocks that hold the parts of the block that starts the run, give or take one.
- */
-function runsOf(all: readonly Drawn[], members: readonly number[]): number[][] {
-  const runs: Run[] = [];
-  for (const index of members) {
-    const { head, tags } = partsOf(all[index]?.kind ?? "");
-    const last = runs.at(-1);
-    if (last?.head === head && (ITEM.test(head) || partsApart(last.tags, tags) <= 1))
-      last.members.push(index);
-    else runs.push({ members: [index], head, tags });
-  }
-  return runs.map((run) => run.members);
-}
-
-/** Siblings stacked one under the other, each below the one before. */
-function stacked(all: readonly Drawn[], members: readonly number[]): boolean {
-  return members.every((index, at) => {
-    const before = all[members[at - 1] ?? -1];
-    const one = all[index];
-    return (
-      before === undefined || one === undefined || one.box.y >= before.box.y + before.box.height - 1
-    );
-  });
-}
 
 const startOf = (box: Drawn["box"], rtl: boolean) => (rtl ? box.x + box.width : box.x);
 
@@ -162,9 +103,12 @@ export function lineFaults(all: readonly Drawn[]): string[] {
     if (members.length < 2 || !stacked(all, members)) continue;
     // A column starts on the side its own direction reads from, whatever its parts are written in.
     const rtl = all[parent]?.rtl === true;
-    // A row the column sets at its centre or its end starts wherever its width puts it.
     const starts = members.flatMap((index) => {
-      if (all[index]?.sits !== "") return [];
+      const one = all[index];
+      // A row the column sets at its centre or its end starts wherever its width puts it, and
+      // one with an edge of its own shows that start.
+      const edge = one !== undefined && edged({ all, children, rtl, litDraws: false }, one);
+      if (one?.sits !== "" && !edge) return [];
       const both = [false, true]
         .map((litDraws) => inkStart({ all, children, rtl, litDraws }, index))
         .filter((start): start is number => start !== null);
@@ -194,7 +138,7 @@ function rowStep(a: Drawn, b: Drawn): number {
     : 0;
 }
 
-/** The text a part shows on its row: its own, or the one line of text its wrappers hold. */
+/** The text a part shows on its row: its own, or every text its wrappers hold on one line. */
 function rowText(all: readonly Drawn[], children: Map<number, number[]>, index: number): Drawn[] {
   const one = all[index];
   if (one === undefined || one.band !== null) return one === undefined ? [] : [one];
@@ -207,16 +151,15 @@ function rowText(all: readonly Drawn[], children: Map<number, number[]>, index: 
     }
   };
   walk(index);
-  const first = held[0];
-  return first !== undefined && held.every(({ band }) => level(band, first.band))
-    ? [first.one]
-    : [];
+  // A letter set between two lines sits level with each, yet the two lines are no one row.
+  const oneLine = held.every((a, at) => held.slice(at + 1).every((b) => level(a.band, b.band)));
+  return oneLine ? held.map(({ one: inner }) => inner) : [];
 }
 
 /** Text of one size side by side on a row whose middles stand a few pixels apart. */
 export function rowFaults(all: readonly Drawn[]): string[] {
   const children = childrenOf(all);
-  return [...children.values()].flatMap((members) => {
+  const faults = [...children.values()].flatMap((members) => {
     const texts = members.flatMap((index) => rowText(all, children, index));
     const pair = texts
       .flatMap((a, at) => texts.slice(at + 1).map((b) => [a, b] as const))
@@ -227,107 +170,8 @@ export function rowFaults(all: readonly Drawn[]): string[] {
           `${pair[0].name} and ${pair[1].name} stand ${rowStep(...pair).toFixed(1)} px apart on one row`,
         ];
   });
-}
-
-/** How far `box` stands past `from`'s side `side` (top, right, bottom, left), or -1 off it. */
-function beyond(from: Drawn["box"], box: Drawn["box"], side: number): number {
-  const across =
-    side % 2 === 0
-      ? box.x < from.x + from.width && from.x < box.x + box.width
-      : box.y < from.y + from.height && from.y < box.y + box.height;
-  const gaps = [
-    from.y - (box.y + box.height),
-    box.x - (from.x + from.width),
-    box.y - (from.y + from.height),
-    from.x - (box.x + box.width),
-  ];
-  // Rows that share a line overlap it by its width.
-  return across && (gaps[side] ?? -2) >= -1 ? Math.max(0, gaps[side] ?? 0) : -1;
-}
-
-/** The row of `group` next to `index` on `side`, the nearest one past that side. */
-function neighbour(all: readonly Drawn[], group: readonly number[], index: number, side: number) {
-  const from = all[index]?.box;
-  const near = group
-    .flatMap((other) => {
-      const box = all[other]?.box;
-      const gap =
-        other === index || box === undefined || from === undefined ? -1 : beyond(from, box, side);
-      return gap < 0 ? [] : [{ other, gap }];
-    })
-    .toSorted((a, b) => a.gap - b.gap);
-  return near[0]?.other;
-}
-
-/** The rows of `group` without the border on `side` that other rows of it have. */
-function missingBorders(all: readonly Drawn[], group: readonly number[], side: number): string[] {
-  const framed = group.filter((index) => all[index]?.borders.every((width) => width > 0));
-  // One row framed on every side, as a chip beside plain text, frames itself and no list.
-  const bordered = group.filter(
-    (index) =>
-      (all[index]?.borders[side] ?? 0) > 0 && (framed.length > 1 || !framed.includes(index)),
-  );
-  const next = new Map(group.map((index) => [index, neighbour(all, group, index, side)]));
-  const lined = [...next.values()].some((one) => one !== undefined);
-  // A border on a side that faces no other row, as a stripe at the start of a stacked row, marks
-  // that row. Only framed rows keep such a border, each of them.
-  if (!lined && framed.length < 2) return [];
-  const last = (index: number | undefined) =>
-    index !== undefined && lined && next.get(index) === undefined;
-  // A line between the last two rows, drawn by either, is the one line that may set a row apart.
-  const lastLine = (index: number) =>
-    lined &&
-    (side === 0 || side === 3 ? ![...next.values()].includes(index) : last(next.get(index)));
-  // A frame closes on its last row too, with borders on the sides beside that line.
-  const closes = (index: number) =>
-    [1, 3].every((turn) => (all[index]?.borders[(side + turn) % 4] ?? 0) > 0);
-  // The last row on that side, and the chosen row with the line it touches, may drop it.
-  const bound = group.filter(
-    (index) =>
-      !(last(index) && !closes(index)) &&
-      all[index]?.current !== true &&
-      all[next.get(index) ?? -1]?.current !== true,
-  );
-  const lines = bound.filter((index) => bordered.includes(index));
-  if (lines.every(lastLine)) return [];
-  return bound.flatMap((index) => {
-    const one = all[index];
-    if (one === undefined || one.borders[side] !== 0) return [];
-    const name = ["top", "right", "bottom", "left"][side];
-    return [
-      `${one.name} has no ${name} border, where ${bordered.length} of its ${group.length} siblings have one`,
-    ];
-  });
-}
-
-/** A border its kind's other members have, missing from one, as a designer sees a gap in a list. */
-export function siblingFaults(all: readonly Drawn[]): string[] {
-  return [...childrenOf(all).values()]
-    .flatMap((members) => runsOf(all, members))
-    .filter((group) => group.length >= 3)
-    .flatMap((group) => [0, 1, 2, 3].flatMap((side) => missingBorders(all, group, side)));
-}
-
-/** One list whose rows stand at different distances from each other. */
-export function gapFaults(all: readonly Drawn[]): string[] {
-  const faults: string[] = [];
-  for (const members of childrenOf(all).values()) {
-    for (const group of runsOf(all, members)) {
-      if (group.length < 3 || !stacked(all, group)) continue;
-      const gaps = group.slice(1).map((index, at) => {
-        const one = all[index];
-        const before = all[group[at] ?? -1];
-        return one === undefined || before === undefined
-          ? 0
-          : one.box.y - (before.box.y + before.box.height);
-      });
-      if (Math.max(...gaps) - Math.min(...gaps) > 1)
-        faults.push(
-          `The rows of ${all[group[0] ?? 0]?.name} stand ${gaps.map((gap) => Math.round(gap)).join(", ")} px apart`,
-        );
-    }
-  }
-  return faults;
+  // Two texts of one wrapper are read in its row and in its own.
+  return [...new Set(faults)];
 }
 
 /** Whether every text `frame` holds is in a control, as in a box drawn round a field and its buttons. */
@@ -336,7 +180,8 @@ function onlyControlsIn(all: readonly Drawn[], frame: number): boolean {
     const words = one.line !== null || one.band !== null;
     if (!words || index === frame) return !words;
     for (let up: Drawn | undefined = one; up !== undefined; up = all[up.parent]) {
-      if (up.control !== "") return true;
+      // A label is pressed as a control is, but its words name the field, as a panel's would.
+      if (up.control !== "" && !up.kind.startsWith("label|")) return true;
       if (up.parent === frame) return false;
     }
     return true;
@@ -384,7 +229,9 @@ export function edgeFaults(all: readonly Drawn[]): string[] {
     }
     const boxed = one.radius >= 4 && one.box.width >= 24 && one.box.height >= 24;
     // A tab that fills under the pointer shows its corners then.
-    if (boxed && one.control === "" && !draws(all, one) && !one.drawsOnHover)
+    const hovered =
+      one.hoverShadow || (one.parent >= 0 && fillShows(all, one.hoverFill, one.parent));
+    if (boxed && one.control === "" && !draws(all, one) && !hovered)
       faults.push(`${one.name} has corners of ${one.radius} px that no edge, fill or shadow shows`);
   });
   return faults;

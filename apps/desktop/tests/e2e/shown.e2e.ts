@@ -9,9 +9,14 @@ import {
   plantHiddenScreen,
   plantFilledButton,
   plantLateFade,
+  plantHoverTiles,
   plantOffLine,
+  plantRadios,
+  plantRowField,
   plantSlowFade,
   plantStillFade,
+  plantUnseenOffLine,
+  plantUnseenScreens,
 } from "./plants.ts";
 
 const neverInFront = watchFront();
@@ -68,6 +73,60 @@ void test(
   },
 );
 
+void test("a field is read at rest while the pointer is on the row around it", LIMIT, async () => {
+  const app = await startApp(freshFolder("shown-row"), { language: "en", appearance: "light" });
+  try {
+    await shown(app.page.locator("[data-screen]"));
+    await app.page.evaluate(plantRowField);
+    await app.page.locator("#row span").hover();
+    const edge = await app.page
+      .locator("#row input")
+      .evaluate((field) => getComputedStyle(field).borderTopColor);
+    assert.equal(edge, "rgb(0, 0, 0)", "the row's rule darkens the field's edge");
+    await assert.rejects(
+      shown(app.page.locator("#row")),
+      /input "Kestrel"'s edge shows at 1\.\d\d to 1/,
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+void test(
+  "rounded corners count as shown only by what the pointer really draws",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("shown-tiles"), { language: "en", appearance: "light" });
+    try {
+      await shown(app.page.locator("[data-screen]"));
+      await app.page.evaluate(plantHoverTiles);
+      await assert.rejects(shown(app.page.locator("#tiles")), (error: unknown) => {
+        const flaws = String(error);
+        for (const words of ["Orchard Lane", "Kestrel Maps", "Saffron Pay"])
+          assert.ok(flaws.includes(`div "${words}" has corners of 10 px`), flaws);
+        assert.ok(!flaws.includes("Tallbird"), flaws);
+        return true;
+      });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("reading the page changes nothing on it, as the focused choice", LIMIT, async () => {
+  const app = await startApp(freshFolder("shown-radios"), { language: "en", appearance: "light" });
+  try {
+    await shown(app.page.locator("[data-screen]"));
+    await app.page.evaluate(plantRadios);
+    const choice = app.page.getByRole("radio", { name: "Kestrel Maps" });
+    await choice.check();
+    await shown(choice);
+    assert.equal(await choice.isChecked(), true);
+  } finally {
+    await app.close();
+  }
+});
+
 void test("a part on the page itself is judged against the page's own ground", LIMIT, async () => {
   const app = await startApp(freshFolder("shown-ground"), { language: "en", appearance: "dark" });
   try {
@@ -79,12 +138,26 @@ void test("a part on the page itself is judged against the page's own ground", L
   }
 });
 
-void test("a preview screen that is not shown is not drawn", LIMIT, async () => {
+void test("a preview screen that does not show is not drawn", LIMIT, async () => {
   const app = await startApp(freshFolder("shown-hidden"), { language: "en", appearance: "light" });
   try {
     await shown(app.page.locator("[data-screen]"));
     await app.page.evaluate(plantHiddenScreen);
     assert.equal(await app.page.evaluate(drawnWhole, { screen: "kestrel-hidden" }), false);
+    await app.page.evaluate(plantUnseenScreens);
+    for (const screen of ["kestrel-unseen", "kestrel-faded"])
+      assert.equal(await app.page.evaluate(drawnWhole, { screen }), false, screen);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("lines that do not show are no lines off their column", LIMIT, async () => {
+  const app = await startApp(freshFolder("shown-unseen"), { language: "en", appearance: "light" });
+  try {
+    await shown(app.page.locator("[data-screen]"));
+    await app.page.evaluate(plantUnseenOffLine);
+    await shown(app.page.locator("#unseen"));
   } finally {
     await app.close();
   }
@@ -108,6 +181,8 @@ void test("a wait whose page still moves past the wait's limit fails at once", L
       shown(app.page.locator("#still"), { timeout: 2000 }),
       /: still fade runs past/,
     );
+    // Playwright reads a limit of 0 as none, which no review can keep to.
+    await assert.rejects(shown(app.page.locator("#still"), { timeout: 0 }), /needs a limit/);
   } finally {
     await app.close();
   }
