@@ -31,7 +31,7 @@ import { serveCvImport } from "./cv-import-ipc.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { downloadingIn, placeDownloads } from "./downloads.ts";
-import { errorLog } from "./error-log.ts";
+import { described, errorLog } from "./error-log.ts";
 import { isMissing } from "./file-errors.ts";
 import { codexEnv, fakeReplyLog, fakeTaskLog, fakeTurns, importHarness } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
@@ -277,7 +277,7 @@ async function start(): Promise<void> {
  * names the log file before the app quits. A test run shows no box (ARCHITECTURE §9).
  */
 async function failedToStart(cause: unknown): Promise<void> {
-  console.error(cause);
+  console.error(described(cause));
   const { written, file } = errors.write(cause, "start", new Date());
   if (inBackground) return;
   const language = startLanguage ?? firstSupportedLanguage(app.getPreferredSystemLanguages());

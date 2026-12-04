@@ -36,13 +36,30 @@ function append(file: string, entry: string): boolean {
   }
 }
 
+// An error longer than the file's limit keeps its start, so one error alone cannot pass the limit.
+// A character takes at most three bytes in UTF-8, and the line before it takes under 100.
+const LONGEST_CHARS = Math.floor(LIMIT_BYTES / 3) - 100;
+
+/**
+ * What the file and the terminal say of `error`. A value whose own description throws would throw
+ * again inside the handler, which ends the app, so its kind is said instead.
+ */
+export function described(error: unknown): string {
+  try {
+    const text = inspect(error);
+    return Buffer.byteLength(text) > LIMIT_BYTES - 100 ? text.slice(0, LONGEST_CHARS) : text;
+  } catch {
+    return `A thrown ${typeof error} whose description threw in turn`;
+  }
+}
+
 export function errorLog(file: string): ErrorLog {
   let seen: ErrorsSeen | undefined;
   return {
     file,
     write: (error, kind, at) => {
       const time = at.toISOString();
-      const written = append(file, `${time} ${kind}\n${inspect(error)}\n\n`);
+      const written = append(file, `${time} ${kind}\n${described(error)}\n\n`);
       seen = {
         count: (seen?.count ?? 0) + 1,
         first: seen?.first ?? time,

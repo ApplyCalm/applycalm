@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { inspect } from "node:util";
 import { errorLog } from "../../src/main/error-log.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-errors-"));
@@ -108,4 +117,29 @@ void test("a file that would pass its limit moves aside, and a new file starts a
   assert.ok(readFileSync(aside, "utf8").includes("Error: two"));
   assert.ok(!readFileSync(aside, "utf8").includes("Error: one"));
   assert.ok(existsSync(file));
+});
+
+void test("one error longer than the file's limit keeps its start, so neither file passes it", () => {
+  const file = freshFile();
+  const log = errorLog(file);
+  const huge = "x".repeat(1_500_000);
+  for (const [count, at] of [AT, LATER, LATER, LATER].entries()) {
+    log.write(new Error(`error ${count} ${huge}`), "uncaughtException", at);
+    for (const each of [file, `${file}.1`])
+      if (existsSync(each)) assert.ok(statSync(each).size <= 1_000_000, `${each} after ${count}`);
+  }
+  assert.ok(existsSync(`${file}.1`));
+  assert.ok(readFileSync(file, "utf8").includes("Error: error 3 xxx"));
+});
+
+void test("a value whose own description throws is still written and counted", () => {
+  const file = freshFile();
+  const log = errorLog(file);
+  const unkind = {
+    [inspect.custom]: () => {
+      throw new Error("A made-up failure to describe");
+    },
+  };
+  assert.equal(log.write(unkind, "uncaughtException", AT).written, true);
+  assert.ok(readFileSync(file, "utf8").includes("2026-12-04T11:14:03.120Z uncaughtException\n"));
 });
