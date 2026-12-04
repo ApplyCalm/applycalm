@@ -66,6 +66,14 @@ export function agentDrivesPresses(page: WebContents, by: object): void {
 }
 
 /**
+ * The person's Hand back of `page`: a press they made before it no longer counts, from that
+ * moment, before the agent's turn drives the tab, as the owner chose on 2026-12-04.
+ */
+export function personHandsBack(page: WebContents): void {
+  pressed.delete(page);
+}
+
+/**
  * The watch `by` drives `page` no more: the person took it, by `press` when a press of theirs
  * took it, which then counts for no form.
  */
