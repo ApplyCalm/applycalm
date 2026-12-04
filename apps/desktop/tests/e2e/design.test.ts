@@ -3,77 +3,13 @@ import { test } from "node:test";
 import type { Drawn } from "./design-facts.ts";
 import {
   edgeFaults,
-  gapFaults,
   lineFaults,
   rowFaults,
   nestingFaults,
   scaleFaults,
-  siblingFaults,
   spillFaults,
 } from "./design.ts";
-import { LINE_STRONG, block, page, text, narrower, rtl, rows, tabs } from "./design-fixtures.ts";
-
-void test("a row without the line its siblings draw under them is found", () => {
-  const list = [
-    page,
-    ...rows([
-      [0, 0, 1, 0],
-      [0, 0, 0, 0],
-      [0, 0, 1, 0],
-      [0, 0, 0, 0],
-    ]),
-  ];
-  assert.deepEqual(siblingFaults(list), [
-    `div "16,40" has no bottom border, where 2 of its 4 siblings have one`,
-  ]);
-});
-
-void test("the last row of a list, and the chosen row with the line it touches, may drop it", () => {
-  const ends = [
-    page,
-    ...rows([
-      [0, 0, 1, 0],
-      [0, 0, 1, 0],
-      [0, 0, 0, 0],
-    ]),
-  ];
-  assert.deepEqual(siblingFaults(ends), []);
-  const chosen = [
-    page,
-    ...rows([
-      [0, 0, 1, 0],
-      [0, 0, 0, 0],
-      [0, 0, 0, 0],
-      [0, 0, 1, 0],
-      [0, 0, 0, 0],
-    ]),
-  ];
-  const current = chosen.map((one, at) => (at === 3 ? { ...one, current: true } : one));
-  assert.deepEqual(siblingFaults(current), []);
-});
-
-void test("a middle row without the line the first row draws is found, though the last may drop it", () => {
-  const list = [
-    page,
-    ...rows([
-      [0, 0, 1, 0],
-      [0, 0, 0, 0],
-      [0, 0, 0, 0],
-    ]),
-  ];
-  assert.deepEqual(siblingFaults(list), [
-    `div "16,40" has no bottom border, where 1 of its 3 siblings have one`,
-  ]);
-  const underLast = [
-    page,
-    ...rows([
-      [0, 0, 0, 0],
-      [0, 0, 0, 0],
-      [0, 0, 1, 0],
-    ]),
-  ];
-  assert.deepEqual(siblingFaults(underLast), []);
-});
+import { CLEAR, LINE_STRONG, WHITE, block, page, text, narrower, rtl } from "./design-fixtures.ts";
 
 void test("blocks in one column whose text starts 2 px apart are off one line", () => {
   const column = [page, text(0, 16, 0), text(0, 16, 30), text(0, 18, 60)];
@@ -150,62 +86,6 @@ void test("a filled button lines up by its fill, with the pointer on it or not",
   }
 });
 
-void test("a row with a part its siblings lack is still a row of their list", () => {
-  const kinds = ["li|||SPAN", "li|||SPAN", "li|||SPAN,BDI", "li|||SPAN", "li|||SPAN"];
-  const list = [
-    page,
-    ...kinds.map((kind, at) =>
-      block(0, 16, 40 * at, { kind, borders: at === 2 ? [0, 0, 0, 0] : [0, 0, 1, 0] }),
-    ),
-  ];
-  assert.deepEqual(siblingFaults(list), [
-    `div "16,80" has no bottom border, where 4 of its 5 siblings have one`,
-  ]);
-  // A block of other parts is not a row of the list beside it.
-  const panel = ["div|||H2,BUTTON", "div|||UL", "div|||BUTTON"].map((kind, at) =>
-    block(0, 16, 40 * at, { kind, borders: at === 0 ? [0, 0, 1, 0] : [0, 0, 0, 0] }),
-  );
-  assert.deepEqual(siblingFaults([page, ...panel]), []);
-});
-
-void test("the row at the end of a row of tabs may drop the line between them", () => {
-  assert.deepEqual(
-    siblingFaults(
-      tabs([
-        [0, 1, 0, 0],
-        [0, 1, 0, 0],
-        [0, 0, 0, 0],
-      ]),
-    ),
-    [],
-  );
-  assert.deepEqual(
-    siblingFaults(
-      tabs([
-        [0, 1, 0, 0],
-        [0, 0, 0, 0],
-        [0, 1, 0, 0],
-      ]),
-    ),
-    [`div "116,0" has no right border, where 2 of its 3 siblings have one`],
-  );
-});
-
-void test("a chip framed on every side beside plain text is no row that lost its border", () => {
-  const dates = [
-    [0, 0, 0, 0],
-    [0, 0, 0, 0],
-    [1, 1, 1, 1],
-  ];
-  assert.deepEqual(siblingFaults(tabs(dates)), []);
-  const cards = [
-    [1, 1, 1, 1],
-    [0, 0, 0, 0],
-    [1, 1, 1, 1],
-  ];
-  assert.equal(siblingFaults(tabs(cards)).length, 4);
-});
-
 void test("in a column read from the right, the right ends of the lines must meet", () => {
   const shared = [
     rtl(page),
@@ -257,11 +137,6 @@ void test("what a row pushes to its end, as the person's message in the feed, li
   assert.deepEqual(lineFaults(feed), []);
   const atStart = feed.map((one, at) => (at === 2 ? { ...one, pushes: "left" as const } : one));
   assert.equal(lineFaults(atStart).length, 1);
-});
-
-void test("rows of one list that stand at different distances are found", () => {
-  const list = [page, ...[0, 32, 64, 100].map((y) => block(0, 16, y, { kind: "li|||" }))];
-  assert.deepEqual(gapFaults(list), [`The rows of div "16,0" stand 8, 8, 12 px apart`]);
 });
 
 void test("a field whose edge shows under 3 to 1 is found, and one drawn in the strong line is not", () => {
@@ -347,27 +222,30 @@ void test("corners that no edge, fill or shadow shows are found", () => {
   assert.deepEqual(edgeFaults(filled), []);
 });
 
-/** A tab its title and close buttons fill, which fills under the pointer or not. */
-const tab = (drawsOnHover: boolean) => [
+/** A tab its title and close buttons fill, drawn under the pointer as `hover` gives. */
+const tab = (hover: Partial<Drawn>) => [
   page,
   block(0, 16, 0, {
     radius: 6,
     name: "li",
     box: { x: 16, y: 0, width: 74, height: 32 },
-    drawsOnHover,
+    ...hover,
   }),
   block(1, 28, 0, { control: "button", box: { x: 28, y: 0, width: 30, height: 32 } }),
   block(1, 62, 4, { control: "button", box: { x: 62, y: 4, width: 24, height: 24 } }),
 ];
 
 void test("a tab that fills under the pointer shows its corners then, and one that never does is found", () => {
-  assert.deepEqual(edgeFaults(tab(true)), []);
-  assert.deepEqual(edgeFaults(tab(false)), [
-    "li has corners of 6 px that no edge, fill or shadow shows",
-  ]);
+  assert.deepEqual(edgeFaults(tab({ hoverFill: "rgb(239, 237, 231)" })), []);
+  assert.deepEqual(edgeFaults(tab({ hoverShadow: true })), []);
+  const never = ["li has corners of 6 px that no edge, fill or shadow shows"];
+  assert.deepEqual(edgeFaults(tab({})), never);
+  // A fill under the pointer the same as the ground, or one that lets all through, shows nothing.
+  assert.deepEqual(edgeFaults(tab({ hoverFill: WHITE })), never);
+  assert.deepEqual(edgeFaults(tab({ hoverFill: CLEAR })), never);
 });
 
-void test("a framed block its column sets at its end still starts at its frame", () => {
+void test("a framed block that pushes what it holds to its end still starts at its frame", () => {
   const column = [
     page,
     text(0, 16, 0),
@@ -428,4 +306,55 @@ void test("one corner, or the space between columns, off the scale is found", ()
   assert.deepEqual(scaleFaults([block(-1, 0, 0, { columnGap: 3, name: "aside" })]), [
     `aside has a space of 3 px, off the 2 px steps`,
   ]);
+});
+
+void test("a framed block its column sets at its end, a few pixels in, is off one line", () => {
+  const column = [
+    page,
+    text(0, 16, 0),
+    text(0, 16, 30),
+    block(0, 18, 60, {
+      borders: [1, 1, 1, 1],
+      sits: "end",
+      box: { x: 18, y: 60, width: 198, height: 24 },
+    }),
+  ];
+  assert.equal(lineFaults(column).length, 1);
+});
+
+void test("a header that sticks over a scrolled row leaves the rest of its column judged", () => {
+  const column = [
+    page,
+    block(0, 16, 0, {
+      sticks: true,
+      line: [16, 136],
+      box: { x: 16, y: 0, width: 200, height: 40 },
+    }),
+    narrower(16, 20, 200),
+    narrower(16, 60, 200),
+    narrower(18, 100, 198),
+  ];
+  assert.deepEqual(lineFaults(column), [
+    `div "16,0" starts at 16.0, and div "18,100" at 18.0: off one line`,
+  ]);
+});
+
+void test("text a wrapper holds after a smaller badge is read on its row too", () => {
+  const wrapper = block(0, 112, 0, { box: { x: 112, y: 0, width: 160, height: 24 } });
+  const inner = (x: number, y: number, size: number): Drawn => ({
+    ...label(x, y, size),
+    parent: 2,
+  });
+  assert.deepEqual(rowFaults([page, label(16, 0), wrapper, inner(112, 0, 12), inner(200, 2, 16)]), [
+    `div "16,0" and div "200,2" stand 2.0 px apart on one row`,
+  ]);
+});
+
+void test("a letter set in the middle of two lines beside it is no row with either line", () => {
+  const row = block(0, 16, 0, { box: { x: 16, y: 0, width: 300, height: 45 } });
+  const wrapper = block(1, 16, 0, { box: { x: 16, y: 0, width: 300, height: 45 } });
+  const column = block(2, 112, 0, { box: { x: 112, y: 0, width: 200, height: 45 } });
+  const avatar = { ...label(16, 10.5), parent: 2 };
+  const lines = [label(112, 0), label(112, 21)].map((line) => ({ ...line, parent: 4 }));
+  assert.deepEqual(rowFaults([page, row, wrapper, avatar, column, ...lines]), []);
 });

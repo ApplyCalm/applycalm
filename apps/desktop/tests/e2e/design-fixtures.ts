@@ -30,9 +30,11 @@ export const block = (parent: number, x: number, y: number, more: Partial<Drawn>
   control: "",
   current: false,
   lit: false,
-  drawsOnHover: false,
+  hoverFill: CLEAR,
+  hoverShadow: false,
   clips: false,
   floats: false,
+  sticks: false,
   ...more,
 });
 export const page = block(-1, 0, 0, { box: { x: 0, y: 0, width: 1280, height: 800 }, fill: WHITE });
