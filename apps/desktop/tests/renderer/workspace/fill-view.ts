@@ -25,6 +25,7 @@ interface Shape {
   readonly personsTab?: boolean;
   readonly fillDue?: boolean;
   readonly status?: JobView["application"]["status"];
+  readonly heldOpen?: readonly string[];
 }
 
 export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
@@ -39,6 +40,7 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   personsTab: shape.personsTab ?? false,
   fillDue: shape.fillDue ?? true,
   messages: [],
+  heldOpen: shape.heldOpen ?? [],
 });
 export const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
   state,

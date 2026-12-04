@@ -26,6 +26,13 @@ export const QuestionAnswerSchema = Schema.Struct({
 });
 export type QuestionAnswer = typeof QuestionAnswerSchema.Type;
 
+/** The person's Send it on the line of a form the guard held (ARCHITECTURE §4.4). */
+export const HeldSendSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  form: Schema.String.check(Schema.isPattern(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)),
+});
+export type HeldSend = typeof HeldSendSchema.Type;
+
 /** The longest message the person may write to the agent. */
 export const MESSAGE_MAX = 4000;
 
@@ -262,6 +269,8 @@ export const JobViewSchema = Schema.Struct({
   fillDue: Schema.Boolean,
   /** What the person wrote to the agent, the first first, each with when they sent it. */
   messages: Schema.Array(Schema.Struct({ text: Schema.String, sentAt: Schema.String })),
+  /** The ids of the forms its tabs hold, or Send it let go and that have not reached their site. */
+  heldOpen: Schema.Array(Schema.String),
 });
 export type JobView = typeof JobViewSchema.Type;
 

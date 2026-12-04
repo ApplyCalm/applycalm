@@ -32,6 +32,7 @@ import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { downloadingIn, placeDownloads } from "./downloads.ts";
 import { described, errorLog } from "./error-log.ts";
+import { type HeldLines, heldLines } from "./held-lines.ts";
 import { isMissing } from "./file-errors.ts";
 import { codexEnv, fakeReplyLog, fakeTaskLog, fakeTurns, importHarness } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
@@ -182,7 +183,10 @@ async function runSetup(playbooks: readonly Playbook[]) {
   };
 }
 
-type RunSetup = Awaited<ReturnType<typeof runSetup>> & { readonly tab: () => WebContents };
+type RunSetup = Awaited<ReturnType<typeof runSetup>> & {
+  readonly tab: () => WebContents;
+  readonly held: HeldLines;
+};
 
 /** What prints the tailored CV: each CV language's words and the CV faces. */
 interface PrintSetup {
@@ -210,8 +214,8 @@ function serveJobRuns(
   const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed });
   const files = { workspace, folder, ...print };
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
-  const { providers, tab } = setup;
-  serveJobs(window, { runs, watch, workspace, providers, files, changed, tab });
+  const { providers, tab, held } = setup;
+  serveJobs(window, { runs, watch, workspace, providers, files, changed, tab, held });
   watchDaily(watch);
   return runs;
 }
@@ -255,16 +259,20 @@ async function start(): Promise<void> {
   let runs: JobRuns | undefined;
   const tabUser = () => runs?.tabUser();
   const downloads = placeDownloads({ workspace, folder, tabUser, changed: changedIn(window) });
-  // Before the runs are served, no turn drives the tab.
-  // No line shows a held form yet, so the guard cancels each form it refuses, as before.
-  const forms = { takes: () => false, held: () => undefined, ended: () => undefined };
+  // Before the runs are served, no turn drives the tab, and no line shows a form the guard holds.
+  const held = heldLines({
+    workspace,
+    lineFor: () => runs?.heldFor(),
+    toPerson: () => runs?.givePersonTab(),
+    changed: changedIn(window),
+  });
   const tab = serveBrowser(window, {
     downloads,
     personDrives: () => runs?.personDrives() ?? true,
-    forms,
+    forms: held.watch,
   });
   serveProfile(window, workspace);
-  const setup = { ...(await runSetup(playbooks)), tab };
+  const setup = { ...(await runSetup(playbooks)), tab, held };
   serveCvImport(window, text, importFlow({ ...setup, workspace }));
   const faces = facesIn(join(here, "fonts"));
   serveCvs(window, { workspace, messages: text, faces });
