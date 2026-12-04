@@ -12,7 +12,9 @@ import {
   session,
   type WebContents,
   WebContentsView,
+  type WebContentsWillFrameNavigateEventParams,
   type WindowOpenHandlerResponse,
+  webContents as contents,
 } from "electron";
 import { frameWatchOf } from "./frames.ts";
 import { refusePost } from "./posts.ts";
@@ -106,6 +108,23 @@ function place(event: Event, item: DownloadItem, from: WebContents): void {
   item.once("done", (_done, state) => ended(state === "completed"));
 }
 
+// The page of another tab that started a tab's latest navigation, and its address: a page can send
+// its form into a window it named, and the form leaves on that page's presses (§4.4).
+const sentFrom = new WeakMap<WebContents, { readonly url: string; readonly page: WebContents }>();
+
+/** Notes which tab's page starts the navigation of `details` in `page`, when another tab's did. */
+function noteSender(page: WebContents, details: WebContentsWillFrameNavigateEventParams): void {
+  const from = details.initiator ? contents.fromFrame(details.initiator) : undefined;
+  if (from === undefined || from === page) sentFrom.delete(page);
+  else sentFrom.set(page, { url: details.url, page: from });
+}
+
+/** The page whose form goes to `url` in `page`: the other tab's that sent it there, or its own. */
+function senderOf(page: WebContents, url: string): WebContents {
+  const sent = sentFrom.get(page);
+  return sent !== undefined && sent.url === url ? sent.page : page;
+}
+
 // Where a form can go in a page's own window: the page, a frame, or an `<object>` or `<embed>`,
 // whose frame's navigations Chromium names "object".
 const FORM_PLACES: readonly string[] = ["mainFrame", "subFrame", "object"];
@@ -119,8 +138,9 @@ function sendsForm(details: OnBeforeRequestListenerDetails): boolean {
   if (!FORM_PLACES.includes(details.resourceType)) return true;
   const page = details.webContents;
   if (page === undefined) return false;
-  if (mayPost(page, Date.now())) return true;
-  refusePost(page);
+  const sender = senderOf(page, details.url);
+  if (mayPost(sender, Date.now())) return true;
+  refusePost(sender);
   // Stopping the page ends its navigation as a newer one would, so it keeps showing the form.
   page.stop();
   return false;
@@ -272,6 +292,7 @@ function lockPage(tabs: Tabs, page: WebContents): void {
   page.setWindowOpenHandler((details) => opened(tabs, page, details));
   page.on("will-frame-navigate", (details) => {
     if (!opens(details.url)) details.preventDefault();
+    noteSender(page, details);
   });
   page.on("will-redirect", (details) => {
     if (!opens(details.url)) details.preventDefault();
