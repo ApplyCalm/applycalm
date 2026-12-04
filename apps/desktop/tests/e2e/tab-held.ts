@@ -21,6 +21,10 @@ interface Heard {
   readonly replaced: Map<string, string | undefined>;
   readonly ended: { readonly id: string; readonly sent: boolean }[];
   readonly events: EventEmitter;
+  /** A page the person presses in once the guard has refused a form, before it is held. */
+  pressAfterRefusal?: WebContents | undefined;
+  /** How many more times a line can show a form. Without it, a line always can. */
+  linesLeft?: number | undefined;
 }
 
 /** The tab the runs below act in, the reader on it, the form server's address, and the watch. */
@@ -131,6 +135,60 @@ async function opening(tab: Tab) {
   return { chose, opened, form, committed: committed(opened) };
 }
 
+/** Sends the form of the page on show to `target` by its script, and gives the tab it opens. */
+async function sendToNewWindow(tab: Tab, target: string): Promise<WebContents> {
+  await openPage(tab, "/choice-posts");
+  const made = new Promise<WebContents>((resolve) => {
+    app.once("web-contents-created", (_event, opened) => resolve(opened));
+  });
+  await tab.page.mainFrame.executeJavaScript(
+    `document.getElementById("start").value = "March";
+     document.querySelector("form").target = ${JSON.stringify(target)}; ${SENDS}`,
+  );
+  return made;
+}
+
+/**
+ * A page sends its form to a new window with no press, and the person presses in that page before
+ * the new window's request reaches the guard: whether the form was held, or reached the site.
+ */
+async function pressedAfterOpen(tab: Tab) {
+  tab.heard.pressAfterRefusal = tab.page;
+  const held = nextHeld(tab.heard).then(() => "held");
+  const opened = await sendToNewWindow(tab, "_blank");
+  const loaded = once(opened, "did-finish-load").then(async (): Promise<unknown> =>
+    opened.mainFrame.executeJavaScript("document.title"),
+  );
+  const end = await Promise.race([held, loaded]);
+  dropForms();
+  return { end };
+}
+
+/**
+ * A tab opens with a form that a line can show as it opens, and none by the time its request
+ * comes, so the form is cancelled. A tab that stays sends no event, so the run waits for it to
+ * close, and how many lines were asked for tells that the form was cancelled.
+ */
+async function cancelledAtOpening(tab: Tab) {
+  tab.heard.linesLeft = 1;
+  const opened = await sendToNewWindow(tab, "_blank");
+  await once(opened, "destroyed");
+  const { linesLeft } = tab.heard;
+  tab.heard.linesLeft = undefined;
+  return { closed: opened.isDestroyed(), linesLeft };
+}
+
+/** A form sent to a window of a name no tab has opens a tab that holds it, then dropped. */
+async function namedDropped(tab: Tab) {
+  const held = nextHeld(tab.heard);
+  const opened = await sendToNewWindow(tab, "orchard");
+  await held;
+  const closed = once(opened, "destroyed").then(() => "closed");
+  const stopped = once(opened, "did-stop-loading").then(() => "stopped");
+  dropForms();
+  return { end: await Promise.race([closed, stopped]) };
+}
+
 /** The new window's tab, sent on Send it. */
 async function newWindow(tab: Tab) {
   const { chose, opened, form, committed: before } = await opening(tab);
@@ -142,7 +200,7 @@ async function newWindow(tab: Tab) {
 async function newWindowDropped(tab: Tab) {
   const { opened, form, committed: before } = await opening(tab);
   const closed = once(opened, "destroyed").then(() => "closed");
-  const stopped = once(opened, "did-stop-loading").then(() => "stopped");
+  const stopped = once(opened, "did-fail-provisional-load").then(() => "stopped");
   dropForms();
   const end = await Promise.race([closed, stopped]);
   return { committed: before, end, ended: await endOf(tab.heard, form.id) };
@@ -259,7 +317,14 @@ async function sentTwice(tab: Tab) {
 function heardForms(): { heard: Heard; watch: Parameters<typeof openTab>[1]["forms"] } {
   const heard: Heard = { held: [], replaced: new Map(), ended: [], events: new EventEmitter() };
   const watch = {
-    takes: () => true,
+    takes: () => {
+      if (heard.linesLeft !== undefined) heard.linesLeft -= 1;
+      const pressed = heard.pressAfterRefusal;
+      heard.pressAfterRefusal = undefined;
+      pressed?.sendInputEvent({ type: "keyDown", keyCode: "a" });
+      pressed?.sendInputEvent({ type: "keyUp", keyCode: "a" });
+      return heard.linesLeft === undefined || heard.linesLeft >= 0;
+    },
     held: (form: HeldForm, replaced: string | undefined) => {
       heard.held.push(form);
       heard.replaced.set(form.id, replaced);
@@ -293,11 +358,14 @@ export async function holdTab({ page, result }: { page: string; result: string }
     dropped,
     newWindow,
     newWindowDropped,
+    pressedAfterOpen,
+    namedDropped,
     twoFrames,
     sentThenNewer,
     stopChanged,
     ancestor,
     sentTwice,
+    cancelledAtOpening,
   };
   const seen: Record<string, unknown> = {};
   for (const [name, run] of Object.entries(runs)) {
