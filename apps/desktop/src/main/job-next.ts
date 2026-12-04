@@ -7,8 +7,9 @@ import { toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
+import { startFitTools } from "@applycalm/harness-bridge/tools/server";
 import { fillingTurn } from "./job-fill.ts";
-import type { TurnScope } from "./job-run.ts";
+import type { TurnScope, TurnTools } from "./job-run.ts";
 import { tailoringTurn } from "./job-tailor.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -82,7 +83,9 @@ async function fitAfter(
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
   const turn = fitTurn(job, await messagesTo(next, application));
-  if (!(await run({ application, link, turn }))) return;
+  const tools = (made: TurnTools) =>
+    startFitTools({ folder: next.folder, run: made.run }, () => next.changed(application));
+  if (!(await run({ application, link, turn, tools }))) return;
   if ((await next.workspace(dueTurn(application))) === "tailor")
     await tailor(next, application, link, next.runIfIdle);
 }

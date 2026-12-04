@@ -13,6 +13,7 @@ import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs, toFitCard } from ".
 import {
   endings,
   firstTurnCalls,
+  heard,
   JOB,
   kindsShown,
   send,
@@ -296,6 +297,34 @@ void test(
       // The tailored CV then waits on the person, as after any Tailor and fill.
       const [back] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(back?.status, "needsYou");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, the fit turn exposes only profile and CV tools and rejects browser calls",
+  LIMIT,
+  async () => {
+    const probingFit = {
+      calls: [
+        { name: "ac_browser_navigate", arguments: { target: "job-link" } },
+        { name: "ac_browser_act", arguments: { action: { kind: "type", ref: "e1", text: "hi" } } },
+        ...FIT_TURN.calls,
+      ],
+    };
+    const turns = [IMPORT_TURN, { calls: CALLS }, probingFit];
+    const app = await appWith("fit-tools-lockdown", "en", turns);
+    const say = messagesOf("en");
+    try {
+      const { page, userData } = app;
+      await importCvs(page);
+      await toFitCard(page, say, PAGES);
+      const navigates = heard(userData, "ac_browser_navigate");
+      assert.equal(navigates.length, 2);
+      assert.equal(navigates[1], undefined);
+      assert.deepEqual(heard(userData, "ac_browser_act"), [undefined]);
     } finally {
       await app.close();
     }

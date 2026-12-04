@@ -138,6 +138,21 @@ export const workspaceTools = ({ folder, application, run }: RunScope) =>
 export const browserTools = (run: BrowserRun) =>
   McpServer.toolkit(BrowserToolkit).pipe(Layer.provide(browserHandlers(run)));
 
+/** The fit turn's tools, profile and CV only, with no browser, job or route tools (Next 46). */
+export const fitTools = ({ folder, run }: Pick<RunScope, "folder" | "run">) =>
+  Layer.mergeAll(
+    McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
+    McpServer.toolkit(ResumeToolkit).pipe(Layer.provide(resumeHandlers(run))),
+  ).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+
+/** Every tool of one fit turn, on one server, with no browser, job or route tools. */
+export function startFitTools(
+  scope: Pick<RunScope, "folder" | "run">,
+  answered?: () => void,
+): Promise<ToolServer> {
+  return serveTools(fitTools(scope), answered);
+}
+
 /**
  * Every tool of one application's run, on one server. Each call works on that application only
  * (ARCHITECTURE §3.6), and `answered` follows each answer, so the page shows a kept job or route
