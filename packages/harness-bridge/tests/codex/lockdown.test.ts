@@ -8,6 +8,7 @@ import {
   lockedAnswer,
   lockedCatalog,
   ModelNotInCatalog,
+  probeLaunchArguments,
   ProviderNotConfirmed,
   readUserSetup,
   checkServers,
@@ -30,6 +31,23 @@ void test("Codex starts with the catalog file, plugins and analytics off, and no
     'otel.trace_exporter="none"',
     'otel.metrics_exporter="none"',
   ]);
+});
+
+void test("the probe starts with plugins, analytics and telemetry off, without hiding models", () => {
+  const args = probeLaunchArguments();
+  assert.equal(args[0], "app-server");
+  const settings = args.filter((_, index) => args[index - 1] === "-c");
+  assert.deepEqual(settings, [
+    "features.plugins=false",
+    "analytics.enabled=false",
+    'otel.exporter="none"',
+    'otel.trace_exporter="none"',
+    'otel.metrics_exporter="none"',
+  ]);
+  assert.equal(
+    settings.some((entry) => entry.startsWith("model_catalog_json=")),
+    false,
+  );
 });
 
 void test("the catalog keeps the model's entry with every field that adds a built-in tool off", async () => {

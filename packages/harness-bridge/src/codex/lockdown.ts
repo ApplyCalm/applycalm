@@ -37,26 +37,33 @@ const FEATURES_OFF = [
   "memories",
 ];
 
-// Codex reads these only when it starts. Plugins sync before any thread, the catalog file is
-// not reapplied from thread settings, and the telemetry exporters are built once.
-const launchSettings = (catalogFile: string) => ({
-  model_catalog_json: catalogFile,
+// Codex reads these only when it starts. Plugins sync before any thread, and the telemetry
+// exporters are built once, so both the probe and the locked thread pass them.
+const BASE_LAUNCH_SETTINGS = {
   "features.plugins": false,
   "analytics.enabled": false,
   "otel.exporter": "none",
   "otel.trace_exporter": "none",
   "otel.metrics_exporter": "none",
+};
+
+const launchSettings = (catalogFile: string) => ({
+  model_catalog_json: catalogFile,
+  ...BASE_LAUNCH_SETTINGS,
 });
 
-/** The arguments for `codex`: the app server, with the settings Codex reads only at launch. */
-export const launchArguments = (catalogFile: string): readonly string[] => [
+const configArguments = (settings: Readonly<Record<string, unknown>>): readonly string[] => [
   "app-server",
   // Each `-c key=value` takes a TOML value. JSON strings and booleans are valid TOML.
-  ...Object.entries(launchSettings(catalogFile)).flatMap(([key, value]) => [
-    "-c",
-    `${key}=${JSON.stringify(value)}`,
-  ]),
+  ...Object.entries(settings).flatMap(([key, value]) => ["-c", `${key}=${JSON.stringify(value)}`]),
 ];
+
+/** The arguments for `codex` during the probe, keeping launch lockdown without hiding models. */
+export const probeLaunchArguments = (): readonly string[] => configArguments(BASE_LAUNCH_SETTINGS);
+
+/** The arguments for `codex`: the app server, with the settings Codex reads only at launch. */
+export const launchArguments = (catalogFile: string): readonly string[] =>
+  configArguments(launchSettings(catalogFile));
 
 const CatalogEntry = Schema.Record(Schema.String, Schema.Unknown);
 /** What `codex debug models --bundled` prints. */

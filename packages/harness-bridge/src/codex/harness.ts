@@ -2,7 +2,7 @@
 // then the turn. The probe's Codex stops before the locked one starts (ARCHITECTURE §3.4).
 import { Effect } from "effect";
 import type { Harness, HarnessTurn } from "../harness.ts";
-import { lockedAnswer } from "./lockdown.ts";
+import { lockedAnswer, probeLaunchArguments } from "./lockdown.ts";
 import { makeCodexClient } from "./client.ts";
 import { startCodex } from "./process.ts";
 import { pinnedCodex, probeCodex } from "./probe.ts";
@@ -16,7 +16,7 @@ const modelFor = (codex: CodexSetup, cwd: string) =>
   Effect.scoped(
     Effect.gen(function* () {
       yield* pinnedCodex(codex.program, codex.env);
-      const args = ["app-server"];
+      const args = probeLaunchArguments();
       const transport = yield* startCodex({ program: codex.program, args, cwd, env: codex.env });
       return yield* probeCodex(yield* makeCodexClient(transport, lockedAnswer), cwd);
     }),
