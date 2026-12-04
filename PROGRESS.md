@@ -76,7 +76,8 @@ Now: on `refused-forms`, answer the council, CodeRabbit and CodeQL on 115: Claud
 62. Let an act change nothing when its turn ends during Playwright's own wait, up to `ACT_MS` (112).
 63. Find why the Arabic CV print and two `snapshot.e2e.ts` reads timed out in a full run on 2026-12-03 and passed alone (rule 18).
 64. Answer what the councils on 113 and 114 left, listed on their pull requests: a fit card never answered still offers Tailor and fill once its posting closed (§6.3), and the guard's lesser findings (§4.4).
-65. Fit `playbooks/greenhouse.md` to the guard: it says to open a searchable dropdown, a click that gives the person the tab. Draw the feed when the guard gives the tab and the agent never calls `ac_handoff`: only the browser bar says so.
+65. Fit `playbooks/greenhouse.md` to the guard: it says to open a searchable dropdown, which the guard refuses as `drawn_list` since e8ef20a. Draw the feed when the guard gives the tab and the agent never calls `ac_handoff`: only the browser bar says so.
+66. On Linux, make the workspace folder, its database, CVs and downloads the person's alone, as the error log is (700 and 600). Today they take the umask, often 755 and 644 (council on 115).
 
 ## Questions
 
@@ -122,4 +123,3 @@ Each one waits for the owner.
 
 - 2026-12-04 The error log moves a full file aside through the file it opened, never by its path again (CodeQL on 115).
 - 2026-12-04 A click on a list the page draws itself is refused and the tab stays the agent's, as the owner chose (CodeRabbit on 115).
-- 2026-12-04 After a button the guard refused, the bar shows the person driving and a tab the page opens shows at once (council on 115).
