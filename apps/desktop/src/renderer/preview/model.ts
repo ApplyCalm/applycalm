@@ -148,9 +148,16 @@ export type FeedItem =
   | { readonly kind: "ended"; readonly at: Date; readonly reason: RunEnd; readonly version: string }
   /**
    * A page of `site` sent a form no one pressed to send, and ApplyCalm held it, so the tab is the
-   * person's. Send it sends that form once, and `sent` is when (ARCHITECTURE §4.4).
+   * person's. Send it sends that form once, and `sent` is when (ARCHITECTURE §4.4). `notSent` is
+   * when it ended unsent: Hand back or a new turn dropped it, or its page was left or closed.
    */
-  | { readonly kind: "held"; readonly at: Date; readonly site: string; readonly sent?: Date }
+  | {
+      readonly kind: "held";
+      readonly at: Date;
+      readonly site: string;
+      readonly sent?: Date;
+      readonly notSent?: Date;
+    }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
   | { readonly kind: "provider"; readonly at: Date; readonly provider: string }
   /** The job link is on a restricted site, so no run starts, and ApplyCalm asks for the job. */
