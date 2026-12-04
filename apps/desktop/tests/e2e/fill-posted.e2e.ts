@@ -7,7 +7,7 @@ import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { choose, click, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
+import { choose, click, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { heard, kindsShown } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -119,6 +119,37 @@ void test(
       assert.match(JSON.stringify(clicked), /This is for the person/);
       assert.match(JSON.stringify(chose), /The tab is the person's now/);
       assert.equal(await tabPage(app, HERE).locator("#start").inputValue(), "");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// The owner chose on 2026-12-04 that only a button hands the tab over: a list the page draws
+// itself is refused, and the agent fills the fields after it (§4.4).
+const DRAWN = forms.pageUrl("drawn-list");
+const LIST_LEFT = "I filled your city. Choose your country in the list, then send the form.";
+
+void test(
+  "a list the page draws itself is refused, the tab stays the agent's, and it fills the field after it",
+  LIMIT,
+  async () => {
+    const turn = {
+      calls: [
+        read,
+        choose("Country", "Spain"),
+        type("City", "Valencia"),
+        handoff("button_needs_human", LIST_LEFT),
+      ],
+    };
+    const app = await appWith("fill-drawn-list", "en", turnsIn("en", DRAWN, [turn]));
+    try {
+      await toFill(app.page, messagesOf("en"), DRAWN, "handoff");
+      const [chose, ...more] = heard(app.userData, "ac_browser_act");
+      assert.equal(more.length, 1);
+      assert.match(JSON.stringify(chose), /a list the page draws itself/);
+      assert.doesNotMatch(JSON.stringify(chose), /the person's now/);
+      assert.equal(await tabPage(app, DRAWN).locator("#city").inputValue(), "Valencia");
     } finally {
       await app.close();
     }
