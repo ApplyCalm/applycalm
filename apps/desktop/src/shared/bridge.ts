@@ -10,6 +10,7 @@ import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
 import type {
   CvApproval,
   CvChoice,
+  HeldSend,
   JobView,
   QuestionAnswer,
   AgentMessage,
@@ -67,6 +68,7 @@ export const CHANNELS = {
   approveCv: "job:approve-cv",
   takeControl: "job:take-control",
   handBack: "job:hand-back",
+  sendHeldForm: "job:send-held-form",
   answerQuestion: "job:answer-question",
   sendJobMessage: "job:message",
   moveApplication: "applications:move",
@@ -159,6 +161,8 @@ export interface ApplyCalmBridge {
   readonly takeControl: (application: string) => Promise<void>;
   /** The person's Hand back: the application is in progress again, and the fill goes on. */
   readonly handBack: (application: string) => Promise<void>;
+  /** The person's Send it on the line of a form the guard held, which sends it once. */
+  readonly sendHeldForm: (send: HeldSend) => Promise<void>;
   /** Keeps the person's answer on a question card, and goes on with the fill once none waits. */
   readonly answerQuestion: (answer: QuestionAnswer) => Promise<void>;
   /**

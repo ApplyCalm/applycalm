@@ -155,6 +155,8 @@ export type FeedItem =
       readonly kind: "held";
       readonly at: Date;
       readonly site: string;
+      /** The id Send it names. */
+      readonly form: string;
       readonly sent?: Date;
       readonly notSent?: Date;
     }
