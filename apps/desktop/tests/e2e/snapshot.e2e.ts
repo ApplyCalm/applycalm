@@ -266,7 +266,7 @@ void test(
   "an address that never answers ends at the limit, a page that asks to stay keeps the tab, a read that gets nothing ends at its limit (Next 36), and a read waits for a framed form that answers late, and to its limit for one that never does",
   LIMIT,
   async () => {
-    const { navigated, limited, lateForms, crashed } = await readInHost(
+    const { navigated, limited, lateForms, crashed, crashedLoading } = await readInHost(
       freshFolder("snapshot-blocked"),
       forms.pageUrl("employer"),
     );
@@ -288,6 +288,8 @@ void test(
     // A wait on a frame leaves Playwright detached when its reader closes, and throws nothing when
     // the renderer crashes (council on #110).
     assert.deepEqual([lateForms.attachedAfterClose, crashed], [false, { ended: true, thrown: [] }]);
+    // Nor when it crashes while its page waits on a navigation, as the owner saw on 2026-12-04.
+    assert.deepEqual(crashedLoading, { thrown: [] });
     // Empty frames on a page that never ends loading hold no read.
     assert.match(treeOf(lateForms.blankFrames.madeBefore), /textbox "First name" \[ref=e\d+\]/);
     assert.match(treeOf(lateForms.blankFrames.madeDuring), /textbox "First name" \[ref=e\d+\]/);
