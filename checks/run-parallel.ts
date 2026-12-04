@@ -1,4 +1,6 @@
 // Runs independent check, typecheck and test commands concurrently without a shell.
+import { resolve } from "node:path";
+
 export interface Task {
   readonly name: string;
   readonly command: string;
@@ -12,10 +14,12 @@ export interface TaskResult {
   readonly ms: number;
 }
 
+const LOCAL_TSC = resolve(import.meta.dirname, "..", "node_modules", ".bin", "tsc");
+
 const tsc = (name: string, project?: string): Task => ({
   name,
-  command: "bun",
-  args: project === undefined ? ["x", "tsc", "--noEmit"] : ["x", "tsc", "--noEmit", "-p", project],
+  command: LOCAL_TSC,
+  args: project === undefined ? ["--noEmit"] : ["--noEmit", "-p", project],
 });
 
 const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
