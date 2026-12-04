@@ -43,6 +43,8 @@ const block = (parent: number, x: number, y: number, more: Partial<Drawn> = {}):
 const page = block(-1, 0, 0, { box: { x: 0, y: 0, width: 1280, height: 800 }, fill: WHITE });
 const text = (parent: number, x: number, y: number, more: Partial<Drawn> = {}): Drawn =>
   block(parent, x, y, { line: [x, x + 120], ...more });
+const narrower = (x: number, y: number, width: number): Drawn =>
+  text(0, x, y, { box: { x, y, width, height: 24 } });
 const rtl = (one: Drawn): Drawn => ({ ...one, rtl: true });
 const rows = (lines: readonly (readonly number[])[], more: Partial<Drawn> = {}): Drawn[] =>
   lines.map((borders, at) => block(0, 16, 40 * at, { borders, kind: "li|||", ...more }));
@@ -93,6 +95,15 @@ void test("blocks in one column whose text starts 2 px apart are off one line", 
   ]);
   const indented = [page, text(0, 16, 0), text(0, 32, 30)];
   assert.deepEqual(lineFaults(indented), []);
+});
+
+void test("a block 2 px in from its siblings with its end kept is off one line, and a centred stack is not", () => {
+  const inset = [page, narrower(16, 0, 200), narrower(16, 30, 200), narrower(18, 60, 198)];
+  assert.deepEqual(lineFaults(inset), [
+    `div "16,0" starts at 16.0, and div "18,60" at 18.0: off one line`,
+  ]);
+  const centred = [page, narrower(16, 0, 200), narrower(18, 30, 196)];
+  assert.deepEqual(lineFaults(centred), []);
 });
 
 void test("in a column read from the right, the right ends of the lines must meet", () => {
