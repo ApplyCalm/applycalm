@@ -442,7 +442,8 @@ void test(
     const later = "/choice-posts-later";
     const here = "/choice-posts-here";
     const posts = { afterTake: later, afterNextPress: "/sent", afterHandBack: later };
-    assert.deepEqual(owned.posts, { ...posts, inObject: here });
+    const handedBack = { beforeTurn: later };
+    assert.deepEqual(owned.posts, { ...posts, ...handedBack, inObject: here });
   },
 );
 

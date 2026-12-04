@@ -8,9 +8,10 @@ import { keepMessage, messagesOf } from "@applycalm/core/messages";
 import { answerQuestion } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
+import { personHandsBack } from "@applycalm/browser-engine/presses";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
-import type { BrowserWindow } from "electron";
+import type { BrowserWindow, WebContents } from "electron";
 import { Effect } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
@@ -50,6 +51,8 @@ export interface JobServices {
   readonly files: TailoredFiles;
   /** Tells the page that the application's feed changed. */
   readonly changed: (application: number) => void;
+  /** The tab the agent's turns drive. */
+  readonly tab: () => WebContents;
 }
 
 /** The application `id` as stored, and its runs, the first first. */
@@ -114,8 +117,12 @@ async function again(services: JobServices, id: number): Promise<void> {
   void services.runs.goOn(id, link);
 }
 
-/** The person's Hand back: the application is in progress again, and the fill turn goes on. */
+/**
+ * The person's Hand back: their presses in the tab before it count no more (ARCHITECTURE §4.4),
+ * the application is in progress again, and the fill turn goes on.
+ */
 async function handedBack(services: JobServices, id: number): Promise<void> {
+  personHandsBack(services.tab());
   await services.workspace(handBack(id));
   services.changed(id);
   await again(services, id);
