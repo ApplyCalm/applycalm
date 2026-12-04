@@ -30,11 +30,13 @@ const readSeen = Schema.decodeUnknownSync(
       ended: Schema.Boolean,
     }),
     twoFrames: Schema.Struct({
+      named: Schema.Boolean,
       firstSent: Schema.Boolean,
       secondSent: Schema.Boolean,
       first: Frame,
       second: Frame,
     }),
+    sentThenNewer: Schema.Struct({ named: Schema.String, olderSent: Schema.Boolean }),
     stopChanged: Schema.Struct({
       changedSent: Schema.Boolean,
       failed: Schema.Unknown,
@@ -60,7 +62,8 @@ const PAGE_POSTED = { handoff: "button_needs_human", pagePosted: true };
 
 void test("a form a page sends in its own window is held, the act answers at once, and Send it sends it", () => {
   const { sameWindow } = seen();
-  assert.deepEqual(sameWindow.answer, PAGE_POSTED);
+  // The act can answer before the guard sees a form sent in its own window, so its answer is not
+  // checked here, as the owner chose on 2026-12-04 (§4.4).
   assert.ok(sameWindow.actMs < 5000, `the act took ${String(sameWindow.actMs)} ms`);
   assert.equal(sameWindow.heldTitle, "Orchard Lane start date");
   assert.deepEqual([sameWindow.sent, sameWindow.title], [true, "Application received"]);
@@ -95,6 +98,7 @@ void test("a tab a page opened only to send its form closes when that form is dr
 
 void test("a tab holds one form: a newer one from another frame replaces it, and that frame keeps its form", () => {
   const { twoFrames } = seen();
+  assert.equal(twoFrames.named, true, "the newer form names the one it replaced");
   assert.deepEqual([twoFrames.firstSent, twoFrames.secondSent], [false, true]);
   assert.deepEqual(twoFrames.first, {
     path: "/choice-posts-here",
@@ -102,6 +106,10 @@ void test("a tab holds one form: a newer one from another frame replaces it, and
     value: "March",
   });
   assert.equal(twoFrames.second.title, "Application received");
+});
+
+void test("a form Send it let go is no longer held, so a newer form on its tab replaces none", () => {
+  assert.deepEqual(seen().sentThenNewer, { named: "none", olderSent: true });
 });
 
 void test("an older form whose page makes window.stop() do nothing is cancelled all the same", () => {
@@ -117,7 +125,7 @@ void test("a newer form in a frame of the page whose own form is held ends unsen
 });
 
 void test("only the forms Send it let go reached the server", () => {
-  assert.equal(forms.requests.filter((request) => request.submit).length, 3);
+  assert.equal(forms.requests.filter((request) => request.submit).length, 4);
 });
 
 void test("the app never came to the front while the tests ran", neverInFront);
