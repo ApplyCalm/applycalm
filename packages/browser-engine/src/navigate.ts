@@ -11,8 +11,9 @@ export type NavigateResult =
   /**
    * `download`: the address answered with a file, which the tab saves where it places it (§4.5).
    * `page_asks_to_stay`: the page asked to stay from `beforeunload`, and the tab stays on it.
+   * `persons_tab`: the tab is the person's, so nothing opened (ARCHITECTURE §4.3).
    */
-  | { readonly refused: NavigateRefusal | "download" | "page_asks_to_stay" }
+  | { readonly refused: NavigateRefusal | "download" | "page_asks_to_stay" | "persons_tab" }
   /** Chromium's words for why the page did not open, such as ERR_NAME_NOT_RESOLVED. */
   | { readonly failed: string };
 
