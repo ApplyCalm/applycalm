@@ -81,7 +81,7 @@ function Line({ line, approved }: { readonly line: CvLine; readonly approved: bo
       <span id={id}>
         <Marked line={line} change={change} />
       </span>
-      <span className="mt-1 flex items-center justify-between gap-3">
+      <span className="mt-1 flex items-start justify-between gap-3">
         {/* The note is the app's own words, so it reads in the app's language over any CV. */}
         <span data-note="" lang={language} dir={directionOf(language)} className="text-accent">
           {t("cv.from", { entry: change.source })}

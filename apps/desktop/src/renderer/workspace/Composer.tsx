@@ -30,7 +30,7 @@ export function Composer(props: ComposerProps) {
         onSend(text.trim());
         setText("");
       }}
-      className="m-3 mt-0 flex items-end gap-2 rounded-sheet border border-line-strong bg-raised p-2 focus-within:border-accent"
+      className="mx-4 mb-3 flex items-end gap-2 rounded-sheet border border-line-strong bg-raised p-2 focus-within:border-accent"
     >
       <label htmlFor="composer" className="sr-only">
         {t("composer.label")}

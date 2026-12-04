@@ -121,7 +121,7 @@ Each one waits for the owner.
 33. Keep or change Claude's choice of 2026-12-03 for Next 61: after the person moves an application out of work, a late answer, card choice or tailoring is still kept, and the status they chose stays. A ready card shows the form as at its handoff, and `personDrives` counts a first turn, which moves the tab without driving it. A queued move out of work gives way to a later move.
 34. Say where a failure of the app's own background work shows. A download whose place in the workspace cannot be made, or whose feed note cannot be written, rises as Electron's main-process error, and the download is cancelled or kept with no note. CodeRabbit asked that it be caught and logged, which rule 14 forbids. Claude recommends a note in the application's feed.
 35. Keep or change Claude's choice in §4.4: a form that never left says "Not sent".
-36. Keep or change Claude's choices of 2026-12-04 for rule 30, in CHECKS.md under "What the design review finds". The taste skill is for websites, so it gave ideas only.
+36. Keep or change Claude's choices of 2026-12-04 for rule 30, in CHECKS.md under "What the design review finds". The taste skill is for websites, so it gave ideas only. The review moved the message box onto the 16 px line, so every Workspace picture waits.
 
 ## Log
 
