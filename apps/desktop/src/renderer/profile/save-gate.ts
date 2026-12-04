@@ -1,6 +1,7 @@
 /** Whether a form's Submit may save, and the save it lets through. */
 export interface SaveGate {
   readonly open: () => boolean;
+  /** Makes the save only while the gate is open. */
   readonly run: (save: () => Promise<void>) => Promise<void>;
 }
 
@@ -13,6 +14,7 @@ export function saveGate(): SaveGate {
   return {
     open: () => state === "open",
     run: async (save) => {
+      if (state !== "open") return;
       state = "saving";
       try {
         await save();

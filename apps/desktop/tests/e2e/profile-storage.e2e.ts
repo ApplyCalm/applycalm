@@ -78,6 +78,8 @@ async function checkAfterRestart(page: Page, say: Say, from: string): Promise<vo
     assert.match(text, new RegExp(fact), fact);
   assert.match(text, new RegExp(say("profile.toNow", { from })));
   const entry = profile.locator('[data-entry="Orchard Lane · Billing help pages"]');
+  // The restart comes after every save the first run sent, so a second "Help pages" would show.
+  assert.equal(await profile.locator('li[data-entry^="Orchard Lane · "]').count(), 1);
   assert.deepEqual(await entry.locator("li").allTextContents(), ["Writing", "SQL"]);
   assert.match(
     (await entry.textContent()) ?? "",

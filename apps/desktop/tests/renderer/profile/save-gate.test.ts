@@ -2,19 +2,40 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { saveGate } from "../../../src/renderer/profile/save-gate.ts";
 
-void test("a Submit while the first save runs finds the gate shut", async () => {
+void test("a second save while the first runs is not made", async () => {
   const gate = saveGate();
   assert.equal(gate.open(), true);
   const { promise, resolve } = Promise.withResolvers<void>();
-  const saving = gate.run(() => promise);
+  let saves = 0;
+  const first = gate.run(() => {
+    saves += 1;
+    return promise;
+  });
   assert.equal(gate.open(), false);
+  await gate.run(() => {
+    saves += 1;
+    return Promise.resolve();
+  });
   resolve();
-  await saving;
+  await first;
+  assert.equal(saves, 1);
 });
 
-void test("a save that worked keeps the gate shut until the form leaves the screen", async () => {
+void test("a save that worked keeps the gate shut, so a later Submit saves nothing", async () => {
   const gate = saveGate();
-  await gate.run(() => Promise.resolve());
+  let saves = 0;
+  const save = () => {
+    saves += 1;
+    return Promise.resolve();
+  };
+  await gate.run(save);
+  assert.equal(gate.open(), false);
+  await gate.run(save);
+  await gate.run(() => {
+    saves += 1;
+    return Promise.reject(new Error("The disk is full"));
+  });
+  assert.equal(saves, 1);
   assert.equal(gate.open(), false);
 });
 
@@ -25,4 +46,10 @@ void test("a save that failed opens the gate again, so the person can press Save
     /The disk is full/,
   );
   assert.equal(gate.open(), true);
+  let saves = 0;
+  await gate.run(() => {
+    saves += 1;
+    return Promise.resolve();
+  });
+  assert.equal(saves, 1);
 });
