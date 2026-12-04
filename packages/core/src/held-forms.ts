@@ -20,9 +20,10 @@ export interface HeldEnd {
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
-/** Whether an event notes that the form `form` was held, or how it ended. */
+/** Whether an event notes that the form `form` was held, let go by Send it, or how it ended. */
 const notesForm = (form: string) => (event: RunEvent) =>
-  (event.kind === "held" || event.kind === "heldEnded") && event.form === form;
+  (event.kind === "held" || event.kind === "heldLetGo" || event.kind === "heldEnded") &&
+  event.form === form;
 
 /** The run of `runs` that noted the form `form` held. */
 const runThatHeld = (runs: readonly StoredRun[], form: string) =>
@@ -81,3 +82,10 @@ export const noteHeld = (application: number, held: HeldNote, replaced?: string)
  */
 export const noteHeldEnded = (application: number, end: HeldEnd) =>
   noteOn(application, (at) => ({ kind: "heldEnded", ...end, at }), { heldOn: end.form });
+
+/**
+ * Notes that Send it let the form `form` go, on the run that noted it held, before the form goes,
+ * so a form whose site had not answered when the app quit says it had no answer (§4.4).
+ */
+export const noteLetGo = (application: number, form: string) =>
+  noteOn(application, (at) => ({ kind: "heldLetGo", form, at }), { heldOn: form });

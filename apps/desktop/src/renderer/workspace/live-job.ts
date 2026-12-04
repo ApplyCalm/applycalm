@@ -240,7 +240,7 @@ function closingOf({ application }: JobView): string | undefined {
 
 // A download or a form a page sent is the tab's, not the agent's, so it is no word after the
 // provider question.
-const TABS_OWN = new Set<FeedEvent["kind"]>(["download", "held", "heldEnded"]);
+const TABS_OWN = new Set<FeedEvent["kind"]>(["download", "held", "heldLetGo", "heldEnded"]);
 
 /**
  * The feed: the link the person sent, then each run with its events, and each message the person

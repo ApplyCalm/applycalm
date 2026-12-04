@@ -204,6 +204,11 @@ export const FeedEventSchema = Schema.Union([
     noAnswer: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
+  /**
+   * Send it let the held form `form` go, noted before it went, so a form whose site had not answered
+   * when the app quit says it had no answer.
+   */
+  Schema.Struct({ kind: Schema.Literal("heldLetGo"), form: Schema.String, ...at }),
 ]);
 export type FeedEvent = typeof FeedEventSchema.Type;
 
