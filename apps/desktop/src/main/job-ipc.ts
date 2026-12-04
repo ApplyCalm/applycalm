@@ -98,6 +98,7 @@ async function jobView({ runs, workspace, files }: JobServices, id: number): Pro
       stored.runs.flatMap((run) => run.events),
     ),
     drives: runs.drives(id),
+    personsTab: runs.personsTab(id),
     fillDue: stored.due === "fill",
     messages: stored.messages,
   };

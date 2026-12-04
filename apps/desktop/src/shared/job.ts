@@ -239,6 +239,8 @@ export const JobViewSchema = Schema.Struct({
   tailored: Schema.NullOr(TailoredCvSchema),
   /** Whether the turn at work drives the tab, as a fill turn does (ARCHITECTURE §4.3). */
   drives: Schema.Boolean,
+  /** Whether the tab that turn drives is the person's now, though the turn still works. */
+  personsTab: Schema.Boolean,
   /** Whether the fill turn is due, which Hand back starts while no turn works. */
   fillDue: Schema.Boolean,
   /** What the person wrote to the agent, the first first, each with when they sent it. */
