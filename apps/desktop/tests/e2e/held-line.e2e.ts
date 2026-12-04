@@ -130,6 +130,28 @@ void test(
   },
 );
 
+void test(
+  "in ar, a form Send it let go whose site gives no answer says so on its line",
+  LIMIT,
+  async () => {
+    const unanswered = forms.pageUrl("choice-posts-unanswered");
+    const turns = turnsIn("ar", unanswered, [CHOICE_TURN]);
+    const app = await appWith("held-no-answer-ar", "ar", turns);
+    const say = messagesOf("ar");
+    try {
+      await toFill(app.page, say, unanswered, "handoff");
+      const card = await heldCard(app.page, say);
+      await card.getByRole("button", { name: say("feed.sendIt") }).click();
+      await app.page
+        .getByText(say("feed.heldNoAnswer", { site: SITE }))
+        .waitFor({ timeout: STEP_MS });
+      assert.equal(await card.count(), 0, "the card gives way to its line");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 /** Reads application `id` until a form it held ended, and gives whether each that ended was sent. */
 async function untilHeldEnded(page: Page, id: string): Promise<boolean[]> {
   const deadline = Date.now() + STEP_MS;

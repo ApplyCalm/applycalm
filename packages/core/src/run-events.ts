@@ -189,11 +189,13 @@ export const RunEvent = Schema.Union([
     site: Schema.String,
     ...at,
   }),
-  /** The held form `form` reached its site after Send it, or ended unsent. */
+  /** The held form `form` reached its site after Send it, had no answer from it, or ended unsent. */
   Schema.Struct({
     kind: Schema.Literal("heldEnded"),
     form: Schema.String,
     sent: Schema.Boolean,
+    /** Send it let the form go, and its site gave no answer. */
+    noAnswer: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
 ]);
