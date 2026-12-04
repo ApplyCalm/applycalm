@@ -5,6 +5,7 @@ import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
 import {
   plantEndlessFonts,
+  plantFilledButton,
   plantLateFade,
   plantOffLine,
   plantSlowFade,
@@ -40,6 +41,30 @@ void test("a wait fails on a flaw in the app's own page, and not on a site's", L
     await app.close();
   }
 });
+
+void test(
+  "a filled button off its column is off it with the pointer on it too",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("shown-pointed"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await shown(app.page.locator("[data-screen]"));
+      await app.page.evaluate(plantFilledButton);
+      const button = app.page.locator("#filled button");
+      await button.hover();
+      assert.ok(
+        await button.evaluate((one) => one.matches(":hover")),
+        "the pointer is on the button",
+      );
+      await assert.rejects(shown(button), /"Saffron Pay" at .*off one line/);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("a wait whose page still moves past the wait's limit fails at once", LIMIT, async () => {
   const app = await startApp(freshFolder("shown-slow"), { language: "en", appearance: "light" });
