@@ -18,3 +18,17 @@ packages/browser-engine/tsconfig.json
 packages/core/tsconfig.json
 packages/harness-bridge/tsconfig.json
 packages/resume-engine/tsconfig.json
+# The design review the e2e tests run at each wait for a screen (AGENTS.md, rule 30).
+apps/desktop/tests/e2e/design.ts
+apps/desktop/tests/e2e/design-facts.ts
+apps/desktop/tests/e2e/design-colour.ts
+apps/desktop/tests/e2e/shown.ts
+apps/desktop/tests/e2e/plants.ts
+apps/desktop/tests/e2e/shown.e2e.ts
+apps/desktop/tests/e2e/design.test.ts
+apps/desktop/tests/e2e/design-facts.test.ts
+apps/desktop/tests/e2e/measure.ts
+apps/desktop/tests/e2e/design-fixtures.ts
+apps/desktop/tests/e2e/design-lists.test.ts
+apps/desktop/tests/e2e/design-ground.test.ts
+apps/desktop/tests/e2e/measure.test.ts
