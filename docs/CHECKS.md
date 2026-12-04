@@ -70,6 +70,8 @@ The commit-msg hook runs `checks/run-commit.ts` on the staged files and the mess
 - A commit of `package.json` and `bun.lock` with the message "Add the root workspace" was refused with ``[verified-line] The commit changes code (bun.lock) and its message has no `Verified:` line.`` and `[handover] The commit changes code and leaves PROGRESS.md as it was.`
 - A commit of `checks/pins.ts` and `bun.lock` was refused with `[judge] The commit changes a check (checks/pins.ts) and the code it judges (bun.lock).`
 
+The root `package.json` is a judge path, as the owner chose on 2026-12-01, because its scripts pick the checks and tests that `bun run check` runs. A change to a root dependency therefore takes two commits: `package.json` alone, then `bun.lock`. Dependabot's commits are not judged.
+
 ### The spikes
 
 Code under `spikes/` is thrown away after it answers its question, so the linter's size limits and its rules against `any`, casts and `!` are off there. The formatter, the rest of the linter, the type check and the pin check still apply.
