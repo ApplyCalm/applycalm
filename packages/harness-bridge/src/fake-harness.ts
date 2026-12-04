@@ -5,8 +5,17 @@ import { Effect, Option, Schema } from "effect";
 import type { Harness } from "./harness.ts";
 import { connect, type McpReply } from "./mcp-client.ts";
 
-/** One call the fake makes: a tool's name and what the agent would pass it. */
-export const FakeCallSchema = Schema.Struct({ name: Schema.String, arguments: Schema.Unknown });
+const OneCall = Schema.Struct({ name: Schema.String, arguments: Schema.Unknown });
+type OneCall = typeof OneCall.Type;
+
+/**
+ * One call the fake makes: a tool's name and what the agent would pass it, and the call it sends
+ * `alongside` at the same time, when given, as an agent that calls two tools at once.
+ */
+export const FakeCallSchema = Schema.Struct({
+  ...OneCall.fields,
+  alongside: Schema.optionalKey(OneCall),
+});
 export type FakeCall = typeof FakeCallSchema.Type;
 
 /**
@@ -39,7 +48,7 @@ const treeOf = Schema.decodeUnknownOption(
  * The call with the element its act names by `{ refOf: { role, name } }` given the ref `tree`, the
  * turn's latest read, shows for it. Any other call goes as it is.
  */
-export function withRefs(call: FakeCall, tree: string): FakeCall {
+export function withRefs(call: OneCall, tree: string): OneCall {
   const acting = asActing(call.arguments);
   if (Option.isNone(acting)) return call;
   const { action } = acting.value;
@@ -68,7 +77,7 @@ const answersOf = Schema.decodeUnknownOption(
  * that question in the data on the last line of `task`, as the agent reads it. Any other call goes
  * as it is.
  */
-export function withAnswers(call: FakeCall, task: string): FakeCall {
+export function withAnswers(call: OneCall, task: string): OneCall {
   const acting = asActing(call.arguments);
   if (Option.isNone(acting)) return call;
   const { action } = acting.value;
@@ -111,17 +120,18 @@ export function fakeHarness(
           const connection = await connect(turn.server);
           let tree = "";
           // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
-          for (const call of calls) {
-            const reply = await connection.call(
-              "tools/call",
-              withRefs(withAnswers(call, turn.task), tree),
-            );
-            await heard?.({ tool: call.name, reply });
+          // Calls sent together are each heard as their answer comes.
+          const send = async ({ name, arguments: given }: OneCall) => {
+            const asked = withRefs(withAnswers({ name, arguments: given }, turn.task), tree);
+            const reply = await connection.call("tools/call", asked);
+            await heard?.({ tool: name, reply });
             tree = Option.match(treeOf(reply), {
               onNone: () => tree,
               onSome: (read) => read.result.structuredContent.tree,
             });
-          }
+          };
+          for (const call of calls)
+            await Promise.all([send(call), ...(call.alongside ? [send(call.alongside)] : [])]);
           if (says !== undefined) await turn.said?.(says);
           if (stops !== undefined) throw stops;
           await released?.(signal);

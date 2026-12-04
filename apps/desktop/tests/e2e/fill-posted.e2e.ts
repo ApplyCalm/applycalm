@@ -7,7 +7,17 @@ import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { choose, click, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import {
+  choose,
+  click,
+  handoff,
+  read,
+  tabPage,
+  together,
+  toFill,
+  turnsIn,
+  type,
+} from "./fill-steps.ts";
 import { heard, kindsShown } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -150,6 +160,40 @@ void test(
       assert.match(JSON.stringify(chose), /a list the page draws itself/);
       assert.doesNotMatch(JSON.stringify(chose), /the person's now/);
       assert.equal(await tabPage(app, DRAWN).locator("#city").inputValue(), "Valencia");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// Found by the council on #115: an agent that calls two tools at once. The two go one after the
+// other, in either order, and an act after the refused button finds the tab the person's.
+void test(
+  "an act sent with a refused button changes nothing once the button gave the person the tab",
+  LIMIT,
+  async () => {
+    const turn = {
+      calls: [
+        read,
+        together(click("Send"), type("City", "Valencia")),
+        handoff("button_needs_human", LIST_LEFT),
+      ],
+    };
+    const app = await appWith("fill-together", "en", turnsIn("en", DRAWN, [turn]));
+    try {
+      await toFill(app.page, messagesOf("en"), DRAWN, "handoff");
+      const [first, second, ...more] = heard(app.userData, "ac_browser_act").map((reply) =>
+        JSON.stringify(reply),
+      );
+      assert.deepEqual(more, []);
+      const city = await tabPage(app, DRAWN).locator("#city").inputValue();
+      if (/This is for the person/.test(String(first))) {
+        assert.match(String(second), /The tab is the person's now/);
+        assert.equal(city, "");
+      } else {
+        assert.match(String(second), /This is for the person/);
+        assert.equal(city, "Valencia");
+      }
     } finally {
       await app.close();
     }
