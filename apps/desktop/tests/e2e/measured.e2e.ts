@@ -29,6 +29,7 @@ const SIZES = [
 // form, drawn on 2026-12-03 while the owner was away, as is Saltmarsh's record with its CV shown.
 // Under error/, errors/ and error-lost/ a page shows an error nothing caught: once, again and again,
 // and once with the log not written, which the owner approved on 2026-12-04.
+// Kestrel's held form shows held, sent, and not sent once Hand back dropped it, approved the same day.
 const SCREENS = [
   "workspace",
   "workspace/new",
@@ -58,6 +59,7 @@ const SCREENS = [
   "workspace/kestrel/handedOver",
   "workspace/kestrel/held",
   "workspace/kestrel/heldSent",
+  "workspace/kestrel/heldNotSent",
   "workspace/kestrel/asked",
   "workspace/saffron",
   "workspace/tallbird",
