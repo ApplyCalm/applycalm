@@ -34,8 +34,14 @@ async function openList(
   screen: string,
 ): Promise<{ page: Page; close: () => Promise<void> }> {
   const app = await startApp(freshFolder(name), { language: "en", appearance: "light" });
-  await setPageSize(app.page, { width: 1280, height: 800 });
-  await openScreen(app.page, screen);
+  try {
+    await setPageSize(app.page, { width: 1280, height: 800 });
+    await openScreen(app.page, screen);
+  } catch (error) {
+    // An app left open keeps the test file running until the whole run is stopped.
+    await app.close();
+    throw error;
+  }
   return app;
 }
 
