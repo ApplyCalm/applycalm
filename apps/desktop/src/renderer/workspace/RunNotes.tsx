@@ -139,6 +139,7 @@ export function HeldForm({ item }: { readonly item: Item<"held"> }) {
         <span>{t("feed.held", { site: item.site })}</span>
       </h2>
       <p className="mt-2 text-body">{t("feed.heldBody")}</p>
+      <p className="mt-1 text-small text-ink-muted">{t("feed.heldAsThen")}</p>
       <div className="mt-4">
         <Button icon={Send} pointing>
           {t("feed.sendIt")}
