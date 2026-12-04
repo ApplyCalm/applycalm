@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- A made-up form whose country list is drawn by the page, not a <select>, above a text field,
+     as some application systems draw a list with a search box. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane location</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <div role="combobox" aria-label="Country" aria-expanded="false" tabindex="0">
+        Choose a country
+      </div>
+      <label for="city">City</label>
+      <input id="city" name="city" />
+      <button>Send</button>
+    </form>
+  </body>
+</html>
