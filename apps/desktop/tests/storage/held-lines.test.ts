@@ -112,6 +112,19 @@ void test("a form that ends as soon as it is held is noted in that order, and is
   assert.deepEqual(held.open(application), []);
 });
 
+void test("a form Send it let go whose site gave no answer is noted so", async () => {
+  const { held, untilTold, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  held.watch.ended(form("4f0c"), "noAnswer");
+  await untilTold(2);
+  assert.deepEqual((await notes()).at(-1), {
+    kind: "heldEnded",
+    form: "4f0c",
+    sent: false,
+    noAnswer: true,
+  });
+});
+
 void test("Send it on a form no line shows sends nothing and tells the page again", async () => {
   const { application, held, told } = await lines((id) => id);
   held.send(application, "c3d4");

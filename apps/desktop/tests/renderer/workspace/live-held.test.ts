@@ -36,6 +36,13 @@ void test("a form sent, or dropped, says so at the time it ended, in a later run
   ]);
 });
 
+void test("a form Send it let go whose site gave no answer says so at the time it ended", () => {
+  const noAnswer = { ...ended("4f0c", false, 18), noAnswer: true } as const;
+  assert.deepEqual(helds([[held("4f0c", 12), noAnswer]], []), [
+    { kind: "held", at: new Date(at(12)), site: SITE, form: "4f0c", noAnswer: new Date(at(18)) },
+  ]);
+});
+
 void test("a form no longer held that never ended, as when the app closed, was not sent", () => {
   assert.deepEqual(helds([[held("4f0c", 12)]], []), [
     { kind: "held", at: new Date(at(12)), site: SITE, form: "4f0c", notSent: new Date(at(12)) },
