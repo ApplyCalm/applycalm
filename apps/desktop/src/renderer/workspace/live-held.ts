@@ -7,14 +7,18 @@ import type { FeedItem } from "../preview/model.ts";
 /** The line the form `held` shows in the feed of `view`. */
 export function heldLine(held: Extract<FeedEvent, { kind: "held" }>, view: JobView): FeedItem {
   const line = { kind: "held", at: new Date(held.at), site: held.site, form: held.form } as const;
-  const end = view.runs
-    .flatMap((run) => run.events)
-    .find((event) => event.kind === "heldEnded" && event.form === held.form);
+  const events = view.runs.flatMap((run) => run.events);
+  const end = events.find((event) => event.kind === "heldEnded" && event.form === held.form);
   if (end?.kind === "heldEnded") {
     const at = new Date(end.at);
     if (end.noAnswer === true) return { ...line, noAnswer: at };
     return end.sent ? { ...line, sent: at } : { ...line, notSent: at };
   }
-  // A form neither held now nor ended went when the app closed.
-  return view.heldOpen.includes(held.form) ? line : { ...line, notSent: line.at };
+  if (view.heldOpen.includes(held.form)) return line;
+  // A form neither held now nor ended went when the app closed: one Send it let go may have
+  // reached its site, which gave no answer before then.
+  const letGo = events.find((event) => event.kind === "heldLetGo" && event.form === held.form);
+  return letGo === undefined
+    ? { ...line, notSent: line.at }
+    : { ...line, noAnswer: new Date(letGo.at) };
 }
