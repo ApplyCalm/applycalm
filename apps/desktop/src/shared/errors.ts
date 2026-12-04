@@ -1,14 +1,20 @@
 // What the main process tells the page of the errors nothing caught since the app started
 // (ARCHITECTURE §9).
+import { Schema } from "effect";
 
-export interface ErrorsSeen {
+export const ErrorsSeenSchema = Schema.Struct({
   /** How many came since the app started, or since the person last dismissed them. */
-  readonly count: number;
+  count: Schema.Number,
   /** When the first and the latest came, as ISO times. */
-  readonly first: string;
-  readonly last: string;
+  first: Schema.String,
+  last: Schema.String,
   /** The log file that holds each one's time and stack. */
-  readonly file: string;
+  file: Schema.String,
   /** False when the latest could not be written to the log file. */
-  readonly written: boolean;
-}
+  written: Schema.Boolean,
+});
+
+export type ErrorsSeen = typeof ErrorsSeenSchema.Type;
+
+/** The errors the main process gives, or undefined for none, which IPC carries as null. */
+export const parseErrorsSeen = Schema.decodeUnknownSync(Schema.NullOr(ErrorsSeenSchema));

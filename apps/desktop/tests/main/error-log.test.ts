@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { errorLog } from "../../src/main/error-log.ts";
+
+const folder = mkdtempSync(join(tmpdir(), "applycalm-errors-"));
+after(() => rmSync(folder, { recursive: true, force: true }));
+let made = 0;
+const freshFile = (): string => join(folder, `data-${(made += 1)}`, "logs", "errors.log");
+const AT = new Date("2026-12-04T11:14:03.120Z");
+const LATER = new Date("2026-12-04T11:18:41.007Z");
+
+void test("an error is written with its time, its kind and its stack, in a folder made for it", () => {
+  const file = freshFile();
+  const log = errorLog(file);
+  const error = new Error("The frame went away");
+  assert.deepEqual(log.write(error, "uncaughtException", AT), {
+    count: 1,
+    first: AT.toISOString(),
+    last: AT.toISOString(),
+    file,
+    written: true,
+  });
+  const text = readFileSync(file, "utf8");
+  assert.ok(text.startsWith("2026-12-04T11:14:03.120Z uncaughtException\n"), text);
+  assert.ok(text.includes(String(error.stack)), text);
+  assert.ok(text.endsWith("\n\n"), text);
+});
+
+void test("an error that comes again adds to the count and keeps the time of the first", () => {
+  const file = freshFile();
+  const log = errorLog(file);
+  log.write(new Error("first"), "uncaughtException", AT);
+  const seen = log.write(new Error("second"), "unhandledRejection", LATER);
+  assert.deepEqual(seen, {
+    count: 2,
+    first: AT.toISOString(),
+    last: LATER.toISOString(),
+    file,
+    written: true,
+  });
+  assert.deepEqual(log.seen(), seen);
+  const text = readFileSync(file, "utf8");
+  assert.ok(text.indexOf("Error: first") < text.indexOf("Error: second"), text);
+  assert.ok(text.includes("2026-12-04T11:18:41.007Z unhandledRejection\n"), text);
+});
+
+void test("after Dismiss the app shows none, the next error starts a new count, and the file keeps all", () => {
+  const file = freshFile();
+  const log = errorLog(file);
+  assert.equal(log.seen(), undefined);
+  log.write(new Error("before"), "uncaughtException", AT);
+  log.dismiss();
+  assert.equal(log.seen(), undefined);
+  assert.deepEqual(log.write(new Error("after"), "uncaughtException", LATER), {
+    count: 1,
+    first: LATER.toISOString(),
+    last: LATER.toISOString(),
+    file,
+    written: true,
+  });
+  const text = readFileSync(file, "utf8");
+  assert.ok(text.includes("Error: before") && text.includes("Error: after"), text);
+});
+
+void test("a thrown value that is not an Error is written as it is", () => {
+  const file = freshFile();
+  const log = errorLog(file);
+  log.write("a plain string", "unhandledRejection", AT);
+  log.write({ code: 7 }, "unhandledRejection", AT);
+  const text = readFileSync(file, "utf8");
+  assert.ok(text.includes("'a plain string'"), text);
+  assert.ok(text.includes("{ code: 7 }"), text);
+});
+
+void test("an error the file cannot take is counted, and marked as not written", () => {
+  const file = freshFile();
+  // A file where the logs folder should be, so the folder cannot be made.
+  const logs = join(file, "..");
+  mkdirSync(join(logs, ".."), { recursive: true });
+  writeFileSync(logs, "");
+  const log = errorLog(file);
+  assert.deepEqual(log.write(new Error("lost"), "uncaughtException", AT), {
+    count: 1,
+    first: AT.toISOString(),
+    last: AT.toISOString(),
+    file,
+    written: false,
+  });
+  rmSync(logs);
+  assert.equal(log.write(new Error("kept"), "uncaughtException", LATER).written, true);
+  assert.ok(readFileSync(file, "utf8").includes("Error: kept"));
+});
+
+void test("a file that would pass its limit moves aside, and a new file starts at the latest", () => {
+  const file = freshFile();
+  const log = errorLog(file);
+  const big = "x".repeat(600_000);
+  log.write(new Error(`one ${big}`), "uncaughtException", AT);
+  log.write(new Error(`two ${big}`), "uncaughtException", LATER);
+  const aside = `${file}.1`;
+  assert.ok(readFileSync(aside, "utf8").includes("Error: one"));
+  const text = readFileSync(file, "utf8");
+  assert.ok(text.startsWith("2026-12-04T11:18:41.007Z uncaughtException\nError: two"), text);
+  log.write(new Error(`three ${big}`), "uncaughtException", LATER);
+  assert.ok(readFileSync(aside, "utf8").includes("Error: two"));
+  assert.ok(!readFileSync(aside, "utf8").includes("Error: one"));
+  assert.ok(existsSync(file));
+});
