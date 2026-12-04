@@ -187,7 +187,9 @@ Each reviewer runs both.
 2. **Confirm.** A finding is confirmed when a failing test reproduces it. This is the red step of §3, so the fix follows the normal cycle.
 3. **Decide.** A finding that cannot be expressed as a test, such as a design concern, goes to the maintainer.
 4. **Dismiss in writing.** A rejected finding gets a one-line reason in the pull request.
-5. **Block.** A confirmed high-severity finding blocks the merge.
+5. **Block.** A confirmed high-severity finding in the pull request's changes blocks the merge.
+
+Do not let reviews cause scope creep ([AGENTS.md](../AGENTS.md), rule 6). Fix bugs and security problems that the pull request introduces or touches. For pre-existing issues, unrelated cleanups and extra ideas outside the task's diff, leave a one-line deferral note on the pull request and add anything worth doing later to `PROGRESS.md` under Next.
 
 ### 4.5 When it runs
 
