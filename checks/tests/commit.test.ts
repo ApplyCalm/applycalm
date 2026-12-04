@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { findCommitFaults, type Commit } from "../commit.ts";
 import { readList } from "../lib.ts";
 
-const judge = ["checks/", ".oxlintrc.json"];
+const judge = ["checks/", ".github/", ".oxlintrc.json"];
 const verified = "Add the profile form\n\nVerified: bun run check passed, 41 tests.";
 
 function commit(files: string[], message = verified, author = "Abanoub"): Commit {
@@ -58,6 +58,11 @@ void test("a commit that changes only a list the checks read needs a Verified li
 
 void test("a code commit that leaves PROGRESS.md as it was is a fault", () => {
   assert.deepEqual(checksOf(commit(["packages/core/profile.ts"])), ["handover"]);
+});
+
+void test("a markdown document inside a judge folder still counts as a document", () => {
+  const found = commit([".github/pull_request_template.md"], "Edit the PR template");
+  assert.deepEqual(checksOf(found), []);
 });
 
 void test("a Dependabot commit is not judged", () => {

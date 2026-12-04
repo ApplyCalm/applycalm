@@ -56,8 +56,11 @@ function leavesProgressUnchanged(commit: Commit, code: readonly string[]): Findi
 /** The rules one commit must keep. `judge` is the list in checks/judge-paths.txt. */
 export function findCommitFaults(commit: Commit, judge: readonly string[]): Finding[] {
   if (isDependencyBot(commit)) return [];
-  // A list the checks read, as judge-paths.txt, changes what they refuse, so it counts as code.
-  const code = commit.files.filter((file) => !isDocument(file) || matchesAny(file, judge));
+  // A list the checks read, as judge-paths.txt, changes what they refuse, so it counts as code,
+  // while a markdown doc in a judge folder (such as .github/pull_request_template.md) stays a doc.
+  const code = commit.files.filter(
+    (file) => !isDocument(file) || (matchesAny(file, judge) && !file.endsWith(".md")),
+  );
   return [
     ...missingVerifiedLine(commit, code),
     ...mixesJudgeAndCode(commit, code, judge),
