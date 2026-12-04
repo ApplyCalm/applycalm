@@ -34,6 +34,8 @@ interface FrameProps {
   readonly sidebar: (onPick?: () => void) => ReactNode;
   /** The name of the button that shows the sidebar. */
   readonly showSidebar: string;
+  /** What the whole app tells the person, above every pane. */
+  readonly notice?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -41,7 +43,7 @@ interface FrameProps {
  * The frame every page sits in (DESIGN.md, The frame). Under the wide breakpoint the sidebar
  * hides, and its button shows it over the agent pane, never over the browser's page.
  */
-export function Frame({ screen, sidebar, showSidebar, children }: FrameProps) {
+export function Frame({ screen, sidebar, showSidebar, notice, children }: FrameProps) {
   const [shown, setShown] = useState(false);
   const overlay = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -68,7 +70,10 @@ export function Frame({ screen, sidebar, showSidebar, children }: FrameProps) {
             {sidebar(() => setShown(false))}
           </div>
         ) : null}
-        <main className="flex min-w-0 flex-1">{children}</main>
+        <main className="flex min-w-0 flex-1 flex-col">
+          {notice}
+          <div className="flex min-h-0 flex-1">{children}</div>
+        </main>
       </div>
     </FrameContext>
   );

@@ -481,5 +481,14 @@
     "removeTitle": "Remove this saved answer?",
     "removeHint": "The agent will no longer type it into a form.",
     "readFailed": "Your saved answers could not be read. Restart ApplyCalm to try again."
+  },
+  "errors": {
+    "title": "ApplyCalm ran into an error and kept running",
+    "once": "At {{time}}.",
+    "again": "The first at {{first}} and the last at {{last}}, {{times}} in all.",
+    "logged": "The details are in a log file on this computer:",
+    "unwritten": "The last one could not be written to the log file, so its details are lost:",
+    "showFile": "Show log file",
+    "dismiss": "Dismiss"
   }
 }

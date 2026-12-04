@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { ErrorsSeen } from "../../shared/errors.ts";
 import { NOW } from "../preview/data/index.ts";
 import type { Application } from "../preview/model.ts";
 
@@ -11,10 +12,24 @@ export interface FrameData {
   readonly base: string;
   /** The time each row's last change counts from: when the app read them, or the preview's own. */
   readonly now: Date;
+  /** The errors nothing caught since the app started, and how the person dismisses them. */
+  readonly errors:
+    | {
+        readonly seen: ErrorsSeen;
+        readonly showFile: (() => void) | undefined;
+        readonly dismiss: (() => void) | undefined;
+      }
+    | undefined;
 }
 
 /** The frame of a first run: nothing in progress and no profile yet. */
-export const FIRST_RUN: FrameData = { workingOn: [], person: undefined, base: "#", now: NOW };
+export const FIRST_RUN: FrameData = {
+  workingOn: [],
+  person: undefined,
+  base: "#",
+  now: NOW,
+  errors: undefined,
+};
 
 export const FrameDataContext = createContext<FrameData>(FIRST_RUN);
 
