@@ -7,9 +7,18 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
-import { appWith } from "./fit-steps.ts";
-import { browserBar, choose, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
-import { firstTurnCalls, heard, send, shownId, siteCard } from "./job-steps.ts";
+import { appWith, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
+import {
+  browserBar,
+  choose,
+  handoff,
+  read,
+  SUMMARY,
+  tabPage,
+  toFill,
+  turnsIn,
+} from "./fill-steps.ts";
+import { firstTurnCalls, heard, send, shownId, siteCard, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -164,6 +173,58 @@ void test(
       await app.page.getByRole("menuitemradio", { name: say("status.archived") }).click();
       assert.deepEqual(await untilHeldEnded(app.page, id), [false]);
       assert.equal(sent(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, a move between two statuses out of work keeps the form another application holds",
+  LIMIT,
+  async () => {
+    const other = forms.pageUrl("employer");
+    // The other application's first turn comes before the form's own, after the CVs' import.
+    const [, ...toForm] = turnsIn("en", FORM, [CHOICE_TURN]);
+    const turns = [importTurn("en"), { calls: firstTurnCalls(other) }, ...toForm];
+    const app = await appWith("held-other-move", "en", turns);
+    const { page } = app;
+    const say = messagesOf("en");
+    const before = sent();
+    try {
+      await importCvs(page);
+      await send(page, say, other);
+      await siteCard(page, say, other);
+      const archived = shownId(page);
+      await page.locator('header [data-part="status"]').click();
+      await page.getByRole("menuitemradio", { name: say("status.archived") }).click();
+      const record = page.locator('section[data-part="record"]');
+      await record.waitFor({ timeout: STEP_MS });
+      await page.evaluate(() => {
+        location.hash = "#workspace";
+      });
+      const fit = await toFitCard(page, say, { link: FORM, form: FORM });
+      await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+      await page.getByText(SUMMARY).waitFor({ timeout: STEP_MS });
+      await page
+        .locator("header")
+        .getByRole("button", { name: say("workspace.approveCv") })
+        .click();
+      await untilKind(page, "handoff");
+      await heldCard(page, say);
+      const holding = shownId(page);
+      await page.evaluate((shown) => {
+        location.hash = `#applications/${shown}`;
+      }, archived);
+      await record.locator('[data-part="status"]').click({ timeout: STEP_MS });
+      await page.getByRole("menuitemradio", { name: say("status.interview") }).click();
+      const moved = say("record.moved", { status: say("status.interview") });
+      await record.getByText(moved, { exact: true }).waitFor({ timeout: STEP_MS });
+      await openAgain(page, holding);
+      const card = await heldCard(page, say);
+      await card.getByRole("button", { name: say("feed.sendIt") }).click({ timeout: STEP_MS });
+      await page.getByText(say("feed.heldSent", { site: SITE })).waitFor({ timeout: STEP_MS });
+      assert.equal(sent(), before + 1);
     } finally {
       await app.close();
     }
