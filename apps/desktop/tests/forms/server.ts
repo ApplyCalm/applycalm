@@ -139,7 +139,7 @@ function answerNothing(path: string, request: IncomingMessage): boolean {
 }
 
 /** An address of this computer where nothing listens, so a form sent there never leaves it. */
-export async function refusingAddress(): Promise<string> {
+async function refusingAddress(): Promise<string> {
   const spare = createServer();
   const port = await listen(spare);
   await new Promise<void>((resolve) => spare.close(() => resolve()));
@@ -202,7 +202,10 @@ export async function startFormServer(): Promise<FormServer> {
     if (closed.has(path + search)) response.writeHead(410).end();
     else if (submit) response.writeHead(200, HTML).end(RECEIVED);
     else if (page === undefined) response.writeHead(404).end();
-    else response.writeHead(200, HTML).end(page.replaceAll("{{board}}", board));
+    else
+      response
+        .writeHead(200, HTML)
+        .end(page.replaceAll("{{board}}", board).replaceAll("{{nowhere}}", nowhere));
   });
   const port = await listen(server);
   board = `http://localhost:${port}`;
