@@ -285,32 +285,52 @@ async function onPopupChoice(reader: PageReader, tab: WebContents, page: string)
 }
 
 /**
- * The person presses in a helper window called `name`, then the page that opened it sends a form
- * of its own to `action` in the helper. The form is that page's, so the press in the helper sends
- * nothing (§4.4). Gives the helper's path after, and closes it.
+ * The person presses in a helper window called `name`, then the page that opened it runs `sends`,
+ * which sends a form of its own into the helper. The form is that page's, so the press in the
+ * helper sends nothing (§4.4). Gives the helper's path after, and closes it.
  */
-async function intoNamed(tab: WebContents, name: string, action: string): Promise<string> {
+async function intoNamed(tab: WebContents, name: string, sends: string): Promise<string> {
   const named = await pressedHelper(tab, name);
-  const form = JSON.stringify({ method: "post", action, target: name });
-  // A block of its own, as each script on the page shares its top-level names.
-  const sends = `{
-    const form = document.createElement("form");
-    Object.assign(form, ${form});
-    document.body.append(form);
-    form.requestSubmit();
-  }`;
   await tab.mainFrame.executeJavaScript(sends);
   const path = await named.path;
   named.helper.close();
   return path;
 }
 
-/** A form sent into a named helper, to an address with no fragment and with one (§4.4). */
+/**
+ * A script that sends a form to `action` in the window called `name`, from the page, or from a
+ * frame of the page removed at once. Each is a block of its own, as each script on the page shares
+ * its top-level names.
+ */
+function sendsInto(name: string, action: string, from: "page" | "gone frame"): string {
+  const form = JSON.stringify({ method: "post", action, target: name });
+  const sends = `Object.assign(form, ${form}); place.body.append(form); form.requestSubmit();`;
+  if (from === "page")
+    return `{ const place = document; const form = place.createElement("form"); ${sends} }`;
+  return `{
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const place = frame.contentDocument;
+    const form = place.createElement("form");
+    ${sends}
+    frame.remove();
+  }`;
+}
+
+/**
+ * A form sent into a named helper, to an address with no fragment and with one, and from a frame
+ * removed at once (§4.4).
+ */
 async function intoNamedWindow(reader: PageReader, tab: WebContents, page: string) {
   await open(reader, tab, new URL("/choice-posts-popup", page).href);
   return {
-    namedPath: await intoNamed(tab, "target", "/applications"),
-    namedHashPath: await intoNamed(tab, "anchored", "/applications#apply"),
+    namedPath: await intoNamed(tab, "target", sendsInto("target", "/applications", "page")),
+    namedHashPath: await intoNamed(
+      tab,
+      "anchored",
+      sendsInto("anchored", "/applications#apply", "page"),
+    ),
+    namedGonePath: await intoNamed(tab, "gone", sendsInto("gone", "/applications", "gone frame")),
   };
 }
 
