@@ -12,7 +12,8 @@ function stagedCommit(messageFile: string): Commit {
     id: "this commit",
     author: git(["config", "user.name"]).trim(),
     message,
-    files: lines(git(["diff", "--cached", "--name-only"])),
+    // --no-renames reports both old and new paths so renaming a judge file cannot slip past locally.
+    files: lines(git(["diff", "--cached", "--name-only", "--no-renames"])),
   };
 }
 

@@ -16,3 +16,26 @@
 # The rules agents work under
 /AGENTS.md @AbanoubNassem
 /CLAUDE.md @AbanoubNassem
+
+# The design review, measured pass and test runners listed in checks/judge-paths.txt
+/apps/desktop/tests/e2e/design.ts @AbanoubNassem
+/apps/desktop/tests/e2e/design-facts.ts @AbanoubNassem
+/apps/desktop/tests/e2e/design-colour.ts @AbanoubNassem
+/apps/desktop/tests/e2e/design-lists.ts @AbanoubNassem
+/apps/desktop/tests/e2e/design-fixtures.ts @AbanoubNassem
+/apps/desktop/tests/e2e/design.test.ts @AbanoubNassem
+/apps/desktop/tests/e2e/design-facts.test.ts @AbanoubNassem
+/apps/desktop/tests/e2e/design-lists.test.ts @AbanoubNassem
+/apps/desktop/tests/e2e/design-ground.test.ts @AbanoubNassem
+/apps/desktop/tests/e2e/shown.ts @AbanoubNassem
+/apps/desktop/tests/e2e/plants.ts @AbanoubNassem
+/apps/desktop/tests/e2e/shown.e2e.ts @AbanoubNassem
+/apps/desktop/tests/e2e/measure.ts @AbanoubNassem
+/apps/desktop/tests/e2e/measure.test.ts @AbanoubNassem
+/apps/desktop/tests/e2e/page-facts.ts @AbanoubNassem
+/apps/desktop/tests/e2e/pictures.ts @AbanoubNassem
+/apps/desktop/tests/e2e/measured.e2e.ts @AbanoubNassem
+/apps/desktop/scripts/e2e.ts @AbanoubNassem
+/apps/desktop/scripts/unit.ts @AbanoubNassem
+/packages/core/scripts/test.ts @AbanoubNassem
+/packages/harness-bridge/scripts/test.ts @AbanoubNassem
