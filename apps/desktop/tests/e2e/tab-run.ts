@@ -58,6 +58,7 @@ const refIn = (tree: string, role: string, name: string) =>
 async function askAsAgent(reader: PageReader, tab: WebContents, account: string, page: string) {
   const server = await serveTools(
     browserTools({
+      handsOver: false,
       snapshot: reader.snapshot,
       navigate: (target) => navigateTab(tab, reader, page, target),
       act: (action) =>
