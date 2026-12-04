@@ -38,6 +38,7 @@ const view = (
   cvs: [],
   tailored: null,
   drives: false,
+  personsTab: false,
   fillDue: false,
   messages,
 });

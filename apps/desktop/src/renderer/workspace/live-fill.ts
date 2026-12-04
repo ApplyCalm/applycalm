@@ -66,8 +66,9 @@ type Driving = Pick<Application, "agentDriving" | "agentReads" | "handBack" | "w
 
 /**
  * Who drives the tab, and what the fill waits on. The agent drives while its turn works, only to
- * read unless the turn fills, and no more once it handed the tab over. While no turn works and the
- * fill is due, Hand back goes on with it.
+ * read unless the turn fills, and no more once the tab is the person's: it handed the tab over, or
+ * a button the guard refused gave it to them. While no turn works and the fill is due, Hand back
+ * goes on with it.
  */
 export function drivingOf(view: JobView): Driving {
   const handoff = view.runs.at(-1)?.events.findLast((event) => event.kind === "handoff");
@@ -77,7 +78,7 @@ export function drivingOf(view: JobView): Driving {
     !view.fillDue && ready?.kind === "handoff" && ready.reason === "ready_to_submit";
   const idle = !view.working && view.fillDue;
   return {
-    agentDriving: view.working && handed === undefined,
+    agentDriving: view.working && handed === undefined && !view.personsTab,
     ...(view.working && !view.drives ? { agentReads: true } : {}),
     ...(idle ? { handBack: true } : {}),
     ...(formReady ? { waiting: "ready" as const } : {}),
