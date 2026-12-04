@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- A made-up page whose script makes window.stop() do nothing, as any page may. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane stops nothing</title>
+    <script>
+      window.stop = () => undefined;
+    </script>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label for="start">Start date</label>
+      <select id="start" name="start">
+        <option>January</option>
+        <option>March</option>
+      </select>
+    </form>
+  </body>
+</html>
