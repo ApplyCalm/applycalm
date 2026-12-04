@@ -79,7 +79,7 @@ Now: finished round-5 fixes on 120 (`oxlint` wait check and design judges); next
 65. Fit `playbooks/greenhouse.md` to the guard: it says to open a searchable dropdown, which the guard refuses as `drawn_list` since e8ef20a. Draw the feed when the guard gives the tab and the agent never calls `ac_handoff`: only the browser bar says so.
 66. On Linux, make the workspace folder, its database, CVs and downloads the person's alone, as the error log is (700 and 600). Today they take the umask, often 755 and 644 (council on 115).
 67. Find why `held.e2e.ts`'s tab host ran past its 120 s in a full run on 2026-12-04, when it passes alone in about a second (rule 18), as Next 63 asks of `snapshot.e2e.ts`.
-68. Close each form server in `after()`, as `tab.e2e.ts` does. Ten e2e files close theirs in a test, which a failed `before` cancels, so the open server kept `held.e2e.ts` running for an hour on 2026-12-04.
+68. Done.
 69. Mend, drawn first, what the measured pass's own measures found at the e2e waits on 2026-12-04: the feed's address cut at its beginning, a host and port read as a number in the machine's form, and axe on the CV import's switch and My profile's list.
 
 ## Questions

@@ -2,7 +2,7 @@
 // two answers on question cards, finds one by every word of a search, changes one, and removes
 // both, each after Remove asks. Claude chose these while the owner was away (Questions 17).
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
@@ -13,6 +13,9 @@ import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
 
 const FORM = forms.pageUrl("greenhouse");
 
@@ -135,7 +138,3 @@ for (const language of ["en", "ar"] as const) {
 }
 
 void test("the app never came to the front while the tests ran", neverInFront);
-
-void test("the form server stops", async () => {
-  await forms.close();
-});

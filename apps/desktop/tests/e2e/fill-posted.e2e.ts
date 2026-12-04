@@ -2,7 +2,7 @@
 // the choice stays, the form never reaches the form server, and the agent hears that sending it
 // is the person's. Claude chose this while the owner was away (Questions 32).
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -27,6 +27,9 @@ import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
 
 // The job link is the form's own page, so the tab is on it once the first turn ends.
 const FORM = forms.pageUrl("choice-posts");
@@ -169,10 +172,10 @@ void test(
       await toFill(app.page, messagesOf("en"), HERE, "handoff");
       await untilEnded(app.page, "ended");
       // The fill turn's three reads, after the first turn's own.
-      const [first, ...after] = heard(app.userData, "ac_browser_snapshot").slice(-3);
+      const [first, ...later] = heard(app.userData, "ac_browser_snapshot").slice(-3);
       assert.doesNotMatch(JSON.stringify(first), /the person's now/);
-      assert.equal(after.length, 2);
-      for (const reply of after) assert.match(JSON.stringify(reply), /The tab is the person's now/);
+      assert.equal(later.length, 2);
+      for (const reply of later) assert.match(JSON.stringify(reply), /The tab is the person's now/);
     } finally {
       await app.close();
     }
@@ -330,7 +333,3 @@ void test(
 );
 
 void test("the app never came to the front while the tests ran", neverInFront);
-
-void test("the form server stops", async () => {
-  await forms.close();
-});
