@@ -76,7 +76,7 @@ void test("a form held while a line can show it is noted, gives the person the t
   await untilTold(1);
   assert.deepEqual(await notes(), [{ kind: "held", form: "4f0c", site: SITE }]);
   assert.deepEqual(held.open(application), ["4f0c"]);
-  held.watch.ended(form("4f0c"), true);
+  held.watch.ended(form("4f0c"), "sent");
   await untilTold(2);
   assert.deepEqual(await notes(), [
     { kind: "held", form: "4f0c", site: SITE },
@@ -103,7 +103,7 @@ void test("a newer form takes the line of the one it replaced: that note goes, a
 void test("a form that ends as soon as it is held is noted in that order, and is not open", async () => {
   const { application, held, untilTold, notes } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
-  held.watch.ended(form("4f0c"), false);
+  held.watch.ended(form("4f0c"), "unsent");
   await untilTold(2);
   assert.deepEqual(await notes(), [
     { kind: "held", form: "4f0c", site: SITE },

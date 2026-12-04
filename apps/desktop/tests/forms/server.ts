@@ -51,6 +51,7 @@ const PAGES = {
   "drawn-list": { action: "/applications" },
   "frame-forms": { action: "/applications" },
   "stops-nothing": { action: "/applications" },
+  "choice-posts-unanswered": { action: "/unanswered" },
 } satisfies Record<string, { readonly action?: string }>;
 export type PageName = keyof typeof PAGES;
 
@@ -120,6 +121,16 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   return true;
 }
 
+/**
+ * Answers a form sent to /unanswered, once its body has come, with bytes that are not HTTP, which
+ * Chromium refuses without asking again, so the tab hears no answer. Gives whether `path` is that.
+ */
+function answerNothing(path: string, request: IncomingMessage): boolean {
+  if (path !== "/unanswered") return false;
+  request.once("end", () => request.socket.end("No answer\r\n\r\n"));
+  return true;
+}
+
 /** How long a page under /late/ waits before it answers, as a slow embedded board does. */
 const LATE_MS = 300;
 
@@ -147,6 +158,7 @@ export async function startFormServer(): Promise<FormServer> {
     request.resume();
     const page = method === "GET" ? pages.get(path) : undefined;
     if (answerAlike(path, response, port) || answerLate(path, response, pages)) return;
+    if (answerNothing(path, request)) return;
     // The old page ends once the next one is asked for, and the next one is answered only once
     // the old page is parsed, so the old page's events come while the next page loads.
     if (path === "/parsing") {

@@ -24,11 +24,17 @@ export interface FormWatch {
    */
   readonly held: (form: HeldForm, replaced: string | undefined) => void;
   /**
-   * `form`, matched by its id, reached its site after Send it, or is gone: dropped, its page
-   * left, closed or stopped. A form the person sent can end after a newer one took its tab's line.
+   * `form`, matched by its id, ended. A form the person sent can end after a newer one took its
+   * tab's line.
    */
-  readonly ended: (form: HeldForm, sent: boolean) => void;
+  readonly ended: (form: HeldForm, end: FormEnd) => void;
 }
+
+/**
+ * How a held form ended: "sent", its site answered after Send it; "noAnswer", Send it let it go
+ * and no answer came; "unsent", it is gone: dropped, its page left, closed or stopped.
+ */
+export type FormEnd = "sent" | "noAnswer" | "unsent";
 
 /** How the session answers a request it was asked about in onBeforeRequest. */
 export type Answer = (response: { readonly cancel: boolean }) => void;
@@ -157,7 +163,7 @@ export function dropForms(): void {
     forget(holding);
     if (!showsNothing(holding.page)) lapsed.set(holding.page, holding.form.id);
     cancelForm(holding.page, holding.answer);
-    holding.watch.ended(holding.form, false);
+    holding.watch.ended(holding.form, "unsent");
   }
 }
 
@@ -166,18 +172,22 @@ function reached(request: number): void {
   const holding = sending.get(request);
   if (holding === undefined) return;
   sending.delete(request);
-  holding.watch.ended(holding.form, true);
+  holding.watch.ended(holding.form, "sent");
 }
 
-/** The request `request` ended without its site's answer: a form held or let go is gone. */
+/**
+ * The request `request` ended without its site's answer: a form held is gone, and one Send it let
+ * go had no answer, as the owner chose on 2026-12-04, since the site may have had it all the same.
+ */
 function failed(request: number): void {
   released.delete(request);
   const holding = heldRequests.get(request) ?? sending.get(request);
   if (holding === undefined) return;
-  if (heldRequests.has(request)) lapsed.set(holding.page, holding.form.id);
+  const wasHeld = heldRequests.has(request);
+  if (wasHeld) lapsed.set(holding.page, holding.form.id);
   forget(holding);
   sending.delete(request);
-  holding.watch.ended(holding.form, false);
+  holding.watch.ended(holding.form, wasHeld ? "unsent" : "noAnswer");
 }
 
 /** Follows how each held form ends, on the session of the tabs. */

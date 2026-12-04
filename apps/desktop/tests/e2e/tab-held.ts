@@ -5,7 +5,7 @@ import { EventEmitter, once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
-import { dropForms, type HeldForm, sendForm } from "@applycalm/browser-engine/held";
+import { dropForms, type FormEnd, type HeldForm, sendForm } from "@applycalm/browser-engine/held";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
@@ -19,7 +19,8 @@ interface Heard {
   readonly held: HeldForm[];
   /** The id of the form each held form replaced, by the held form's id. */
   readonly replaced: Map<string, string | undefined>;
-  readonly ended: { readonly id: string; readonly sent: boolean }[];
+  /** How each form ended, as the engine tells it. */
+  readonly ended: { readonly id: string; readonly end: FormEnd }[];
   readonly events: EventEmitter;
   /** A page the person presses in once the guard has refused a form, before it is held. */
   pressAfterRefusal?: WebContents | undefined;
@@ -43,14 +44,18 @@ async function nextHeld(heard: Heard): Promise<HeldForm> {
   return found;
 }
 
-/** Whether the form `id` was sent, once the watch hears that it ended. */
-async function endOf(heard: Heard, id: string): Promise<boolean> {
+/** How the form `id` ended, once the watch hears that it ended. */
+async function endIn(heard: Heard, id: string): Promise<FormEnd> {
   for (;;) {
     const seen = heard.ended.find((each) => each.id === id);
-    if (seen !== undefined) return seen.sent;
+    if (seen !== undefined) return seen.end;
     await once(heard.events, "ended");
   }
 }
+
+/** Whether the form `id` was sent, once the watch hears that it ended. */
+const endOf = async (heard: Heard, id: string): Promise<boolean> =>
+  (await endIn(heard, id)) === "sent";
 
 async function openPage(tab: Tab, path: string): Promise<void> {
   await navigateTab(tab.page, tab.reader, new URL(path, tab.server).href, { kind: "job-link" });
@@ -314,6 +319,14 @@ async function sentTwice(tab: Tab) {
   return { named: tab.heard.replaced.get(newer.id) === older.id };
 }
 
+/** A page sends its form, Send it lets it go, and its site answers with bytes that are not HTTP. */
+async function unanswered(tab: Tab) {
+  await openPage(tab, "/choice-posts-unanswered");
+  const form = await sendIn(tab.heard, tab.page.mainFrame);
+  sendForm(form.id);
+  return { end: await endIn(tab.heard, form.id) };
+}
+
 function heardForms(): { heard: Heard; watch: Parameters<typeof openTab>[1]["forms"] } {
   const heard: Heard = { held: [], replaced: new Map(), ended: [], events: new EventEmitter() };
   const watch = {
@@ -330,8 +343,8 @@ function heardForms(): { heard: Heard; watch: Parameters<typeof openTab>[1]["for
       heard.replaced.set(form.id, replaced);
       heard.events.emit("held", form);
     },
-    ended: (form: HeldForm, sent: boolean) => {
-      heard.ended.push({ id: form.id, sent });
+    ended: (form: HeldForm, end: FormEnd) => {
+      heard.ended.push({ id: form.id, end });
       heard.events.emit("ended");
     },
   };
@@ -366,6 +379,7 @@ export async function holdTab({ page, result }: { page: string; result: string }
     ancestor,
     sentTwice,
     cancelledAtOpening,
+    unanswered,
   };
   const seen: Record<string, unknown> = {};
   for (const [name, run] of Object.entries(runs)) {
