@@ -1,7 +1,7 @@
 // The files a page in the person's tab downloads, which go into the application's `downloads`
 // folder and which the feed names (ARCHITECTURE §4.5). Uploads never read from that folder.
 import { constants } from "node:fs";
-import { mkdir, open, rm } from "node:fs/promises";
+import { type FileHandle, mkdir, open, rm } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
@@ -22,6 +22,16 @@ const MOST_NAMES = 100;
 
 const CHUNK_BYTES = 64 * 1024;
 
+/** Writes all `length` bytes of `chunk` to `target`, retrying short writes. */
+async function writeAll(target: FileHandle, chunk: Buffer, length: number): Promise<void> {
+  let offset = 0;
+  while (offset < length) {
+    const { bytesWritten } = await target.write(chunk, offset, length - offset);
+    if (bytesWritten === 0) throw new Error("Write to download file made no progress.");
+    offset += bytesWritten;
+  }
+}
+
 /** Copies `staged` into a brand-new 0600 file at `destination`, removing it on any copy error. */
 async function copyPrivate(staged: string, destination: string): Promise<void> {
   const source = await open(staged, "r");
@@ -37,7 +47,7 @@ async function copyPrivate(staged: string, destination: string): Promise<void> {
         read.bytesRead > 0;
         read = await source.read(chunk, 0, CHUNK_BYTES, null)
       ) {
-        await target.write(chunk, 0, read.bytesRead);
+        await writeAll(target, chunk, read.bytesRead);
       }
       copied = true;
     } finally {
