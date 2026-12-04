@@ -410,7 +410,7 @@ type PauseReason =
   | "site_not_confirmed";
 ```
 
-Any click or keystroke from the user moves the tab to `human` at once and pauses the agent's current step. The agent resumes only when the user hands the tab back.
+Any click or keystroke from the user moves the tab to `human` at once and pauses the agent's current step. The agent resumes only when the user hands the tab back. Once the tab is the person's, whether by their click, Take control, the agent's handoff or a button the guard refused, the agent of a fill turn neither reads nor acts on it, so it reads nothing the person types there, as the owner chose on 2026-12-04 after Claude's review of #115.
 
 ### 4.4 The action guard
 
