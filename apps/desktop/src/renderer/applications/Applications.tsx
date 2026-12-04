@@ -84,7 +84,7 @@ function RowMeta({
       key: "company",
       node: <CutText text={application.company} className="min-w-0" />,
     });
-  if (!narrow && application.location !== undefined)
+  if (!narrow && application.location !== undefined && application.location !== "")
     items.push({
       key: "location",
       node: <CutText text={application.location} className="min-w-0" />,
