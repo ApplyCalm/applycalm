@@ -25,10 +25,11 @@ const LIMIT_BYTES = 1_000_000;
 /** Adds `entry` to `file`, or gives false when the system refuses the folder or the file. */
 function append(file: string, entry: string): boolean {
   try {
-    mkdirSync(dirname(file), { recursive: true });
+    // An error may carry the person's data, so only they may read the log (council on 115).
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
     const size = statSync(file, { throwIfNoEntry: false })?.size ?? 0;
     if (size > 0 && size + Buffer.byteLength(entry) > LIMIT_BYTES) renameSync(file, `${file}.1`);
-    appendFileSync(file, entry);
+    appendFileSync(file, entry, { mode: 0o600 });
     return true;
   } catch (error) {
     if (isFileError(error)) return false;
