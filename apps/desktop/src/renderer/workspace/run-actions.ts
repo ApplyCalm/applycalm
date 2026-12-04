@@ -16,6 +16,8 @@ export interface RunActions {
   readonly answerQuestion: (number: number, text: string, save: boolean) => void;
   /** The person's Mark as applied or "Move to". */
   readonly move: (status: Status) => void;
+  /** Send it on the line of the form `form` the guard held (ARCHITECTURE §4.4). */
+  readonly sendHeldForm: (form: string) => void;
 }
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);

@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { isRestricted } from "@applycalm/browser-engine/guard/restricted";
+import { dropForms } from "@applycalm/browser-engine/held";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { addApplication, AT_WORK, statusOf } from "@applycalm/core/applications";
@@ -153,6 +154,15 @@ export interface JobRuns {
    * drive the tab still counts, as a first turn moves it without driving it.
    */
   readonly personDrives: () => boolean;
+  /**
+   * The application whose line shows a form the guard refused now (ARCHITECTURE §4.4): the one
+   * whose turn drives the tab, or, while no turn works, the one whose turn last used it. Undefined
+   * while a turn that never drives the tab works, a job link's, fit or tailoring turn, as it never
+   * hands the tab over, so the form is cancelled.
+   */
+  readonly heldFor: () => number | undefined;
+  /** Gives the person the tab a turn drives, as a button the guard refused does. */
+  readonly givePersonTab: () => void;
 }
 
 /** What every turn of the runs shares. */
@@ -203,6 +213,8 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: { owner?: Driven }): Pr
       options.changed(application),
     );
   const drive = () => {
+    // A new fill turn drops every form still held, as each keeps its tab loading (§4.4).
+    dropForms();
     const owner = agentDrives(options.tab(), () => {
       void tookControl(runs, application, driven);
     });
@@ -289,6 +301,27 @@ async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise
   await stopFiber(fiber);
 }
 
+/** The person's Take control on the turn of `application`, if it drives the tab. */
+async function takeControl(runs: Runs, application: number): Promise<void> {
+  const driven = runs.driven.get(application);
+  if (driven !== undefined) await tookControl(runs, application, driven);
+}
+
+/** The application whose line shows a form held now, given the one whose turn last used the tab. */
+function heldFor(runs: Runs, lastUser: number | undefined): number | undefined {
+  const [driving] = runs.driven.keys();
+  if (driving !== undefined) return driving;
+  return runs.working.size === 0 ? lastUser : undefined;
+}
+
+/** Gives the person the tab each turn drives, and tells the page. */
+function givePersonTab(runs: Runs): void {
+  for (const [application, driven] of runs.driven) {
+    driven.owner.toPerson();
+    runs.options.changed(application);
+  }
+}
+
 /** Whether no turn is at work, or the tab a turn drives is the person's, as its owner says. */
 const personDrives = (runs: Runs): boolean =>
   runs.working.size === 0 || [...runs.driven.values()].some((driven) => driven.owner.isPersons());
@@ -367,14 +400,13 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
     chooseCv: (application, cv) => kept(application, chooseCv(application, cv)),
     skip: (application) => kept(application, skipFit(application)),
-    takeControl: async (application) => {
-      const driven = runs.driven.get(application);
-      if (driven !== undefined) await tookControl(runs, application, driven);
-    },
+    takeControl: (application) => takeControl(runs, application),
     drives: (application) => runs.driven.has(application),
     personsTab: (application) => runs.driven.get(application)?.owner.isPersons() ?? false,
     tabUser: () => reading?.application,
     personDrives: () => personDrives(runs),
+    heldFor: () => heldFor(runs, reading?.application),
+    givePersonTab: () => givePersonTab(runs),
   };
 }
 

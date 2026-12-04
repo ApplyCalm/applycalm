@@ -1,6 +1,6 @@
 // The Workspace's application from the run a job link started, in the shapes the approved parts
 // draw (DESIGN.md): the link the person sent, then each run's line, words, site card, fit card,
-// tailored CV, the fill's handoff and ready card (live-fill.ts), and notes.
+// tailored CV, the fill's handoff and ready card (live-fill.ts), held forms (live-held.ts), and notes.
 import type { FeedEvent, JobRun, JobView, TailoredCv } from "../../shared/job.ts";
 import type { Language } from "../../shared/settings.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
@@ -8,6 +8,7 @@ import { atWork } from "../applications/live-record.ts";
 import { listed } from "../format.ts";
 import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled } from "./live-fill.ts";
+import { heldLine } from "./live-held.ts";
 import { answeredCard, questionCard, questionWaits } from "./live-questions.ts";
 
 /** What the feed takes from the page: the name of a job not read yet, and the page's language. */
@@ -156,6 +157,7 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
   if (event.kind === "handoff") return handoffNotes(event, view);
   if (event.kind === "question") return [questionCard(event)];
+  if (event.kind === "held") return [heldLine(event, view)];
   if (event.kind === "download")
     return [{ kind: "download", at, file: event.file, kept: event.kept }];
   return [];

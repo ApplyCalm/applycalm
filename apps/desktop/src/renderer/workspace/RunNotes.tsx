@@ -124,6 +124,7 @@ export function RestrictedCard({
  */
 export function HeldForm({ item }: { readonly item: Item<"held"> }) {
   const { t } = useTranslation();
+  const actions = useRunActions();
   if (item.sent !== undefined)
     return (
       <p className="flex items-baseline gap-2 text-small">
@@ -149,7 +150,7 @@ export function HeldForm({ item }: { readonly item: Item<"held"> }) {
       <p className="mt-2 text-body">{t("feed.heldBody")}</p>
       <p className="mt-1 text-small text-ink-muted">{t("feed.heldAsThen")}</p>
       <div className="mt-4">
-        <Button icon={Send} pointing>
+        <Button icon={Send} pointing onClick={() => actions?.sendHeldForm(item.form)}>
           {t("feed.sendIt")}
         </Button>
       </div>
