@@ -207,14 +207,17 @@ function stopDriving(runs: Runs, application: number, driven: Driven | undefined
 async function toolsOf(runs: Runs, scope: TurnRun, made: { owner?: Driven }): Promise<ToolServer> {
   const { options } = runs;
   const { application, run } = scope;
-  const browser = async () => browserRun(options, await runs.readerFor(application), scope);
+  // A turn that uses the tab drops every form still held, as each keeps the tab loading and holds
+  // its reads (§4.4).
+  const browser = async () => {
+    dropForms();
+    return browserRun(options, await runs.readerFor(application), scope);
+  };
   if (scope.tools === undefined)
     return startRunTools({ folder: options.folder, application, run }, await browser(), () =>
       options.changed(application),
     );
   const drive = () => {
-    // A new fill turn drops every form still held, as each keeps its tab loading (§4.4).
-    dropForms();
     const owner = agentDrives(options.tab(), () => {
       void tookControl(runs, application, driven);
     });
@@ -301,6 +304,22 @@ async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise
   await stopFiber(fiber);
 }
 
+/** The person's move of `application` out of work, as `JobRuns.leaveWork` says. */
+async function leaveWork(
+  runs: Runs,
+  application: number,
+  move: () => Promise<void>,
+  latest: () => boolean,
+): Promise<boolean> {
+  if (!latest()) return false;
+  await stopTurn(runs, application, "byPerson");
+  if (!latest()) return false;
+  // Out of work, as after a closed posting, no form held is the person's to send (§4.4).
+  dropForms();
+  await move();
+  return true;
+}
+
 /** The person's Take control on the turn of `application`, if it drives the tab. */
 async function takeControl(runs: Runs, application: number): Promise<void> {
   const driven = runs.driven.get(application);
@@ -383,17 +402,12 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     turnThenFit: (scope) => turnThenFit(next, scope),
     stop: (application) => stopTurn(runs, application, "byPerson"),
     leaveWork: (application, move, latest) =>
-      starting.inTurn(async () => {
-        if (!latest()) return false;
-        await stopTurn(runs, application, "byPerson");
-        if (!latest()) return false;
-        await move();
-        return true;
-      }),
+      starting.inTurn(() => leaveWork(runs, application, move, latest)),
     // A turn still starting is at work once every turn queued before has begun.
     settle: async (application) => {
       await starting.idle();
       await stopTurn(runs, application, "postingClosed");
+      dropForms();
     },
     working: (application) => working.has(application),
     asked: (application) => asked.get(application),
