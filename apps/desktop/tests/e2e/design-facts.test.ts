@@ -24,7 +24,6 @@ const seen = (more: Partial<Seen> = {}, style: Record<string, string> = {}): See
   pieces: [],
   tabbable: false,
   current: false,
-  pointed: false,
   ...more,
   style: {
     display: "block",
@@ -206,14 +205,11 @@ void test("an icon button that centres its icon still lines up by the icon", () 
   assert.equal(lineFaults(drawn).length, 1);
 });
 
-void test("only a control under the pointer or focused, or the chosen one, may show a highlight", () => {
-  const lit = drawnFrom([
-    seen({ tag: "h2", pointed: true }),
-    seen({ tag: "a", pointed: true }),
-    seen({ current: true }),
-    seen({ tag: "a" }),
-  ]).map((one) => one.lit);
-  assert.deepEqual(lit, [false, true, true, false]);
+void test("only the chosen one may show a highlight", () => {
+  const lit = drawnFrom([seen({ tag: "a", current: true }), seen({ tag: "a" })]).map(
+    (one) => one.lit,
+  );
+  assert.deepEqual(lit, [true, false]);
 });
 
 void test("fields, buttons and plain blocks are told apart by tag, role and tab stop", () => {
