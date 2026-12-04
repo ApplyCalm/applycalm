@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { findCommitFaults, type Commit } from "../commit.ts";
+import { readList } from "../lib.ts";
 
 const judge = ["checks/", ".oxlintrc.json"];
 const verified = "Add the profile form\n\nVerified: bun run check passed, 41 tests.";
@@ -45,4 +48,13 @@ void test("a code commit that leaves PROGRESS.md as it was is a fault", () => {
 void test("a Dependabot commit is not judged", () => {
   const found = commit(["package.json", "bun.lock"], "Bump effect", "dependabot[bot]");
   assert.deepEqual(checksOf(found), []);
+});
+
+void test("the root package.json, whose scripts pick the checks, is judged, and a package's own is not", () => {
+  const listed = readList(join(dirname(fileURLToPath(import.meta.url)), "..", "judge-paths.txt"));
+  const app = "apps/desktop/src/main/app.ts";
+  const judged = (files: string[]) =>
+    findCommitFaults(commit(files), listed).map((one) => one.check);
+  assert.deepEqual(judged(["package.json", app, "PROGRESS.md"]), ["judge"]);
+  assert.deepEqual(judged(["apps/desktop/package.json", app, "PROGRESS.md"]), []);
 });
