@@ -190,9 +190,15 @@ function failed(request: number): void {
   holding.watch.ended(holding.form, wasHeld ? "unsent" : "noAnswer");
 }
 
+// A 307 or 308, Chromium's own move to https among them, sends the same form again to the new
+// address, so only that address's answer tells that the form was sent.
+const SENDS_AGAIN: ReadonlySet<number> = new Set([307, 308]);
+
 /** Follows how each held form ends, on the session of the tabs. */
 export function followForms(tabs: Session): void {
-  tabs.webRequest.onBeforeRedirect((details) => reached(details.id));
+  tabs.webRequest.onBeforeRedirect((details) => {
+    if (!SENDS_AGAIN.has(details.statusCode)) reached(details.id);
+  });
   tabs.webRequest.onResponseStarted((details) => reached(details.id));
   tabs.webRequest.onCompleted((details) => released.delete(details.id));
   tabs.webRequest.onErrorOccurred((details) => failed(details.id));
