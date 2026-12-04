@@ -7,7 +7,7 @@ import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { choose, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
+import { choose, click, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
 import { heard, kindsShown } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -91,6 +91,34 @@ void test(
       await tab.mouse.click(send.x + 8, send.y + 8);
       await tab.getByText("Application received").waitFor({ timeout: STEP_MS });
       assert.equal(forms.requests.filter((request) => request.submit).length, 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// The owner chose on 2026-12-04 that a button the guard refuses gives the person the tab at once,
+// so ApplyCalm never waits on the agent to hand it over (§4.4).
+void test(
+  "a button the guard refuses gives the person the tab at once, and the agent's next act is refused",
+  LIMIT,
+  async () => {
+    const turn = {
+      calls: [
+        read,
+        click("Send"),
+        choose("Start date", "January"),
+        handoff("button_needs_human", LEFT),
+      ],
+    };
+    const app = await appWith("fill-refused-button", "en", turnsIn("en", HERE, [turn]));
+    try {
+      await toFill(app.page, messagesOf("en"), HERE, "handoff");
+      const [clicked, chose, ...more] = heard(app.userData, "ac_browser_act");
+      assert.deepEqual(more, []);
+      assert.match(JSON.stringify(clicked), /This is for the person/);
+      assert.match(JSON.stringify(chose), /The tab is the person's now/);
+      assert.equal(await tabPage(app, HERE).locator("#start").inputValue(), "");
     } finally {
       await app.close();
     }

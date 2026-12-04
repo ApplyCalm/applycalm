@@ -84,6 +84,10 @@ const REFUSALS = {
     "The page gave no read within 10 seconds, as a page still loading or stopped half built does. Read it once more, and if it gives none again, open the job link or another page.",
 } as const;
 
+// The person took the tab, or it went to them with a button or a form only they may send.
+const PERSONS_TAB =
+  "The tab is the person's now, and ApplyCalm acts on it no more. If you have not handed over yet, call ac_handoff, telling the person what is still to do there. Then end your turn.";
+
 const NAVIGATE_REFUSALS = {
   restricted_site: `${RESTRICTED} The tab stays on the page it was on.`,
   unknown_link:
@@ -97,6 +101,7 @@ const NAVIGATE_REFUSALS = {
     "That address answers with a file, not a page, so the tab stays on the page it was on. Once the job is recorded, ApplyCalm saves the file in the application's downloads folder, which no upload may use.",
   page_asks_to_stay:
     "The page asks to stay, as a page with changes not yet saved does, so the tab stays on it.",
+  persons_tab: PERSONS_TAB,
 } as const;
 
 const ACT_REFUSALS = {
@@ -120,6 +125,7 @@ const ACT_REFUSALS = {
     "A line break in a one-line field would press Enter. Type one line, or use a text box for several.",
   no_such_option:
     "That list has no option with that value or label. Name one the latest read shows.",
+  persons_tab: PERSONS_TAB,
 } as const;
 
 const HANDOFFS = {

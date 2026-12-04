@@ -4,8 +4,12 @@
 import type { WebContents } from "electron";
 import { agentActsOn, agentDrivesPresses, asAgent, personTakes, presses } from "./presses.ts";
 
-/** The words an act of the agent's is refused with once the tab is the person's. */
-const PERSONS = "The tab is the person's now.";
+/** What an act or a move of the agent's throws once the tab is the person's. */
+export class PersonsTab extends Error {
+  constructor() {
+    super("The tab is the person's now.");
+  }
+}
 
 export interface TabOwner {
   /**
@@ -39,7 +43,7 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   page.on("before-mouse-event", input);
   page.on("before-input-event", input);
   const agentMay = () => {
-    if (persons) throw new Error(PERSONS);
+    if (persons) throw new PersonsTab();
   };
   return {
     agentActs: async (act) => {
