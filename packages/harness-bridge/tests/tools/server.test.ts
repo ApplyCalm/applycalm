@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { addEntry, type Entry } from "@applycalm/core/profile";
-import { proposeRoute, startRun } from "@applycalm/core/runs";
+import { proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -52,6 +52,8 @@ const CallResult = Schema.Struct({ isError: Schema.Boolean });
 
 interface FitRun {
   readonly server: ToolServer;
+  readonly folder: string;
+  readonly application: number;
   readonly cv: number;
   readonly answered: number[];
 }
@@ -78,7 +80,7 @@ async function withFitRun(body: (run: FitRun) => Promise<void>) {
   const answered: number[] = [];
   const server = await startFitTools({ folder, run }, () => answered.push(1));
   try {
-    await body({ server, cv, answered });
+    await body({ server, folder, application, cv, answered });
   } finally {
     await server.stop();
     rmSync(folder, { recursive: true, force: true });
@@ -102,18 +104,17 @@ void test("startFitTools exposes only the profile and CV tools, and refuses unau
   }));
 
 void test("startFitTools rejects browser, job and route calls while answering CV calls and notifying", () =>
-  withFitRun(async ({ server, cv, answered }) => {
+  withFitRun(async ({ server, folder, application, cv, answered }) => {
     const client = await connect(server);
     for (const forbidden of [
       { name: "ac_browser_act", arguments: { action: { kind: "type", ref: "e1", text: "hi" } } },
-      { name: "ac_browser_navigate", arguments: { target: "job-link" } },
+      { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } },
       { name: "ac_job_record", arguments: JOB },
       { name: "ac_route_propose", arguments: BOARD },
     ]) {
       const reply = await client.call("tools/call", forbidden);
-      const isToolError =
-        reply.error !== undefined || Schema.decodeUnknownSync(CallResult)(reply.result).isError;
-      assert.equal(isToolError, true, `${forbidden.name} should not exist on fit server`);
+      assert.notEqual(reply.error, undefined, `${forbidden.name} should fail as unregistered`);
+      assert.equal(reply.result, undefined, `${forbidden.name} should return no tool result`);
     }
     const before = answered.length;
     const reply = await client.call("tools/call", {
@@ -123,4 +124,8 @@ void test("startFitTools rejects browser, job and route calls while answering CV
     assert.equal(reply.error, undefined);
     assert.equal(Schema.decodeUnknownSync(CallResult)(reply.result).isError, false);
     assert.ok(answered.length > before);
+    const events = (await store(folder, runsOf(application))).flatMap((one) =>
+      one.events.map((event) => event.kind),
+    );
+    assert.deepEqual(events, ["agent", "fit"]);
   }));
