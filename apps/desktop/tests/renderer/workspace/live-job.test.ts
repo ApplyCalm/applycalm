@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedEvent, JobRun, JobView } from "../../../src/shared/job.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
+import { view as fillView } from "./fill-view.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = "https://kestrelmaps.example/careers/frontend-maps";
@@ -29,19 +30,7 @@ const view = (
   working = false,
   application = unread,
   messages: JobView["messages"] = [],
-): JobView => ({
-  application,
-  runs,
-  working,
-  codexVersion: "0.173.0",
-  fit: null,
-  cvs: [],
-  tailored: null,
-  drives: false,
-  personsTab: false,
-  fillDue: false,
-  messages,
-});
+): JobView => ({ ...fillView(runs, { working, fillDue: false }), application, messages });
 const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
   state,
   startedAt: at(0),

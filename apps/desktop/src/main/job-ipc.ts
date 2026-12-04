@@ -8,6 +8,7 @@ import { keepMessage, messagesOf } from "@applycalm/core/messages";
 import { answerQuestion } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
+import { dropForms } from "@applycalm/browser-engine/held";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -21,6 +22,7 @@ import {
   CvApprovalSchema,
   type CvChoice,
   CvChoiceSchema,
+  HeldSendSchema,
   type JobView,
   type QuestionAnswer,
   QuestionAnswerSchema,
@@ -34,6 +36,7 @@ import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
 import type { ProviderStore } from "./codex-provider.ts";
 import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { savedPrint } from "./cv-saved.ts";
+import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
 import { messagesTo } from "./job-next.ts";
 import type { JobRuns } from "./job-run.ts";
@@ -53,6 +56,8 @@ export interface JobServices {
   readonly changed: (application: number) => void;
   /** The tab the agent's turns drive. */
   readonly tab: () => WebContents;
+  /** The lines of the forms the guard held, with Send it (ARCHITECTURE §4.4). */
+  readonly held: HeldLines;
 }
 
 /** The application `id` as stored, and its runs, the first first. */
@@ -78,7 +83,8 @@ const storedJob = (id: number) =>
     };
   });
 
-async function jobView({ runs, workspace, files }: JobServices, id: number): Promise<JobView> {
+async function jobView(services: JobServices, id: number): Promise<JobView> {
+  const { runs, workspace, files, held } = services;
   const stored = await workspace(storedJob(id));
   return {
     application: listedOf(stored.application),
@@ -101,6 +107,7 @@ async function jobView({ runs, workspace, files }: JobServices, id: number): Pro
     personsTab: runs.personsTab(id),
     fillDue: stored.due === "fill",
     messages: stored.messages,
+    heldOpen: held.open(id),
   };
 }
 
@@ -119,11 +126,12 @@ async function again(services: JobServices, id: number): Promise<void> {
 }
 
 /**
- * The person's Hand back: their presses in the tab before it count no more (ARCHITECTURE §4.4),
- * the application is in progress again, and the fill turn goes on.
+ * The person's Hand back: their presses in the tab before it count no more, and every form still
+ * held is dropped (ARCHITECTURE §4.4). The application is in progress again, and the fill goes on.
  */
 async function handedBack(services: JobServices, id: number): Promise<void> {
   personHandsBack(services.tab());
+  dropForms();
   await services.workspace(handBack(id));
   services.changed(id);
   await again(services, id);
@@ -251,6 +259,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   });
   handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, Number(id)));
+  handle(window, CHANNELS.sendHeldForm, HeldSendSchema, ({ application, form }) => {
+    services.held.send(Number(application), form);
+  });
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
     answeredQuestion(services, answering, given),
   );
