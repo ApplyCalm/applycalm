@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, STEP_MS, startApp, watchFront } from "./app.ts";
 import { appWith, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
 import {
   browserBar,
@@ -152,6 +152,52 @@ void test(
       assert.equal(sent(), before + 1);
     } finally {
       await app.close();
+    }
+  },
+);
+
+/** Reads the page until the form server has had `count` forms since it began. */
+async function untilSent(page: Page, count: number): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  const looks = async (): Promise<void> => {
+    if (sent() >= count) return;
+    if (Date.now() > deadline) throw new Error("The site had no form in time");
+    // Each read of the page lets the form server take what has come.
+    await page.evaluate(() => null);
+    return looks();
+  };
+  return looks();
+}
+
+void test(
+  "in en, a form Send it let go just before the app quit says the site gave no answer once the app starts again",
+  LIMIT,
+  async () => {
+    const never = forms.pageUrl("choice-posts-never");
+    const app = await appWith("held-let-go-quit", "en", turnsIn("en", never, [CHOICE_TURN]));
+    const say = messagesOf("en");
+    const before = sent();
+    const id = await (async () => {
+      try {
+        await toFill(app.page, say, never, "handoff");
+        const card = await heldCard(app.page, say);
+        await card.getByRole("button", { name: say("feed.sendIt") }).click();
+        // The site has the form and never answers it, so the app quits before any answer.
+        await untilSent(app.page, before + 1);
+        return shownId(app.page);
+      } finally {
+        await app.close();
+      }
+    })();
+    const again = await startApp(app.userData, { language: "en", appearance: "light" });
+    try {
+      await openAgain(again.page, id);
+      await again.page
+        .getByText(say("feed.heldNoAnswer", { site: SITE }))
+        .waitFor({ timeout: STEP_MS });
+      assert.equal(sent(), before + 1);
+    } finally {
+      await again.close();
     }
   },
 );
