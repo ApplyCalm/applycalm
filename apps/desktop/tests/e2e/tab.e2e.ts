@@ -4,7 +4,15 @@ import { createServer } from "node:net";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { type PageName, startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, type RunningApp, shown, startApp, watchFront } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  type RunningApp,
+  shown,
+  startApp,
+  watchFront,
+  shownWhen,
+} from "./app.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -164,7 +172,8 @@ void test(
       await field.fill(forms.pageUrl("account"));
       // The page moves its own address, as a file a load answers with does when it ends.
       await tabPage(app, "greenhouse").evaluate(() => history.pushState(null, "", "/moved"));
-      await app.page.waitForFunction(
+      await shownWhen(
+        app.page,
         () => document.querySelector("button[aria-label=Back]")?.hasAttribute("disabled") === false,
       );
       assert.equal(await field.inputValue(), forms.pageUrl("account"));

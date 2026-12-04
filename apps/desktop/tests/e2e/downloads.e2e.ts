@@ -16,6 +16,7 @@ import {
   startApp,
   STEP_MS,
   watchFront,
+  shownAt,
 } from "./app.ts";
 import { firstTurnCalls, JOB, runsShown, send, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -160,7 +161,7 @@ for (const [when, calls, kept] of [
       const app = await startApp(userData, { language: "en", appearance: "light" });
       try {
         await send(app.page, say, FILE);
-        await app.page.waitForURL(/workspace\/\d+/, { timeout: STEP_MS });
+        await shownAt(app.page, /workspace\/\d+/, { timeout: STEP_MS });
         assert.deepEqual(await untilDownloads(app.page, 1), [{ file: "cv.pdf", kept }]);
         await feedLine(app.page, say(kept ? "feed.downloaded" : "feed.notDownloaded"), "cv.pdf");
         assert.deepEqual(Object.values(keptIn(userData)), kept ? [["cv.pdf"]] : []);

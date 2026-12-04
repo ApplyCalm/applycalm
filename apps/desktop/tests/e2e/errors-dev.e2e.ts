@@ -15,6 +15,7 @@ import {
   startDevApp,
   watchFront,
 } from "./app.ts";
+import { plantOffLine } from "./plants.ts";
 
 const desktop = fileURLToPath(new URL("../..", import.meta.url));
 const neverInFront = watchFront();
@@ -64,3 +65,13 @@ void test(
     neverInFront();
   },
 );
+
+void test("the dev build's page is reviewed as the built app's is", LIMIT, async () => {
+  const page = app?.page;
+  assert.ok(page !== undefined);
+  await page.evaluate(plantOffLine);
+  await assert.rejects(
+    shown(page.locator("#planted"), { timeout: STEP_MS }),
+    /"Saffron Pay" at .*off one line/,
+  );
+});

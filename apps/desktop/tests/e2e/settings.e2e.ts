@@ -15,6 +15,8 @@ import {
   shown,
   startApp,
   watchFront,
+  shownAt,
+  shownWhen,
 } from "./app.ts";
 
 /** Starts the app and opens its Settings page, closing the app when that fails. */
@@ -69,9 +71,10 @@ void test("a chosen appearance applies at once and survives a restart", LIMIT, a
   try {
     const dark = radios(first.page, "Appearance").filter({ hasText: "Dark" });
     await dark.click();
+    // The page turns dark a moment after the choice is saved, and is reviewed once it has.
+    await shownWhen(first.page, () => matchMedia("(prefers-color-scheme: dark)").matches);
     // The choice shows as current only once the main process has saved it.
     await shown(dark.and(first.page.locator("[aria-checked=true]")));
-    await first.page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
   } finally {
     await first.close();
   }
@@ -294,7 +297,7 @@ void test("the page can load its own address again", LIMIT, async () => {
   const app = await startOnSettings(freshFolder("own-address"), ENGLISH);
   try {
     await app.page.evaluate(() => location.assign("./index.html?again"));
-    await app.page.waitForURL("applycalm://app/index.html?again");
+    await shownAt(app.page, "applycalm://app/index.html?again");
     await shown(app.page.locator("[data-screen]"));
   } finally {
     await app.close();

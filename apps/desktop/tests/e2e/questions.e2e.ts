@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, shown, STEP_MS, watchFront, shownWhen } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { browserBar, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { endings, follows, shownId, untilKind } from "./job-steps.ts";
@@ -42,7 +42,7 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(await bar.getByRole("button", { name: say("browser.handBack") }).count(), 0);
         const header = page.locator("header");
         await header.getByRole("button", { name: say("workspace.goToQuestion") }).click();
-        await page.waitForFunction(() => document.activeElement instanceof HTMLTextAreaElement);
+        await shownWhen(page, () => document.activeElement instanceof HTMLTextAreaElement);
         await answer.fill(ANSWER);
         await card.getByRole("checkbox", { name: say("question.save") }).click();
         await card.getByRole("button", { name: say("question.send") }).click();

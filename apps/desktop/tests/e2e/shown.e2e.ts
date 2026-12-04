@@ -3,24 +3,13 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
+import { plantOffLine, plantSlowFade, plantStillFade } from "./plants.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
 });
-
-/** Three lines of one column, the last 2 px in from the others: off the line they share. */
-function plantOffLine(): void {
-  const column = document.createElement("div");
-  column.id = "planted";
-  for (const [at, words] of ["Orchard Lane", "Kestrel Maps", "Saffron Pay"].entries()) {
-    const line = column.appendChild(document.createElement("p"));
-    line.textContent = words;
-    if (at === 2) line.style.marginInlineStart = "2px";
-  }
-  (document.querySelector("[data-part=agent]") ?? document.body).prepend(column);
-}
 
 void test("a wait fails on a flaw in the app's own page, and not on a site's", LIMIT, async () => {
   const app = await startApp(freshFolder("shown"), { language: "en", appearance: "light" });
@@ -41,6 +30,19 @@ void test("a wait fails on a flaw in the app's own page, and not on a site's", L
     await shown(site.locator("#planted"));
     await app.page.evaluate(plantOffLine);
     await assert.rejects(shown(app.page.locator("#planted")), /"Saffron Pay" at .*off one line/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a wait whose page still moves past the wait's limit fails at once", LIMIT, async () => {
+  const app = await startApp(freshFolder("shown-slow"), { language: "en", appearance: "light" });
+  try {
+    await shown(app.page.locator("[data-screen]"));
+    await app.page.evaluate(plantSlowFade);
+    await assert.rejects(shown(app.page.locator("#slow"), { timeout: 2000 }), /runs past/);
+    await app.page.evaluate(plantStillFade);
+    await assert.rejects(shown(app.page.locator("#still"), { timeout: 2000 }), /runs past/);
   } finally {
     await app.close();
   }
