@@ -1,0 +1,8 @@
+{
+  "name": "spike-held-post",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "electron": "45.4.1"
+  }
+}
