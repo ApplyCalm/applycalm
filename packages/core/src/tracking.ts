@@ -1,7 +1,7 @@
 // The person's own moves of an application, by Mark as applied or "Move to", and the record it
 // keeps (PRD, Journey B step 9; DESIGN.md, The record of an application). Claude chose these while
 // the owner was away (PROGRESS, Questions 16).
-import { writeFile } from "node:fs/promises";
+import { writePrivateFile } from "./private-file.ts";
 import { join } from "node:path";
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -114,5 +114,7 @@ export const keepAnswersFile = (workspace: string, application: number) =>
       return yield* Effect.die(new Error(`Application ${application} has no folder.`));
     const answers = yield* givenAnswers(application);
     const text = `${JSON.stringify(answers, null, 2)}\n`;
-    return yield* Effect.promise(() => writeFile(join(workspace, dir, "answers.json"), text));
+    return yield* Effect.promise(() =>
+      writePrivateFile(join(workspace, dir, "answers.json"), text),
+    );
   });

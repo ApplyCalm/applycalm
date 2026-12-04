@@ -1,6 +1,7 @@
 // The person's applications, one for each job (ARCHITECTURE §6.2; PRD, Journey B).
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { writePrivateFile } from "./private-file.ts";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
@@ -179,7 +180,7 @@ export const recordJob = (workspace: string, id: number, job: JobRecord) =>
     const dir =
       workspaceDir ??
       (yield* Effect.promise(() => makeFolder(workspace, folderName(createdAt, job), id)));
-    yield* Effect.promise(() => writeFile(join(workspace, dir, "job.md"), jobFile(job)));
+    yield* Effect.promise(() => writePrivateFile(join(workspace, dir, "job.md"), jobFile(job)));
     const columns = {
       company: job.company,
       role_title: job.role,

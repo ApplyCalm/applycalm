@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect, Layer } from "effect";
@@ -40,13 +40,20 @@ function staged(folder: string, name: string, text: string): string {
   return file;
 }
 
-void test("a download is kept in the application's downloads folder under the page's name", () =>
+void test("a download is kept in the application's downloads folder under the page's name, as 0600", () =>
   inFolder(async (folder) => {
     const application = join(folder, "applications", "orchard-lane");
     const file = staged(folder, "0f3a", "%PDF-1.4 the job's benefits");
-    assert.equal(await keepDownload(file, application, "benefits.pdf"), "benefits.pdf");
+    chmodSync(file, 0o644);
+    const previous = process.umask(0o022);
+    try {
+      assert.equal(await keepDownload(file, application, "benefits.pdf"), "benefits.pdf");
+    } finally {
+      process.umask(previous);
+    }
     const kept = join(application, "downloads", "benefits.pdf");
     assert.equal(readFileSync(kept, "utf8"), "%PDF-1.4 the job's benefits");
+    assert.equal(statSync(kept).mode & 0o777, 0o600);
   }));
 
 void test("a download never takes the name of a file already there, whose bytes stay as they were", () =>

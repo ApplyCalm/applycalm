@@ -5,6 +5,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { restrictFile } from "./private-file.ts";
 import { append, runsOf } from "./runs.ts";
 
 /** The name a page gave a file, as a name in the downloads folder: its last part only. */
@@ -34,7 +35,9 @@ export async function keepDownload(staged: string, folder: string, name: string)
     const file = tried === 0 ? kept : `${stem} (${tried})${extension}`;
     try {
       // COPYFILE_EXCL fails on a file already there, so no check can race the copy.
-      await copyFile(staged, join(into, file), constants.COPYFILE_EXCL);
+      const destination = join(into, file);
+      await copyFile(staged, destination, constants.COPYFILE_EXCL);
+      await restrictFile(destination);
       return file;
     } catch (cause) {
       if (!taken(cause)) throw cause;

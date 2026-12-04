@@ -2,7 +2,7 @@
 // step 9; DESIGN.md, The record of an application). Claude chose these while the owner was away
 // (PROGRESS, Questions 16).
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
@@ -167,7 +167,9 @@ void test("answers.json in the application's folder holds each answer given so f
       await atTime(folder, NOW, answerQuestion(application, { number, text, save: false }));
       await inStore(folder, keepAnswersFile(folder, application));
       const dir = await inStore(folder, applicationFolder(application));
-      return JSON.parse(await readFile(join(folder, dir ?? "", "answers.json"), "utf8"));
+      const file = join(folder, dir ?? "", "answers.json");
+      assert.equal((await stat(file)).mode & 0o777, 0o600);
+      return JSON.parse(await readFile(file, "utf8"));
     };
     assert.deepEqual(await give(2, "From 1 March"), [{ question: START, answer: "From 1 March" }]);
     assert.deepEqual(await give(1, ANSWER), [

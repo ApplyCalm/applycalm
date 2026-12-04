@@ -1,9 +1,10 @@
 // Approve CV (ARCHITECTURE §7, steps 3 and 4): the chosen CV with the changes kept, as resume.pdf
 // in the application's folder, beside resume.json and an Arabic CV's resume.docx (§12.4). The JSON
 // keeps the card as approved, so a later edit of My profile leaves that record (Questions 13).
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { listCvs } from "@applycalm/core/cvs";
+import { writePrivateFile } from "@applycalm/core/private-file";
 import { listEntries, loadProfile } from "@applycalm/core/profile";
 import type { RunEvent } from "@applycalm/core/run-events";
 import { approveTailoring, NoTailoringWaiting, waitingTailoring } from "@applycalm/core/tailor";
@@ -56,9 +57,9 @@ export async function approveCv(
   const { waiting, source, at } = await files.workspace(toApprove(files, application));
   const printed = tailoredPrint(source, waiting.patches, kept);
   const card = tailoredCard(source, waiting.patches);
-  await writeFile(join(at, "resume.pdf"), await printCv(printed, await files.faces()));
-  if (printed.language === "ar") await writeFile(join(at, "resume.docx"), cvDocx(printed));
-  await writeFile(join(at, SAVED), `${JSON.stringify({ printed, card }, null, 2)}\n`);
+  await writePrivateFile(join(at, "resume.pdf"), await printCv(printed, await files.faces()));
+  if (printed.language === "ar") await writePrivateFile(join(at, "resume.docx"), cvDocx(printed));
+  await writePrivateFile(join(at, SAVED), `${JSON.stringify({ printed, card }, null, 2)}\n`);
   await files.workspace(approveTailoring(application, kept, "resume.pdf"));
 }
 

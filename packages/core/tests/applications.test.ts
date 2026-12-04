@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { inspect } from "node:util";
@@ -131,10 +131,9 @@ void test("a recorded job keeps its company, role and fit, and its description i
     assert.deepEqual(await keptJob(folder), [{ fit: JSON.stringify(JOB.fit), dir }]);
     // The job and its fit lead the file as data, so the file holds no words of the interface.
     const head = JSON.stringify({ company: JOB.company, role: JOB.role, fit: JOB.fit });
-    assert.equal(
-      readFileSync(join(folder, dir, "job.md"), "utf8"),
-      `---\n${head}\n---\n\n${JOB.description}\n`,
-    );
+    const jobPath = join(folder, dir, "job.md");
+    assert.equal(readFileSync(jobPath, "utf8"), `---\n${head}\n---\n\n${JOB.description}\n`);
+    assert.equal(statSync(jobPath).mode & 0o777, 0o600);
   }));
 
 void test("a second record of the job replaces the first and keeps its folder", () =>

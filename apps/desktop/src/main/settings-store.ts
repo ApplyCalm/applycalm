@@ -1,4 +1,5 @@
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, rename } from "node:fs/promises";
+import { writePrivateFile } from "@applycalm/core/private-file";
 import {
   firstSupportedLanguage,
   isSettings,
@@ -52,10 +53,7 @@ export async function readSettings(
  */
 export async function writeSettings(file: string, settings: Settings): Promise<void> {
   const next = `${file}.next`;
-  await writeFile(next, `${JSON.stringify(settings, null, 2)}\n`, {
-    encoding: "utf8",
-    flush: true,
-  });
+  await writePrivateFile(next, `${JSON.stringify(settings, null, 2)}\n`, { flush: true });
   await rename(next, file);
 }
 
