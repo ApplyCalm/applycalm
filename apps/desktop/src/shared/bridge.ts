@@ -4,6 +4,7 @@ import type { ListedApplication } from "./applications.ts";
 import type { Bounds, TabState } from "./browser.ts";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvRow } from "./cvs.ts";
+import type { ErrorsSeen } from "./errors.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
 import type {
@@ -76,6 +77,10 @@ export const CHANNELS = {
   editSavedAnswer: "answers:edit",
   removeSavedAnswer: "answers:remove",
   jobChanged: "job:changed",
+  getErrors: "errors:get",
+  dismissErrors: "errors:dismiss",
+  showErrorLog: "errors:show-log",
+  errorsChanged: "errors:changed",
 } satisfies Record<string, string>;
 
 export interface ApplyCalmBridge {
@@ -184,4 +189,12 @@ export interface ApplyCalmBridge {
   readonly removeSavedAnswer: (id: string) => Promise<void>;
   /** Calls `listener` with each application whose feed changed, and returns the way to stop. */
   readonly onJobChanged: (listener: (application: string) => void) => () => void;
+  /** The errors nothing caught since the app started or the person dismissed them, if any. */
+  readonly getErrors: () => Promise<ErrorsSeen | undefined>;
+  /** The person's Dismiss: the page shows none until the next error. */
+  readonly dismissErrors: () => Promise<void>;
+  /** The person's Show log file: the system's file manager opens its folder, with it chosen. */
+  readonly showErrorLog: () => Promise<void>;
+  /** Calls `listener` at each error nothing caught, and returns the way to stop. */
+  readonly onErrorsChanged: (listener: () => void) => () => void;
 }
