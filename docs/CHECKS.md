@@ -65,7 +65,7 @@ The number is the rule's number in AGENTS.md.
 
 ### Commit rules
 
-The commit-msg hook runs `checks/run-commit.ts` on the staged files and the message. CI runs it on every commit of a pull request. A commit that changes only documents is not judged. Both were seen to block a real commit on 2026-11-30:
+The commit-msg hook runs `checks/run-commit.ts` on the staged files and the message. CI runs it on every commit of a pull request. A commit that changes only documents is not judged. A file on a judge path counts as code, so a commit that changes only `checks/judge-paths.txt` or `checks/skip-list.txt` needs a `Verified:` line and a change to PROGRESS.md. Both were seen to block a real commit on 2026-11-30:
 
 - A commit of `package.json` and `bun.lock` with the message "Add the root workspace" was refused with ``[verified-line] The commit changes code (bun.lock) and its message has no `Verified:` line.`` and `[handover] The commit changes code and leaves PROGRESS.md as it was.`
 - A commit of `checks/pins.ts` and `bun.lock` was refused with `[judge] The commit changes a check (checks/pins.ts) and the code it judges (bun.lock).`
@@ -177,6 +177,8 @@ The accessibility scanner, the pictures and the other measures stay in the measu
 - The design review runs at the waits for a screen. The helpers that read a stored run until it changes, such as `untilKind` and `untilEnded`, wait for data and review nothing. The next wait for a screen reviews the page.
 - `shownAt` reviews once the address matches. The page draws a change of its hash in a task of its own, so a wait for `#workspace/…` can review the screen before it. A later wait in the test reviews the Workspace in the second test of `posting-watch.e2e.ts`. The other such waits in `posting-watch.e2e.ts`, `popups.e2e.ts`, `downloads.e2e.ts` and `fit-card.e2e.ts` have none, so the Workspace in their states goes unreviewed.
 - The wait check reads names written in the code. A wait called by a name kept in a variable, as `card[name]()`, passes.
+- `app.ts` adds the dev build's address to the design review and is no judge path, because it starts the app for every end-to-end test. The last test of `errors-dev.e2e.ts` sees the review fail on the dev page, and that file is no judge path either, because it also tests the error notice. One commit could stop that review and drop its test. That it does not is by eye.
+- The scripts in the root `package.json` pick which tests `bun run check` and `bun run desktop:e2e` run. `package.json` changes with every dependency, so it is no judge path, and a change to which tests run is by eye.
 - Rule 25's check matches text too. A named colour such as `red` or `bg-[red]` passes, and so do a number in a style object such as `width: 12`, which React reads as pixels, and a style value kept in a constant outside the `style` attribute, such as `"1px solid #fff"`.
 
 ## Exceptions
