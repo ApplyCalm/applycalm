@@ -3,7 +3,7 @@
 // takes the tab by a click in it or by Take control, and Hand back goes on. No attempt to submit
 // reaches the form server. Claude chose these while the owner was away (Questions 14).
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -27,6 +27,9 @@ import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
 
 // The job link is the board's own page, so the tab is on the form once the first turn ends.
 const FORM = forms.pageUrl("greenhouse");
@@ -364,7 +367,3 @@ void test(
 );
 
 void test("the app never came to the front while the tests ran", neverInFront);
-
-void test("the form server stops", async () => {
-  await forms.close();
-});
