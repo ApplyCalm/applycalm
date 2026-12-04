@@ -46,7 +46,7 @@ bunx electron ends.ts redirect
 | `leave`    | The tab opens another page            | `onErrorOccurred` with `net::ERR_ABORTED`, for the held id, at once         | Nothing reaches the server.               |
 | `again`    | The page sends its form a second time | The first id ends with `net::ERR_ABORTED`, and the second POST is held anew | Only the second POST reaches the server.  |
 | `stop`     | `stop()` on the page                  | `net::ERR_ABORTED` at once                                                  | Nothing reaches the server.               |
-| `close`    | The tab closes                        | `net::ERR_ABORTED` at once                                                  | Nothing is left to release.               |
+| `close`    | The tab closes                        | `net::ERR_ABORTED` at once                                                  | Nothing reaches the server.               |
 | `redirect` | Nothing: the release sends it         | The 307 comes back to `onBeforeRequest` with the same id                    | The server gets the POST twice, as asked. |
 
 - So `onErrorOccurred` tells ApplyCalm at once that a held form is gone, and the feed line can say so.
