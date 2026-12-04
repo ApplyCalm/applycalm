@@ -256,6 +256,7 @@ My profile holds the facts every CV line cites. Each job, entry, study and certi
 | Approve the CV                                   | "Approve CV", the main action                                                                                                                                                      | CV changes, and the header while they wait    |
 | Answer a question                                | A text box holding the draft, "Send answer", and a "Save for later applications" check box                                                                                         | Question card                                 |
 | Take the browser from the agent, or give it back | "Take control" or "Hand back"                                                                                                                                                      | Browser toolbar, beside the driving mark      |
+| Send a form ApplyCalm held                       | "Send it", which sends that form once                                                                                                                                              | Held-form card                                |
 | Stop the agent                                   | The send button, which reads Stop while the agent works                                                                                                                            | Message box                                   |
 | Write to the agent                               | The message box and its send button                                                                                                                                                | Agent pane, at the bottom                     |
 | Review the filled form                           | "Review the form", which moves the focus to the browser                                                                                                                            | Ready-to-submit card                          |
@@ -265,7 +266,7 @@ My profile holds the facts every CV line cites. Each job, entry, study and certi
 | Save a job seen while browsing                   | "Save this job"                                                                                                                                                                    | Browser toolbar                               |
 | Open another application                         | A row of "Working on"                                                                                                                                                              | Sidebar                                       |
 
-The header holds one main action at a time: the one the application's state asks for. The person presses Submit in the employer's own form, and no control in ApplyCalm submits.
+The header holds one main action at a time: the one the application's state asks for. The person presses Submit in the employer's own form, and no control in ApplyCalm submits but Send it, which sends once a form the page itself sent with no press of the person's, as the owner chose on 2026-12-04 (ARCHITECTURE §4.4).
 
 ### Navigation
 
