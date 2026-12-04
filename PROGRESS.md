@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: the council's third round on 120 and 121 (14 merged findings). 120's fixes are in; next the push, 121's fixes, the replies and the fourth round.
+Now: the council's fourth round on 120 and 121 (31 findings). The judges' fixes are in; next the wait check, the replies and the push.
 
 ## Next
 

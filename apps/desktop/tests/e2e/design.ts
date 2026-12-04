@@ -11,17 +11,25 @@ const NEAR = 12;
 /** Two colours this close (CIE76) look the same, so a fill this close to its ground shows nothing. */
 const SAME = 1;
 
-/** The first fill under `index` that is not see-through, its own included. */
-function groundOf(all: readonly Drawn[], index: number): string {
-  for (let at = all[index]; at !== undefined; at = all[at.parent])
-    if (opaque(at.fill)) return at.fill;
+/**
+ * The first fill under `index` that is not see-through, its own included, at rest or with the
+ * pointer on it, which is on every part around it too. The page's own fill stays as it is.
+ */
+function groundOf(all: readonly Drawn[], index: number, pointer = false): string {
+  for (let at = all[index]; at !== undefined; at = all[at.parent]) {
+    const fill = pointer && at.parent >= 0 ? at.hoverFill : at.fill;
+    if (opaque(fill)) return fill;
+  }
   return "rgb(255, 255, 255)";
 }
 
-/** Whether `fill` shows on the ground of the element `parent`: a fill unlike it, or one it shows through. */
-function fillShows(all: readonly Drawn[], fill: string, parent: number): boolean {
+/**
+ * Whether `fill` shows on the ground of the element `parent`, at rest or with the pointer on it:
+ * a fill unlike it, or one it shows through.
+ */
+function fillShows(all: readonly Drawn[], fill: string, parent: number, pointer = false): boolean {
   if (clear(fill)) return false;
-  return !opaque(fill) || difference(fill, groundOf(all, parent)) >= SAME;
+  return !opaque(fill) || difference(fill, groundOf(all, parent, pointer)) >= SAME;
 }
 
 /** Whether `one` draws anything of its own: an edge, a fill unlike its ground, or a shadow. */
@@ -230,7 +238,7 @@ export function edgeFaults(all: readonly Drawn[]): string[] {
     const boxed = one.radius >= 4 && one.box.width >= 24 && one.box.height >= 24;
     // A tab that fills under the pointer shows its corners then.
     const hovered =
-      one.hoverShadow || (one.parent >= 0 && fillShows(all, one.hoverFill, one.parent));
+      one.hoverShadow || (one.parent >= 0 && fillShows(all, one.hoverFill, one.parent, true));
     if (boxed && one.control === "" && !draws(all, one) && !hovered)
       faults.push(`${one.name} has corners of ${one.radius} px that no edge, fill or shadow shows`);
   });
