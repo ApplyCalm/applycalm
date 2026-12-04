@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { textOf } from "@applycalm/resume-engine/extract";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, importCvs, importTurn, LUMEN, toFitCard } from "./fit-steps.ts";
 import { read, type, untilEnded } from "./fill-steps.ts";
 import { firstTurnCalls, runsShown, untilKind } from "./job-steps.ts";
@@ -73,7 +73,7 @@ async function toCvCard(page: Page, say: Say, summary: string) {
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: say("cv.title") }) })
     .last();
-  await card.getByText(summary).waitFor({ timeout: STEP_MS });
+  await shown(card.getByText(summary), { timeout: STEP_MS });
   return card;
 }
 
@@ -95,10 +95,7 @@ void test(
       ]);
       const [application] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(application?.status, "needsYou");
-      await page
-        .locator("header")
-        .getByRole("button", { name: say("workspace.approveCv") })
-        .waitFor();
+      await shown(page.locator("header").getByRole("button", { name: say("workspace.approveCv") }));
     } finally {
       await app.close();
     }
@@ -133,7 +130,7 @@ for (const language of ["en", "ar"] as const) {
           .locator("header")
           .getByRole("button", { name: say("workspace.approveCv") })
           .click();
-        await card.getByText(say("cv.dropped"), { exact: true }).waitFor({ timeout: STEP_MS });
+        await shown(card.getByText(say("cv.dropped"), { exact: true }), { timeout: STEP_MS });
         const folder = applicationFolder(app.userData);
         const text = await readBack(folder, language);
         // The kept changes print, and the skills keep their order, since the person dropped it.
@@ -160,10 +157,10 @@ void test("Approve CV that saves no PDF says so, and the next press saves it", L
     mkdirSync(blocked);
     const approve = card.getByRole("button", { name: say("workspace.approveCv") });
     await approve.click();
-    await card.getByRole("alert").getByText(say("cv.saveFailed")).waitFor({ timeout: STEP_MS });
+    await shown(card.getByRole("alert").getByText(say("cv.saveFailed")), { timeout: STEP_MS });
     rmSync(blocked, { recursive: true });
     await approve.click();
-    await card.getByText(say("cv.kept"), { exact: true }).first().waitFor({ timeout: STEP_MS });
+    await shown(card.getByText(say("cv.kept"), { exact: true }).first(), { timeout: STEP_MS });
     assert.equal(await card.getByRole("alert").count(), 0);
     assertInOrder(await readBack(applicationFolder(app.userData), "en"), [WRITTEN.en.summary]);
   } finally {
@@ -193,8 +190,8 @@ void test(
       await importCvs(page);
       const fit = await toFitCard(page, say, { link: FORM, form: FORM });
       await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-      await page.getByText(say("run.ended.stopped")).waitFor({ timeout: STEP_MS });
-      await page.getByText(WRITTEN.en.summary).waitFor();
+      await shown(page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
+      await shown(page.getByText(WRITTEN.en.summary));
       await page.getByRole("button", { name: say("run.tryAgain") }).click();
       // No turn is due while the changes wait, so the person's Approve CV starts the next one.
       await page

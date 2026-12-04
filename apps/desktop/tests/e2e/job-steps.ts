@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import type { FeedEvent } from "../../src/shared/job.ts";
-import { fakeRepliesFile, fakeTasksFile, STEP_MS } from "./app.ts";
+import { fakeRepliesFile, fakeTasksFile, shown, STEP_MS } from "./app.ts";
 import type { Say } from "./messages.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -42,7 +42,7 @@ export async function send(page: Page, say: Say, text: string): Promise<void> {
 export async function siteCard(page: Page, say: Say, form: string) {
   const card = page.locator("article").filter({ hasText: say("site.question") });
   const { host, pathname } = new URL(form);
-  await card.getByText(`${host}${pathname}`).waitFor({ timeout: STEP_MS });
+  await shown(card.getByText(`${host}${pathname}`), { timeout: STEP_MS });
   return card;
 }
 

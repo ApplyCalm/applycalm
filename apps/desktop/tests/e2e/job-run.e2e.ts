@@ -8,7 +8,15 @@ import { writeFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { fakeHarnessFile, freshFolder, LIMIT, startApp, STEP_MS, watchFront } from "./app.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import { click } from "./fill-steps.ts";
 import {
   endings,
@@ -48,20 +56,20 @@ for (const language of ["en", "ar"] as const) {
       try {
         const { page } = app;
         await send(page, say, LINK);
-        await page.getByRole("heading", { name: JOB.role }).waitFor({ timeout: STEP_MS });
-        await page.getByText(LINK, { exact: true }).waitFor();
+        await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+        await shown(page.getByText(LINK, { exact: true }));
         await (
           await siteCard(page, say, FORM)
         )
           .getByRole("button", { name: say("site.reject") })
           .click();
-        await page.getByText(say("site.refused"), { exact: true }).waitFor({ timeout: STEP_MS });
+        await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
         // The agent looks again, and the fake asks about the same site, which the person confirms.
         const again = await siteCard(page, say, FORM);
         await again.getByRole("button", { name: say("site.confirm") }).click();
-        await page.getByText(say("site.confirmed"), { exact: true }).waitFor({ timeout: STEP_MS });
+        await shown(page.getByText(say("site.confirmed"), { exact: true }), { timeout: STEP_MS });
         // The person has no CV, so no fit turn runs, and the feed says so.
-        await page.getByText(say("run.ended.noCv")).waitFor({ timeout: STEP_MS });
+        await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
         assert.deepEqual(
           (await answers(page)).map((event) => event.kind === "siteAnswer" && event.confirmed),
           [false, true],
@@ -93,7 +101,7 @@ void test(
     try {
       await send(app.page, say, "https://www.linkedin.com/jobs/view/4012345678");
       const title = say("run.restricted.title", { site: "linkedin.com" });
-      await app.page.getByRole("heading", { name: title }).waitFor({ timeout: STEP_MS });
+      await shown(app.page.getByRole("heading", { name: title }), { timeout: STEP_MS });
       const find = app.page.getByRole("button", { name: say("run.restricted.find") });
       assert.equal(await find.isDisabled(), true);
       // An off button loses its accent, as the empty message box's off Send does.
@@ -124,17 +132,17 @@ void test(
       await send(page, say, LINK);
       const stop = page.getByRole("button", { name: say("composer.stop") });
       await stop.click({ timeout: STEP_MS });
-      await page.getByText(say("run.ended.byPerson")).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
       assert.deepEqual(await endings(page), ["ended: byPerson"]);
       // Two presses of Try again: the second turn stops the first, and works on.
       await page.evaluate(async (id) => {
         await Promise.all([window.applycalm.tryJobAgain(id), window.applycalm.tryJobAgain(id)]);
       }, shownId(page));
-      await page.getByText(say("run.ended.stopped")).waitFor({ timeout: STEP_MS });
-      await stop.waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
+      await shown(stop, { timeout: STEP_MS });
       assert.deepEqual(await endings(page), ["ended: byPerson", "failed: stopped", "working"]);
       await stop.click();
-      await page.getByText(say("run.ended.byPerson")).nth(1).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
     } finally {
       await app.close();
     }
@@ -155,15 +163,15 @@ void test(
       const { page } = app;
       await send(page, say, LINK);
       const stop = page.getByRole("button", { name: say("composer.stop") });
-      await stop.waitFor({ timeout: STEP_MS });
-      await page.getByRole("heading", { name: JOB.role }).waitFor({ timeout: STEP_MS });
+      await shown(stop, { timeout: STEP_MS });
+      await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
       const evidence = CALLS[3]?.arguments;
       if (evidence === undefined || !("evidence" in evidence)) throw new Error("No route call");
-      await page.getByText(evidence.evidence).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(evidence.evidence), { timeout: STEP_MS });
       assert.ok(await stop.isVisible());
       assert.deepEqual(await endings(page), ["working"]);
       await stop.click();
-      await page.getByText(say("run.ended.byPerson")).waitFor({ timeout: STEP_MS });
+      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
     } finally {
       await app.close();
     }
@@ -184,7 +192,7 @@ void test(
     const app = await startApp(userData, { language: "en", appearance: "light" });
     try {
       await send(app.page, messagesOf("en"), link);
-      await app.page.getByRole("heading", { name: JOB.role }).waitFor({ timeout: STEP_MS });
+      await shown(app.page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
       const [clicked, ...more] = heard(userData, "ac_browser_act");
       assert.deepEqual(more, []);
       assert.match(JSON.stringify(clicked), /This is for the person/);

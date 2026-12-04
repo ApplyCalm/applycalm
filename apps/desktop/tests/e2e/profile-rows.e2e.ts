@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { freshFolder, LIMIT, setPageSize, startApp, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -22,7 +22,7 @@ async function addJobWithEntry(page: Page, say: Say): Promise<void> {
     .click();
   await page.getByLabel(say("entry.name"), { exact: true }).fill("Help pages");
   await page.getByRole("button", { name: say("entry.save") }).click();
-  await profile(page).locator('[data-entry="Orchard Lane · Help pages"]').waitFor();
+  await shown(profile(page).locator('[data-entry="Orchard Lane · Help pages"]'));
 }
 
 /** A study with its last year only, and a certification given by no one named. */
@@ -33,15 +33,15 @@ async function addStudyAndCertification(page: Page, say: Say): Promise<void> {
   await page.getByLabel(say("job.to")).fill("٢٠١٩");
   await page.getByRole("button", { name: say("study.save") }).click();
   const study = profile(page).locator('[data-entry="BSc in Computing"]');
-  await study.waitFor({ timeout: STEP_MS });
+  await shown(study, { timeout: STEP_MS });
   assert.match((await study.textContent()) ?? "", /Northgate College/);
   await page.getByRole("link", { name: say("profile.addCertification") }).click();
   await page.getByRole("button", { name: say("certification.save") }).click();
-  await page.getByText(say("form.required")).waitFor();
+  await shown(page.getByText(say("form.required")));
   await page.getByLabel(say("certification.name")).fill("Web accessibility");
   await page.getByLabel(say("certification.year")).fill("2021");
   await page.getByRole("button", { name: say("certification.save") }).click();
-  await profile(page).locator('[data-entry="Web accessibility"]').waitFor({ timeout: STEP_MS });
+  await shown(profile(page).locator('[data-entry="Web accessibility"]'), { timeout: STEP_MS });
 }
 
 /** Renames the company. The job keeps its entry, which now shows under the new name. */
@@ -52,7 +52,7 @@ async function renameJob(page: Page, say: Say): Promise<void> {
   assert.equal(await company.inputValue(), "Orchard Lane");
   await company.fill("Orchard Lane Ltd");
   await page.getByRole("button", { name: say("job.save") }).click();
-  await profile(page).locator('[data-entry="Orchard Lane Ltd · Help pages"]').waitFor();
+  await shown(profile(page).locator('[data-entry="Orchard Lane Ltd · Help pages"]'));
 }
 
 /** Asks first, keeps the job on Keep, and removes it with its entry on Remove. */
@@ -61,14 +61,14 @@ async function removeJob(page: Page, say: Say): Promise<void> {
   await page.getByRole("link", { name: say("profile.editJob", role) }).click();
   await page.getByRole("button", { name: say("job.remove") }).click();
   const dialog = page.getByRole("alertdialog", { name: say("remove.jobTitle", role) });
-  await dialog.waitFor();
+  await shown(dialog);
   assert.deepEqual(await dialog.locator("li").allInnerTexts(), ["Help pages"]);
-  await dialog.getByText(say("remove.noCvs")).waitFor();
+  await shown(dialog.getByText(say("remove.noCvs")));
   await dialog.getByRole("button", { name: say("remove.cancel") }).click();
-  await dialog.waitFor({ state: "hidden" });
+  await shown(dialog, { state: "hidden" });
   await page.getByRole("button", { name: say("job.remove") }).click();
   await dialog.getByRole("button", { name: say("remove.confirm") }).click();
-  await profile(page).getByText(say("profile.noJobs")).waitFor({ timeout: STEP_MS });
+  await shown(profile(page).getByText(say("profile.noJobs")), { timeout: STEP_MS });
 }
 
 for (const language of ["en", "ar"] as const) {
@@ -87,7 +87,7 @@ for (const language of ["en", "ar"] as const) {
           .locator("[data-part=sidebar]")
           .getByRole("link", { name: say("frame.profile") })
           .click();
-        await profile(app.page).waitFor({ timeout: STEP_MS });
+        await shown(profile(app.page), { timeout: STEP_MS });
         await addJobWithEntry(app.page, say);
         await addStudyAndCertification(app.page, say);
         await renameJob(app.page, say);
@@ -134,7 +134,7 @@ void test(
         location.hash = `profile/${id}/remove`;
       }, jobId);
       const dialog = app.page.getByRole("alertdialog");
-      await dialog.waitFor({ timeout: STEP_MS });
+      await shown(dialog, { timeout: STEP_MS });
       const confirm = dialog.getByRole("button", { name: say("remove.confirm") });
       assert.ok(inside(await confirm.boundingBox()), "Remove lies outside the window");
       const last = dialog.locator("li").last();

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { year } from "../../src/renderer/format.ts";
-import { freshFolder, LIMIT, setPageSize, startApp, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -16,7 +16,7 @@ async function openProfile(page: Page, say: Say): Promise<void> {
     .locator("[data-part=sidebar]")
     .getByRole("link", { name: say("frame.profile") })
     .click();
-  await page.locator('[data-screen="profile"]').waitFor({ timeout: STEP_MS });
+  await shown(page.locator('[data-screen="profile"]'), { timeout: STEP_MS });
 }
 
 const main = (page: Page) => page.locator("[data-screen]");
@@ -25,12 +25,12 @@ const main = (page: Page) => page.locator("[data-screen]");
 async function addContact(page: Page, say: Say): Promise<void> {
   await page.getByRole("button", { name: say("profile.addContact") }).click();
   await page.getByRole("button", { name: say("contact.save") }).click();
-  await page.getByText(say("form.required")).waitFor({ timeout: STEP_MS });
+  await shown(page.getByText(say("form.required")), { timeout: STEP_MS });
   await page.getByLabel(say("contact.name")).fill("Rana Example");
   await page.getByLabel(say("profile.email")).fill("rana@example.com");
   await page.getByLabel(say("profile.languages")).fill("Arabic, native\nEnglish, fluent");
   await page.getByRole("button", { name: say("contact.save") }).click();
-  await page.locator('[data-screen="profile"]').getByText("Rana Example").waitFor();
+  await shown(page.locator('[data-screen="profile"]').getByText("Rana Example"));
 }
 
 async function addJob(page: Page, say: Say, from: string): Promise<void> {
@@ -39,10 +39,10 @@ async function addJob(page: Page, say: Say, from: string): Promise<void> {
   await page.getByLabel(say("job.role")).fill("Support engineer");
   await page.getByLabel(say("job.from")).fill("٢٠٢١");
   await page.getByRole("button", { name: say("job.save") }).click();
-  await page.getByText(say("job.toMissing")).waitFor();
+  await shown(page.getByText(say("job.toMissing")));
   await page.getByRole("checkbox", { name: say("job.current") }).click();
   await page.getByRole("button", { name: say("job.save") }).click();
-  await page.locator('[data-screen="profile"]').getByText(say("profile.toNow", { from })).waitFor();
+  await shown(page.locator('[data-screen="profile"]').getByText(say("profile.toNow", { from })));
 }
 
 /** Saved with a double click, which must still keep one entry. */
@@ -54,7 +54,7 @@ async function addEntry(page: Page, say: Say): Promise<void> {
   await page.getByLabel(say("entry.text")).fill("Wrote the help pages.\nCut the refund tickets.");
   await page.getByLabel(say("entry.skills")).fill("Writing، SQL");
   await page.getByRole("button", { name: say("entry.save") }).dblclick();
-  await page.locator('[data-entry="Orchard Lane · Help pages"]').waitFor({ timeout: STEP_MS });
+  await shown(page.locator('[data-entry="Orchard Lane · Help pages"]'), { timeout: STEP_MS });
   assert.equal(await page.locator('[data-entry="Orchard Lane · Help pages"]').count(), 1);
 }
 
@@ -65,19 +65,19 @@ async function editEntry(page: Page, say: Say): Promise<void> {
   await name.fill("Billing help pages");
   await page.getByRole("checkbox", { name: say("entry.useInCvs") }).click();
   await page.getByRole("button", { name: say("entry.save") }).click();
-  await page.locator('[data-entry="Orchard Lane · Billing help pages"]').waitFor();
+  await shown(page.locator('[data-entry="Orchard Lane · Billing help pages"]'));
 }
 
 async function checkAfterRestart(page: Page, say: Say, from: string): Promise<void> {
   await openProfile(page, say);
-  const shown = main(page);
-  await shown.getByText("Rana Example").waitFor({ timeout: STEP_MS });
+  const profile = main(page);
+  await shown(profile.getByText("Rana Example"), { timeout: STEP_MS });
   assert.equal(await page.locator("[data-part=person]").textContent(), "RRana");
-  const text = (await shown.textContent()) ?? "";
+  const text = (await profile.textContent()) ?? "";
   for (const fact of ["rana@example.com", "English, fluent", "Support engineer"])
     assert.match(text, new RegExp(fact), fact);
   assert.match(text, new RegExp(say("profile.toNow", { from })));
-  const entry = shown.locator('[data-entry="Orchard Lane · Billing help pages"]');
+  const entry = profile.locator('[data-entry="Orchard Lane · Billing help pages"]');
   assert.deepEqual(await entry.locator("li").allTextContents(), ["Writing", "SQL"]);
   assert.match(
     (await entry.textContent()) ?? "",
@@ -102,11 +102,11 @@ for (const language of ["en", "ar"] as const) {
       try {
         await setPageSize(first.page, USUAL);
         await openProfile(first.page, say);
-        await main(first.page).getByText(say("profile.noContact")).waitFor();
+        await shown(main(first.page).getByText(say("profile.noContact")));
         const person = first.page.locator("[data-part=person]");
         assert.equal(await person.textContent(), say("frame.you"));
         await addContact(first.page, say);
-        await person.getByText("Rana", { exact: true }).waitFor({ timeout: STEP_MS });
+        await shown(person.getByText("Rana", { exact: true }), { timeout: STEP_MS });
         await addJob(first.page, say, from);
         await addEntry(first.page, say);
         await editEntry(first.page, say);
@@ -157,7 +157,7 @@ void test("the main process refuses a profile message that fails its check", LIM
     assert.deepEqual(refused, ["rejected", "rejected", "rejected"]);
     const say = messagesOf("en");
     await openProfile(app.page, say);
-    await main(app.page).getByText(say("profile.noContact")).waitFor();
+    await shown(main(app.page).getByText(say("profile.noContact")));
     assert.equal(await main(app.page).getByText("No jobs yet", { exact: false }).count(), 1);
   } finally {
     await app.close();

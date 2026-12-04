@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import {
   browserBar,
@@ -110,7 +110,7 @@ void test(
       await browserBar(app.page)
         .getByRole("button", { name: say("browser.handBack") })
         .click();
-      await app.page.getByText(AGAIN).waitFor({ timeout: STEP_MS });
+      await shown(app.page.getByText(AGAIN), { timeout: STEP_MS });
       const tab = tabPage(app, HERE);
       assert.equal(await tab.locator("#start").inputValue(), "March");
       const send = await tab.getByRole("button", { name: "Send" }).boundingBox();
@@ -121,7 +121,7 @@ void test(
       assert.deepEqual(sent(), []);
       // The person's own click, as Chromium routes a click under the pointer.
       await tab.mouse.click(send.x + 8, send.y + 8);
-      await tab.getByText("Application received").waitFor({ timeout: STEP_MS });
+      await shown(tab.getByText("Application received"), { timeout: STEP_MS });
       assert.equal(sent().length, 1);
     } finally {
       await app.close();
@@ -314,14 +314,15 @@ void test(
     try {
       await toFill(app.page, say, DRAWN);
       const bar = browserBar(app.page);
-      await bar.getByText(say("browser.personDriving")).waitFor({ timeout: STEP_MS });
+      await shown(bar.getByText(say("browser.personDriving")), { timeout: STEP_MS });
       assert.equal((await endings(app.page)).at(-1), "working");
       assert.equal(await bar.getByRole("button", { name: say("browser.takeControl") }).count(), 0);
       await tabPage(app, DRAWN).evaluate(() => window.open("/account") !== null);
       const strip = app.page.getByRole("list", { name: say("browser.tabs") });
-      await strip
-        .locator('button[aria-current="true"]', { hasText: "Orchard Lane account" })
-        .waitFor({ timeout: STEP_MS });
+      await shown(
+        strip.locator('button[aria-current="true"]', { hasText: "Orchard Lane account" }),
+        { timeout: STEP_MS },
+      );
     } finally {
       await app.close();
     }

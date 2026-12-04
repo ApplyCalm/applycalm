@@ -7,7 +7,7 @@ import { isolated } from "../../src/renderer/format.ts";
 import { CVS } from "../../src/renderer/preview/data/cvs.ts";
 import { findEntry } from "../../src/renderer/preview/data/profile.ts";
 import type { Cv } from "../../src/renderer/preview/model.ts";
-import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
 const USUAL = { width: 1280, height: 800 } as const;
@@ -62,9 +62,9 @@ void test("an open CV lists the profile entries it shows, in its order", LIMIT, 
     for (const cv of CVS) {
       const row = app.page.locator(`[data-part=list] a[href="#preview/cv/${cv.id}"]`);
       await row.click();
-      await app.page
-        .locator(`[data-part=list] a[aria-current][href="#preview/cv/${cv.id}"]`)
-        .waitFor();
+      await shown(
+        app.page.locator(`[data-part=list] a[aria-current][href="#preview/cv/${cv.id}"]`),
+      );
       const entries = app.page.locator("[data-part=record] [data-entry]");
       assert.deepEqual(await entries.allTextContents(), entryNames(cv), cv.id);
       const links = await entries.evaluateAll((items) =>
