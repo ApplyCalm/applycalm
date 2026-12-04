@@ -265,6 +265,9 @@ void test(
   },
 );
 
+/** Whether an act's answer is the refusal of a click on a button. */
+const isClick = (reply: string) => /This is for the person/.test(reply);
+
 // Found by the council on #115: an agent that calls two tools at once. The two go one after the
 // other, in either order, and an act after the refused button finds the tab the person's.
 void test(
@@ -281,16 +284,16 @@ void test(
     const app = await appWith("fill-together", "en", turnsIn("en", DRAWN, [turn]));
     try {
       await toFill(app.page, messagesOf("en"), DRAWN, "handoff");
-      const [first, second, ...more] = heard(app.userData, "ac_browser_act").map((reply) =>
-        JSON.stringify(reply),
-      );
-      assert.deepEqual(more, []);
+      const replies = heard(app.userData, "ac_browser_act").map((reply) => JSON.stringify(reply));
+      assert.equal(replies.length, 2);
+      // Each answer is logged as its act ends, so the click refused first can be logged last: the
+      // answers tell which act went first, not their order.
+      assert.equal(replies.filter(isClick).length, 1, "the click is refused");
+      const typed = String(replies.find((reply) => !isClick(reply)));
       const city = await tabPage(app, DRAWN).locator("#city").inputValue();
-      if (/This is for the person/.test(String(first))) {
-        assert.match(String(second), /The tab is the person's now/);
-        assert.equal(city, "");
-      } else {
-        assert.match(String(second), /This is for the person/);
+      if (/The tab is the person's now/.test(typed)) assert.equal(city, "");
+      else {
+        assert.match(typed, /"isError":false/);
         assert.equal(city, "Valencia");
       }
     } finally {
