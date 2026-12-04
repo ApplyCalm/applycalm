@@ -53,6 +53,7 @@ export const readResult = Schema.decodeUnknownSync(
         late: Schema.Unknown,
         mayAfter: Schema.Unknown,
         afterSecondClick: Schema.Number,
+        persons: Schema.Struct({ before: Schema.Boolean, afterClick: Schema.Boolean }),
       }),
       employer: Schema.Record(Schema.String, Schema.Union([Schema.Number, Schema.Boolean])),
       posts: Schema.Record(Schema.String, Schema.String),
