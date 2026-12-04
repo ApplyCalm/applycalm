@@ -46,3 +46,17 @@ export function plantLateFade(): void {
 export function plantEndlessFonts(): void {
   Object.defineProperty(document.fonts, "ready", { value: new Promise(() => undefined) });
 }
+
+/** Two lines, and under them a filled button whose fill starts 8 px before them and its label with them. */
+export function plantFilledButton(): void {
+  const column = document.createElement("div");
+  column.id = "filled";
+  column.style.paddingInlineStart = "16px";
+  for (const words of ["Orchard Lane", "Kestrel Maps"])
+    column.appendChild(document.createElement("p")).textContent = words;
+  const button = column.appendChild(document.createElement("button"));
+  button.textContent = "Saffron Pay";
+  button.style.cssText =
+    "display: block; margin-inline-start: -8px; padding: 4px 8px; border: 0; text-align: start; background: rgb(43, 74, 120); color: white";
+  (document.querySelector("[data-part=agent]") ?? document.body).prepend(column);
+}

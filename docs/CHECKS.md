@@ -146,7 +146,7 @@ Each line is a fault that fails the pass:
 `shown(locator)`, `shownAt(page, address)` and `shownWhen(page, test)` wait as `waitFor`, `waitForURL` and `waitForFunction` do. Then they review the app's own page, or a dev build's page, once its fonts have loaded and every animation that ends has ended. An animation that would still run when the wait's limit is up fails the wait at once. A screen it passed in a run is not reviewed again. A site's page in the tab is not reviewed. Each line is a fault that fails the test:
 
 - A row without the border its siblings have. The row at the end of the line, the chosen row and the row before it may drop it. A row with a part its siblings lack is still a row of their list. One row framed on every side, such as a chip beside plain text, frames only itself.
-- A block or its text a few pixels off the line its neighbours share. An indented block, a row its column sets at the centre or the end, and a message pushed to its end are left out. A control with the pointer on it is read with its fill and without, and passes when either lines up.
+- A block or its text a few pixels off the line its neighbours share. An indented block, a row its column sets at the centre or the end, and a message pushed to its end are left out. Every part is read as it is at rest, without the pointer or the focus on it. The chosen row is read with its fill and without, and passes when either lines up.
 - Text of one size side by side on one row, whose middles stand a few pixels apart.
 - Rows of one list at uneven gaps.
 - Corners that no edge, fill or shadow shows.

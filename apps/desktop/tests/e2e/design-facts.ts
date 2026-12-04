@@ -17,9 +17,7 @@ export interface Seen {
   readonly pieces: readonly Box[];
   readonly tabbable: boolean;
   readonly current: boolean;
-  /** Whether the pointer is over it, or it has the keyboard's focus, or a child of its own does. */
-  readonly pointed: boolean;
-  /** The computed styles a designer looks at, by property name. */
+  /** The computed styles a designer looks at, by property name, as it is at rest. */
   readonly style: Readonly<Record<string, string>>;
 }
 
@@ -57,7 +55,7 @@ export interface Drawn {
   readonly control: "" | "button" | "field";
   /** Whether it, or a child of its own, is the one chosen, as the open row of a list. */
   readonly current: boolean;
-  /** Whether it is chosen, or a control under the pointer or focused, so its fill may be a highlight. */
+  /** Whether it, or a child of its own, is chosen, so its fill may be a highlight. */
   readonly lit: boolean;
   readonly clips: boolean;
   readonly floats: boolean;
@@ -99,7 +97,16 @@ export function seen(properties: readonly string[]): Seen[] {
     if (element.parentElement?.closest('svg, [role="img"], [data-site]')) continue;
     const rect = element.getBoundingClientRect();
     if (!element.checkVisibility() || rect.width < 2 || rect.height < 2) continue;
-    const style = getComputedStyle(element);
+    // The pointer and the focus light an element up, and a copy without them shows it at rest. The
+    // copy is gone before the page paints again.
+    const lit = element !== document.body && element.matches(":hover, :focus, :focus-within");
+    const copy = lit ? element.cloneNode(false) : null;
+    if (copy instanceof Element) element.after(copy);
+    const style = getComputedStyle(copy instanceof Element ? copy : element);
+    const values = Object.fromEntries(
+      properties.map((name) => [name, style.getPropertyValue(name)]),
+    );
+    if (copy instanceof Element) copy.remove();
     let up = element.parentElement;
     while (up !== null && !indexOf.has(up)) up = up.parentElement;
     indexOf.set(element, all.length);
@@ -125,8 +132,7 @@ export function seen(properties: readonly string[]): Seen[] {
       })),
       tabbable: element.hasAttribute("tabindex"),
       current: near.some((one) => one.matches(current)),
-      pointed: near.some((one) => one.matches(":hover, :focus-visible")),
-      style: Object.fromEntries(properties.map((name) => [name, style.getPropertyValue(name)])),
+      style: values,
     });
   }
   return all;
@@ -241,8 +247,7 @@ function drawnOf(one: Seen, parent: Seen | undefined): Drawn {
     columnGap: px(one.style["column-gap"]),
     control,
     current: one.current,
-    // Every block the pointer is over matches :hover, so only a control lights up under it.
-    lit: one.current || (one.pointed && control !== ""),
+    lit: one.current,
     clips: (one.style["overflow"] ?? "visible") !== "visible",
     floats: /^(fixed|absolute|sticky)$/.test(one.style["position"] ?? ""),
   };
