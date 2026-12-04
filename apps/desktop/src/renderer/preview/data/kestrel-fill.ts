@@ -4,7 +4,8 @@
 // only after a button the person presses, and a question about this job only, whose answer the
 // person may not save (Questions 15). On 2026-12-04, a form the page sent with no press of the
 // person's, held by ApplyCalm, and the same form once the person pressed Send it (Next 14). Then
-// the same form not sent, as Hand back dropped it and the agent's next turn began.
+// the same form not sent, as Hand back dropped it and the agent's next turn began. Then the same
+// form with no answer from the site after Send it let it go.
 import type { Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
 import type { RunState } from "./kestrel-run.ts";
 import { KESTREL_APPROVED } from "./kestrel-run.ts";
@@ -231,6 +232,23 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
         ...onForm.feed,
         { kind: "run", at: at(11, 19), seconds: 62, steps: [opened, filledFour, attached, chose] },
         { ...HELD, sent: at(11, 20) },
+      ],
+    },
+  },
+  heldNoAnswer: {
+    unread: false,
+    application: {
+      ...onForm,
+      status: "needsYou",
+      waiting: "form",
+      changed: at(11, 20),
+      agentDriving: false,
+      handBack: true,
+      page: formPage(5),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 62, steps: [opened, filledFour, attached, chose] },
+        { ...HELD, noAnswer: at(11, 20) },
       ],
     },
   },
