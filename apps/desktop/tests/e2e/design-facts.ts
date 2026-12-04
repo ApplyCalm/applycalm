@@ -33,17 +33,27 @@ export interface Drawn {
   readonly rtl: boolean;
   /** The left and right of its own first line of text, or null when it has none or centres it. */
   readonly line: readonly [number, number] | null;
+  /** The top and bottom of its own first line of text, centred or not, or null when it has none. */
+  readonly band: readonly [number, number] | null;
   /** The side it pushes what it holds to, as the person's message in the feed; "" for none. */
   readonly pushes: "" | "left" | "right";
+  /** Where its parent's column sets it across: at the centre, at the end, or "" stretched or at the start. */
+  readonly sits: "" | "centre" | "end";
   readonly icon: boolean;
   /** Top, right, bottom and left: each border's width, 0 when it does not show. */
   readonly borders: readonly number[];
-  readonly borderColour: string;
+  /** Top, right, bottom and left: each border's colour. */
+  readonly borderColours: readonly string[];
   readonly fill: string;
   readonly shadow: boolean;
+  /** The largest of its corners. */
   readonly radius: number;
+  /** Top left, top right, bottom right and bottom left. */
+  readonly corners: readonly number[];
   readonly padding: readonly number[];
+  /** The space between its rows, and between its columns. */
   readonly gap: number;
+  readonly columnGap: number;
   readonly control: "" | "button" | "field";
   /** Whether it, or a child of its own, is the one chosen, as the open row of a list. */
   readonly current: boolean;
@@ -53,32 +63,40 @@ export interface Drawn {
   readonly floats: boolean;
 }
 
-/** Every element of the body that shows, parents before their children. */
-export function seen(): Seen[] {
+const SIDES = ["top", "right", "bottom", "left"] as const;
+const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"] as const;
+
+/** The computed styles a designer looks at, which `seen` reads of each element. */
+export const LOOKED_AT = [
+  "direction",
+  "text-align",
+  "display",
+  "flex-direction",
+  "justify-content",
+  "justify-items",
+  "justify-self",
+  "align-items",
+  "align-self",
+  "background-color",
+  "box-shadow",
+  ...CORNERS.map((corner) => `border-${corner}-radius`),
+  "row-gap",
+  "column-gap",
+  "position",
+  "overflow",
+  ...SIDES.flatMap((side) => [`border-${side}-style`, `border-${side}-color`]),
+  ...SIDES.flatMap((side) => [`border-${side}-width`, `padding-${side}`]),
+];
+
+/** Every element of the body that shows, parents before their children, with its `properties`. */
+export function seen(properties: readonly string[]): Seen[] {
   const all: Seen[] = [];
   const indexOf = new Map<Element, number>();
-  const sides = ["top", "right", "bottom", "left"];
-  const properties = [
-    "direction",
-    "text-align",
-    "display",
-    "flex-direction",
-    "justify-content",
-    "justify-items",
-    "background-color",
-    "box-shadow",
-    "border-top-left-radius",
-    "row-gap",
-    "position",
-    "overflow",
-    ...sides.flatMap((side) => [`border-${side}-style`, `border-${side}-color`]),
-    ...sides.flatMap((side) => [`border-${side}-width`, `padding-${side}`]),
-  ];
   const current =
     '[aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-checked="true"], [data-checked]';
   for (const element of [document.body, ...document.body.querySelectorAll("*")]) {
     // A drawn picture and a site's own page lay out their own parts, by others' rules.
-    if (element.parentElement?.closest('svg, [role="img"], [data-part="page"]')) continue;
+    if (element.parentElement?.closest('svg, [role="img"], [data-site]')) continue;
     const rect = element.getBoundingClientRect();
     if (!element.checkVisibility() || rect.width < 2 || rect.height < 2) continue;
     const style = getComputedStyle(element);
@@ -114,7 +132,6 @@ export function seen(): Seen[] {
   return all;
 }
 
-const SIDES = ["top", "right", "bottom", "left"] as const;
 const FIELD = /^(input|textarea|select)$/;
 const FIELD_ROLE = /^(textbox|combobox)$/;
 const BUTTON = /^(button|a|label|summary)$/;
@@ -168,13 +185,37 @@ function controlOf(one: Seen): Drawn["control"] {
   return BUTTON.test(one.tag) || one.tabbable || BUTTON_ROLE.test(one.role) ? "button" : "";
 }
 
-/** What a designer reads of each element `all` tells of. */
-export function drawnFrom(all: readonly Seen[]): Drawn[] {
-  return all.map((one) => drawnOf(one));
+/**
+ * Where the column `parent` lays out sets `one` across it: at its centre, at its end, or "" when it
+ * stretches `one` or sets it at its start.
+ */
+function sitsIn(one: Seen, parent: Seen | undefined): Drawn["sits"] {
+  if (parent === undefined) return "";
+  const display = parent.style["display"] ?? "";
+  // An item's own placing, unless it leaves that to what its parent sets for every item.
+  const own = (self: string, items: string) =>
+    /^(auto|normal|)$/.test(one.style[self] ?? "")
+      ? (parent.style[items] ?? "")
+      : (one.style[self] ?? "");
+  let place = "";
+  if (display.includes("flex") && (parent.style["flex-direction"] ?? "").startsWith("column"))
+    place = own("align-self", "align-items");
+  else if (display.includes("grid")) place = own("justify-self", "justify-items");
+  else if ((one.style["display"] ?? "").startsWith("inline"))
+    place = parent.style["text-align"] ?? "";
+  if (place.includes("center")) return "centre";
+  const end = parent.style["direction"] === "rtl" ? "left" : "right";
+  return place.endsWith("end") || place === end ? "end" : "";
 }
 
-function drawnOf(one: Seen): Drawn {
+/** What a designer reads of each element `all` tells of. */
+export function drawnFrom(all: readonly Seen[]): Drawn[] {
+  return all.map((one) => drawnOf(one, all[one.parent]));
+}
+
+function drawnOf(one: Seen, parent: Seen | undefined): Drawn {
   const control = controlOf(one);
+  const corners = CORNERS.map((corner) => px(one.style[`border-${corner}-radius`]));
   return {
     parent: one.parent,
     name: `${one.tag}${one.part === "" ? "" : `[data-part=${one.part}]`} "${one.label}"`,
@@ -182,15 +223,22 @@ function drawnOf(one: Seen): Drawn {
     box: one.box,
     rtl: one.style["direction"] === "rtl",
     line: lineOf(one),
+    band:
+      one.pieces[0] === undefined
+        ? null
+        : [one.pieces[0].y, one.pieces[0].y + one.pieces[0].height],
     pushes: pushes(one.style),
+    sits: sitsIn(one, parent),
     icon: one.tag === "svg" || one.tag === "img",
     borders: SIDES.map((side) => borderOf(one.style, side)),
-    borderColour: one.style["border-top-color"] ?? "",
+    borderColours: SIDES.map((side) => one.style[`border-${side}-color`] ?? ""),
     fill: one.style["background-color"] ?? "",
     shadow: (one.style["box-shadow"] ?? "none") !== "none",
-    radius: px(one.style["border-top-left-radius"]),
+    radius: Math.max(...corners),
+    corners,
     padding: SIDES.map((side) => px(one.style[`padding-${side}`])),
     gap: px(one.style["row-gap"]),
+    columnGap: px(one.style["column-gap"]),
     control,
     current: one.current,
     // Every block the pointer is over matches :hover, so only a control lights up under it.

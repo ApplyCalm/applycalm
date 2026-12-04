@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { drawnFrom, type Seen } from "./design-facts.ts";
-import { lineFaults } from "./design.ts";
+import { edgeFaults, lineFaults } from "./design.ts";
 
 const SOLID = {
   "border-top-style": "solid",
@@ -46,6 +46,81 @@ void test("a border shows only with a style and a colour that does not let all t
   assert.deepEqual(clear?.borders, [0, 0, 0, 0]);
 });
 
+void test("a field's edge is judged by the colour of the side it draws", () => {
+  const white = seen(
+    { box: { x: 0, y: 0, width: 1280, height: 800 } },
+    { "background-color": "rgb(255, 255, 255)" },
+  );
+  const under = (colour: string, top: Record<string, string>) =>
+    seen(
+      { parent: 0, tag: "input" },
+      {
+        "border-bottom-style": "solid",
+        "border-bottom-width": "1px",
+        "border-bottom-color": colour,
+        "border-top-width": "1px",
+        ...top,
+      },
+    );
+  const faint = drawnFrom([
+    white,
+    under("rgb(222, 218, 209)", {
+      "border-top-style": "none",
+      "border-top-color": "rgb(29, 28, 26)",
+    }),
+  ]);
+  assert.match(edgeFaults(faint).join(), /input "Orchard Lane"'s edge shows at 1\.\d\d to 1/);
+  const strong = drawnFrom([
+    white,
+    under("rgb(140, 135, 124)", {
+      "border-top-style": "solid",
+      "border-top-color": "rgba(0, 0, 0, 0)",
+    }),
+  ]);
+  assert.deepEqual(edgeFaults(strong), []);
+});
+
+void test("a block says where its column sets it: at the centre, at the end, or stretched", () => {
+  const column = seen({}, { display: "flex", "flex-direction": "column", "align-items": "normal" });
+  const centring = seen(
+    {},
+    { display: "flex", "flex-direction": "column", "align-items": "center" },
+  );
+  const grid = seen({}, { display: "grid", "justify-items": "center" });
+  const prose = seen({}, { "text-align": "center" });
+  const child = (parent: number, style: Record<string, string> = {}) => seen({ parent }, style);
+  const drawn = drawnFrom([
+    column,
+    child(0, { "align-self": "flex-end" }),
+    child(0, { "align-self": "auto" }),
+    centring,
+    child(3, { "align-self": "auto" }),
+    grid,
+    child(5, { "justify-self": "auto" }),
+    prose,
+    child(7, { display: "inline-block" }),
+    child(7),
+  ]);
+  assert.deepEqual(
+    drawn.map((one) => one.sits),
+    ["", "end", "", "", "centre", "", "centre", "", "centre", ""],
+  );
+});
+
+void test("each corner, and the space between rows and between columns, are read", () => {
+  const corners = {
+    "border-top-left-radius": "6px",
+    "border-top-right-radius": "7px",
+    "border-bottom-right-radius": "6px",
+    "border-bottom-left-radius": "6px",
+  };
+  const [card] = drawnFrom([seen({}, { ...corners, "row-gap": "8px", "column-gap": "3px" })]);
+  assert.deepEqual(card?.corners, [6, 7, 6, 6]);
+  assert.equal(card?.radius, 7);
+  assert.equal(card?.gap, 8);
+  assert.equal(card?.columnGap, 3);
+});
+
 void test("the line is the first line of the element's own text, cut to its box", () => {
   const pieces = [
     { x: 20, y: 44, width: 80, height: 16 },
@@ -54,6 +129,13 @@ void test("the line is the first line of the element's own text, cut to its box"
   ];
   const [cut] = drawnFrom([seen({ pieces })]);
   assert.deepEqual(cut?.line, [20, 216]);
+});
+
+void test("the band of the first line runs from its top to its bottom, centred or not", () => {
+  const pieces = [at(60, 44, 80), at(20, 62, 120)];
+  const [centred, none] = drawnFrom([seen({ pieces }, { "text-align": "center" }), seen()]);
+  assert.deepEqual(centred?.band, [44, 60]);
+  assert.equal(none?.band, null);
 });
 
 void test("text that is centred, or no text of its own, marks no line", () => {
