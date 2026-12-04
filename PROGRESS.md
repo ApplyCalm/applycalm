@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `design-judge-paths`, from `main`: list the design review's own files as judge paths.
+Now: the council's fourth round on 120 and 121 (31 findings). 121 is rebased on 120's fixes; next 121's own findings, replies, push.
 
 ## Next
 

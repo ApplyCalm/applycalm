@@ -27,7 +27,8 @@ function missingVerifiedLine(commit: Commit, code: readonly string[]): Finding[]
 }
 
 function mixesJudgeAndCode(commit: Commit, code: readonly string[], judge: readonly string[]) {
-  const judged = code.filter((file) => matchesAny(file, judge));
+  // Every file counts as a judge, documents too: the list of judge paths is a .txt file.
+  const judged = commit.files.filter((file) => matchesAny(file, judge));
   const other = code.filter((file) => !matchesAny(file, judge));
   if (judged.length === 0 || other.length === 0) return [];
   return [
