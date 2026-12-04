@@ -101,3 +101,22 @@ void test("a newer form takes the line of one its tab held that ended unsent, it
       { kind: "held", form: "9a1b", site: SITE, at: iso(NOW + 3 * MINUTE) },
     ]);
   }));
+
+void test("a form's end is noted on the run that noted it held, though a newer run started", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, noteHeld(application, { form: "4f0c", site: SITE }));
+    await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + 3 * MINUTE,
+      noteHeldEnded(application, { form: "4f0c", sent: false }),
+    );
+    const [first, second] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(first?.events, [
+      { kind: "held", form: "4f0c", site: SITE, at: iso(NOW + MINUTE) },
+      { kind: "heldEnded", form: "4f0c", sent: false, at: iso(NOW + 3 * MINUTE) },
+    ]);
+    assert.deepEqual(second?.events, []);
+  }));

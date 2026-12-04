@@ -23,6 +23,10 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 const notesForm = (form: string) => (event: RunEvent) =>
   (event.kind === "held" || event.kind === "heldEnded") && event.form === form;
 
+/** The run of `runs` that noted the form `form` held. */
+const runThatHeld = (runs: readonly StoredRun[], form: string) =>
+  runs.find((run) => run.events.some((event) => event.kind === "held" && event.form === form));
+
 /** Removes the notes of the held form `form`, held and ended, from the runs of `runs`. */
 const dropNote = (runs: readonly StoredRun[], form: string) =>
   Effect.gen(function* () {
@@ -34,23 +38,32 @@ const dropNote = (runs: readonly StoredRun[], form: string) =>
     }
   });
 
+/** How a note is written. */
+interface Noting {
+  /** The held form whose notes go first, as the note takes its line. */
+  readonly replaced?: string | undefined;
+  /** The note goes on the run that noted this form held, or else on the last run. */
+  readonly heldOn?: string;
+}
+
 /**
- * Notes the event `made` gives at this time on the last run of `application`, ended or not, in one
- * transaction, as `append` reads the run's events and writes them back. The note of the held form
- * `replaced` goes first.
+ * Notes the event `made` gives at this time on a run of `application`, ended or not, in one
+ * transaction, as `append` reads the run's events and writes them back.
  */
-const noteOnLast = (application: number, made: (at: string) => RunEvent, replaced?: string) =>
+const noteOn = (application: number, made: (at: string) => RunEvent, noting: Noting) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const noting = Effect.gen(function* () {
+    const writing = Effect.gen(function* () {
       const runs = yield* runsOf(application);
-      const last = runs.at(-1);
-      if (last === undefined)
+      const { heldOn, replaced } = noting;
+      const holding = heldOn === undefined ? undefined : runThatHeld(runs, heldOn);
+      const run = holding ?? runs.at(-1);
+      if (run === undefined)
         return yield* Effect.die(new Error("No run to note the held form on."));
       if (replaced !== undefined) yield* dropNote(runs, replaced);
-      return yield* append(last.id, [made(yield* now)]);
+      return yield* append(run.id, [made(yield* now)]);
     });
-    yield* sql.withTransaction(noting);
+    yield* sql.withTransaction(writing);
   });
 
 /**
@@ -59,8 +72,11 @@ const noteOnLast = (application: number, made: (at: string) => RunEvent, replace
  * fill the feed (ARCHITECTURE §4.4).
  */
 export const noteHeld = (application: number, held: HeldNote, replaced?: string) =>
-  noteOnLast(application, (at) => ({ kind: "held", ...held, at }), replaced);
+  noteOn(application, (at) => ({ kind: "held", ...held, at }), { replaced });
 
-/** Notes on the last run of `application` how a form it held ended. */
+/**
+ * Notes how a form `application` held ended, on the run that noted it held, though a newer run
+ * started since, or else on the last run.
+ */
 export const noteHeldEnded = (application: number, end: HeldEnd) =>
-  noteOnLast(application, (at) => ({ kind: "heldEnded", ...end, at }));
+  noteOn(application, (at) => ({ kind: "heldEnded", ...end, at }), { heldOn: end.form });
