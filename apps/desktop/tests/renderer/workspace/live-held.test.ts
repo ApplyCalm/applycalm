@@ -41,3 +41,15 @@ void test("a form no longer held that never ended, as when the app closed, was n
     { kind: "held", at: new Date(at(12)), site: SITE, form: "4f0c", notSent: new Date(at(12)) },
   ]);
 });
+
+void test("a form a page sent after the provider question leaves the question showing", () => {
+  const asks: FeedEvent = { kind: "provider", provider: "https://llm.example/v1", at: at(1) };
+  const sent = [asks, held("4f0c", 9)];
+  for (const events of [sent, [...sent, ended("4f0c", false, 12)]]) {
+    const waiting = applicationOf(view([run(events, "failed")]), WORDS, NOW);
+    assert.equal(
+      waiting.feed.some((item) => item.kind === "provider"),
+      true,
+    );
+  }
+});

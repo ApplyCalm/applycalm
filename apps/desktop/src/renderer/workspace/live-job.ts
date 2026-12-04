@@ -238,6 +238,10 @@ function closingOf({ application }: JobView): string | undefined {
     : undefined;
 }
 
+// A download or a form a page sent is the tab's, not the agent's, so it is no word after the
+// provider question.
+const TABS_OWN = new Set<FeedEvent["kind"]>(["download", "held", "heldEnded"]);
+
 /**
  * The feed: the link the person sent, then each run with its events, and each message the person
  * wrote at its time, before the first run line or event that came after it (Questions 19). A
@@ -249,8 +253,7 @@ function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
     view.application.sourceUrl === null
       ? []
       : [{ kind: "person", at: date(first), text: view.application.sourceUrl }];
-  // A download is the tab's, not the agent's, so it is no word after the provider question.
-  const said = view.runs.at(-1)?.events.filter((event) => event.kind !== "download");
+  const said = view.runs.at(-1)?.events.filter((event) => !TABS_OWN.has(event.kind));
   const feeding = { view, language, last: said?.at(-1) };
   const closing = closingOf(view);
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
