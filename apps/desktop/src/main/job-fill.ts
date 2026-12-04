@@ -66,6 +66,7 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwne
   const { application, run } = ids;
   let tree = "";
   return {
+    handsOver: true,
     snapshot: async () => {
       const read = await base.snapshot();
       if ("read" in read) tree = read.read.tree;

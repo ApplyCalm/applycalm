@@ -32,6 +32,8 @@ export function browserRun(options: JobRunOptions, reader: PageReader, scope: Tu
     if (ended.aborted) throw new Error("The turn has ended.");
   };
   return {
+    // The run a job link starts has no handoff, so the tab stays with its agent.
+    handsOver: false,
     snapshot: async () => {
       atWork();
       const read = await reader.snapshot();

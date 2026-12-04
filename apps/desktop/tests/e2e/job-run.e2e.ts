@@ -9,7 +9,17 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, LIMIT, startApp, STEP_MS, watchFront } from "./app.ts";
-import { endings, firstTurnCalls, JOB, runsShown, send, shownId, siteCard } from "./job-steps.ts";
+import { click } from "./fill-steps.ts";
+import {
+  endings,
+  firstTurnCalls,
+  heard,
+  JOB,
+  runsShown,
+  send,
+  shownId,
+  siteCard,
+} from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -154,6 +164,31 @@ void test(
       assert.deepEqual(await endings(page), ["working"]);
       await stop.click();
       await page.getByText(say("run.ended.byPerson")).waitFor({ timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// The run a job link starts has no ac_handoff and never gives the tab to the person, so a refused
+// button's answer tells its agent to go on (§4.4).
+void test(
+  "a button refused in the run a job link starts tells the agent to go on, as it cannot hand over",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("job-run-button");
+    const link = forms.pageUrl("choice-posts-here");
+    const first = firstTurnCalls(link);
+    const calls = [...first.slice(0, 2), click("Send"), ...first.slice(2, 3)];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(calls)}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    try {
+      await send(app.page, messagesOf("en"), link);
+      await app.page.getByRole("heading", { name: JOB.role }).waitFor({ timeout: STEP_MS });
+      const [clicked, ...more] = heard(userData, "ac_browser_act");
+      assert.deepEqual(more, []);
+      assert.match(JSON.stringify(clicked), /This is for the person/);
+      assert.doesNotMatch(JSON.stringify(clicked), /ac_handoff|the person's now/);
     } finally {
       await app.close();
     }
