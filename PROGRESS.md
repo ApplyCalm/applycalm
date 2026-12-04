@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: PR 130 (0600 file modes) CodeRabbit SQLite lock and short-write fixes done; open PRs ready for owner merge.
+Now: aligned `playbooks/greenhouse.md` with the action guard (`drawn_list` and `button_needs_human`, Next 65); next live screen formatting fixes (Next 56).
 
 ## Next
 
@@ -76,13 +76,13 @@ Now: PR 130 (0600 file modes) CodeRabbit SQLite lock and short-write fixes done;
 62. Let an act change nothing when its turn ends during Playwright's own wait, up to `ACT_MS` (112).
 63. Find why the Arabic CV print and two `snapshot.e2e.ts` reads timed out in a full run on 2026-12-03 and passed alone (rule 18).
 64. Answer what the councils on 113, 114 and 119 left, listed on their pull requests: a fit card never answered still offers Tailor and fill once its posting closed (§6.3), and the guard's lesser findings (§4.4).
-65. Fit `playbooks/greenhouse.md` to the guard: it says to open a searchable dropdown, which the guard refuses as `drawn_list` since e8ef20a. Draw the feed when the guard gives the tab and the agent never calls `ac_handoff`: only the browser bar says so.
-66. Folder modes (0700) done (123); file modes in Next 71.
+65. `playbooks/greenhouse.md` fitted to the guard on 2026-12-05. Still to do: draw the feed when the guard gives the tab and the agent never calls `ac_handoff`, where only the browser bar says so.
+66. Folder modes (0700) done (123); file modes (0600) done (130).
 67. Find why `held.e2e.ts`'s tab host ran past its 120 s in a full run on 2026-12-04, when it passes alone in about a second (rule 18), as Next 63 asks of `snapshot.e2e.ts`.
 68. Done.
 69. Mend, drawn first, what the measured pass's own measures found at the e2e waits on 2026-12-04: the feed's address cut at its beginning, a host and port read as a number in the machine's form, and axe on the CV import's switch and My profile's list.
 70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep (council on 123).
-71. On Linux, set mode 0600 on the workspace database, CVs, and downloads (CodeRabbit on 123).
+71. Done (130).
 
 ## Questions
 
@@ -128,4 +128,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-05 Parallelized checks, typecheck and tests, added incremental test-app builds, and documented the one-round council cadence in ENGINEERING.md.
+- 2026-12-05 Ignored build-time `glob` advisory GHSA-c6wh-w8c3-cv3g in `.github/workflows/security.yml` until `electron-builder` depends on `glob` 15.0.0 or later.
