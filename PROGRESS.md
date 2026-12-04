@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: the design review in e2e. It runs at every wait of the e2e tests, and a check keeps it so. Next, rules 30 and 31, and the pull request.
+Now: the pull request of the design review in e2e, then its council.
 
 ## Next
 
@@ -80,6 +80,7 @@ Now: the design review in e2e. It runs at every wait of the e2e tests, and a che
 66. On Linux, make the workspace folder, its database, CVs and downloads the person's alone, as the error log is (700 and 600). Today they take the umask, often 755 and 644 (council on 115).
 67. Find why `held.e2e.ts`'s tab host ran past its 120 s in a full run on 2026-12-04, when it passes alone in about a second (rule 18), as Next 63 asks of `snapshot.e2e.ts`.
 68. Close each form server in `after()`, as `tab.e2e.ts` does. Ten e2e files close theirs in a test, which a failed `before` cancels, so the open server kept `held.e2e.ts` running for an hour on 2026-12-04.
+69. Mend, drawn first, what the measured pass's own measures found at the e2e waits on 2026-12-04: the feed's address cut at its beginning, a host and port read as a number in the machine's form, and axe on the CV import's switch and My profile's list.
 
 ## Questions
 
@@ -120,6 +121,7 @@ Each one waits for the owner.
 33. Keep or change Claude's choice of 2026-12-03 for Next 61: after the person moves an application out of work, a late answer, card choice or tailoring is still kept, and the status they chose stays. A ready card shows the form as at its handoff, and `personDrives` counts a first turn, which moves the tab without driving it. A queued move out of work gives way to a later move.
 34. Say where a failure of the app's own background work shows. A download whose place in the workspace cannot be made, or whose feed note cannot be written, rises as Electron's main-process error, and the download is cancelled or kept with no note. CodeRabbit asked that it be caught and logged, which rule 14 forbids. Claude recommends a note in the application's feed.
 35. Keep or change Claude's choice in §4.4: a form that never left says "Not sent".
+36. Keep or change Claude's choices of 2026-12-04 for rule 30, in CHECKS.md under "What the design review finds". The taste skill is for websites, so it gave ideas only.
 
 ## Log
 
