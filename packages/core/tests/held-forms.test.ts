@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect, Layer } from "effect";
+import type { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
+import { addApplication, type NewApplication } from "../src/applications.ts";
+import { noteHeld, noteHeldEnded } from "../src/held-forms.ts";
+import { endRun, runsOf, startRun } from "../src/runs.ts";
+import { storageLayer } from "../src/storage.ts";
+import { inFolder, run } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const ORCHARD: NewApplication = {
+  company: null,
+  roleTitle: null,
+  location: null,
+  sourceUrl: "https://jobs.example.com/orchard-lane/frontend",
+  status: "in_progress",
+};
+const NOW = Date.UTC(2026, 11, 4, 11, 0);
+const MINUTE = 60_000;
+const iso = (at: number) => new Date(at).toISOString();
+const atTime = <A, E>(
+  folder: string,
+  at: number,
+  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
+) =>
+  run(
+    Layer.merge(storageLayer(folder), TestClock.layer()),
+    TestClock.setTime(at).pipe(Effect.andThen(effect)),
+  );
+
+void test("a held form and how it ended are noted on the application's last run, even one that has ended", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(ORCHARD));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    const last = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, endRun(last, "ended"));
+    const held = { form: "4f0c", tab: 7, site: "careers.orchard-lane.example" };
+    await atTime(folder, NOW + 2 * MINUTE, noteHeld(application, held));
+    await atTime(
+      folder,
+      NOW + 3 * MINUTE,
+      noteHeldEnded(application, { form: "4f0c", sent: true }),
+    );
+    await atTime(
+      folder,
+      NOW + 4 * MINUTE,
+      noteHeldEnded(application, { form: "9a1b", sent: false }),
+    );
+    const [first, second] = await run(storageLayer(folder), runsOf(application));
+    assert.deepEqual(first?.events, []);
+    assert.deepEqual(second?.events, [
+      { kind: "held", ...held, at: iso(NOW + 2 * MINUTE) },
+      { kind: "heldEnded", form: "4f0c", sent: true, at: iso(NOW + 3 * MINUTE) },
+      { kind: "heldEnded", form: "9a1b", sent: false, at: iso(NOW + 4 * MINUTE) },
+    ]);
+  }));
