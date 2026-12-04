@@ -6,6 +6,7 @@ import { CHANNELS, type ApplyCalmBridge } from "../shared/bridge.ts";
 import { parseTabState } from "../shared/browser.ts";
 import { parsePrintableCv, parseSheetPicture } from "../shared/cv-sheet.ts";
 import { parseCvRows } from "../shared/cvs.ts";
+import { parseErrorsSeen } from "../shared/errors.ts";
 import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import { parseApplicationId, parseJobView, parseStartResult } from "../shared/job.ts";
@@ -93,6 +94,14 @@ const bridge: ApplyCalmBridge = {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
     ipcRenderer.on(CHANNELS.jobChanged, receive);
     return () => ipcRenderer.off(CHANNELS.jobChanged, receive);
+  },
+  getErrors: async () => parseErrorsSeen(await ipcRenderer.invoke(CHANNELS.getErrors)) ?? undefined,
+  dismissErrors: () => done(CHANNELS.dismissErrors),
+  showErrorLog: () => done(CHANNELS.showErrorLog),
+  onErrorsChanged: (listener) => {
+    const receive = () => listener();
+    ipcRenderer.on(CHANNELS.errorsChanged, receive);
+    return () => ipcRenderer.off(CHANNELS.errorsChanged, receive);
   },
 };
 

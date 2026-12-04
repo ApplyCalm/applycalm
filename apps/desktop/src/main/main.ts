@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   app,
   BrowserWindow,
+  dialog,
   Menu,
   nativeTheme,
   protocol,
@@ -17,7 +18,7 @@ import { endWorkingRuns } from "@applycalm/core/runs";
 import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
-import { SettingsChangeSchema } from "../shared/settings.ts";
+import { firstSupportedLanguage, type Language, SettingsChangeSchema } from "../shared/settings.ts";
 import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
 import { assetPath } from "./asset-path.ts";
 import { serveAnswers } from "./answers-ipc.ts";
@@ -30,6 +31,7 @@ import { serveCvImport } from "./cv-import-ipc.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { downloadingIn, placeDownloads } from "./downloads.ts";
+import { errorLog } from "./error-log.ts";
 import { isMissing } from "./file-errors.ts";
 import { codexEnv, fakeReplyLog, fakeTaskLog, fakeTurns, importHarness } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
@@ -41,6 +43,7 @@ import { postingWatch, watchDaily } from "./posting-watch.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
+import { catchUncaught, failOnMoves, serveErrors } from "./uncaught.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -67,7 +70,7 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 // Tests start the app in the background, so it never takes the owner's focus (AGENTS.md rule 1).
-const { background: inBackground, userData } = testRun(process.env, APPLYCALM_TEST_BUILD);
+const { background: inBackground, userData, fail } = testRun(process.env, APPLYCALM_TEST_BUILD);
 if (userData !== undefined) app.setPath("userData", userData);
 if (inBackground && process.platform === "darwin") app.setActivationPolicy("accessory");
 // A dev build keeps its data apart from a person's build, and trusts its own dev server only.
@@ -76,6 +79,11 @@ if (devPage !== undefined) {
   app.setPath("userData", `${app.getPath("userData")} Dev`);
   trustDevOrigin(devPage);
 }
+// An error nothing catches goes to a log file in the app's data folder (ARCHITECTURE §9).
+const errors = errorLog(join(app.getPath("userData"), "logs", "errors.log"));
+catchUncaught(errors);
+// The language of the system's box, should the start fail: the person's, once it is read.
+let startLanguage: Language | undefined;
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -209,8 +217,10 @@ function serveJobRuns(
 }
 
 async function start(): Promise<void> {
+  if (fail === "start") throw new Error("A made-up failure as the app starts");
   const file = join(app.getPath("userData"), "settings.json");
   const loaded = await readSettings(file, app.getPreferredSystemLanguages());
+  startLanguage = loaded.settings.language;
   const settings = settingsKeeper(file, loaded.settings);
   nativeTheme.themeSource = settings.current().appearance;
   const text = await startMainI18n(settings.current().language);
@@ -220,6 +230,8 @@ async function start(): Promise<void> {
   // the app before its window opens, as a missing CV face stops a print.
   const playbooks = parsePlaybooks(await readFile(join(here, "playbooks.json"), "utf8"));
   const window = openWindow();
+  serveErrors(window, errors);
+  if (fail === "moves") failOnMoves(window.webContents);
   app.on("second-instance", () => {
     if (window.isMinimized()) window.restore();
     reveal(window);
@@ -260,6 +272,20 @@ async function start(): Promise<void> {
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 
+/**
+ * A start that fails leaves no window, and the person has just opened the app, so the system's box
+ * names the log file before the app quits. A test run shows no box (ARCHITECTURE §9).
+ */
+async function failedToStart(cause: unknown): Promise<void> {
+  console.error(cause);
+  const { written, file } = errors.write(cause, "start", new Date());
+  if (inBackground) return;
+  const language = startLanguage ?? firstSupportedLanguage(app.getPreferredSystemLanguages());
+  const text = await startMainI18n(language);
+  const where = written ? text.t("errors.logged") : text.t("errors.startLost");
+  dialog.showErrorBox(text.t("errors.startTitle"), `${where}\n${file}`);
+}
+
 app.on("window-all-closed", () => app.quit());
 // A second copy on the same data folder would write over this copy's settings, so it quits
 // before it starts, as T3 Code's does. The first copy comes to the front instead.
@@ -268,9 +294,12 @@ if (app.requestSingleInstanceLock()) {
   void app
     .whenReady()
     .then(start)
-    .catch((cause: unknown) => {
-      console.error(cause);
-      app.exit(1);
+    .catch(async (cause: unknown) => {
+      try {
+        await failedToStart(cause);
+      } finally {
+        app.exit(1);
+      }
     });
 } else {
   app.quit();
