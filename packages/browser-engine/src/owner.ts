@@ -21,6 +21,8 @@ export interface TabOwner {
   readonly agentMay: () => void;
   /** Gives the tab to the person, as Take control and the agent's handoff do. */
   readonly toPerson: () => void;
+  /** Whether the tab is the person's: they took it, it was given to them, or the watch stopped. */
+  readonly isPersons: () => boolean;
   /** Stops watching the tab, once the turn has ended. */
   readonly stop: () => void;
 }
@@ -55,6 +57,7 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
       persons = true;
       personTakes(page, watch);
     },
+    isPersons: () => persons,
     stop: () => {
       persons = true;
       personTakes(page, watch);
