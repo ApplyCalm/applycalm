@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 34. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, 82's watch of who drives the tab (ARCHITECTURE §4.3), 110's frame watch, 111's `posts.ts`, `tab.ts`, `actTab`, `inRead` and `PAGE_POSTED` words, 112's act end checks, reader's end, turn gate, `leaveWork`, `tab.ts`, `personDrives` words and migrations check, and `guard-posts`' `job-ipc.ts` Hand back, `presses.ts`, `owner.ts`, `tab.ts`, `navigate.ts`, `actTab` and `PAGE_POSTED` words, and `refused-forms`' `owner.ts`, `job-fill.ts`, `act.ts` and act words. Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95 and 113 wait for the owner, so the measured pass fails on them.
 
-Now: Next 14 on `refused-forms`. In `spikes/held-post` a refused form is held, sent on release and seen to end; a new window's form must be held, not sent again. A refused button gives the person the tab, a page-drawn list is refused, and the route turn hears no hand-over. Next step: the owner's choices on a held form.
+Now: Next 14 on `refused-forms`. A refused form is held and sent on Send it; a new window's form opens its tab held; Hand back or a new fill turn drops it (§4.4, owner, 2026-12-04). Next step: check an act and a read with a form held.
 
 ## Next
 
@@ -25,7 +25,7 @@ Now: Next 14 on `refused-forms`. In `spikes/held-post` a refused form is held, s
 11. Once pull request 19 is merged, add the root `package.json` to `checks/judge-paths.txt` in a pull request of its own, as the owner chose on 2026-12-01. Adding it on the branch of 19 would make CI refuse 6f413ad, an earlier commit there that changed the root scripts with app code.
 12. When the browser is built, keep only the open application's tabs alive, and add a check that fails when the app's idle memory footprint grows past a budget. Ask the owner for the number ([ARCHITECTURE §1](./docs/ARCHITECTURE.md)).
 13. Done on 2026-12-03 (113).
-14. Finish ARCHITECTURE §4.5's new windows: have the relay announce each child tab to Playwright. Build what §4.4 says of a refused form: the tab goes to the person during a turn, and a line names the site with Send it.
+14. Finish ARCHITECTURE §4.5's new windows: have the relay announce each child tab to Playwright. Build §4.4's held form, its line and Send it.
 15. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
 16. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
 17. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
