@@ -117,6 +117,28 @@ void test("a wait given a type of any shape, or taken from its object, skips the
   assert.deepEqual(linesOf(text), [1, 2, 3, 4, 5, 6]);
 });
 
+void test("a slash that may open a pattern or divide hides no wait either way", () => {
+  const ratio = "const ratio = of / (await page.waitForFunction(() => 2));";
+  assert.deepEqual(linesOf(ratio), [1]);
+  assert.deepEqual(linesOf("if (ready) /^\\/*$/.test(path);\nawait card.waitFor();"), [2]);
+  const counts = "const half = count++ / 2; await card.waitFor(); const third = left-- / 3;";
+  assert.deepEqual(linesOf(counts), [1]);
+  const halves = "const rest = (all) / 2; await card.waitFor(); const step = (all) / 4;";
+  assert.deepEqual(linesOf(halves), [1]);
+});
+
+void test("a wait taken by its name, called in brackets by a member, or of an element's state", () => {
+  const text = [
+    "const { waitFor } = card;",
+    'await card["waitFor"].call(card);',
+    'await (card["waitFor"])();',
+    'await handle.waitForElementState("visible");',
+    "await helpers.waitFor$();",
+    "const waitForOpen = true;",
+  ].join("\n");
+  assert.deepEqual(linesOf(text), [1, 2, 3, 4]);
+});
+
 void test("a pattern after a keyword is read as a pattern, whatever it holds", () => {
   const text = [
     "function blank(path: string) { return /^\\/*$/.test(path); }",

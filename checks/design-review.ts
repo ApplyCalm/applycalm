@@ -6,12 +6,14 @@ import type { TextFile } from "./messages.ts";
 // A wait for an event, such as `waitForEvent` or `waitForLoadState`, waits for no screen.
 const e2eCode = /^apps\/desktop\/tests\/e2e\/.*\.tsx?$/;
 const SHOWN = "apps/desktop/tests/e2e/shown.ts";
-const WAIT = String.raw`waitFor(?:Function|URL|Selector|Navigation)?`;
+const WAIT = String.raw`waitFor(?:Function|URL|Selector|Navigation|ElementState)?(?![\w$])`;
 const waitName = new RegExp(String.raw`^${WAIT}$`);
-// A member named as a wait is refused whatever follows it, as a call with a type of any shape.
-// In brackets the name may also stand in a type, so there it is refused only when called.
-const dottedWait = new RegExp(String.raw`\.\s*${WAIT}\b`, "g");
-const bracketWait = new RegExp(String.raw`\[\s*(["'\x60])${WAIT}\1\s*\]\s*(?:[(<]|\?\.)`, "g");
+// A member or a name of a wait is refused whatever follows it, as a call with a type of any shape
+// or a wait taken from its object. In brackets the name may also stand in a type, so there it is
+// refused only when called, or when a member of it is.
+const dottedWait = new RegExp(String.raw`\.\s*${WAIT}`, "g");
+const bareWait = new RegExp(String.raw`(?<![\w$"'\x60])(?<!\.\s*)${WAIT}`, "g");
+const bracketWait = new RegExp(String.raw`\[\s*(["'\x60])${WAIT}\1\s*\]\s*(?:[(<).]|\?\.)`, "g");
 /** What may stand before a regular expression, where a slash cannot be a division. */
 const beforePattern = /^$|[(,=:[!&|?{};+\-*%<>~^]$/;
 /** The words after which a slash opens a pattern, as in `return /x/`. */
@@ -20,7 +22,6 @@ const KEYWORDS = new Set([
   "typeof",
   "instanceof",
   "in",
-  "of",
   "new",
   "delete",
   "void",
@@ -37,6 +38,8 @@ interface Scan {
   readonly out: string[];
   /** For each template expression still open, the braces opened inside it and not yet closed. */
   readonly braces: number[];
+  /** Whether a slash that may open a pattern or divide is read as a pattern. */
+  readonly eager: boolean;
 }
 
 function blankOut(out: string[], from: number, to: number): void {
@@ -107,14 +110,20 @@ function closing(scan: Scan, at: number): number {
 }
 
 /** Whether a slash at `at` opens a pattern: after an operator, a bracket or a keyword. */
-function opensPattern(out: readonly string[], at: number): boolean {
+function opensPattern({ out, eager }: Scan, at: number): boolean {
   let end = at - 1;
   while (end >= 0 && /\s/.test(out[end] ?? "")) end -= 1;
-  if (beforePattern.test(out[end] ?? "")) return true;
+  const last = out[end] ?? "";
+  // After `)`, `}`, `++` or `--`, as `if (x) /a/` beside `(x) / 2`, a slash may do either.
+  if (/[)}]/.test(last) || (/[+-]/.test(last) && out[end - 1] === last)) return eager;
+  if (beforePattern.test(last)) return true;
   let start = end;
   while (start >= 0 && /\w/.test(out[start] ?? "")) start -= 1;
+  const word = out.slice(start + 1, end + 1).join("");
   // A property with a keyword's name, as `x.return`, is a value a slash divides.
-  return out[start] !== "." && KEYWORDS.has(out.slice(start + 1, end + 1).join(""));
+  if (out[start] === ".") return false;
+  // `of` is also a name a value may have.
+  return word === "of" ? eager : KEYWORDS.has(word);
 }
 
 /** Blanks one comment, string or pattern at `at`, or steps over one character of code. */
@@ -127,7 +136,7 @@ function step(scan: Scan, at: number): number {
     return end;
   }
   if (text[at] === '"' || text[at] === "'" || text[at] === "`") return quoted(scan, at);
-  if (text[at] === "/" && opensPattern(out, at)) {
+  if (text[at] === "/" && opensPattern(scan, at)) {
     const end = patternEnd(text, at);
     blankOut(out, at + 1, end - 1);
     return end;
@@ -140,18 +149,23 @@ function step(scan: Scan, at: number): number {
  * `text` with its comments, patterns and the words of its strings blanked, each offset kept. A
  * string that is only a wait's name stays, so a wait called in brackets still shows.
  */
-function codeOf(text: string): string {
-  const scan: Scan = { text, out: text.split(""), braces: [] };
+function codeOf(text: string, eager: boolean): string {
+  const scan: Scan = { text, out: text.split(""), braces: [], eager };
   for (let at = 0; at < text.length;) at = step(scan, at);
   return scan.out.join("");
 }
 
-/** The offset of each wait in `text` that skips the review. */
+/**
+ * The offset of each wait in `text` that skips the review. A slash that may open a pattern or
+ * divide is read both ways, and a wait either way shows is refused.
+ */
 function waitsIn(text: string): number[] {
-  const code = codeOf(text);
-  return [...code.matchAll(dottedWait), ...code.matchAll(bracketWait)]
-    .map((match) => match.index)
-    .toSorted((one, other) => one - other);
+  const offsets = [false, true].flatMap((eager) => {
+    const code = codeOf(text, eager);
+    const waits = [dottedWait, bareWait, bracketWait].flatMap((wait) => [...code.matchAll(wait)]);
+    return waits.map((match) => match.index);
+  });
+  return [...new Set(offsets)].toSorted((one, other) => one - other);
 }
 
 /** Rule 30: no end-to-end test waits for a state without the design review of `shown`. */
