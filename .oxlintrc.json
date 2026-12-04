@@ -163,6 +163,44 @@
       }
     },
     {
+      "files": ["apps/desktop/tests/e2e/**/*.ts", "apps/desktop/tests/e2e/**/*.tsx"],
+      "rules": {
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "property": "waitFor",
+            "message": "Wait through shown, shownAt or shownWhen in apps/desktop/tests/e2e/shown.ts so every state is reviewed (rule 30)."
+          },
+          {
+            "property": "waitForFunction",
+            "message": "Wait through shown, shownAt or shownWhen in apps/desktop/tests/e2e/shown.ts so every state is reviewed (rule 30)."
+          },
+          {
+            "property": "waitForURL",
+            "message": "Wait through shown, shownAt or shownWhen in apps/desktop/tests/e2e/shown.ts so every state is reviewed (rule 30)."
+          },
+          {
+            "property": "waitForSelector",
+            "message": "Wait through shown, shownAt or shownWhen in apps/desktop/tests/e2e/shown.ts so every state is reviewed (rule 30)."
+          },
+          {
+            "property": "waitForNavigation",
+            "message": "Wait through shown, shownAt or shownWhen in apps/desktop/tests/e2e/shown.ts so every state is reviewed (rule 30)."
+          },
+          {
+            "property": "waitForElementState",
+            "message": "Wait through shown, shownAt or shownWhen in apps/desktop/tests/e2e/shown.ts so every state is reviewed (rule 30)."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/desktop/tests/e2e/shown.ts"],
+      "rules": {
+        "eslint/no-restricted-properties": "off"
+      }
+    },
+    {
       "files": ["spikes/**"],
       "rules": {
         "typescript/no-explicit-any": "off",
