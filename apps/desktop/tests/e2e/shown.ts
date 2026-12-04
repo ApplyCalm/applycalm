@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import type { Locator, Page } from "playwright-core";
-import { drawnFrom, LOOKED_AT, seen } from "./design-facts.ts";
+import { drawnFrom, hoverRules, LOOKED_AT, seen } from "./design-facts.ts";
 import { designFaults } from "./design.ts";
 
 /** Playwright's own limit for a wait given none. */
@@ -83,7 +83,8 @@ async function review(page: Page, start: number, limit: number): Promise<void> {
   if (![...appAddresses].some((address) => page.url().startsWith(address))) return;
   const late = await page.evaluate(atRest, Math.max(0, limit - (Date.now() - start)));
   assert.deepEqual(late, [], `${page.url()}: ${late.join(", ")} runs past the wait's ${limit} ms`);
-  const drawn = drawnFrom(await page.evaluate(seen, LOOKED_AT));
+  const hovers = await page.evaluate(hoverRules);
+  const drawn = drawnFrom(await page.evaluate(seen, { properties: LOOKED_AT, hovers }));
   const key = createHash("sha256").update(JSON.stringify(drawn)).digest("hex");
   if (passed.has(key)) return;
   const faults = designFaults(drawn);
