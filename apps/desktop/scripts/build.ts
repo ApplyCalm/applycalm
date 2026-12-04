@@ -10,12 +10,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as pack, Platform } from "electron-builder";
 import { build as buildPage } from "vite";
+import { canReuseTestApp, syncTestApp } from "./build-cache.ts";
 import { copyCvFonts } from "./cv-fonts.ts";
 import { writePlaybooks } from "./playbooks.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 const stage = join(desktop, "dist", "app");
 const forTests = process.argv.includes("--test");
+const clean = process.argv.includes("--clean");
 // A test build never replaces a person's build, which keeps its Dock icon.
 const output = join(desktop, "dist", forTests ? "pack-test" : "pack");
 // electron-builder and electron keep their downloads in ~/Library/Caches unless told otherwise.
@@ -65,7 +67,6 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
 }
 
 rmSync(join(desktop, "dist", "app"), { recursive: true, force: true });
-rmSync(output, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 
 // bun install can relink electron without its binary. Reading its path puts the binary back.
@@ -75,18 +76,6 @@ const electron = manifestOf(join(desktop, "node_modules", "electron", "package.j
 const electronVersion = stringField(electron, "version");
 const version = stringField(manifestOf(join(desktop, "package.json")), "version");
 
-await bundleMain(stage, false);
-await buildPage({
-  configFile: join(desktop, "vite.config.ts"),
-  root: join(desktop, "src", "renderer"),
-  logLevel: "warn",
-});
-// The measured pass loads axe-core from the page's own address, which the page's policy allows.
-// Only a test build carries it.
-if (forTests) {
-  const axe = join(desktop, "node_modules", "axe-core", "axe.min.js");
-  copyFileSync(axe, join(stage, "renderer", "axe.min.js"));
-}
 const appManifest = {
   name: "applycalm",
   productName: "ApplyCalm",
@@ -94,43 +83,70 @@ const appManifest = {
   type: "module",
   main: "main.js",
 };
-writeFileSync(join(stage, "package.json"), `${JSON.stringify(appManifest, null, 2)}\n`);
-// A test build carries the main process `bun run desktop:dev` runs too, so a test can start it.
+const devTest = join(desktop, "dist", "dev-test");
 if (forTests) {
-  const devTest = join(desktop, "dist", "dev-test");
   rmSync(devTest, { recursive: true, force: true });
   mkdirSync(devTest, { recursive: true });
-  await bundleMain(devTest, true);
+}
+await Promise.all([
+  bundleMain(stage, false),
+  buildPage({
+    configFile: join(desktop, "vite.config.ts"),
+    root: join(desktop, "src", "renderer"),
+    logLevel: "warn",
+  }),
+  ...(forTests ? [bundleMain(devTest, true)] : []),
+]);
+// The measured pass loads axe-core from the page's own address, which the page's policy allows.
+// Only a test build carries it.
+if (forTests) {
+  const axe = join(desktop, "node_modules", "axe-core", "axe.min.js");
+  copyFileSync(axe, join(stage, "renderer", "axe.min.js"));
   writeFileSync(join(devTest, "package.json"), `${JSON.stringify(appManifest, null, 2)}\n`);
 }
+writeFileSync(join(stage, "package.json"), `${JSON.stringify(appManifest, null, 2)}\n`);
 
-await pack({
-  projectDir: stage,
-  targets: Platform.MAC.createTarget("dir"),
-  config: {
-    // The tests watch which app is in front by bundle ID, so a person's own copy must not share it.
-    appId: forTests ? "com.applycalm.desktop.test" : "com.applycalm.desktop",
-    productName: "ApplyCalm",
-    directories: { output },
-    files: ["**/*"],
-    electronVersion,
-    electronDist: join(desktop, "node_modules", "electron", "dist"),
-    npmRebuild: false,
-    nodeGypRebuild: false,
-    // As a shipped build: no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS, no --inspect.
-    electronFuses: {
-      runAsNode: false,
-      enableNodeOptionsEnvironmentVariable: false,
-      enableNodeCliInspectArguments: false,
-      resetAdHocDarwinSignature: true,
+const macDir = process.arch === "arm64" ? "mac-arm64" : "mac";
+const resourcesApp = join(output, macDir, "ApplyCalm.app", "Contents", "Resources", "app");
+const stampFile = join(output, ".electron-stamp");
+const stamp = `${electronVersion}|${version}|${process.arch}|asar=false`;
+
+if (forTests && !clean && canReuseTestApp(stampFile, stamp, resourcesApp)) {
+  syncTestApp(stage, resourcesApp);
+  console.log(`Updated ApplyCalm ${version} test bundle in place (Electron ${electronVersion}).`);
+} else {
+  rmSync(output, { recursive: true, force: true });
+  await pack({
+    projectDir: stage,
+    targets: Platform.MAC.createTarget("dir"),
+    config: {
+      // The tests watch which app is in front by bundle ID, so a person's own copy must not share it.
+      appId: forTests ? "com.applycalm.desktop.test" : "com.applycalm.desktop",
+      productName: "ApplyCalm",
+      // Test builds unpack resources/app so unchanged Electron binaries can be updated in place.
+      asar: !forTests,
+      directories: { output },
+      files: ["**/*"],
+      electronVersion,
+      electronDist: join(desktop, "node_modules", "electron", "dist"),
+      npmRebuild: false,
+      nodeGypRebuild: false,
+      // As a shipped build: no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS, no --inspect.
+      electronFuses: {
+        runAsNode: false,
+        enableNodeOptionsEnvironmentVariable: false,
+        enableNodeCliInspectArguments: false,
+        resetAdHocDarwinSignature: true,
+      },
+      mac: {
+        identity: null,
+        // A test build has no Dock icon. A person's build keeps it (spikes/electron-package).
+        ...(forTests ? { extendInfo: { LSUIElement: true } } : {}),
+      },
     },
-    mac: {
-      identity: null,
-      // A test build has no Dock icon. A person's build keeps it (spikes/electron-package).
-      ...(forTests ? { extendInfo: { LSUIElement: true } } : {}),
-    },
-  },
-});
-console.log(
-  `Packed ApplyCalm ${version} with Electron ${electronVersion}${forTests ? " for tests" : ""}.`,
-);
+  });
+  if (forTests) writeFileSync(stampFile, `${stamp}\n`);
+  console.log(
+    `Packed ApplyCalm ${version} with Electron ${electronVersion}${forTests ? " for tests" : ""}.`,
+  );
+}
