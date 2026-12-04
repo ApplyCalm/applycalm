@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. The owner reads line by line (rule 28) 60 to 66, 69, 73, 74's fit prompt, the tools of 79 and 83, the prompts of 81, 83, 87 and 89, 89's Codex client, 92's tab session and navigate words, 93's tab session, 94's request and turn gate, 96's tool and prompt, the tab's waits and their words in 100 and 101, the frame wait of 106 and its start in `tab.ts`, 107's detach, 108's guard, 82's watch of who drives the tab (ARCHITECTURE §4.3), 110's frame watch, 111's `posts.ts`, `tab.ts`, `actTab`, `inRead` and `PAGE_POSTED` words, 112's act end checks, reader's end, turn gate, `leaveWork`, `tab.ts`, `personDrives` words and migrations check, and `guard-posts`' `job-ipc.ts` Hand back, `presses.ts`, `owner.ts`, `tab.ts`, `navigate.ts`, `actTab` and `PAGE_POSTED` words, and `refused-forms`' `owner.ts`, `job-fill.ts`, `act.ts`, the guard's keys, act and read words and `frames.ts`, `held-forms`' `held.ts`, `tab.ts`, `held-lines.ts`, `heldFor` and drops, and `held-no-answer`'s `held.ts` and `held-lines.ts`. Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113 and 119 wait for the owner.
 
-Now: 119's `neverLeft` updated; next the design review in e2e.
+Now: the design review in e2e. Its judges are in; next, run them on every live screen.
 
 ## Next
 
@@ -24,18 +24,18 @@ Now: 119's `neverLeft` updated; next the design review in e2e.
 10. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them.
 11. Once pull request 19 is merged, add the root `package.json` to `checks/judge-paths.txt` in a pull request of its own, as the owner chose on 2026-12-01. Adding it on the branch of 19 would make CI refuse 6f413ad, an earlier commit there that changed the root scripts with app code.
 12. When the browser is built, keep only the open application's tabs alive, and add a check that fails when the app's idle memory footprint grows past a budget. Ask the owner for the number ([ARCHITECTURE §1](./docs/ARCHITECTURE.md)).
-13. Done on 2026-12-03 (113).
+13. Done (113).
 14. Finish ARCHITECTURE §4.5's new windows: have the relay announce each child tab to Playwright, and give each page of the tab, child tabs too, to the application whose turn opened it, for its held forms and downloads (owner, 2026-12-04).
 15. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
 16. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
 17. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
 18. Keep a workspace folder the app cannot make within My profile: today `openProfileStore` makes it at start, and its failure stops the whole app. CodeRabbit found it on pull request 37.
-19. Done on 2026-12-03 (109).
+19. Done (109).
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
 21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
 23. Add layer 3's network hold to the browser tools, in child tabs too, once a playbook records a submitting request. The hold changes the guard, so it is its own task (rule 28). With it, a Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
-24. Done on 2026-12-03 (98).
+24. Done (98).
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it. Two Approve CV calls at once could leave the loser's `resume.json` (review of pull request 95).
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
 27. Let the person have the saved CV file itself, as Journey C's email route will need. Show in folder or another app's window takes the front, so no end-to-end test may run it (rule 1).
@@ -44,17 +44,17 @@ Now: 119's `neverLeft` updated; next the design review in e2e.
 30. As its own task, which the owner reads line by line (rule 28): CodeRabbit found on pull request 51 that the Codex probe starts the app server without the lockdown's launch arguments, so a plugin can sync before the locked thread starts. Give the probe the arguments that do not hide what it reads, and record a probe on a person's own setup apart from the locked turn.
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
 32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
-33. Done on 2026-12-03.
-34. Done on 2026-12-03 (107).
-35. Done on 2026-12-03 (105).
-36. Done on 2026-12-03 (100, 101).
-37. Done on 2026-12-03 (103, 108).
-38. Done on 2026-12-03.
-39. Done on 2026-12-03.
+33. Done.
+34. Done (107).
+35. Done (105).
+36. Done (100, 101).
+37. Done (103, 108).
+38. Done.
+39. Done.
 40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
 41. For a job link on LinkedIn or Indeed, ask for the company and role and start a run from them, as the owner chose on 2026-12-02 (ARCHITECTURE §5): turn on the harness's read-only web search for that run, a lockdown change, and count a host a search result names as named for layer 1, a guard change, each its own task (rule 28). First read in Codex's source and T3 Code's how the app server reports a search and its results.
 42. Give each application its own tab (Next 12). Today the app has one, so a run that starts stops the one at work, and an application's named hosts, kept in its page reader, are lost when another runs or the app restarts. Child tabs stay too, and download for the new one (Questions 23).
-43. Done on 2026-12-03 (99).
+43. Done (99).
 44. Test the path of `job-run.ts` no test runs: a turn whose start fails, which ends its run. A failing step needs a stand-in for the tab or the disk, which rule 19 does not allow.
 45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one. A link sent just before the person leaves the new application still opens its Workspace when the answer comes; CodeRabbit found both on pull request 71.
 46. As a task of its own, which the owner reads line by line (rule 28), give the fit turn only the tools it needs, the profile and CV tools. Today only its prompt stops it typing into a field of the site the person confirmed.
@@ -68,11 +68,11 @@ Now: 119's `neverLeft` updated; next the design review in e2e.
 54. Find why `fit-card`'s "a yes while the first turn still works" once saw no site event in 30 s.
 55. Have the posting watch read a playbook's `posting_closed` once one records it from a real closed posting. Until then a site that answers a closed posting with a page or a redirect counts as open (Questions 24).
 56. Mend two faults of the live screens, drawn first: a run shorter than a second says "Worked for" with no time, as `Intl.DurationFormat` writes nothing for 0 s, and the row of a job not read yet starts its second line with a dot.
-57. Done on 2026-12-03 (104).
+57. Done (104).
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
-61. Done on 2026-12-03 (112).
+61. Done (112).
 62. Let an act change nothing when its turn ends during Playwright's own wait, up to `ACT_MS` (112).
 63. Find why the Arabic CV print and two `snapshot.e2e.ts` reads timed out in a full run on 2026-12-03 and passed alone (rule 18).
 64. Answer what the councils on 113, 114 and 119 left, listed on their pull requests: a fit card never answered still offers Tailor and fill once its posting closed (§6.3), and the guard's lesser findings (§4.4).
