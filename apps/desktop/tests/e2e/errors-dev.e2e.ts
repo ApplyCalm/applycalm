@@ -43,8 +43,12 @@ before(async () => {
 }, LIMIT);
 
 after(async () => {
-  await app?.close();
-  await server?.close();
+  // A close that fails on a logged error still lets the server go, or the file would run on.
+  try {
+    await app?.close();
+  } finally {
+    await server?.close();
+  }
 }, LIMIT);
 
 void test(
