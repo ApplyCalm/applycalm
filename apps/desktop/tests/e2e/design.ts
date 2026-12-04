@@ -88,6 +88,7 @@ function stacked(all: readonly Drawn[], members: readonly number[]): boolean {
 }
 
 const startOf = (box: Drawn["box"], rtl: boolean) => (rtl ? box.x + box.width : box.x);
+const spread = (values: readonly number[]) => Math.max(...values) - Math.min(...values);
 
 /** Whether `one` shows its own start: an icon, a border on that side, or a fill or shadow at rest. */
 function edged(all: readonly Drawn[], one: Drawn, rtl: boolean): boolean {
@@ -134,10 +135,11 @@ export function lineFaults(all: readonly Drawn[]): string[] {
     // A column starts on the side its own direction reads from, whatever its parts are written in.
     const rtl = all[parent]?.rtl === true;
     const boxes = members.map((index) => all[index]?.box).filter((box) => box !== undefined);
-    const middles = boxes.map((box) => box.x + box.width / 2);
-    // A centred stack starts each row wherever its width puts it.
+    // A centred stack starts each row wherever its width puts it, and moves its end as far.
     if (
-      Math.max(...middles) - Math.min(...middles) <= 1 &&
+      spread(boxes.map((box) => box.x + box.width / 2)) <= 1 &&
+      Math.abs(spread(boxes.map((box) => box.x)) - spread(boxes.map((box) => box.x + box.width))) <=
+        0.5 &&
       new Set(boxes.map((box) => Math.round(box.width))).size > 1
     )
       continue;
