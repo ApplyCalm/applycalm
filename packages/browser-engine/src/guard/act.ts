@@ -52,7 +52,9 @@ export type ActRefusal =
   | "in_downloads"
   | "line_break_in_field"
   /** The list is one the page draws itself, not a <select>, which only clicks choose in. */
-  | "drawn_list";
+  | "drawn_list"
+  /** The key neither moves between fields nor can press a button, such as Backspace or a letter. */
+  | "not_a_moving_key";
 
 export type ActDecision =
   | { readonly verdict: "allow" }
@@ -86,6 +88,27 @@ const MOVING_KEYS = new Set([
   "End",
   "Escape",
 ]);
+// The names Playwright gives Enter and Space, which press a button.
+const BUTTON_KEYS = new Set(["Enter", "NumpadEnter", "\n", "\r", " ", "Space"]);
+
+/**
+ * Whether the key `key`, as Playwright names it, such as "Shift+Enter", can press a button: Enter
+ * or Space, or any key with Alt, Control or Meta, since an access key clicks (council on #115).
+ */
+function pressesButton(key: string): boolean {
+  // "+" alone is the plus key, and "Alt++" is Alt with it.
+  const parts =
+    key.length > 1 && key.endsWith("+") ? [...key.slice(0, -2).split("+"), "+"] : key.split("+");
+  const main = key === "+" ? "+" : parts.at(-1);
+  const held = key === "+" ? [] : parts.slice(0, -1);
+  return (main !== undefined && BUTTON_KEYS.has(main)) || held.some((part) => part !== "Shift");
+}
+
+/** A key the agent may press: one that moves, or none, or the person's when it can press a button. */
+function decideKey(key: string): ActDecision | undefined {
+  if (MOVING_KEYS.has(key)) return undefined;
+  return pressesButton(key) ? NEEDS_HUMAN : refuse("not_a_moving_key");
+}
 
 // HTML reads a tag and its `type` without regard to case, and so does the guard.
 const tagOf = (element: Element): string => element.tag.toLowerCase();
@@ -166,8 +189,7 @@ function decideOnElement(
   context: ActContext,
 ): ActDecision {
   if (act.kind === "click") return decideClick(element, context.playbook);
-  if (act.kind === "press" && !MOVING_KEYS.has(act.key)) return NEEDS_HUMAN;
-  const refused = act.kind === "press" ? undefined : fieldRefusal(act, element);
+  const refused = act.kind === "press" ? decideKey(act.key) : fieldRefusal(act, element);
   if (refused !== undefined) return refused;
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
