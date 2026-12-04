@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { bundleIdIn, pageLoading } from "./app.ts";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { assertNoErrorsLogged, bundleIdIn, pageLoading } from "./app.ts";
 
 const shown = (line: string) =>
   `[ NULL ]  ASN:0x0-0x15778763: (in front) \n    ${line}\n    bundle path=[ NULL ] \n`;
@@ -39,4 +42,14 @@ void test("the window's page counts once DevTools gives it an address, not when 
     false,
   );
   assert.equal(pageLoading(JSON.stringify({ id: 1, result: {} })), false);
+});
+
+// The app goes on after an error nothing caught (ARCHITECTURE §9), so a test sees it in the log.
+void test("an app whose main process logged an error fails its test, with the log in the message", () => {
+  const userData = mkdtempSync(join(tmpdir(), "applycalm-logged-"));
+  after(() => rmSync(userData, { recursive: true, force: true }));
+  assert.doesNotThrow(() => assertNoErrorsLogged(userData));
+  mkdirSync(join(userData, "logs"));
+  writeFileSync(join(userData, "logs", "errors.log"), "2026-12-04T11:14:03.120Z start\nError: x\n");
+  assert.throws(() => assertNoErrorsLogged(userData), /Error: x/);
 });

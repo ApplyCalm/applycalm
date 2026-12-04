@@ -2,7 +2,7 @@
 // port, as T3 Code's scripts/smoke-desktop-app.ts does (spikes/electron-e2e).
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { env } from "node:process";
 import { after, before } from "node:test";
@@ -289,6 +289,18 @@ export function exitCodeOf(userData: string, cues: Cues = {}): Promise<number | 
   });
 }
 
+/**
+ * Throws with the log of the app on `userData` when its main process logged an error nothing
+ * caught. The app goes on after one (ARCHITECTURE §9), so its page alone may not show it.
+ */
+export function assertNoErrorsLogged(userData: string): void {
+  const log = join(userData, "logs", "errors.log");
+  if (existsSync(log))
+    throw new Error(
+      `The main process logged an error nothing caught:\n${readFileSync(log, "utf8")}`,
+    );
+}
+
 /** Starts one more copy of the app on `userData`, and gives its exit code once it quits. */
 export const runSecondCopy = (userData: string): Promise<number | null> => exitCodeOf(userData);
 
@@ -317,7 +329,12 @@ export async function startApp(
     await page.emulateMedia({ colorScheme: null });
     await page.locator("[data-screen]").waitFor({ timeout: STEP_MS });
     const opened = browser;
-    return { page, close: () => stop(child, opened) };
+    const close = async () => {
+      await stop(child, opened);
+      // A test that cues a failure reads the log itself.
+      if (cues.APPLYCALM_FAIL === undefined) assertNoErrorsLogged(userData);
+    };
+    return { page, close };
   } catch (error) {
     await stop(child, browser);
     throw error;
@@ -341,7 +358,12 @@ export async function startDevApp(userData: string, devUrl: string): Promise<Run
     browser = await chromium.connectOverCDP(await windowOpened(child), { timeout: STEP_MS });
     const page = windowPage(browser);
     const opened = browser;
-    return { page, close: () => stop(child, opened) };
+    const close = async () => {
+      await stop(child, opened);
+      // A dev build keeps its data in a folder of its own (main.ts).
+      assertNoErrorsLogged(`${userData} Dev`);
+    };
+    return { page, close };
   } catch (error) {
     await stop(child, browser);
     throw error;
