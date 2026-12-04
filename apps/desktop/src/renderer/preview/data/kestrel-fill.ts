@@ -3,7 +3,8 @@
 // form, the person's Take control in the middle of it, the agent's handoff when the form goes on
 // only after a button the person presses, and a question about this job only, whose answer the
 // person may not save (Questions 15). On 2026-12-04, a form the page sent with no press of the
-// person's, held by ApplyCalm, and the same form once the person pressed Send it (Next 14).
+// person's, held by ApplyCalm, and the same form once the person pressed Send it (Next 14). Then
+// the same form not sent, as Hand back dropped it and the agent's next turn began.
 import type { Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
 import type { RunState } from "./kestrel-run.ts";
 import { KESTREL_APPROVED } from "./kestrel-run.ts";
@@ -229,6 +230,21 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
         ...onForm.feed,
         { kind: "run", at: at(11, 19), seconds: 62, steps: [opened, filledFour, attached, chose] },
         { ...HELD, sent: at(11, 20) },
+      ],
+    },
+  },
+  heldNotSent: {
+    unread: false,
+    application: {
+      ...onForm,
+      changed: at(11, 20),
+      agentDriving: true,
+      page: formPage(5),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 62, steps: [opened, filledFour, attached, chose] },
+        { ...HELD, notSent: at(11, 20) },
+        { kind: "run", at: at(11, 20), seconds: 6, steps: [], live: true },
       ],
     },
   },
