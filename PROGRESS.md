@@ -121,5 +121,5 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-04 A newer form a tab holds takes the note of the one it replaced, so a page that keeps sending cannot fill the feed.
 - 2026-12-04 Core notes a held form, and whether it was sent, on the application's last run.
-- 2026-12-04 The engine holds a refused form, one per tab, and closes a blank tab when its form is dropped. The app still cancels them.
