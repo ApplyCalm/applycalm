@@ -253,7 +253,12 @@ export const fakeTasksFile = (userData: string): string => join(userData, "fake-
 /** Where the fake harness writes what each of its calls was answered, one JSON line each. */
 export const fakeRepliesFile = (userData: string): string => join(userData, "fake-replies.jsonl");
 
-function backgroundEnv(userData: string): NodeJS.ProcessEnv {
+/** Where the test build fails on cue (test-run.ts). */
+export interface Cues {
+  readonly APPLYCALM_FAIL?: "start" | "moves";
+}
+
+function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
   // A fake that makes no call, unless the test gave it calls of its own.
   if (!existsSync(fakeHarnessFile(userData))) writeFileSync(fakeHarnessFile(userData), "[]\n");
   // Only what the app needs: no ELECTRON_RUN_AS_NODE from a runner that is Electron itself.
@@ -265,16 +270,17 @@ function backgroundEnv(userData: string): NodeJS.ProcessEnv {
     APPLYCALM_FAKE_HARNESS: fakeHarnessFile(userData),
     APPLYCALM_FAKE_TASKS: fakeTasksFile(userData),
     APPLYCALM_FAKE_REPLIES: fakeRepliesFile(userData),
+    ...cues,
   };
 }
 
-/** Starts one more copy of the app on `userData`, and gives its exit code once it quits. */
-export function runSecondCopy(userData: string): Promise<number | null> {
-  const child = spawn(appExecutable(), [], { stdio: "ignore", env: backgroundEnv(userData) });
+/** Starts a copy of the app on `userData` that is to quit by itself, and gives its exit code. */
+export function exitCodeOf(userData: string, cues: Cues = {}): Promise<number | null> {
+  const child = spawn(appExecutable(), [], { stdio: "ignore", env: backgroundEnv(userData, cues) });
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
-      reject(new Error(`The second copy was still running after ${STEP_MS} ms`));
+      reject(new Error(`The copy was still running after ${STEP_MS} ms`));
     }, STEP_MS);
     child.once("exit", (code) => {
       clearTimeout(timer);
@@ -283,17 +289,24 @@ export function runSecondCopy(userData: string): Promise<number | null> {
   });
 }
 
+/** Starts one more copy of the app on `userData`, and gives its exit code once it quits. */
+export const runSecondCopy = (userData: string): Promise<number | null> => exitCodeOf(userData);
+
 /**
  * Starts the app on `userData`, and waits until its page has rendered its first screen. With
  * `settings`, the app starts from them, whatever this Mac's own language and appearance.
  */
-export async function startApp(userData: string, settings?: Settings): Promise<RunningApp> {
+export async function startApp(
+  userData: string,
+  settings?: Settings,
+  cues: Cues = {},
+): Promise<RunningApp> {
   if (settings !== undefined) {
     writeFileSync(join(userData, "settings.json"), `${JSON.stringify(settings)}\n`);
   }
   const child = spawn(appExecutable(), ["--remote-debugging-port=0"], {
     stdio: ["ignore", "ignore", "pipe"],
-    env: backgroundEnv(userData),
+    env: backgroundEnv(userData, cues),
   });
   let browser: Browser | undefined;
   try {
@@ -321,7 +334,7 @@ export async function startDevApp(userData: string, devUrl: string): Promise<Run
     throw new Error("No dev build. Run bun apps/desktop/scripts/build.ts --test");
   const child = spawn(process.execPath, [main, "--remote-debugging-port=0"], {
     stdio: ["ignore", "ignore", "pipe"],
-    env: { ...backgroundEnv(userData), APPLYCALM_DEV_URL: devUrl },
+    env: { ...backgroundEnv(userData, {}), APPLYCALM_DEV_URL: devUrl },
   });
   let browser: Browser | undefined;
   try {
