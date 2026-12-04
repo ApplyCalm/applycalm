@@ -54,6 +54,8 @@ const SCREENS = [
   "workspace/kestrel/downloaded",
   "workspace/kestrel/popup",
   "workspace/kestrel/handedOver",
+  "workspace/kestrel/held",
+  "workspace/kestrel/heldSent",
   "workspace/kestrel/asked",
   "workspace/saffron",
   "workspace/tallbird",

@@ -146,6 +146,11 @@ export type FeedItem =
   | { readonly kind: "download"; readonly at: Date; readonly file: string; readonly kept: boolean }
   /** The run ended before its work was done. The words for Codex name the version it needs. */
   | { readonly kind: "ended"; readonly at: Date; readonly reason: RunEnd; readonly version: string }
+  /**
+   * A page of `site` sent a form no one pressed to send, and ApplyCalm held it, so the tab is the
+   * person's. Send it sends that form once, and `sent` is when (ARCHITECTURE §4.4).
+   */
+  | { readonly kind: "held"; readonly at: Date; readonly site: string; readonly sent?: Date }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
   | { readonly kind: "provider"; readonly at: Date; readonly provider: string }
   /** The job link is on a restricted site, so no run starts, and ApplyCalm asks for the job. */
