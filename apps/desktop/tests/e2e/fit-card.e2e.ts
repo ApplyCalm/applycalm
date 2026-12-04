@@ -304,13 +304,18 @@ void test(
 );
 
 void test(
-  "in en, the fit turn exposes only profile and CV tools and rejects browser calls",
+  "in en, the fit turn rejects browser, job and route calls while still proposing a CV",
   LIMIT,
   async () => {
     const probingFit = {
       calls: [
-        { name: "ac_browser_navigate", arguments: { target: "job-link" } },
+        { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } },
         { name: "ac_browser_act", arguments: { action: { kind: "type", ref: "e1", text: "hi" } } },
+        { name: "ac_job_record", arguments: JOB },
+        {
+          name: "ac_route_propose",
+          arguments: { kind: "board_only", evidence: "Only a job board lists this role." },
+        },
         ...FIT_TURN.calls,
       ],
     };
@@ -321,9 +326,11 @@ void test(
       const { page, userData } = app;
       await importCvs(page);
       await toFitCard(page, say, PAGES);
-      const navigates = heard(userData, "ac_browser_navigate");
-      assert.equal(navigates.length, 2);
-      assert.equal(navigates[1], undefined);
+      for (const tool of ["ac_browser_navigate", "ac_job_record", "ac_route_propose"]) {
+        const replies = heard(userData, tool);
+        assert.equal(replies.length, 2, `${tool} should have first-turn and fit-turn replies`);
+        assert.equal(replies[1], undefined, `${tool} should be refused in the fit turn`);
+      }
       assert.deepEqual(heard(userData, "ac_browser_act"), [undefined]);
     } finally {
       await app.close();
