@@ -190,6 +190,7 @@
     "notDownloaded": "Download not saved",
     "held": "{{site}} tried to send a form",
     "heldBody": "No one pressed to send it, so ApplyCalm held it, and the browser is yours now. Read the form, and send it if you meant to.",
+    "heldAsThen": "Send it sends the form as it was then. To send your changes, press the form's own button.",
     "sendIt": "Send it",
     "heldSent": "Sent on your press: the form {{site}} tried to send"
   },
