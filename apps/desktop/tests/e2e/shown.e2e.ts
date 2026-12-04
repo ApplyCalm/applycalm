@@ -2,9 +2,11 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
+import { drawnWhole, freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
 import {
   plantEndlessFonts,
+  plantFieldOnPage,
+  plantHiddenScreen,
   plantFilledButton,
   plantLateFade,
   plantOffLine,
@@ -65,6 +67,28 @@ void test(
     }
   },
 );
+
+void test("a part on the page itself is judged against the page's own ground", LIMIT, async () => {
+  const app = await startApp(freshFolder("shown-ground"), { language: "en", appearance: "dark" });
+  try {
+    await shown(app.page.locator("[data-screen]"));
+    await app.page.evaluate(plantFieldOnPage);
+    await shown(app.page.locator("#on-page"));
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a preview screen that is not shown is not drawn", LIMIT, async () => {
+  const app = await startApp(freshFolder("shown-hidden"), { language: "en", appearance: "light" });
+  try {
+    await shown(app.page.locator("[data-screen]"));
+    await app.page.evaluate(plantHiddenScreen);
+    assert.equal(await app.page.evaluate(drawnWhole, { screen: "kestrel-hidden" }), false);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("a wait whose page still moves past the wait's limit fails at once", LIMIT, async () => {
   const app = await startApp(freshFolder("shown-slow"), { language: "en", appearance: "light" });

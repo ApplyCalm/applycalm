@@ -11,48 +11,7 @@ import {
   siblingFaults,
   spillFaults,
 } from "./design.ts";
-
-const WHITE = "rgb(255, 255, 255)";
-const CLEAR = "rgba(0, 0, 0, 0)";
-const LINE = "rgb(222, 218, 209)";
-const LINE_STRONG = "rgb(140, 135, 124)";
-
-/** A drawn element: by default a plain block on white that draws nothing of its own. */
-const block = (parent: number, x: number, y: number, more: Partial<Drawn> = {}): Drawn => ({
-  parent,
-  name: `div "${x},${y}"`,
-  kind: "div|||",
-  box: { x, y, width: 200, height: 24 },
-  rtl: false,
-  line: null,
-  band: null,
-  pushes: "",
-  icon: false,
-  borders: [0, 0, 0, 0],
-  borderColours: [LINE, LINE, LINE, LINE],
-  sits: "",
-  fill: CLEAR,
-  shadow: false,
-  radius: 0,
-  corners: [0, 0, 0, 0],
-  padding: [0, 0, 0, 0],
-  gap: 0,
-  columnGap: 0,
-  control: "",
-  current: false,
-  lit: false,
-  clips: false,
-  floats: false,
-  ...more,
-});
-const page = block(-1, 0, 0, { box: { x: 0, y: 0, width: 1280, height: 800 }, fill: WHITE });
-const text = (parent: number, x: number, y: number, more: Partial<Drawn> = {}): Drawn =>
-  block(parent, x, y, { line: [x, x + 120], ...more });
-const narrower = (x: number, y: number, width: number): Drawn =>
-  text(0, x, y, { box: { x, y, width, height: 24 } });
-const rtl = (one: Drawn): Drawn => ({ ...one, rtl: true });
-const rows = (lines: readonly (readonly number[])[], more: Partial<Drawn> = {}): Drawn[] =>
-  lines.map((borders, at) => block(0, 16, 40 * at, { borders, kind: "li|||", ...more }));
+import { LINE_STRONG, block, page, text, narrower, rtl, rows, tabs } from "./design-fixtures.ts";
 
 void test("a row without the line its siblings draw under them is found", () => {
   const list = [
@@ -142,6 +101,16 @@ void test("text of one size on one row, its middle 2 px lower than its neighbour
   assert.deepEqual(rowFaults([page, label(16, 0), label(16, 26)]), []);
 });
 
+void test("text a part holds in a wrapper is read on its row, and a stack of lines is not", () => {
+  const wrapper = block(0, 112, 0, { box: { x: 112, y: 0, width: 160, height: 24 } });
+  const inner = (x: number, y: number): Drawn => ({ ...label(x, y), parent: 2 });
+  assert.deepEqual(rowFaults([page, label(16, 0), wrapper, inner(112, 2), inner(200, 2)]), [
+    `div "16,0" and div "112,2" stand 2.0 px apart on one row`,
+  ]);
+  const stack = { ...wrapper, box: { x: 112, y: 0, width: 160, height: 48 } };
+  assert.deepEqual(rowFaults([page, label(16, 12), stack, inner(112, 0), inner(112, 24)]), []);
+});
+
 void test("a block 2 px in from its siblings with its end kept is off one line, and a centred stack is not", () => {
   const inset = [page, narrower(16, 0, 200), narrower(16, 30, 200), narrower(18, 60, 198)];
   assert.deepEqual(lineFaults(inset), [
@@ -198,18 +167,6 @@ void test("a row with a part its siblings lack is still a row of their list", ()
   );
   assert.deepEqual(siblingFaults([page, ...panel]), []);
 });
-
-/** A row of tabs side by side, each 100 px wide, with the borders `lines` gives. */
-const tabs = (lines: readonly (readonly number[])[]) => [
-  page,
-  ...lines.map((borders, at) =>
-    block(0, 16 + 100 * at, 0, {
-      borders,
-      kind: "li|||",
-      box: { x: 16 + 100 * at, y: 0, width: 100, height: 24 },
-    }),
-  ),
-];
 
 void test("the row at the end of a row of tabs may drop the line between them", () => {
   assert.deepEqual(
@@ -390,14 +347,54 @@ void test("corners that no edge, fill or shadow shows are found", () => {
   assert.deepEqual(edgeFaults(filled), []);
 });
 
-void test("a tab its title and close buttons fill shows its corners on their hover", () => {
-  const tab = [
+/** A tab its title and close buttons fill, which fills under the pointer or not. */
+const tab = (drawsOnHover: boolean) => [
+  page,
+  block(0, 16, 0, {
+    radius: 6,
+    name: "li",
+    box: { x: 16, y: 0, width: 74, height: 32 },
+    drawsOnHover,
+  }),
+  block(1, 28, 0, { control: "button", box: { x: 28, y: 0, width: 30, height: 32 } }),
+  block(1, 62, 4, { control: "button", box: { x: 62, y: 4, width: 24, height: 24 } }),
+];
+
+void test("a tab that fills under the pointer shows its corners then, and one that never does is found", () => {
+  assert.deepEqual(edgeFaults(tab(true)), []);
+  assert.deepEqual(edgeFaults(tab(false)), [
+    "li has corners of 6 px that no edge, fill or shadow shows",
+  ]);
+});
+
+void test("a framed block its column sets at its end still starts at its frame", () => {
+  const column = [
     page,
-    block(0, 16, 0, { radius: 6, name: "li", box: { x: 16, y: 0, width: 74, height: 32 } }),
-    block(1, 28, 0, { control: "button", box: { x: 28, y: 0, width: 30, height: 32 } }),
-    block(1, 62, 4, { control: "button", box: { x: 62, y: 4, width: 24, height: 24 } }),
+    text(0, 16, 0),
+    text(0, 16, 30),
+    block(0, 18, 60, { borders: [1, 1, 1, 1], pushes: "right" }),
   ];
-  assert.deepEqual(edgeFaults(tab), []);
+  assert.equal(lineFaults(column).length, 1);
+});
+
+void test("a faint field shows no better for a panel that also holds its label", () => {
+  const panel = {
+    borders: [1, 1, 1, 1],
+    borderColours: Array.from({ length: 4 }, () => "rgb(0, 0, 0)"),
+    box: { x: 16, y: 0, width: 320, height: 72 },
+  };
+  const labelled = [
+    page,
+    block(0, 16, 0, panel),
+    text(1, 28, 24, { box: { x: 28, y: 24, width: 120, height: 24 } }),
+    block(1, 160, 17, {
+      control: "field",
+      borders: [1, 1, 1, 1],
+      name: "input",
+      box: { x: 160, y: 17, width: 164, height: 38 },
+    }),
+  ];
+  assert.match(edgeFaults(labelled).join(), /input's edge shows at 1\.\d\d to 1, under 3 to 1/);
 });
 
 void test("a card drawn inside a card is found", () => {

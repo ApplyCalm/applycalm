@@ -56,10 +56,10 @@ async function fontsLoaded(page: Page): Promise<void> {
  * Whether the page draws `screen` with no part still drawing. A part such as a CV's sheet says so
  * while it draws, and the page is reviewed and shot once it is done.
  */
-const drawnWhole = ({ screen }: Readonly<Record<string, string | number>>) =>
+export const drawnWhole = ({ screen }: Readonly<Record<string, string | number>>) =>
   document.querySelector('[aria-busy="true"]') === null &&
   [...document.querySelectorAll("[data-screen]")].some(
-    (one) => one.getAttribute("data-screen") === screen,
+    (one) => one.getAttribute("data-screen") === screen && one.checkVisibility(),
   );
 
 /** Opens one preview page afresh and waits until it is drawn in its own fonts. */

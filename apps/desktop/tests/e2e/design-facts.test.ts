@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { drawnFrom, type Seen } from "./design-facts.ts";
-import { edgeFaults, lineFaults } from "./design.ts";
+import { edgeFaults, lineFaults, scaleFaults } from "./design.ts";
 
 const SOLID = {
   "border-top-style": "solid",
@@ -24,6 +24,7 @@ const seen = (more: Partial<Seen> = {}, style: Record<string, string> = {}): See
   pieces: [],
   tabbable: false,
   current: false,
+  hovered: false,
   ...more,
   style: {
     display: "block",
@@ -227,7 +228,7 @@ void test("fields, buttons and plain blocks are told apart by tag, role and tab 
 void test("a block that hides what spills clips, and one placed out of the flow floats", () => {
   const [hidden, fixed, plain] = drawnFrom([
     seen({}, { overflow: "hidden auto" }),
-    seen({}, { position: "sticky" }),
+    seen({}, { position: "fixed" }),
     seen(),
   ]);
   assert.deepEqual([hidden?.clips, hidden?.floats], [true, false]);
@@ -241,4 +242,20 @@ void test("an element reads in its direction, and its name holds its part and it
   ]);
   assert.equal(arabic?.rtl, true);
   assert.equal(arabic?.name, 'div[data-part=status] "قيد التنفيذ"');
+});
+
+void test("a corner rounder across than down is read by both its radii", () => {
+  const [oval] = drawnFrom([seen({}, { "border-top-left-radius": "6px 7px" })]);
+  assert.ok(oval !== undefined);
+  assert.deepEqual(scaleFaults([oval]), [
+    'div "Orchard Lane" has corners of 7 px, off the scale 0, 4, 6, 10, 14',
+  ]);
+});
+
+void test("a header that sticks as the page scrolls is read in the flow of its column", () => {
+  const [sticky, fixed] = drawnFrom([
+    seen({}, { position: "sticky" }),
+    seen({}, { position: "fixed" }),
+  ]);
+  assert.deepEqual([sticky?.floats, fixed?.floats], [false, true]);
 });
