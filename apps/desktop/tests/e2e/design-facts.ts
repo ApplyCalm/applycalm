@@ -132,15 +132,21 @@ export function pageTools(): PageTools {
   const others = () => document.adoptedStyleSheets.filter((sheet) => sheet !== still);
   const set = (state: "rest" | "hover" | "page") => {
     if (state !== "page") document.adoptedStyleSheets = [...others(), still];
-    // `:is(*, .hover)` weighs as `:hover` does, so a later rule of one class still loses to it.
-    // A colon after a backslash is part of a class's name, as `wide:hover:` writes one.
+    // `:is(*, .hover)` and `:not(*, .hover)` match `:hover`'s specificity; an even backslash count
+    // before `:` starts a real pseudo-class, while an odd count escapes a literal colon.
     for (const { rule, text } of rules)
       rule.selectorText =
         state === "page"
           ? text
           : text
-              .replace(/(?<!\\):hover\b/g, state === "hover" ? ":is(*, .hover)" : ":not(*)")
-              .replace(/(?<!\\):(focus-visible|focus-within|focus|active)\b/g, ":not(*)");
+              .replace(
+                /((?:^|[^\\])(?:\\\\)*):hover\b/g,
+                state === "hover" ? "$1:is(*, .hover)" : "$1:not(*, .hover)",
+              )
+              .replace(
+                /((?:^|[^\\])(?:\\\\)*):(focus-visible|focus-within|focus|active)\b/g,
+                "$1:not(*)",
+              );
     if (state !== "page") return;
     // The page is styled as it was before transitions come back, so going back starts none.
     document.body.getBoundingClientRect();
@@ -195,7 +201,9 @@ export function seen({ properties, tools }: Look): Seen[] {
           .slice(0, 28),
         // A part a row hides makes it no other kind of row.
         children: [...element.children]
-          .filter((child) => child.checkVisibility())
+          .filter((child) =>
+            child.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+          )
           .map((child) => child.tagName)
           .join(),
         box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
