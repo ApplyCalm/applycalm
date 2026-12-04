@@ -1,7 +1,7 @@
 // A form a page sends during a fill turn, in the real app (ARCHITECTURE §4.4): ApplyCalm holds it,
 // and its line in the feed offers Send it, which sends that same form once, as the owner chose on
-// 2026-12-04. Hand back, or the next fill turn, drops it unsent. The act's own answer is best
-// effort, so it is not checked.
+// 2026-12-04. Hand back, any turn that uses the tab, a move out of work and a closed posting each
+// drop it unsent. The act's own answer is best effort, so it is not checked.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
@@ -9,6 +9,7 @@ import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { browserBar, choose, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
+import { firstTurnCalls, heard, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -113,6 +114,113 @@ void test(
         .waitFor({ timeout: STEP_MS });
       await app.page.getByText(AGAIN).waitFor({ timeout: STEP_MS });
       assert.equal(await card.count(), 0, "the card gives way to its line");
+      assert.equal(sent(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+/** Reads application `id` until a form it held ended, and gives whether each that ended was sent. */
+async function untilHeldEnded(page: Page, id: string): Promise<boolean[]> {
+  const deadline = Date.now() + STEP_MS;
+  const ends = async (): Promise<boolean[]> => {
+    const view = await page.evaluate((shown) => window.applycalm.getJob(shown), id);
+    const sentEach = view.runs
+      .flatMap((run) => run.events)
+      .flatMap((event) => (event.kind === "heldEnded" ? [event.sent] : []));
+    if (sentEach.length > 0) return sentEach;
+    if (Date.now() > deadline) throw new Error("No form the application held ended in time");
+    return ends();
+  };
+  return ends();
+}
+
+/** Leaves the open application for the list, and opens it again, as the person does. */
+async function openAgain(page: Page, id: string): Promise<void> {
+  await page.evaluate(() => {
+    location.hash = "#applications";
+  });
+  await page.locator("main li").first().waitFor({ timeout: STEP_MS });
+  await page.evaluate((shown) => {
+    location.hash = `#workspace/${shown}`;
+  }, id);
+  await page.locator("[data-part=feed]").waitFor({ timeout: STEP_MS });
+}
+
+void test(
+  "in en, a move out of work drops the held form unsent, and the site gets nothing",
+  LIMIT,
+  async () => {
+    const app = await appWith("held-archived", "en", turnsIn("en", FORM, [CHOICE_TURN]));
+    const say = messagesOf("en");
+    const before = sent();
+    try {
+      await toFill(app.page, say, FORM, "handoff");
+      await heldCard(app.page, say);
+      const id = shownId(app.page);
+      // A handoff leaves the application at work but not ready, so Move to, not Mark as applied.
+      await app.page.locator('header [data-part="status"]').click();
+      await app.page.getByRole("menuitemradio", { name: say("status.archived") }).click();
+      assert.deepEqual(await untilHeldEnded(app.page, id), [false]);
+      assert.equal(sent(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, a posting that closed drops the held form unsent when the person opens the application again",
+  LIMIT,
+  async () => {
+    const posting = `${FORM}?posting=held`;
+    const app = await appWith("held-posting", "en", turnsIn("en", posting, [CHOICE_TURN]));
+    const say = messagesOf("en");
+    const before = sent();
+    try {
+      await toFill(app.page, say, posting, "handoff");
+      await heldCard(app.page, say);
+      const id = shownId(app.page);
+      forms.closePosting(posting);
+      await openAgain(app.page, id);
+      assert.deepEqual(await untilHeldEnded(app.page, id), [false]);
+      assert.equal(sent(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, a new job's turn that reads the tab first drops the held form unsent, and its read answers",
+  LIMIT,
+  async () => {
+    const other = forms.pageUrl("employer");
+    const newJob = { calls: [read, ...firstTurnCalls(other)] };
+    const app = await appWith("held-new-job", "en", turnsIn("en", FORM, [CHOICE_TURN, newJob]));
+    const say = messagesOf("en");
+    const before = sent();
+    try {
+      await toFill(app.page, say, FORM, "handoff");
+      await heldCard(app.page, say);
+      const id = shownId(app.page);
+      await app.page.evaluate(() => {
+        location.hash = "#workspace";
+      });
+      await send(app.page, say, other);
+      await siteCard(app.page, say, other);
+      // A held form holds every read of its tab, so the new job's read, before it opens the job,
+      // would wait out its 10 seconds and give the agent an error.
+      const failed = heard(app.userData, "ac_browser_snapshot").filter(
+        (reply) =>
+          typeof reply === "object" &&
+          reply !== null &&
+          "isError" in reply &&
+          reply.isError === true,
+      );
+      assert.equal(failed.length, 0, "a read gave the agent no page");
+      assert.deepEqual(await untilHeldEnded(app.page, id), [false]);
       assert.equal(sent(), before);
     } finally {
       await app.close();
