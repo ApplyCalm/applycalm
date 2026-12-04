@@ -4,7 +4,7 @@
 // ApplyCalm saw the agent fill and each file it attached (Questions 14).
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
-import type { TabOwner } from "@applycalm/browser-engine/owner";
+import { PersonsTab, type TabOwner } from "@applycalm/browser-engine/owner";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { toldMessages } from "@applycalm/core/messages";
@@ -43,6 +43,14 @@ function keptOf(run: number, action: Act, field: string) {
   return undefined;
 }
 
+const PERSONS_TAB = { refused: "persons_tab" } as const;
+
+/** The person's tab refuses an act, which the agent hears; any other failure rises. */
+function personsTab(cause: unknown): typeof PERSONS_TAB {
+  if (cause instanceof PersonsTab) return PERSONS_TAB;
+  throw cause;
+}
+
 /** The application a fill turn fills in, and its run. */
 interface FillIds {
   readonly application: number;
@@ -64,11 +72,21 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwne
       return read;
     },
     navigate: async (target) => {
-      owner.agentMay();
+      try {
+        owner.agentMay();
+      } catch (cause) {
+        return personsTab(cause);
+      }
       return base.navigate(target);
     },
     act: async (action) => {
-      const result = await owner.agentActs(() => base.act(action));
+      const result = await owner.agentActs(() => base.act(action)).catch(personsTab);
+      // A button the guard refused is the person's to press, so the tab is theirs at once, as the
+      // owner chose on 2026-12-04, with no wait on the agent's handoff (ARCHITECTURE §4.4).
+      if ("handoff" in result && result.handoff === "button_needs_human") {
+        owner.toPerson();
+        next.changed(application);
+      }
       const field = "ref" in action ? (elementsOf(tree).get(action.ref)?.name ?? "") : "";
       // An act whose page then tried to send its form went in all the same, so it is kept.
       const went = "acted" in result || "pagePosted" in result;
