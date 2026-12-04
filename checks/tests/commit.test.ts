@@ -37,6 +37,15 @@ void test("a commit that changes a check and the code it judges is a fault", () 
   assert.deepEqual(checksOf(found), ["judge"]);
 });
 
+void test("a commit that changes the list of judge paths and code it took off the list is a fault", () => {
+  const found = commit([
+    "checks/judge-paths.txt",
+    "apps/desktop/tests/e2e/shown.ts",
+    "PROGRESS.md",
+  ]);
+  assert.deepEqual(checksOf(found), ["judge"]);
+});
+
 void test("a commit that changes only checks passes", () => {
   assert.deepEqual(checksOf(commit(["checks/pins.ts", ".oxlintrc.json", "PROGRESS.md"])), []);
 });
