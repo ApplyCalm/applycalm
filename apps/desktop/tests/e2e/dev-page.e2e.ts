@@ -40,8 +40,13 @@ before(async () => {
 }, LIMIT);
 
 after(async () => {
-  await app?.close();
-  await new Promise((resolve) => server?.close(resolve));
+  // A close that fails on a logged error still lets the server go, or the file would run on.
+  try {
+    await app?.close();
+  } finally {
+    const serving = server;
+    if (serving !== undefined) await new Promise((resolve) => serving.close(resolve));
+  }
 }, LIMIT);
 
 void test("a dev build loads its page from the dev server on this machine", LIMIT, async () => {
