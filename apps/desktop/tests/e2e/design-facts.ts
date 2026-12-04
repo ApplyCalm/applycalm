@@ -17,7 +17,8 @@ export interface Seen {
   readonly pieces: readonly Box[];
   readonly tabbable: boolean;
   readonly current: boolean;
-  readonly lit: boolean;
+  /** Whether the pointer is over it, or it has the keyboard's focus, or a child of its own does. */
+  readonly pointed: boolean;
   /** The computed styles a designer looks at, by property name. */
   readonly style: Readonly<Record<string, string>>;
 }
@@ -32,6 +33,8 @@ export interface Drawn {
   readonly rtl: boolean;
   /** The left and right of its own first line of text, or null when it has none or centres it. */
   readonly line: readonly [number, number] | null;
+  /** The side it pushes what it holds to, as the person's message in the feed; "" for none. */
+  readonly pushes: "" | "left" | "right";
   readonly icon: boolean;
   /** Top, right, bottom and left: each border's width, 0 when it does not show. */
   readonly borders: readonly number[];
@@ -44,7 +47,7 @@ export interface Drawn {
   readonly control: "" | "button" | "field";
   /** Whether it, or a child of its own, is the one chosen, as the open row of a list. */
   readonly current: boolean;
-  /** Whether it is chosen, under the pointer or focused, so a fill it shows may be a highlight. */
+  /** Whether it is chosen, or a control under the pointer or focused, so its fill may be a highlight. */
   readonly lit: boolean;
   readonly clips: boolean;
   readonly floats: boolean;
@@ -59,6 +62,7 @@ export function seen(): Seen[] {
     "direction",
     "text-align",
     "display",
+    "flex-direction",
     "justify-content",
     "justify-items",
     "background-color",
@@ -103,7 +107,7 @@ export function seen(): Seen[] {
       })),
       tabbable: element.hasAttribute("tabindex"),
       current: near.some((one) => one.matches(current)),
-      lit: near.some((one) => one.matches(`${current}, :hover, :focus-visible`)),
+      pointed: near.some((one) => one.matches(":hover, :focus-visible")),
       style: Object.fromEntries(properties.map((name) => [name, style.getPropertyValue(name)])),
     });
   }
@@ -118,17 +122,32 @@ const BUTTON_ROLE = /^(button|link|menuitem|menuitemradio|tab|radio|checkbox|swi
 
 const px = (value: string | undefined) => Number.parseFloat(value ?? "") || 0;
 
-/** Whether `style` centres its text, so the text starts wherever its width puts it. */
-function centres(style: Seen["style"]): boolean {
-  if (style["text-align"] === "center") return true;
-  const centring = `${style["justify-content"] ?? ""} ${style["justify-items"] ?? ""}`;
-  return /flex|grid/.test(style["display"] ?? "") && centring.includes("center");
+/** How `style` places what it holds across the line it reads along. */
+function across(style: Seen["style"]): string {
+  const display = style["display"] ?? "";
+  if (display.includes("grid"))
+    return `${style["justify-content"] ?? ""} ${style["justify-items"] ?? ""}`;
+  // A column of flex places its items across by align-items, which stretches them by default.
+  if (!display.includes("flex") || (style["flex-direction"] ?? "").startsWith("column")) return "";
+  return style["justify-content"] ?? "";
+}
+
+/**
+ * The side `style` pushes what it holds to. It is told as a side, not as an end, because text in
+ * the other language takes its own direction and still sits at the start edge of its column.
+ */
+function pushes(style: Seen["style"]): Drawn["pushes"] {
+  const align = style["text-align"] ?? "";
+  if (align === "left" || align === "right") return align;
+  if (align !== "end" && !across(style).includes("end")) return "";
+  return style["direction"] === "rtl" ? "left" : "right";
 }
 
 /** The left and right of the first line of `one`'s own text, cut to its box as text cut to fit is. */
 function lineOf(one: Seen): readonly [number, number] | null {
   const first = one.pieces[0];
-  if (first === undefined || centres(one.style)) return null;
+  const centred = one.style["text-align"] === "center" || across(one.style).includes("center");
+  if (first === undefined || centred) return null;
   const line = one.pieces.filter((piece) => Math.abs(piece.y - first.y) < first.height / 2);
   return [
     Math.max(one.box.x, Math.min(...line.map((piece) => piece.x))),
@@ -151,13 +170,19 @@ function controlOf(one: Seen): Drawn["control"] {
 
 /** What a designer reads of each element `all` tells of. */
 export function drawnFrom(all: readonly Seen[]): Drawn[] {
-  return all.map((one) => ({
+  return all.map((one) => drawnOf(one));
+}
+
+function drawnOf(one: Seen): Drawn {
+  const control = controlOf(one);
+  return {
     parent: one.parent,
     name: `${one.tag}${one.part === "" ? "" : `[data-part=${one.part}]`} "${one.label}"`,
     kind: `${one.tag}|${one.role}|${one.part}|${one.children}`,
     box: one.box,
     rtl: one.style["direction"] === "rtl",
     line: lineOf(one),
+    pushes: pushes(one.style),
     icon: one.tag === "svg" || one.tag === "img",
     borders: SIDES.map((side) => borderOf(one.style, side)),
     borderColour: one.style["border-top-color"] ?? "",
@@ -166,10 +191,11 @@ export function drawnFrom(all: readonly Seen[]): Drawn[] {
     radius: px(one.style["border-top-left-radius"]),
     padding: SIDES.map((side) => px(one.style[`padding-${side}`])),
     gap: px(one.style["row-gap"]),
-    control: controlOf(one),
+    control,
     current: one.current,
-    lit: one.lit,
+    // Every block the pointer is over matches :hover, so only a control lights up under it.
+    lit: one.current || (one.pointed && control !== ""),
     clips: (one.style["overflow"] ?? "visible") !== "visible",
     floats: /^(fixed|absolute|sticky)$/.test(one.style["position"] ?? ""),
-  }));
+  };
 }

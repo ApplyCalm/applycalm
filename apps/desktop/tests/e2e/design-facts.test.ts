@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { drawnFrom, type Seen } from "./design-facts.ts";
+import { lineFaults } from "./design.ts";
 
 const SOLID = {
   "border-top-style": "solid",
   "border-top-color": "rgb(140, 135, 124)",
   "border-top-width": "1px",
 };
+
+/** A line's box, 16 px tall. */
+const at = (x: number, y: number, width: number) => ({ x, y, width, height: 16 });
 
 /** What the page tells of a plain block, 200 by 24 px at 16, 40, with any styles given. */
 const seen = (more: Partial<Seen> = {}, style: Record<string, string> = {}): Seen => ({
@@ -20,9 +24,15 @@ const seen = (more: Partial<Seen> = {}, style: Record<string, string> = {}): See
   pieces: [],
   tabbable: false,
   current: false,
-  lit: false,
+  pointed: false,
   ...more,
-  style: { display: "block", overflow: "visible", position: "static", ...style },
+  style: {
+    display: "block",
+    overflow: "visible",
+    position: "static",
+    "background-color": "rgba(0, 0, 0, 0)",
+    ...style,
+  },
 });
 
 void test("a border shows only with a style and a colour that does not let all through", () => {
@@ -56,6 +66,72 @@ void test("text that is centred, or no text of its own, marks no line", () => {
   assert.equal(centred?.line, null);
   assert.equal(flexCentred?.line, null);
   assert.equal(none?.line, null);
+});
+
+void test("a block that pushes what it holds to a side says which, in its own direction", () => {
+  const pieces = [{ x: 140, y: 44, width: 60, height: 16 }];
+  const row = { display: "flex", "flex-direction": "row", "justify-content": "flex-end" };
+  const drawn = drawnFrom([
+    seen({ pieces }, { "text-align": "end" }),
+    seen({ pieces }, { "text-align": "right" }),
+    seen({ pieces }, { "text-align": "left", direction: "rtl" }),
+    seen({}, row),
+    seen({}, { ...row, direction: "rtl" }),
+    seen({ pieces }, { display: "flex", "flex-direction": "column", "justify-content": "center" }),
+    seen({ pieces }, { "text-align": "start" }),
+  ]);
+  assert.deepEqual(
+    drawn.map((one) => one.pushes),
+    ["right", "right", "left", "right", "left", "", ""],
+  );
+  assert.deepEqual(drawn.at(-1)?.line, [140, 200]);
+});
+
+void test("in Arabic, an English title set to the start edge is not pushed to its end", () => {
+  const rtl = { direction: "rtl" };
+  const page = seen({ box: { x: 0, y: 0, width: 1280, height: 800 } }, rtl);
+  // Each row holds an English title at the start edge and a time at the end, of its own width.
+  const row = (parent: number, y: number, time: number): Seen[] => [
+    seen({ parent: 0, tag: "li", box: { ...at(1036, y, 228), height: 24 } }, rtl),
+    seen(
+      { parent, box: at(1100, y, 160), pieces: [at(1140, y, 120)] },
+      { direction: "ltr", "text-align": "right" },
+    ),
+    seen({ parent, box: at(1040, y, time), pieces: [at(1040, y, time)] }, rtl),
+  ];
+  const drawn = drawnFrom([page, ...row(1, 40, 20), ...row(4, 80, 30)]);
+  assert.equal(drawn[2]?.pushes, "right");
+  assert.deepEqual(lineFaults(drawn), []);
+});
+
+void test("an icon button that centres its icon still lines up by the icon", () => {
+  const page = seen(
+    { box: { x: 0, y: 0, width: 1280, height: 800 } },
+    { "background-color": "rgb(255, 255, 255)" },
+  );
+  const title = seen({
+    parent: 0,
+    box: { x: 264, y: 12, width: 300, height: 20 },
+    pieces: [{ x: 264, y: 12, width: 120, height: 20 }],
+  });
+  const button = seen(
+    { parent: 0, tag: "button", box: { x: 264, y: 60, width: 32, height: 32 } },
+    { display: "inline-grid", "justify-items": "center", "justify-content": "normal" },
+  );
+  const icon = seen({ parent: 2, tag: "svg", box: { x: 272, y: 68, width: 16, height: 16 } });
+  const drawn = drawnFrom([page, title, button, icon]);
+  assert.equal(drawn[2]?.pushes, "");
+  assert.equal(lineFaults(drawn).length, 1);
+});
+
+void test("only a control under the pointer or focused, or the chosen one, may show a highlight", () => {
+  const lit = drawnFrom([
+    seen({ tag: "h2", pointed: true }),
+    seen({ tag: "a", pointed: true }),
+    seen({ current: true }),
+    seen({ tag: "a" }),
+  ]).map((one) => one.lit);
+  assert.deepEqual(lit, [false, true, true, false]);
 });
 
 void test("fields, buttons and plain blocks are told apart by tag, role and tab stop", () => {
