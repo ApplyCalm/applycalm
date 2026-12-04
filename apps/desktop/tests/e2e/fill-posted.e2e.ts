@@ -8,6 +8,7 @@ import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import {
+  browserBar,
   choose,
   click,
   handoff,
@@ -18,7 +19,7 @@ import {
   turnsIn,
   type,
 } from "./fill-steps.ts";
-import { heard, kindsShown } from "./job-steps.ts";
+import { endings, heard, kindsShown } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -194,6 +195,32 @@ void test(
         assert.match(String(second), /This is for the person/);
         assert.equal(city, "Valencia");
       }
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// Found by the council on #115: after a button the guard refused, the tab is the person's though
+// the turn still works, so the bar offers no Take control and a tab the page opens shows at once.
+void test(
+  "after a button the guard refused, the bar shows the person driving, and a tab the page opens shows at once",
+  LIMIT,
+  async () => {
+    const turn = { calls: [read, type("City", "Valencia"), click("Send")], waits: true };
+    const app = await appWith("fill-refused-bar", "en", turnsIn("en", DRAWN, [turn]));
+    const say = messagesOf("en");
+    try {
+      await toFill(app.page, say, DRAWN);
+      const bar = browserBar(app.page);
+      await bar.getByText(say("browser.personDriving")).waitFor({ timeout: STEP_MS });
+      assert.equal((await endings(app.page)).at(-1), "working");
+      assert.equal(await bar.getByRole("button", { name: say("browser.takeControl") }).count(), 0);
+      await tabPage(app, DRAWN).evaluate(() => window.open("/account") !== null);
+      const strip = app.page.getByRole("list", { name: say("browser.tabs") });
+      await strip
+        .locator('button[aria-current="true"]', { hasText: "Orchard Lane account" })
+        .waitFor({ timeout: STEP_MS });
     } finally {
       await app.close();
     }
