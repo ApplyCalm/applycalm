@@ -1,7 +1,12 @@
 // The line each form the guard held shows in the feed, with Send it (ARCHITECTURE §4.4), kept on
 // the application whose turn uses the tab. A form held while a turn drives the tab gives the tab to
 // the person, as a button the guard refused does. A change here is the owner's to read (rule 28).
-import { type FormWatch, type HeldForm, sendForm } from "@applycalm/browser-engine/held";
+import {
+  type FormEnd,
+  type FormWatch,
+  type HeldForm,
+  sendForm,
+} from "@applycalm/browser-engine/held";
 import { noteHeld, noteHeldEnded } from "@applycalm/core/held-forms";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
@@ -45,11 +50,11 @@ export function heldLines(options: HeldOptions): HeldLines {
       changed(application);
     });
   };
-  const ended = (form: { readonly id: string }, sent: boolean) => {
+  const ended = (form: { readonly id: string }, end: FormEnd) => {
     const application = owners.get(form.id);
     if (application === undefined) return;
     owners.delete(form.id);
-    keep(application, noteHeldEnded(application, { form: form.id, sent }), () =>
+    keep(application, noteHeldEnded(application, { form: form.id, sent: end === "sent" }), () =>
       shown.delete(form.id),
     );
   };
@@ -59,7 +64,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     // A form held on another application's line ends there, unsent, as the newer takes no line of
     // that application's.
     const other = prior !== undefined && owners.has(prior) && owners.get(prior) !== application;
-    if (other) ended({ id: prior }, false);
+    if (other) ended({ id: prior }, "unsent");
     const replaced = other ? undefined : prior;
     owners.set(form.id, application);
     if (replaced !== undefined) owners.delete(replaced);

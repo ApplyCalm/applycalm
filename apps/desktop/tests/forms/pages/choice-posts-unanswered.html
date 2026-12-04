@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- A made-up page like choice-posts-here, whose site gives no answer to the form it sends. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane start date</title>
+  </head>
+  <body>
+    <form method="post" action="/unanswered">
+      <label for="start">Start date</label>
+      <select id="start" name="start" onchange="this.form.requestSubmit()">
+        <option value="">Choose a month</option>
+        <option>January</option>
+        <option>March</option>
+      </select>
+      <button>Send</button>
+    </form>
+  </body>
+</html>
