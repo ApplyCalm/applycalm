@@ -190,6 +190,7 @@ const BRIDGE_CALLS = [
   "saveJob",
   "saveStudy",
   "savedCv",
+  "sendHeldForm",
   "sendJobMessage",
   "showErrorLog",
   "showTab",

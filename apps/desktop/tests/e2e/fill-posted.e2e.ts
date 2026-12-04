@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
+import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
@@ -21,7 +22,7 @@ import {
   type,
   untilEnded,
 } from "./fill-steps.ts";
-import { endings, heard, kindsShown } from "./job-steps.ts";
+import { endings, heard, kindsShown, runsShown } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -67,43 +68,61 @@ void test(
 );
 
 // Found by the council on #111: the same choice, on a page that sends its form in its own window.
-// The owner chose on 2026-12-03 that a form leaves only on the person's own press (§4.4).
+// The owner chose on 2026-12-03 that a form leaves only on the person's own press, and on
+// 2026-12-04 that the guard holds such a form, whose line offers Send it (§4.4).
 const HERE = forms.pageUrl("choice-posts-here");
+const AGAIN = "Nothing more to fill. Press Send on the form when you are ready.";
+const sent = () => forms.requests.filter((request) => request.submit);
+
+/** The forms the runs of the application the page shows note as held, the last last. */
+const heldForms = async (page: Page) =>
+  (await runsShown(page)).flatMap((run) =>
+    run.events.flatMap((event) => (event.kind === "held" ? [event.form] : [])),
+  );
+
+/** Reads the application the page shows until the last form it notes as held is not `other`. */
+async function untilHeld(page: Page, other?: string): Promise<string> {
+  const deadline = Date.now() + STEP_MS;
+  const look = async (): Promise<string> => {
+    const last = (await heldForms(page)).at(-1);
+    if (last !== undefined && last !== other) return last;
+    if (Date.now() > deadline) throw new Error("The runs noted no other held form in time");
+    return look();
+  };
+  return look();
+}
 
 void test(
-  "a choice whose page then sends its form in the same window sends nothing, nor does its script later, and the form stays until the person presses Send",
+  "a page that sends its form in the same window, on a choice or later from its own script, sends nothing until the person's own press",
   LIMIT,
   async () => {
-    const turn = {
-      calls: [read, choose("Start date", "March"), handoff("button_needs_human", LEFT)],
-    };
-    const app = await appWith("fill-posted-here", "en", turnsIn("en", HERE, [turn]));
+    const turns = [
+      { calls: [read, choose("Start date", "March"), handoff("button_needs_human", LEFT)] },
+      { calls: [read, handoff("button_needs_human", AGAIN)] },
+    ];
+    const app = await appWith("fill-posted-here", "en", turnsIn("en", HERE, turns));
+    const say = messagesOf("en");
     try {
-      await toFill(app.page, messagesOf("en"), HERE, "handoff");
-      assert.deepEqual(
-        forms.requests.filter((request) => request.submit),
-        [],
-      );
+      await toFill(app.page, say, HERE, "handoff");
+      const first = await untilHeld(app.page);
+      assert.deepEqual(sent(), []);
+      // Chromium holds every read of a tab while it holds a form, so Hand back drops it (§4.4).
+      await browserBar(app.page)
+        .getByRole("button", { name: say("browser.handBack") })
+        .click();
+      await app.page.getByText(AGAIN).waitFor({ timeout: STEP_MS });
       const tab = tabPage(app, HERE);
       assert.equal(await tab.locator("#start").inputValue(), "March");
-      // The page's own script sends the form later, as on a timer, with no press of the person's.
-      const refused = tab.waitForEvent("requestfailed", {
-        predicate: (request) => request.method() === "POST",
-        timeout: STEP_MS,
-      });
-      await tab.evaluate(() => document.querySelector("form")?.requestSubmit());
-      await refused;
-      assert.deepEqual(
-        forms.requests.filter((request) => request.submit),
-        [],
-      );
-      assert.equal(await tab.locator("#start").inputValue(), "March");
-      // The person's own click, as Chromium routes a click under the pointer.
       const send = await tab.getByRole("button", { name: "Send" }).boundingBox();
       if (send === null) throw new Error("The form shows no Send button");
+      // The page's own script sends the form later, as on a timer, with no press of the person's.
+      await tab.evaluate(() => document.querySelector("form")?.requestSubmit());
+      await untilHeld(app.page, first);
+      assert.deepEqual(sent(), []);
+      // The person's own click, as Chromium routes a click under the pointer.
       await tab.mouse.click(send.x + 8, send.y + 8);
       await tab.getByText("Application received").waitFor({ timeout: STEP_MS });
-      assert.equal(forms.requests.filter((request) => request.submit).length, 1);
+      assert.equal(sent().length, 1);
     } finally {
       await app.close();
     }

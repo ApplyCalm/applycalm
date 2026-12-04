@@ -1,0 +1,77 @@
+// The line each form the guard held shows in the feed, with Send it (ARCHITECTURE §4.4), kept on
+// the application whose turn uses the tab. A form held while a turn drives the tab gives the tab to
+// the person, as a button the guard refused does. A change here is the owner's to read (rule 28).
+import { type FormWatch, type HeldForm, sendForm } from "@applycalm/browser-engine/held";
+import { noteHeld, noteHeldEnded } from "@applycalm/core/held-forms";
+import { oneAtATime } from "./one-at-a-time.ts";
+import type { Workspace } from "./workspace.ts";
+
+export interface HeldOptions {
+  readonly workspace: Workspace;
+  /**
+   * The application whose line shows a form the guard refused now: the one whose turn drives the
+   * tab, or, while no turn works, the one whose turn last used it. Undefined while no line can
+   * show it, as while a job link's, fit or tailoring turn works, which never hands the tab over:
+   * the form is then cancelled (§4.4).
+   */
+  readonly lineFor: () => number | undefined;
+  /** Gives the tab to the person, if a turn drives it. */
+  readonly toPerson: () => void;
+  readonly changed: (application: number) => void;
+}
+
+export interface HeldLines {
+  /** What the tabs tell of each form they hold. */
+  readonly watch: FormWatch;
+  /** The forms of `application` that may still end: held, or let go by Send it and on their way. */
+  readonly open: (application: number) => string[];
+  /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
+  readonly send: (application: number, form: string) => void;
+}
+
+/** The lines of the forms the tabs hold, each noted on its application's last run. */
+export function heldLines(options: HeldOptions): HeldLines {
+  const { workspace, changed } = options;
+  // The application of each form held or on its way, from the moment it is held.
+  const owners = new Map<string, number>();
+  // The same, once its note is kept, so the page reads no form open whose note is not there yet.
+  const shown = new Map<string, number>();
+  // The notes are kept in the order the tabs told them, as a form can end as soon as it is held.
+  const writes = oneAtATime();
+  const keep = (application: number, write: Parameters<Workspace>[0], kept: () => void) => {
+    void writes.inTurn(async () => {
+      await workspace(write);
+      kept();
+      changed(application);
+    });
+  };
+  const held = (form: HeldForm, replaced: string | undefined) => {
+    const application = options.lineFor();
+    if (application === undefined) throw new Error("A form was held with no line to show it");
+    owners.set(form.id, application);
+    if (replaced !== undefined) owners.delete(replaced);
+    options.toPerson();
+    const note = { form: form.id, site: form.site };
+    keep(application, noteHeld(application, note, replaced), () => {
+      if (replaced !== undefined) shown.delete(replaced);
+      shown.set(form.id, application);
+    });
+  };
+  const ended = (form: HeldForm, sent: boolean) => {
+    const application = owners.get(form.id);
+    if (application === undefined) return;
+    owners.delete(form.id);
+    keep(application, noteHeldEnded(application, { form: form.id, sent }), () =>
+      shown.delete(form.id),
+    );
+  };
+  return {
+    watch: { takes: () => options.lineFor() !== undefined, held, ended },
+    open: (application) => [...shown].filter(([, of]) => of === application).map(([form]) => form),
+    send: (application, form) => {
+      // A form another application's feed shows, or one gone since the page drew it, is not sent.
+      if (owners.get(form) === application) sendForm(form);
+      changed(application);
+    },
+  };
+}
