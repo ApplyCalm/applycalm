@@ -14,8 +14,8 @@ export interface DownloadOptions {
   readonly workspace: Workspace;
   /** The workspace's folder, which holds every application's folder. */
   readonly folder: string;
-  /** The application whose turn last used the tab, or undefined when none did since the start. */
-  readonly tabUser: () => number | undefined;
+  /** The application owning `tabId` (or the primary tab), or undefined when none is bound. */
+  readonly tabUser: (tabId?: number) => number | undefined;
   readonly changed: (application: number) => void;
 }
 
@@ -58,8 +58,8 @@ async function keep({ workspace, folder, changed }: DownloadOptions, came: Came)
  */
 export function placeDownloads(options: DownloadOptions): PlaceDownload {
   const downloading = downloadingIn(options.folder);
-  return (name) => {
-    const application = options.tabUser();
+  return (name, tabId) => {
+    const application = options.tabUser(tabId);
     if (application === undefined) return undefined;
     mkdirSync(downloading, { recursive: true });
     const path = join(downloading, randomUUID());

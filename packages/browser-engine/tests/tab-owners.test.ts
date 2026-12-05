@@ -1,0 +1,42 @@
+// Per-tab application ownership registry (ARCHITECTURE §4.5, Next 14 & Next 42):
+// child tabs inherit the application of their opener and keep it even when the primary tab moves
+// on to another application.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createTabOwners } from "../src/tab-owners.ts";
+
+void test("child tabs inherit their opener's application and keep it after the primary tab switches", () => {
+  const owners = createTabOwners();
+  owners.bindPrimary(10, 1);
+  assert.equal(owners.ownerOf(10), 1);
+
+  owners.inheritChild(10, 11);
+  assert.equal(owners.ownerOf(11), 1);
+  assert.equal(owners.isChild(11), true);
+  assert.equal(owners.isChild(10), false);
+
+  // Nested popup opened from child 11 also inherits application 1.
+  owners.inheritChild(11, 12);
+  assert.equal(owners.ownerOf(12), 1);
+
+  // Primary tab switches to application 2; existing child tabs remain bound to application 1.
+  owners.bindPrimary(10, 2);
+  assert.equal(owners.ownerOf(10), 2);
+  assert.equal(owners.ownerOf(11), 1);
+  assert.equal(owners.ownerOf(12), 1);
+
+  // New popup opened from primary tab now inherits application 2.
+  owners.inheritChild(10, 13);
+  assert.equal(owners.ownerOf(13), 2);
+
+  // Dropping a closed child tab forgets it cleanly.
+  owners.forget(11);
+  assert.equal(owners.ownerOf(11), undefined);
+  assert.equal(owners.isChild(11), false);
+
+  // Moving an application out of work clears its bound tabs without touching other applications.
+  owners.forgetOwner(1);
+  assert.equal(owners.ownerOf(12), undefined);
+  assert.equal(owners.ownerOf(10), 2);
+  assert.equal(owners.ownerOf(13), 2);
+});

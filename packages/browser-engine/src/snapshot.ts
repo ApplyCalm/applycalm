@@ -7,6 +7,7 @@ import { elementsOf, type Seen } from "./elements.ts";
 import { frameWatchOf } from "./frames.ts";
 import { isRestricted } from "./guard/restricted.ts";
 import { linksOf, withElement } from "./links.ts";
+import { childrenOf } from "./child-tabs.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
 
@@ -108,10 +109,15 @@ interface Connection {
   readonly tab: Page;
 }
 
-async function connect(page: WebContents, limit: number): Promise<Connection> {
-  const browser = await chromium.connectOverCDP(await openRelay(relayTabOf(page)), {
-    timeout: limit,
-  });
+async function connect(
+  page: WebContents,
+  limit: number,
+  application?: number,
+): Promise<Connection> {
+  const browser = await chromium.connectOverCDP(
+    await openRelay(relayTabOf(page), childrenOf(page, application)),
+    { timeout: limit },
+  );
   const tab = browser.contexts()[0]?.pages()[0];
   if (tab === undefined) {
     await browser.close();
@@ -121,7 +127,7 @@ async function connect(page: WebContents, limit: number): Promise<Connection> {
 }
 
 /** Playwright's connection to `page` through the relay, made within `limit` when first needed. */
-function connectionTo(page: WebContents, limit: number) {
+function connectionTo(page: WebContents, limit: number, application?: number) {
   let connection: Promise<Connection> | undefined;
   const forget = () => {
     connection = undefined;
@@ -130,7 +136,7 @@ function connectionTo(page: WebContents, limit: number) {
     /** The connection, made now when there is none, or again after it ended. */
     open: () => {
       if (connection !== undefined) return connection;
-      const made = connect(page, limit);
+      const made = connect(page, limit, application);
       connection = made;
       void made.then(({ browser }) => browser.on("disconnected", forget), forget);
       return made;
@@ -304,59 +310,73 @@ function onRestrictedPage(
   return () => page.off("did-navigate", committed);
 }
 
+function collectHosts(named: Set<string>, links: ReadonlyMap<string, string>): void {
+  for (const address of links.values()) if (hostOf(address) !== "") named.add(hostOf(address));
+}
+
+interface ReaderState {
+  links: ReadonlyMap<string, string>;
+  seen: ReadonlyMap<string, Seen> | undefined;
+  documents: number;
+}
+
+function resetSnapshot(state: ReaderState): void {
+  state.links = new Map();
+  state.seen = undefined;
+}
+
+function applyRead(
+  state: ReaderState,
+  named: Set<string>,
+  kept: boolean,
+  found: Read,
+): SnapshotResult {
+  state.links = kept ? found.links : new Map();
+  state.seen = kept && "read" in found.result ? elementsOf(found.result.read.tree) : undefined;
+  collectHosts(named, state.links);
+  return found.result;
+}
+
 /**
  * Reads `page` for the agent. Playwright connects at the first snapshot of a site that is not
  * restricted, and again after anything ends the connection, as the tab's move to a restricted
  * site does.
  */
-export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageReader {
-  let links: ReadonlyMap<string, string> = new Map();
-  // The elements of the latest read of the page the tab shows, or nothing before it is read.
-  let seen: ReadonlyMap<string, Seen> | undefined;
-  const named = new Set<string>();
-  let documents = 0;
-  // A new page's refs name nothing until it is read.
+export function pageReaderFor(
+  page: WebContents,
+  limit = READ_LIMIT_MS,
+  initialHosts: Iterable<string> = [],
+  application?: number,
+): PageReader {
+  const state: ReaderState = { links: new Map(), seen: undefined, documents: 0 };
+  const named = new Set<string>(initialHosts);
   const document = followDocument(page, () => {
-    documents += 1;
-    links = new Map();
-    seen = undefined;
+    state.documents += 1;
+    resetSnapshot(state);
   });
   const frames = frameWatchOf(page);
-  // Closing the reader ends its read's wait for a frame, and every read and act after.
   const closing = new AbortController();
   const closed = () => closing.signal.aborted;
-  // Reads and acts take turns, so an act names an element of the read before it.
   const inTurn = takingTurns();
-  const playwright = connectionTo(page, limit);
-  // Playwright leaves a restricted site's page once the read, act or move in hand has ended.
+  const playwright = connectionTo(page, limit, application);
   const unfollowRestricted = onRestrictedPage(page, inTurn, playwright.end);
-  // A read whose time is up changes nothing, as the read after it may have begun.
   const read = async (late: Late): Promise<SnapshotResult | undefined> => {
     await document.wait();
-    // A frame that never answers holds the read to its limit, as it holds T3 Code's snapshot.
     await frames.wait(limit, closing.signal);
-    // A reader closed while the read waited connects nothing.
     if (late.over || closed()) return undefined;
     const before = refusalAt(page.getURL());
     if (before !== undefined) return { refused: before };
     const { tab } = await playwright.open();
-    const reading = documents;
-    const { result, links: found } = await readStill(tab, READS);
+    const reading = state.documents;
+    const found = await readStill(tab, READS);
     if (late.over) return undefined;
-    // A page that came while the read ran is not the one its links and refs were taken from.
-    const kept = documents === reading;
-    links = kept ? found : new Map();
-    seen = kept && "read" in result ? elementsOf(result.read.tree) : undefined;
-    for (const address of links.values()) if (hostOf(address) !== "") named.add(hostOf(address));
-    return result;
+    return applyRead(state, named, state.documents === reading, found);
   };
   const readInTime = async (): Promise<SnapshotResult> => {
     if (closed()) throw new Error("The page reader is closed");
     const result = await within(limit, read);
     if (result !== undefined) return result;
-    links = new Map();
-    seen = undefined;
-    // Ending the connection ends each call of Playwright the late read still waits on.
+    resetSnapshot(state);
     await playwright.end();
     return { refused: "read_timed_out" };
   };
@@ -365,11 +385,11 @@ export function pageReaderFor(page: WebContents, limit = READ_LIMIT_MS): PageRea
     inTurn,
     inRead: (use) =>
       inTurn(async () => {
-        const [open, shown] = [playwright.current(), seen];
+        const [open, shown] = [playwright.current(), state.seen];
         if (closed() || open === undefined || shown === undefined) return undefined;
         return use((await open).tab, shown, page);
       }),
-    links: () => links,
+    links: () => state.links,
     namedHosts: () => [...named],
     close: async () => {
       closing.abort();

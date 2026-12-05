@@ -174,3 +174,29 @@ void test("a form that replaces one on another application's line ends that one 
   assert.deepEqual([held.open(application), held.open(other)], [[], ["9a1b"]]);
   assert.deepEqual(told, [application, application, other]);
 });
+
+void test("a child tab routes its held form to the application bound to that tab id", async () => {
+  const workspace = openWorkspace(mkdtempSync(join(runs, "held-lines-tabs-")));
+  const app1 = await atWork(workspace, "Kestrel Maps");
+  const app2 = await atWork(workspace, "Cedar Loom");
+  const told: number[] = [];
+  const handedOverTo: number[] = [];
+  const telling = new EventEmitter();
+  const held = heldLines({
+    workspace,
+    lineFor: (tabId) => (tabId === 11 ? app1 : app2),
+    toPerson: (application) => {
+      handedOverTo.push(application);
+    },
+    changed: (changed) => {
+      told.push(changed);
+      telling.emit("told");
+    },
+  });
+  assert.equal(held.watch.takes(11), true);
+  held.watch.held({ id: "child-form", tab: 11, site: SITE }, undefined);
+  while (!told.includes(app1)) await once(telling, "told");
+  assert.deepEqual(handedOverTo, [app1]);
+  assert.deepEqual(held.open(app1), ["child-form"]);
+  assert.deepEqual(held.open(app2), []);
+});

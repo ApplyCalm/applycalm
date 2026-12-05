@@ -1,10 +1,11 @@
-// Lets Playwright, in the main process, drive one tab through Electron's debugger for that tab,
-// with no socket (ARCHITECTURE §4.2 and §4.5). Playwright speaks to a whole browser, so the relay
-// answers the browser's commands itself and passes the tab's to the debugger, as T3 Code's
-// CdpRelay.ts does.
-import { Schema } from "effect";
+// Lets Playwright, in the main process, drive the application's primary tab and its non-restricted
+// child tabs through Electron's debugger with no socket (ARCHITECTURE §4.2 and §4.5). Playwright
+// speaks to a whole browser, so the relay answers the browser's commands itself and routes each
+// target's commands and events to its debugger, as T3 Code's CdpRelay.ts does.
+import { Option, Schema } from "effect";
 import type { WebContents } from "electron";
 import type { ConnectOverCDPTransport } from "playwright-core";
+import { isRestricted } from "./guard/restricted.ts";
 
 /** What the relay needs of a tab: its debugger, and the facts a browser gives of its page. */
 export interface RelayTab {
@@ -26,6 +27,16 @@ export interface RelayTab {
   readonly title: () => string;
   readonly userAgent: () => string;
   readonly version: { readonly product: string; readonly jsVersion: string };
+}
+
+/** Child tabs opened by the primary tab, announced to Playwright as Target attach/detach events. */
+export interface RelayChildren {
+  /** Child tabs currently open when the relay starts. */
+  readonly current: () => readonly RelayTab[];
+  /** Fires when a child tab opens. Returns the way to unsubscribe. */
+  readonly onOpened: (listener: (child: RelayTab) => void) => () => void;
+  /** Fires when a child tab closes or navigates to a restricted site. Returns the way to unsubscribe. */
+  readonly onClosed: (listener: (child: RelayTab) => void) => () => void;
 }
 
 /** The tab's own debugger, on Electron's protocol version 1.3. */
@@ -65,11 +76,13 @@ const readCommand = Schema.decodeUnknownSync(Command);
 const readTarget = Schema.decodeUnknownSync(
   Schema.Struct({ targetInfo: Schema.Struct({ targetId: Schema.String }) }),
 );
+const SubSessionEvent = Schema.Struct({ sessionId: Schema.String });
+const decodeSubSession = Schema.decodeUnknownOption(SubSessionEvent);
 
 const PAGE_SESSION = "applycalm-page";
 const CONTEXT_ID = "applycalm-context";
-// Browser commands Playwright sends that a browser of one tab answers by doing nothing. The tab's
-// session decides downloads and permissions itself (ARCHITECTURE §4.5).
+// Browser commands Playwright sends that a browser of one context answers by doing nothing. The
+// tab's session decides downloads and permissions itself (ARCHITECTURE §4.5).
 const ACKNOWLEDGED: ReadonlySet<string> = new Set([
   "Target.setDiscoverTargets",
   "Browser.setDownloadBehavior",
@@ -81,82 +94,259 @@ const sessionOf = (command: Command) =>
   command.sessionId === undefined ? {} : { sessionId: command.sessionId };
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
-/** How the tab answers Playwright's commands, for a tab whose target is `targetId`. */
-function answersOf(tab: RelayTab, targetId: string) {
-  const pageInfo = () => ({
-    targetId,
-    type: "page",
-    title: tab.title(),
-    url: tab.url(),
-    attached: true,
-    canAccessOpener: false,
-    browserContextId: CONTEXT_ID,
-  });
-  const browser = (method: string): unknown => {
-    switch (method) {
-      case "Browser.getVersion":
-        return { protocolVersion: "1.3", revision: "", userAgent: tab.userAgent(), ...tab.version };
-      case "Target.setAutoAttach":
-        return {};
-      case "Target.getTargetInfo":
-        return { targetInfo: { targetId: "browser", type: "browser", title: "", url: "" } };
-      case "Target.getTargets":
-        return { targetInfos: [pageInfo()] };
-      case "Target.getBrowserContexts":
-        return { browserContextIds: [] };
-      default:
-        if (ACKNOWLEDGED.has(method)) return {};
-        throw new Error(`The relay does not support ${method}`);
-    }
-  };
-  const answer = async (command: Command): Promise<unknown> => {
-    if (command.sessionId === undefined) return browser(command.method);
-    const child = command.sessionId === PAGE_SESSION ? undefined : command.sessionId;
-    // The page was never paused for the debugger. A child frame or worker was, and Playwright
-    // ends that pause once it has set the child up.
-    if (child === undefined && command.method === "Runtime.runIfWaitingForDebugger") return {};
-    return tab.send(command.method, command.params ?? {}, child);
-  };
-  /** Playwright learns of the tab from this event, which comes before the attach's answer. */
-  const named = () => ({
-    method: "Target.attachedToTarget",
-    params: { sessionId: PAGE_SESSION, targetInfo: pageInfo(), waitingForDebugger: false },
-  });
-  return { answer, named };
+const isRestrictedTab = (tab: RelayTab): boolean => {
+  const parsed = URL.parse(tab.url());
+  return parsed !== null && isRestricted(parsed.hostname.replace(/\.$/, ""));
+};
+
+interface AttachedTarget {
+  readonly sessionId: string;
+  readonly targetId: string;
+  readonly tab: RelayTab;
+  readonly stops: (() => void)[];
 }
 
-/** The reply to `command`: its result, or an error with the tab's own message. */
-async function replyTo(answers: ReturnType<typeof answersOf>, command: Command): Promise<object> {
+const targetInfoOf = (entry: AttachedTarget) => ({
+  targetId: entry.targetId,
+  type: "page",
+  title: entry.tab.title(),
+  url: entry.tab.url(),
+  attached: true,
+  canAccessOpener: false,
+  browserContextId: CONTEXT_ID,
+});
+
+const attachedEventOf = (entry: AttachedTarget) => ({
+  method: "Target.attachedToTarget",
+  params: {
+    sessionId: entry.sessionId,
+    targetInfo: targetInfoOf(entry),
+    waitingForDebugger: false,
+  },
+});
+
+interface RelayState {
+  open: boolean;
+  named: boolean;
+  nextChild: number;
+  readonly primary: RelayTab;
+  readonly targets: Map<string, AttachedTarget>;
+  readonly byTab: Map<RelayTab, AttachedTarget>;
+  readonly attaching: Set<RelayTab>;
+  readonly cancelled: WeakSet<RelayTab>;
+  readonly subSessions: Map<string, AttachedTarget>;
+  readonly emit: (message: object) => void;
+}
+
+function browserAnswer(state: RelayState, method: string): unknown {
+  switch (method) {
+    case "Browser.getVersion":
+      return {
+        protocolVersion: "1.3",
+        revision: "",
+        userAgent: state.primary.userAgent(),
+        ...state.primary.version,
+      };
+    case "Target.setAutoAttach":
+      return {};
+    case "Target.getTargetInfo":
+      return { targetInfo: { targetId: "browser", type: "browser", title: "", url: "" } };
+    case "Target.getTargets":
+      return { targetInfos: [...state.targets.values()].map(targetInfoOf) };
+    case "Target.getBrowserContexts":
+      return { browserContextIds: [] };
+    default:
+      if (ACKNOWLEDGED.has(method)) return {};
+      throw new Error(`The relay does not support ${method}`);
+  }
+}
+
+async function routeCommand(state: RelayState, command: Command): Promise<unknown> {
+  if (command.sessionId === undefined) return browserAnswer(state, command.method);
+  const direct = state.targets.get(command.sessionId);
+  if (direct !== undefined) {
+    // The page was never paused for the debugger; a child frame or worker was.
+    if (command.method === "Runtime.runIfWaitingForDebugger") return {};
+    return direct.tab.send(command.method, command.params ?? {}, undefined);
+  }
+  if (command.sessionId.startsWith("applycalm-child-"))
+    throw new Error(`Unknown session ${command.sessionId}`);
+  const owner = state.subSessions.get(command.sessionId) ?? state.targets.get(PAGE_SESSION);
+  if (owner === undefined) throw new Error(`Unknown session ${command.sessionId}`);
+  return owner.tab.send(command.method, command.params ?? {}, command.sessionId);
+}
+
+async function replyTo(state: RelayState, command: Command): Promise<object> {
   try {
-    return { id: command.id, result: (await answers.answer(command)) ?? {}, ...sessionOf(command) };
+    return {
+      id: command.id,
+      result: (await routeCommand(state, command)) ?? {},
+      ...sessionOf(command),
+    };
   } catch (cause) {
     const error = { code: -32000, message: messageOf(cause) };
     return { id: command.id, error, ...sessionOf(command) };
   }
 }
 
+function trackSubSession(
+  state: RelayState,
+  entry: AttachedTarget,
+  method: string,
+  params: unknown,
+) {
+  if (method !== "Target.attachedToTarget" && method !== "Target.detachedFromTarget") return;
+  const parsed = decodeSubSession(params);
+  if (Option.isNone(parsed)) return;
+  if (method === "Target.attachedToTarget") state.subSessions.set(parsed.value.sessionId, entry);
+  else state.subSessions.delete(parsed.value.sessionId);
+}
+
+function detachChild(state: RelayState, child: RelayTab): void {
+  if (state.attaching.has(child)) {
+    state.cancelled.add(child);
+    return;
+  }
+  const entry = state.byTab.get(child);
+  if (entry === undefined) return;
+  state.byTab.delete(child);
+  state.targets.delete(entry.sessionId);
+  for (const [sub, owner] of state.subSessions) {
+    if (owner === entry) state.subSessions.delete(sub);
+  }
+  for (const stop of entry.stops.splice(0)) stop();
+  if (child.isAttached()) child.detach();
+  if (state.open && state.named) {
+    state.emit({
+      method: "Target.detachedFromTarget",
+      params: { sessionId: entry.sessionId, targetId: entry.targetId },
+    });
+  }
+}
+
+async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
+  if (!state.open || state.byTab.has(child)) return;
+  if (state.attaching.has(child)) {
+    // Re-opening while a prior attach is pending un-cancels that attach.
+    state.cancelled.delete(child);
+    return;
+  }
+  state.cancelled.delete(child);
+  state.attaching.add(child);
+  let attachedNow = false;
+  try {
+    if (isRestrictedTab(child)) return;
+    if (!child.isAttached()) {
+      child.attach();
+      attachedNow = true;
+    }
+    const { targetId } = readTarget(
+      await child.send("Target.getTargetInfo", {}, undefined),
+    ).targetInfo;
+    if (!state.open || state.cancelled.has(child) || isRestrictedTab(child)) {
+      if (attachedNow && child.isAttached()) child.detach();
+      return;
+    }
+    const sessionId = `applycalm-child-${++state.nextChild}`;
+    const entry: AttachedTarget = { sessionId, targetId, tab: child, stops: [] };
+    entry.stops.push(
+      child.onDetach(() => detachChild(state, child)),
+      child.onMessage((method, params, sub) => {
+        trackSubSession(state, entry, method, params);
+        if (state.named) state.emit({ method, params, sessionId: sub === "" ? sessionId : sub });
+      }),
+    );
+    state.targets.set(sessionId, entry);
+    state.byTab.set(child, entry);
+    if (state.named) state.emit(attachedEventOf(entry));
+  } catch {
+    if (attachedNow && child.isAttached()) child.detach();
+  } finally {
+    state.attaching.delete(child);
+    state.cancelled.delete(child);
+  }
+}
+
+async function attachAllChildren(
+  state: RelayState,
+  children: RelayChildren,
+  stops: (() => void)[],
+): Promise<void> {
+  // Subscribe before awaiting existing children so newly opened/closed tabs are never missed
+  // and closeWith always unsubscribes even if the primary tab detaches mid-attach.
+  stops.push(
+    children.onOpened((child) => void attachChild(state, child)),
+    children.onClosed((child) => detachChild(state, child)),
+  );
+  for (const child of children.current()) {
+    if (!state.open) return;
+    await attachChild(state, child);
+  }
+}
+
+async function startPrimary(
+  state: RelayState,
+  tab: RelayTab,
+  stops: (() => void)[],
+  closeWith: (reason: string) => void,
+): Promise<void> {
+  const { targetId } = readTarget(await tab.send("Target.getTargetInfo", {}, undefined)).targetInfo;
+  const entry: AttachedTarget = { sessionId: PAGE_SESSION, targetId, tab, stops: [] };
+  state.targets.set(PAGE_SESSION, entry);
+  stops.push(
+    tab.onDetach(closeWith),
+    tab.onMessage((method, params, sub) => {
+      trackSubSession(state, entry, method, params);
+      if (state.named) state.emit({ method, params, sessionId: sub === "" ? PAGE_SESSION : sub });
+    }),
+  );
+}
+
+function makeRelayState(tab: RelayTab, emit: (message: object) => void): RelayState {
+  return {
+    open: true,
+    named: false,
+    nextChild: 0,
+    primary: tab,
+    targets: new Map(),
+    byTab: new Map(),
+    attaching: new Set(),
+    cancelled: new WeakSet(),
+    subSessions: new Map(),
+    emit,
+  };
+}
+
 /**
- * Attaches to `tab` and gives Playwright its transport. A start that fails after the debugger
- * attached detaches it again. The relay has one closed state, which Playwright's close, a
- * debugger detached from elsewhere, or a message it cannot read each lead to.
+ * Attaches to `tab` (and any non-restricted child tabs reported by `children`) and gives
+ * Playwright its transport. A start that fails after the debugger attached detaches it again.
  */
-export async function openRelay(tab: RelayTab): Promise<ConnectOverCDPTransport> {
+export async function openRelay(
+  tab: RelayTab,
+  children?: RelayChildren,
+): Promise<ConnectOverCDPTransport> {
   tab.attach();
-  let open = true;
-  let named = false;
   const stops: (() => void)[] = [];
+  const state = makeRelayState(tab, (message) => {
+    if (state.open) relay.onmessage?.(message);
+  });
   const closeWith = (reason: string): void => {
-    if (!open) return;
-    open = false;
+    if (!state.open) return;
+    state.open = false;
     for (const stop of stops.splice(0)) stop();
+    for (const child of Array.from(state.byTab.keys())) detachChild(state, child);
+    for (const child of Array.from(state.attaching)) {
+      state.cancelled.add(child);
+      if (child.isAttached()) child.detach();
+    }
+    state.attaching.clear();
+    state.targets.clear();
+    state.subSessions.clear();
     if (tab.isAttached()) tab.detach();
     relay.onclose?.(reason);
   };
-  const emit = (message: object) => {
-    if (open) relay.onmessage?.(message);
-  };
   const forward = async (message: object): Promise<void> => {
-    if (!open) return;
+    if (!state.open) return;
     let command: Command;
     try {
       command = readCommand(message);
@@ -164,11 +354,15 @@ export async function openRelay(tab: RelayTab): Promise<ConnectOverCDPTransport>
       closeWith(`The relay could not read a message from Playwright: ${messageOf(cause)}`);
       return;
     }
-    if (command.sessionId === undefined && command.method === "Target.setAutoAttach" && !named) {
-      named = true;
-      emit(answers.named());
+    if (
+      command.sessionId === undefined &&
+      command.method === "Target.setAutoAttach" &&
+      !state.named
+    ) {
+      state.named = true;
+      for (const entry of state.targets.values()) state.emit(attachedEventOf(entry));
     }
-    emit(await replyTo(answers, command));
+    state.emit(await replyTo(state, command));
   };
   const relay: ConnectOverCDPTransport = {
     // Electron raises a new frame's attach event while Chromium still pauses that frame, and a
@@ -176,21 +370,12 @@ export async function openRelay(tab: RelayTab): Promise<ConnectOverCDPTransport>
     send: (message) => setImmediate(() => void forward(message)),
     close: () => closeWith("closed by Playwright"),
   };
-  stops.push(
-    tab.onDetach(closeWith),
-    tab.onMessage((method, params, sessionId) => {
-      if (named) emit({ method, params, sessionId: sessionId === "" ? PAGE_SESSION : sessionId });
-    }),
-  );
-  let answers: ReturnType<typeof answersOf>;
   try {
-    answers = answersOf(
-      tab,
-      readTarget(await tab.send("Target.getTargetInfo", {}, undefined)).targetInfo.targetId,
-    );
+    await startPrimary(state, tab, stops, closeWith);
   } catch (cause) {
     closeWith("the relay could not start");
     throw cause;
   }
+  if (children !== undefined) await attachAllChildren(state, children, stops);
   return relay;
 }

@@ -15,8 +15,8 @@ export interface HeldForm {
 
 /** Who shows the forms the tabs hold, one line for each tab, with Send it. */
 export interface FormWatch {
-  /** Whether a line can show a form held now. When none can, a refused form is cancelled. */
-  readonly takes: () => boolean;
+  /** Whether a line can show a form held now on `tabId`. When none can, a refused form is cancelled. */
+  readonly takes: (tabId?: number) => boolean;
   /**
    * `form` is held. It takes the line of the form `replaced`: the one its tab held, which is
    * cancelled and never ended, or else the last one its tab held that ended unsent. A form Send it
@@ -156,12 +156,13 @@ export function sendForm(id: string): boolean {
 }
 
 /**
- * Drops every form held, in every tab, as Hand back, a turn that uses the tab, a move out of work
- * and a closed posting do (§4.4). A tab that shows no page, which a page opened only to send its
- * form, closes.
+ * Drops every form held (or only those in `tabs`, when given), as Hand back, a turn that uses the
+ * tab, a move out of work and a closed posting do (§4.4). A tab that shows no page, which a page
+ * opened only to send its form, closes.
  */
-export function dropForms(): void {
+export function dropForms(tabs?: ReadonlySet<number>): void {
   for (const holding of held.values()) {
+    if (tabs !== undefined && !tabs.has(holding.form.tab)) continue;
     forget(holding);
     if (!showsNothing(holding.page)) lapsed.set(holding.page, holding.form.id);
     cancelForm(holding.page, holding.answer);
