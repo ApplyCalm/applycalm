@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `missing-repo-checks`: upgraded checks/layers.ts and checks/tool-schemas.ts to TypeScript AST parsing and multi-block media parsing in theme-tokens.ts after PR 140 council review.
+Now: `lever-ashby-playbooks`: added Lever and Ashby draft playbooks aligned with the action guard and local test form fixtures.
 
 ## Next
 
@@ -128,4 +128,5 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-05 Added draft Lever and Ashby playbooks (`playbooks/lever.md`, `playbooks/ashby.md`) and local test form fixtures (`lever.html`, `ashby.html`).
 - 2026-12-05 Added repository checks for MCP tool parameter schemas (`checks/tool-schemas.ts`), package layer boundaries (`checks/layers.ts`), and light/dark CSS token parity (`checks/theme-tokens.ts`).

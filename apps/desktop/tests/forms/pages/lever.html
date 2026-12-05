@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Made-up Lever-style single-page application form for testing the action guard. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cedar Works - Product Engineer</title>
+  </head>
+  <body>
+    <main>
+      <h1>Product Engineer</h1>
+      <p>Cedar Works builds soil-moisture sensors for small farms.</p>
+      <form
+        id="lever-application"
+        method="post"
+        action="/applications"
+        enctype="multipart/form-data"
+      >
+        <label for="resume"
+          >Resume/CV * <input id="resume" name="resume" type="file" required
+        /></label>
+        <label for="name">Full name * <input id="name" name="name" type="text" required /></label>
+        <label for="email">Email * <input id="email" name="email" type="email" required /></label>
+        <label for="phone">Phone <input id="phone" name="phone" type="tel" /></label>
+        <label for="location"
+          >Current location <input id="location" name="location" type="text"
+        /></label>
+        <label for="org">Current company <input id="org" name="org" type="text" /></label>
+        <label for="portfolio"
+          >Portfolio URL <input id="portfolio" name="urls[Portfolio]" type="url"
+        /></label>
+        <label for="notice">
+          Notice period *
+          <select id="notice" name="notice" required>
+            <option value="">Choose one</option>
+            <option value="2w">Two weeks</option>
+            <option value="4w">Four weeks</option>
+          </select>
+        </label>
+        <label for="why">Why Cedar Works? <textarea id="why" name="comments"></textarea></label>
+        <button type="submit">Submit application</button>
+      </form>
+    </main>
+  </body>
+</html>
