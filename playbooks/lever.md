@@ -21,8 +21,8 @@ Lever postings usually show the job description at `/<company>/<posting-id>` and
 
 ## Reading the job description
 
-- Read the full posting description first before moving to the `/apply` page.
-- While this playbook is still a draft, ApplyCalm refuses clicking **Apply for this job** automatically (`button_needs_human`). If the form is on a separate `/apply` link present in the snapshot, follow the link with `ac_browser_navigate`; otherwise hand over with `ac_handoff(reason: "button_needs_human")`.
+- Read the full posting description before moving to the `/apply` page.
+- While this playbook is still a draft, ApplyCalm hands the tab to the person (`button_needs_human`) whenever a button is clicked. If the form is on a separate `/apply` link in the snapshot, follow the link with `ac_browser_navigate`; otherwise finish reading first and hand over with `ac_handoff(reason: "button_needs_human")`.
 
 ## Form quirks
 
