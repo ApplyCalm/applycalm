@@ -203,10 +203,11 @@ function FitReopened() {
   );
 }
 
-/** The CV part of the card: the choice while the card waits, the chosen CV, or none after Skip. */
+/** The CV part of the card: the choice while the card waits, the chosen CV, or none after Skip or closing. */
 function FitCv(props: CvChoiceProps) {
   if (props.item.skipped === true) return null;
-  return props.item.chosen ? <ChosenCv item={props.item} /> : <CvChoice {...props} />;
+  if (props.item.chosen) return <ChosenCv item={props.item} />;
+  return props.item.closed === true ? null : <CvChoice {...props} />;
 }
 
 /** Tailor and fill, with the CV the person kept, and Skip. */
@@ -244,7 +245,11 @@ export function FitCard({ item }: { readonly item: Item<"fit"> }) {
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.gaps")}</h3>
       <Points points={item.gaps} good={false} />
       {item.reopened === true ? <FitReopened /> : null}
-      {item.chosen || skipped ? <FitAnswer skipped={skipped} /> : <FitButtons chosen={chosen} />}
+      {item.chosen || skipped ? (
+        <FitAnswer skipped={skipped} />
+      ) : item.closed === true ? null : (
+        <FitButtons chosen={chosen} />
+      )}
     </article>
   );
 }

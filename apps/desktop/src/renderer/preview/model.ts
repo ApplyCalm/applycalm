@@ -103,6 +103,8 @@ export type FeedItem =
       readonly skipped?: true;
       /** The person chose Skip, then moved the application back into work, so the card waits. */
       readonly reopened?: true;
+      /** The posting closed before the person applied, so an unanswered card no longer waits. */
+      readonly closed?: true;
     }
   | {
       readonly kind: "cv";

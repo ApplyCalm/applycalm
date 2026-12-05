@@ -413,3 +413,12 @@ void test("a message sent after the closing comes after it, though the stopped t
     [LINK, "run", "site", "Before it closed", "closed", "After it closed"],
   );
 });
+
+void test("an unanswered fit card stops waiting and marks itself closed once its posting closed (Next 64)", () => {
+  const fitProposed: FeedEvent = { kind: "fit", cv: 1, reasons: ["Matches"], at: at(22) };
+  const closed = { ...unread, status: "needsYou" as const, postingClosedAt: at(24) };
+  const shown = applicationOf(view([run([fitProposed])], false, closed), WORDS, NOW);
+  assert.equal(shown.waiting, undefined);
+  const card = shown.feed.find((item) => item.kind === "fit");
+  assert.equal(card?.kind === "fit" ? card.closed : undefined, true);
+});

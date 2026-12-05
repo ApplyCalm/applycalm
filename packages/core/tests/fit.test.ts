@@ -333,6 +333,16 @@ void test("a fit card skipped stays skipped when moved back after its posting cl
     assert.deepEqual(await columns(folder), [{ status: "in_progress", cv: null }]);
   }));
 
+void test("an unanswered fit card closes once its posting closed before applying (Next 64)", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder);
+    await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS }));
+    await atTime(folder, NOW + MINUTE, keepPostingAnswer(application, "closed"));
+    assert.ok((await failure(folder, chooseCv(application, maps))) instanceof NoFitProposed);
+    assert.ok((await failure(folder, skipFit(application))) instanceof NoFitProposed);
+    assert.deepEqual(await columns(folder), [{ status: "needs_you", cv: null }]);
+  }));
+
 void test("a fit card skipped again after the move back archives the application again", () =>
   inFolder(async (folder) => {
     const { application, runId, maps } = await recorded(folder);

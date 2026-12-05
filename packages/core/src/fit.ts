@@ -147,16 +147,17 @@ const lastOfCard = (application: number) =>
   });
 
 /**
- * The fit card of `application` that waits on the person, in whichever run proposed it. Skip
- * archives the application, so a skipped card whose application is at work was moved back by the
- * person, and it waits again (Next 13), unless its posting closed, which settled it (§6.3).
+ * The fit card of `application` that waits on the person, in whichever run proposed it. A posting
+ * that closed before applying settles the card (§6.3). Skip archives the application, so a skipped
+ * card whose application is at work was moved back by the person, and it waits again (Next 13).
  */
 const waitingFit = (application: number) =>
   Effect.gen(function* () {
+    if (yield* closedBeforeApplying(application)) return undefined;
     const last = yield* lastOfCard(application);
     if (last?.kind === "fit") return last.run;
     if (last?.kind !== "skip" || !AT_WORK.includes(yield* statusOf(application))) return undefined;
-    return (yield* closedBeforeApplying(application)) ? undefined : last.run;
+    return last.run;
   });
 
 /** Fails once `application` has a fit card, waiting or answered: a job gets one CV proposal. */

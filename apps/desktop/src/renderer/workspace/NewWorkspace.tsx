@@ -1,7 +1,7 @@
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { BookmarkPlus, Building2, Link } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
 import { AppFrame } from "../frame/AppFrame.tsx";
@@ -11,6 +11,9 @@ import { Composer } from "./Composer.tsx";
 import { Feed } from "./Feed.tsx";
 import { restrictedApplication } from "./live-job.ts";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
+import { linkStarter, type LinkStarter, type Refused } from "./new-start.ts";
+
+export type { Refused };
 
 interface NewWorkspaceProps {
   readonly route: string;
@@ -52,24 +55,24 @@ function AddJob() {
   );
 }
 
-/** A link on a restricted site starts no run: the feed says so and asks for the job. */
-export interface Refused {
-  readonly link: string;
-  readonly site: string;
-  readonly at: Date;
-}
-
-/** Sends the job link, and opens the Workspace of the application it started. */
-async function startJob(sent: string, refuse: (refused: Refused) => void): Promise<void> {
-  const result = await window.applycalm.startJob(sent);
-  if (result.kind === "started") location.hash = `workspace/${result.application}`;
-  if (result.kind === "restricted") refuse({ link: sent, site: result.site, at: new Date() });
-}
-
 /** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
 export function NewWorkspace({ route, state, live = false, refusedAt }: NewWorkspaceProps) {
   const { t } = useTranslation();
   const [refused, setRefused] = useState<Refused | undefined>(refusedAt);
+  const starter = useRef<LinkStarter | undefined>(undefined);
+  useEffect(() => {
+    const current = linkStarter({
+      start: (sent) => window.applycalm.startJob(sent),
+      open: (application) => {
+        location.hash = `workspace/${application}`;
+      },
+      refuse: setRefused,
+    });
+    starter.current = current;
+    return () => {
+      current.leave();
+    };
+  }, []);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
       <div
@@ -94,7 +97,7 @@ export function NewWorkspace({ route, state, live = false, refusedAt }: NewWorks
             ? {
                 canSend: (text: string) => addressToOpen(text.trim()) !== undefined,
                 onSend: (text: string) => {
-                  void startJob(text, setRefused);
+                  void starter.current?.send(text);
                 },
               }
             : {})}
