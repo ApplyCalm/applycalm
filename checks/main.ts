@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { findAgentsFileFaults } from "./agents-file.ts";
 import { findGuardCoverageFaults, GUARD, guardLcov } from "./guard-coverage.ts";
+import { findLayerFaults, isLayerSource, readPackageExports } from "./layers.ts";
 import { printFindings, readList, repositoryFiles, type Finding } from "./lib.ts";
 import { findLayoutFaults, isAppCode } from "./logical-layout.ts";
 import { findMessageFaults, isMessageFile, isSourceFile } from "./messages.ts";
@@ -9,7 +10,9 @@ import { findHookFaults, findLanguageFaults } from "./one-language.ts";
 import { findPinFaults } from "./pins.ts";
 import { findScreenTextFaults, isScreenCode } from "./screen-text.ts";
 import { findSteadyTestFaults, isAppTest } from "./steady-tests.ts";
+import { findThemeTokenFaults, THEME_STYLESHEET } from "./theme-tokens.ts";
 import { findTokenFaults, isTokenCode } from "./tokens.ts";
+import { findToolSchemaFaults, TOOLS_DIR } from "./tool-schemas.ts";
 import { findProgressFaults } from "./progress.ts";
 
 const read = (path: string): string => readFileSync(path, "utf8");
@@ -62,6 +65,22 @@ const findings: Finding[] = [
     files.filter((file) => file.startsWith(GUARD) && file.endsWith(".ts")),
     guardLcov(),
   ),
+  ...findToolSchemaFaults(
+    files
+      .filter((file) => file.startsWith(TOOLS_DIR) && file.endsWith(".ts"))
+      .map((path) => ({ path, text: read(path) })),
+  ),
+  ...findLayerFaults(
+    files.filter(isLayerSource).map((path) => ({ path, text: read(path) })),
+    readPackageExports(
+      files
+        .filter((file) => file.endsWith("package.json"))
+        .map((path) => ({ path, text: read(path) })),
+    ),
+  ),
+  ...(existsSync(THEME_STYLESHEET)
+    ? findThemeTokenFaults(THEME_STYLESHEET, read(THEME_STYLESHEET))
+    : []),
   ...findMissingListEntries("checks/skip-list.txt", skipList),
   ...findMissingListEntries("checks/judge-paths.txt", judgePaths),
 ];
