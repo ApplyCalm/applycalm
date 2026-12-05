@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { openRelay, type RelayTab } from "../src/relay.ts";
+import { Schema } from "effect";
+import { openRelay, type RelayChildren, type RelayTab } from "../src/relay.ts";
 
 interface Sent {
   readonly method: string;
@@ -30,9 +31,10 @@ function scriptedTab(answers: Readonly<Record<string, () => Promise<unknown>>> =
     isAttached: () => attached,
     send: (method, params, sessionId) => {
       sent.push({ method, params, sessionId });
+      if (answers[method] !== undefined) return answers[method]();
       if (method === "Target.getTargetInfo")
         return Promise.resolve({ targetInfo: { targetId: "TAB-1" } });
-      return answers[method]?.() ?? Promise.resolve({ answered: method });
+      return Promise.resolve({ answered: method });
     },
     onMessage: (listener) => {
       messageListeners.add(listener);
@@ -241,4 +243,122 @@ void test("a message the relay cannot read closes it, and names what was wrong",
   await nextTurn();
   assert.equal(closes.length, 1);
   assert.match(closes[0] ?? "", /^The relay could not read a message from Playwright/);
+});
+
+function scriptedChildren(initial: readonly RelayTab[] = []) {
+  const openTabs = [...initial];
+  const opened = new Set<(child: RelayTab) => void>();
+  const closed = new Set<(child: RelayTab) => void>();
+  const children: RelayChildren = {
+    current: () => [...openTabs],
+    onOpened: (listener) => {
+      opened.add(listener);
+      return () => opened.delete(listener);
+    },
+    onClosed: (listener) => {
+      closed.add(listener);
+      return () => closed.delete(listener);
+    },
+  };
+  return {
+    children,
+    open: (child: RelayTab) => {
+      openTabs.push(child);
+      for (const listener of opened) listener(child);
+    },
+    close: (child: RelayTab) => {
+      const idx = openTabs.indexOf(child);
+      if (idx >= 0) openTabs.splice(idx, 1);
+      for (const listener of closed) listener(child);
+    },
+  };
+}
+
+const AttachedChild = Schema.Struct({
+  method: Schema.Literal("Target.attachedToTarget"),
+  params: Schema.Struct({ sessionId: Schema.String }),
+});
+
+void test("the relay announces open and new child tabs, routes their commands and events, and detaches cleanly", async () => {
+  const primary = scriptedTab();
+  const child = scriptedTab({
+    "Target.getTargetInfo": () => Promise.resolve({ targetInfo: { targetId: "CHILD-1" } }),
+  });
+  const group = scriptedChildren();
+  const relay = await openRelay(primary.tab, group.children);
+  const received: Record<string, unknown>[] = [];
+  Object.assign(relay, {
+    onmessage: (message: Record<string, unknown>) => received.push(message),
+    onclose: () => undefined,
+  });
+
+  relay.send({ id: 1, method: "Target.setAutoAttach", params: { autoAttach: true } });
+  await nextTurn();
+  await nextTurn();
+  received.length = 0;
+
+  group.open(child.tab);
+  await nextTurn();
+  await nextTurn();
+
+  const attached = received.find((msg) => msg["method"] === "Target.attachedToTarget");
+  assert.notEqual(attached, undefined, "expected child tab Target.attachedToTarget");
+  const childSession = Schema.decodeUnknownSync(AttachedChild)(attached).params.sessionId;
+  assert.notEqual(childSession, PAGE);
+
+  const beforeChild = child.sent.length;
+  relay.send({
+    id: 2,
+    method: "Runtime.evaluate",
+    params: { expression: "2" },
+    sessionId: childSession,
+  });
+  await nextTurn();
+  await nextTurn();
+  assert.deepEqual(child.sent.slice(beforeChild), [
+    { method: "Runtime.evaluate", params: { expression: "2" }, sessionId: undefined },
+  ]);
+
+  received.length = 0;
+  child.event("Page.loadEventFired", { timestamp: 9 }, "");
+  assert.deepEqual(received, [
+    { method: "Page.loadEventFired", params: { timestamp: 9 }, sessionId: childSession },
+  ]);
+
+  received.length = 0;
+  group.close(child.tab);
+  assert.equal(child.detaches(), 1);
+  assert.equal(child.listeners(), 0);
+  assert.deepEqual(received, [
+    {
+      method: "Target.detachedFromTarget",
+      params: { sessionId: childSession, targetId: "CHILD-1" },
+    },
+  ]);
+
+  relay.close();
+  assert.equal(primary.detaches(), 1);
+});
+
+void test("the relay never attaches a child tab on a restricted site", async () => {
+  const primary = scriptedTab();
+  const restrictedChild = scriptedTab();
+  const restrictedTab: RelayTab = {
+    ...restrictedChild.tab,
+    url: () => "https://www.linkedin.com/jobs/1",
+  };
+  const group = scriptedChildren([restrictedTab]);
+  const relay = await openRelay(primary.tab, group.children);
+  const received: Record<string, unknown>[] = [];
+  Object.assign(relay, {
+    onmessage: (message: Record<string, unknown>) => received.push(message),
+    onclose: () => undefined,
+  });
+
+  relay.send({ id: 1, method: "Target.setAutoAttach", params: { autoAttach: true } });
+  await nextTurn();
+  await nextTurn();
+  assert.equal(restrictedTab.isAttached(), false);
+  assert.equal(received.filter((msg) => msg["method"] === "Target.attachedToTarget").length, 1);
+  relay.close();
 });

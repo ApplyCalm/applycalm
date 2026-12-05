@@ -15,8 +15,8 @@ export interface HeldForm {
 
 /** Who shows the forms the tabs hold, one line for each tab, with Send it. */
 export interface FormWatch {
-  /** Whether a line can show a form held now. When none can, a refused form is cancelled. */
-  readonly takes: () => boolean;
+  /** Whether a line can show a form held now on `tabId`. When none can, a refused form is cancelled. */
+  readonly takes: (tabId?: number) => boolean;
   /**
    * `form` is held. It takes the line of the form `replaced`: the one its tab held, which is
    * cancelled and never ended, or else the last one its tab held that ended unsent. A form Send it
