@@ -193,6 +193,7 @@ const BRIDGE_CALLS = [
   "saveEntry",
   "saveJob",
   "saveStudy",
+  "saveTabJob",
   "savedCv",
   "sendHeldForm",
   "sendJobMessage",

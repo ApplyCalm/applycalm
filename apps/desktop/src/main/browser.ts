@@ -27,11 +27,17 @@ export interface BrowserOptions {
   readonly forms: FormWatch;
 }
 
+export interface ServedBrowser {
+  readonly tab: () => WebContents;
+  /** The shown tab's latest state, or null before any page opened. */
+  readonly currentTab: () => TabState | null;
+}
+
 /**
  * Answers the page's browser calls, and gives the first tab's page to a run. The tabs are made
  * when the first page opens, by the person or by a run.
  */
-export function serveBrowser(window: BrowserWindow, options: BrowserOptions): () => WebContents {
+export function serveBrowser(window: BrowserWindow, options: BrowserOptions): ServedBrowser {
   let tab: BrowserTab | undefined;
   let bounds: Bounds | undefined;
   let latest: TabState | null = null;
@@ -65,5 +71,5 @@ export function serveBrowser(window: BrowserWindow, options: BrowserOptions): ()
   handle(window, CHANNELS.showTab, TabIndexSchema, (index) => tab?.show(index));
   handle(window, CHANNELS.closeTab, TabIndexSchema, (index) => tab?.close(index));
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
-  return () => made().page;
+  return { tab: () => made().page, currentTab: () => latest };
 }

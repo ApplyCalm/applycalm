@@ -10,10 +10,11 @@ import { runsOf } from "@applycalm/core/runs";
 import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
+import type { TabState } from "@applycalm/browser-engine/tab";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
 import type { BrowserWindow, WebContents } from "electron";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   type AgentMessage,
@@ -42,6 +43,7 @@ import { messagesTo } from "./job-next.ts";
 import type { JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { PostingWatch } from "./posting-watch.ts";
+import { saveTabJob } from "./save-tab-job.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobServices {
@@ -56,6 +58,8 @@ export interface JobServices {
   readonly changed: (application: number) => void;
   /** The tab the agent's turns drive. */
   readonly tab: () => WebContents;
+  /** The shown tab's latest state, for Save this job (PRD §6.2). */
+  readonly currentTab: () => TabState | null;
   /** The lines of the forms the guard held, with Send it (ARCHITECTURE §4.4). */
   readonly held: HeldLines;
 }
@@ -229,11 +233,21 @@ const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult 
 /** Serves the runs of every application, each turn of which tells the page when its feed changes. */
 export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs, providers } = services;
-  const [answering, approving] = [oneAtATime(), oneAtATime()];
+  const [answering, approving, savingTab] = [oneAtATime(), oneAtATime(), oneAtATime()];
   // The number of the latest move of each application, counted as each arrives.
   const moves = new Map<number, number>();
   handle(window, CHANNELS.startJob, SentLinkSchema, async (sent) =>
     started(await runs.start(sent)),
+  );
+  handle(window, CHANNELS.saveTabJob, Schema.Undefined, () =>
+    savingTab.inTurn(() =>
+      saveTabJob({
+        currentTab: services.currentTab,
+        workspace: services.workspace,
+        start: runs.start,
+        changed: services.changed,
+      }),
+    ),
   );
   handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
   handle(window, CHANNELS.stopJob, ApplicationIdSchema, (id) => runs.stop(Number(id)));

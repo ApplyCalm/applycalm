@@ -2,16 +2,7 @@
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  app,
-  BrowserWindow,
-  dialog,
-  Menu,
-  nativeTheme,
-  protocol,
-  session,
-  type WebContents,
-} from "electron";
+import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, session } from "electron";
 import { Schema } from "effect";
 import type { i18n } from "i18next";
 import { endWorkingRuns } from "@applycalm/core/runs";
@@ -23,7 +14,7 @@ import { APP_ADDRESS, APP_HOST, isAppAddress, SCHEME, trustDevOrigin } from "./a
 import { assetPath } from "./asset-path.ts";
 import { serveAnswers } from "./answers-ipc.ts";
 import { serveApplications } from "./applications-ipc.ts";
-import { serveBrowser } from "./browser.ts";
+import { serveBrowser, type ServedBrowser } from "./browser.ts";
 import { providerStore } from "./codex-provider.ts";
 import { facesIn } from "./cv-fonts.ts";
 import { importFlow } from "./cv-import-flow.ts";
@@ -184,10 +175,10 @@ async function runSetup(playbooks: readonly Playbook[]) {
   };
 }
 
-type RunSetup = Awaited<ReturnType<typeof runSetup>> & {
-  readonly tab: () => WebContents;
-  readonly held: HeldLines;
-};
+type RunSetup = Awaited<ReturnType<typeof runSetup>> &
+  ServedBrowser & {
+    readonly held: HeldLines;
+  };
 
 /** What prints the tailored CV: each CV language's words and the CV faces. */
 interface PrintSetup {
@@ -215,8 +206,8 @@ function serveJobRuns(
   const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed });
   const files = { workspace, folder, ...print };
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
-  const { providers, tab, held } = setup;
-  serveJobs(window, { runs, watch, workspace, providers, files, changed, tab, held });
+  const { providers, tab, currentTab, held } = setup;
+  serveJobs(window, { runs, watch, workspace, providers, files, changed, tab, currentTab, held });
   watchDaily(watch);
   return runs;
 }
@@ -269,13 +260,13 @@ async function start(): Promise<void> {
     toPerson: () => runs?.givePersonTab(),
     changed: changedIn(window),
   });
-  const tab = serveBrowser(window, {
+  const browser = serveBrowser(window, {
     downloads,
     personDrives: () => runs?.personDrives() ?? true,
     forms: held.watch,
   });
   serveProfile(window, workspace);
-  const setup = { ...(await runSetup(playbooks)), tab, held };
+  const setup = { ...(await runSetup(playbooks)), ...browser, held };
   serveCvImport(window, text, importFlow({ ...setup, workspace }));
   const faces = facesIn(join(here, "fonts"));
   serveCvs(window, { workspace, messages: text, faces });

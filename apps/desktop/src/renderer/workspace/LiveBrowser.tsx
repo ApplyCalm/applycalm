@@ -6,6 +6,7 @@ import { Schema } from "effect";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
+import { canSavePage } from "./save-page.ts";
 
 /**
  * The tab's latest state, from the main process, or undefined before a page opens. The pane asks
@@ -189,6 +190,42 @@ interface PaneProps {
   readonly control?: Control | undefined;
 }
 
+/** Saves the current tab as a job, at most one save in flight, without overriding navigation. */
+function useSaveJob(onTrouble: () => void): {
+  readonly saving: boolean;
+  readonly save: () => void;
+} {
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const save = useCallback(() => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    const from = location.hash;
+    void (async () => {
+      try {
+        const result = await window.applycalm.saveTabJob();
+        if (!mounted.current || location.hash !== from) return;
+        if (result.kind === "started") location.hash = `workspace/${result.application}`;
+        if (result.kind === "saved") location.hash = `applications/${result.application}`;
+      } catch {
+        onTrouble();
+      } finally {
+        inFlight.current = false;
+        if (mounted.current) setSaving(false);
+      }
+    })();
+  }, [onTrouble]);
+  return { saving, save };
+}
+
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
 export function LiveBrowserPane({ agent = false, reads = false, control }: PaneProps) {
   const { t } = useTranslation();
@@ -196,6 +233,7 @@ export function LiveBrowserPane({ agent = false, reads = false, control }: PaneP
   const onTrouble = useCallback(() => setTrouble(true), []);
   const onAnswer = useCallback(() => setTrouble(false), []);
   const state = useTabState(onTrouble);
+  const { saving, save } = useSaveJob(onTrouble);
   const open = state !== undefined;
   return (
     <section
@@ -234,7 +272,12 @@ export function LiveBrowserPane({ agent = false, reads = false, control }: PaneP
         <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
         <DrivingMark agent={agent} reads={reads} />
         {control === undefined ? null : <ControlButton control={control} />}
-        <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} disabled />
+        <IconButton
+          icon={BookmarkPlus}
+          name={t("browser.saveJob")}
+          disabled={!canSavePage(state) || saving}
+          onClick={save}
+        />
       </div>
       <PageArea state={state} trouble={trouble} onTrouble={onTrouble} />
     </section>
