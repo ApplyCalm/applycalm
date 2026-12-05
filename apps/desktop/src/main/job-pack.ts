@@ -64,16 +64,27 @@ export async function emailTurnScope(
   return { application, link, turn: emailTurn(data), tools };
 }
 
+/** Result of opening a saved email draft in the user's mail app. */
+export interface OpenEmailResult {
+  /** True when the body was copied to the clipboard because the mailto URI exceeded OS limits. */
+  readonly bodyCopied: boolean;
+}
+
 /**
  * Opens application `id`'s latest stored email draft in the user's mail app via a strictly
- * validated `mailto:` URL built from SQLite (never trusting renderer-supplied recipients or text).
+ * validated RFC 6068 `mailto:` URL built from SQLite (never trusting renderer-supplied text).
+ * If the body had to be omitted to stay under OS URL limits, copies the body to the clipboard first.
  */
 export async function openEmailDraft(
   workspace: Workspace,
   id: number,
   openExternal: (url: string) => Promise<void>,
-): Promise<void> {
+  copyText?: (text: string) => void | Promise<void>,
+): Promise<OpenEmailResult> {
   const draft = await workspace(latestEmailDraft(id));
   if (draft === undefined) throw new Error(`Application ${id} has no saved email draft.`);
-  await openExternal(mailtoUrl(draft));
+  const { url, bodyOmitted } = mailtoUrl(draft);
+  if (bodyOmitted) await copyText?.(draft.body);
+  await openExternal(url);
+  return { bodyCopied: bodyOmitted };
 }

@@ -13,7 +13,7 @@ import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { TabState } from "@applycalm/browser-engine/tab";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
-import { type BrowserWindow, shell, type WebContents } from "electron";
+import { type BrowserWindow, clipboard, shell, type WebContents } from "electron";
 import { Effect, Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
@@ -252,7 +252,12 @@ function serveRecord(
     ),
   );
   handle(window, CHANNELS.openEmailDraft, ApplicationIdSchema, (id) =>
-    openEmailDraft(services.workspace, Number(id), (url) => shell.openExternal(url)),
+    openEmailDraft(
+      services.workspace,
+      Number(id),
+      (url) => shell.openExternal(url),
+      (text) => clipboard.writeText(text),
+    ),
   );
 }
 

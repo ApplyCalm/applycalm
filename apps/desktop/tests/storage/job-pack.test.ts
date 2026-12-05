@@ -13,7 +13,7 @@ import { addEntry } from "@applycalm/core/profile";
 import { endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { openEmailDraft } from "../../src/main/job-pack.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const JOB = {
@@ -34,44 +34,50 @@ const ENTRY = {
   roleId: null,
 };
 
+async function setupEmailApp(folder: string, workspace: Workspace): Promise<number> {
+  const application = await workspace(
+    addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: "https://jobs.example.com/cedar-loom/frontend",
+      status: "in_progress",
+    }),
+  );
+  await workspace(recordJob(folder, application, JOB));
+  const entry = await workspace(addEntry(ENTRY));
+  const cv = await workspace(
+    addCv({
+      name: "Frontend CV",
+      language: "en",
+      title: "Frontend engineer",
+      summary: "Frontend engineer.",
+      entryIds: [entry],
+      template: "clean-classic",
+    }),
+  );
+  const first = await workspace(startRun(application, "codex"));
+  await workspace(proposeRoute(first, { kind: "email", evidence: "Posting gives email." }));
+  await workspace(proposeCv(first, { cv, reasons: ["Fits"] }));
+  await workspace(chooseCv(application, cv));
+  await workspace(keepTailoring(first, []));
+  await workspace(approveTailoring(application, [], "resume.pdf"));
+  await workspace(endRun(first, "ended"));
+  return application;
+}
+
 void test("openEmailDraft builds a safe mailto URL from SQLite and refuses missing drafts", async () => {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pack-"));
   const workspace = openWorkspace(folder);
   try {
-    const application = await workspace(
-      addApplication({
-        company: null,
-        roleTitle: null,
-        location: null,
-        sourceUrl: "https://jobs.example.com/cedar-loom/frontend",
-        status: "in_progress",
-      }),
-    );
-    await workspace(recordJob(folder, application, JOB));
-    const entry = await workspace(addEntry(ENTRY));
-    const cv = await workspace(
-      addCv({
-        name: "Frontend CV",
-        language: "en",
-        title: "Frontend engineer",
-        summary: "Frontend engineer.",
-        entryIds: [entry],
-        template: "clean-classic",
-      }),
-    );
-    const first = await workspace(startRun(application, "codex"));
-    await workspace(proposeRoute(first, { kind: "email", evidence: "Posting gives email." }));
-    await workspace(proposeCv(first, { cv, reasons: ["Fits"] }));
-    await workspace(chooseCv(application, cv));
-    await workspace(keepTailoring(first, []));
-    await workspace(approveTailoring(application, [], "resume.pdf"));
-    await workspace(endRun(first, "ended"));
-
+    const application = await setupEmailApp(folder, workspace);
     const opened: string[] = [];
+    const copied: string[] = [];
+    const openExternal = async (url: string) => {
+      opened.push(url);
+    };
     await assert.rejects(() =>
-      openEmailDraft(workspace, application, async (url) => {
-        opened.push(url);
-      }),
+      openEmailDraft(workspace, application, openExternal, (t) => void copied.push(t)),
     );
     assert.equal(opened.length, 0);
 
@@ -83,11 +89,16 @@ void test("openEmailDraft builds a safe mailto URL from SQLite and refuses missi
         body: "Hello team, please find my CV attached.",
       }),
     );
-    await openEmailDraft(workspace, application, async (url) => {
-      opened.push(url);
-    });
+    const result = await openEmailDraft(
+      workspace,
+      application,
+      openExternal,
+      (t) => void copied.push(t),
+    );
+    assert.deepEqual(result, { bodyCopied: false });
+    assert.deepEqual(copied, []);
     assert.deepEqual(opened, [
-      "mailto:careers%40cedarloom.example?subject=Application%3A%20Frontend%20Engineer&body=Hello%20team%2C%20please%20find%20my%20CV%20attached.",
+      "mailto:careers@cedarloom.example?subject=Application%3A%20Frontend%20Engineer&body=Hello%20team%2C%20please%20find%20my%20CV%20attached.",
     ]);
   } finally {
     rmSync(folder, { recursive: true, force: true });
