@@ -107,6 +107,7 @@ export const FeedEventSchema = Schema.Union([
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String, ...at }),
+  Schema.Struct({ kind: Schema.Literal("ownSetup"), ...at }),
   Schema.Struct({
     kind: Schema.Literal("site"),
     address: Schema.String,

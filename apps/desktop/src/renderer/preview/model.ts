@@ -300,6 +300,8 @@ export interface Application {
   readonly agentReads?: true;
   /** The person has the tab the agent was filling, and Hand back lets the agent go on. */
   readonly handBack?: true;
+  /** At least one turn of this application ran with the person's own Codex setup (§3.3). */
+  readonly ownSetup?: true;
   readonly tabs: readonly Tab[];
   /** The tab on show, by its place in `tabs`: the first when left out. */
   readonly shownTab?: number;

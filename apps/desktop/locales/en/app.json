@@ -38,6 +38,17 @@
       "copyDiagnostics": "Copy diagnostics",
       "copied": "Diagnostics copied.",
       "copyFailed": "Could not copy diagnostics. Try again."
+    },
+    "advanced": {
+      "title": "Advanced",
+      "offNote": "ApplyCalm runs Codex in locked mode by default so job pages cannot reach your files, shell, or other tools.",
+      "onNote": "Codex runs with your own setup (tools, skills, MCP servers, and prompt). Every thread started this way shows an Own setup badge.",
+      "turnOn": "Run this AI with my own setup",
+      "turnOff": "Return to locked mode",
+      "warning": "If you turn this on, a hidden instruction on a job page could reach your files, shell, or other tools outside ApplyCalm's browser.",
+      "keeps": "ApplyCalm's action guard, restricted-site list, and site confirmation still apply inside ApplyCalm's browser.",
+      "confirm": "Turn on own setup",
+      "cancel": "Cancel"
     }
   },
   "menu": {
@@ -189,7 +200,8 @@
     "approveCv": "Approve CV",
     "goToQuestion": "Answer the question",
     "facts": "Facts",
-    "activity": "Activity"
+    "activity": "Activity",
+    "ownSetup": "Own setup"
   },
   "facts": {
     "route": "Route",

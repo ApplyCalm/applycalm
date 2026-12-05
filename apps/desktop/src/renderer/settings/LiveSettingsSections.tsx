@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button, ContentText } from "@applycalm/ui";
 import type { CodexStatus, ConfirmedSite } from "../../shared/settings-info.ts";
 import { latestReads } from "../latest.ts";
+import type { SettingsState } from "../use-settings.ts";
 
 type CodexView = CodexStatus | "loading" | "failed";
 
@@ -223,13 +224,82 @@ function DataSection() {
   );
 }
 
-/** Live-only Settings sections for AI status, confirmed employer sites, and workspace data. */
-export function LiveSettingsSections() {
+function OwnSetupConfirm({
+  onConfirm,
+  onCancel,
+}: {
+  readonly onConfirm: () => void;
+  readonly onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      data-part="own-setup-warning"
+      className="mt-1 flex max-w-xl flex-col gap-3 rounded-card border border-line bg-raised p-4"
+    >
+      <p className="text-body text-ink">{t("settings.advanced.warning")}</p>
+      <p className="text-small text-ink-muted">{t("settings.advanced.keeps")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button kind="main" size="small" onClick={onConfirm}>
+          {t("settings.advanced.confirm")}
+        </Button>
+        <Button size="small" onClick={onCancel}>
+          {t("settings.advanced.cancel")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function AdvancedSection({ state }: { readonly state: SettingsState }) {
+  const { t } = useTranslation();
+  const heading = useId();
+  const enabled = state.settings.ownSetup === true;
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <section
+      aria-labelledby={heading}
+      data-part="advanced-settings"
+      className="flex flex-col items-start gap-2"
+    >
+      <h2 id={heading} className="text-heading font-medium text-ink">
+        {t("settings.advanced.title")}
+      </h2>
+      <p className="max-w-xl text-body text-ink-muted">
+        {enabled ? t("settings.advanced.onNote") : t("settings.advanced.offNote")}
+      </p>
+      {confirming ? (
+        <OwnSetupConfirm
+          onConfirm={() => {
+            setConfirming(false);
+            state.choose({ ownSetup: true });
+          }}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : (
+        <Button
+          kind="plain"
+          size="small"
+          onClick={() => {
+            if (enabled) state.choose({ ownSetup: false });
+            else setConfirming(true);
+          }}
+        >
+          {enabled ? t("settings.advanced.turnOff") : t("settings.advanced.turnOn")}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/** Live-only Settings sections for AI status, confirmed sites, workspace data, and Advanced. */
+export function LiveSettingsSections({ state }: { readonly state: SettingsState }) {
   return (
     <>
       <CodexSection />
       <SitesSection />
       <DataSection />
+      <AdvancedSection state={state} />
     </>
   );
 }
