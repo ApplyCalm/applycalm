@@ -16,10 +16,12 @@ import {
   type WindowOpenHandlerResponse,
   webContents as contents,
 } from "electron";
+import { registerChildTab } from "./child-tabs.ts";
 import { frameWatchOf } from "./frames.ts";
 import { type Answer, cancelForm, type FormWatch, followForms, holdForm, passes } from "./held.ts";
 import { refusePost } from "./posts.ts";
 import { carryPress, mayPost, watchPresses } from "./presses.ts";
+import { tabOwners } from "./tab-owners.ts";
 
 /** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
 export const PROFILE_PARTITION = "persist:applycalm-profile-1";
@@ -77,8 +79,8 @@ export interface DownloadPlace {
   readonly ended: (completed: boolean) => void;
 }
 
-/** The place for a download that a page names `name`, or undefined to cancel it. */
-export type PlaceDownload = (name: string) => DownloadPlace | undefined;
+/** The place for a download that a page on `tabId` names `name`, or undefined to cancel it. */
+export type PlaceDownload = (name: string, tabId?: number) => DownloadPlace | undefined;
 
 export interface TabOptions {
   /** Called with the tabs' state after each change. */
@@ -102,7 +104,7 @@ const watching = new WeakMap<WebContents, FormWatch>();
 function place(event: Event, item: DownloadItem, from: WebContents): void {
   let placed: DownloadPlace | undefined;
   try {
-    placed = placing.get(from)?.(item.getFilename());
+    placed = placing.get(from)?.(item.getFilename(), from.id);
   } finally {
     if (placed === undefined) event.preventDefault();
   }
@@ -183,7 +185,7 @@ function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   if (!refusedOpening(page, details) && pressed) return answer({ cancel: false });
   refusePost(sender ?? page);
   const watch = watching.get(page);
-  if (watch?.takes() === true) holdForm(page, details, answer, watch);
+  if (watch?.takes(page.id) === true) holdForm(page, details, answer, watch);
   else cancelForm(page, answer);
 }
 
@@ -298,10 +300,17 @@ function adopt(
   tabs.window.contentView.addChildView(view);
   tabs.views.push(view);
   const page = view.webContents;
+  tabOwners.inheritChild(opener.id, page.id);
+  const first = tabs.views[0]?.webContents;
+  const unregisterChild = first === undefined ? undefined : registerChildTab(first, page);
   lockPage(tabs, page);
   // The form the person sent to a new window is posted by the new page, on the press that opened it.
   if (carries) carryPress(opener, page);
-  page.once("destroyed", () => drop(tabs, view));
+  page.once("destroyed", () => {
+    unregisterChild?.();
+    tabOwners.forget(page.id);
+    drop(tabs, view);
+  });
   if (tabs.options.personDrives()) tabs.shown = tabs.views.length - 1;
   arrange(tabs);
   report(tabs);
@@ -319,7 +328,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
   // A post is counted before the tab limit, so an act whose post the limit refused hears of it too.
   if (refused) refusePost(page);
   // A form no line can show held opens nothing.
-  if (refused && watching.get(page)?.takes() !== true) return { action: "deny" };
+  if (refused && watching.get(page)?.takes(page.id) !== true) return { action: "deny" };
   if (tabs.views.length >= MOST_TABS) return { action: "deny" };
   // A tab stays when the page that opened it moves to another site, as in a browser.
   return {
