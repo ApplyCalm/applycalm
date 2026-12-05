@@ -22,6 +22,8 @@ import {
   lockedAnswer,
   lockedCatalog,
   lockedThreadStart,
+  ownSetupLaunchArguments,
+  ownSetupThreadStart,
   readUserSetup,
   SkillsAnswer,
   type UserSetup,
@@ -32,6 +34,8 @@ import { startCodex } from "./process.ts";
 export interface ThreadRequest extends Omit<LockedThread, "setup"> {
   /** The provider and address the person confirmed, when their Codex sends runs elsewhere. */
   readonly confirmedProvider?: UserSetup["provider"];
+  /** Explicit user opt-out from Settings Advanced (ARCHITECTURE §3.3). Off by default. */
+  readonly ownSetup?: boolean;
 }
 
 const ThreadStarted = Schema.Struct({ thread: Schema.Struct({ id: Schema.String }) });
@@ -89,6 +93,44 @@ export const writeCatalog = (codex: LockedCodex) =>
     const catalog = yield* lockedCatalog(bundled, codex.model);
     yield* Effect.sync(() => writeFileSync(file, JSON.stringify(catalog)));
     return file;
+  });
+
+/**
+ * Starts a thread with the person's own Codex setup (ARCHITECTURE §3.3 override): still checks
+ * provider confirmation and refuses a conflicting `applycalm` server name, while leaving user
+ * tools, skills, and other MCP servers intact.
+ */
+export const startOwnSetupThread = (client: CodexClient, request: ThreadRequest) =>
+  Effect.gen(function* () {
+    yield* initialize(client, CLIENT_INFO);
+    const config = yield* client.request(
+      "config/read",
+      { cwd: request.cwd, includeLayers: false },
+      ConfigAnswer,
+    );
+    const setup = readUserSetup(config, { data: [] });
+    yield* checkProvider(setup, request.confirmedProvider);
+    yield* checkServers(setup);
+    const started = yield* client.request(
+      "thread/start",
+      ownSetupThreadStart(request),
+      ThreadStarted,
+    );
+    return started.thread.id;
+  });
+
+/** Starts Codex with the person's own setup, keeping the isolated run cwd and MCP server. */
+export const startOwnSetupCodex = (codex: LockedCodex) =>
+  Effect.gen(function* () {
+    const transport = yield* startCodex({
+      program: codex.program,
+      args: ownSetupLaunchArguments(),
+      cwd: codex.cwd,
+      env: codex.env,
+    });
+    const client = yield* makeCodexClient(transport, lockedAnswer);
+    const threadId = yield* startOwnSetupThread(client, codex);
+    return { client, threadId };
   });
 
 /** Starts Codex locked down, with one locked thread. Both stop when the scope closes. */

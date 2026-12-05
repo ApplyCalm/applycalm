@@ -158,21 +158,21 @@ function openWindow(): BrowserWindow {
  * What every run needs, CV import's and a job's: its harness, its folder and the provider, and the
  * `playbooks` the app ships.
  */
-async function runSetup(playbooks: readonly Playbook[]) {
+async function runSetup(playbooks: readonly Playbook[], ownSetup: () => boolean) {
   const data = app.getPath("userData");
   const runs = join(data, "runs");
   await mkdir(runs, { recursive: true });
   const turns = await fakeTurns(process.env, APPLYCALM_TEST_BUILD);
   return {
-    harness: importHarness(
-      turns,
-      codexEnv(process.env),
-      fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
-      fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
-    ),
+    harness: importHarness(turns, codexEnv(process.env), {
+      told: fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
+      heard: fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
+      ownSetup,
+    }),
     runs,
     providers: providerStore(join(data, "codex-provider.json")),
     playbooks,
+    ownSetup,
   };
 }
 
@@ -276,7 +276,11 @@ async function start(): Promise<void> {
     forms: held.watch,
   });
   serveProfile(window, workspace);
-  const setup = { ...(await runSetup(playbooks)), ...browser, held };
+  const setup = {
+    ...(await runSetup(playbooks, () => settings.current().ownSetup === true)),
+    ...browser,
+    held,
+  };
   serveCvImport(window, text, importFlow({ ...setup, workspace }));
   const faces = facesIn(join(here, "fonts"));
   serveCvs(window, { workspace, messages: text, faces });

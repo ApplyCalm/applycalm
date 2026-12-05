@@ -6,10 +6,10 @@ import { lockedAnswer, probeLaunchArguments } from "./lockdown.ts";
 import { makeCodexClient } from "./client.ts";
 import { startCodex } from "./process.ts";
 import { pinnedCodex, probeCodex } from "./probe.ts";
-import { type LockedCodex, runTurn, startLockedCodex } from "./session.ts";
+import { type LockedCodex, runTurn, startLockedCodex, startOwnSetupCodex } from "./session.ts";
 
-/** The Codex a person's run uses: the program, its environment, and a provider they confirmed. */
-export type CodexSetup = Pick<LockedCodex, "program" | "env" | "confirmedProvider">;
+/** The Codex a person's run uses: the program, its environment, confirmed provider, and mode. */
+export type CodexSetup = Pick<LockedCodex, "program" | "env" | "confirmedProvider" | "ownSetup">;
 
 /** The model the person's Codex runs, from a probe that starts no thread. */
 const modelFor = (codex: CodexSetup, cwd: string) =>
@@ -22,19 +22,20 @@ const modelFor = (codex: CodexSetup, cwd: string) =>
     }),
   );
 
-const lockedTurn = (codex: CodexSetup, turn: HarnessTurn) =>
+const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
   Effect.scoped(
     Effect.gen(function* () {
       const model = yield* modelFor(codex, turn.cwd);
-      const { client, threadId } = yield* startLockedCodex({ ...codex, ...turn, model });
+      const start = codex.ownSetup === true ? startOwnSetupCodex : startLockedCodex;
+      const { client, threadId } = yield* start({ ...codex, ...turn, model });
       return yield* runTurn(client, threadId, turn.task, turn.said);
     }),
   );
 
-/** Codex as a harness: each turn probes the person's Codex, then runs locked down. */
+/** Codex as a harness: each turn probes the person's Codex, then runs locked down by default. */
 export const codexHarness = (codex: CodexSetup) => {
-  const harness: Harness<Effect.Error<ReturnType<typeof lockedTurn>>> = {
-    runTurn: (turn) => lockedTurn(codex, turn),
+  const harness: Harness<Effect.Error<ReturnType<typeof runCodexTurn>>> = {
+    runTurn: (turn) => runCodexTurn(codex, turn),
   };
   return harness;
 };

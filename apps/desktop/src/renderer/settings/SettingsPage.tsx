@@ -23,7 +23,7 @@ export function SettingsPage({ route, state, setAside, live = false }: SettingsP
         <PageHeader title={t("frame.settings")} />
         <div className="flex flex-col gap-6 overflow-y-auto px-4 py-6">
           <SettingsBody state={state} setAside={setAside} />
-          {live ? <LiveSettingsSections /> : null}
+          {live ? <LiveSettingsSections state={state} /> : null}
         </div>
       </div>
     </AppFrame>

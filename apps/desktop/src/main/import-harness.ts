@@ -102,6 +102,13 @@ export function codexEnv(
   );
 }
 
+export interface HarnessCallbacks {
+  readonly told?: ((task: string) => Promise<void>) | undefined;
+  readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
+  /** Whether the person explicitly opted into "Run this AI with my own setup" (§3.3). */
+  readonly ownSetup?: (() => boolean) | undefined;
+}
+
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
  * `told` and each call's reply to `heard`, otherwise the `codex` on the PATH.
@@ -109,8 +116,7 @@ export function codexEnv(
 export function importHarness(
   turns: readonly [FakeTurn, ...FakeTurn[]] | undefined,
   env: Readonly<Record<string, string>>,
-  told?: (task: string) => Promise<void>,
-  heard?: (reply: FakeReply) => Promise<void>,
+  callbacks: HarnessCallbacks = {},
 ): (confirmed: ConfirmedProvider | undefined) => Harness<unknown> {
   let made = 0;
   return (confirmed) => {
@@ -121,9 +127,10 @@ export function importHarness(
         endsWhen === undefined
           ? {}
           : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
-      return fakeHarness(calls, { ...end, ...cue }, told, heard);
+      return fakeHarness(calls, { ...end, ...cue }, callbacks.told, callbacks.heard);
     }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
-    return codexHarness({ program: "codex", env, ...provider });
+    const ownSetup = callbacks.ownSetup?.() === true;
+    return codexHarness({ program: "codex", env, ownSetup, ...provider });
   };
 }

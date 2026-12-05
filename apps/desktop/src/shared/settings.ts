@@ -8,6 +8,8 @@ export const APPEARANCES = AppearanceSchema.literals;
 export const SettingsSchema = Schema.Struct({
   language: LanguageSchema,
   appearance: AppearanceSchema,
+  /** Explicit user opt-out from Codex lockdown (ARCHITECTURE §3.3). Off by default. */
+  ownSetup: Schema.optionalKey(Schema.Boolean),
 });
 
 /** The settings the app runs with, and where it set aside a settings file it could not read. */
@@ -20,6 +22,7 @@ export const LoadedSettingsSchema = Schema.Struct({
 export const SettingsChangeSchema = Schema.Struct({
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
+  ownSetup: Schema.optionalKey(Schema.Boolean),
 });
 
 export type Language = typeof LanguageSchema.Type;
