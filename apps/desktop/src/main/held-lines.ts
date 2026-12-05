@@ -20,8 +20,8 @@ export interface HeldOptions {
    * the form is then cancelled (§4.4).
    */
   readonly lineFor: (tabId?: number) => number | undefined;
-  /** Gives the tab to the person, if a turn drives it. */
-  readonly toPerson: () => void;
+  /** Gives the tab to the person if `application`'s turn drives it. */
+  readonly toPerson: (application: number) => void;
   readonly changed: (application: number) => void;
 }
 
@@ -68,7 +68,7 @@ export function heldLines(options: HeldOptions): HeldLines {
     const replaced = other ? undefined : prior;
     owners.set(form.id, application);
     if (replaced !== undefined) owners.delete(replaced);
-    options.toPerson();
+    options.toPerson(application);
     const note = { form: form.id, site: form.site };
     keep(application, noteHeld(application, note, replaced), () => {
       if (replaced !== undefined) shown.delete(replaced);

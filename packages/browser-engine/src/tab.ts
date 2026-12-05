@@ -292,7 +292,7 @@ function adopt(
   tabs: Tabs,
   opener: WebContents,
   options: BrowserWindowConstructorOptions,
-  carries: boolean,
+  opening: { readonly carries: boolean; readonly url: string },
 ): WebContents {
   // Electron puts the new page in `options`, and the view must take that page (window-open.md).
   const view = new WebContentsView(options);
@@ -302,10 +302,11 @@ function adopt(
   const page = view.webContents;
   tabOwners.inheritChild(opener.id, page.id);
   const first = tabs.views[0]?.webContents;
-  const unregisterChild = first === undefined ? undefined : registerChildTab(first, page);
+  const unregisterChild =
+    first === undefined ? undefined : registerChildTab(first, page, opening.url);
   lockPage(tabs, page);
   // The form the person sent to a new window is posted by the new page, on the press that opened it.
-  if (carries) carryPress(opener, page);
+  if (opening.carries) carryPress(opener, page);
   page.once("destroyed", () => {
     unregisterChild?.();
     tabOwners.forget(page.id);
@@ -335,7 +336,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
     action: "allow",
     outlivesOpener: true,
     createWindow: (options) => {
-      const made = adopt(tabs, page, options, !refused);
+      const made = adopt(tabs, page, options, { carries: !refused, url: details.url });
       if (refused) refusedOpenings.set(made, unhashed(details.url));
       return made;
     },
@@ -383,6 +384,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     bounds: undefined,
   };
   const page = first.webContents;
+  page.once("destroyed", () => tabOwners.forget(page.id));
   lockPage(tabs, page);
   // The agent's reads know each frame on its way, from the tab's first page on.
   frameWatchOf(page);

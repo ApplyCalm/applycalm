@@ -362,3 +362,72 @@ void test("the relay never attaches a child tab on a restricted site", async () 
   assert.equal(received.filter((msg) => msg["method"] === "Target.attachedToTarget").length, 1);
   relay.close();
 });
+
+void test("a child closed while attaching is never announced, and commands to a detached child fail instead of hitting primary", async () => {
+  const primary = scriptedTab();
+  let resolveTarget: ((value: unknown) => void) | undefined;
+  const slowChild = scriptedTab({
+    "Target.getTargetInfo": () =>
+      new Promise((resolve) => {
+        resolveTarget = resolve;
+      }),
+  });
+  const group = scriptedChildren();
+  const relay = await openRelay(primary.tab, group.children);
+  const received: Record<string, unknown>[] = [];
+  Object.assign(relay, {
+    onmessage: (message: Record<string, unknown>) => received.push(message),
+    onclose: () => undefined,
+  });
+  relay.send({ id: 1, method: "Target.setAutoAttach", params: { autoAttach: true } });
+  await nextTurn();
+  await nextTurn();
+  received.length = 0;
+
+  group.open(slowChild.tab);
+  group.close(slowChild.tab);
+  resolveTarget?.({ targetInfo: { targetId: "SLOW-1" } });
+  await nextTurn();
+  await nextTurn();
+  assert.equal(received.filter((msg) => msg["method"] === "Target.attachedToTarget").length, 0);
+  assert.equal(slowChild.tab.isAttached(), false);
+
+  const primarySentBefore = primary.sent.length;
+  received.length = 0;
+  relay.send({ id: 9, method: "Runtime.evaluate", params: {}, sessionId: "applycalm-child-99" });
+  await nextTurn();
+  await nextTurn();
+  assert.equal(primary.sent.length, primarySentBefore);
+  assert.notEqual(received[0]?.["error"], undefined);
+  relay.close();
+});
+
+void test("a child opened while an existing child is still attaching is still announced", async () => {
+  const primary = scriptedTab();
+  let resolveFirst: ((value: unknown) => void) | undefined;
+  const firstChild = scriptedTab({
+    "Target.getTargetInfo": () =>
+      new Promise((resolve) => {
+        resolveFirst = resolve;
+      }),
+  });
+  const secondChild = scriptedTab({
+    "Target.getTargetInfo": () => Promise.resolve({ targetInfo: { targetId: "CHILD-2" } }),
+  });
+  const group = scriptedChildren([firstChild.tab]);
+  const relayPromise = openRelay(primary.tab, group.children);
+  await nextTurn();
+  group.open(secondChild.tab);
+  resolveFirst?.({ targetInfo: { targetId: "CHILD-1" } });
+  const relay = await relayPromise;
+  const received: Record<string, unknown>[] = [];
+  Object.assign(relay, {
+    onmessage: (message: Record<string, unknown>) => received.push(message),
+    onclose: () => undefined,
+  });
+  relay.send({ id: 1, method: "Target.setAutoAttach", params: { autoAttach: true } });
+  await nextTurn();
+  await nextTurn();
+  assert.equal(received.filter((msg) => msg["method"] === "Target.attachedToTarget").length, 3);
+  relay.close();
+});

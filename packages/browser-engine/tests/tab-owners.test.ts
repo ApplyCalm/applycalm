@@ -33,4 +33,10 @@ void test("child tabs inherit their opener's application and keep it after the p
   owners.forget(11);
   assert.equal(owners.ownerOf(11), undefined);
   assert.equal(owners.isChild(11), false);
+
+  // Moving an application out of work clears its bound tabs without touching other applications.
+  owners.forgetOwner(1);
+  assert.equal(owners.ownerOf(12), undefined);
+  assert.equal(owners.ownerOf(10), 2);
+  assert.equal(owners.ownerOf(13), 2);
 });
