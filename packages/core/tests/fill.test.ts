@@ -21,12 +21,12 @@ import {
 } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
-void test("after Approve CV on the site the person confirmed the fill turn is due, and on a job board none", () =>
+void test("after Approve CV on the site the person confirmed the fill turn is due, and on a job board the pack turn", () =>
   inFolder(async (folder) => {
     const onSite = await approved(folder);
     assert.equal(await inStore(folder, dueTurn(onSite)), "fill");
     const onBoard = await approved(folder, BOARD);
-    assert.equal(await inStore(folder, dueTurn(onBoard)), "none");
+    assert.equal(await inStore(folder, dueTurn(onBoard)), "pack");
   }));
 
 void test("a fill turn keeps each field the agent filled, from the profile only when it matches a fact", () =>

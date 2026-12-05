@@ -173,6 +173,23 @@ export type FeedItem =
       readonly site: string;
       /** The live page, where Find the job waits for web search. */
       readonly live?: true;
+    }
+  /** The prepared pack for a job-board-only application (PRD, Journey C1). */
+  | {
+      readonly kind: "pack";
+      readonly at: Date;
+      readonly file: string;
+      readonly answers: readonly { readonly question: string; readonly answer: string }[];
+      readonly note: string;
+    }
+  /** The drafted email for an email-only application (PRD, Journey C2). */
+  | {
+      readonly kind: "emailDraft";
+      readonly at: Date;
+      readonly to: string;
+      readonly subject: string;
+      readonly body: string;
+      readonly file: string;
     };
 
 /**

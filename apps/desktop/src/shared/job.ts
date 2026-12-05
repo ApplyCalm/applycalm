@@ -217,6 +217,21 @@ export const FeedEventSchema = Schema.Union([
    * when the app quit says it had no answer.
    */
   Schema.Struct({ kind: Schema.Literal("heldLetGo"), form: Schema.String, ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("pack"),
+    file: Schema.String,
+    answers: Schema.Array(Schema.Struct({ question: Schema.String, answer: Schema.String })),
+    note: Schema.String,
+    ...at,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("emailDraft"),
+    to: Schema.String,
+    subject: Schema.String,
+    body: Schema.String,
+    file: Schema.String,
+    ...at,
+  }),
 ]);
 export type FeedEvent = typeof FeedEventSchema.Type;
 
