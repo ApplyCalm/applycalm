@@ -27,6 +27,8 @@ export interface FormServer {
 // Each page, with the path its form posts to when it has one. The path must match its `action`.
 const PAGES = {
   greenhouse: { action: "/applications" },
+  lever: { action: "/applications" },
+  ashby: { action: "/applications" },
   "sign-in": {},
   account: {},
   popups: {},

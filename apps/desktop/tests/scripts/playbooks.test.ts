@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parsePlaybooks } from "@applycalm/harness-bridge/playbooks";
+import { parsePlaybooks, playbookFor } from "@applycalm/harness-bridge/playbooks";
 import { readPlaybook, readPlaybooks, writePlaybooks } from "../../scripts/playbooks.ts";
 
 function withFolder(body: (folder: string) => void) {
@@ -17,10 +17,17 @@ function withFolder(body: (folder: string) => void) {
   }
 }
 
-void test("Greenhouse's playbook ships its facts and its text, and none of the guard's fields", () => {
-  const [greenhouse, ...others] = readPlaybooks();
-  assert.deepEqual(others, []);
-  assert.ok(greenhouse !== undefined);
+void test("Greenhouse, Lever, and Ashby playbooks ship their facts and guidance with no guard fields", () => {
+  const shipped = readPlaybooks();
+  assert.deepEqual(
+    shipped.map((playbook) => playbook.id),
+    ["ashby", "greenhouse", "lever"],
+  );
+  const greenhouse = shipped.find((playbook) => playbook.id === "greenhouse");
+  const lever = shipped.find((playbook) => playbook.id === "lever");
+  const ashby = shipped.find((playbook) => playbook.id === "ashby");
+  assert.ok(greenhouse !== undefined && lever !== undefined && ashby !== undefined);
+
   const { guidance, ...facts } = greenhouse;
   assert.deepEqual(facts, {
     id: "greenhouse",
@@ -40,6 +47,25 @@ void test("Greenhouse's playbook ships its facts and its text, and none of the g
   assert.ok(!guidance.includes("then click the button"));
   assert.ok(guidance.includes("drawn_list"));
   assert.ok(guidance.includes("button_needs_human"));
+
+  for (const draft of [lever, ashby]) {
+    assert.equal(draft.status, "draft");
+    assert.equal(draft.tier, "primary");
+    assert.equal(draft.requires_login, false);
+    assert.equal(draft.form_shape, "single_page");
+    assert.ok(draft.guidance.includes("drawn_list"));
+    assert.ok(draft.guidance.includes("button_needs_human"));
+    assert.ok(draft.guidance.endsWith("The agent does not click the final button. The user does."));
+  }
+  assert.equal(playbookFor(shipped, "https://jobs.lever.co/cedarworks/abc-123/apply")?.id, "lever");
+  assert.equal(
+    playbookFor(shipped, "https://jobs.eu.lever.co/cedarworks/abc-123/apply")?.id,
+    "lever",
+  );
+  assert.equal(
+    playbookFor(shipped, "https://jobs.ashbyhq.com/fernbrook/xyz-999/application")?.id,
+    "ashby",
+  );
 });
 
 const FRONT = [
