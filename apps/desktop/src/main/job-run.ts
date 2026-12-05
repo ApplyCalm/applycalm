@@ -105,7 +105,7 @@ interface Driven {
 }
 
 export interface JobRuns {
-  readonly start: (sent: string) => Promise<StartResult>;
+  readonly start: (sent: string, roleTitle?: string | null) => Promise<StartResult>;
   /** Runs the turn the application is due, as Try again does (job-next.ts). */
   readonly goOn: (application: number, link: string) => Promise<void>;
   /** Runs a first or look-again turn, then the fit turn when it is due. */
@@ -399,7 +399,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   };
 
   return {
-    start: (sent) => startJob(options, next, sent),
+    start: (sent, roleTitle) => startJob(options, next, sent, roleTitle),
     goOn: (application, link) => goOn(next, application, link),
     turnThenFit: (scope) => turnThenFit(next, scope),
     stop: (application) => stopTurn(runs, application, "byPerson"),
@@ -447,6 +447,7 @@ async function startJob(
   options: JobRunOptions,
   next: NextTurns,
   sent: string,
+  roleTitle: string | null = null,
 ): Promise<StartResult> {
   const checked = linkToRun(sent);
   if (!("link" in checked)) return checked;
@@ -454,7 +455,7 @@ async function startJob(
   const application = await options.workspace(
     addApplication({
       company: null,
-      roleTitle: null,
+      roleTitle,
       location: null,
       sourceUrl: link,
       status: "in_progress",

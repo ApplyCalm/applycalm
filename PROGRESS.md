@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `fix-closed-fit-and-stale-start`: fixed council findings on PR 135 (synchronous route check and single in-flight startJob).
+Now: `save-this-job`: wired Save this job toolbar button in LiveBrowser, IPC, main process, and tests.
 
 ## Next
 
@@ -128,4 +128,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-05 Closed unanswered fit cards once a posting closes before applying (Next 64) and ignored late `startJob` answers after leaving NewWorkspace (Next 45).
+- 2026-12-05 Wired the browser toolbar's Save this job button to save restricted-site tabs into Inbox without reading the page and start runs for allowed job pages.

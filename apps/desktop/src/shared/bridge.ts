@@ -14,6 +14,7 @@ import type {
   JobView,
   QuestionAnswer,
   AgentMessage,
+  SaveTabJobResult,
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
@@ -58,6 +59,7 @@ export const CHANNELS = {
   cvSheet: "cvs:sheet",
   listApplications: "applications:list",
   startJob: "job:start",
+  saveTabJob: "job:save-tab",
   getJob: "job:get",
   stopJob: "job:stop",
   tryJobAgain: "job:try-again",
@@ -141,6 +143,8 @@ export interface ApplyCalmBridge {
   readonly listApplications: () => Promise<readonly ListedApplication[]>;
   /** Starts the run of the job link the person sent, in a new application. */
   readonly startJob: (sent: string) => Promise<StartJobResult>;
+  /** Saves the shown browser tab's page as a job (Inbox only on restricted sites, PRD §6.2). */
+  readonly saveTabJob: () => Promise<SaveTabJobResult>;
   /** An application and its runs, for the Workspace's feed. */
   readonly getJob: (application: string) => Promise<JobView>;
   /** The person's Stop: the turn at work ends. */

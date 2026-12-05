@@ -9,7 +9,12 @@ import { parseCvRows } from "../shared/cvs.ts";
 import { parseErrorsSeen } from "../shared/errors.ts";
 import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
-import { parseApplicationId, parseJobView, parseStartResult } from "../shared/job.ts";
+import {
+  parseApplicationId,
+  parseJobView,
+  parseSaveTabJobResult,
+  parseStartResult,
+} from "../shared/job.ts";
 import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseRecord } from "../shared/record.ts";
 import { parseLoadedSettings, parseSettings } from "../shared/settings.ts";
@@ -67,6 +72,7 @@ const bridge: ApplyCalmBridge = {
   listApplications: async () =>
     parseListedApplications(await ipcRenderer.invoke(CHANNELS.listApplications)),
   startJob: async (sent) => parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, sent)),
+  saveTabJob: async () => parseSaveTabJobResult(await ipcRenderer.invoke(CHANNELS.saveTabJob)),
   getJob: async (application) =>
     parseJobView(await ipcRenderer.invoke(CHANNELS.getJob, application)),
   stopJob: (application) => done(CHANNELS.stopJob, application),

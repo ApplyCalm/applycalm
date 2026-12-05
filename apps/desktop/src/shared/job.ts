@@ -67,6 +67,14 @@ export const StartResultSchema = Schema.Union([
 ]);
 export type StartJobResult = typeof StartResultSchema.Type;
 
+/** What Save this job in the browser toolbar did: started a run, saved to Inbox, or did nothing. */
+export const SaveTabJobResultSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("started"), application: ApplicationIdSchema }),
+  Schema.Struct({ kind: Schema.Literal("saved"), application: ApplicationIdSchema }),
+  Schema.Struct({ kind: Schema.Literal("none") }),
+]);
+export type SaveTabJobResult = typeof SaveTabJobResultSchema.Type;
+
 const cites = { cites: Schema.Array(Schema.Int) };
 /** A change to the chosen CV that a tailoring turn kept, as core keeps it. */
 export const PatchSchema = Schema.Union([
@@ -282,5 +290,6 @@ export const JobViewSchema = Schema.Struct({
 export type JobView = typeof JobViewSchema.Type;
 
 export const parseStartResult = Schema.decodeUnknownSync(StartResultSchema);
+export const parseSaveTabJobResult = Schema.decodeUnknownSync(SaveTabJobResultSchema);
 export const parseJobView = Schema.decodeUnknownSync(JobViewSchema);
 export const parseApplicationId = Schema.decodeUnknownSync(ApplicationIdSchema);
