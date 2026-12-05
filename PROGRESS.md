@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `journey-c-pack-and-email`: added `ac_pack_prepare` and `ac_email_draft` MCP tools, Journey C1/C2 turns after Approve CV, private `pack.json`/`email.json` storage, safe `mailto:` handoff, and Workspace cards (`PackCard`, `EmailDraftCard`).
+Now: `journey-c-pack-and-email`: addressed 3-vendor council findings and CodeQL alert (linear printable-ASCII email check, RFC 6068 `@` delimiter, 2000-char `mailto:` cap with clipboard fallback, one deliverable per app, DB-first symlink-safe writes, Arabic RTL e2e test).
 
 ## Next
 
@@ -128,4 +128,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-05 Added Journey C1 prepared packs (`ac_pack_prepare`) and Journey C2 email drafts (`ac_email_draft`), private `pack.json`/`email.json` storage, safe `mailto:` IPC handoff, and live Workspace cards with e2e design checks.
+- 2026-12-05 Added Journey C1 prepared packs (`ac_pack_prepare`) and Journey C2 email drafts (`ac_email_draft`), hardened `mailto:` and file writes after 3-vendor council review, and added en/ar e2e design checks.

@@ -38,6 +38,8 @@ export const emailHandlers = (folder: string, run: number) =>
               WrongRoute: ({ actual }) =>
                 fail(`This application is routed as ${actual ?? "unrouted"}, not email.`),
               CvNotApproved: () => fail("Approve the tailored CV before drafting the email."),
+              AlreadyPrepared: () => fail("An email draft is already saved for this role."),
+              UnsafePath: () => fail("Could not verify a safe folder for the email draft."),
             }),
             Effect.orDie,
           ),

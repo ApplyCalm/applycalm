@@ -117,6 +117,31 @@ void test("email route drafts an application email after Approve CV and passes t
   }
 });
 
+void test("email route in Arabic renders EmailDraftCard and passes the RTL design review", async () => {
+  const say = messagesOf("ar");
+  const emailCall = {
+    name: "ac_email_draft",
+    arguments: {
+      to: "careers@cedarloom.example",
+      subject: "طلب توظيف: مهندس واجهات",
+      body: "مرحبا بفريق العمل،\n\nتجدون سيرتي المخصّصة مرفقة.",
+    },
+  };
+  const running = await appWith("pack-email-ar", "ar", [
+    importTurn("ar"),
+    ...routeTurns("email", emailCall).slice(1),
+  ]);
+  try {
+    await approveAfterFit(running.page, say);
+    const card = running.page.locator('[data-part="email-draft-card"]');
+    await shown(card);
+    assert.equal(await card.getByText(say("emailDraft.heading")).isVisible(), true);
+    assert.equal(await card.getByText("careers@cedarloom.example").isVisible(), true);
+  } finally {
+    await running.close();
+  }
+});
+
 void test("the app never came to the front while the tests ran", () => {
   neverInFront();
 });
