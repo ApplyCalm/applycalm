@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `per-application-tabs-and-relay-children`: addressed Round 1 council findings (subscribe-before-loop and cancel-while-attaching in `openRelay`, pre-commit restricted-site detachment + re-attach on return in `child-tabs.ts`, per-application child filtering, per-application `toPerson`/`dropForms`/`forgetOwner`, and close-before-rebind in `readerManager`).
+Now: `per-application-tabs-and-relay-children`: addressed Round 2 council findings in `relay.ts` (guard `isRestrictedTab` inside `try`, un-cancel on re-open during pending attach, detach in-flight children in `closeWith`).
 
 ## Next
 

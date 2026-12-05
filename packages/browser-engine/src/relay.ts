@@ -225,12 +225,17 @@ function detachChild(state: RelayState, child: RelayTab): void {
 }
 
 async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
-  if (!state.open || state.byTab.has(child) || state.attaching.has(child) || isRestrictedTab(child))
+  if (!state.open || state.byTab.has(child)) return;
+  if (state.attaching.has(child)) {
+    // Re-opening while a prior attach is pending un-cancels that attach.
+    state.cancelled.delete(child);
     return;
+  }
   state.cancelled.delete(child);
   state.attaching.add(child);
   let attachedNow = false;
   try {
+    if (isRestrictedTab(child)) return;
     if (!child.isAttached()) {
       child.attach();
       attachedNow = true;
@@ -330,6 +335,11 @@ export async function openRelay(
     state.open = false;
     for (const stop of stops.splice(0)) stop();
     for (const child of Array.from(state.byTab.keys())) detachChild(state, child);
+    for (const child of Array.from(state.attaching)) {
+      state.cancelled.add(child);
+      if (child.isAttached()) child.detach();
+    }
+    state.attaching.clear();
     state.targets.clear();
     state.subSessions.clear();
     if (tab.isAttached()) tab.detach();
