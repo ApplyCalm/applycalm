@@ -121,11 +121,11 @@ function SitesSection() {
       <h2 id={heading} className="text-heading font-medium text-ink">
         {t("settings.sites.title")}
       </h2>
-      {loaded !== undefined && "failed" in loaded ? (
+      {loaded === undefined ? null : "failed" in loaded ? (
         <p role="alert" className="text-small text-danger">
           {t("settings.sites.loadFailed")}
         </p>
-      ) : loaded === undefined || loaded.sites.length === 0 ? (
+      ) : loaded.sites.length === 0 ? (
         <p className="text-body text-ink-muted">{t("settings.sites.none")}</p>
       ) : (
         <SiteList sites={loaded.sites} onRevoke={revoke} />
@@ -139,43 +139,18 @@ function SitesSection() {
   );
 }
 
-function DataSection() {
+function DataFeedback({
+  exported,
+  copied,
+  error,
+}: {
+  readonly exported: string | undefined;
+  readonly copied: boolean;
+  readonly error: "export" | "copy" | undefined;
+}) {
   const { t } = useTranslation();
-  const heading = useId();
-  const [exported, setExported] = useState<string | undefined>(undefined);
-  const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<"export" | "copy" | undefined>(undefined);
-  const onExport = async () => {
-    setError(undefined);
-    try {
-      const result = await window.applycalm.exportWorkspace();
-      if (result.kind === "exported") setExported(result.folder);
-    } catch {
-      setError("export");
-    }
-  };
-  const onCopy = async () => {
-    setError(undefined);
-    try {
-      await window.applycalm.copyDiagnostics();
-      setCopied(true);
-    } catch {
-      setError("copy");
-    }
-  };
   return (
-    <section aria-labelledby={heading} className="flex flex-col items-start gap-2">
-      <h2 id={heading} className="text-heading font-medium text-ink">
-        {t("settings.data.title")}
-      </h2>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button kind="plain" size="small" onClick={() => void onExport()}>
-          {t("settings.data.export")}
-        </Button>
-        <Button kind="plain" size="small" onClick={() => void onCopy()}>
-          {t("settings.data.copyDiagnostics")}
-        </Button>
-      </div>
+    <>
       {exported === undefined ? null : (
         <p role="status" className="flex flex-wrap gap-1 text-small text-ink-muted">
           {t("settings.data.exported")}
@@ -196,6 +171,54 @@ function DataSection() {
           {t("settings.data.copyFailed")}
         </p>
       ) : null}
+    </>
+  );
+}
+
+function DataSection() {
+  const { t } = useTranslation();
+  const heading = useId();
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState<string | undefined>(undefined);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<"export" | "copy" | undefined>(undefined);
+  const onExport = async () => {
+    setError(undefined);
+    setExported(undefined);
+    setExporting(true);
+    try {
+      const result = await window.applycalm.exportWorkspace();
+      if (result.kind === "exported") setExported(result.folder);
+    } catch {
+      setError("export");
+    } finally {
+      setExporting(false);
+    }
+  };
+  const onCopy = async () => {
+    setError(undefined);
+    setCopied(false);
+    try {
+      await window.applycalm.copyDiagnostics();
+      setCopied(true);
+    } catch {
+      setError("copy");
+    }
+  };
+  return (
+    <section aria-labelledby={heading} className="flex flex-col items-start gap-2">
+      <h2 id={heading} className="text-heading font-medium text-ink">
+        {t("settings.data.title")}
+      </h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button kind="plain" size="small" disabled={exporting} onClick={() => void onExport()}>
+          {t("settings.data.export")}
+        </Button>
+        <Button kind="plain" size="small" onClick={() => void onCopy()}>
+          {t("settings.data.copyDiagnostics")}
+        </Button>
+      </div>
+      <DataFeedback exported={exported} copied={copied} error={error} />
     </section>
   );
 }

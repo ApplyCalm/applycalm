@@ -17,7 +17,7 @@
     "ai": {
       "title": "أداة الذكاء الاصطناعي",
       "checking": "جارٍ فحص Codex...",
-      "ready": "إصدار Codex {{version}} جاهز.",
+      "ready": "إصدار Codex {{version}} مثبّت.",
       "wrongVersion": "وُجد {{found}}، لكن ApplyCalm يحتاج إلى Codex {{expected}}.",
       "missing": "لم يُعثر على Codex في المسار. ثبّت Codex {{expected}} لتشغيل الطلبات.",
       "checkFailed": "تعذّر فحص Codex. حاول مرة أخرى.",
@@ -97,6 +97,7 @@
     "showCv": "عرض السيرة",
     "hideCv": "إخفاء السيرة",
     "showCvFile": "إظهار ملف السيرة",
+    "showCvFileFailed": "تعذّر فتح ملف السيرة الذاتية.",
     "answers": "الإجابات المقدَّمة",
     "job": "وصف الوظيفة",
     "activity": "النشاط",

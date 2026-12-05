@@ -363,7 +363,7 @@ export const ConfirmedSiteRow = Schema.Struct({
 });
 export type ConfirmedSiteRow = typeof ConfirmedSiteRow.Type;
 
-/** All employer domains the person confirmed across applications, newest first. */
+/** Employer domains confirmed for applications currently at work, newest first. */
 export const listConfirmedSites = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const list = SqlSchema.findAll({
@@ -374,15 +374,22 @@ export const listConfirmedSites = Effect.gen(function* () {
              a.company, a.role_title AS roleTitle, cs.confirmed_at AS confirmedAt
       FROM confirmed_sites cs
       JOIN applications a ON a.id = cs.application_id
+      WHERE a.status IN ('in_progress', 'needs_you', 'ready')
       ORDER BY cs.id DESC
     `,
   });
   return yield* list();
 });
 
-/** Removes a confirmed employer domain so the agent will ask again before typing on it. */
+/** Removes a confirmed domain for an application at work, preserving sent application records. */
 export const revokeConfirmedSite = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`DELETE FROM confirmed_sites WHERE id = ${id}`;
+    yield* sql`
+      DELETE FROM confirmed_sites
+      WHERE id = ${id}
+        AND application_id IN (
+          SELECT id FROM applications WHERE status IN ('in_progress', 'needs_you', 'ready')
+        )
+    `;
   });

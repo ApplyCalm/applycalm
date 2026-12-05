@@ -6,6 +6,7 @@ import { backupDatabase } from "@applycalm/core/storage";
 import { CHANNELS } from "../shared/bridge.ts";
 import { type ExportResult, SiteIdSchema } from "../shared/settings-info.ts";
 import { handle } from "./ipc.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
 import type { Workspace } from "./workspace.ts";
 import { exportWorkspace } from "./workspace-export.ts";
@@ -18,7 +19,9 @@ export interface SettingsInfoServices {
 
 /** Serves the Settings page's read-only Codex status, confirmed site list, export, and diagnostics. */
 export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoServices): void {
-  const probe = () => readCodexStatus(() => defaultCodexVersion(services.codexEnv));
+  const [probing, exporting] = [oneAtATime(), oneAtATime()];
+  const probe = () =>
+    probing.inTurn(() => readCodexStatus(() => defaultCodexVersion(services.codexEnv)));
   handle(window, CHANNELS.getCodexStatus, Schema.Undefined, probe);
   handle(window, CHANNELS.listConfirmedSites, Schema.Undefined, async () => {
     const rows = await services.workspace(listConfirmedSites);
@@ -47,15 +50,17 @@ export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoS
     await clipboard.writeText(text);
     return text;
   });
-  handle(window, CHANNELS.exportWorkspace, Schema.Undefined, async (): Promise<ExportResult> => {
-    const picked = await dialog.showOpenDialog(window, {
-      properties: ["openDirectory", "createDirectory"],
-    });
-    const destination = picked.filePaths[0];
-    if (picked.canceled || destination === undefined) return { kind: "cancelled" };
-    const written = await exportWorkspace(services.folder, destination, {
-      backupDb: (targetFile) => services.workspace(backupDatabase(targetFile)),
-    });
-    return { kind: "exported", folder: written };
-  });
+  handle(window, CHANNELS.exportWorkspace, Schema.Undefined, (): Promise<ExportResult> =>
+    exporting.inTurn(async (): Promise<ExportResult> => {
+      const picked = await dialog.showOpenDialog(window, {
+        properties: ["openDirectory", "createDirectory"],
+      });
+      const destination = picked.filePaths[0];
+      if (picked.canceled || destination === undefined) return { kind: "cancelled" };
+      const written = await exportWorkspace(services.folder, destination, {
+        backupDb: (targetFile) => services.workspace(backupDatabase(targetFile)),
+      });
+      return { kind: "exported", folder: written };
+    }),
+  );
 }
