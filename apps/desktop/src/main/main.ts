@@ -261,12 +261,12 @@ async function start(): Promise<void> {
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
   let runs: JobRuns | undefined;
-  const tabUser = () => runs?.tabUser();
+  const tabUser = (tabId?: number) => runs?.tabUser(tabId);
   const downloads = placeDownloads({ workspace, folder, tabUser, changed: changedIn(window) });
   // Before the runs are served, no turn drives the tab, and no line shows a form the guard holds.
   const held = heldLines({
     workspace,
-    lineFor: () => runs?.heldFor(),
+    lineFor: (tabId?: number) => runs?.heldFor(tabId),
     toPerson: () => runs?.givePersonTab(),
     changed: changedIn(window),
   });

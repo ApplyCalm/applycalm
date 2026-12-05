@@ -7,7 +7,8 @@ import { addressToOpen } from "@applycalm/browser-engine/address";
 import { isRestricted } from "@applycalm/browser-engine/guard/restricted";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
-import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
+import { type PageReader, pageReaderFor, READ_LIMIT_MS } from "@applycalm/browser-engine/snapshot";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication, AT_WORK, statusOf } from "@applycalm/core/applications";
 import { handedOver } from "@applycalm/core/fill";
 import { chooseCv, skipFit } from "@applycalm/core/fit";
@@ -148,8 +149,8 @@ export interface JobRuns {
   readonly drives: (application: number) => boolean;
   /** Whether the tab the turn of `application` drives is the person's, though the turn works. */
   readonly personsTab: (application: number) => boolean;
-  /** The application whose turn last used the tab, or undefined when none did since the start. */
-  readonly tabUser: () => number | undefined;
+  /** The application owning `tabId` (child tab or primary), or undefined when none did since start. */
+  readonly tabUser: (tabId?: number) => number | undefined;
   /**
    * Whether no turn is at work, or the tab the one that drives it is the person's: they took it,
    * the agent handed it over, or a button the guard refused gave it to them. A turn that does not
@@ -162,7 +163,7 @@ export interface JobRuns {
    * while a turn that never drives the tab works, a job link's, fit or tailoring turn, as it never
    * hands the tab over, so the form is cancelled.
    */
-  readonly heldFor: () => number | undefined;
+  readonly heldFor: (tabId?: number) => number | undefined;
   /** Gives the person the tab a turn drives, as a button the guard refused does. */
   readonly givePersonTab: () => void;
 }
@@ -330,8 +331,13 @@ async function takeControl(runs: Runs, application: number): Promise<void> {
   if (driven !== undefined) await tookControl(runs, application, driven);
 }
 
-/** The application whose line shows a form held now, given the one whose turn last used the tab. */
-function heldFor(runs: Runs, lastUser: number | undefined): number | undefined {
+/** The application whose line shows a form held now on `tabId`, given the last primary-tab user. */
+function heldFor(runs: Runs, lastUser: number | undefined, tabId?: number): number | undefined {
+  if (tabId !== undefined && tabOwners.isChild(tabId)) {
+    const owner = tabOwners.ownerOf(tabId);
+    if (owner === undefined) return undefined;
+    return !runs.working.has(owner) || runs.driven.has(owner) ? owner : undefined;
+  }
   const [driving] = runs.driven.keys();
   if (driving !== undefined) return driving;
   return runs.working.size === 0 ? lastUser : undefined;
@@ -366,24 +372,45 @@ async function queuedTurn(runs: Runs, starting: OneAtATime, scope: TurnScope, wh
   return finish(runs, scope, started);
 }
 
+/** Keeps one reader at a time while preserving named hosts per application across switches. */
+function readerManager(tab: () => WebContents) {
+  const hostsByApp = new Map<number, Set<string>>();
+  let reading: { readonly application: number; readonly reader: PageReader } | undefined;
+  return {
+    currentApplication: () => reading?.application,
+    readerFor: async (application: number) => {
+      const page = tab();
+      tabOwners.bindPrimary(page.id, application);
+      if (reading?.application === application) return reading.reader;
+      if (reading !== undefined) {
+        hostsByApp.set(reading.application, new Set(reading.reader.namedHosts()));
+        await reading.reader.close();
+      }
+      reading = {
+        application,
+        reader: pageReaderFor(page, READ_LIMIT_MS, hostsByApp.get(application) ?? []),
+      };
+      return reading.reader;
+    },
+  };
+}
+
 /** The runs of every application, one turn at a time, since the app has one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
   const working = new Map<number, Fiber.Fiber<string, unknown>>();
   const asked = new Map<number, ConfirmedProvider>();
-  let reading: { readonly application: number; readonly reader: PageReader } | undefined;
-
-  // One reader for each application, as its named hosts are its own (ARCHITECTURE §4.4).
-  const readerFor = async (application: number) => {
-    if (reading?.application === application) return reading.reader;
-    await reading?.reader.close();
-    reading = { application, reader: pageReaderFor(options.tab()) };
-    return reading.reader;
-  };
+  const readers = readerManager(options.tab);
   const stoppedBy = new WeakMap<Fiber.Fiber<string, unknown>, StoppedBy>();
   const owners = new Map<number, Driven>();
-  const runs: Runs = { options, working, asked, stoppedBy, driven: owners, readerFor };
-
+  const runs: Runs = {
+    options,
+    working,
+    asked,
+    stoppedBy,
+    driven: owners,
+    readerFor: readers.readerFor,
+  };
   const starting = oneAtATime();
   const queued = (scope: TurnScope, when: () => boolean) => queuedTurn(runs, starting, scope, when);
   const next: NextTurns = {
@@ -392,14 +419,12 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     changed,
     playbooks: options.playbooks,
     runTurn: (scope) => queued(scope, () => true),
-    // A turn that ended well left `working`, so any turn there now started after it.
     runIfIdle: (scope) => queued(scope, () => working.size === 0),
   };
   const kept = async (application: number, change: Parameters<Workspace>[0]) => {
     await workspace(change);
     changed(application);
   };
-
   return {
     start: (sent, roleTitle) => startJob(options, next, sent, roleTitle),
     goOn: (application, link) => goOn(next, application, link),
@@ -407,7 +432,6 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     stop: (application) => stopTurn(runs, application, "byPerson"),
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
-    // A turn still starting is at work once every turn queued before has begun.
     settle: async (application) => {
       await starting.idle();
       await stopTurn(runs, application, "postingClosed");
@@ -422,9 +446,12 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     takeControl: (application) => takeControl(runs, application),
     drives: (application) => runs.driven.has(application),
     personsTab: (application) => runs.driven.get(application)?.owner.isPersons() ?? false,
-    tabUser: () => reading?.application,
+    tabUser: (tabId) =>
+      tabId !== undefined && tabOwners.isChild(tabId)
+        ? tabOwners.ownerOf(tabId)
+        : readers.currentApplication(),
     personDrives: () => personDrives(runs),
-    heldFor: () => heldFor(runs, reading?.application),
+    heldFor: (tabId) => heldFor(runs, readers.currentApplication(), tabId),
     givePersonTab: () => givePersonTab(runs),
   };
 }
