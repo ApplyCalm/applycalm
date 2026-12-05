@@ -1,14 +1,47 @@
-// The IPC handler of the Applications page. It takes no input, and checks that it gets none (rule 26).
+// IPC handlers for the Applications page: listing, search, and thread pin/snooze state (rule 26).
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
+import {
+  listThreadStates,
+  searchApplications,
+  setPinned,
+  setSnoozed,
+} from "@applycalm/core/threads";
 import { CHANNELS } from "../shared/bridge.ts";
+import { PinInputSchema, SearchQuerySchema, SnoozeInputSchema } from "../shared/threads.ts";
 import { listListedApplications } from "./applications-view.ts";
 import { handle } from "./ipc.ts";
 import type { Workspace } from "./workspace.ts";
 
-/** Serves the Applications page from the workspace's file (ARCHITECTURE §6). */
-export function serveApplications(window: BrowserWindow, workspace: Workspace): void {
+/** Serves the Applications page, search, and thread state from the workspace (ARCHITECTURE §6). */
+export function serveApplications(
+  window: BrowserWindow,
+  workspace: Workspace,
+  folder: string,
+): void {
   handle(window, CHANNELS.listApplications, Schema.Undefined, () =>
     workspace(listListedApplications),
   );
+  handle(window, CHANNELS.searchApplications, SearchQuerySchema, async (query) => {
+    const ids = await workspace(searchApplications(folder, query));
+    return ids.map(String);
+  });
+  handle(window, CHANNELS.listThreadStates, Schema.Undefined, async () => {
+    const states = await workspace(listThreadStates);
+    return states.map((state) => ({
+      applicationId: String(state.applicationId),
+      pinned: state.pinned,
+      snoozedUntil: state.snoozedUntil,
+      settledAt: state.settledAt,
+      archivedAt: state.archivedAt,
+    }));
+  });
+  handle(window, CHANNELS.setPinned, PinInputSchema, async ({ application, pinned }) => {
+    await workspace(setPinned(Number(application), pinned));
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, application);
+  });
+  handle(window, CHANNELS.setSnoozed, SnoozeInputSchema, async ({ application, until }) => {
+    await workspace(setSnoozed(Number(application), until));
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, application);
+  });
 }

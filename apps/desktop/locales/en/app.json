@@ -90,7 +90,12 @@
     "addJob": "Add job",
     "intro": "Each application is one job. The agent finds where to apply, tailors a CV and fills the form, and you press Submit.",
     "none": "No applications yet. Add a job by its link, or by its company and role.",
-    "readFailed": "Your applications could not be read. Restart ApplyCalm to try again."
+    "readFailed": "Your applications could not be read. Restart ApplyCalm to try again.",
+    "searchLabel": "Search applications",
+    "searchPlaceholder": "Search companies, roles, descriptions, and answers",
+    "noMatch": "No applications match that search.",
+    "pinned": "Pinned",
+    "snoozed": "Snoozed"
   },
   "record": {
     "cvSent": "CV sent",
@@ -98,6 +103,10 @@
     "hideCv": "Hide the CV",
     "showCvFile": "Show CV file",
     "showCvFileFailed": "The CV file could not be opened.",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "snooze": "Snooze 1 day",
+    "unsnooze": "Unsnooze",
     "answers": "Answers given",
     "job": "Job description",
     "activity": "Activity",
@@ -274,6 +283,7 @@
     "label": "Message to the agent",
     "placeholder": "Write to the agent",
     "send": "Send",
+    "queue": "Queue message",
     "stop": "Stop"
   },
   "start": {

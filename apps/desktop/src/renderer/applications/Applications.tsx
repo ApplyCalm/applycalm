@@ -1,4 +1,4 @@
-import { Building2, LayoutList, type LucideIcon, Mail, Plus } from "lucide-react";
+import { Building2, Clock, LayoutList, type LucideIcon, Mail, Pin, Plus } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
@@ -6,13 +6,13 @@ import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import type { Kept, Listed, Route, Status } from "../preview/model.ts";
-import { Button, CutText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
+import { Button, CutText, Dot, FOCUS, Icon, PageHeader, SearchField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
 import { NextStep } from "./NextStep.tsx";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { PostingMark } from "./PostingMark.tsx";
-import { ApplicationRecord, type SavedCv } from "./Record.tsx";
+import { ApplicationRecord, type SavedCv, type ThreadActions } from "./Record.tsx";
 
 const ROUTE_ICONS: Record<Route, LucideIcon> = {
   site: Building2,
@@ -152,36 +152,62 @@ interface GroupProps {
   readonly hrefOf: (application: Listed) => string;
 }
 
-/** One status's applications, newest first, under the status word and their count. */
-function Group({ status, rows, selectedId, narrow, now, hrefOf }: GroupProps) {
-  const { t } = useTranslation();
+interface SectionGroupProps {
+  readonly icon: LucideIcon;
+  readonly tone: string;
+  readonly heading: string;
+  readonly rows: readonly Listed[];
+  readonly selectedId: string | undefined;
+  readonly narrow: boolean;
+  readonly now: Date;
+  readonly hrefOf: (application: Listed) => string;
+}
+
+function SectionGroup(props: SectionGroupProps) {
   const language = useLanguage();
   const id = useId();
-  const mark = statusMark(status);
   return (
     <section aria-labelledby={id}>
       <h2
         id={id}
         className="flex h-8 items-center gap-2 rounded-control bg-sunken px-3 text-small font-medium"
       >
-        <Icon icon={mark.icon} className={mark.tone} />
-        <span>{statusWord(t, status)}</span>
-        <span className="text-ink-muted tabular-nums">{count(rows.length, language)}</span>
+        <Icon icon={props.icon} className={props.tone} />
+        <span>{props.heading}</span>
+        <span className="text-ink-muted tabular-nums">{count(props.rows.length, language)}</span>
       </h2>
       <ul className="mt-1 flex flex-col gap-0.5">
-        {rows.map((application) => (
+        {props.rows.map((application) => (
           <li key={application.id}>
             <Row
               application={application}
-              href={hrefOf(application)}
-              now={now}
-              selected={application.id === selectedId}
-              narrow={narrow}
+              href={props.hrefOf(application)}
+              now={props.now}
+              selected={application.id === props.selectedId}
+              narrow={props.narrow}
             />
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** One status's applications, newest first, under the status word and their count. */
+function Group({ status, rows, selectedId, narrow, now, hrefOf }: GroupProps) {
+  const { t } = useTranslation();
+  const mark = statusMark(status);
+  return (
+    <SectionGroup
+      icon={mark.icon}
+      tone={mark.tone}
+      heading={statusWord(t, status)}
+      rows={rows}
+      selectedId={selectedId}
+      narrow={narrow}
+      now={now}
+      hrefOf={hrefOf}
+    />
   );
 }
 
@@ -196,6 +222,16 @@ function NoApplications() {
       </div>
     </div>
   );
+}
+
+/** Live-only search, pin, and snooze controls for the Applications page. */
+export interface ApplicationsControls {
+  readonly query: string;
+  readonly onQuery: (query: string) => void;
+  readonly matchedIds: ReadonlySet<string> | undefined;
+  readonly pinnedIds: ReadonlySet<string>;
+  readonly snoozedIds: ReadonlySet<string>;
+  readonly threadActions: ThreadActions | undefined;
 }
 
 interface ApplicationsProps {
@@ -213,6 +249,8 @@ interface ApplicationsProps {
   readonly onMove?: ((status: Status) => void) | undefined;
   /** Where the chosen record reads the CV it sent. */
   readonly savedCv?: SavedCv | undefined;
+  /** Live-only search, pin, and snooze controls; omitted in previews. */
+  readonly controls?: ApplicationsControls | undefined;
   /** Where a row opens: an application in progress in the Workspace, any other in its record. */
   readonly hrefOf: (application: Listed) => string;
   readonly state: SettingsState;
@@ -246,10 +284,85 @@ export function Applications(props: ApplicationsProps) {
   );
 }
 
+const newestFirst = (rows: readonly Listed[]) =>
+  rows.toSorted((a, b) => b.changed.getTime() - a.changed.getTime());
+
+function partitionRows(visible: readonly Listed[], controls: ApplicationsControls | undefined) {
+  const snoozed =
+    controls === undefined
+      ? []
+      : newestFirst(visible.filter((app) => controls.snoozedIds.has(app.id)));
+  const active =
+    controls === undefined ? visible : visible.filter((app) => !controls.snoozedIds.has(app.id));
+  const pinned =
+    controls === undefined
+      ? []
+      : newestFirst(active.filter((app) => controls.pinnedIds.has(app.id)));
+  const rest =
+    controls === undefined ? active : active.filter((app) => !controls.pinnedIds.has(app.id));
+  const groups = STATUSES.map((status) => ({
+    status,
+    rows: newestFirst(rest.filter((application) => application.status === status)),
+  })).filter((group) => group.rows.length > 0);
+  return { pinned, groups, snoozed };
+}
+
+function GroupedList({
+  visible,
+  props,
+}: {
+  readonly visible: readonly Listed[];
+  readonly props: ApplicationsProps;
+}) {
+  const { t } = useTranslation();
+  const { controls, kept, selectedId, now, hrefOf } = props;
+  const { pinned, groups, snoozed } = partitionRows(visible, controls);
+  const narrow = kept !== undefined;
+  return (
+    <>
+      {pinned.length === 0 ? null : (
+        <SectionGroup
+          icon={Pin}
+          tone="text-accent"
+          heading={t("applications.pinned")}
+          rows={pinned}
+          selectedId={selectedId}
+          narrow={narrow}
+          now={now}
+          hrefOf={hrefOf}
+        />
+      )}
+      {groups.map((group) => (
+        <Group
+          key={group.status}
+          status={group.status}
+          rows={group.rows}
+          selectedId={selectedId}
+          narrow={narrow}
+          now={now}
+          hrefOf={hrefOf}
+        />
+      ))}
+      {snoozed.length === 0 ? null : (
+        <SectionGroup
+          icon={Clock}
+          tone="text-ink-muted"
+          heading={t("applications.snoozed")}
+          rows={snoozed}
+          selectedId={selectedId}
+          narrow={narrow}
+          now={now}
+          hrefOf={hrefOf}
+        />
+      )}
+    </>
+  );
+}
+
 /** The groups beside a chosen record, or what the page says with none, or while it reads them. */
 function ApplicationsBody(props: ApplicationsProps) {
   const { t } = useTranslation();
-  const { applications, readFailed = false, kept } = props;
+  const { applications, readFailed = false, kept, controls } = props;
   if (applications === undefined)
     return readFailed ? (
       <p role="alert" className="mx-auto max-w-2xl px-6 py-6 text-body text-danger">
@@ -259,27 +372,28 @@ function ApplicationsBody(props: ApplicationsProps) {
   if (applications.length === 0) return <NoApplications />;
   const width =
     kept === undefined ? "flex-1" : "w-list-narrow shrink-0 border-e border-line wide:w-list";
-  const groups = STATUSES.map((status) => ({
-    status,
-    rows: applications
-      .filter((application) => application.status === status)
-      .toSorted((a, b) => b.changed.getTime() - a.changed.getTime()),
-  })).filter((group) => group.rows.length > 0);
+  const searching = controls !== undefined && controls.query.trim() !== "";
+  const visible =
+    searching && controls.matchedIds !== undefined
+      ? applications.filter((app) => controls.matchedIds?.has(app.id) === true)
+      : applications;
   return (
     <div className="flex min-h-0 flex-1">
       <div data-part="list" className={`min-h-0 overflow-y-auto ${width}`}>
         <div className="flex flex-col gap-4 p-4">
-          {groups.map((group) => (
-            <Group
-              key={group.status}
-              status={group.status}
-              rows={group.rows}
-              selectedId={props.selectedId}
-              narrow={kept !== undefined}
-              now={props.now}
-              hrefOf={props.hrefOf}
+          {controls === undefined ? null : (
+            <SearchField
+              label={t("applications.searchLabel")}
+              placeholder={t("applications.searchPlaceholder")}
+              value={controls.query}
+              onChange={controls.onQuery}
             />
-          ))}
+          )}
+          {searching && visible.length === 0 ? (
+            <p className="text-body text-ink-muted">{t("applications.noMatch")}</p>
+          ) : (
+            <GroupedList visible={visible} props={props} />
+          )}
         </div>
       </div>
       {kept === undefined ? null : (
@@ -288,6 +402,7 @@ function ApplicationsBody(props: ApplicationsProps) {
           kept={kept}
           onMove={props.onMove}
           savedCv={props.savedCv}
+          threadActions={controls?.threadActions}
         />
       )}
     </div>

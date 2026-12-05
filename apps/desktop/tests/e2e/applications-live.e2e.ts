@@ -213,4 +213,50 @@ void test(
   },
 );
 
+void test("search filters applications and Pin / Snooze organize records", LIMIT, async () => {
+  const folder = freshFolder("applications-search-pin-snooze");
+  await seed(folder, [
+    {
+      company: "Orchard Lane",
+      roleTitle: "Systems Designer",
+      location: "Berlin",
+      sourceUrl: "https://orchard-lane.example/jobs/1",
+      status: "applied",
+    },
+    {
+      company: "Cedar Works",
+      roleTitle: "Frontend Engineer",
+      location: "Remote",
+      sourceUrl: "https://cedar.example/jobs/2",
+      status: "inbox",
+    },
+  ]);
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  const say = messagesOf("en");
+  try {
+    await openApplications(app.page, say("frame.applications"));
+    const search = app.page.getByRole("searchbox", { name: say("applications.searchLabel") });
+    await shown(search);
+    await search.fill("Berlin");
+    await shown(app.page.locator("main li a").filter({ hasText: "Systems Designer" }));
+    assert.equal(
+      await app.page.locator("main li a").filter({ hasText: "Frontend Engineer" }).count(),
+      0,
+    );
+    await search.press("Escape");
+    await shown(app.page.locator("main li a").filter({ hasText: "Frontend Engineer" }));
+
+    await app.page.locator("main li a").filter({ hasText: "Systems Designer" }).click();
+    const record = app.page.locator('section[data-part="record"]');
+    await shown(record.getByRole("button", { name: say("record.pin") }));
+    await record.getByRole("button", { name: say("record.pin") }).click();
+    await shown(app.page.getByRole("heading", { name: new RegExp(say("applications.pinned")) }));
+
+    await record.getByRole("button", { name: say("record.snooze") }).click();
+    await shown(app.page.getByRole("heading", { name: new RegExp(say("applications.snoozed")) }));
+  } finally {
+    await app.close();
+  }
+});
+
 void test("the app never came to the front while the tests ran", neverInFront);

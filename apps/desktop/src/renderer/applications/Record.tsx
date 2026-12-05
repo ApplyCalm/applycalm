@@ -229,6 +229,13 @@ function Activity({ kept }: { readonly kept: Kept }) {
   );
 }
 
+export interface ThreadActions {
+  readonly pinned: boolean;
+  readonly snoozed: boolean;
+  readonly onTogglePin: () => void;
+  readonly onToggleSnooze: () => void;
+}
+
 /**
  * The record of an application that is not in progress, beside the list, as in Linear. It keeps
  * what was sent and offers no action that would change it (DESIGN.md, An open application).
@@ -237,13 +244,17 @@ export function ApplicationRecord({
   kept,
   onMove,
   savedCv,
+  threadActions,
 }: {
   readonly kept: Kept;
   /** Moves the application to the status the person chose in "Move to". */
   readonly onMove?: ((status: Status) => void) | undefined;
   /** Where the record reads the CV it sent, which it shows when the person asks. */
   readonly savedCv?: SavedCv | undefined;
+  /** Live-only Pin and Snooze controls for this application. */
+  readonly threadActions?: ThreadActions | undefined;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   return (
     <section
@@ -267,9 +278,19 @@ export function ApplicationRecord({
           </p>
         </div>
         {/* At the start of its own row, as in the Workspace, so it sits in the same place in both languages. */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <StatusMenu status={kept.status} onMove={onMove} />
           {closedBeforeApplying(kept) ? <PostingMark /> : null}
+          {threadActions === undefined ? null : (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button kind="plain" size="small" onClick={threadActions.onTogglePin}>
+                {threadActions.pinned ? t("record.unpin") : t("record.pin")}
+              </Button>
+              <Button kind="plain" size="small" onClick={threadActions.onToggleSnooze}>
+                {threadActions.snoozed ? t("record.unsnooze") : t("record.snooze")}
+              </Button>
+            </div>
+          )}
         </div>
         <Facts application={kept} />
       </header>

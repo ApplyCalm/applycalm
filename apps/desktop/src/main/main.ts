@@ -280,7 +280,7 @@ async function start(): Promise<void> {
   serveCvImport(window, text, importFlow({ ...setup, workspace }));
   const faces = facesIn(join(here, "fonts"));
   serveCvs(window, { workspace, messages: text, faces });
-  serveApplications(window, workspace);
+  serveApplications(window, workspace, folder);
   serveAnswers(window, workspace);
   // A run the app left at work when it last quit has no turn any more.
   await workspace(endWorkingRuns);

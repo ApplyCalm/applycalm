@@ -103,6 +103,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 8, name: "qa_memory" },
       { migration_id: 9, name: "status_moves" },
       { migration_id: 10, name: "messages" },
+      { migration_id: 11, name: "thread_state" },
     ]);
   }));
 

@@ -22,7 +22,8 @@
     "./messages": "./src/messages.ts",
     "./downloads": "./src/downloads.ts",
     "./held-forms": "./src/held-forms.ts",
-    "./private-file": "./src/private-file.ts"
+    "./private-file": "./src/private-file.ts",
+    "./threads": "./src/threads.ts"
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "4.1.7",
