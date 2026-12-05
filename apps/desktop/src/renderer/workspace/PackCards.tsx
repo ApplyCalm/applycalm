@@ -19,26 +19,31 @@ function DraftedAnswerRow({
   readonly answer: string;
 }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(answer);
-      setCopied(true);
+      setState("copied");
     } catch {
-      setCopied(false);
+      setState("failed");
     }
   };
   return (
     <li className="border-t border-line pt-3 first:border-t-0 first:pt-0">
       <div className="flex items-start justify-between gap-2">
         <ContentText className="text-small font-medium">{question}</ContentText>
-        <Button icon={copied ? Check : Copy} onClick={() => void copy()}>
-          {copied ? t("pack.copied") : t("pack.copy")}
+        <Button icon={state === "copied" ? Check : Copy} onClick={() => void copy()}>
+          {state === "copied" ? t("pack.copied") : t("pack.copy")}
         </Button>
       </div>
       <ContentText className="mt-1 whitespace-pre-wrap text-small text-ink-muted">
         {answer}
       </ContentText>
+      {state === "failed" ? (
+        <p role="alert" className="mt-1 text-small text-danger">
+          {t("pack.copyFailed")}
+        </p>
+      ) : null}
     </li>
   );
 }
@@ -50,8 +55,12 @@ export function PackCard({ item }: { readonly item: PackItem }) {
   const [failed, setFailed] = useState(false);
   const reveal = async () => {
     setFailed(false);
+    if (actions?.showCvFile === undefined) {
+      setFailed(true);
+      return;
+    }
     try {
-      await actions?.showCvFile?.();
+      await actions.showCvFile();
     } catch {
       setFailed(true);
     }
@@ -129,33 +138,51 @@ function EmailDraftBody({ item }: { readonly item: EmailItem }) {
 export function EmailDraftCard({ item }: { readonly item: EmailItem }) {
   const { t } = useTranslation();
   const actions = useRunActions();
-  const [error, setError] = useState<"mail" | "cv" | undefined>();
-  const runAction = async (kind: "mail" | "cv", fn: (() => Promise<void>) | undefined) => {
-    setError(undefined);
+  const [notice, setNotice] = useState<"copied" | "mailFailed" | "cvFailed" | undefined>();
+  const openMail = async () => {
+    setNotice(undefined);
+    if (actions?.openEmailDraft === undefined) {
+      setNotice("mailFailed");
+      return;
+    }
     try {
-      await fn?.();
+      const result = await actions.openEmailDraft();
+      if (result.bodyCopied) setNotice("copied");
     } catch {
-      setError(kind);
+      setNotice("mailFailed");
+    }
+  };
+  const reveal = async () => {
+    setNotice(undefined);
+    if (actions?.showCvFile === undefined) {
+      setNotice("cvFailed");
+      return;
+    }
+    try {
+      await actions.showCvFile();
+    } catch {
+      setNotice("cvFailed");
     }
   };
   return (
     <article className={CARD} data-part="email-draft-card">
       <h2 className={HEADING}>{t("emailDraft.heading")}</h2>
       <EmailDraftBody item={item} />
-      {error !== undefined ? (
+      {notice === "copied" ? (
+        <p role="status" className="mt-3 text-small text-ink-muted">
+          {t("emailDraft.bodyCopied")}
+        </p>
+      ) : null}
+      {notice === "mailFailed" || notice === "cvFailed" ? (
         <p role="alert" className="mt-3 text-small text-danger">
-          {error === "mail" ? t("emailDraft.openFailed") : t("pack.showCvFailed")}
+          {notice === "mailFailed" ? t("emailDraft.openFailed") : t("pack.showCvFailed")}
         </p>
       ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          kind="main"
-          icon={Mail}
-          onClick={() => void runAction("mail", actions?.openEmailDraft)}
-        >
+        <Button kind="main" icon={Mail} onClick={() => void openMail()}>
           {t("emailDraft.openMail")}
         </Button>
-        <Button icon={FolderOpen} onClick={() => void runAction("cv", actions?.showCvFile)}>
+        <Button icon={FolderOpen} onClick={() => void reveal()}>
           {t("record.showCvFile")}
         </Button>
       </div>

@@ -1,5 +1,6 @@
 // What the live run's buttons do. The preview's drawings give none, so their buttons do nothing.
 import { createContext, useContext, useState } from "react";
+import type { OpenEmailResult } from "../../shared/job.ts";
 import type { Status } from "../preview/model.ts";
 
 export interface RunActions {
@@ -21,7 +22,7 @@ export interface RunActions {
   /** Reveals the saved tailored CV file in the system file manager. */
   readonly showCvFile?: () => Promise<void>;
   /** Opens the saved email draft in the person's own mail app. */
-  readonly openEmailDraft?: () => Promise<void>;
+  readonly openEmailDraft?: () => Promise<OpenEmailResult>;
 }
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);

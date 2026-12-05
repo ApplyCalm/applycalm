@@ -286,6 +286,7 @@
     "answersHeading": "Drafted answers",
     "copy": "Copy",
     "copied": "Copied",
+    "copyFailed": "Could not copy this answer.",
     "showCvFailed": "Could not open the saved CV file."
   },
   "emailDraft": {
@@ -294,6 +295,7 @@
     "subject": "Subject",
     "attachNote": "Attach your tailored CV",
     "openMail": "Open in mail app",
+    "bodyCopied": "The message text was copied to your clipboard. Paste it into the email before sending.",
     "openFailed": "Could not open your mail app for this draft."
   },
   "composer": {

@@ -38,6 +38,8 @@ export const packHandlers = (folder: string, run: number) =>
                 fail(`This application is routed as ${actual ?? "unrouted"}, not board_only.`),
               CvNotApproved: () =>
                 fail("Approve the tailored CV before preparing the application pack."),
+              AlreadyPrepared: () => fail("An application pack is already saved for this role."),
+              UnsafePath: () => fail("Could not verify a safe folder for the application pack."),
             }),
             Effect.orDie,
           ),

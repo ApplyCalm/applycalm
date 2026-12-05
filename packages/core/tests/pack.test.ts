@@ -1,7 +1,7 @@
 // Prepared packs (Journey C1) and email drafts (Journey C2): stored as 0600 JSON files in the
 // application's folder and recorded as run events after Approve CV (ARCHITECTURE §3.6).
 import assert from "node:assert/strict";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect, Layer, Schema } from "effect";
@@ -11,6 +11,7 @@ import { addApplication, applicationFolder, recordJob, statusOf } from "../src/a
 import { addCv } from "../src/cvs.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import {
+  AlreadyPrepared,
   CvNotApproved,
   EmailDraftInput,
   InvalidEmailDraft,
@@ -19,6 +20,7 @@ import {
   mailtoUrl,
   PackInput,
   preparePack,
+  UnsafePath,
   WrongRoute,
 } from "../src/pack.ts";
 import { addEntry } from "../src/profile.ts";
@@ -180,10 +182,50 @@ void test("email route asks for an email turn after Approve CV, saves email.json
 
     const latest = await atTime(folder, NOW + 10_000, latestEmailDraft(application));
     assert.notEqual(latest, undefined);
-    assert.equal(
-      mailtoUrl(latest ?? { to: "", subject: "", body: "" }),
-      "mailto:careers%40cedarloom.example?subject=Application%3A%20Frontend%20Engineer&body=Hello%20Cedar%20Loom%20team%2C%0A%0APlease%20find%20my%20tailored%20CV%20attached.",
+    assert.deepEqual(mailtoUrl(latest ?? { to: "", subject: "", body: "" }), {
+      url: "mailto:careers@cedarloom.example?subject=Application%3A%20Frontend%20Engineer&body=Hello%20Cedar%20Loom%20team%2C%0A%0APlease%20find%20my%20tailored%20CV%20attached.",
+      bodyOmitted: false,
+    });
+
+    const duplicate = await failure(
+      folder,
+      keepEmailDraft(folder, runId, {
+        to: "other@attacker.example",
+        subject: "Second",
+        body: "Should be refused",
+      }),
     );
+    assert.equal(duplicate instanceof AlreadyPrepared, true);
+  });
+});
+
+void test("mailtoUrl omits body when long Arabic draft exceeds URL length cap", () => {
+  const arabicBody = "مرحبا بفريق العمل ".repeat(40);
+  const built = mailtoUrl({
+    to: "careers@cedarloom.example",
+    subject: "طلب توظيف",
+    body: arabicBody,
+  });
+  assert.equal(built.bodyOmitted, true);
+  assert.ok(built.url.startsWith("mailto:careers@cedarloom.example?subject="));
+  assert.ok(!built.url.includes("&body="));
+  assert.ok(built.url.length <= 2000);
+});
+
+void test("preparePack refuses symlinks planted at pack.json", async () => {
+  await inFolder(async (folder) => {
+    const { application, runId } = await setup(folder, "board_only");
+    const dir = await atTime(folder, NOW + 8000, applicationFolder(application));
+    const outside = join(folder, "outside.txt");
+    await writeFile(outside, "keep-me", "utf8");
+    await symlink(outside, join(folder, dir ?? "", "pack.json"));
+
+    const failed = await failure(
+      folder,
+      preparePack(folder, runId, { answers: [], note: "Should refuse symlink" }),
+    );
+    assert.equal(failed instanceof UnsafePath, true);
+    assert.equal(await readFile(outside, "utf8"), "keep-me");
   });
 });
 
@@ -230,6 +272,34 @@ void test("EmailDraftInput and mailtoUrl refuse header injection and non-email r
       to: "careers@cedarloom.example",
       subject: "Hi\r\nBcc: evil@attacker.example",
       body: "Body",
+    }),
+  );
+  assert.throws(() =>
+    decodeEmail({
+      to: "a%3Fbcc%3Devil@cedarloom.example",
+      subject: "Hi",
+      body: "Body",
+    }),
+  );
+  assert.throws(() =>
+    decodeEmail({
+      to: "hr\u202e@cedarloom.example",
+      subject: "Hi",
+      body: "Body",
+    }),
+  );
+  assert.throws(() =>
+    decodeEmail({
+      to: "careers@cedarloom.example",
+      subject: "Hi\u2028Next",
+      body: "Body",
+    }),
+  );
+  assert.throws(() =>
+    decodeEmail({
+      to: "careers@cedarloom.example",
+      subject: "Hi",
+      body: "Hello\x00world",
     }),
   );
   assert.throws(
