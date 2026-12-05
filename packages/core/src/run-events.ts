@@ -13,9 +13,11 @@ const Step = Schema.Struct({
 });
 /** The agent's own words to the person, such as why it chose a route. */
 const Said = Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String });
+/** The run was started with the person's own Codex setup (ARCHITECTURE §3.3 override). */
+const OwnSetup = Schema.Struct({ kind: Schema.Literal("ownSetup") });
 
 /** What a run's host adds to its feed. A route, a site ask and its answer have calls of their own. */
-export const RunEventInput = Schema.Union([Step, Said]);
+export const RunEventInput = Schema.Union([Step, Said, OwnSetup]);
 export type RunEventInput = typeof RunEventInput.Type;
 
 /**
@@ -88,6 +90,7 @@ const at = { at: Schema.String };
 export const RunEvent = Schema.Union([
   Schema.Struct({ ...Step.fields, ...at }),
   Schema.Struct({ ...Said.fields, ...at }),
+  Schema.Struct({ ...OwnSetup.fields, ...at }),
   /** The address the agent is about to fill, and the host the person confirms or not. */
   Schema.Struct({
     kind: Schema.Literal("site"),

@@ -330,6 +330,10 @@ export function restrictedApplication(
   };
 }
 
+/** Whether any run of this application ran with the person's own Codex setup (§3.3). */
+const ranWithOwnSetup = (view: JobView): boolean =>
+  view.runs.some((run) => run.events.some((event) => event.kind === "ownSetup"));
+
 /**
  * The application `view` holds, as the Workspace draws it at `now`. A job the agent has not read
  * goes by the words' `newApplication`, with no company.
@@ -345,6 +349,7 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date): Appli
     ...(cvWaits(view) ? { waiting: "cvChanges" as const } : {}),
     ...drivingOf(view),
     ...(questionWaits(view) ? { waiting: "question" as const } : {}),
+    ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),
     ...(application.route === null ? {} : { route: application.route }),
     ...(application.location === null ? {} : { location: application.location }),
     status: application.status,
