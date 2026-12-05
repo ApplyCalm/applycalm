@@ -243,7 +243,7 @@ export const noteNoCv = (application: number) =>
   });
 
 /** The turn an application goes on with, or "noCv" when that is the fit turn and no CV exists. */
-export type DueTurn = "job" | "fit" | "noCv" | "tailor" | "fill" | "none";
+export type DueTurn = "job" | "fit" | "noCv" | "tailor" | "fill" | "pack" | "email" | "none";
 const due = (turn: DueTurn) => turn;
 
 /**
@@ -276,15 +276,25 @@ const tailorDue = (events: readonly RunEvent[]): DueTurn => {
   return tailored.kind === "tailor" ? "none" : fillDue(events);
 };
 
-/** Whether `application` is applied for on the employer's site, the one route a turn fills. */
-const onEmployerSite = (application: number) =>
+/** The stored route of `application`, or null before one is proposed. */
+const routeOf = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const [row] = yield* sql<{ route: string | null }>`
       SELECT route FROM applications WHERE id = ${application}
     `;
-    return row?.route === "employer_site";
+    return row?.route ?? null;
   });
+
+/** After Approve CV, each route has its own next turn: fill, pack, or email. */
+const postApproveDue = (route: string | null, events: readonly RunEvent[]): DueTurn => {
+  if (route === "employer_site") return fillDue(events);
+  if (route === "board_only")
+    return events.some((event) => event.kind === "pack") ? "none" : "pack";
+  if (route === "email")
+    return events.some((event) => event.kind === "emailDraft") ? "none" : "email";
+  return "none";
+};
 
 /** Whether the job of `application` is recorded and its route ready for a CV. */
 const readyForCv = (application: number) =>
@@ -318,7 +328,7 @@ export const dueTurn = (application: number) =>
     const events = (yield* runsOf(application)).flatMap((run) => run.events);
     if (events.some((event) => event.kind === "fit")) {
       const turn = tailorDue(events);
-      return due(turn === "fill" && !(yield* onEmployerSite(application)) ? "none" : turn);
+      return due(turn === "fill" ? postApproveDue(yield* routeOf(application), events) : turn);
     }
     if ((yield* waitingAsk(application)) !== undefined) return due("none");
     if (!(yield* readyForCv(application))) return due("job");

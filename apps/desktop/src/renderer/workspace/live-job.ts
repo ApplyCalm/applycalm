@@ -161,6 +161,19 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   if (event.kind === "held") return [heldLine(event, view)];
   if (event.kind === "download")
     return [{ kind: "download", at, file: event.file, kept: event.kept }];
+  if (event.kind === "pack")
+    return [{ kind: "pack", at, file: event.file, answers: event.answers, note: event.note }];
+  if (event.kind === "emailDraft")
+    return [
+      {
+        kind: "emailDraft",
+        at,
+        to: event.to,
+        subject: event.subject,
+        body: event.body,
+        file: event.file,
+      },
+    ];
   return [];
 }
 
@@ -330,6 +343,13 @@ export function restrictedApplication(
   };
 }
 
+/** Whether a prepared pack or email draft is ready for the person to mark as applied. */
+const readyByPack = (view: JobView): boolean =>
+  view.application.status === "ready" &&
+  view.runs.some((run) =>
+    run.events.some((event) => event.kind === "pack" || event.kind === "emailDraft"),
+  );
+
 /**
  * The application `view` holds, as the Workspace draws it at `now`. A job the agent has not read
  * goes by the words' `newApplication`, with no company.
@@ -344,6 +364,7 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date): Appli
     ...(fitWaits(view) ? { waiting: "fit" as const } : {}),
     ...(cvWaits(view) ? { waiting: "cvChanges" as const } : {}),
     ...drivingOf(view),
+    ...(readyByPack(view) ? { waiting: "ready" as const } : {}),
     ...(questionWaits(view) ? { waiting: "question" as const } : {}),
     ...(application.route === null ? {} : { route: application.route }),
     ...(application.location === null ? {} : { location: application.location }),

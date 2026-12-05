@@ -141,7 +141,7 @@ void test("once the person chose a CV, tailoring is due until its changes are ke
     await atTime(folder, NOW, keepTailoring(tailoring, PATCHES(role)));
     assert.equal(await inStore(folder, dueTurn(application)), "none");
     await atTime(folder, NOW, approveTailoring(application, [0], "resume.pdf"));
-    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    assert.equal(await inStore(folder, dueTurn(application)), "pack");
   }));
 
 void test("tailoring changes the chosen CV as it prints, and cites only entries kept for CVs", () =>

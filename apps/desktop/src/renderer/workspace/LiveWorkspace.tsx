@@ -73,6 +73,8 @@ const actionsFor = (application: string): RunActions => ({
   sendHeldForm: (form) => {
     void window.applycalm.sendHeldForm({ application, form });
   },
+  showCvFile: () => window.applycalm.showCvFile(application),
+  openEmailDraft: () => window.applycalm.openEmailDraft(application),
 });
 
 /**

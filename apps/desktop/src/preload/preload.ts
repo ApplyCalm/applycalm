@@ -107,6 +107,7 @@ const bridge: ApplyCalmBridge = {
   savedCv: async (application) =>
     parsePrintableCv(await ipcRenderer.invoke(CHANNELS.savedCv, application)),
   showCvFile: (application) => done(CHANNELS.showCvFile, application),
+  openEmailDraft: (application) => done(CHANNELS.openEmailDraft, application),
   getCodexStatus: async () => parseCodexStatus(await ipcRenderer.invoke(CHANNELS.getCodexStatus)),
   listConfirmedSites: async () =>
     parseConfirmedSites(await ipcRenderer.invoke(CHANNELS.listConfirmedSites)),

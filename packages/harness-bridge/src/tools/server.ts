@@ -7,10 +7,12 @@ import { Layer } from "effect";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
+import { emailHandlers, EmailToolkit } from "./email.ts";
 import { handoffHandlers, HandoffToolkit } from "./handoff.ts";
 import type { Playbook } from "../playbooks.ts";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { jobHandlers, JobToolkit } from "./job.ts";
+import { packHandlers, PackToolkit } from "./pack.ts";
 import { playbookHandlers, PlaybookToolkit } from "./playbook.ts";
 import { profileHandlers, ProfileToolkit } from "./profile.ts";
 import { questionHandlers, QuestionToolkit } from "./questions.ts";
@@ -200,4 +202,34 @@ export function startFillTools(
   playbooks: readonly Playbook[],
 ): Promise<ToolServer> {
   return serveTools(Layer.mergeAll(fillTools(scope, calls, playbooks), browserTools(browser)));
+}
+
+/** The prepared-pack turn's tools: profile and `ac_pack_prepare`, with no browser tools (Journey C1). */
+export const packTools = ({ folder, run }: Pick<RunScope, "folder" | "run">) =>
+  Layer.mergeAll(
+    McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
+    McpServer.toolkit(PackToolkit).pipe(Layer.provide(packHandlers(folder, run))),
+  ).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+
+/** Every tool of one prepared-pack turn, with no browser access. */
+export function startPackTools(
+  scope: Pick<RunScope, "folder" | "run">,
+  answered?: () => void,
+): Promise<ToolServer> {
+  return serveTools(packTools(scope), answered);
+}
+
+/** The email-draft turn's tools: profile and `ac_email_draft`, with no browser tools (Journey C2). */
+export const emailTools = ({ folder, run }: Pick<RunScope, "folder" | "run">) =>
+  Layer.mergeAll(
+    McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
+    McpServer.toolkit(EmailToolkit).pipe(Layer.provide(emailHandlers(folder, run))),
+  ).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+
+/** Every tool of one email-draft turn, with no browser access. */
+export function startEmailTools(
+  scope: Pick<RunScope, "folder" | "run">,
+  answered?: () => void,
+): Promise<ToolServer> {
+  return serveTools(emailTools(scope), answered);
 }
