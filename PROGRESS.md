@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `thread-search-pin-snooze-queue`: added thread_state migration, cross-application search (company, role, job.md, answers.json, messages), Pin/Snooze controls, and Composer follow-up message queuing.
+Now: `thread-search-pin-snooze-queue`: addressed 3-vendor council findings on PR 139 (Arabic letter folding, parsed answers.json, symlink containment, ISO timestamp validation, search error/stale-result handling, multi-turn queued follow-ups).
 
 ## Next
 

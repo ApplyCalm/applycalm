@@ -32,8 +32,6 @@ export function serveApplications(
       applicationId: String(state.applicationId),
       pinned: state.pinned,
       snoozedUntil: state.snoozedUntil,
-      settledAt: state.settledAt,
-      archivedAt: state.archivedAt,
     }));
   });
   handle(window, CHANNELS.setPinned, PinInputSchema, async ({ application, pinned }) => {

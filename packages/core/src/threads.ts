@@ -1,33 +1,40 @@
-// Thread organization (pin, snooze, settle) and cross-application search (T3_FEATURES §2).
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { Clock, Effect, Option, Schema } from "effect";
+// Thread organization (pin, snooze) and cross-application search (T3_FEATURES §2).
+import { lstat, readFile, realpath } from "node:fs/promises";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { ApplicationNotFound } from "./applications.ts";
 
+const TATWEEL = /\u0640/g;
 const ARABIC_MARKS = /[\u064B-\u065F\u0670\u06D6-\u06ED]/g;
 
-/** Normalizes text for case- and Arabic-diacritic-insensitive search matching. */
+/** Normalizes text for case-, diacritic-, and Arabic-letter-form-insensitive search matching. */
 function normalize(text: string): string {
-  return text.normalize("NFKC").replace(ARABIC_MARKS, "").toLocaleLowerCase();
+  return text
+    .normalize("NFKC")
+    .replace(TATWEEL, "")
+    .replace(ARABIC_MARKS, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .toLocaleLowerCase();
 }
 
-const now = Clock.currentTimeMillis.pipe(Effect.map((ms) => new Date(ms).toISOString()));
+function isInside(base: string, candidate: string): boolean {
+  const rel = relative(base, candidate);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
 
 const StoredThreadRow = Schema.Struct({
   applicationId: Schema.Int,
   pinned: Schema.Int,
   snoozedUntil: Schema.NullOr(Schema.String),
-  settledAt: Schema.NullOr(Schema.String),
-  archivedAt: Schema.NullOr(Schema.String),
 });
 
 export interface ThreadState {
   readonly applicationId: number;
   readonly pinned: boolean;
   readonly snoozedUntil: string | null;
-  readonly settledAt: string | null;
-  readonly archivedAt: string | null;
 }
 
 const ensureApplication = (applicationId: number) =>
@@ -50,8 +57,7 @@ export const listThreadStates = Effect.gen(function* () {
     Request: Schema.Void,
     Result: StoredThreadRow,
     execute: () => sql`
-      SELECT application_id AS applicationId, pinned, snoozed_until AS snoozedUntil,
-             settled_at AS settledAt, archived_at AS archivedAt
+      SELECT application_id AS applicationId, pinned, snoozed_until AS snoozedUntil
       FROM thread_state
       ORDER BY application_id
     `,
@@ -61,8 +67,6 @@ export const listThreadStates = Effect.gen(function* () {
     applicationId: row.applicationId,
     pinned: row.pinned !== 0,
     snoozedUntil: row.snoozedUntil,
-    settledAt: row.settledAt,
-    archivedAt: row.archivedAt,
   }));
 });
 
@@ -91,19 +95,6 @@ export const setSnoozed = (applicationId: number, until: string | null) =>
     `;
   });
 
-/** Marks an application settled or clears its settled timestamp. */
-export const setSettled = (applicationId: number, settled: boolean) =>
-  Effect.gen(function* () {
-    yield* ensureApplication(applicationId);
-    const sql = yield* SqlClient.SqlClient;
-    const value = settled ? yield* now : null;
-    yield* sql`
-      INSERT INTO thread_state (application_id, settled_at)
-      VALUES (${applicationId}, ${value})
-      ON CONFLICT(application_id) DO UPDATE SET settled_at = excluded.settled_at
-    `;
-  });
-
 const SearchRow = Schema.Struct({
   id: Schema.Int,
   company: Schema.NullOr(Schema.String),
@@ -118,18 +109,29 @@ const MessageRow = Schema.Struct({
   text: Schema.String,
 });
 
-async function readIfPresent(file: string): Promise<string> {
+const AnswerEntry = Schema.Struct({
+  question: Schema.String,
+  answer: Schema.String,
+});
+const parseAnswersJson = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Array(AnswerEntry)),
+);
+
+/** Reads a regular file inside `workspaceRoot`, ignoring missing files, symlinks, and unreadable entries. */
+async function readContainedFile(workspaceRoot: string, file: string): Promise<string> {
   try {
-    return await readFile(file, "utf8");
-  } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT")
-      return "";
-    throw error;
+    const info = await lstat(file);
+    if (!info.isFile() || info.isSymbolicLink()) return "";
+    const resolved = await realpath(file);
+    if (!isInside(workspaceRoot, resolved)) return "";
+    return await readFile(resolved, "utf8");
+  } catch {
+    return "";
   }
 }
 
 async function applicationCorpus(
-  workspaceFolder: string,
+  workspaceRoot: string,
   row: typeof SearchRow.Type,
   messages: readonly string[],
 ): Promise<string> {
@@ -141,9 +143,15 @@ async function applicationCorpus(
     ...messages,
   ];
   if (row.workspaceDir !== null) {
-    const dir = join(workspaceFolder, row.workspaceDir);
-    parts.push(await readIfPresent(join(dir, "job.md")));
-    parts.push(await readIfPresent(join(dir, "answers.json")));
+    const dir = join(workspaceRoot, row.workspaceDir);
+    parts.push(await readContainedFile(workspaceRoot, join(dir, "job.md")));
+    const rawAnswers = await readContainedFile(workspaceRoot, join(dir, "answers.json"));
+    const parsed = parseAnswersJson(rawAnswers);
+    if (Option.isSome(parsed)) {
+      for (const entry of parsed.value) {
+        parts.push(entry.question, entry.answer);
+      }
+    }
   }
   return normalize(parts.join("\n"));
 }
@@ -183,10 +191,11 @@ export const searchApplications = (workspaceFolder: string, query: string) =>
       else list.push(msg.text);
     }
 
+    const workspaceRoot = yield* Effect.promise(() => realpath(workspaceFolder));
     const matched: number[] = [];
     for (const row of rows) {
       const corpus = yield* Effect.promise(() =>
-        applicationCorpus(workspaceFolder, row, byApp.get(row.id) ?? []),
+        applicationCorpus(workspaceRoot, row, byApp.get(row.id) ?? []),
       );
       if (words.every((word) => corpus.includes(word))) matched.push(row.id);
     }

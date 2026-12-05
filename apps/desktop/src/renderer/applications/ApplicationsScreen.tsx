@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
-import type { ThreadState } from "../../shared/threads.ts";
+import { SEARCH_QUERY_MAX, type ThreadState } from "../../shared/threads.ts";
 import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Applications, type ApplicationsControls } from "./Applications.tsx";
@@ -61,22 +61,42 @@ function useApplications(chosen: string | undefined, moves: LatestMoves): Loaded
   return loaded;
 }
 
-function useApplicationSearch(query: string): ReadonlySet<string> | undefined {
-  const [matched, setMatched] = useState<ReadonlySet<string> | undefined>(undefined);
+type SearchState =
+  | { readonly query: string; readonly ids: ReadonlySet<string> }
+  | { readonly query: string; readonly failed: true };
+
+async function runSearch(trimmed: string): Promise<SearchState> {
+  try {
+    const ids = await window.applycalm.searchApplications(trimmed.slice(0, SEARCH_QUERY_MAX));
+    return { query: trimmed, ids: new Set(ids) };
+  } catch (error) {
+    console.error(error);
+    return { query: trimmed, failed: true };
+  }
+}
+
+function useApplicationSearch(query: string): {
+  readonly matchedIds: ReadonlySet<string> | undefined;
+  readonly searchFailed: boolean;
+} {
+  const [result, setResult] = useState<SearchState | undefined>(undefined);
+  const trimmed = query.trim();
   useEffect(() => {
-    const trimmed = query.trim();
     if (trimmed === "") return undefined;
-    const reads = latestReads(setMatched);
-    const run = () =>
-      reads.read(async () => new Set(await window.applycalm.searchApplications(trimmed)));
+    const reads = latestReads(setResult);
+    const run = () => reads.read(() => runSearch(trimmed));
     void run();
     const stop = window.applycalm.onJobChanged(() => void run());
     return () => {
       reads.stop();
       stop();
     };
-  }, [query]);
-  return query.trim() === "" ? undefined : matched;
+  }, [trimmed]);
+  if (trimmed === "" || result === undefined || result.query !== trimmed) {
+    return { matchedIds: undefined, searchFailed: false };
+  }
+  if ("failed" in result) return { matchedIds: undefined, searchFailed: true };
+  return { matchedIds: result.ids, searchFailed: false };
 }
 
 function useThreadControls(
@@ -85,7 +105,7 @@ function useThreadControls(
   fallbackNow: Date,
 ): ApplicationsControls {
   const [query, setQuery] = useState("");
-  const matchedIds = useApplicationSearch(query);
+  const { matchedIds, searchFailed } = useApplicationSearch(query);
   const pinnedIds = useMemo(
     () => new Set((rows?.states ?? []).filter((s) => s.pinned).map((s) => s.applicationId)),
     [rows],
@@ -105,19 +125,28 @@ function useThreadControls(
           pinned: pinnedIds.has(selectedId),
           snoozed: snoozedIds.has(selectedId),
           onTogglePin: () => {
-            void window.applycalm.setPinned({
-              application: selectedId,
-              pinned: !pinnedIds.has(selectedId),
-            });
+            void window.applycalm
+              .setPinned({ application: selectedId, pinned: !pinnedIds.has(selectedId) })
+              .catch(console.error);
           },
           onToggleSnooze: () => {
             const until = snoozedIds.has(selectedId)
               ? null
               : new Date(Date.now() + ONE_DAY_MS).toISOString();
-            void window.applycalm.setSnoozed({ application: selectedId, until });
+            void window.applycalm
+              .setSnoozed({ application: selectedId, until })
+              .catch(console.error);
           },
         };
-  return { query, onQuery: setQuery, matchedIds, pinnedIds, snoozedIds, threadActions };
+  return {
+    query,
+    onQuery: setQuery,
+    matchedIds,
+    searchFailed,
+    pinnedIds,
+    snoozedIds,
+    threadActions,
+  };
 }
 
 /** The Applications page on the workspace's own applications, with the chosen one's record. */

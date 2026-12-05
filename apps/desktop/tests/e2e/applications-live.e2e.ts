@@ -9,7 +9,16 @@ import { keepPostingAnswer } from "@applycalm/core/postings";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
-import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  setPageSize,
+  shown,
+  shownWhen,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -238,6 +247,13 @@ void test("search filters applications and Pin / Snooze organize records", LIMIT
     const search = app.page.getByRole("searchbox", { name: say("applications.searchLabel") });
     await shown(search);
     await search.fill("Berlin");
+    await shownWhen(
+      app.page,
+      () =>
+        ![...document.querySelectorAll("main li a")].some((el) =>
+          (el.textContent ?? "").includes("Frontend Engineer"),
+        ),
+    );
     await shown(app.page.locator("main li a").filter({ hasText: "Systems Designer" }));
     assert.equal(
       await app.page.locator("main li a").filter({ hasText: "Frontend Engineer" }).count(),
