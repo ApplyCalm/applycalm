@@ -187,6 +187,8 @@ interface PaneProps {
   readonly agent?: boolean;
   /** It drives only to read, as before the person confirms a site. */
   readonly reads?: boolean;
+  /** A turn of the open application is working, even if it does not drive the tab. */
+  readonly busy?: boolean;
   readonly control?: Control | undefined;
 }
 
@@ -226,14 +228,40 @@ function useSaveJob(onTrouble: () => void): {
   return { saving, save };
 }
 
+/** Toolbar button that saves the open job page without interrupting a working turn. */
+function SaveJobButton({
+  state,
+  busy,
+  onTrouble,
+}: {
+  readonly state: TabState | undefined;
+  readonly busy: boolean;
+  readonly onTrouble: () => void;
+}) {
+  const { t } = useTranslation();
+  const { saving, save } = useSaveJob(onTrouble);
+  return (
+    <IconButton
+      icon={BookmarkPlus}
+      name={t("browser.saveJob")}
+      disabled={!canSavePage(state, busy) || saving}
+      onClick={save}
+    />
+  );
+}
+
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
-export function LiveBrowserPane({ agent = false, reads = false, control }: PaneProps) {
+export function LiveBrowserPane({
+  agent = false,
+  reads = false,
+  busy = false,
+  control,
+}: PaneProps) {
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
   const onAnswer = useCallback(() => setTrouble(false), []);
   const state = useTabState(onTrouble);
-  const { saving, save } = useSaveJob(onTrouble);
   const open = state !== undefined;
   return (
     <section
@@ -272,12 +300,7 @@ export function LiveBrowserPane({ agent = false, reads = false, control }: PaneP
         <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
         <DrivingMark agent={agent} reads={reads} />
         {control === undefined ? null : <ControlButton control={control} />}
-        <IconButton
-          icon={BookmarkPlus}
-          name={t("browser.saveJob")}
-          disabled={!canSavePage(state) || saving}
-          onClick={save}
-        />
+        <SaveJobButton state={state} busy={agent || reads || busy} onTrouble={onTrouble} />
       </div>
       <PageArea state={state} trouble={trouble} onTrouble={onTrouble} />
     </section>

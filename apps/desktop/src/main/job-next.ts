@@ -2,6 +2,8 @@
 // the first turn until the job, its route and its site are settled, then the fit turn, which
 // proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
 // and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
+import { addressToOpen } from "@applycalm/browser-engine/address";
+import { isRestricted } from "@applycalm/browser-engine/guard/restricted";
 import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
@@ -104,7 +106,9 @@ export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<vo
 export async function goOn(next: NextTurns, application: number, link: string): Promise<void> {
   const due = await next.workspace(dueTurn(application));
   if (due === "job") {
-    const turn = jobTurn(link, await messagesTo(next, application));
-    await turnThenFit(next, { application, link, turn });
+    const parsed = addressToOpen(link.trim());
+    if (parsed === undefined || isRestricted(parsed.hostname)) return;
+    const turn = jobTurn(parsed.href, await messagesTo(next, application));
+    await turnThenFit(next, { application, link: parsed.href, turn });
   } else await fitAfter(next, application, link, next.runTurn);
 }

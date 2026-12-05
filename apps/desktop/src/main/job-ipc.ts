@@ -243,6 +243,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     savingTab.inTurn(() =>
       saveTabJob({
         currentTab: services.currentTab,
+        busy: runs.anyWorking,
         workspace: services.workspace,
         start: runs.start,
         changed: services.changed,

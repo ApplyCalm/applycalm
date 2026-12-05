@@ -14,16 +14,17 @@ const WEB_SCHEME = /^https?:\/\//i;
 
 export interface SaveTabJobServices {
   readonly currentTab: () => TabState | null;
+  readonly busy: () => boolean;
   readonly workspace: Workspace;
   readonly start: (sent: string, roleTitle?: string | null) => Promise<StartResult>;
   readonly changed: (application: number) => void;
 }
 
-/** The shown tab's web address and trimmed title, or undefined when no web page is open. */
+/** The shown tab's web address and trimmed title, or undefined when no finished web page is open. */
 function pageToSave(
   state: TabState | null,
 ): { readonly url: URL; readonly title: string | null } | undefined {
-  if (state === null || state.failed !== undefined) return undefined;
+  if (state === null || state.loading || state.failed !== undefined) return undefined;
   const raw = state.address.trim();
   if (!WEB_SCHEME.test(raw)) return undefined;
   const url = addressToOpen(raw);
@@ -34,6 +35,7 @@ function pageToSave(
 
 /** Saves the page shown in the browser toolbar, respecting the restricted-site rule (§6.2). */
 export async function saveTabJob(services: SaveTabJobServices): Promise<SaveTabJobResult> {
+  if (services.busy()) return { kind: "none" };
   const page = pageToSave(services.currentTab());
   if (page === undefined) return { kind: "none" };
   if (isRestricted(page.url.hostname)) {

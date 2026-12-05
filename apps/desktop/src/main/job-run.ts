@@ -130,6 +130,8 @@ export interface JobRuns {
   readonly settle: (application: number) => Promise<void>;
   /** Whether a turn of `application` is at work now. */
   readonly working: (application: number) => boolean;
+  /** Whether any application's turn is at work now. */
+  readonly anyWorking: () => boolean;
   /** The provider the last turn of `application` asked about, which the person confirmed. */
   readonly asked: (application: number) => ConfirmedProvider | undefined;
   readonly answerSite: (
@@ -412,6 +414,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
       dropForms();
     },
     working: (application) => working.has(application),
+    anyWorking: () => working.size > 0,
     asked: (application) => asked.get(application),
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
     chooseCv: (application, cv) => kept(application, chooseCv(application, cv)),
