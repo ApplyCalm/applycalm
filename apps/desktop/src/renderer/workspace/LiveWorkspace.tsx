@@ -166,6 +166,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
             <LiveBrowserPane
               agent={application?.agentDriving === true}
               reads={application?.agentReads === true}
+              busy={view?.working === true}
               control={controlOf(application, id)}
             />
           </AppFrame>

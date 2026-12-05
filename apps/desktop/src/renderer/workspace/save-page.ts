@@ -4,9 +4,9 @@ import type { TabState } from "../../shared/browser.ts";
 
 const WEB_SCHEME = /^https?:\/\//i;
 
-/** True only when the shown tab holds a loaded http or https page with no load error. */
-export function canSavePage(state: TabState | undefined): boolean {
-  if (state === undefined || state.failed !== undefined) return false;
+/** True only when the shown tab holds a finished http or https page while no turn is working. */
+export function canSavePage(state: TabState | undefined, busy = false): boolean {
+  if (busy || state === undefined || state.loading || state.failed !== undefined) return false;
   const raw = state.address.trim();
   return WEB_SCHEME.test(raw) && addressToOpen(raw) !== undefined;
 }
