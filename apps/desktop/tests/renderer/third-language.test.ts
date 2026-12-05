@@ -1,5 +1,6 @@
-// A planted third language works from its JSON message file alone with no fallback to English
-// (AGENTS.md rule 23; CHECKS.md "Every word from a message file").
+// A planted third language works from its JSON message file alone with no fallback to English,
+// and every non-separator menu item gets its label from the message file (AGENTS.md rule 23;
+// CHECKS.md "Every word from a message file").
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -43,7 +44,7 @@ function sampleValues(message: string): Record<string, string> {
   return values;
 }
 
-void test("every key and menu label resolves from a planted third language file alone", async () => {
+void test("every key and non-separator menu item resolves from a planted third language file alone", async () => {
   const english: unknown = JSON.parse(readFileSync(join(LOCALES, "en", "app.json"), "utf8"));
   const planted = plantCatalog(english);
   const leaves = collectLeaves(english);
@@ -76,14 +77,17 @@ void test("every key and menu label resolves from a planted third language file 
 
   for (const platform of ["darwin", "win32"] as const) {
     const items = menuTemplate(instance.t, platform);
-    const labels = items
-      .flatMap((item) => [
-        item.label,
-        ...(Array.isArray(item.submenu) ? item.submenu.map((sub) => sub.label) : []),
-      ])
-      .filter((label): label is string => typeof label === "string");
-    assert.ok(labels.length > 0);
-    for (const label of labels) {
+    const all = items.flatMap((item) => [
+      item,
+      ...(Array.isArray(item.submenu) ? item.submenu : []),
+    ]);
+    const labeled = all.filter((item) => item.type !== "separator");
+    assert.ok(labeled.length > 0);
+    for (const item of labeled) {
+      const { label } = item;
+      if (typeof label !== "string") {
+        assert.fail(`menu item (role=${String(item.role)}) on ${platform} has no explicit label`);
+      }
       assert.ok(
         label.startsWith(MARKER),
         `menu label "${label}" on ${platform} bypassed message file`,
