@@ -20,13 +20,13 @@ Ashby postings usually render the job overview and the application tab at `jobs.
 
 ## Reading the job description
 
-- Read the full overview tab first so `ac_job_record` captures the complete description.
-- While this playbook is still a draft, ApplyCalm refuses clicking the **Application** tab or **Apply for this Job** button automatically (`button_needs_human`). Follow an explicit `/application` link in the snapshot if present, or hand over with `ac_handoff(reason: "button_needs_human")`.
+- Read the full overview tab if you still need details from the posting before filling the form.
+- While this playbook is still a draft, ApplyCalm hands the tab to the person (`button_needs_human`) whenever a button is clicked, including the **Application** tab or **Apply for this Job** button. Follow an explicit `/application` link in the snapshot if present, or hand over with `ac_handoff(reason: "button_needs_human")`.
 
 ## Form quirks
 
 - **Resume upload.** Upload the approved `resume.pdf` from this application's folder and wait until Ashby confirms the attachment. If autofill runs after upload, check every field again against `ac_profile_get`.
-- **Custom button groups and searchable pickers.** Ashby frequently renders yes/no questions as styled buttons and location/school pickers as custom lists. ApplyCalm refuses non-native list clicks (`drawn_list`) and draft-playbook button clicks (`button_needs_human`). Fill all standard text, textarea, checkbox, radio, and native `<select>` fields, then list any custom controls left for the person in your handoff summary.
+- **Custom button groups and searchable pickers.** Ashby frequently renders yes/no questions as styled buttons and location/school pickers as custom lists. ApplyCalm refuses non-native list clicks (`drawn_list`) and hands the tab to the person on draft-playbook button clicks (`button_needs_human`). Fill all standard text, textarea, checkbox, radio, and native `<select>` fields first before touching any custom button, then list any custom controls left for the person in your handoff summary.
 - **Screening questions.** Call `ac_qa_lookup` first. For any required question without a saved answer, call `ac_ask_user` with a draft grounded in the profile.
 - **Voluntary demographic questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
 
