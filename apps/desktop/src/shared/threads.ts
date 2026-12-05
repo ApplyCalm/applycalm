@@ -6,13 +6,12 @@ export const ThreadStateSchema = Schema.Struct({
   applicationId: Schema.String,
   pinned: Schema.Boolean,
   snoozedUntil: Schema.NullOr(Schema.String),
-  settledAt: Schema.NullOr(Schema.String),
-  archivedAt: Schema.NullOr(Schema.String),
 });
 export type ThreadState = typeof ThreadStateSchema.Type;
 export const parseThreadStates = Schema.decodeUnknownSync(Schema.Array(ThreadStateSchema));
 
-export const SearchQuerySchema = Schema.String.check(Schema.isMaxLength(200));
+export const SEARCH_QUERY_MAX = 200;
+export const SearchQuerySchema = Schema.String.check(Schema.isMaxLength(SEARCH_QUERY_MAX));
 export const parseMatchedIds = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 
 export const PinInputSchema = Schema.Struct({
@@ -21,8 +20,13 @@ export const PinInputSchema = Schema.Struct({
 });
 export type PinInput = typeof PinInputSchema.Type;
 
+const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+const IsoTimestampSchema = Schema.String.check(Schema.isPattern(ISO_UTC_TIMESTAMP)).check(
+  Schema.makeFilter((value) => Number.isFinite(Date.parse(value))),
+);
+
 export const SnoozeInputSchema = Schema.Struct({
   application: ApplicationIdSchema,
-  until: Schema.NullOr(Schema.String.check(Schema.isMaxLength(40))),
+  until: Schema.NullOr(IsoTimestampSchema),
 });
 export type SnoozeInput = typeof SnoozeInputSchema.Type;

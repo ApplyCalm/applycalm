@@ -229,6 +229,7 @@ export interface ApplicationsControls {
   readonly query: string;
   readonly onQuery: (query: string) => void;
   readonly matchedIds: ReadonlySet<string> | undefined;
+  readonly searchFailed: boolean;
   readonly pinnedIds: ReadonlySet<string>;
   readonly snoozedIds: ReadonlySet<string>;
   readonly threadActions: ThreadActions | undefined;
@@ -389,7 +390,12 @@ function ApplicationsBody(props: ApplicationsProps) {
               onChange={controls.onQuery}
             />
           )}
-          {searching && visible.length === 0 ? (
+          {controls?.searchFailed === true ? (
+            <p role="alert" className="text-small text-danger">
+              {t("applications.searchFailed")}
+            </p>
+          ) : searching && controls.matchedIds === undefined ? null : searching &&
+            visible.length === 0 ? (
             <p className="text-body text-ink-muted">{t("applications.noMatch")}</p>
           ) : (
             <GroupedList visible={visible} props={props} />

@@ -92,23 +92,28 @@ async function fitAfter(
     await tailor(next, application, link, next.runIfIdle);
 }
 
-/** Runs one queued follow-up job turn when the person sent messages while the previous turn ran. */
-async function followUpJob(next: NextTurns, scope: TurnScope): Promise<void> {
-  const told = await messagesTo(next, scope.application);
-  if (told.newMessages.length === 0) return;
-  const parsed = addressToOpen(scope.link.trim());
+/** Runs follow-up job turns while the previous turn ended well, job is still due, and new messages queued. */
+async function drainQueuedJobTurns(
+  next: NextTurns,
+  application: number,
+  link: string,
+): Promise<void> {
+  const parsed = addressToOpen(link.trim());
   if (parsed === undefined || isRestricted(parsed.hostname)) return;
-  const turn = jobTurn(parsed.href, told);
-  if (await next.runIfIdle({ application: scope.application, link: parsed.href, turn }))
-    await fitAfter(next, scope.application, parsed.href, next.runIfIdle);
+  while ((await next.workspace(dueTurn(application))) === "job") {
+    const told = await messagesTo(next, application);
+    if (told.newMessages.length === 0) return;
+    const turn = jobTurn(parsed.href, told);
+    if (!(await next.runIfIdle({ application, link: parsed.href, turn }))) return;
+  }
+  await fitAfter(next, application, parsed.href, next.runIfIdle);
 }
 
-/** Runs a first or look-again turn, then the fit turn when that one ended well and it is due. */
+/** Runs a first or look-again turn, then queued follow-ups or the fit turn when due. */
 export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<void> {
   if (!(await next.runTurn(scope))) return;
-  const due = await next.workspace(dueTurn(scope.application));
-  if (due === "job") {
-    await followUpJob(next, scope);
+  if ((await next.workspace(dueTurn(scope.application))) === "job") {
+    await drainQueuedJobTurns(next, scope.application, scope.link);
     return;
   }
   await fitAfter(next, scope.application, scope.link, next.runIfIdle);
