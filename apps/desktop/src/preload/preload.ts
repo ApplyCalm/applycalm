@@ -12,6 +12,7 @@ import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import {
   parseApplicationId,
   parseJobView,
+  parseOpenEmailResult,
   parseSaveTabJobResult,
   parseStartResult,
 } from "../shared/job.ts";
@@ -107,6 +108,8 @@ const bridge: ApplyCalmBridge = {
   savedCv: async (application) =>
     parsePrintableCv(await ipcRenderer.invoke(CHANNELS.savedCv, application)),
   showCvFile: (application) => done(CHANNELS.showCvFile, application),
+  openEmailDraft: async (application) =>
+    parseOpenEmailResult(await ipcRenderer.invoke(CHANNELS.openEmailDraft, application)),
   getCodexStatus: async () => parseCodexStatus(await ipcRenderer.invoke(CHANNELS.getCodexStatus)),
   listConfirmedSites: async () =>
     parseConfirmedSites(await ipcRenderer.invoke(CHANNELS.listConfirmedSites)),

@@ -1,0 +1,195 @@
+// ac_pack_prepare and ac_email_draft over MCP (ARCHITECTURE §3.6, PRD Journey C):
+// neither tool server exposes any browser tool.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { addApplication, recordJob } from "@applycalm/core/applications";
+import { addCv } from "@applycalm/core/cvs";
+import { chooseCv, proposeCv } from "@applycalm/core/fit";
+import { addEntry } from "@applycalm/core/profile";
+import { endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
+import { storageLayer } from "@applycalm/core/storage";
+import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
+import { Effect, Schema } from "effect";
+import type { SqlClient } from "effect/sql";
+import { connect } from "../../src/mcp-client.ts";
+import { emailTurn, packTurn } from "../../src/tools/job-task.ts";
+import { startEmailTools, startPackTools } from "../../src/tools/server.ts";
+import { statusWithout } from "./mcp.ts";
+
+const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
+
+// Made-up data only (AGENTS.md, rule 8).
+const JOB = {
+  company: "Cedar Loom",
+  role: "Frontend Engineer",
+  description: "Apply by email to careers@cedarloom.example or via the job board.",
+  fit: { strengths: ["Matches TypeScript work"], gaps: [] },
+};
+const ENTRY = {
+  type: "role" as const,
+  org: "Harbor Grid",
+  title: "Frontend Engineer",
+  startDate: "2022-01",
+  endDate: null,
+  bullets: ["Built accessible design systems for web apps"],
+  skills: ["TypeScript", "React"],
+  useInCvs: true,
+  roleId: null,
+};
+
+const ToolList = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) });
+const CallResult = Schema.Struct({
+  isError: Schema.Boolean,
+  structuredContent: Schema.optionalKey(Schema.Unknown),
+});
+
+async function setupFolder(kind: "board_only" | "email") {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, `${kind}-tools-`));
+  const application = await store(
+    folder,
+    addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: "https://jobs.example.com/cedar-loom/frontend",
+      status: "in_progress",
+    }),
+  );
+  await store(folder, recordJob(folder, application, JOB));
+  const entry = await store(folder, addEntry(ENTRY));
+  const cv = await store(
+    folder,
+    addCv({
+      name: "Frontend CV",
+      language: "en",
+      title: "Frontend engineer",
+      summary: "Frontend engineer focused on accessible interfaces.",
+      entryIds: [entry],
+      template: "clean-classic",
+    }),
+  );
+  const firstRun = await store(folder, startRun(application, "codex"));
+  await store(folder, proposeRoute(firstRun, { kind, evidence: "Found on the posting." }));
+  await store(folder, proposeCv(firstRun, { cv, reasons: ["Fits the role"] }));
+  await store(folder, chooseCv(application, cv));
+  await store(folder, keepTailoring(firstRun, []));
+  await store(folder, approveTailoring(application, [], "resume.pdf"));
+  await store(folder, endRun(firstRun, "ended"));
+  const run = await store(folder, startRun(application, "codex"));
+  return { folder, application, run };
+}
+
+void test("startPackTools exposes only profile and ac_pack_prepare, requires auth, and records pack", async () => {
+  const { folder, application, run } = await setupFolder("board_only");
+  let notified = 0;
+  const server = await startPackTools({ folder, run }, () => {
+    notified += 1;
+  });
+  try {
+    assert.equal(await statusWithout(server, ""), 401);
+    const client = await connect(server);
+    const list = Schema.decodeUnknownSync(ToolList)((await client.call("tools/list", {})).result);
+    assert.deepEqual(list.tools.map((tool) => tool.name).toSorted(), [
+      "ac_experience_search",
+      "ac_pack_prepare",
+      "ac_profile_get",
+    ]);
+
+    const reply = await client.call("tools/call", {
+      name: "ac_pack_prepare",
+      arguments: {
+        answers: [{ question: "Why Cedar Loom?", answer: "Accessible interfaces at Harbor Grid." }],
+        note: "Upload resume.pdf on the board.",
+      },
+    });
+    assert.equal(reply.error, undefined);
+    const result = Schema.decodeUnknownSync(CallResult)(reply.result);
+    assert.equal(result.isError, false);
+    assert.deepEqual(result.structuredContent, { prepared: true, file: "resume.pdf" });
+    assert.ok(notified >= 1);
+    const events = (await store(folder, runsOf(application))).flatMap((r) => r.events);
+    assert.equal(
+      events.some((event) => event.kind === "pack"),
+      true,
+    );
+  } finally {
+    await server.stop();
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("startEmailTools exposes only profile and ac_email_draft, rejects bad email, and records draft", async () => {
+  const { folder, application, run } = await setupFolder("email");
+  let notified = 0;
+  const server = await startEmailTools({ folder, run }, () => {
+    notified += 1;
+  });
+  try {
+    const client = await connect(server);
+    const list = Schema.decodeUnknownSync(ToolList)((await client.call("tools/list", {})).result);
+    assert.deepEqual(list.tools.map((tool) => tool.name).toSorted(), [
+      "ac_email_draft",
+      "ac_experience_search",
+      "ac_profile_get",
+    ]);
+
+    const bad = await client.call("tools/call", {
+      name: "ac_email_draft",
+      arguments: {
+        to: "careers@cedarloom.example?bcc=evil@attacker.example",
+        subject: "Application",
+        body: "Hello",
+      },
+    });
+    assert.ok(bad.error !== undefined || Schema.decodeUnknownSync(CallResult)(bad.result).isError);
+
+    const good = await client.call("tools/call", {
+      name: "ac_email_draft",
+      arguments: {
+        to: "careers@cedarloom.example",
+        subject: "Application: Frontend Engineer",
+        body: "Hello Cedar Loom team,\n\nPlease find my CV attached.",
+      },
+    });
+    assert.equal(good.error, undefined);
+    const result = Schema.decodeUnknownSync(CallResult)(good.result);
+    assert.equal(result.isError, false);
+    assert.deepEqual(result.structuredContent, { drafted: true, file: "resume.pdf" });
+    assert.ok(notified >= 1);
+    const events = (await store(folder, runsOf(application))).flatMap((r) => r.events);
+    assert.equal(
+      events.some((event) => event.kind === "emailDraft"),
+      true,
+    );
+  } finally {
+    await server.stop();
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("packTurn and emailTurn pass structured JSON data and name their tool", () => {
+  const pack = packTurn({
+    job: JOB,
+    cv: "resume.pdf",
+    savedAnswers: [{ question: "Notice period", answer: "4 weeks" }],
+    messages: [],
+    newMessages: [],
+  });
+  assert.match(pack.prompt, /ac_pack_prepare/);
+  assert.match(pack.task, /Cedar Loom/);
+
+  const email = emailTurn({
+    job: JOB,
+    cv: "resume.pdf",
+    messages: [],
+    newMessages: [],
+  });
+  assert.match(email.prompt, /ac_email_draft/);
+  assert.match(email.task, /careers@cedarloom\.example/);
+});

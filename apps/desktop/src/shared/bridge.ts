@@ -12,6 +12,7 @@ import type {
   CvChoice,
   HeldSend,
   JobView,
+  OpenEmailResult,
   QuestionAnswer,
   AgentMessage,
   SaveTabJobResult,
@@ -89,6 +90,7 @@ export const CHANNELS = {
   checkPosting: "applications:check-posting",
   savedCv: "applications:saved-cv",
   showCvFile: "applications:show-cv-file",
+  openEmailDraft: "job:open-email-draft",
   listSavedAnswers: "answers:list",
   editSavedAnswer: "answers:edit",
   removeSavedAnswer: "answers:remove",
@@ -211,6 +213,8 @@ export interface ApplyCalmBridge {
   readonly savedCv: (application: string) => Promise<PrintableCv>;
   /** Reveals application `application`'s saved resume.pdf in the system file manager. */
   readonly showCvFile: (application: string) => Promise<void>;
+  /** Opens application `application`'s saved email draft in the user's mail app. */
+  readonly openEmailDraft: (application: string) => Promise<OpenEmailResult>;
   /** Detected Codex CLI version status against ApplyCalm's pinned version. */
   readonly getCodexStatus: () => Promise<CodexStatus>;
   /** Employer domains confirmed across applications, newest first. */

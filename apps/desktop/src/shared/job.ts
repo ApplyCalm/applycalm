@@ -75,6 +75,10 @@ export const SaveTabJobResultSchema = Schema.Union([
 ]);
 export type SaveTabJobResult = typeof SaveTabJobResultSchema.Type;
 
+/** Result of opening a drafted email in the user's mail app. */
+export const OpenEmailResultSchema = Schema.Struct({ bodyCopied: Schema.Boolean });
+export type OpenEmailResult = typeof OpenEmailResultSchema.Type;
+
 const cites = { cites: Schema.Array(Schema.Int) };
 /** A change to the chosen CV that a tailoring turn kept, as core keeps it. */
 export const PatchSchema = Schema.Union([
@@ -217,6 +221,21 @@ export const FeedEventSchema = Schema.Union([
    * when the app quit says it had no answer.
    */
   Schema.Struct({ kind: Schema.Literal("heldLetGo"), form: Schema.String, ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("pack"),
+    file: Schema.String,
+    answers: Schema.Array(Schema.Struct({ question: Schema.String, answer: Schema.String })),
+    note: Schema.String,
+    ...at,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("emailDraft"),
+    to: Schema.String,
+    subject: Schema.String,
+    body: Schema.String,
+    file: Schema.String,
+    ...at,
+  }),
 ]);
 export type FeedEvent = typeof FeedEventSchema.Type;
 
@@ -291,5 +310,6 @@ export type JobView = typeof JobViewSchema.Type;
 
 export const parseStartResult = Schema.decodeUnknownSync(StartResultSchema);
 export const parseSaveTabJobResult = Schema.decodeUnknownSync(SaveTabJobResultSchema);
+export const parseOpenEmailResult = Schema.decodeUnknownSync(OpenEmailResultSchema);
 export const parseJobView = Schema.decodeUnknownSync(JobViewSchema);
 export const parseApplicationId = Schema.decodeUnknownSync(ApplicationIdSchema);
