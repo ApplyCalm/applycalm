@@ -3,8 +3,10 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import type { CodexStatus } from "../shared/settings-info.ts";
+import { isMissing } from "./file-errors.ts";
 
 const runFile = promisify(execFile);
+const SAFE_VERSION_LINE = /^codex-cli\s+[\w.+-]+$/;
 
 /** Runs `codex --version` with a short timeout and returns stdout. */
 export async function defaultCodexVersion(env: Readonly<Record<string, string>>): Promise<string> {
@@ -12,13 +14,17 @@ export async function defaultCodexVersion(env: Readonly<Record<string, string>>)
   return stdout;
 }
 
-/** Checks whether the detected Codex binary matches ApplyCalm's pinned version without throwing. */
+/**
+ * Checks whether the detected Codex binary matches ApplyCalm's pinned version.
+ * Only ENOENT reports `missing`; timeouts, permission errors, and crashes rise to the caller.
+ */
 export async function readCodexStatus(readVersion: () => Promise<string>): Promise<CodexStatus> {
   let printed: string;
   try {
     printed = await readVersion();
-  } catch {
-    return { kind: "missing", expected: PINNED_VERSION };
+  } catch (error) {
+    if (isMissing(error)) return { kind: "missing", expected: PINNED_VERSION };
+    throw error;
   }
   const found = printed.trim();
   if (found === `codex-cli ${PINNED_VERSION}`) {
@@ -37,9 +43,11 @@ export interface DiagnosticsInput {
 }
 
 function codexLine(codex: CodexStatus): string {
-  if (codex.kind === "ready") return `ready (${codex.version})`;
-  if (codex.kind === "wrongVersion")
-    return `wrong version (${codex.found}, expected ${codex.expected})`;
+  if (codex.kind === "ready") return `installed (${codex.version})`;
+  if (codex.kind === "wrongVersion") {
+    const label = SAFE_VERSION_LINE.test(codex.found) ? codex.found : "unrecognized";
+    return `wrong version (${label}, expected ${codex.expected})`;
+  }
   return `not found (expected ${codex.expected})`;
 }
 

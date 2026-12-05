@@ -75,6 +75,38 @@ function SavedSheet({
   return <Sheet printable={saved.printable} name={name} />;
 }
 
+function SentActions({
+  shown,
+  sheet,
+  onToggle,
+  onShowFile,
+}: {
+  readonly shown: boolean;
+  readonly sheet: string;
+  readonly onToggle: () => void;
+  readonly onShowFile: (() => void) | undefined;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        kind="plain"
+        size="small"
+        aria-expanded={shown}
+        aria-controls={sheet}
+        onClick={onToggle}
+      >
+        {shown ? t("record.hideCv") : t("record.showCv")}
+      </Button>
+      {onShowFile === undefined ? null : (
+        <Button kind="plain" size="small" onClick={onShowFile}>
+          {t("record.showCvFile")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedCv | undefined }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -82,7 +114,18 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
   const [shown, setShown] = useState(savedCv?.shown === true);
   // The sheet is drawn the first time it is shown, and kept while hidden, so it is drawn once.
   const [asked, setAsked] = useState(shown);
+  const [fileFailed, setFileFailed] = useState(false);
   if (kept.cv === undefined) return null;
+  const openFile =
+    savedCv?.showFile === undefined
+      ? undefined
+      : () => {
+          setFileFailed(false);
+          void savedCv.showFile?.(kept.id).catch((error) => {
+            console.error(error);
+            setFileFailed(true);
+          });
+        };
   return (
     <Section title={t("record.cvSent")}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -95,33 +138,22 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
           </span>
         </p>
         {savedCv === undefined ? null : (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              kind="plain"
-              size="small"
-              aria-expanded={shown}
-              aria-controls={sheet}
-              onClick={() => {
-                setShown(!shown);
-                setAsked(true);
-              }}
-            >
-              {shown ? t("record.hideCv") : t("record.showCv")}
-            </Button>
-            {savedCv.showFile === undefined ? null : (
-              <Button
-                kind="plain"
-                size="small"
-                onClick={() => {
-                  void savedCv.showFile?.(kept.id);
-                }}
-              >
-                {t("record.showCvFile")}
-              </Button>
-            )}
-          </div>
+          <SentActions
+            shown={shown}
+            sheet={sheet}
+            onToggle={() => {
+              setShown(!shown);
+              setAsked(true);
+            }}
+            onShowFile={openFile}
+          />
         )}
       </div>
+      {fileFailed ? (
+        <p role="alert" className="text-small text-danger">
+          {t("record.showCvFileFailed")}
+        </p>
+      ) : null}
       <div id={sheet} hidden={!shown}>
         {savedCv === undefined || !asked ? null : (
           <SavedSheet application={kept.id} name={kept.cv.file} read={savedCv.read} />

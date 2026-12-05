@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `settings-status-diagnostics-and-cv-file`: added live Settings Codex status, confirmed employer sites management, workspace export, diagnostics copy, and Show CV file on records.
+Now: `settings-status-diagnostics-and-cv-file`: addressed 3-vendor council findings on PR 138 (atomic 0700 mkdtemp export with DB-first snapshot & realpath guard, in-work-only site revocation, Show CV file error alert, ENOENT-only missing Codex & sanitized diagnostics).
 
 ## Next
 
