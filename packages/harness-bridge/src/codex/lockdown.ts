@@ -65,6 +65,13 @@ export const probeLaunchArguments = (): readonly string[] => configArguments(BAS
 export const launchArguments = (catalogFile: string): readonly string[] =>
   configArguments(launchSettings(catalogFile));
 
+/**
+ * The arguments for `codex` when the person explicitly enabled "Run this AI with my own setup"
+ * (ARCHITECTURE §3.3). Keeps the isolated run cwd and ApplyCalm's MCP server without disabling
+ * the person's own plugins, tools, or model catalog.
+ */
+export const ownSetupLaunchArguments = (): readonly string[] => ["app-server"];
+
 const CatalogEntry = Schema.Record(Schema.String, Schema.Unknown);
 /** What `codex debug models --bundled` prints. */
 export const Catalog = Schema.Struct({ models: Schema.Array(CatalogEntry) });
@@ -232,6 +239,31 @@ export const lockedThreadStart = (thread: LockedThread) => ({
   sandbox: "read-only",
   ephemeral: true,
   config: threadSettings(thread.setup, thread.server, thread.compactPrompt),
+});
+
+/** A thread started with the person's own Codex setup (ARCHITECTURE §3.3 override). */
+export type OwnSetupThread = Omit<LockedThread, "setup">;
+
+/**
+ * The parameters of `thread/start` when the person opted into "Run this AI with my own setup"
+ * (ARCHITECTURE §3.3): keeps the isolated run folder (`cwd`) and ApplyCalm's MCP server, adds
+ * ApplyCalm's task brief via `developerInstructions`, and leaves the person's own tools, skills,
+ * MCP servers, sandbox, approval policy, and base prompt intact.
+ */
+export const ownSetupThreadStart = (thread: OwnSetupThread) => ({
+  cwd: thread.cwd,
+  model: thread.model,
+  developerInstructions: thread.prompt,
+  ephemeral: true,
+  config: {
+    compact_prompt: thread.compactPrompt,
+    "mcp_servers.applycalm": {
+      url: thread.server.url,
+      http_headers: { Authorization: thread.server.authorization },
+      tool_timeout_sec: thread.server.toolTimeoutSec,
+      omit_tools_from: ["code_mode", "deferred"],
+    },
+  },
 });
 
 const Field = Schema.Struct({

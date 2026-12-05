@@ -43,6 +43,8 @@ export interface JobRunOptions {
   readonly changed: (application: number) => void;
   /** The playbooks the app ships, which a fill turn's agent reads (ATS_PLAYBOOKS §1). */
   readonly playbooks: readonly Playbook[];
+  /** Whether the person explicitly opted into "Run this AI with my own setup" (§3.3). */
+  readonly ownSetup?: () => boolean;
 }
 
 /** What a link the person sent started. A restricted site starts nothing (ARCHITECTURE §5). */
@@ -237,6 +239,7 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
   const { workspace, changed } = options;
   await Promise.all([...working.values()].map((fiber) => stopFiber(fiber)));
   const run = await workspace(startRun(scope.application, "codex"));
+  if (options.ownSetup?.() === true) await workspace(addRunEvent(run, { kind: "ownSetup" }));
   changed(scope.application);
   const made: { cwd?: string; tools?: ToolServer; owner?: Driven } = {};
   const turnOver = new AbortController();

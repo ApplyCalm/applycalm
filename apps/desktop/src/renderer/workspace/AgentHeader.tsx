@@ -151,6 +151,7 @@ function CompanyLine({ company, site }: { readonly company: string; readonly sit
 
 /** The open application's header: role, company and site, status, main action and facts. */
 export function AgentHeader({ application }: { readonly application: Application }) {
+  const { t } = useTranslation();
   const actions = useRunActions();
   return (
     <header className="flex flex-col gap-3 border-b border-line px-4 pt-3 pb-4">
@@ -169,6 +170,14 @@ export function AgentHeader({ application }: { readonly application: Application
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <StatusMenu status={application.status} onMove={actions?.move} />
+          {application.ownSetup === true ? (
+            <span
+              data-part="own-setup-badge"
+              className="rounded-control border border-line bg-sunken px-2 py-0.5 text-small text-ink-muted"
+            >
+              {t("workspace.ownSetup")}
+            </span>
+          ) : null}
           {closedBeforeApplying(application) ? <PostingMark /> : null}
         </div>
         <MainAction application={application} />
