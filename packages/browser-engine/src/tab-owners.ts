@@ -11,8 +11,12 @@ export interface TabOwners {
   readonly ownerOf: (tabId: number) => number | undefined;
   /** Whether `tabId` is a child (popup) tab rather than the primary tab. */
   readonly isChild: (tabId: number) => boolean;
+  /** All tab ids currently bound to `application`. */
+  readonly tabsOfOwner: (application: number) => ReadonlySet<number>;
   /** Removes ownership state for a destroyed tab. */
   readonly forget: (tabId: number) => void;
+  /** Removes all tab ownership bindings for an application that left work or closed. */
+  readonly forgetOwner: (application: number) => void;
 }
 
 /** Creates an isolated tab-ownership registry. */
@@ -31,9 +35,19 @@ export function createTabOwners(): TabOwners {
     },
     ownerOf: (tabId) => owners.get(tabId),
     isChild: (tabId) => children.has(tabId),
+    tabsOfOwner: (application) => {
+      const matched = new Set<number>();
+      for (const [tabId, owner] of owners) if (owner === application) matched.add(tabId);
+      return matched;
+    },
     forget: (tabId) => {
       owners.delete(tabId);
       children.delete(tabId);
+    },
+    forgetOwner: (application) => {
+      for (const [tabId, owner] of owners) {
+        if (owner === application) owners.delete(tabId);
+      }
     },
   };
 }

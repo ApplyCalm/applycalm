@@ -132,6 +132,8 @@ interface RelayState {
   readonly primary: RelayTab;
   readonly targets: Map<string, AttachedTarget>;
   readonly byTab: Map<RelayTab, AttachedTarget>;
+  readonly attaching: Set<RelayTab>;
+  readonly cancelled: WeakSet<RelayTab>;
   readonly subSessions: Map<string, AttachedTarget>;
   readonly emit: (message: object) => void;
 }
@@ -167,6 +169,8 @@ async function routeCommand(state: RelayState, command: Command): Promise<unknow
     if (command.method === "Runtime.runIfWaitingForDebugger") return {};
     return direct.tab.send(command.method, command.params ?? {}, undefined);
   }
+  if (command.sessionId.startsWith("applycalm-child-"))
+    throw new Error(`Unknown session ${command.sessionId}`);
   const owner = state.subSessions.get(command.sessionId) ?? state.targets.get(PAGE_SESSION);
   if (owner === undefined) throw new Error(`Unknown session ${command.sessionId}`);
   return owner.tab.send(command.method, command.params ?? {}, command.sessionId);
@@ -199,6 +203,10 @@ function trackSubSession(
 }
 
 function detachChild(state: RelayState, child: RelayTab): void {
+  if (state.attaching.has(child)) {
+    state.cancelled.add(child);
+    return;
+  }
   const entry = state.byTab.get(child);
   if (entry === undefined) return;
   state.byTab.delete(child);
@@ -217,7 +225,10 @@ function detachChild(state: RelayState, child: RelayTab): void {
 }
 
 async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
-  if (!state.open || state.byTab.has(child) || isRestrictedTab(child)) return;
+  if (!state.open || state.byTab.has(child) || state.attaching.has(child) || isRestrictedTab(child))
+    return;
+  state.cancelled.delete(child);
+  state.attaching.add(child);
   let attachedNow = false;
   try {
     if (!child.isAttached()) {
@@ -227,7 +238,7 @@ async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
     const { targetId } = readTarget(
       await child.send("Target.getTargetInfo", {}, undefined),
     ).targetInfo;
-    if (!state.open || isRestrictedTab(child)) {
+    if (!state.open || state.cancelled.has(child) || isRestrictedTab(child)) {
       if (attachedNow && child.isAttached()) child.detach();
       return;
     }
@@ -245,6 +256,9 @@ async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
     if (state.named) state.emit(attachedEventOf(entry));
   } catch {
     if (attachedNow && child.isAttached()) child.detach();
+  } finally {
+    state.attaching.delete(child);
+    state.cancelled.delete(child);
   }
 }
 
@@ -253,11 +267,16 @@ async function attachAllChildren(
   children: RelayChildren,
   stops: (() => void)[],
 ): Promise<void> {
-  for (const child of children.current()) await attachChild(state, child);
+  // Subscribe before awaiting existing children so newly opened/closed tabs are never missed
+  // and closeWith always unsubscribes even if the primary tab detaches mid-attach.
   stops.push(
     children.onOpened((child) => void attachChild(state, child)),
     children.onClosed((child) => detachChild(state, child)),
   );
+  for (const child of children.current()) {
+    if (!state.open) return;
+    await attachChild(state, child);
+  }
 }
 
 async function startPrimary(
@@ -278,6 +297,21 @@ async function startPrimary(
   );
 }
 
+function makeRelayState(tab: RelayTab, emit: (message: object) => void): RelayState {
+  return {
+    open: true,
+    named: false,
+    nextChild: 0,
+    primary: tab,
+    targets: new Map(),
+    byTab: new Map(),
+    attaching: new Set(),
+    cancelled: new WeakSet(),
+    subSessions: new Map(),
+    emit,
+  };
+}
+
 /**
  * Attaches to `tab` (and any non-restricted child tabs reported by `children`) and gives
  * Playwright its transport. A start that fails after the debugger attached detaches it again.
@@ -288,18 +322,9 @@ export async function openRelay(
 ): Promise<ConnectOverCDPTransport> {
   tab.attach();
   const stops: (() => void)[] = [];
-  const state: RelayState = {
-    open: true,
-    named: false,
-    nextChild: 0,
-    primary: tab,
-    targets: new Map(),
-    byTab: new Map(),
-    subSessions: new Map(),
-    emit: (message) => {
-      if (state.open) relay.onmessage?.(message);
-    },
-  };
+  const state = makeRelayState(tab, (message) => {
+    if (state.open) relay.onmessage?.(message);
+  });
   const closeWith = (reason: string): void => {
     if (!state.open) return;
     state.open = false;

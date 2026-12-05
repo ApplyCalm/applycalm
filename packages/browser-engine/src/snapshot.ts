@@ -109,9 +109,13 @@ interface Connection {
   readonly tab: Page;
 }
 
-async function connect(page: WebContents, limit: number): Promise<Connection> {
+async function connect(
+  page: WebContents,
+  limit: number,
+  application?: number,
+): Promise<Connection> {
   const browser = await chromium.connectOverCDP(
-    await openRelay(relayTabOf(page), childrenOf(page)),
+    await openRelay(relayTabOf(page), childrenOf(page, application)),
     { timeout: limit },
   );
   const tab = browser.contexts()[0]?.pages()[0];
@@ -123,7 +127,7 @@ async function connect(page: WebContents, limit: number): Promise<Connection> {
 }
 
 /** Playwright's connection to `page` through the relay, made within `limit` when first needed. */
-function connectionTo(page: WebContents, limit: number) {
+function connectionTo(page: WebContents, limit: number, application?: number) {
   let connection: Promise<Connection> | undefined;
   const forget = () => {
     connection = undefined;
@@ -132,7 +136,7 @@ function connectionTo(page: WebContents, limit: number) {
     /** The connection, made now when there is none, or again after it ended. */
     open: () => {
       if (connection !== undefined) return connection;
-      const made = connect(page, limit);
+      const made = connect(page, limit, application);
       connection = made;
       void made.then(({ browser }) => browser.on("disconnected", forget), forget);
       return made;
@@ -321,6 +325,18 @@ function resetSnapshot(state: ReaderState): void {
   state.seen = undefined;
 }
 
+function applyRead(
+  state: ReaderState,
+  named: Set<string>,
+  kept: boolean,
+  found: Read,
+): SnapshotResult {
+  state.links = kept ? found.links : new Map();
+  state.seen = kept && "read" in found.result ? elementsOf(found.result.read.tree) : undefined;
+  collectHosts(named, state.links);
+  return found.result;
+}
+
 /**
  * Reads `page` for the agent. Playwright connects at the first snapshot of a site that is not
  * restricted, and again after anything ends the connection, as the tab's move to a restricted
@@ -330,6 +346,7 @@ export function pageReaderFor(
   page: WebContents,
   limit = READ_LIMIT_MS,
   initialHosts: Iterable<string> = [],
+  application?: number,
 ): PageReader {
   const state: ReaderState = { links: new Map(), seen: undefined, documents: 0 };
   const named = new Set<string>(initialHosts);
@@ -341,7 +358,7 @@ export function pageReaderFor(
   const closing = new AbortController();
   const closed = () => closing.signal.aborted;
   const inTurn = takingTurns();
-  const playwright = connectionTo(page, limit);
+  const playwright = connectionTo(page, limit, application);
   const unfollowRestricted = onRestrictedPage(page, inTurn, playwright.end);
   const read = async (late: Late): Promise<SnapshotResult | undefined> => {
     await document.wait();
@@ -351,13 +368,9 @@ export function pageReaderFor(
     if (before !== undefined) return { refused: before };
     const { tab } = await playwright.open();
     const reading = state.documents;
-    const { result, links: found } = await readStill(tab, READS);
+    const found = await readStill(tab, READS);
     if (late.over) return undefined;
-    const kept = state.documents === reading;
-    state.links = kept ? found : new Map();
-    state.seen = kept && "read" in result ? elementsOf(result.read.tree) : undefined;
-    collectHosts(named, state.links);
-    return result;
+    return applyRead(state, named, state.documents === reading, found);
   };
   const readInTime = async (): Promise<SnapshotResult> => {
     if (closed()) throw new Error("The page reader is closed");
