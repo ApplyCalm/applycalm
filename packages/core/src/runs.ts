@@ -351,3 +351,38 @@ export const confirmedHosts = (application: number) =>
     `;
     return rows.map((row) => row.domain);
   });
+
+/** One employer domain the person confirmed, joined with its application's company and role. */
+export const ConfirmedSiteRow = Schema.Struct({
+  id: Schema.Int,
+  applicationId: Schema.Int,
+  domain: Schema.String,
+  company: Schema.NullOr(Schema.String),
+  roleTitle: Schema.NullOr(Schema.String),
+  confirmedAt: Schema.String,
+});
+export type ConfirmedSiteRow = typeof ConfirmedSiteRow.Type;
+
+/** All employer domains the person confirmed across applications, newest first. */
+export const listConfirmedSites = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const list = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: ConfirmedSiteRow,
+    execute: () => sql`
+      SELECT cs.id, cs.application_id AS applicationId, cs.domain,
+             a.company, a.role_title AS roleTitle, cs.confirmed_at AS confirmedAt
+      FROM confirmed_sites cs
+      JOIN applications a ON a.id = cs.application_id
+      ORDER BY cs.id DESC
+    `,
+  });
+  return yield* list();
+});
+
+/** Removes a confirmed employer domain so the agent will ask again before typing on it. */
+export const revokeConfirmedSite = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`DELETE FROM confirmed_sites WHERE id = ${id}`;
+  });

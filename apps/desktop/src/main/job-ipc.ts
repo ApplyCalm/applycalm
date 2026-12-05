@@ -13,7 +13,7 @@ import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { TabState } from "@applycalm/browser-engine/tab";
 import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
-import type { BrowserWindow, WebContents } from "electron";
+import { type BrowserWindow, shell, type WebContents } from "electron";
 import { Effect, Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
@@ -36,7 +36,7 @@ import { type Move, MoveSchema } from "../shared/record.ts";
 import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
 import type { ProviderStore } from "./codex-provider.ts";
 import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
-import { savedPrint } from "./cv-saved.ts";
+import { savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
 import { messagesTo } from "./job-next.ts";
@@ -230,6 +230,28 @@ async function moved(
 const started = (result: Awaited<ReturnType<JobRuns["start"]>>): StartJobResult =>
   result.kind === "started" ? { kind: "started", application: String(result.application) } : result;
 
+function serveRecord(
+  window: BrowserWindow,
+  services: JobServices,
+  moves: Map<number, number>,
+): void {
+  handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, moves, move));
+  handle(window, CHANNELS.getRecord, ApplicationIdSchema, (id) =>
+    services.workspace(recordOf(services.files.folder, Number(id))),
+  );
+  handle(window, CHANNELS.checkPosting, ApplicationIdSchema, (id) =>
+    services.watch.opened(Number(id)),
+  );
+  handle(window, CHANNELS.savedCv, ApplicationIdSchema, (id) =>
+    savedPrint(services.workspace, services.files.folder, Number(id)),
+  );
+  handle(window, CHANNELS.showCvFile, ApplicationIdSchema, (id) =>
+    showCvFile(services.workspace, services.files.folder, Number(id), (file) =>
+      shell.showItemInFolder(file),
+    ),
+  );
+}
+
 /** Serves the runs of every application, each turn of which tells the page when its feed changes. */
 export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs, providers } = services;
@@ -283,14 +305,5 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
     messaged(services, message),
   );
-  handle(window, CHANNELS.moveApplication, MoveSchema, (move) => moved(services, moves, move));
-  handle(window, CHANNELS.getRecord, ApplicationIdSchema, (id) =>
-    services.workspace(recordOf(services.files.folder, Number(id))),
-  );
-  handle(window, CHANNELS.checkPosting, ApplicationIdSchema, (id) =>
-    services.watch.opened(Number(id)),
-  );
-  handle(window, CHANNELS.savedCv, ApplicationIdSchema, (id) =>
-    savedPrint(services.workspace, services.files.folder, Number(id)),
-  );
+  serveRecord(window, services, moves);
 }

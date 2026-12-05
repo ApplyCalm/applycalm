@@ -36,6 +36,8 @@ function Section({ title, children }: { readonly title: string; readonly childre
 export interface SavedCv {
   /** The CV as it printed, by its application's id. A caller keeps it the same function. */
   readonly read: (application: string) => Promise<PrintableCv>;
+  /** Reveals the saved resume.pdf file in the system file manager (live records only). */
+  readonly showFile?: (application: string) => Promise<void>;
   readonly shown: boolean;
 }
 
@@ -93,18 +95,31 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
           </span>
         </p>
         {savedCv === undefined ? null : (
-          <Button
-            kind="plain"
-            size="small"
-            aria-expanded={shown}
-            aria-controls={sheet}
-            onClick={() => {
-              setShown(!shown);
-              setAsked(true);
-            }}
-          >
-            {shown ? t("record.hideCv") : t("record.showCv")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              kind="plain"
+              size="small"
+              aria-expanded={shown}
+              aria-controls={sheet}
+              onClick={() => {
+                setShown(!shown);
+                setAsked(true);
+              }}
+            >
+              {shown ? t("record.hideCv") : t("record.showCv")}
+            </Button>
+            {savedCv.showFile === undefined ? null : (
+              <Button
+                kind="plain"
+                size="small"
+                onClick={() => {
+                  void savedCv.showFile?.(kept.id);
+                }}
+              >
+                {t("record.showCvFile")}
+              </Button>
+            )}
+          </div>
         )}
       </div>
       <div id={sheet} hidden={!shown}>

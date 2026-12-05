@@ -35,7 +35,8 @@ interface PageProps {
 
 /** The app's own pages. It opens on a new application (DESIGN.md). */
 function AppPage({ route, state, setAside }: PageProps) {
-  if (route === "settings") return <SettingsPage route={route} state={state} setAside={setAside} />;
+  if (route === "settings")
+    return <SettingsPage route={route} state={state} setAside={setAside} live />;
   if (route === "cv/import") return <ImportScreen route={route} state={state} />;
   if (route === "applications" || route.startsWith("applications/"))
     return <ApplicationsScreen route={route} state={state} />;

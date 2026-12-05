@@ -161,10 +161,13 @@ const BRIDGE_CALLS = [
   "closeTab",
   "confirmCodexProvider",
   "confirmJobProvider",
+  "copyDiagnostics",
   "cvSheet",
   "dismissErrors",
   "editSavedAnswer",
+  "exportWorkspace",
   "findCvEntries",
+  "getCodexStatus",
   "getErrors",
   "getJob",
   "getProfile",
@@ -175,6 +178,7 @@ const BRIDGE_CALLS = [
   "goForward",
   "handBack",
   "listApplications",
+  "listConfirmedSites",
   "listCvs",
   "listSavedAnswers",
   "moveApplication",
@@ -187,6 +191,7 @@ const BRIDGE_CALLS = [
   "removeCvFile",
   "removeFromProfile",
   "removeSavedAnswer",
+  "revokeConfirmedSite",
   "saveCertification",
   "saveContact",
   "saveCvImport",
@@ -197,6 +202,7 @@ const BRIDGE_CALLS = [
   "savedCv",
   "sendHeldForm",
   "sendJobMessage",
+  "showCvFile",
   "showErrorLog",
   "showTab",
   "skipJob",
@@ -304,5 +310,30 @@ void test("the page can load its own address again", LIMIT, async () => {
     await app.close();
   }
 });
+
+void test(
+  "live Settings shows Codex status, confirmed sites, and copies diagnostics in en and ar",
+  LIMIT,
+  async () => {
+    for (const [language, copyLabel, copiedText, sitesHeading] of [
+      ["en", "Copy diagnostics", "Diagnostics copied.", "Confirmed employer sites"],
+      ["ar", "نسخ معلومات التشخيص", "نُسخت معلومات التشخيص.", "مواقع أصحاب العمل المؤكَّدة"],
+    ] as const) {
+      const app = await startOnSettings(freshFolder(`settings-live-${language}`), {
+        language,
+        appearance: "light",
+      });
+      try {
+        await shown(app.page.getByRole("heading", { name: sitesHeading }));
+        const copyButton = app.page.getByRole("button", { name: copyLabel });
+        await shown(copyButton);
+        await copyButton.click();
+        await shown(app.page.getByText(copiedText, { exact: true }));
+      } finally {
+        await app.close();
+      }
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
