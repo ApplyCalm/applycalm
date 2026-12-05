@@ -34,6 +34,7 @@ import { type JobRuns, jobRuns } from "./job-run.ts";
 import { postingWatch, watchDaily } from "./posting-watch.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { serveProfile } from "./profile-ipc.ts";
+import { serveSettingsInfo } from "./settings-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
@@ -212,6 +213,27 @@ function serveJobRuns(
   return runs;
 }
 
+function serveSettings(
+  window: BrowserWindow,
+  loaded: Awaited<ReturnType<typeof readSettings>>,
+  settings: ReturnType<typeof settingsKeeper>,
+  text: i18n,
+): void {
+  handle(window, CHANNELS.getSettings, Schema.Undefined, () => ({
+    ...loaded,
+    settings: settings.current(),
+  }));
+  handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
+    const saved = await settings.change(change);
+    nativeTheme.themeSource = saved.appearance;
+    if (saved.language !== text.language) {
+      await text.changeLanguage(saved.language);
+      showMenu(text);
+    }
+    return saved;
+  });
+}
+
 async function start(): Promise<void> {
   if (fail === "start") throw new Error("A made-up failure as the app starts");
   // Beside the workspace, the data folder holds the settings, the tab's sign-ins and the runs.
@@ -234,19 +256,7 @@ async function start(): Promise<void> {
     if (window.isMinimized()) window.restore();
     reveal(window);
   });
-  handle(window, CHANNELS.getSettings, Schema.Undefined, () => ({
-    ...loaded,
-    settings: settings.current(),
-  }));
-  handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
-    const saved = await settings.change(change);
-    nativeTheme.themeSource = saved.appearance;
-    if (saved.language !== text.language) {
-      await text.changeLanguage(saved.language);
-      showMenu(text);
-    }
-    return saved;
-  });
+  serveSettings(window, loaded, settings, text);
   const folder = join(app.getPath("userData"), "workspace");
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
@@ -276,6 +286,7 @@ async function start(): Promise<void> {
   await workspace(endWorkingRuns);
   // A download the app left half saved when it last quit is not kept.
   await rm(downloadingIn(folder), { recursive: true, force: true });
+  serveSettingsInfo(window, { workspace, folder, codexEnv: codexEnv(process.env) });
   runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }

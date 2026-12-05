@@ -28,10 +28,16 @@ import type {
 } from "./profile.ts";
 import type { KeptRecord, Move } from "./record.ts";
 import type { LoadedSettings, Settings, SettingsChange } from "./settings.ts";
+import type { CodexStatus, ConfirmedSite, ExportResult } from "./settings-info.ts";
 
 export const CHANNELS = {
   getSettings: "settings:get",
   changeSettings: "settings:change",
+  getCodexStatus: "settings:codex-status",
+  listConfirmedSites: "settings:confirmed-sites",
+  revokeConfirmedSite: "settings:revoke-site",
+  copyDiagnostics: "settings:copy-diagnostics",
+  exportWorkspace: "settings:export-workspace",
   openPage: "browser:open",
   placeBrowser: "browser:place",
   goBack: "browser:back",
@@ -77,6 +83,7 @@ export const CHANNELS = {
   getRecord: "applications:record",
   checkPosting: "applications:check-posting",
   savedCv: "applications:saved-cv",
+  showCvFile: "applications:show-cv-file",
   listSavedAnswers: "answers:list",
   editSavedAnswer: "answers:edit",
   removeSavedAnswer: "answers:remove",
@@ -189,6 +196,18 @@ export interface ApplyCalmBridge {
   readonly checkPosting: (application: string) => Promise<void>;
   /** The CV application `application` sent, as Approve CV printed it. */
   readonly savedCv: (application: string) => Promise<PrintableCv>;
+  /** Reveals application `application`'s saved resume.pdf in the system file manager. */
+  readonly showCvFile: (application: string) => Promise<void>;
+  /** Detected Codex CLI version status against ApplyCalm's pinned version. */
+  readonly getCodexStatus: () => Promise<CodexStatus>;
+  /** Employer domains confirmed across applications, newest first. */
+  readonly listConfirmedSites: () => Promise<readonly ConfirmedSite[]>;
+  /** Revokes one confirmed employer domain by its id. */
+  readonly revokeConfirmedSite: (id: string) => Promise<void>;
+  /** Copies non-personal diagnostics to the clipboard and returns the copied text. */
+  readonly copyDiagnostics: () => Promise<string>;
+  /** Prompts for a folder and exports a backup copy of the workspace into it. */
+  readonly exportWorkspace: () => Promise<ExportResult>;
   /** Every answer the person saved on a question card, the one changed last first. */
   readonly listSavedAnswers: () => Promise<readonly SavedAnswer[]>;
   /** Keeps the person's new words for a saved answer. */

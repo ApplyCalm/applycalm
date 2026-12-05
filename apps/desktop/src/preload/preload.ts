@@ -18,6 +18,12 @@ import {
 import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseRecord } from "../shared/record.ts";
 import { parseLoadedSettings, parseSettings } from "../shared/settings.ts";
+import {
+  parseCodexStatus,
+  parseConfirmedSites,
+  parseDiagnosticsText,
+  parseExportResult,
+} from "../shared/settings-info.ts";
 
 async function answeredTrue(channel: string, input?: unknown): Promise<boolean> {
   return (await ipcRenderer.invoke(channel, input)) === true;
@@ -93,6 +99,15 @@ const bridge: ApplyCalmBridge = {
   checkPosting: (application) => done(CHANNELS.checkPosting, application),
   savedCv: async (application) =>
     parsePrintableCv(await ipcRenderer.invoke(CHANNELS.savedCv, application)),
+  showCvFile: (application) => done(CHANNELS.showCvFile, application),
+  getCodexStatus: async () => parseCodexStatus(await ipcRenderer.invoke(CHANNELS.getCodexStatus)),
+  listConfirmedSites: async () =>
+    parseConfirmedSites(await ipcRenderer.invoke(CHANNELS.listConfirmedSites)),
+  revokeConfirmedSite: (id) => done(CHANNELS.revokeConfirmedSite, id),
+  copyDiagnostics: async () =>
+    parseDiagnosticsText(await ipcRenderer.invoke(CHANNELS.copyDiagnostics)),
+  exportWorkspace: async () =>
+    parseExportResult(await ipcRenderer.invoke(CHANNELS.exportWorkspace)),
   listSavedAnswers: async () =>
     parseSavedAnswers(await ipcRenderer.invoke(CHANNELS.listSavedAnswers)),
   editSavedAnswer: (edit) => done(CHANNELS.editSavedAnswer, edit),

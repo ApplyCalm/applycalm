@@ -11,6 +11,7 @@ import { atWork, hrefOf, keptOf, listedOf } from "./live-record.ts";
 // The record reads its CV only when the person asks to see it.
 const SAVED_CV: SavedCv = {
   read: (application) => window.applycalm.savedCv(application),
+  showFile: (application) => window.applycalm.showCvFile(application),
   shown: false,
 };
 

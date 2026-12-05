@@ -61,3 +61,11 @@ export const storageLayer = (folder: string) => {
     ),
   );
 };
+
+/** Writes a consistent, private (0600) single-file SQLite backup to `targetFile`. */
+export const backupDatabase = (targetFile: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`VACUUM INTO ${targetFile}`;
+    yield* Effect.promise(() => restrictExistingFiles([targetFile]));
+  });

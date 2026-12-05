@@ -13,7 +13,32 @@
       "system": "Follow the system"
     },
     "saveFailed": "Your choice was not saved. Try again.",
-    "setAside": "Your settings could not be read, so they were reset. The old file is kept here:"
+    "setAside": "Your settings could not be read, so they were reset. The old file is kept here:",
+    "ai": {
+      "title": "AI tool",
+      "checking": "Checking Codex...",
+      "ready": "Codex {{version}} is ready.",
+      "wrongVersion": "Found {{found}}, but ApplyCalm needs Codex {{expected}}.",
+      "missing": "Codex was not found on PATH. Install Codex {{expected}} to run applications.",
+      "checkFailed": "Could not check Codex. Try again.",
+      "checkAgain": "Check again"
+    },
+    "sites": {
+      "title": "Confirmed employer sites",
+      "none": "No employer sites confirmed yet.",
+      "loadFailed": "Confirmed sites could not be read.",
+      "revoke": "Remove",
+      "revokeFailed": "Could not remove this site. Try again."
+    },
+    "data": {
+      "title": "Workspace data",
+      "export": "Export workspace",
+      "exported": "Saved a copy to:",
+      "exportFailed": "Export failed. Choose a folder outside the workspace and try again.",
+      "copyDiagnostics": "Copy diagnostics",
+      "copied": "Diagnostics copied.",
+      "copyFailed": "Could not copy diagnostics. Try again."
+    }
   },
   "menu": {
     "about": "About {{product}}",
@@ -71,6 +96,7 @@
     "cvSent": "CV sent",
     "showCv": "Show the CV",
     "hideCv": "Hide the CV",
+    "showCvFile": "Show CV file",
     "answers": "Answers given",
     "job": "Job description",
     "activity": "Activity",
