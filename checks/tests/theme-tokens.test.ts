@@ -2,19 +2,26 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findThemeTokenFaults } from "../theme-tokens.ts";
 
-void test("passes when light and dark :root declare the exact same CSS custom properties", () => {
+void test("passes across multiple dark media blocks and ignores print media :root rules", () => {
   const css = `
     :root, [data-site] {
       color-scheme: light;
       --surface: #f7f6f2;
       --ink: #1d1c1a;
     }
-    @media (prefers-color-scheme: dark) {
+    @media print {
       :root {
-        color-scheme: dark;
-        --surface: #161616;
-        --ink: #ededeb;
+        --print-only: #fff;
       }
+    }
+    @media (prefers-color-scheme: dark) {
+      .brand-mark { opacity: 0.9; }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --surface: #161616; }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --ink: #ededeb; }
     }
   `;
   assert.deepEqual(findThemeTokenFaults("packages/ui/src/styles.css", css), []);
