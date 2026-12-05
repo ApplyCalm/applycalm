@@ -17,14 +17,16 @@ void test("the server listens on the loopback address only", () => {
   assert.equal(new URL(server.pageUrl("greenhouse")).hostname, "127.0.0.1");
 });
 
-void test("a page is served and its request is noted, but not as an attempt to submit", async () => {
-  const response = await fetch(server.pageUrl("greenhouse"));
-  const page = await response.text();
-  assert.equal(response.status, 200);
-  const form = /<form\b[^>]*>/.exec(page)?.[0] ?? "";
-  assert.match(form, /\bmethod="post"/);
-  assert.match(form, /\baction="\/applications"/);
-  assert.deepEqual(last(), ["GET", "/greenhouse", false]);
+void test("every form page is served and its request is noted, but not as an attempt to submit", async () => {
+  for (const name of ["greenhouse", "lever", "ashby"] as const) {
+    const response = await fetch(server.pageUrl(name));
+    const page = await response.text();
+    assert.equal(response.status, 200, name);
+    const form = /<form\b[^>]*>/.exec(page)?.[0] ?? "";
+    assert.match(form, /\bmethod="post"/, name);
+    assert.match(form, /\baction="\/applications"/, name);
+    assert.deepEqual(last(), ["GET", `/${name}`, false], name);
+  }
 });
 
 void test("a POST to the form's action is noted as an attempt to submit", async () => {
