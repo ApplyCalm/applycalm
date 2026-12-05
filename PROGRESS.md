@@ -121,6 +121,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-05 Ignored build-time `glob` advisory GHSA-c6wh-w8c3-cv3g in `.github/workflows/security.yml` until `electron-builder` depends on `glob` 15.0.0 or later.
 - 2026-12-05 Parallelized checks, typecheck and tests, added incremental test-app builds, and documented the one-round council cadence in ENGINEERING.md.
-- 2026-12-05 Upgraded transitive `cross-spawn` from 7.1.0 to 7.1.2 in `bun.lock` to clear GHSA-w3gc-668g-rf8f.
