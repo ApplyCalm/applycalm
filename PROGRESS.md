@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: finished round-5 fixes on 121 (judge paths, CODEOWNERS, commit check); next 122 and 123, then build speedups.
+Now: `fix-closed-fit-and-stale-start`: closed unanswered fit card after posting closes (Next 64) and stopped stale link answers after leaving NewWorkspace (Next 45).
 
 ## Next
 
@@ -56,7 +56,7 @@ Now: finished round-5 fixes on 121 (judge paths, CODEOWNERS, commit check); next
 42. Give each application its own tab (Next 12). Today the app has one, so a run that starts stops the one at work, and an application's named hosts, kept in its page reader, are lost when another runs or the app restarts. Child tabs stay too, and download for the new one (Questions 23).
 43. Done (99).
 44. Test the path of `job-run.ts` no test runs: a turn whose start fails, which ends its run. A failing step needs a stand-in for the tab or the disk, which rule 19 does not allow.
-45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one. A link sent just before the person leaves the new application still opens its Workspace when the answer comes; CodeRabbit found both on pull request 71.
+45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one. Stale link race on leaving NewWorkspace fixed on 2026-12-05.
 46. Done on 2026-12-05.
 47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
 48. Keep the measured pass inside its 120 s limit as end-to-end files grow: on 2026-12-03 its light run took 104 s, and once timed out.
@@ -75,7 +75,7 @@ Now: finished round-5 fixes on 121 (judge paths, CODEOWNERS, commit check); next
 61. Done (112).
 62. Let an act change nothing when its turn ends during Playwright's own wait, up to `ACT_MS` (112).
 63. Find why the Arabic CV print and two `snapshot.e2e.ts` reads timed out in a full run on 2026-12-03 and passed alone (rule 18).
-64. Answer what the councils on 113, 114 and 119 left, listed on their pull requests: a fit card never answered still offers Tailor and fill once its posting closed (§6.3), and the guard's lesser findings (§4.4).
+64. Unanswered fit card after posting closed fixed on 2026-12-05 (§6.3). Still to check: the guard's lesser findings from councils on 113, 114 and 119 (§4.4).
 65. `playbooks/greenhouse.md` fitted to the guard on 2026-12-05. Still to do: draw the feed when the guard gives the tab and the agent never calls `ac_handoff`, where only the browser bar says so.
 66. Folder modes (0700) done (123); file modes (0600) done (130).
 67. Find why `held.e2e.ts`'s tab host ran past its 120 s in a full run on 2026-12-04, when it passes alone in about a second (rule 18), as Next 63 asks of `snapshot.e2e.ts`.
@@ -128,4 +128,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-05 Ignored build-time `glob` advisory GHSA-c6wh-w8c3-cv3g in `.github/workflows/security.yml` until `electron-builder` depends on `glob` 15.0.0 or later.
+- 2026-12-05 Closed unanswered fit cards once a posting closes before applying (Next 64) and ignored late `startJob` answers after leaving NewWorkspace (Next 45).

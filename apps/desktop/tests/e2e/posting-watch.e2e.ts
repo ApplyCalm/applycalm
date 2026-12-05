@@ -96,6 +96,22 @@ void test(
       await openAgain(page);
       await untilSettled(page);
       assert.equal(await tailor.count(), 0, "the header still offers Tailor and fill");
+      const feed = page.locator("[data-part=feed]");
+      assert.equal(
+        await feed.getByRole("button", { name: say("fit.tailor") }).count(),
+        0,
+        "the fit card still offers Tailor and fill",
+      );
+      assert.equal(
+        await feed.getByRole("button", { name: say("fit.skip") }).count(),
+        0,
+        "the fit card still offers Skip",
+      );
+      assert.equal(
+        await feed.getByRole("radio").count(),
+        0,
+        "the fit card still offers CV choices",
+      );
       // The person's message is kept, and no turn starts for a settled application.
       const before = (await runsShown(page)).length;
       await page.evaluate(

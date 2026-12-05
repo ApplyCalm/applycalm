@@ -71,6 +71,7 @@ function fitCard(event: Extract<FeedEvent, { kind: "fit" }>, view: JobView): Fee
     strengths: (view.fit?.strengths ?? []).map(asWritten),
     gaps: (view.fit?.gaps ?? []).map(asWritten),
     chosen: false,
+    ...(closingOf(view) === undefined ? {} : { closed: true as const }),
   };
 }
 
@@ -279,9 +280,10 @@ function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
 
 /** Whether the latest fit card waits on the person's choice, as again once they moved a skipped one back. */
 function fitWaits(view: JobView): boolean {
+  if (closingOf(view) !== undefined) return false;
   const last = view.runs.flatMap((run) => run.events).findLast(onCard);
   if (last?.kind === "fit") return true;
-  return last?.kind === "skip" && atWork(view.application.status) && closingOf(view) === undefined;
+  return last?.kind === "skip" && atWork(view.application.status);
 }
 
 /** Whether the tailored CV waits on the person's approval. */
