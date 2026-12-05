@@ -70,7 +70,7 @@ async function fill(
 const noteIncomplete = (application: number) =>
   Effect.gen(function* () {
     const last = (yield* runsOf(application)).at(-1);
-    if (last === undefined) return;
+    if (last === undefined || last.state !== "ended") return;
     const at = new Date(yield* Clock.currentTimeMillis).toISOString();
     yield* append(last.id, [{ kind: "ended", reason: "stopped", at }]);
   });

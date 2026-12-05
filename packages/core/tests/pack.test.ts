@@ -260,48 +260,16 @@ void test("pack and email refuse wrong route, unapproved CV, and ended runs", as
 
 void test("EmailDraftInput and mailtoUrl refuse header injection and non-email recipients", () => {
   const decodeEmail = Schema.decodeUnknownSync(EmailDraftInput);
-  assert.throws(() =>
-    decodeEmail({
-      to: "careers@cedarloom.example?bcc=evil@attacker.example",
-      subject: "Hi",
-      body: "Body",
-    }),
-  );
-  assert.throws(() =>
-    decodeEmail({
-      to: "careers@cedarloom.example",
-      subject: "Hi\r\nBcc: evil@attacker.example",
-      body: "Body",
-    }),
-  );
-  assert.throws(() =>
-    decodeEmail({
-      to: "a%3Fbcc%3Devil@cedarloom.example",
-      subject: "Hi",
-      body: "Body",
-    }),
-  );
-  assert.throws(() =>
-    decodeEmail({
-      to: "hr\u202e@cedarloom.example",
-      subject: "Hi",
-      body: "Body",
-    }),
-  );
-  assert.throws(() =>
-    decodeEmail({
-      to: "careers@cedarloom.example",
-      subject: "Hi\u2028Next",
-      body: "Body",
-    }),
-  );
-  assert.throws(() =>
-    decodeEmail({
-      to: "careers@cedarloom.example",
-      subject: "Hi",
-      body: "Hello\x00world",
-    }),
-  );
+  const badDrafts = [
+    { to: "careers@cedarloom.example?bcc=evil@attacker.example", subject: "Hi", body: "Body" },
+    { to: "careers@cedarloom.example", subject: "Hi\r\nBcc: evil@attacker.example", body: "Body" },
+    { to: "jobs#team@cedarloom.example", subject: "Hi", body: "Body" },
+    { to: "a%3Fbcc%3Devil@cedarloom.example", subject: "Hi", body: "Body" },
+    { to: "hr\u202e@cedarloom.example", subject: "Hi", body: "Body" },
+    { to: "careers@cedarloom.example", subject: "Hi\u2028Next", body: "Body" },
+    { to: "careers@cedarloom.example", subject: "Hi", body: "Hello\x00world" },
+  ];
+  for (const draft of badDrafts) assert.throws(() => decodeEmail(draft));
   assert.throws(
     () => mailtoUrl({ to: "javascript:alert(1)", subject: "Hi", body: "Body" }),
     InvalidEmailDraft,

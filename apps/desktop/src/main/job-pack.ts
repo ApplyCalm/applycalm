@@ -84,7 +84,8 @@ export async function openEmailDraft(
   const draft = await workspace(latestEmailDraft(id));
   if (draft === undefined) throw new Error(`Application ${id} has no saved email draft.`);
   const { url, bodyOmitted } = mailtoUrl(draft);
-  if (bodyOmitted) await copyText?.(draft.body);
+  const bodyCopied = bodyOmitted && copyText !== undefined;
+  if (bodyCopied) await copyText(draft.body);
   await openExternal(url);
-  return { bodyCopied: bodyOmitted };
+  return { bodyCopied };
 }
