@@ -164,8 +164,8 @@ export interface JobRuns {
    * hands the tab over, so the form is cancelled.
    */
   readonly heldFor: (tabId?: number) => number | undefined;
-  /** Gives the person the tab a turn drives, as a button the guard refused does. */
-  readonly givePersonTab: () => void;
+  /** Gives the person the tab `application`'s turn drives (or all when omitted). */
+  readonly givePersonTab: (application?: number) => void;
 }
 
 /** What every turn of the runs shares. */
@@ -321,7 +321,10 @@ async function leaveWork(
   // from one status out of work to another, or one that fails, drops none.
   const leaving = AT_WORK.includes(await runs.options.workspace(statusOf(application)));
   await move();
-  if (leaving) dropForms();
+  if (leaving) {
+    dropForms(tabOwners.tabsOfOwner(application));
+    tabOwners.forgetOwner(application);
+  }
   return true;
 }
 
@@ -343,11 +346,18 @@ function heldFor(runs: Runs, lastUser: number | undefined, tabId?: number): numb
   return runs.working.size === 0 ? lastUser : undefined;
 }
 
-/** Gives the person the tab each turn drives, and tells the page. */
-function givePersonTab(runs: Runs): void {
-  for (const [application, driven] of runs.driven) {
+/** Gives the person the tab `application`'s turn drives (or all when omitted), and tells the page. */
+function givePersonTab(runs: Runs, application?: number): void {
+  if (application !== undefined) {
+    const driven = runs.driven.get(application);
+    if (driven === undefined) return;
     driven.owner.toPerson();
     runs.options.changed(application);
+    return;
+  }
+  for (const [id, driven] of runs.driven) {
+    driven.owner.toPerson();
+    runs.options.changed(id);
   }
 }
 
@@ -380,15 +390,18 @@ function readerManager(tab: () => WebContents) {
     currentApplication: () => reading?.application,
     readerFor: async (application: number) => {
       const page = tab();
-      tabOwners.bindPrimary(page.id, application);
-      if (reading?.application === application) return reading.reader;
+      if (reading?.application === application) {
+        tabOwners.bindPrimary(page.id, application);
+        return reading.reader;
+      }
       if (reading !== undefined) {
         hostsByApp.set(reading.application, new Set(reading.reader.namedHosts()));
         await reading.reader.close();
       }
+      tabOwners.bindPrimary(page.id, application);
       reading = {
         application,
-        reader: pageReaderFor(page, READ_LIMIT_MS, hostsByApp.get(application) ?? []),
+        reader: pageReaderFor(page, READ_LIMIT_MS, hostsByApp.get(application) ?? [], application),
       };
       return reading.reader;
     },
@@ -435,7 +448,8 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     settle: async (application) => {
       await starting.idle();
       await stopTurn(runs, application, "postingClosed");
-      dropForms();
+      dropForms(tabOwners.tabsOfOwner(application));
+      tabOwners.forgetOwner(application);
     },
     working: (application) => working.has(application),
     anyWorking: () => working.size > 0,
@@ -452,7 +466,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
         : readers.currentApplication(),
     personDrives: () => personDrives(runs),
     heldFor: (tabId) => heldFor(runs, readers.currentApplication(), tabId),
-    givePersonTab: () => givePersonTab(runs),
+    givePersonTab: (application) => givePersonTab(runs, application),
   };
 }
 

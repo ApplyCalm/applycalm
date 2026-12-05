@@ -156,12 +156,13 @@ export function sendForm(id: string): boolean {
 }
 
 /**
- * Drops every form held, in every tab, as Hand back, a turn that uses the tab, a move out of work
- * and a closed posting do (§4.4). A tab that shows no page, which a page opened only to send its
- * form, closes.
+ * Drops every form held (or only those in `tabs`, when given), as Hand back, a turn that uses the
+ * tab, a move out of work and a closed posting do (§4.4). A tab that shows no page, which a page
+ * opened only to send its form, closes.
  */
-export function dropForms(): void {
+export function dropForms(tabs?: ReadonlySet<number>): void {
   for (const holding of held.values()) {
+    if (tabs !== undefined && !tabs.has(holding.form.tab)) continue;
     forget(holding);
     if (!showsNothing(holding.page)) lapsed.set(holding.page, holding.form.id);
     cancelForm(holding.page, holding.answer);

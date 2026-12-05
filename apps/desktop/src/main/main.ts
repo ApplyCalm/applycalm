@@ -267,7 +267,7 @@ async function start(): Promise<void> {
   const held = heldLines({
     workspace,
     lineFor: (tabId?: number) => runs?.heldFor(tabId),
-    toPerson: () => runs?.givePersonTab(),
+    toPerson: (application: number) => runs?.givePersonTab(application),
     changed: changedIn(window),
   });
   const browser = serveBrowser(window, {
