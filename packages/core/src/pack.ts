@@ -1,13 +1,14 @@
 // Prepared packs for job-board-only applications (PRD Journey C1) and email drafts for email
-// routes (PRD Journey C2). Each verifies workspace containment, rejects symlinks, records one
-// event in SQLite, and writes a 0600 JSON file in the application's folder (ARCHITECTURE §3.6).
-import { lstat, realpath } from "node:fs/promises";
-import { join, relative, resolve, sep } from "node:path";
+// routes (PRD Journey C2). Each verifies workspace containment, rejects symlinks, stages a 0600
+// temp file without following symlinks, commits SQLite, and renames the file into place.
+import { randomBytes } from "node:crypto";
+import { constants } from "node:fs";
+import { lstat, open, realpath, rename, unlink } from "node:fs/promises";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { applicationFolder } from "./applications.ts";
 import { JobNotRecorded } from "./fit.ts";
-import { writePrivateFile } from "./private-file.ts";
 import { append, atWork, changeStatus, RunNotFound, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -15,12 +16,15 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 // Keeps mailto: URIs safely under OS URL caps (notably Windows ShellExecute ~2083 chars).
 export const MAILTO_MAX_LENGTH = 2000;
 
-const LOCAL_CHARS = /^[A-Za-z0-9.!#$'*+\-_]+$/;
+const LOCAL_CHARS = /^[A-Za-z0-9.!$'*+\-_]+$/;
 const DOMAIN_LABEL = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+const PRIVATE_MODE = 0o600;
+const NOFOLLOW_FLAGS =
+  constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0);
 
 /**
  * Linear-time printable-ASCII single email validator. Blocks whitespace, control characters,
- * bidi/invisible Unicode, query delimiters (`?&#`), `%`, `/`, `:`, `=`, and address lists.
+ * bidi/invisible Unicode, URI delimiters (`?&#`), `%`, `/`, `:`, `=`, and address lists.
  */
 function isValidEmail(value: string): boolean {
   if (value.length < 3 || value.length > 320) return false;
@@ -99,20 +103,28 @@ export class InvalidEmailDraft extends Data.TaggedError("InvalidEmailDraft")<{
 const isMissing = (error: unknown): boolean =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
 
+function isInside(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
 /**
- * Verifies that `dir` resolves strictly inside `<workspace>/applications` and that `fileName`
- * inside it is not a symbolic link before writing.
+ * Verifies that `<workspace>/applications` and `dir` are real directories strictly inside
+ * `workspace` (blocking Unix symlinks and cross-drive Windows paths) and that `fileName` is not a
+ * symbolic link before writing.
  */
 async function containedTargetPath(
   workspace: string,
   dir: string,
   fileName: "pack.json" | "email.json",
 ): Promise<string> {
-  const appsRoot = await realpath(resolve(workspace, "applications"));
-  const targetDir = await realpath(resolve(workspace, dir));
-  const rel = relative(appsRoot, targetDir);
-  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || rel.startsWith("/"))
-    throw new UnsafePath({ path: dir });
+  const workspaceRoot = await realpath(resolve(workspace));
+  const appsPath = resolve(workspaceRoot, "applications");
+  if ((await lstat(appsPath)).isSymbolicLink()) throw new UnsafePath({ path: appsPath });
+  const appsRoot = await realpath(appsPath);
+  if (!isInside(workspaceRoot, appsRoot)) throw new UnsafePath({ path: appsPath });
+  const targetDir = await realpath(resolve(workspaceRoot, dir));
+  if (!isInside(appsRoot, targetDir)) throw new UnsafePath({ path: dir });
   const targetFile = join(targetDir, fileName);
   try {
     const info = await lstat(targetFile);
@@ -121,6 +133,37 @@ async function containedTargetPath(
     if (!isMissing(error)) throw error;
   }
   return targetFile;
+}
+
+/** Writes `data` to a private 0600 temp file beside `target` using O_EXCL and O_NOFOLLOW. */
+async function stagePrivateFile(target: string, data: string): Promise<string> {
+  const temp = `${target}.${randomBytes(8).toString("hex")}.tmp`;
+  const handle = await open(temp, NOFOLLOW_FLAGS, PRIVATE_MODE);
+  try {
+    await handle.chmod(PRIVATE_MODE);
+    await handle.writeFile(data, "utf8");
+    await handle.sync();
+  } catch (error) {
+    await handle.close();
+    await unlink(temp).catch(() => undefined);
+    throw error;
+  }
+  await handle.close();
+  return temp;
+}
+
+/** Atomically replaces `target` with `staged`, refusing symlinks and cleaning up on failure. */
+async function commitStaged(staged: string, target: string): Promise<void> {
+  try {
+    const info = await lstat(target);
+    if (info.isSymbolicLink() || !info.isFile()) throw new UnsafePath({ path: target });
+  } catch (error) {
+    if (!isMissing(error)) {
+      await unlink(staged).catch(() => undefined);
+      throw error;
+    }
+  }
+  await rename(staged, target);
 }
 
 const RunRoute = Schema.Struct({
@@ -162,8 +205,8 @@ const resolveSafeTarget = (workspace: string, dir: string, fileName: "pack.json"
 
 /**
  * Validates and prepares a job-board pack for run `runId`: verifies `board_only` route, an
- * approved CV, no prior pack, and a safe non-symlink target path; commits SQLite first, then
- * writes `pack.json` with mode 0600.
+ * approved CV, no prior pack, and a safe non-symlink target path; stages the 0600 file, commits
+ * SQLite, then atomically renames `pack.json` into place (unlinking the staged file on rollback).
  */
 export const preparePack = (workspace: string, runId: number, input: PackInput) =>
   Effect.gen(function* () {
@@ -175,26 +218,30 @@ export const preparePack = (workspace: string, runId: number, input: PackInput) 
       return yield* new WrongRoute({ id: application, expected: "board_only", actual: route });
     const dir = yield* applicationFolder(application);
     if (dir === null) return yield* new JobNotRecorded({ id: application });
+    const file = yield* approvedCvFile(application, "pack");
     const target = yield* resolveSafeTarget(workspace, dir, "pack.json");
-    const file = yield* sql.withTransaction(
-      Effect.gen(function* () {
-        yield* atWork(runId);
-        const approved = yield* approvedCvFile(application, "pack");
-        const payload = { file: approved, answers: input.answers, note: input.note, at: happened };
-        yield* append(runId, [{ kind: "pack", ...payload }]);
-        yield* changeStatus(application, "ready");
-        return approved;
-      }),
-    );
     const payload = { file, answers: input.answers, note: input.note, at: happened };
-    yield* Effect.promise(() => writePrivateFile(target, `${JSON.stringify(payload, null, 2)}\n`));
+    const staged = yield* Effect.promise(() =>
+      stagePrivateFile(target, `${JSON.stringify(payload, null, 2)}\n`),
+    );
+    yield* sql
+      .withTransaction(
+        Effect.gen(function* () {
+          yield* atWork(runId);
+          yield* approvedCvFile(application, "pack");
+          yield* append(runId, [{ kind: "pack", ...payload }]);
+          yield* changeStatus(application, "ready");
+        }),
+      )
+      .pipe(Effect.tapError(() => Effect.promise(() => unlink(staged).catch(() => undefined))));
+    yield* Effect.promise(() => commitStaged(staged, target));
     return { file, answers: input.answers, note: input.note };
   });
 
 /**
  * Validates and saves an application email draft for run `runId`: verifies `email` route, an
- * approved CV, no prior draft, and a safe non-symlink target path; commits SQLite first, then
- * writes `email.json` with mode 0600.
+ * approved CV, no prior draft, and a safe non-symlink target path; stages the 0600 file, commits
+ * SQLite, then atomically renames `email.json` into place (unlinking the staged file on rollback).
  */
 export const keepEmailDraft = (workspace: string, runId: number, input: EmailDraftInput) =>
   Effect.gen(function* () {
@@ -206,19 +253,23 @@ export const keepEmailDraft = (workspace: string, runId: number, input: EmailDra
       return yield* new WrongRoute({ id: application, expected: "email", actual: route });
     const dir = yield* applicationFolder(application);
     if (dir === null) return yield* new JobNotRecorded({ id: application });
+    const file = yield* approvedCvFile(application, "emailDraft");
     const target = yield* resolveSafeTarget(workspace, dir, "email.json");
-    const file = yield* sql.withTransaction(
-      Effect.gen(function* () {
-        yield* atWork(runId);
-        const approved = yield* approvedCvFile(application, "emailDraft");
-        const payload = { ...input, file: approved, at: happened };
-        yield* append(runId, [{ kind: "emailDraft", ...payload }]);
-        yield* changeStatus(application, "ready");
-        return approved;
-      }),
-    );
     const payload = { ...input, file, at: happened };
-    yield* Effect.promise(() => writePrivateFile(target, `${JSON.stringify(payload, null, 2)}\n`));
+    const staged = yield* Effect.promise(() =>
+      stagePrivateFile(target, `${JSON.stringify(payload, null, 2)}\n`),
+    );
+    yield* sql
+      .withTransaction(
+        Effect.gen(function* () {
+          yield* atWork(runId);
+          yield* approvedCvFile(application, "emailDraft");
+          yield* append(runId, [{ kind: "emailDraft", ...payload }]);
+          yield* changeStatus(application, "ready");
+        }),
+      )
+      .pipe(Effect.tapError(() => Effect.promise(() => unlink(staged).catch(() => undefined))));
+    yield* Effect.promise(() => commitStaged(staged, target));
     return { ...input, file };
   });
 
