@@ -203,5 +203,22 @@ export const RunEvent = Schema.Union([
    * when the app quit says it had no answer.
    */
   Schema.Struct({ kind: Schema.Literal("heldLetGo"), form: Schema.String, ...at }),
+  /** The prepared pack for a job-board-only application (PRD, Journey C1). */
+  Schema.Struct({
+    kind: Schema.Literal("pack"),
+    file: Schema.String,
+    answers: Schema.Array(Schema.Struct({ question: Schema.String, answer: Schema.String })),
+    note: Schema.String,
+    ...at,
+  }),
+  /** The drafted application email for an email route (PRD, Journey C2). */
+  Schema.Struct({
+    kind: Schema.Literal("emailDraft"),
+    to: Schema.String,
+    subject: Schema.String,
+    body: Schema.String,
+    file: Schema.String,
+    ...at,
+  }),
 ]);
 export type RunEvent = typeof RunEvent.Type;

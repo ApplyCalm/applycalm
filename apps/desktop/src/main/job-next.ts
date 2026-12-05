@@ -11,6 +11,7 @@ import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFitTools } from "@applycalm/harness-bridge/tools/server";
 import { fillingTurn } from "./job-fill.ts";
+import { emailTurnScope, packTurnScope } from "./job-pack.ts";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import { tailoringTurn } from "./job-tailor.ts";
 import type { Workspace } from "./workspace.ts";
@@ -82,6 +83,8 @@ async function fitAfter(
   }
   if (due === "tailor") await tailor(next, application, link, run);
   if (due === "fill") await fill(next, application, link, run);
+  if (due === "pack") await run(await packTurnScope(next, application, link));
+  if (due === "email") await run(await emailTurnScope(next, application, link));
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
   const turn = fitTurn(job, await messagesTo(next, application));

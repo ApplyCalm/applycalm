@@ -1,0 +1,245 @@
+// Prepared packs (Journey C1) and email drafts (Journey C2): stored as 0600 JSON files in the
+// application's folder and recorded as run events after Approve CV (ARCHITECTURE §3.6).
+import assert from "node:assert/strict";
+import { readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { Effect, Layer, Schema } from "effect";
+import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
+import { addApplication, applicationFolder, recordJob, statusOf } from "../src/applications.ts";
+import { addCv } from "../src/cvs.ts";
+import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
+import {
+  CvNotApproved,
+  EmailDraftInput,
+  InvalidEmailDraft,
+  keepEmailDraft,
+  latestEmailDraft,
+  mailtoUrl,
+  PackInput,
+  preparePack,
+  WrongRoute,
+} from "../src/pack.ts";
+import { addEntry } from "../src/profile.ts";
+import { endRun, proposeRoute, RunEnded, runsOf, startRun } from "../src/runs.ts";
+import { storageLayer } from "../src/storage.ts";
+import { approveTailoring, keepTailoring } from "../src/tailor.ts";
+import { inFolder, run } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const JOB = {
+  company: "Cedar Loom",
+  role: "Frontend Engineer",
+  description: "Apply via email to careers@cedarloom.example or through the regional board.",
+  fit: { strengths: ["Matches TypeScript work"], gaps: [] },
+};
+const ENTRY = {
+  type: "role" as const,
+  org: "Harbor Grid",
+  title: "Frontend Engineer",
+  startDate: "2022-01",
+  endDate: null,
+  bullets: ["Built accessible design systems for web apps"],
+  skills: ["TypeScript", "React"],
+  useInCvs: true,
+  roleId: null,
+};
+const CV = {
+  name: "Frontend CV",
+  language: "en",
+  title: "Frontend engineer",
+  summary: "Frontend engineer focused on accessible interfaces.",
+  template: "clean-classic",
+};
+
+const NOW = Date.UTC(2026, 11, 5, 10, 0);
+const withClock = (folder: string) => Layer.merge(storageLayer(folder), TestClock.layer());
+const atTime = <A, E>(
+  folder: string,
+  at: number,
+  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
+) => run(withClock(folder), TestClock.setTime(at).pipe(Effect.andThen(effect)));
+const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+  run(storageLayer(folder), Effect.flip(effect));
+
+/** Sets up an application routed as `kind`, with an approved CV when `approved` is true. */
+async function setup(folder: string, kind: "board_only" | "email", approved = true) {
+  const application = await atTime(
+    folder,
+    NOW,
+    addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: "https://jobs.example.com/cedar-loom/frontend",
+      status: "in_progress",
+    }),
+  );
+  await atTime(folder, NOW, recordJob(folder, application, JOB));
+  const entry = await atTime(folder, NOW, addEntry(ENTRY));
+  const cv = await atTime(folder, NOW, addCv({ ...CV, entryIds: [entry] }));
+  const firstRun = await atTime(folder, NOW, startRun(application, "codex"));
+  await atTime(
+    folder,
+    NOW + 1000,
+    proposeRoute(firstRun, { kind, evidence: "Found on the posting." }),
+  );
+  await atTime(folder, NOW + 2000, proposeCv(firstRun, { cv, reasons: ["Fits the role"] }));
+  await atTime(folder, NOW + 3000, chooseCv(application, cv));
+  await atTime(folder, NOW + 4000, keepTailoring(firstRun, []));
+  if (approved) await atTime(folder, NOW + 5000, approveTailoring(application, [], "resume.pdf"));
+  await atTime(folder, NOW + 6000, endRun(firstRun, "ended"));
+  const nextRun = await atTime(folder, NOW + 7000, startRun(application, "codex"));
+  return { application, runId: nextRun };
+}
+
+void test("board_only route asks for a pack turn after Approve CV, then saves pack.json privately", async () => {
+  await inFolder(async (folder) => {
+    const { application, runId } = await setup(folder, "board_only");
+    assert.equal(await atTime(folder, NOW + 8000, dueTurn(application)), "pack");
+
+    const saved = await atTime(
+      folder,
+      NOW + 9000,
+      preparePack(folder, runId, {
+        answers: [
+          {
+            question: "Why Cedar Loom?",
+            answer: "Your work on accessible web apps fits my background at Harbor Grid.",
+          },
+        ],
+        note: "Attach resume.pdf on the board form and paste the drafted answer.",
+      }),
+    );
+
+    assert.equal(saved.file, "resume.pdf");
+    assert.equal(await atTime(folder, NOW + 10_000, statusOf(application)), "ready");
+    assert.equal(await atTime(folder, NOW + 10_000, dueTurn(application)), "none");
+
+    const dir = await atTime(folder, NOW + 10_000, applicationFolder(application));
+    assert.notEqual(dir, null);
+    const packFile = join(folder, dir ?? "", "pack.json");
+    const parsed = Schema.decodeUnknownSync(
+      Schema.fromJsonString(
+        Schema.Struct({
+          file: Schema.String,
+          answers: Schema.Array(Schema.Struct({ question: Schema.String, answer: Schema.String })),
+          note: Schema.String,
+        }),
+      ),
+    )(await readFile(packFile, "utf8"));
+    assert.equal(parsed.file, "resume.pdf");
+    assert.equal(parsed.answers.length, 1);
+    if (process.platform !== "win32")
+      assert.equal((await stat(packFile)).mode & 0o777, 0o600, "pack.json must be 0600");
+
+    const events = (await atTime(folder, NOW + 10_000, runsOf(application))).flatMap(
+      (r) => r.events,
+    );
+    const packEvent = events.findLast((event) => event.kind === "pack");
+    assert.equal(packEvent?.kind, "pack");
+    assert.equal(packEvent?.answers.length, 1);
+  });
+});
+
+void test("email route asks for an email turn after Approve CV, saves email.json privately, and builds safe mailto", async () => {
+  await inFolder(async (folder) => {
+    const { application, runId } = await setup(folder, "email");
+    assert.equal(await atTime(folder, NOW + 8000, dueTurn(application)), "email");
+
+    const saved = await atTime(
+      folder,
+      NOW + 9000,
+      keepEmailDraft(folder, runId, {
+        to: "careers@cedarloom.example",
+        subject: "Application: Frontend Engineer",
+        body: "Hello Cedar Loom team,\n\nPlease find my tailored CV attached.",
+      }),
+    );
+
+    assert.equal(saved.file, "resume.pdf");
+    assert.equal(await atTime(folder, NOW + 10_000, statusOf(application)), "ready");
+    assert.equal(await atTime(folder, NOW + 10_000, dueTurn(application)), "none");
+
+    const dir = await atTime(folder, NOW + 10_000, applicationFolder(application));
+    const emailFile = join(folder, dir ?? "", "email.json");
+    const parsed = Schema.decodeUnknownSync(
+      Schema.fromJsonString(
+        Schema.Struct({
+          to: Schema.String,
+          subject: Schema.String,
+          body: Schema.String,
+          file: Schema.String,
+        }),
+      ),
+    )(await readFile(emailFile, "utf8"));
+    assert.equal(parsed.to, "careers@cedarloom.example");
+    if (process.platform !== "win32")
+      assert.equal((await stat(emailFile)).mode & 0o777, 0o600, "email.json must be 0600");
+
+    const latest = await atTime(folder, NOW + 10_000, latestEmailDraft(application));
+    assert.notEqual(latest, undefined);
+    assert.equal(
+      mailtoUrl(latest ?? { to: "", subject: "", body: "" }),
+      "mailto:careers%40cedarloom.example?subject=Application%3A%20Frontend%20Engineer&body=Hello%20Cedar%20Loom%20team%2C%0A%0APlease%20find%20my%20tailored%20CV%20attached.",
+    );
+  });
+});
+
+void test("pack and email refuse wrong route, unapproved CV, and ended runs", async () => {
+  await inFolder(async (folder) => {
+    const board = await setup(folder, "board_only");
+    const wrongForEmail = await failure(
+      folder,
+      keepEmailDraft(folder, board.runId, {
+        to: "careers@cedarloom.example",
+        subject: "Hello",
+        body: "Body",
+      }),
+    );
+    assert.equal(wrongForEmail instanceof WrongRoute, true);
+
+    const unapproved = await setup(folder, "board_only", false);
+    const noCv = await failure(
+      folder,
+      preparePack(folder, unapproved.runId, { answers: [], note: "Ready." }),
+    );
+    assert.equal(noCv instanceof CvNotApproved, true);
+
+    await atTime(folder, NOW + 9000, endRun(board.runId, "ended"));
+    const ended = await failure(
+      folder,
+      preparePack(folder, board.runId, { answers: [], note: "Late." }),
+    );
+    assert.equal(ended instanceof RunEnded, true);
+  });
+});
+
+void test("EmailDraftInput and mailtoUrl refuse header injection and non-email recipients", () => {
+  const decodeEmail = Schema.decodeUnknownSync(EmailDraftInput);
+  assert.throws(() =>
+    decodeEmail({
+      to: "careers@cedarloom.example?bcc=evil@attacker.example",
+      subject: "Hi",
+      body: "Body",
+    }),
+  );
+  assert.throws(() =>
+    decodeEmail({
+      to: "careers@cedarloom.example",
+      subject: "Hi\r\nBcc: evil@attacker.example",
+      body: "Body",
+    }),
+  );
+  assert.throws(
+    () => mailtoUrl({ to: "javascript:alert(1)", subject: "Hi", body: "Body" }),
+    InvalidEmailDraft,
+  );
+  assert.throws(
+    () => mailtoUrl({ to: "a@b.example, c@d.example", subject: "Hi", body: "Body" }),
+    InvalidEmailDraft,
+  );
+  const decodePack = Schema.decodeUnknownSync(PackInput);
+  assert.deepEqual(decodePack({ answers: [], note: "Ready" }), { answers: [], note: "Ready" });
+});

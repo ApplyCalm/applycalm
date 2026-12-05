@@ -18,6 +18,10 @@ export interface RunActions {
   readonly move: (status: Status) => void;
   /** Send it on the line of the form `form` the guard held (ARCHITECTURE §4.4). */
   readonly sendHeldForm: (form: string) => void;
+  /** Reveals the saved tailored CV file in the system file manager. */
+  readonly showCvFile?: () => Promise<void>;
+  /** Opens the saved email draft in the person's own mail app. */
+  readonly openEmailDraft?: () => Promise<void>;
 }
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);

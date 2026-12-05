@@ -40,6 +40,7 @@ import { savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
 import { messagesTo } from "./job-next.ts";
+import { openEmailDraft } from "./job-pack.ts";
 import type { JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { PostingWatch } from "./posting-watch.ts";
@@ -249,6 +250,9 @@ function serveRecord(
     showCvFile(services.workspace, services.files.folder, Number(id), (file) =>
       shell.showItemInFolder(file),
     ),
+  );
+  handle(window, CHANNELS.openEmailDraft, ApplicationIdSchema, (id) =>
+    openEmailDraft(services.workspace, Number(id), (url) => shell.openExternal(url)),
   );
 }
 
