@@ -31,39 +31,42 @@ function customProperties(block: string): Set<string> {
   return props;
 }
 
-function extractDarkRoot(css: string): { readonly darkBody: string; readonly withoutDark: string } {
-  const mediaMatch = /@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{/.exec(css);
-  if (mediaMatch === null || mediaMatch.index === undefined) {
-    return { darkBody: "", withoutDark: css };
-  }
-  const open = mediaMatch.index + mediaMatch[0].length - 1;
-  const close = matchingBrace(css, open);
-  const inner = css.slice(open + 1, close);
-  const rootMatch = /:root\b[^{]*\{/.exec(inner);
-  let darkBody = "";
-  if (rootMatch !== null && rootMatch.index !== undefined) {
-    const rootOpen = rootMatch.index + rootMatch[0].length - 1;
-    darkBody = inner.slice(rootOpen + 1, matchingBrace(inner, rootOpen));
-  }
-  const withoutDark = `${css.slice(0, mediaMatch.index)}${css.slice(close + 1)}`;
-  return { darkBody, withoutDark };
-}
-
-function extractLightRoot(cssWithoutDark: string): string {
+/** Collects every `:root` rule body inside a CSS fragment (matching bare `:root` selectors). */
+function collectRootBodies(css: string): string {
   const chunks: string[] = [];
-  for (const match of cssWithoutDark.matchAll(/(?:^|[}\s]):root\b[^{]*\{/g)) {
+  for (const match of css.matchAll(/(?:^|[}\s,])(:root)(?=[\s,{])([^{]*)\{/g)) {
     if (match.index === undefined) continue;
     const open = match.index + match[0].length - 1;
-    chunks.push(cssWithoutDark.slice(open + 1, matchingBrace(cssWithoutDark, open)));
+    chunks.push(css.slice(open + 1, matchingBrace(css, open)));
   }
   return chunks.join("\n");
 }
 
+/** Splits all `@media` blocks out of `css`, collecting bodies from all dark-scheme media blocks. */
+function splitMediaBlocks(css: string): { readonly darkBody: string; readonly topLevel: string } {
+  const darkChunks: string[] = [];
+  const topParts: string[] = [];
+  let cursor = 0;
+  const mediaPattern = /@media\s*([^{]+)\{/g;
+  for (const match of css.matchAll(mediaPattern)) {
+    if (match.index === undefined || match.index < cursor) continue;
+    const open = match.index + match[0].length - 1;
+    const close = matchingBrace(css, open);
+    topParts.push(css.slice(cursor, match.index));
+    const condition = (match[1] ?? "").replace(/\s+/g, " ").trim();
+    if (/\(\s*prefers-color-scheme\s*:\s*dark\s*\)/.test(condition)) {
+      darkChunks.push(collectRootBodies(css.slice(open + 1, close)));
+    }
+    cursor = close + 1;
+  }
+  topParts.push(css.slice(cursor));
+  return { darkBody: darkChunks.join("\n"), topLevel: topParts.join("\n") };
+}
+
 export function findThemeTokenFaults(file: string, cssText: string): Finding[] {
   const css = stripCssComments(cssText);
-  const { darkBody, withoutDark } = extractDarkRoot(css);
-  const lightBody = extractLightRoot(withoutDark);
-  const light = customProperties(lightBody);
+  const { darkBody, topLevel } = splitMediaBlocks(css);
+  const light = customProperties(collectRootBodies(topLevel));
   const dark = customProperties(darkBody);
   const findings: Finding[] = [];
   if (light.size === 0 || dark.size === 0) {
@@ -82,7 +85,7 @@ export function findThemeTokenFaults(file: string, cssText: string): Finding[] {
         fault(
           file,
           `Token "${token}" has a light value but no dark value.`,
-          `Add "${token}" to the @media (prefers-color-scheme: dark) :root block.`,
+          `Add "${token}" to a @media (prefers-color-scheme: dark) :root block.`,
         ),
       );
     }

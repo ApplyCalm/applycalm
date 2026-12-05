@@ -12,7 +12,7 @@ import { findScreenTextFaults, isScreenCode } from "./screen-text.ts";
 import { findSteadyTestFaults, isAppTest } from "./steady-tests.ts";
 import { findThemeTokenFaults, THEME_STYLESHEET } from "./theme-tokens.ts";
 import { findTokenFaults, isTokenCode } from "./tokens.ts";
-import { findToolSchemaFaults, TOOLS_DIR } from "./tool-schemas.ts";
+import { findToolSchemaFaults, HARNESS_SRC } from "./tool-schemas.ts";
 import { findProgressFaults } from "./progress.ts";
 
 const read = (path: string): string => readFileSync(path, "utf8");
@@ -67,7 +67,7 @@ const findings: Finding[] = [
   ),
   ...findToolSchemaFaults(
     files
-      .filter((file) => file.startsWith(TOOLS_DIR) && file.endsWith(".ts"))
+      .filter((file) => file.startsWith(HARNESS_SRC) && file.endsWith(".ts"))
       .map((path) => ({ path, text: read(path) })),
   ),
   ...findLayerFaults(
@@ -80,7 +80,14 @@ const findings: Finding[] = [
   ),
   ...(existsSync(THEME_STYLESHEET)
     ? findThemeTokenFaults(THEME_STYLESHEET, read(THEME_STYLESHEET))
-    : []),
+    : [
+        {
+          check: "theme-tokens",
+          file: THEME_STYLESHEET,
+          message: "Theme stylesheet is missing.",
+          fix: `Restore ${THEME_STYLESHEET} or update THEME_STYLESHEET.`,
+        },
+      ]),
   ...findMissingListEntries("checks/skip-list.txt", skipList),
   ...findMissingListEntries("checks/judge-paths.txt", judgePaths),
 ];

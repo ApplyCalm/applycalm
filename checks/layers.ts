@@ -1,18 +1,11 @@
-// Layer boundaries (CHECKS.md "Layers"): non-Electron packages never import electron, and
-// cross-package imports go only through declared package.json exports.
-import { dirname, posix } from "node:path";
-import { withoutComments, type Finding } from "./lib.ts";
+// Layer boundaries (CHECKS.md "Layers"): only apps/desktop and packages/browser-engine may import
+// electron (or electron/*), and cross-package imports go only through declared package.json exports.
+import { posix } from "node:path";
+import { tokenize, type Token } from "./lexer.ts";
+import type { Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 
-const NO_ELECTRON_PREFIXES = [
-  "packages/core/src/",
-  "packages/resume-engine/src/",
-  "packages/ui/src/",
-  "packages/harness-bridge/src/",
-];
-
-const IMPORT_SPEC =
-  /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)/g;
+const ELECTRON_ALLOWED_PREFIXES = ["apps/desktop/src/", "packages/browser-engine/src/"];
 
 function fault(file: string, message: string, fix: string): Finding {
   return { check: "layers", file, message, fix };
@@ -32,19 +25,62 @@ export function readPackageExports(
     const parsed: unknown = JSON.parse(manifest.text);
     if (typeof parsed !== "object" || parsed === null) continue;
     const name = "name" in parsed && typeof parsed.name === "string" ? parsed.name : undefined;
-    const exportsObj =
-      "exports" in parsed && typeof parsed.exports === "object" && parsed.exports !== null
-        ? parsed.exports
-        : undefined;
-    if (name === undefined || exportsObj === undefined) continue;
-    map.set(name, new Set(Object.keys(exportsObj)));
+    if (name === undefined) continue;
+    const rawExports = "exports" in parsed ? parsed.exports : undefined;
+    if (typeof rawExports === "string") map.set(name, new Set(["."]));
+    else if (typeof rawExports === "object" && rawExports !== null)
+      map.set(name, new Set(Object.keys(rawExports)));
+    else map.set(name, new Set());
   }
   return map;
 }
 
-function packageRootOf(file: string): string {
-  const parts = file.split("/");
-  return parts.slice(0, 2).join("/");
+const packageRootOf = (file: string): string => file.split("/").slice(0, 2).join("/");
+
+const isWord = (token: Token | undefined, text: string): boolean =>
+  token?.kind === "word" && token.text === text;
+const isPunct = (token: Token | undefined, text: string): boolean =>
+  token?.kind === "punct" && token.text === text;
+
+function collectFromClause(tokens: readonly Token[], start: number): string | undefined {
+  let depth = 0;
+  for (let i = start; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (isPunct(token, "{")) depth += 1;
+    else if (isPunct(token, "}")) depth = Math.max(0, depth - 1);
+    else if (depth === 0 && isPunct(token, ";")) return undefined;
+    else if (depth === 0 && isWord(token, "from") && tokens[i + 1]?.kind === "string") {
+      return tokens[i + 1]?.text;
+    } else if (
+      depth === 0 &&
+      (isWord(token, "const") || isWord(token, "function") || isWord(token, "class"))
+    ) {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function collectSpecifiers(text: string): string[] {
+  const tokens = tokenize(text);
+  const specs: string[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    const next = tokens[i + 1];
+    if ((isWord(token, "import") || isWord(token, "require")) && isPunct(next, "(")) {
+      if (tokens[i + 2]?.kind === "string") specs.push(tokens[i + 2]?.text ?? "");
+      continue;
+    }
+    if (isWord(token, "import") && next?.kind === "string") {
+      specs.push(next.text);
+      continue;
+    }
+    if (isWord(token, "import") || isWord(token, "export")) {
+      const spec = collectFromClause(tokens, i + 1);
+      if (spec !== undefined) specs.push(spec);
+    }
+  }
+  return specs;
 }
 
 function checkSpecifier(
@@ -52,10 +88,11 @@ function checkSpecifier(
   specifier: string,
   exportsByPkg: ReadonlyMap<string, ReadonlySet<string>>,
 ): Finding | undefined {
-  if (specifier === "electron" && NO_ELECTRON_PREFIXES.some((prefix) => file.startsWith(prefix))) {
+  const isElectron = specifier === "electron" || specifier.startsWith("electron/");
+  if (isElectron && !ELECTRON_ALLOWED_PREFIXES.some((prefix) => file.startsWith(prefix))) {
     return fault(
       file,
-      `Imports "electron" from a non-Electron package.`,
+      `Imports "${specifier}" from a non-Electron package.`,
       "Keep Electron imports inside apps/desktop or packages/browser-engine.",
     );
   }
@@ -73,7 +110,7 @@ function checkSpecifier(
     }
   }
   if (specifier.startsWith(".")) {
-    const target = posix.normalize(posix.join(dirname(file), specifier));
+    const target = posix.normalize(posix.join(posix.dirname(file), specifier));
     const root = packageRootOf(file);
     if (!target.startsWith(`${root}/`) && target !== root) {
       return fault(
@@ -92,10 +129,7 @@ export function findLayerFaults(
 ): Finding[] {
   const findings: Finding[] = [];
   for (const file of files) {
-    const code = withoutComments(file.text);
-    for (const match of code.matchAll(IMPORT_SPEC)) {
-      const specifier = match[1] ?? match[2];
-      if (specifier === undefined) continue;
+    for (const specifier of collectSpecifiers(file.text)) {
       const found = checkSpecifier(file.path, specifier, exportsByPkg);
       if (found !== undefined) findings.push(found);
     }
