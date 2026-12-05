@@ -11,7 +11,7 @@ import { Composer } from "./Composer.tsx";
 import { Feed } from "./Feed.tsx";
 import { restrictedApplication } from "./live-job.ts";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
-import { linkStarter, type LinkStarter, type Refused } from "./new-start.ts";
+import { isNewWorkspaceHash, linkStarter, type LinkStarter, type Refused } from "./new-start.ts";
 
 export type { Refused };
 
@@ -67,6 +67,7 @@ export function NewWorkspace({ route, state, live = false, refusedAt }: NewWorks
         location.hash = `workspace/${application}`;
       },
       refuse: setRefused,
+      stillHere: () => isNewWorkspaceHash(location.hash),
     });
     starter.current = current;
     return () => {
