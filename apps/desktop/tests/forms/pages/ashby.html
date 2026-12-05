@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Made-up Ashby-style single-page application form for testing the action guard. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Design Engineer @ Fernbrook Studio</title>
+  </head>
+  <body>
+    <main>
+      <h1>Design Engineer</h1>
+      <p>Fernbrook Studio builds accessible publishing tools for independent libraries.</p>
+      <form
+        id="ashby-application"
+        method="post"
+        action="/applications"
+        enctype="multipart/form-data"
+      >
+        <label for="_systemfield_name"
+          >Name * <input id="_systemfield_name" name="_systemfield_name" type="text" required
+        /></label>
+        <label for="_systemfield_email"
+          >Email * <input id="_systemfield_email" name="_systemfield_email" type="email" required
+        /></label>
+        <label for="_systemfield_resume"
+          >Resume * <input id="_systemfield_resume" name="_systemfield_resume" type="file" required
+        /></label>
+        <label for="work_auth">
+          Authorized to work in the hiring region? *
+          <select id="work_auth" name="work_auth" required>
+            <option value="">Select...</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </label>
+        <label for="notes">Additional notes <textarea id="notes" name="notes"></textarea></label>
+        <button type="submit">Submit Application</button>
+      </form>
+    </main>
+  </body>
+</html>
