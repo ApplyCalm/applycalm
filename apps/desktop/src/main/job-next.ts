@@ -92,10 +92,26 @@ async function fitAfter(
     await tailor(next, application, link, next.runIfIdle);
 }
 
+/** Runs one queued follow-up job turn when the person sent messages while the previous turn ran. */
+async function followUpJob(next: NextTurns, scope: TurnScope): Promise<void> {
+  const told = await messagesTo(next, scope.application);
+  if (told.newMessages.length === 0) return;
+  const parsed = addressToOpen(scope.link.trim());
+  if (parsed === undefined || isRestricted(parsed.hostname)) return;
+  const turn = jobTurn(parsed.href, told);
+  if (await next.runIfIdle({ application: scope.application, link: parsed.href, turn }))
+    await fitAfter(next, scope.application, parsed.href, next.runIfIdle);
+}
+
 /** Runs a first or look-again turn, then the fit turn when that one ended well and it is due. */
 export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<void> {
-  if (await next.runTurn(scope))
-    await fitAfter(next, scope.application, scope.link, next.runIfIdle);
+  if (!(await next.runTurn(scope))) return;
+  const due = await next.workspace(dueTurn(scope.application));
+  if (due === "job") {
+    await followUpJob(next, scope);
+    return;
+  }
+  await fitAfter(next, scope.application, scope.link, next.runIfIdle);
 }
 
 /**

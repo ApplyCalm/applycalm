@@ -24,6 +24,7 @@ import {
   parseDiagnosticsText,
   parseExportResult,
 } from "../shared/settings-info.ts";
+import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
 
 async function answeredTrue(channel: string, input?: unknown): Promise<boolean> {
   return (await ipcRenderer.invoke(channel, input)) === true;
@@ -77,6 +78,12 @@ const bridge: ApplyCalmBridge = {
   cvSheet: async (cv) => parseSheetPicture(await ipcRenderer.invoke(CHANNELS.cvSheet, cv)),
   listApplications: async () =>
     parseListedApplications(await ipcRenderer.invoke(CHANNELS.listApplications)),
+  searchApplications: async (query) =>
+    parseMatchedIds(await ipcRenderer.invoke(CHANNELS.searchApplications, query)),
+  listThreadStates: async () =>
+    parseThreadStates(await ipcRenderer.invoke(CHANNELS.listThreadStates)),
+  setPinned: (input) => done(CHANNELS.setPinned, input),
+  setSnoozed: (input) => done(CHANNELS.setSnoozed, input),
   startJob: async (sent) => parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, sent)),
   saveTabJob: async () => parseSaveTabJobResult(await ipcRenderer.invoke(CHANNELS.saveTabJob)),
   getJob: async (application) =>

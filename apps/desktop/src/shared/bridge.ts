@@ -29,6 +29,7 @@ import type {
 import type { KeptRecord, Move } from "./record.ts";
 import type { LoadedSettings, Settings, SettingsChange } from "./settings.ts";
 import type { CodexStatus, ConfirmedSite, ExportResult } from "./settings-info.ts";
+import type { PinInput, SnoozeInput, ThreadState } from "./threads.ts";
 
 export const CHANNELS = {
   getSettings: "settings:get",
@@ -64,6 +65,10 @@ export const CHANNELS = {
   listCvs: "cvs:list",
   cvSheet: "cvs:sheet",
   listApplications: "applications:list",
+  searchApplications: "applications:search",
+  listThreadStates: "applications:thread-states",
+  setPinned: "applications:pin",
+  setSnoozed: "applications:snooze",
   startJob: "job:start",
   saveTabJob: "job:save-tab",
   getJob: "job:get",
@@ -148,6 +153,14 @@ export interface ApplyCalmBridge {
   readonly cvSheet: (cv: PrintableCv) => Promise<string>;
   /** Every application, the one changed last first. */
   readonly listApplications: () => Promise<readonly ListedApplication[]>;
+  /** Application ids matching `query` across fields, messages, job.md, and answers.json. */
+  readonly searchApplications: (query: string) => Promise<readonly string[]>;
+  /** Pin, snooze, and settle states for applications. */
+  readonly listThreadStates: () => Promise<readonly ThreadState[]>;
+  /** Pins or unpins an application in the Applications list. */
+  readonly setPinned: (input: PinInput) => Promise<void>;
+  /** Snoozes an application until an ISO timestamp, or clears snooze when null. */
+  readonly setSnoozed: (input: SnoozeInput) => Promise<void>;
   /** Starts the run of the job link the person sent, in a new application. */
   readonly startJob: (sent: string) => Promise<StartJobResult>;
   /** Saves the shown browser tab's page as a job (Inbox only on restricted sites, PRD §6.2). */

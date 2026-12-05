@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `settings-status-diagnostics-and-cv-file`: addressed 3-vendor council findings on PR 138 (atomic 0700 mkdtemp export with DB-first snapshot & realpath guard, in-work-only site revocation, Show CV file error alert, ENOENT-only missing Codex & sanitized diagnostics).
+Now: `thread-search-pin-snooze-queue`: added thread_state migration, cross-application search (company, role, job.md, answers.json, messages), Pin/Snooze controls, and Composer follow-up message queuing.
 
 ## Next
 
@@ -128,4 +128,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-05 Added live Settings sections for Codex status, confirmed employer sites, workspace export and diagnostics copy, plus Show CV file on saved records.
+- 2026-12-05 Added thread_state migration, cross-application search, Pin/Snooze controls in live Applications, and follow-up message queuing in Composer.

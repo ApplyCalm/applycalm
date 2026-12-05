@@ -45,9 +45,14 @@ export function Composer(props: ComposerProps) {
         className="min-w-0 flex-1 resize-none bg-transparent px-2 py-1 text-body outline-none placeholder:text-ink-muted"
       />
       {working ? (
-        <Button icon={Square} className="h-8" onClick={onStop}>
-          {t("composer.stop")}
-        </Button>
+        <>
+          {ready && !off ? (
+            <IconButton type="submit" icon={ArrowUp} name={t("composer.queue")} kind="main" />
+          ) : null}
+          <Button icon={Square} className="h-8" onClick={onStop}>
+            {t("composer.stop")}
+          </Button>
+        </>
       ) : (
         <IconButton
           type="submit"
