@@ -16,7 +16,9 @@ import { assetPath } from "./asset-path.ts";
 import { serveAnswers } from "./answers-ipc.ts";
 import { serveApplications } from "./applications-ipc.ts";
 import { serveBrowser, type ServedBrowser } from "./browser.ts";
-import { providerStore } from "./codex-provider.ts";
+import { runAccount } from "./codex-accounts.ts";
+import { serveCodexAccounts } from "./codex-accounts-ipc.ts";
+import { runProviderStore } from "./codex-provider.ts";
 import { facesIn } from "./cv-fonts.ts";
 import { importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
@@ -165,6 +167,10 @@ function openWindow(): BrowserWindow {
   });
   lockDown(window);
   window.once("ready-to-show", () => reveal(window));
+  app.on("second-instance", () => {
+    if (window.isMinimized()) window.restore();
+    reveal(window);
+  });
   return window;
 }
 
@@ -197,6 +203,7 @@ async function runSetup(
         const found = findTool(PROVIDERS.codex, roots, current.codexPath ?? null);
         return {
           program: found?.path ?? null,
+          home: runAccount(data, current).home,
           model: current.codexModel,
           effort: current.codexEffort,
           serviceTier: current.codexServiceTier,
@@ -206,7 +213,7 @@ async function runSetup(
     runs,
     codexEnv: env,
     searchRoots: roots,
-    providers: providerStore(join(data, "codex-provider.json")),
+    providers: runProviderStore(data, currentSettings),
     playbooks,
     ownSetup: () => currentSettings().ownSetup === true,
   };
@@ -288,11 +295,8 @@ async function start(): Promise<void> {
   const window = openWindow();
   caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
-  app.on("second-instance", () => {
-    if (window.isMinimized()) window.restore();
-    reveal(window);
-  });
   serveSettings(window, loaded, settings, text);
+  serveCodexAccounts(window, app.getPath("userData"), settings);
   const folder = join(app.getPath("userData"), "workspace");
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
@@ -329,6 +333,7 @@ async function start(): Promise<void> {
   serveSettingsInfo(window, {
     workspace,
     folder,
+    data: app.getPath("userData"),
     runsDir: setup.runs,
     codexEnv: setup.codexEnv,
     searchRoots: setup.searchRoots,

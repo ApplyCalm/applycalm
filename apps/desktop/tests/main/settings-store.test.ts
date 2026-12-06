@@ -119,3 +119,31 @@ void test("the reasoning effort and speed save when set and clear when set to em
   const cleared = await keeper.change({ codexEffort: "", codexServiceTier: "" });
   assert.deepEqual(cleared, { language: "en", appearance: "system" });
 });
+
+const ACCOUNTS = [{ id: "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07", name: "Work" }];
+
+void test("a change keeps the Codex accounts and the account runs use", async () => {
+  const keeper = settingsKeeper(freshFile(), {
+    language: "en",
+    appearance: "system",
+    codexAccounts: ACCOUNTS,
+    codexAccount: "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07",
+  });
+  const saved = await keeper.change({ appearance: "dark" });
+  assert.deepEqual(saved.codexAccounts, ACCOUNTS);
+  assert.equal(saved.codexAccount, "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07");
+});
+
+void test("an edit saves what it makes of the settings the change before it left", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
+  const first = keeper.change({ appearance: "dark" });
+  const edited = keeper.edit((current) => ({ ...current, codexAccounts: ACCOUNTS }));
+  await first;
+  assert.deepEqual(await edited, {
+    language: "en",
+    appearance: "dark",
+    codexAccounts: ACCOUNTS,
+  });
+  assert.deepEqual((await readSettings(file, ["en"])).settings, await edited);
+});

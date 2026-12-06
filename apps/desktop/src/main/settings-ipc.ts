@@ -6,7 +6,7 @@ import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { backupDatabase } from "@applycalm/core/storage";
 import { CHANNELS } from "../shared/bridge.ts";
 import { PROVIDER_IDS, ProviderIdSchema } from "../shared/providers.ts";
-import type { Settings } from "../shared/settings.ts";
+import { type CodexAccountRef, CodexAccountRefSchema, type Settings } from "../shared/settings.ts";
 import {
   type CodexBinaryChoice,
   type CodexSignInResult,
@@ -14,6 +14,7 @@ import {
   type ExportResult,
   SiteIdSchema,
 } from "../shared/settings-info.ts";
+import { accountUse, envFor } from "./codex-accounts.ts";
 import { probeCodexOverview, runCodexSignIn } from "./codex-settings.ts";
 import { handle } from "./ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
@@ -27,11 +28,18 @@ import { exportWorkspace } from "./workspace-export.ts";
 export interface SettingsInfoServices {
   readonly workspace: Workspace;
   readonly folder: string;
+  /** ApplyCalm's data folder, which holds the Codex accounts' folders. */
+  readonly data: string;
   readonly runsDir: string;
   readonly codexEnv: Readonly<Record<string, string>>;
   /** Where providers' tools are looked for: the person's own folders, or a test's. */
   readonly searchRoots: SearchRoots;
   readonly settings: () => Settings;
+}
+
+/** Codex's environment in `account`'s home, or in the person's own when null. */
+function envOf(services: SettingsInfoServices, account: CodexAccountRef) {
+  return envFor(services.codexEnv, accountUse(services.data, services.settings(), account).home);
 }
 
 /** The Codex Settings and the runs use: the path the person set, or the one ApplyCalm finds. */
@@ -46,27 +54,27 @@ function codexConfig(services: SettingsInfoServices) {
 function serveCodexSignIn(
   window: BrowserWindow,
   services: SettingsInfoServices,
-  overview: () => ReturnType<typeof probeCodexOverview>,
+  overview: (account: CodexAccountRef) => ReturnType<typeof probeCodexOverview>,
 ): void {
   let activeLogin: AbortController | undefined;
   window.once("closed", () => activeLogin?.abort());
   handle(window, CHANNELS.cancelCodexSignIn, Schema.Undefined, () => {
     activeLogin?.abort();
   });
-  handle(window, CHANNELS.signInCodex, Schema.Undefined, async (): Promise<CodexSignInResult> => {
+  handle(window, CHANNELS.signInCodex, CodexAccountRefSchema, async (account) => {
     activeLogin?.abort();
     const controller = new AbortController();
     activeLogin = controller;
     try {
       const outcome = await runCodexSignIn({
         binaryPath: codexConfig(services).binaryPath,
-        env: services.codexEnv,
+        env: envOf(services, account),
         runsDir: services.runsDir,
         openBrowser: (url) => shell.openExternal(url),
         signal: controller.signal,
       });
-      if (outcome !== "signedIn") return { kind: outcome };
-      return { kind: "signedIn", overview: await overview() };
+      if (outcome !== "signedIn") return { kind: outcome } satisfies CodexSignInResult;
+      return { kind: "signedIn", overview: await overview(account) } satisfies CodexSignInResult;
     } finally {
       if (activeLogin === controller) activeLogin = undefined;
     }
@@ -75,13 +83,14 @@ function serveCodexSignIn(
 
 function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices): void {
   const inspecting = oneAtATime();
-  const overview = () =>
+  const overview = (account: CodexAccountRef) =>
     inspecting.inTurn(() => {
       const cfg = codexConfig(services);
-      return probeCodexOverview({ ...cfg, env: services.codexEnv, runsDir: services.runsDir });
+      const env = envOf(services, account);
+      return probeCodexOverview({ ...cfg, env, runsDir: services.runsDir });
     });
 
-  handle(window, CHANNELS.getCodexOverview, Schema.Undefined, overview);
+  handle(window, CHANNELS.getCodexOverview, CodexAccountRefSchema, overview);
   handle(
     window,
     CHANNELS.chooseCodexBinary,

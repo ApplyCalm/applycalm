@@ -1,9 +1,14 @@
-import type { ProviderId } from "../../shared/providers.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import type { ProviderNotice } from "../settings/providers/ProviderDetail.tsx";
-import { type ProvidersRead, ProvidersSection } from "../settings/providers/ProvidersSection.tsx";
+import {
+  type AccountsView,
+  type ProvidersActions,
+  type ProvidersRead,
+  ProvidersSection,
+} from "../settings/providers/ProvidersSection.tsx";
 import { providerInRoute } from "../settings/providers/provider-route.ts";
 import {
+  ACCOUNTS,
   CODEX,
   CODEX_MISSING,
   CODEX_SIGNED_OUT,
@@ -17,7 +22,11 @@ interface Variant {
   readonly notice?: ProviderNotice;
   readonly installing?: boolean;
   readonly signingIn?: boolean;
+  /** Whether Maya's other Codex accounts show, with Work running her applications. */
+  readonly accounts?: boolean;
 }
+
+const WITH_ACCOUNTS: Variant = { read: PROVIDERS, codex: CODEX, accounts: true };
 
 /** Each state of Providers, by the address after the provider, as "settings/claude/nothing". */
 const VARIANTS: Readonly<Record<string, Variant>> = {
@@ -38,9 +47,39 @@ const VARIANTS: Readonly<Record<string, Variant>> = {
   "install-failed": { read: NO_PROVIDERS, codex: CODEX_MISSING, notice: "installFailed" },
   checking: { read: "checking", codex: "loading" },
   failed: { read: "failed", codex: "failed" },
+  accounts: WITH_ACCOUNTS,
+};
+
+const NO_ACCOUNTS: AccountsView = { list: [], inUse: null, views: {} };
+
+/** Work is signed in and runs Maya's applications. The account in her own folder is signed out. */
+const MAYAS_ACCOUNTS: AccountsView = {
+  list: ACCOUNTS,
+  inUse: ACCOUNTS[0]?.id ?? null,
+  views: Object.fromEntries(
+    ACCOUNTS.map((account, index) => [account.id, index === 0 ? CODEX : CODEX_SIGNED_OUT]),
+  ),
 };
 
 const nothing = (): undefined => undefined;
+
+const ACTIONS: ProvidersActions = {
+  onRefresh: nothing,
+  onInstall: nothing,
+  onGuide: nothing,
+  onSignIn: nothing,
+  onCancelSignIn: nothing,
+  onPickModel: nothing,
+  onPickEffort: nothing,
+  onPickSpeed: nothing,
+  onSavePath: nothing,
+  onBrowse: nothing,
+  onRename: nothing,
+  onUse: nothing,
+  onRemove: nothing,
+  onAddAccount: () => Promise.resolve("added"),
+  onBrowseHome: () => Promise.resolve(undefined),
+};
 
 /** Providers on made-up data, for the address. A first run finds no provider. */
 export function PreviewProviders({
@@ -51,36 +90,29 @@ export function PreviewProviders({
   readonly first: boolean;
 }) {
   const { id, rest } = providerInRoute(route);
+  const account = id === "codex" ? ACCOUNTS.find((each) => each.id === rest[0]) : undefined;
   const named = rest[0] === undefined ? undefined : VARIANTS[rest[0]];
   const variant: Variant =
-    named ??
+    (account === undefined ? named : WITH_ACCOUNTS) ??
     (first ? { read: NO_PROVIDERS, codex: CODEX_MISSING } : { read: PROVIDERS, codex: CODEX });
-  const notices: Partial<Record<ProviderId, ProviderNotice>> =
-    variant.notice === undefined ? {} : { [id]: variant.notice };
+  const key = account?.id ?? id;
+  const notices: Partial<Record<string, ProviderNotice>> =
+    variant.notice === undefined ? {} : { [key]: variant.notice };
   return (
     <ProvidersSection
       read={variant.read}
       selected={id}
+      selectedAccount={account?.id}
       codex={variant.codex}
+      accounts={variant.accounts === true ? MAYAS_ACCOUNTS : NO_ACCOUNTS}
       savedPath=""
       savedModel=""
       savedEffort=""
       savedSpeed=""
-      signingIn={variant.signingIn === true}
+      signingIn={variant.signingIn === true ? key : undefined}
       installing={new Set(variant.installing === true ? [id] : [])}
       notices={notices}
-      actions={{
-        onRefresh: nothing,
-        onInstall: nothing,
-        onGuide: nothing,
-        onSignIn: nothing,
-        onCancelSignIn: nothing,
-        onPickModel: nothing,
-        onPickEffort: nothing,
-        onPickSpeed: nothing,
-        onSavePath: nothing,
-        onBrowse: nothing,
-      }}
+      actions={ACTIONS}
     />
   );
 }

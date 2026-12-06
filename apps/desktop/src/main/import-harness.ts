@@ -14,6 +14,7 @@ import {
 } from "@applycalm/harness-bridge/fake-harness";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { Effect, Schema } from "effect";
+import { envFor } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 
 const Calls = Schema.Array(FakeCallSchema);
@@ -137,6 +138,8 @@ const noCodex: Harness<CodexNotFound> = {
 /** The Codex Settings finds, or null when it finds none, and the model, effort and speed saved. */
 export interface CodexChoice {
   readonly program: string | null;
+  /** The Codex account's home, or undefined for the person's own. */
+  readonly home?: string | undefined;
   readonly model?: string | undefined;
   readonly effort?: string | undefined;
   readonly serviceTier?: string | undefined;
@@ -191,6 +194,13 @@ export function importHarness(
     const overrides = callbacks.codex?.();
     const program = overrides?.program?.trim() ?? "";
     if (overrides === undefined || program === "") return noCodex;
-    return codexHarness({ program, env, ownSetup, ...chosenSetup(overrides), ...provider });
+    const accountEnv = envFor(env, overrides.home);
+    return codexHarness({
+      program,
+      env: accountEnv,
+      ownSetup,
+      ...chosenSetup(overrides),
+      ...provider,
+    });
   };
 }

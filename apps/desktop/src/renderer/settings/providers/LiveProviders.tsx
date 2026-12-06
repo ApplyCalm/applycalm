@@ -6,20 +6,14 @@ import type { SettingsState } from "../../use-settings.ts";
 import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
+import { readCodex, useAccountActions, useAccountViews } from "./use-codex-accounts.ts";
 
-type Notify = (id: ProviderId, notice: ProviderNotice) => void;
+/** Tells the row `key`, a provider's id or a Codex account's, what it last did. */
+type Notify = (key: string, notice: ProviderNotice) => void;
 
 async function readProviders(): Promise<ProvidersRead> {
   try {
     return await window.applycalm.getProviders();
-  } catch {
-    return "failed";
-  }
-}
-
-async function readCodex(): Promise<CodexView> {
-  try {
-    return await window.applycalm.getCodexOverview();
   } catch {
     return "failed";
   }
@@ -35,7 +29,7 @@ function useChecks() {
     const mine = { providers: latestReads(setRead), codex: latestReads(setCodex) };
     readers.current = mine;
     void mine.providers.read(readProviders);
-    void mine.codex.read(readCodex);
+    void mine.codex.read(() => readCodex(null));
     return () => {
       mine.providers.stop();
       mine.codex.stop();
@@ -47,7 +41,7 @@ function useChecks() {
   }, []);
   const checkCodex = useCallback(() => {
     setCodex("loading");
-    void readers.current.codex.read(readCodex);
+    void readers.current.codex.read(() => readCodex(null));
   }, []);
   return { read, codex, setCodex, checkProviders, checkCodex };
 }
@@ -89,24 +83,31 @@ const SIGN_IN_NOTICES: Record<CodexSignInResult["kind"], ProviderNotice> = {
   failed: "signInFailed",
 };
 
-async function signIn(setCodex: (view: CodexView) => void, notify: Notify): Promise<void> {
-  notify("codex", "signingInHint");
+/** Shows a Codex check on its row: the person's own Codex, or an account's. */
+type ShowCodex = (account: string | null, view: CodexView) => void;
+
+async function signIn(account: string | null, show: ShowCodex, notify: Notify): Promise<void> {
+  const key = account ?? "codex";
+  notify(key, "signingInHint");
   try {
-    const result = await window.applycalm.signInCodex();
-    if (result.kind === "signedIn") setCodex(result.overview);
-    notify("codex", SIGN_IN_NOTICES[result.kind]);
+    const result = await window.applycalm.signInCodex(account);
+    if (result.kind === "signedIn") show(account, result.overview);
+    notify(key, SIGN_IN_NOTICES[result.kind]);
   } catch {
-    notify("codex", "signInFailed");
+    notify(key, "signInFailed");
   }
 }
 
-/** Codex's own sign-in, in the person's browser, which they may cancel. */
-function useSignIn(setCodex: (view: CodexView) => void, notify: Notify) {
-  const [signingIn, setSigningIn] = useState(false);
-  const onSignIn = useCallback(() => {
-    setSigningIn(true);
-    void signIn(setCodex, notify).finally(() => setSigningIn(false));
-  }, [setCodex, notify]);
+/** Codex's own sign-in, in the person's browser, in the home of the Codex it signs in to. */
+function useSignIn(show: ShowCodex, notify: Notify) {
+  const [signingIn, setSigningIn] = useState<string | undefined>(undefined);
+  const onSignIn = useCallback(
+    (account: string | null) => {
+      setSigningIn(account ?? "codex");
+      void signIn(account, show, notify).finally(() => setSigningIn(undefined));
+    },
+    [show, notify],
+  );
   const onCancelSignIn = useCallback(() => void window.applycalm.cancelCodexSignIn(), []);
   return { signingIn, onSignIn, onCancelSignIn };
 }
@@ -119,29 +120,42 @@ async function browse(state: SettingsState): Promise<void> {
 interface LiveProvidersProps {
   readonly state: SettingsState;
   readonly selected: ProviderId;
+  /** The Codex account the address names, if any. */
+  readonly selectedAccount: string | undefined;
 }
 
-function CheckedProviders({ state, selected }: LiveProvidersProps) {
-  const savedPath = state.settings.codexPath ?? "";
-  const savedModel = state.settings.codexModel ?? "";
-  const savedEffort = state.settings.codexEffort ?? "";
-  const savedSpeed = state.settings.codexServiceTier ?? "";
+const NO_ACCOUNTS: readonly [] = [];
+
+function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersProps) {
+  const { settings } = state;
+  const savedPath = settings.codexPath ?? "";
+  const list = settings.codexAccounts ?? NO_ACCOUNTS;
   const checks = useChecks();
-  const [notices, setNotices] = useState<Partial<Record<ProviderId, ProviderNotice>>>({});
-  const notify = useCallback<Notify>((id, notice) => {
-    setNotices((current) => ({ ...current, [id]: notice }));
+  const accountViews = useAccountViews(list.map((account) => account.id));
+  const [notices, setNotices] = useState<Partial<Record<string, ProviderNotice>>>({});
+  const notify = useCallback<Notify>((key, notice) => {
+    setNotices((current) => ({ ...current, [key]: notice }));
   }, []);
+  const { setCodex } = checks;
+  const showAccount = accountViews.show;
+  const show = useCallback<ShowCodex>(
+    (account, view) => (account === null ? setCodex(view) : showAccount(account, view)),
+    [setCodex, showAccount],
+  );
   const installs = useInstall(checks, notify);
-  const signIns = useSignIn(checks.setCodex, notify);
+  const signIns = useSignIn(show, notify);
+  const accountActions = useAccountActions(state, signIns.onSignIn);
   return (
     <ProvidersSection
       read={checks.read}
       selected={selected}
+      selectedAccount={selectedAccount}
       codex={checks.codex}
+      accounts={{ list, inUse: settings.codexAccount ?? null, views: accountViews.views }}
       savedPath={savedPath}
-      savedModel={savedModel}
-      savedEffort={savedEffort}
-      savedSpeed={savedSpeed}
+      savedModel={settings.codexModel ?? ""}
+      savedEffort={settings.codexEffort ?? ""}
+      savedSpeed={settings.codexServiceTier ?? ""}
       signingIn={signIns.signingIn}
       installing={installs.installing}
       notices={notices}
@@ -149,6 +163,7 @@ function CheckedProviders({ state, selected }: LiveProvidersProps) {
         onRefresh: () => {
           checks.checkProviders();
           checks.checkCodex();
+          accountViews.checkAll();
         },
         onInstall: installs.onInstall,
         onGuide: installs.onGuide,
@@ -159,6 +174,7 @@ function CheckedProviders({ state, selected }: LiveProvidersProps) {
         onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),
         onSavePath: (codexPath) => state.choose({ codexPath }),
         onBrowse: () => void browse(state),
+        ...accountActions,
       }}
     />
   );

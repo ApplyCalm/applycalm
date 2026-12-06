@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { providerStore } from "../../src/main/codex-provider.ts";
+import { providerStore, runProviderStore } from "../../src/main/codex-provider.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 
 const fileIn = () =>
   join(mkdtempSync(join(tmpdir(), "applycalm-provider-")), "codex-provider.json");
@@ -29,4 +30,26 @@ void test("a file that holds something else is an error, not a confirmed provide
   const file = fileIn();
   writeFileSync(file, '{"address": 42}');
   await assert.rejects(providerStore(file).read());
+});
+
+void test("each Codex account keeps the provider confirmed for it, and runs read the one they use", async () => {
+  const data = mkdtempSync(join(tmpdir(), "applycalm-run-providers-"));
+  const id = "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07";
+  mkdirSync(join(data, "codex-accounts", id), { recursive: true });
+  let settings: Settings = {
+    language: "en",
+    appearance: "system",
+    codexAccounts: [{ id, name: "Work" }],
+  };
+  const store = runProviderStore(data, () => settings);
+  await store.write({ name: "Made-up Router", address: "https://router.example.test/v1" });
+  settings = { ...settings, codexAccount: id };
+  assert.equal(await store.read(), undefined);
+  await store.write({ name: "OpenAI", address: null });
+  assert.deepEqual(await store.read(), { name: "OpenAI", address: null });
+  settings = { ...settings, codexAccounts: [] };
+  assert.deepEqual(await store.read(), {
+    name: "Made-up Router",
+    address: "https://router.example.test/v1",
+  });
 });

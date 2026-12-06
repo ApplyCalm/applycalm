@@ -1,6 +1,7 @@
 // Maya's providers: Codex signed in, two others installed, the rest not found.
 import type { ProviderOverview, ProvidersOverview } from "../../../shared/providers.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
+import type { CodexAccount } from "../../../shared/settings.ts";
 import { at } from "./time.ts";
 
 const CHECKED = at(11, 18).toISOString();
@@ -103,3 +104,13 @@ export const CODEX_MISSING: CodexOverview = {
   activeModel: null,
   models: [],
 };
+
+/** Maya's other Codex accounts: one for work in a folder ApplyCalm made, one in a folder she picked. */
+export const ACCOUNTS: readonly CodexAccount[] = [
+  { id: "codex-5b1f0c2e-8d4a-4c1b-9e7f-2a6d3c8b1e40", name: "Work" },
+  {
+    id: "codex-9c3e7a14-2f6b-4d8e-a1c5-7b0e4f2d9a63",
+    name: "Side projects",
+    home: "/Users/maya/codex-side",
+  },
+];

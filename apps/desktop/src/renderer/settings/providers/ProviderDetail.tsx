@@ -47,16 +47,18 @@ export function NoticeLine({
 
 interface DetailHeaderProps {
   readonly id: ProviderId;
+  /** A name of the person's own, as a Codex account's, in place of the provider's. */
+  readonly title?: string | undefined;
   readonly version: string;
   readonly status: ProviderStatus;
 }
 
 /** The selected provider's name, version and status, over its rows. */
-export function DetailHeader({ id, version, status }: DetailHeaderProps) {
+export function DetailHeader({ id, title, version, status }: DetailHeaderProps) {
   const { t } = useTranslation();
   return (
     <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-3">
-      <h3 className="text-heading font-medium text-ink">{providerName(t, id)}</h3>
+      <h3 className="text-heading font-medium text-ink">{title ?? providerName(t, id)}</h3>
       <Version version={version} />
       <span className="ms-auto">
         <StatusLine status={status} />

@@ -18,7 +18,7 @@ import {
 } from "../shared/job.ts";
 import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseRecord } from "../shared/record.ts";
-import { parseLoadedSettings, parseSettings } from "../shared/settings.ts";
+import { parseCodexAccountAdded, parseLoadedSettings, parseSettings } from "../shared/settings.ts";
 import { parseProviderInstallResult, parseProvidersOverview } from "../shared/providers.ts";
 import {
   parseCodexBinaryChoice,
@@ -115,16 +115,27 @@ const bridge: ApplyCalmBridge = {
   openEmailDraft: async (application) =>
     parseOpenEmailResult(await ipcRenderer.invoke(CHANNELS.openEmailDraft, application)),
   getCodexStatus: async () => parseCodexStatus(await ipcRenderer.invoke(CHANNELS.getCodexStatus)),
-  getCodexOverview: async () =>
-    parseCodexOverview(await ipcRenderer.invoke(CHANNELS.getCodexOverview)),
+  getCodexOverview: async (account) =>
+    parseCodexOverview(await ipcRenderer.invoke(CHANNELS.getCodexOverview, account)),
   chooseCodexBinary: async () =>
     parseCodexBinaryChoice(await ipcRenderer.invoke(CHANNELS.chooseCodexBinary)),
   getProviders: async () => parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders)),
   installProvider: async (id) =>
     parseProviderInstallResult(await ipcRenderer.invoke(CHANNELS.installProvider, id)),
   openProviderGuide: (id) => done(CHANNELS.openProviderGuide, id),
-  signInCodex: async () => parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodex)),
+  signInCodex: async (account) =>
+    parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodex, account)),
   cancelCodexSignIn: () => done(CHANNELS.cancelCodexSignIn),
+  addCodexAccount: async (request) =>
+    parseCodexAccountAdded(await ipcRenderer.invoke(CHANNELS.addCodexAccount, request)),
+  renameCodexAccount: async (request) =>
+    parseSettings(await ipcRenderer.invoke(CHANNELS.renameCodexAccount, request)),
+  removeCodexAccount: async (id) =>
+    parseSettings(await ipcRenderer.invoke(CHANNELS.removeCodexAccount, id)),
+  chooseCodexAccount: async (account) =>
+    parseSettings(await ipcRenderer.invoke(CHANNELS.chooseCodexAccount, account)),
+  chooseCodexHome: async () =>
+    parseCodexBinaryChoice(await ipcRenderer.invoke(CHANNELS.chooseCodexHome)),
   listConfirmedSites: async () =>
     parseConfirmedSites(await ipcRenderer.invoke(CHANNELS.listConfirmedSites)),
   revokeConfirmedSite: (id) => done(CHANNELS.revokeConfirmedSite, id),

@@ -19,3 +19,4 @@ The changes the owner reads line by line (rule 28), by pull request or branch. T
 - `held-no-answer`: `held.ts` and `held-lines.ts`.
 - `remove-codex-version-pin`: `probe.ts` and `harness.ts` (removed exact Codex version lock, owner decision 2026-12-06).
 - `t3-provider-parity`: `session.ts` and `harness.ts`, where `turn/start` now carries the reasoning effort and speed the person chose, and a locked run drops what its model does not list and `ultra`.
+- `t3-provider-parity` accounts: `import-harness.ts`, where a run of a Codex account starts Codex with `CODEX_HOME` set to that account's home, so the lockdown reads the account's config and skills; `codex-accounts.ts`, which makes each home in the data folder with mode 0700 and deletes it with its sign-in on Remove; and `runProviderStore`, which pairs the confirmed provider with the account runs use.
