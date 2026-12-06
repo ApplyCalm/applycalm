@@ -30,6 +30,7 @@ import {
   type UserSetup,
 } from "./lockdown.ts";
 import { startCodex } from "./process.ts";
+import { modelTraits, type TurnChoice } from "./traits.ts";
 
 /** A locked thread, before ApplyCalm has read the person's own Codex setup. */
 export interface ThreadRequest extends Omit<LockedThread, "setup"> {
@@ -75,7 +76,7 @@ export interface LockedCodex extends ThreadRequest {
   readonly ownSetup?: boolean;
 }
 
-/** Writes the locked catalog for the model into the run folder, and answers its path. */
+/** Writes the locked catalog for the model into the run folder. Answers its path and the model's traits. */
 export const writeCatalog = (codex: LockedCodex) =>
   Effect.gen(function* () {
     const printed = yield* Effect.tryPromise({
@@ -93,7 +94,7 @@ export const writeCatalog = (codex: LockedCodex) =>
     const file = join(codex.cwd, "applycalm-catalog.json");
     const catalog = yield* lockedCatalog(bundled, codex.model);
     yield* Effect.sync(() => writeFileSync(file, JSON.stringify(catalog)));
-    return file;
+    return { file, traits: modelTraits(catalog.models[0]) };
   });
 
 /**
@@ -134,19 +135,22 @@ export const startOwnSetupCodex = (codex: LockedCodex) =>
     return { client, threadId };
   });
 
-/** Starts Codex locked down, with one locked thread. Both stop when the scope closes. */
+/**
+ * Starts Codex locked down, with one locked thread. Both stop when the scope closes. Answers the
+ * traits of the model's catalog entry too, which bound the effort and speed a turn may name.
+ */
 export const startLockedCodex = (codex: LockedCodex) =>
   Effect.gen(function* () {
-    const catalog = yield* writeCatalog(codex);
+    const { file, traits } = yield* writeCatalog(codex);
     const transport = yield* startCodex({
       program: codex.program,
-      args: launchArguments(catalog),
+      args: launchArguments(file),
       cwd: codex.cwd,
       env: codex.env,
     });
     const client = yield* makeCodexClient(transport, lockedAnswer);
     const threadId = yield* lockThread(client, codex);
-    return { client, threadId };
+    return { client, threadId, traits };
   });
 
 const TurnStarted = Schema.Struct({ turn: Schema.Struct({ id: Schema.String }) });
@@ -187,24 +191,27 @@ const nextEvent = (client: CodexClient, events: PubSub.Subscription<CodexEvent>)
     );
   });
 
+/** The parameters of `turn/start`: the person's text, with the effort and speed when chosen. */
+export const turnStartParams = (threadId: string, text: string, choice: TurnChoice = {}) => ({
+  threadId,
+  input: [{ type: "text", text }],
+  ...(choice.effort === undefined ? {} : { effort: choice.effort }),
+  ...(choice.serviceTier === undefined ? {} : { serviceTier: choice.serviceTier }),
+});
+
 /**
- * Sends the person's text as one turn on the thread, and answers how the turn ended. Each answer
- * the agent gives in the turn goes to `said` as it completes.
+ * Sends one turn on the thread, and answers how the turn ended. Each answer the agent gives in
+ * the turn goes to `said` as it completes.
  */
 export const runTurn = (
   client: CodexClient,
-  threadId: string,
-  text: string,
+  params: ReturnType<typeof turnStartParams>,
   said?: (words: string) => Promise<void>,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
       const events = yield* client.subscribe;
-      const started = yield* client.request(
-        "turn/start",
-        { threadId, input: [{ type: "text", text }] },
-        TurnStarted,
-      );
+      const started = yield* client.request("turn/start", params, TurnStarted);
       const ended = Effect.gen(function* () {
         const event = yield* nextEvent(client, events);
         if (event.method === "item/completed" && said !== undefined) {

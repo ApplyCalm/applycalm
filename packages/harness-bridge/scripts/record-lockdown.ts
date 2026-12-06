@@ -8,7 +8,7 @@ import { Effect, Schema } from "effect";
 import { CLIENT_INFO, initialize, makeCodexClient } from "../src/codex/client.ts";
 import { launchArguments, lockedAnswer } from "../src/codex/lockdown.ts";
 import { startCodex } from "../src/codex/process.ts";
-import { lockThread, runTurn, writeCatalog } from "../src/codex/session.ts";
+import { lockThread, runTurn, turnStartParams, writeCatalog } from "../src/codex/session.ts";
 import { ATTACKS, CANARIES, plantHome, REFUSED, REQUEST, STAND_INS } from "./codex/lockdown-run.ts";
 import { installedCodex, machineDetails, makeRecorder, standInEnv } from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
@@ -54,12 +54,12 @@ const request = {
 const status = await Effect.runPromise(
   Effect.scoped(
     Effect.gen(function* () {
-      const catalog = yield* writeCatalog({ ...request, program: "codex", env });
-      const args = launchArguments(catalog);
+      const { file } = yield* writeCatalog({ ...request, program: "codex", env });
+      const args = launchArguments(file);
       const transport = yield* startCodex({ program: "codex", args, cwd: paths.run, env });
       const client = yield* makeCodexClient(recorder.watch(transport), lockedAnswer);
       const threadId = yield* lockThread(client, request);
-      const ended = yield* runTurn(client, threadId, STAND_INS.task);
+      const ended = yield* runTurn(client, turnStartParams(threadId, STAND_INS.task));
       // Codex starts the person's notify program after a turn ends and reports nothing about it,
       // so Codex keeps running a while for the marker to appear, as the probe waited.
       yield* Effect.sleep("10 seconds");
