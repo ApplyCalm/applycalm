@@ -1,11 +1,10 @@
 // Checks each provider's tool, and installs a missing one through its vendor's own script.
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import type { ProviderInstallResult, ProviderOverview } from "../shared/providers.ts";
+import { type ChildProcess, spawn } from "node:child_process";
+import type { ProviderId, ProviderInstallResult, ProviderOverview } from "../shared/providers.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
 import type { ProviderEntry } from "./provider-catalog.ts";
 import { findTool, hasDesktopApp, readToolVersion, type SearchRoots } from "./provider-find.ts";
 
-const runFile = promisify(execFile);
 const INSTALL_TIMEOUT_MS = 5 * 60_000;
 const SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
 
@@ -54,6 +53,49 @@ function scriptEnv(
   return { ...env, HOME: roots.home, PATH: dirs.join(":") };
 }
 
+/** Ends a script and every program it started, which share its process group on a Mac and Linux. */
+function stopScript(child: ChildProcess, platform: NodeJS.Platform): void {
+  if (platform === "win32" || child.pid === undefined) {
+    child.kill();
+    return;
+  }
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch (error) {
+    // The group is gone once every program in it has ended.
+    if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
+  }
+}
+
+interface Script {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+  readonly platform: NodeJS.Platform;
+}
+
+/** Runs a script and answers whether it ended well. A stop or the time limit ends it at once. */
+function runScript(script: Script, signal: AbortSignal): Promise<boolean> {
+  const limit = AbortSignal.any([signal, AbortSignal.timeout(INSTALL_TIMEOUT_MS)]);
+  if (limit.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    // A group of its own, so a stop also reaches the curl and the shell that its pipe started.
+    const child = spawn(script.command, script.args, {
+      env: script.env,
+      stdio: "ignore",
+      detached: script.platform !== "win32",
+    });
+    const stop = () => stopScript(child, script.platform);
+    limit.addEventListener("abort", stop, { once: true });
+    const end = (ok: boolean) => {
+      limit.removeEventListener("abort", stop);
+      resolve(ok && !limit.aborted);
+    };
+    child.once("error", () => end(false));
+    child.once("exit", (code) => end(code === 0));
+  });
+}
+
 /**
  * Runs the vendor's install script, then looks for the tool again. A script piped from curl ends
  * with the shell's exit code even when the download failed, so only a tool that answers counts.
@@ -62,20 +104,42 @@ export async function installProvider(
   entry: ProviderEntry,
   roots: SearchRoots,
   env: Readonly<Record<string, string>>,
+  signal: AbortSignal,
 ): Promise<ProviderInstallResult> {
   const script = installScriptFor(entry, roots.platform);
   if (script === null) return { kind: "failed" };
-  const options = { env: scriptEnv(roots, env), timeout: INSTALL_TIMEOUT_MS };
-  try {
-    if (roots.platform === "win32") {
-      const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script];
-      await runFile("powershell.exe", args, options);
-    } else {
-      await runFile("/bin/sh", ["-c", script], options);
-    }
-  } catch {
-    return { kind: "failed" };
-  }
+  const { platform } = roots;
+  const run =
+    platform === "win32"
+      ? {
+          command: "powershell.exe",
+          args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+        }
+      : { command: "/bin/sh", args: ["-c", script] };
+  const ended = await runScript({ ...run, env: scriptEnv(roots, env), platform }, signal);
+  if (!ended) return { kind: "failed" };
   const overview = await checkProvider(entry, roots, env, null);
   return overview.state === "found" ? { kind: "installed", overview } : { kind: "failed" };
+}
+
+/**
+ * Installs one provider at a time. An Install of a provider already queued or running gets that
+ * run's answer, so a second press, or a page opened again, never runs the script twice.
+ */
+export function providerInstalls(
+  roots: SearchRoots,
+  env: Readonly<Record<string, string>>,
+  signal: AbortSignal,
+): (entry: ProviderEntry) => Promise<ProviderInstallResult> {
+  const queue = oneAtATime();
+  const asked = new Map<ProviderId, Promise<ProviderInstallResult>>();
+  return (entry) => {
+    const running = asked.get(entry.id);
+    if (running !== undefined) return running;
+    const run = queue
+      .inTurn(() => installProvider(entry, roots, env, signal))
+      .finally(() => asked.delete(entry.id));
+    asked.set(entry.id, run);
+    return run;
+  };
 }

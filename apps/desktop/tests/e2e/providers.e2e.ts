@@ -203,4 +203,51 @@ void test("Codex's model and path cannot change while it signs in", LIMIT, async
   }
 });
 
+/** Selects provider `id` in the list, and waits until its rows show. */
+async function select(page: Page, say: Say, id: ProviderId): Promise<void> {
+  await rowOf(page, say, id).click();
+  await shown(detailOf(page).getByRole("heading", { name: say(`settings.providers.names.${id}`) }));
+}
+
+/** The selected provider's Install says it is installing, and cannot be pressed again. */
+async function stillInstalling(page: Page, say: Say): Promise<void> {
+  const button = detailOf(page).getByRole("button", { name: say("settings.providers.installing") });
+  await shown(button);
+  assert.equal(await button.isDisabled(), true);
+}
+
+void test("each Install the person starts stays on until its own script ends", LIMIT, async () => {
+  const say = messagesOf("en");
+  const folder = freshFolder("providers-two-installs");
+  const cues = join(folder, "cues");
+  mkdirSync(cues, { recursive: true });
+  // A made-up curl that ends once the test makes its vendor's cue, having installed nothing.
+  plant(
+    join(providerRootOf(folder), "bin", "curl"),
+    [
+      'case "$2" in *claude.ai*) cue=claude ;; *) cue=other ;; esac',
+      `while [ ! -e ${JSON.stringify(cues)}/"$cue" ]; do sleep 0.05; done`,
+    ].join("\n"),
+  );
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  try {
+    const install = say("settings.providers.install");
+    await app.page.goto("applycalm://app/index.html#settings");
+    await select(app.page, say, "claude");
+    await detailOf(app.page).getByRole("button", { name: install }).click();
+    await select(app.page, say, "opencode");
+    await detailOf(app.page).getByRole("button", { name: install }).click();
+    await select(app.page, say, "claude");
+    await stillInstalling(app.page, say);
+    writeFileSync(join(cues, "claude"), "");
+    await shown(detailOf(app.page).getByText(say("settings.providers.installFailed")));
+    await select(app.page, say, "opencode");
+    await stillInstalling(app.page, say);
+  } finally {
+    writeFileSync(join(cues, "claude"), "");
+    writeFileSync(join(cues, "other"), "");
+    await app.close();
+  }
+});
+
 void test("the app never came to the front while the tests ran", neverInFront);

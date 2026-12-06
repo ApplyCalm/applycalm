@@ -26,7 +26,8 @@ export interface ProvidersSectionProps {
   readonly savedPath: string;
   readonly savedModel: string;
   readonly signingIn: boolean;
-  readonly installing: ProviderId | undefined;
+  /** The providers whose Install this page started and that have not ended. */
+  readonly installing: ReadonlySet<ProviderId>;
   readonly notices: Partial<Record<ProviderId, ProviderNotice>>;
   readonly actions: ProvidersActions;
 }
@@ -92,7 +93,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
           savedPath={props.savedPath}
           savedModel={props.savedModel}
           busy={
-            props.signingIn ? "signingIn" : props.installing === "codex" ? "installing" : "none"
+            props.signingIn ? "signingIn" : props.installing.has("codex") ? "installing" : "none"
           }
           notice={props.notices.codex}
           actions={{
@@ -105,7 +106,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
         <ProviderDetail
           provider={selected}
           phase={phase}
-          installing={props.installing === props.selected}
+          installing={props.installing.has(props.selected)}
           notice={props.notices[props.selected]}
           onInstall={() => actions.onInstall(props.selected)}
           onGuide={() => actions.onGuide(props.selected)}
