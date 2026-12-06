@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["spikes/codex-lockdown/codex-app-server/_generated/**"],
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "react"],
   "categories": {
     "correctness": "error",
