@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { providerStore } from "../../src/main/codex-provider.ts";
+import { agentUsed, confirmAsk, runAgent, setupOf } from "../../src/main/run-agent.ts";
+import type { Settings } from "../../src/shared/settings.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const root = mkdtempSync(join(tmpdir(), "applycalm-run-agent-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+const data = join(root, "data");
+mkdirSync(data);
+
+const WORK = { id: "codex-11111111-1111-4111-8111-111111111111", name: "Work" };
+const SIDE = {
+  id: "codex-22222222-2222-4222-8222-222222222222",
+  name: "Side",
+  home: "/made-up/side",
+};
+/** Settings that run applications with Work, on a model, effort and speed of their own. */
+const SETTINGS: Settings = {
+  language: "en",
+  appearance: "system",
+  codexAccounts: [WORK, SIDE],
+  codexAccount: WORK.id,
+  codexModel: "gpt-settings",
+  codexEffort: "medium",
+  codexServiceTier: "fast",
+};
+
+/** A pick of the person's own Codex, with Codex's own model, effort and speed. */
+const OWN = { account: null, model: null, effort: null, serviceTier: null };
+
+const workHome = join(data, "codex-accounts", WORK.id, "home");
+const workFile = join(data, "codex-accounts", WORK.id, "provider.json");
+const ownFile = join(data, "codex-provider.json");
+
+void test("an application with no pick runs with Settings' account, model, effort and speed", () => {
+  assert.deepEqual(runAgent(data, SETTINGS, undefined), {
+    account: WORK.id,
+    name: "Work",
+    home: workHome,
+    providerFile: workFile,
+    model: "gpt-settings",
+    effort: "medium",
+    serviceTier: "fast",
+  });
+  const plain: Settings = { language: "en", appearance: "system", codexModel: "  " };
+  assert.deepEqual(runAgent(data, plain, undefined), {
+    account: null,
+    name: null,
+    home: undefined,
+    providerFile: ownFile,
+    model: null,
+    effort: null,
+    serviceTier: null,
+  });
+});
+
+void test("a pick runs with its own account and traits, the person's own Codex though Settings names Work", () => {
+  assert.deepEqual(runAgent(data, SETTINGS, OWN), {
+    account: null,
+    name: null,
+    home: undefined,
+    providerFile: ownFile,
+    model: null,
+    effort: null,
+    serviceTier: null,
+  });
+  const side = { account: SIDE.id, model: "gpt-side", effort: "high", serviceTier: null };
+  assert.deepEqual(runAgent(data, SETTINGS, side), {
+    account: SIDE.id,
+    name: "Side",
+    home: "/made-up/side",
+    providerFile: join(data, "codex-accounts", SIDE.id, "provider.json"),
+    model: "gpt-side",
+    effort: "high",
+    serviceTier: null,
+  });
+});
+
+void test("a pick of an account the person removed runs with their own Codex, keeping the pick's traits", () => {
+  const gone = { account: "codex-gone", model: "gpt-side", effort: "low", serviceTier: null };
+  assert.deepEqual(runAgent(data, SETTINGS, gone), {
+    account: null,
+    name: null,
+    home: undefined,
+    providerFile: ownFile,
+    model: "gpt-side",
+    effort: "low",
+    serviceTier: null,
+  });
+});
+
+void test("a run records the account it used by id and name, and hands Codex its home and traits", () => {
+  const agent = runAgent(data, SETTINGS, undefined);
+  assert.deepEqual(agentUsed(agent), {
+    kind: "agentUsed",
+    account: WORK.id,
+    accountName: "Work",
+    model: "gpt-settings",
+    effort: "medium",
+    serviceTier: "fast",
+  });
+  assert.deepEqual(setupOf(agent), {
+    home: workHome,
+    model: "gpt-settings",
+    effort: "medium",
+    serviceTier: "fast",
+  });
+  // The person's own Codex names no home, so a Settings account's home cannot stand in for it.
+  const own = setupOf(runAgent(data, SETTINGS, OWN));
+  assert.deepEqual(own, { home: undefined });
+  assert.equal("home" in own, true);
+});
+
+void test("a confirmed provider goes to the account of the run that asked, though the pick changed since", async () => {
+  const asking = runAgent(data, SETTINGS, undefined);
+  // Add account made the account's folder, as makeAccount does.
+  mkdirSync(join(data, "codex-accounts", WORK.id), { recursive: true });
+  const provider = { name: "corp", address: "https://llm.example.com/v1" };
+  await confirmAsk({ provider, file: asking.providerFile });
+  assert.deepEqual(await providerStore(workFile).read(), provider);
+  assert.equal(existsSync(ownFile), false);
+  await confirmAsk(undefined);
+  assert.equal(existsSync(ownFile), false);
+});

@@ -5,7 +5,7 @@ export const LanguageSchema = Schema.Literals(["en", "ar"]);
 export const AppearanceSchema = Schema.Literals(["light", "dark", "system"]);
 export const LANGUAGES = LanguageSchema.literals;
 export const APPEARANCES = AppearanceSchema.literals;
-const SafeSingleLine = (max: number) =>
+export const SafeSingleLine = (max: number) =>
   Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\0\r\n]*$/));
 
 /** A Codex account's id, which ApplyCalm makes: `codex-` and a UUID. */

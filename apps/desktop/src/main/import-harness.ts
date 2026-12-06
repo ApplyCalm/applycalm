@@ -162,6 +162,9 @@ export function chosenSetup(choice: CodexChoice) {
   };
 }
 
+/** The account and traits an application picked, which a run uses in place of Settings'. */
+export type PickedCodex = Omit<CodexChoice, "program">;
+
 export interface HarnessCallbacks {
   readonly told?: ((task: string) => Promise<void>) | undefined;
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
@@ -172,15 +175,20 @@ export interface HarnessCallbacks {
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
  * `told` and each call's reply to `heard`, otherwise the Codex Settings finds, and none when it
- * finds none. `ownSetup` defaults to false so callers such as CV import always stay locked down.
+ * finds none, with the home and traits `picked` names when given. `ownSetup` defaults to false so
+ * callers such as CV import always stay locked down.
  */
 export function importHarness(
   turns: readonly [FakeTurn, ...FakeTurn[]] | undefined,
   env: Readonly<Record<string, string>>,
   callbacks: HarnessCallbacks = {},
-): (confirmed: ConfirmedProvider | undefined, ownSetup?: boolean) => Harness<unknown> {
+): (
+  confirmed: ConfirmedProvider | undefined,
+  ownSetup?: boolean,
+  picked?: PickedCodex,
+) => Harness<unknown> {
   let made = 0;
-  return (confirmed, ownSetup = false) => {
+  return (confirmed, ownSetup = false, picked) => {
     if (turns !== undefined) {
       const { calls, endsWhen, ...end } = turns[Math.min(made, turns.length - 1)] ?? turns[0];
       made += 1;
@@ -191,7 +199,12 @@ export function importHarness(
       return fakeHarness(calls, { ...end, ...cue }, callbacks.told, callbacks.heard);
     }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
-    const overrides = callbacks.codex?.();
+    const settings = callbacks.codex?.();
+    // An application's pick names its own home, undefined for the person's own, and its traits.
+    const overrides =
+      settings === undefined || picked === undefined
+        ? settings
+        : { ...picked, program: settings.program };
     const program = overrides?.program?.trim() ?? "";
     if (overrides === undefined || program === "") return noCodex;
     const accountEnv = envFor(env, overrides.home);

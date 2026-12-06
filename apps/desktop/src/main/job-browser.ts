@@ -9,6 +9,7 @@ import { applicationFolder } from "@applycalm/core/applications";
 import { addRunEvent, confirmedHosts } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import type { JobRunOptions, TurnScope } from "./job-run.ts";
+import type { RunAgent } from "./run-agent.ts";
 
 /** A turn at work: its scope, its run in the workspace and the folder made for it. */
 export interface TurnRun extends TurnScope {
@@ -16,6 +17,8 @@ export interface TurnRun extends TurnScope {
   readonly cwd: string;
   /** Aborted once the turn has ended. */
   readonly ended: AbortSignal;
+  /** The agent the turn runs with, which its helpers run with too. */
+  readonly agent: RunAgent;
 }
 
 /** What the feed shows of an address: its host and path, as the approved run shows it. */

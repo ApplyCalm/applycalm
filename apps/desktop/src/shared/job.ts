@@ -2,6 +2,7 @@
 // §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
+import { CodexAccountIdSchema, SafeSingleLine } from "./settings.ts";
 
 /** What the person sent from the composer: a job link, as far as the page can tell. */
 export const SentLinkSchema = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000));
@@ -51,6 +52,25 @@ export const CvChoiceSchema = Schema.Struct({
 export type CvChoice = typeof CvChoiceSchema.Type;
 
 /** The person's Approve CV, with the changes they kept, by their place in the tailoring's list. */
+/**
+ * The agent an application's next turns run with (T3_FEATURES row 68): a Codex account, null for
+ * the person's own, and its model, effort and speed, each null for Codex's own.
+ */
+export const AgentSchema = Schema.Struct({
+  account: Schema.NullOr(CodexAccountIdSchema),
+  model: Schema.NullOr(SafeSingleLine(200)),
+  effort: Schema.NullOr(SafeSingleLine(40)),
+  serviceTier: Schema.NullOr(SafeSingleLine(40)),
+});
+export type Agent = typeof AgentSchema.Type;
+
+/** The person's pick of the agent for an application, in its message box. */
+export const AgentPickSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  ...AgentSchema.fields,
+});
+export type AgentPick = typeof AgentPickSchema.Type;
+
 export const CvApprovalSchema = Schema.Struct({
   application: ApplicationIdSchema,
   kept: Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).check(
@@ -313,6 +333,8 @@ export const JobViewSchema = Schema.Struct({
   messages: Schema.Array(Schema.Struct({ text: Schema.String, sentAt: Schema.String })),
   /** The ids of the forms its tabs hold, or Send it let go and that have not reached their site. */
   heldOpen: Schema.Array(Schema.String),
+  /** The agent its next turn runs with: the person's pick, or Settings' while there is none. */
+  agent: AgentSchema,
 });
 export type JobView = typeof JobViewSchema.Type;
 

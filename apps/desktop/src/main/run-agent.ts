@@ -1,0 +1,87 @@
+// The Codex each turn of an application starts (T3_FEATURES row 68): the account, model, effort and
+// speed the person picked for it in the Workspace, or Settings' while it has no pick.
+import type { AgentChoice } from "@applycalm/core/agent-choices";
+import type { Settings } from "../shared/settings.ts";
+import { accountUse } from "./codex-accounts.ts";
+import { providerStore } from "./codex-provider.ts";
+import type { ConfirmedProvider } from "./cv-import-run.ts";
+import type { PickedCodex } from "./import-harness.ts";
+
+/** What one turn runs with, read once as it starts, so a pick made during it waits for the next. */
+export interface RunAgent {
+  /** The account, or null for the person's own Codex. */
+  readonly account: string | null;
+  /** The account's name as the person last saved it, or null for their own Codex. */
+  readonly name: string | null;
+  readonly home: string | undefined;
+  /** Where the provider confirmed for this account is kept. */
+  readonly providerFile: string;
+  /** Each null is Codex's own for the account. */
+  readonly model: string | null;
+  readonly effort: string | null;
+  readonly serviceTier: string | null;
+}
+
+const kept = (value: string | null | undefined): string | null => {
+  const clean = value?.trim() ?? "";
+  return clean === "" ? null : clean;
+};
+
+/** Settings' pick: the account runs use, and the model, effort and speed saved. */
+const settingsPick = (settings: Settings): AgentChoice => ({
+  account: settings.codexAccount ?? null,
+  model: settings.codexModel ?? null,
+  effort: settings.codexEffort ?? null,
+  serviceTier: settings.codexServiceTier ?? null,
+});
+
+/**
+ * The agent a turn runs with: `picked`, or Settings' while there is no pick. An account the person
+ * has removed since runs as their own Codex, with the pick's model, effort and speed.
+ */
+export function runAgent(data: string, settings: Settings, picked: AgentChoice | undefined) {
+  const pick = picked ?? settingsPick(settings);
+  const account = (settings.codexAccounts ?? []).find(({ id }) => id === pick.account);
+  const use = accountUse(data, settings, account?.id ?? null);
+  const agent: RunAgent = {
+    account: use.id,
+    name: account?.name ?? null,
+    home: use.home,
+    providerFile: use.providerFile,
+    model: kept(pick.model),
+    effort: kept(pick.effort),
+    serviceTier: kept(pick.serviceTier),
+  };
+  return agent;
+}
+
+/** The run's record of the agent it started, which the feed compares with the run before. */
+export const agentUsed = (agent: RunAgent) => ({
+  kind: "agentUsed" as const,
+  account: agent.account,
+  accountName: agent.name,
+  model: agent.model,
+  effort: agent.effort,
+  serviceTier: agent.serviceTier,
+});
+
+/** What the harness takes from the agent: its home, undefined for the person's own, and traits. */
+export function setupOf(agent: RunAgent): PickedCodex {
+  return {
+    home: agent.home,
+    ...(agent.model === null ? {} : { model: agent.model }),
+    ...(agent.effort === null ? {} : { effort: agent.effort }),
+    ...(agent.serviceTier === null ? {} : { serviceTier: agent.serviceTier }),
+  };
+}
+
+/** A provider a turn asked about, and the file of the account that turn ran with. */
+export interface ProviderAsk {
+  readonly provider: ConfirmedProvider;
+  readonly file: string;
+}
+
+/** Keeps the provider the person confirmed for the account whose turn asked, if one asked. */
+export async function confirmAsk(ask: ProviderAsk | undefined): Promise<void> {
+  if (ask !== undefined) await providerStore(ask.file).write(ask.provider);
+}

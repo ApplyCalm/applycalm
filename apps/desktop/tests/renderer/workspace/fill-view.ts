@@ -40,6 +40,7 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   fillDue: shape.fillDue ?? true,
   messages: [],
   heldOpen: shape.heldOpen ?? [],
+  agent: { account: null, model: null, effort: null, serviceTier: null },
 });
 export const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
   state,

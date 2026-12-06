@@ -1,5 +1,6 @@
 // The IPC handlers of the run a job link starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
+import { type AgentChoice, agentChoiceOf, chooseAgent } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound, AT_WORK, listApplications } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
 import { listCvs } from "@applycalm/core/cvs";
@@ -18,6 +19,8 @@ import { CHANNELS } from "../shared/bridge.ts";
 import {
   type AgentMessage,
   AgentMessageSchema,
+  type AgentPick,
+  AgentPickSchema,
   ApplicationIdSchema,
   CvApprovalSchema,
   type CvChoice,
@@ -33,7 +36,6 @@ import {
 } from "../shared/job.ts";
 import { type Move, MoveSchema } from "../shared/record.ts";
 import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
-import type { ProviderStore } from "./codex-provider.ts";
 import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
@@ -43,6 +45,7 @@ import { openEmailDraft } from "./job-pack.ts";
 import type { JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { PostingWatch } from "./posting-watch.ts";
+import { confirmAsk, type RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -51,7 +54,8 @@ export interface JobServices {
   /** Asks about the posting of an application the person opens (ARCHITECTURE §6.3). */
   readonly watch: PostingWatch;
   readonly workspace: Workspace;
-  readonly providers: ProviderStore;
+  /** The agent a turn of an application runs with: its pick, or Settings' while it has none. */
+  readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
   /** Where the tailored CV's files go, and what prints them. */
   readonly files: TailoredFiles;
   /** Tells the page that the application's feed changed. */
@@ -77,6 +81,7 @@ const storedJob = (id: number) =>
     }));
     const due = yield* dueTurn(id);
     const messages = yield* messagesOf(id);
+    const picked = yield* agentChoiceOf(id);
     return {
       application: found,
       runs: yield* runsOf(id),
@@ -84,12 +89,14 @@ const storedJob = (id: number) =>
       cvs,
       due,
       messages,
+      picked,
     };
   });
 
 async function jobView(services: JobServices, id: number): Promise<JobView> {
   const { runs, workspace, files, held } = services;
   const stored = await workspace(storedJob(id));
+  const { account, model, effort, serviceTier } = services.agentOf(stored.picked);
   return {
     application: listedOf(stored.application),
     runs: stored.runs.map(({ state, startedAt, endedAt, events }) => ({
@@ -111,6 +118,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
     fillDue: stored.due === "fill",
     messages: stored.messages,
     heldOpen: held.open(id),
+    agent: { account, model, effort, serviceTier },
   };
 }
 
@@ -120,6 +128,15 @@ async function linkOf({ workspace }: JobServices, id: number) {
   if (application.sourceUrl === null) throw new ApplicationNotFound({ id });
   const asked = runs.flatMap((run) => run.events).findLast((event) => event.kind === "site");
   return { link: application.sourceUrl, asked: asked?.kind === "site" ? asked.address : undefined };
+}
+
+/** Keeps the person's pick for an application. The page names an account Settings lists, or none. */
+async function pickAgent(services: JobServices, { application, ...choice }: AgentPick) {
+  // An account Settings no longer lists resolves to the person's own Codex.
+  if (choice.account !== null && services.agentOf(choice).account !== choice.account)
+    throw new Error(`Codex account ${choice.account} is not in the settings.`);
+  await services.workspace(chooseAgent(Number(application), choice));
+  services.changed(Number(application));
 }
 
 /** Runs the turn application `id` is due, as Try again does (job-next.ts). */
@@ -261,7 +278,7 @@ function serveRecord(
 
 /** Serves the runs of every application, each turn of which tells the page when its feed changes. */
 export function serveJobs(window: BrowserWindow, services: JobServices): void {
-  const { runs, providers } = services;
+  const { runs } = services;
   const [answering, approving, savingTab] = [oneAtATime(), oneAtATime(), oneAtATime()];
   // The number of the latest move of each application, counted as each arrives.
   const moves = new Map<number, number>();
@@ -283,10 +300,10 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.stopJob, ApplicationIdSchema, (id) => runs.stop(Number(id)));
   handle(window, CHANNELS.tryJobAgain, ApplicationIdSchema, (id) => again(services, Number(id)));
   handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, async (id) => {
-    const asked = runs.asked(Number(id));
-    if (asked !== undefined) await providers.write(asked);
+    await confirmAsk(runs.asked(Number(id)));
     await again(services, Number(id));
   });
+  handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) => pickAgent(services, pick));
   handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) => answer(services, given));
   handle(window, CHANNELS.chooseCv, CvChoiceSchema, (choice) => tailorAndFill(services, choice));
   handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) => runs.skip(Number(id)));

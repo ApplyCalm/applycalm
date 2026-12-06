@@ -197,6 +197,7 @@ const BRIDGE_CALLS = [
   "openEmailDraft",
   "openPage",
   "openProviderGuide",
+  "pickJobAgent",
   "placeBrowser",
   "reload",
   "removeCodexAccount",
