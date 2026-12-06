@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -18,7 +19,8 @@ import { buildDiagnostics, readCodexStatus } from "../../src/main/settings-info.
 import { exportWorkspace } from "../../src/main/workspace-export.ts";
 
 async function inFolder<A>(body: (folder: string) => Promise<A>): Promise<A> {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-settings-info-"));
+  // Resolve symlinks (e.g. macOS /var -> /private/var) so paths match exportWorkspace's realpath.
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-settings-info-")));
   try {
     return await body(folder);
   } finally {
