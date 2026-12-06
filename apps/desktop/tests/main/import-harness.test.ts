@@ -67,18 +67,14 @@ void test("Codex gets the app's whole environment, as T3 Code gives it", () => {
   });
 });
 
-void test("desktopCodexEnv adds standard user CLI folders and managed tools bin without duplicates", () => {
-  const env = desktopCodexEnv(
-    { PATH: "/usr/bin:/opt/homebrew/bin", HOME: "/home/rana" },
-    "/data/applycalm",
-    "darwin",
-  );
+void test("desktopCodexEnv adds the usual user CLI folders without duplicates", () => {
+  const env = desktopCodexEnv({ PATH: "/usr/bin:/opt/homebrew/bin", HOME: "/home/rana" }, "darwin");
   const dirs = (env["PATH"] ?? "").split(":");
   assert.equal(dirs[0], "/usr/bin");
   assert.equal(dirs[1], "/opt/homebrew/bin");
   assert.ok(dirs.includes("/home/rana/.local/bin"));
   assert.ok(dirs.includes("/usr/local/bin"));
-  assert.ok(dirs.includes("/data/applycalm/tools/codex/node_modules/.bin"));
+  assert.ok(!dirs.some((dir) => dir.includes("node_modules")));
   assert.equal(new Set(dirs).size, dirs.length);
 });
 

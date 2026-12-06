@@ -6,9 +6,9 @@ Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 
 
 What `main` holds is in `docs/log/`.
 
-On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
+On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `codex-settings-and-launch-ux`: opened default launch window at `1280 x 800`, augmented macOS/Linux GUI PATH for `codex` (`desktopCodexEnv`), and built the T3-style Codex setup section in Settings (live probe, Test connection, Sign in, Install, model picker, binary path override).
+Now: `codex-settings-and-launch-ux` (pull request 150): Settings as T3 Code's Providers screen, as the owner asked on 2026-12-06. Seven providers are found on the PATH, in the vendor's folder or with its desktop app, and five install by the vendor's script. Only Codex runs applications (Next 73). Step now: put Providers in the measured pass, mend the path it finds in Arabic, then the council.
 
 ## Next
 
@@ -22,7 +22,7 @@ Now: `codex-settings-and-launch-ux`: opened default launch window at `1280 x 800
 8. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
 9. Before the browser or the guard ships, look again at two settings of a person's build: it accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages, and the `enableCookieEncryption` fuse is off, so the browser's sign-ins would be stored as plain text.
 10. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them.
-11. Done on 2026-12-04 (`judge-package-json`).
+11. Done.
 12. When the browser is built, keep only the open application's tabs alive, and add a check that fails when the app's idle memory footprint grows past a budget. Ask the owner for the number ([ARCHITECTURE §1](./docs/ARCHITECTURE.md)).
 13. Done (113).
 14. Done (143).
@@ -41,7 +41,7 @@ Now: `codex-settings-and-launch-ux`: opened default launch window at `1280 x 800
 27. Done (138).
 28. Ask the owner whether the logical-layout check may let Word's page margins through in the DOCX writer: `w:pgMar` has only `w:left` and `w:right`, which the check refuses, so the DOCX uses Word's default margins and not the PDF's. Changing the check needs the owner's yes (rule 20).
 29. Find a check for a conflict a rebase settles wrongly, as rule 22 asks: it happened twice on 2026-12-02, once keeping both sides of PROGRESS.md (item 24) and once dropping dev mode's lines from `main.ts`.
-30. Launch arguments done on 2026-12-05 (`probeLaunchArguments` in `lockdown.ts` and `harness.ts`, rule 28). Still to do: record a probe on a person's own setup apart from the locked turn.
+30. Record a probe on a person's own setup apart from the locked turn.
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
 32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
 33. Done.
@@ -56,8 +56,8 @@ Now: `codex-settings-and-launch-ux`: opened default launch window at `1280 x 800
 42. Done (143).
 43. Done (99).
 44. Test the path of `job-run.ts` no test runs: a turn whose start fails, which ends its run. A failing step needs a stand-in for the tab or the disk, which rule 19 does not allow.
-45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one. Stale link race on leaving NewWorkspace fixed on 2026-12-05.
-46. Done on 2026-12-05.
+45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one.
+46. Done.
 47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
 48. Done (147).
 49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it (CodeRabbit, pull request 74). No test makes it happen (Next 21).
@@ -75,15 +75,17 @@ Now: `codex-settings-and-launch-ux`: opened default launch window at `1280 x 800
 61. Done (112).
 62. Let an act change nothing when its turn ends during Playwright's own wait, up to `ACT_MS` (112).
 63. Done (146, 147).
-64. Unanswered fit card after posting closed fixed on 2026-12-05 (§6.3). Still to check: the guard's lesser findings from councils on 113, 114 and 119 (§4.4).
-65. `playbooks/greenhouse.md` fitted to the guard on 2026-12-05. Still to do: draw the feed when the guard gives the tab and the agent never calls `ac_handoff`, where only the browser bar says so.
-66. Folder modes (0700) done (123); file modes (0600) done (130).
+64. Check the guard's lesser findings from councils on 113, 114 and 119 (§4.4).
+65. Draw the feed when the guard gives the tab and the agent never calls `ac_handoff`, where only the browser bar says so.
+66. Done (123, 130).
 67. Done (146).
 68. Done.
 69. Mend, drawn first, what the measured pass's own measures found at the e2e waits on 2026-12-04: the feed's address cut at its beginning, a host and port read as a number in the machine's form, and axe on the CV import's switch and My profile's list.
 70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep (council on 123).
 71. Done (130).
 72. Optional lockdown hardening without version pinning (council on 149): verify `thread/start`'s returned `sandbox` and `approvalPolicy`, or move `lockedCatalog` to an allow-list, if the owner wants extra runtime checks across Codex versions.
+73. Run Claude Code, Antigravity, OpenCode, Grok Build, Kiro and Pi, each with its client, lockdown and sign-in check in a pull request of its own (rule 28), starting from T3 Code's driver for it. Each CLI answered ACP's `initialize` on 2026-12-06, the desktop apps' copies too, and Claude Code answered its Agent SDK's (Questions 39).
+74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
 
 ## Questions
 
@@ -126,13 +128,11 @@ Each one waits for the owner.
 35. Keep or change Claude's choice in §4.4: a form that never left says "Not sent".
 36. Keep or change Claude's choices of 2026-12-04 for rule 30, in CHECKS.md under "What the design review finds". The taste skill is for websites, so it gave ideas only. The review moved the message box onto the 16 px line, so every Workspace picture waits.
 37. Say what the app does when it cannot make its data folder the person's alone, as on a folder another account owns. Today it stops at start and names the error log (council on 123).
+38. Keep or change Claude's choices of 2026-12-06 for Providers. Cursor is Grok Build now, so one row finds `grok` or `cursor-agent`. Kiro and Pi open their guide: Kiro's macOS script copies an app into `/Applications` and opens it, and Pi's needs Node and asks questions on a terminal. OpenCode and Grok Build install by their vendors' scripts, which T3 Code does not offer. The app finds a CLI inside ChatGPT.app (the Codex app now), OpenCode.app and Kiro CLI.app, Claude.app's own copy, and the `agy` the Antigravity IDE downloads. No on and off switch and no Sign out (rule 6).
+39. Say how far a provider must be locked before it runs. T3 Code's source turns off built-in tools only for Claude Code (its SDK's `tools`) and OpenCode (permission rules); for Antigravity, Kiro and Grok Build it found no switch, and Codex relies on its sandbox there.
 
 ## Log
 
+- 2026-12-06 Rebuilt Settings as T3 Code's Providers screen for Codex, Claude Code, Antigravity, OpenCode, Grok Build, Kiro and Pi: each CLI found on the PATH, in its vendor's folder or with its desktop app, installed by its vendor's script where that script needs no prompt, and the Codex lockdown checked on the codex inside ChatGPT.app.
 - 2026-12-06 Changed default desktop window to `1280 x 800` so the sidebar and Settings show on launch, added `desktopCodexEnv` for GUI PATH lookup (`~/.local/bin`, Homebrew, managed tools), and built the T3-style Codex Settings panel (live probe, Test connection, native ChatGPT browser Sign in, local npm Install, model picker, and binary path override) per owner decision.
 - 2026-12-06 Removed exact Codex version pinning (`PINNED_VERSION`, `CodexNotPinned`, `wrongVersion`) per owner decision so ApplyCalm accepts any installed Codex version (rule 28). Archived 2026-12-05 log lines to `docs/log/2026-12.md`.
-- 2026-12-06 Ignored auto-generated `spikes/codex-lockdown/codex-app-server/_generated/**` in `.oxlintrc.json` (owner-approved under rule 20) to speed up `bun run lint` and `bun run check`.
-- 2026-12-06 Hardened e2e runner process-group teardown (crash sweep, SIGHUP, single-file cleanup) and matched measured.e2e.ts concurrency (4 apps on 6+ cores, 2 below) with abort-driven app close.
-- 2026-12-06 Sped up typecheck (incremental tsbuildinfo cache) and e2e (single-load openScreen, Uint32Array pixel diff, parallel probes and measureWithParts, concurrent light/dark measured.e2e.ts, and weighted LPT worker pool in e2e.ts).
-- 2026-12-06 Fixed macOS TMPDIR symlink failure in settings-info.test.ts, added openEmailDraft to settings.e2e.ts, switched watchFront() to async cached lsappinfo with dist/e2e cleanup, and ran readInHost once in snapshot.e2e.ts.
-- 2026-12-06 Added read-only helper agent runs, handover briefs, and ac_send_to_user/ac_delegate/ac_task_status MCP tools (ARCHITECTURE §3.6-3.7).

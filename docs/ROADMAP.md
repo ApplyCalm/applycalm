@@ -91,7 +91,7 @@ Built in three steps, each usable on its own.
 - [ ] A Claude Code profile, if Anthropic's answer allows it and in the form it allows. Agree to Anthropic's Commercial Terms first.
 - [ ] Decide how harnesses published only as npm packages run for users without Node ([ARCHITECTURE §3.4](./ARCHITECTURE.md)).
 - [ ] The Advanced switch **Run this AI with my own setup**, with its warning and the **Own setup** label on threads.
-- [ ] Harness detection, and **Install** and **Sign in** buttons that install the reviewed release and open the vendor's own sign-in. Codex live detection, binary path, model picker, local npm install, native browser sign-in, and Test connection were pulled into Settings on 2026-12-06 by owner decision; OpenAI Sign in with ChatGPT managed-token flow and other harnesses remain in Phase 2 ([ARCHITECTURE §3.4](./ARCHITECTURE.md)).
+- [ ] Harness detection, and **Install** and **Sign in** buttons that install the reviewed release and open the vendor's own sign-in. Settings' Providers, as T3 Code's, were pulled in on 2026-12-06 by owner decision: seven providers found as a CLI or with their desktop app, the vendor's install script, and Codex's browser sign-in, model and path. Running the other harnesses and OpenAI's managed-token flow remain in Phase 2 ([ARCHITECTURE §3.4](./ARCHITECTURE.md)).
 - [ ] Hand a thread over to another harness or model mid-application ([ARCHITECTURE §3.7](./ARCHITECTURE.md)).
 - [ ] Helper agents: `ac_delegate` and `@model`, read-only.
 - [ ] Thread basics from T3 Code: queue or steer a follow-up, pin, settle, snooze, archive, search, resume after restart.

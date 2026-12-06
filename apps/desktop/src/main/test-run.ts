@@ -7,10 +7,18 @@ export interface TestRun {
    * (ARCHITECTURE §9): as the app starts, or at each move of its page to another of its pages.
    */
   readonly fail: "start" | "moves" | undefined;
+  /**
+   * The folder that stands in for the PATH, the home folder and the application folders when
+   * Settings looks for providers' tools, so a test never runs the person's own.
+   */
+  readonly providerRoot: string | undefined;
 }
 
 const failOf = (cue: string | undefined): TestRun["fail"] =>
   cue === "start" || cue === "moves" ? cue : undefined;
+
+const folderOf = (value: string | undefined): string | undefined =>
+  value === undefined || value === "" ? undefined : value;
 
 /**
  * Reads the variables the end-to-end tests set, in a test build only. A person's build ignores
@@ -21,11 +29,13 @@ export function testRun(
   env: Readonly<Record<string, string | undefined>>,
   testBuild: boolean,
 ): TestRun {
-  if (!testBuild) return { background: false, userData: undefined, fail: undefined };
-  const userData = env["APPLYCALM_USER_DATA"];
+  if (!testBuild) {
+    return { background: false, userData: undefined, fail: undefined, providerRoot: undefined };
+  }
   return {
     background: env["APPLYCALM_BACKGROUND"] === "1",
-    userData: userData === undefined || userData === "" ? undefined : userData,
+    userData: folderOf(env["APPLYCALM_USER_DATA"]),
     fail: failOf(env["APPLYCALM_FAIL"]),
+    providerRoot: folderOf(env["APPLYCALM_PROVIDER_ROOT"]),
   };
 }

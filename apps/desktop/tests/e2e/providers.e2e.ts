@@ -1,0 +1,165 @@
+// Settings' Providers: each state on made-up data, reviewed in English and Arabic at the usual and
+// the smallest size, and the live list of an app that looks for tools only in its test folder.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts
+import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import type { Page } from "playwright-core";
+import { PROVIDERS } from "../../src/main/provider-catalog.ts";
+import { installScriptFor } from "../../src/main/provider-check.ts";
+import { PROVIDER_IDS, type ProviderId } from "../../src/shared/providers.ts";
+import {
+  freshFolder,
+  LIMIT,
+  openScreen,
+  providerRootOf,
+  setPageSize,
+  shown,
+  startApp,
+  watchFront,
+} from "./app.ts";
+import { messagesOf, type Say } from "./messages.ts";
+
+const neverInFront = watchFront();
+
+const SIZES = [
+  { width: 1280, height: 800 },
+  { width: 960, height: 640 },
+] as const;
+
+type Status = "ready" | "signedOut" | "found" | "missing" | "error" | "checking";
+
+/** Each preview of Providers: the provider it selects, and the status its settings show. */
+const SCREENS: readonly (readonly [string, ProviderId, Status])[] = [
+  ["settings", "codex", "ready"],
+  ["settings/claude", "claude", "found"],
+  ["settings/antigravity", "antigravity", "missing"],
+  ["settings/opencode", "opencode", "found"],
+  ["settings/pi", "pi", "missing"],
+  ["settings/codex/signed-out", "codex", "signedOut"],
+  ["settings/codex/signing-in", "codex", "signedOut"],
+  ["settings/codex/nothing", "codex", "missing"],
+  ["settings/claude/installing", "claude", "missing"],
+  ["settings/kiro/install-failed", "kiro", "missing"],
+  ["settings/codex/checking", "codex", "checking"],
+  ["settings/codex/failed", "codex", "error"],
+  ["first/settings", "codex", "missing"],
+];
+
+const detailOf = (page: Page) => page.locator("[data-part=provider-detail]");
+
+async function previewsIn(language: "en" | "ar"): Promise<void> {
+  const say = messagesOf(language);
+  const app = await startApp(freshFolder(`providers-${language}`), {
+    language,
+    appearance: "light",
+  });
+  try {
+    for (const [screen, id, status] of SCREENS) {
+      for (const size of SIZES) {
+        await setPageSize(app.page, size);
+        await openScreen(app.page, screen);
+        const detail = detailOf(app.page);
+        await shown(detail.getByRole("heading", { name: say(`settings.providers.names.${id}`) }));
+        await shown(detail.getByText(say(`settings.providers.status.${status}`)).first());
+      }
+    }
+  } finally {
+    await app.close();
+  }
+}
+
+void test("every state of Providers passes the design review in English", LIMIT, () =>
+  previewsIn("en"),
+);
+
+void test("every state of Providers passes the design review in Arabic", LIMIT, () =>
+  previewsIn("ar"),
+);
+
+/** Writes a made-up program, a shell script the test needs at run time only. */
+function plant(path: string, body: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `#!/bin/sh\n${body}\n`);
+  chmodSync(path, 0o755);
+}
+
+const rowOf = (page: Page, say: Say, id: ProviderId) =>
+  page
+    .getByRole("list", { name: say("settings.providers.listLabel") })
+    .locator(`a[href$="settings/${id}"]`);
+
+async function eachNotFound(page: Page, say: Say): Promise<void> {
+  for (const id of PROVIDER_IDS) {
+    const row = rowOf(page, say, id);
+    await shown(row.filter({ hasText: say("settings.providers.status.missing") }));
+    await row.click();
+    const detail = detailOf(page);
+    await shown(detail.getByRole("heading", { name: say(`settings.providers.names.${id}`) }));
+    await shown(detail.getByRole("button", { name: say("settings.providers.openGuide") }));
+    const install = detail.getByRole("button", { name: say("settings.providers.install") });
+    const script = installScriptFor(PROVIDERS[id], process.platform);
+    assert.equal(await install.count(), script === null ? 0 : 1, id);
+  }
+}
+
+void test(
+  "live Providers finds no tool in an empty folder, sees a desktop app, and installs a tool",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = freshFolder("providers-live");
+    const root = providerRootOf(folder);
+    mkdirSync(join(root, "Applications", "Antigravity.app"), { recursive: true });
+    // A made-up curl that prints an install script, so the vendor's script reaches no network.
+    plant(
+      join(root, "bin", "curl"),
+      [
+        "cat <<'SCRIPT'",
+        'mkdir -p "$HOME/.local/bin"',
+        'printf \'#!/bin/sh\\necho "2.1.4 (Claude Code)"\\n\' > "$HOME/.local/bin/claude"',
+        'chmod 755 "$HOME/.local/bin/claude"',
+        "SCRIPT",
+      ].join("\n"),
+    );
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    try {
+      await app.page.goto("applycalm://app/index.html#settings");
+      await eachNotFound(app.page, say);
+      await rowOf(app.page, say, "antigravity").click();
+      await shown(detailOf(app.page).getByText(say("settings.providers.state.missingDesktop")));
+      await rowOf(app.page, say, "claude").click();
+      await detailOf(app.page)
+        .getByRole("button", { name: say("settings.providers.install") })
+        .click();
+      const claude = say("settings.providers.names.claude");
+      await shown(app.page.getByText(say("settings.providers.installed", { name: claude })));
+      await shown(rowOf(app.page, say, "claude").filter({ hasText: "2.1.4" }));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("live Providers counts the command line tool inside a desktop app", LIMIT, async () => {
+  const say = messagesOf("en");
+  const folder = freshFolder("providers-desktop");
+  const bundle = join(providerRootOf(folder), "Applications", "OpenCode.app");
+  plant(join(bundle, "Contents", "Resources", "opencode-cli"), 'echo "opencode v2.4.5"');
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  try {
+    await app.page.goto("applycalm://app/index.html#settings/opencode");
+    const found = say("settings.providers.status.found");
+    await shown(
+      rowOf(app.page, say, "opencode").filter({ hasText: found }).filter({ hasText: "2.4.5" }),
+    );
+    const name = say("settings.providers.names.opencode");
+    const where = say("settings.providers.foundIn.desktopApp", { name });
+    await shown(detailOf(app.page).getByText(where));
+  } finally {
+    await app.close();
+  }
+});
+
+void test("the app never came to the front while the tests ran", neverInFront);

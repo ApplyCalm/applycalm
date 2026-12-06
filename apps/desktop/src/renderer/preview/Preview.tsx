@@ -15,6 +15,7 @@ import { NewWorkspace } from "../workspace/NewWorkspace.tsx";
 import { Workspace } from "../workspace/Workspace.tsx";
 import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data.ts";
 import { SettingsPage } from "../settings/SettingsPage.tsx";
+import { PreviewProviders } from "./PreviewProviders.tsx";
 import {
   EDITED_ENTRY,
   FILES,
@@ -171,14 +172,20 @@ function MadeUpPage({ route, path, state }: MadeUpProps) {
   if (page === "profile") return <ProfilePage route={route} state={state} profile={PROFILE} />;
   if (page === "answers") return <PreviewAnswers route={route} path={path} state={state} />;
   if (page === "cv") return <PreviewCvs route={route} id={id} state={state} />;
-  if (page === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
+  if (page === "settings") {
+    const providers = <PreviewProviders route={route} first={false} />;
+    return <SettingsPage route={route} state={state} setAside={undefined} providers={providers} />;
+  }
   return <NotDrawn route={route} current="workspace" state={state} />;
 }
 
 /** A first run: no application and no profile yet. */
 function FirstRun({ route, state }: PreviewProps) {
   const id = route.split("/")[1];
-  if (id === "settings") return <SettingsPage route={route} state={state} setAside={undefined} />;
+  if (id === "settings") {
+    const providers = <PreviewProviders route={route} first />;
+    return <SettingsPage route={route} state={state} setAside={undefined} providers={providers} />;
+  }
   if (id === "profile") return <ProfilePage route={route} state={state} profile={EMPTY_PROFILE} />;
   if (id === "cv") return <PreviewCvs route={route} id="empty" state={state} />;
   if (id === "applications")

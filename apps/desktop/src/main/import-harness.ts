@@ -106,33 +106,26 @@ export function codexEnv(
 
 /**
  * The app's Codex environment augmented for GUI launches (such as macOS Finder), where `PATH`
- * omits user CLI folders like `~/.local/bin` and Homebrew, plus ApplyCalm's managed tools folder.
+ * omits user CLI folders like `~/.local/bin` and Homebrew.
  */
 export function desktopCodexEnv(
   env: Readonly<Record<string, string | undefined>>,
-  userData: string,
   platform: NodeJS.Platform = process.platform,
 ): Record<string, string> {
   const base = codexEnv(env);
+  if (platform === "win32") return base;
   const home = base["HOME"] ?? homedir();
-  const managedBin = join(userData, "tools", "codex", "node_modules", ".bin");
-  const extras =
-    platform === "win32"
-      ? [managedBin]
-      : [
-          ...(home === "" ? [] : [join(home, ".local", "bin")]),
-          "/opt/homebrew/bin",
-          "/opt/homebrew/sbin",
-          "/usr/local/bin",
-          managedBin,
-        ];
-  const sep = platform === "win32" ? ";" : delimiter;
-  const existing = (base["PATH"] ?? "").split(sep).filter((entry) => entry !== "");
-  const merged = [...existing];
+  const extras = [
+    ...(home === "" ? [] : [join(home, ".local", "bin")]),
+    "/opt/homebrew/bin",
+    "/opt/homebrew/sbin",
+    "/usr/local/bin",
+  ];
+  const merged = (base["PATH"] ?? "").split(delimiter).filter((entry) => entry !== "");
   for (const dir of extras) {
     if (!merged.includes(dir)) merged.push(dir);
   }
-  return { ...base, PATH: merged.join(sep) };
+  return { ...base, PATH: merged.join(delimiter) };
 }
 
 export interface HarnessCallbacks {

@@ -29,9 +29,9 @@ import type {
 } from "./profile.ts";
 import type { KeptRecord, Move } from "./record.ts";
 import type { LoadedSettings, Settings, SettingsChange } from "./settings.ts";
+import type { ProviderId, ProviderInstallResult, ProvidersOverview } from "./providers.ts";
 import type {
   CodexBinaryChoice,
-  CodexInstallResult,
   CodexOverview,
   CodexSignInResult,
   CodexStatus,
@@ -46,8 +46,9 @@ export const CHANNELS = {
   getCodexStatus: "settings:codex-status",
   getCodexOverview: "settings:codex-overview",
   chooseCodexBinary: "settings:choose-codex-binary",
-  installCodex: "settings:codex-install",
-  openCodexInstallGuide: "settings:codex-install-guide",
+  getProviders: "settings:providers",
+  installProvider: "settings:provider-install",
+  openProviderGuide: "settings:provider-guide",
   signInCodex: "settings:codex-sign-in",
   cancelCodexSignIn: "settings:codex-sign-in-cancel",
   listConfirmedSites: "settings:confirmed-sites",
@@ -235,10 +236,12 @@ export interface ApplyCalmBridge {
   readonly getCodexOverview: () => Promise<CodexOverview>;
   /** Opens a file picker to select a custom Codex executable path. */
   readonly chooseCodexBinary: () => Promise<CodexBinaryChoice>;
-  /** Installs `@openai/codex` locally under ApplyCalm's tools folder when npm is available. */
-  readonly installCodex: () => Promise<CodexInstallResult>;
-  /** Opens OpenAI's official Codex CLI install guide in the system browser. */
-  readonly openCodexInstallGuide: () => Promise<void>;
+  /** Every provider Settings lists: where its tool was found, its version and its desktop app. */
+  readonly getProviders: () => Promise<ProvidersOverview>;
+  /** Runs the vendor's own install script for provider `id`, then finds its tool again. */
+  readonly installProvider: (id: ProviderId) => Promise<ProviderInstallResult>;
+  /** Opens the vendor's install guide for provider `id` in the person's browser. */
+  readonly openProviderGuide: (id: ProviderId) => Promise<void>;
   /** Starts Codex's native ChatGPT browser sign-in flow and waits for completion. */
   readonly signInCodex: () => Promise<CodexSignInResult>;
   /** Cancels an active Codex sign-in flow. */
