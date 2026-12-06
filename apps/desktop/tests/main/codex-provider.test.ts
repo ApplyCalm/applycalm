@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { providerStore, runProviderStore } from "../../src/main/codex-provider.ts";
+import { runAccount } from "../../src/main/codex-accounts.ts";
+import { providerStore } from "../../src/main/codex-provider.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
 const fileIn = () =>
@@ -41,14 +42,14 @@ void test("each Codex account keeps the provider confirmed for it, and runs read
     appearance: "system",
     codexAccounts: [{ id, name: "Work" }],
   };
-  const store = runProviderStore(data, () => settings);
-  await store.write({ name: "Made-up Router", address: "https://router.example.test/v1" });
+  const store = () => providerStore(runAccount(data, settings).providerFile);
+  await store().write({ name: "Made-up Router", address: "https://router.example.test/v1" });
   settings = { ...settings, codexAccount: id };
-  assert.equal(await store.read(), undefined);
-  await store.write({ name: "OpenAI", address: null });
-  assert.deepEqual(await store.read(), { name: "OpenAI", address: null });
+  assert.equal(await store().read(), undefined);
+  await store().write({ name: "OpenAI", address: null });
+  assert.deepEqual(await store().read(), { name: "OpenAI", address: null });
   settings = { ...settings, codexAccounts: [] };
-  assert.deepEqual(await store.read(), {
+  assert.deepEqual(await store().read(), {
     name: "Made-up Router",
     address: "https://router.example.test/v1",
   });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,7 +10,9 @@ import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { providerStore } from "../../src/main/codex-provider.ts";
 import { importFlow } from "../../src/main/cv-import-flow.ts";
 import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const FILE = "rana-support.pdf";
@@ -63,15 +65,44 @@ const ADDRESS = "https://llm.example.com/v1";
 const asks = () =>
   fakeHarness([], { fails: new ProviderNotConfirmed({ name: null, address: ADDRESS }) });
 
-/** A flow on a fresh workspace, with the fake harness `harness` gives for each run. */
+const WORK = { id: "codex-33333333-3333-4333-8333-333333333333", name: "Work" };
+const SIDE = { id: "codex-44444444-4444-4444-8444-444444444444", name: "Side" };
+/** Settings that run applications with Work. */
+const SETTINGS: Settings = {
+  language: "en",
+  appearance: "system",
+  codexAccounts: [WORK, SIDE],
+  codexAccount: WORK.id,
+};
+
+/**
+ * A flow on a fresh workspace, with the fake harness `harness` gives for each run, whose runs use
+ * the account Settings names as each starts. `use` changes the Settings.
+ */
 function flowOn(
   harness: (confirmed: ConfirmedProvider | undefined) => ReturnType<typeof fakeHarness>,
 ) {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-import-flow-"));
+  for (const { id } of SETTINGS.codexAccounts ?? [])
+    mkdirSync(join(folder, "codex-accounts", id), { recursive: true });
   const workspace = openWorkspace(join(folder, "workspace"));
-  const providers = providerStore(join(folder, "codex-provider.json"));
-  const flow = importFlow({ harness, runs: folder, providers, workspace });
-  return { flow, providers, workspace };
+  let settings = SETTINGS;
+  const flow = importFlow({
+    harness,
+    runs: folder,
+    agentOf: () => runAgent(folder, settings, undefined),
+    settings: () => settings,
+    workspace,
+  });
+  const use = (next: Settings) => {
+    settings = next;
+  };
+  /** The provider kept for `account`. */
+  const providerOf = (account: string) =>
+    providerStore(
+      runAgent(folder, { ...SETTINGS, codexAccount: account }, undefined).providerFile,
+    ).read();
+  return { flow, workspace, use, providerOf };
 }
 
 void test("Find entries hands back the review, and Save keeps what was ticked, once", async () => {
@@ -99,12 +130,30 @@ void test("a run that ends after the import started again leaves nothing to save
 });
 
 void test("a question about the provider from a run left behind confirms nothing", async () => {
-  const { flow, providers } = flowOn(asks);
+  const { flow, providerOf } = flowOn(asks);
   const left = flow.find(FILES);
   flow.reset();
   await left;
   await flow.confirmProvider([]);
-  assert.equal(await providers.read(), undefined);
+  assert.equal(await providerOf(WORK.id), undefined);
+});
+
+void test("a provider confirmed after Settings moved runs to another account goes to the one that asked", async () => {
+  const { flow, use, providerOf } = flowOn(asks);
+  assert.equal((await flow.find(FILES)).kind, "provider");
+  use({ ...SETTINGS, codexAccount: SIDE.id });
+  await flow.confirmProvider([]);
+  assert.deepEqual(await providerOf(WORK.id), { name: null, address: ADDRESS });
+  assert.equal(await providerOf(SIDE.id), undefined);
+});
+
+void test("a provider confirmed for an account removed since is kept for none", async () => {
+  const { flow, use, providerOf } = flowOn(asks);
+  assert.equal((await flow.find(FILES)).kind, "provider");
+  use({ ...SETTINGS, codexAccounts: [SIDE], codexAccount: SIDE.id });
+  await flow.confirmProvider([]);
+  assert.equal(await providerOf(WORK.id), undefined);
+  assert.equal(await providerOf(SIDE.id), undefined);
 });
 
 void test("Save before Find entries saves nothing", async () => {
@@ -125,10 +174,10 @@ void test("another provider is asked about once, then used until the setting cha
     confirmed?.address === ADDRESS
       ? fakeHarness(PROPOSE)
       : fakeHarness([], { fails: new ProviderNotConfirmed({ name: null, address: ADDRESS }) });
-  const { flow, providers } = flowOn(harness);
+  const { flow, providerOf } = flowOn(harness);
   assert.deepEqual(await flow.find(FILES), { kind: "provider", provider: ADDRESS });
   assert.equal((await flow.confirmProvider(FILES)).kind, "found");
-  assert.deepEqual(await providers.read(), { name: null, address: ADDRESS });
+  assert.deepEqual(await providerOf(WORK.id), { name: null, address: ADDRESS });
   assert.equal((await flow.find(FILES)).kind, "found", "no second question");
 });
 
