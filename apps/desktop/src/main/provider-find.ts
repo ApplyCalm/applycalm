@@ -40,6 +40,13 @@ export function searchRoots(input: {
   return { pathDirs, home: input.home, appDirs, platform };
 }
 
+/** The PATH of an environment copied from the process's, which Windows names in any case. */
+export function pathOf(env: Readonly<Record<string, string>>, platform: NodeJS.Platform): string {
+  if (platform !== "win32") return env["PATH"] ?? "";
+  const name = Object.keys(env).find((key) => key.toUpperCase() === "PATH");
+  return name === undefined ? "" : (env[name] ?? "");
+}
+
 /** How one provider's tool is named and where its vendor puts it. */
 export interface ToolSpec {
   readonly binaries: readonly string[];
