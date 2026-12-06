@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `helper-agents-and-handover`: addressed Round 1 council findings on PR 145, extracted `job-readers.ts` to keep `job-run.ts` under 400 lines, and pinned helper turns to locked mode (`ownSetup = false`).
+Now: `fix-e2e-and-macos-blockers`: fixed macOS `TMPDIR` symlink check in `settings-info.test.ts`, added `openEmailDraft` to `settings.e2e.ts`, switched `watchFront()` to async cached `lsappinfo` with temp-folder cleanup, and deduplicated `snapshot.e2e.ts` to run `readInHost` once (169s -> ~12s).
 
 ## Next
 
@@ -128,6 +128,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-06 Fixed macOS TMPDIR symlink failure in settings-info.test.ts, added openEmailDraft to settings.e2e.ts, switched watchFront() to async cached lsappinfo with dist/e2e cleanup, and ran readInHost once in snapshot.e2e.ts.
 - 2026-12-06 Added read-only helper agent runs, handover briefs, and ac_send_to_user/ac_delegate/ac_task_status MCP tools (ARCHITECTURE §3.6-3.7).
 - 2026-12-05 Added Codex own-setup lockdown override (`ownSetup` setting, Advanced Settings warning confirmation, `ownSetupLaunchArguments`/`ownSetupThreadStart`, `ownSetup` run event, and Own setup header badge) with en/ar e2e tests.
 - 2026-12-05 Announced non-restricted child tabs over the Playwright CDP relay, bound primary and child tabs to their owning application for held forms and downloads, and preserved per-application named hosts across switches (Next 14, Next 42).

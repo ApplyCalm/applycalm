@@ -186,6 +186,7 @@ const BRIDGE_CALLS = [
   "onErrorsChanged",
   "onJobChanged",
   "onTabState",
+  "openEmailDraft",
   "openPage",
   "placeBrowser",
   "reload",

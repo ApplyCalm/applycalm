@@ -2,7 +2,7 @@
 // 2026-12-02: an employer's page from the local form server, whose application form sits in a
 // frame from another site. tab-host.ts runs the tab in an Electron of its own, never shown.
 import assert from "node:assert/strict";
-import { after, test } from "node:test";
+import { after, before, test } from "node:test";
 import { RESTRICTED_FRAME } from "@applycalm/browser-engine/snapshot";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
@@ -23,12 +23,25 @@ const treeOf = (read: unknown) =>
   Schema.decodeUnknownSync(Schema.Struct({ read: Page }))(read).read.tree;
 const Failure = Schema.fromJsonString(Schema.Struct({ message: Schema.String }));
 
+type ReadRun = Awaited<ReturnType<typeof readInHost>>;
+const ran: ReadRun[] = [];
+before(async () => {
+  // Run the full tab-host scenario once and reuse its output across every assertion, as held.e2e.ts does.
+  ran.push(await readInHost(freshFolder("snapshot"), forms.pageUrl("employer")));
+}, LIMIT);
+
+function snapshotResult(): ReadRun {
+  const [first] = ran;
+  if (first === undefined) throw new Error("The tab host gave nothing");
+  return first;
+}
+
 void test(
   "the agent reads an employer's page through the relay, its framed form with refs",
   LIMIT,
-  async () => {
+  () => {
     const employer = forms.pageUrl("employer");
-    const result = await readInHost(freshFolder("snapshot-employer"), employer);
+    const result = snapshotResult();
     assert.deepEqual(result.blank, { refused: "no_page" });
     const { address, title, tree } = result.employer.read;
     assert.equal(address, employer);
@@ -55,9 +68,9 @@ void test(
 void test(
   "the agent reads the page with ac_browser_snapshot, and is refused on a restricted site, which Playwright leaves (Next 34)",
   LIMIT,
-  async () => {
+  () => {
     const employer = forms.pageUrl("employer");
-    const { tools } = await readInHost(freshFolder("snapshot-tool"), employer);
+    const { tools } = snapshotResult();
     // Codex asks before a tool that is not read-only, and ApplyCalm allows its own server's call.
     const byName = tools.listed.tools.toSorted((a, b) => a.name.localeCompare(b.name));
     assert.deepEqual(byName, [
@@ -107,9 +120,9 @@ void test(
 void test(
   "the agent opens the job link with ac_browser_navigate, and nothing it names itself",
   LIMIT,
-  async () => {
+  () => {
     const employer = forms.pageUrl("employer");
-    const { tools } = await readInHost(freshFolder("navigate-tool"), employer);
+    const { tools } = snapshotResult();
     assert.equal(tools.toJob.isError, false);
     assert.deepEqual(tools.toJob.structuredContent, {
       address: employer,
@@ -128,8 +141,8 @@ void test(
 void test(
   "the agent fills a field with ac_browser_act, and its click on Submit goes to the person",
   LIMIT,
-  async () => {
-    const { tools } = await readInHost(freshFolder("act-tool"), forms.pageUrl("employer"));
+  () => {
+    const { tools } = snapshotResult();
     assert.equal(tools.typed.isError, false);
     assert.deepEqual(tools.typed.structuredContent, { acted: true });
     const message = (called: typeof tools.clicked) =>
@@ -148,8 +161,8 @@ void test(
   },
 );
 
-void test("a page that never ends loading is read once its document is there", LIMIT, async () => {
-  const { still } = await readInHost(freshFolder("snapshot-still"), forms.pageUrl("employer"));
+void test("a page that never ends loading is read once its document is there", LIMIT, () => {
+  const { still } = snapshotResult();
   assert.equal(still.loading, true, "the page had ended loading, so the test showed nothing");
   assert.equal(still.read.read.title, "Orchard Lane news");
   assert.match(
@@ -161,11 +174,8 @@ void test("a page that never ends loading is read once its document is there", L
 void test(
   "the agent opens the job link, and a link of the page by its address, never by a click",
   LIMIT,
-  async () => {
-    const { navigated } = await readInHost(
-      freshFolder("snapshot-navigate"),
-      forms.pageUrl("employer"),
-    );
+  () => {
+    const { navigated } = snapshotResult();
     const links = forms.pageUrl("links");
     assert.deepEqual(navigated["toJob"], {
       opened: { address: links, title: "Jobs at Orchard Lane" },
@@ -208,11 +218,8 @@ void test(
 void test(
   "a page opened while the one before is still being parsed is opened, not the one before",
   LIMIT,
-  async () => {
-    const { navigated } = await readInHost(
-      freshFolder("snapshot-parsing"),
-      forms.pageUrl("employer"),
-    );
+  () => {
+    const { navigated } = snapshotResult();
     const next = new URL("/after-parsing", forms.pageUrl("employer")).href;
     assert.deepEqual(navigated["whileParsing"], {
       opened: { address: next, title: "After parsing" },
@@ -223,11 +230,8 @@ void test(
 void test(
   "a link is found when its name makes Playwright quote its line, and one in a frame leads to the frame's site",
   LIMIT,
-  async () => {
-    const { navigated } = await readInHost(
-      freshFolder("snapshot-links"),
-      forms.pageUrl("employer"),
-    );
+  () => {
+    const { navigated } = snapshotResult();
     const application = "Job Application for Support Engineer at Orchard Lane";
     assert.deepEqual(navigated["quoted"], {
       opened: { address: forms.pageUrl("greenhouse"), title: application },
@@ -243,11 +247,8 @@ void test(
 void test(
   "on a page that never ends loading, an address that leaves no new page answers, and the tab is read after",
   LIMIT,
-  async () => {
-    const { navigated, downloads } = await readInHost(
-      freshFolder("snapshot-no-page"),
-      forms.pageUrl("employer"),
-    );
+  () => {
+    const { navigated, downloads } = snapshotResult();
     const slow = forms.pageUrl("slow");
     const mail = forms.pageUrl("mail-us");
     assert.deepEqual(navigated["fromStillLoading"], {
@@ -265,11 +266,8 @@ void test(
 void test(
   "an address that never answers ends at the limit, a page that asks to stay keeps the tab, a read that gets nothing ends at its limit (Next 36), and a read waits for a framed form that answers late, and to its limit for one that never does",
   LIMIT,
-  async () => {
-    const { navigated, limited, lateForms, crashed, crashedLoading } = await readInHost(
-      freshFolder("snapshot-blocked"),
-      forms.pageUrl("employer"),
-    );
+  () => {
+    const { navigated, limited, lateForms, crashed, crashedLoading } = snapshotResult();
     const employer = forms.pageUrl("employer");
     assert.deepEqual(navigated["blocked"], {
       neverAnswers: { failed: "ERR_TIMED_OUT" },
@@ -299,11 +297,8 @@ void test(
 void test(
   "a move between pages asked for during an act waits for the act to end (Next 37)",
   LIMIT,
-  async () => {
-    const { navigated } = await readInHost(
-      freshFolder("snapshot-turns"),
-      forms.pageUrl("employer"),
-    );
+  () => {
+    const { navigated } = snapshotResult();
     assert.deepEqual(navigated["duringAct"], {
       acted: ACTED,
       moved: { opened: { address: forms.pageUrl("links"), title: "Jobs at Orchard Lane" } },
@@ -314,9 +309,9 @@ void test(
 void test(
   "the agent fills the board's form in its frame, and no act of its submits the form",
   LIMIT,
-  async () => {
+  () => {
     const employer = forms.pageUrl("employer");
-    const { board } = (await readInHost(freshFolder("act-board"), employer)).acted;
+    const { board } = snapshotResult().acted;
     assert.deepEqual(board["opened"], {
       opened: { address: employer, title: "Careers at Orchard Lane" },
     });
@@ -373,9 +368,8 @@ void test(
 void test(
   "the agent ticks a box and a choice and scrolls, a ref of a page left behind names nothing, and a choice whose page sends its form to a new window goes to the person",
   LIMIT,
-  async () => {
-    const { consent } = (await readInHost(freshFolder("act-consent"), forms.pageUrl("employer")))
-      .acted;
+  () => {
+    const { consent } = snapshotResult().acted;
     assert.deepEqual(consent["opened"], {
       opened: { address: forms.pageUrl("consent"), title: "Before you apply" },
     });
@@ -418,8 +412,8 @@ void test(
 void test(
   "the person's click or key outside the agent's acts gives them the tab, in a frame from another site too",
   LIMIT,
-  async () => {
-    const { owned } = await readInHost(freshFolder("tab-owner"), forms.pageUrl("employer"));
+  () => {
+    const { owned } = snapshotResult();
     // The agent's own act clicks the box, which is no input of the person's.
     assert.deepEqual(owned.consent.check, ACTED);
     assert.equal(owned.consent.afterAgent, 0);

@@ -1,12 +1,13 @@
 // Starts the packaged test build in the background and attaches Playwright over its DevTools
 // port, as T3 Code's scripts/smoke-desktop-app.ts does (spikes/electron-e2e).
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, execFile, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { env } from "node:process";
 import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { Schema } from "effect";
 import { type Browser, type CDPSession, chromium, type Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
@@ -41,11 +42,19 @@ export async function setPageSize(
   });
 }
 
+const execFileAsync = promisify(execFile);
+const tempFolders = new Set<string>();
+process.once("exit", () => {
+  for (const temp of tempFolders) rmSync(temp, { recursive: true, force: true });
+  tempFolders.clear();
+});
+
 /** An empty folder of its own under dist/e2e, for one test's app data or pictures. */
 export function freshFolder(name: string): string {
   const folder = join(desktop, "dist", "e2e", name);
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
+  if (name !== "shots") tempFolders.add(folder);
   return folder;
 }
 
@@ -83,24 +92,53 @@ export function frontBundleId(): string {
   return bundleIdIn(info.stdout);
 }
 
+/** Async front-app lookup that caches the bundle ID per ASN to avoid redundant lsappinfo calls. */
+async function sampleFront(cache: { asn: string; id: string }): Promise<string> {
+  const front = await execFileAsync("lsappinfo", ["front"], { encoding: "utf8" });
+  const asn = front.stdout.trim();
+  if (asn === "") throw new Error(`lsappinfo front returned empty ASN: ${front.stderr}`);
+  if (asn === cache.asn) return cache.id;
+  const info = await execFileAsync("lsappinfo", ["info", "-only", "bundleid", asn], {
+    encoding: "utf8",
+  });
+  const id = bundleIdIn(info.stdout);
+  cache.asn = asn;
+  cache.id = id;
+  return id;
+}
+
 /**
- * Samples the app in front while one test file runs, and gives the check for the file's last
- * test: the test app, or the app of `bundleId`, never came to the front (AGENTS.md rule 1).
+ * Samples the app in front while one test file runs, without blocking Node's event loop, and gives
+ * the check for the file's last test: the test app never came to the front (AGENTS.md rule 1).
  */
 export function watchFront(bundleId: string = BUNDLE_ID): () => void {
   const fronts: string[] = [];
   const errors: string[] = [];
+  const cache = { asn: "", id: "" };
   let sampler: NodeJS.Timeout | undefined;
-  before(() => {
+  let running = false;
+  let stopped = false;
+  const tick = async () => {
+    if (running || stopped) return;
+    running = true;
+    try {
+      fronts.push(await sampleFront(cache));
+    } catch (error) {
+      if (!stopped) errors.push(String(error));
+    } finally {
+      running = false;
+    }
+  };
+  before(async () => {
+    await tick();
     sampler = setInterval(() => {
-      try {
-        fronts.push(frontBundleId());
-      } catch (error) {
-        errors.push(String(error));
-      }
-    }, 100);
+      void tick();
+    }, 200);
   }, LIMIT);
-  after(() => clearInterval(sampler), LIMIT);
+  after(() => {
+    stopped = true;
+    clearInterval(sampler);
+  }, LIMIT);
   return () => {
     assert.deepEqual(errors, []);
     assert.ok(fronts.length > 0, "the sampler took no samples");
