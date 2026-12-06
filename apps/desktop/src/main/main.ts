@@ -195,7 +195,12 @@ async function runSetup(
       codex: () => {
         const current = currentSettings();
         const found = findTool(PROVIDERS.codex, roots, current.codexPath ?? null);
-        return { program: found?.path ?? null, model: current.codexModel };
+        return {
+          program: found?.path ?? null,
+          model: current.codexModel,
+          effort: current.codexEffort,
+          serviceTier: current.codexServiceTier,
+        };
       },
     }),
     runs,

@@ -185,25 +185,78 @@ void test(
   },
 );
 
-void test("Codex's model and path cannot change while it signs in", LIMIT, async () => {
-  const say = messagesOf("en");
-  const app = await startApp(freshFolder("providers-signing-in"), {
-    language: "en",
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+
+/** An item of the open menu, by the name it shows, apart from any quiet words after it. */
+const itemOf = (page: Page, name: string) =>
+  page.getByRole("menuitemradio").filter({ has: page.getByText(name, { exact: true }) });
+
+async function traitMenusIn(language: "en" | "ar"): Promise<void> {
+  const say = messagesOf(language);
+  const app = await startApp(freshFolder(`providers-traits-${language}`), {
+    language,
     appearance: "light",
   });
   try {
-    await openScreen(app.page, "settings/codex/signing-in");
+    await openScreen(app.page, "settings");
     const detail = detailOf(app.page);
-    await shown(detail.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
-    assert.equal(await detail.locator("[data-part=codex-model-picker]").isDisabled(), true);
-    const browse = detail.getByRole("button", { name: say("settings.providers.browsePath") });
-    assert.equal(await browse.isDisabled(), true);
-    const path = detail.getByRole("textbox", { name: say("settings.providers.pathLabel") });
-    assert.equal(await path.isDisabled(), true);
+    const reasoning = detail.getByRole("group", { name: say("settings.providers.reasoningRow") });
+    const effort = reasoning.locator("[data-part=codex-effort-picker]");
+    await shown(effort.filter({ hasText: say("settings.providers.effort.low") }));
+    await effort.click();
+    for (const level of EFFORTS) {
+      await shown(itemOf(app.page, say(`settings.providers.effort.${level}`)));
+    }
+    // Codex's ultra hands work to its own agents, which a locked run switches off.
+    assert.equal(await app.page.getByRole("menuitemradio").count(), EFFORTS.length);
+    const low = itemOf(app.page, say("settings.providers.effort.low"));
+    await shown(low.getByText(say("settings.providers.effortDefault"), { exact: true }));
+    await app.page.keyboard.press("Escape");
+    const speedRow = detail.getByRole("group", { name: say("settings.providers.speedRow") });
+    const speed = speedRow.locator("[data-part=codex-speed-picker]");
+    await shown(speed.filter({ hasText: say("settings.providers.speed.standard") }));
+    await speed.click();
+    await shown(itemOf(app.page, say("settings.providers.speed.fast")));
+    assert.equal(await app.page.getByRole("menuitemradio").count(), 2);
+    await app.page.keyboard.press("Escape");
   } finally {
     await app.close();
   }
-});
+}
+
+void test("Codex's Reasoning and Speed offer the model's own levels, in English", LIMIT, () =>
+  traitMenusIn("en"),
+);
+
+void test("Codex's Reasoning and Speed offer the model's own levels, in Arabic", LIMIT, () =>
+  traitMenusIn("ar"),
+);
+
+void test(
+  "Codex's model, effort, speed and path cannot change while it signs in",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const app = await startApp(freshFolder("providers-signing-in"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await openScreen(app.page, "settings/codex/signing-in");
+      const detail = detailOf(app.page);
+      await shown(detail.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
+      for (const part of ["codex-model-picker", "codex-effort-picker", "codex-speed-picker"]) {
+        assert.equal(await detail.locator(`[data-part=${part}]`).isDisabled(), true, part);
+      }
+      const browse = detail.getByRole("button", { name: say("settings.providers.browsePath") });
+      assert.equal(await browse.isDisabled(), true);
+      const path = detail.getByRole("textbox", { name: say("settings.providers.pathLabel") });
+      assert.equal(await path.isDisabled(), true);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "an install that leaves a tool that does not answer still offers the guide",

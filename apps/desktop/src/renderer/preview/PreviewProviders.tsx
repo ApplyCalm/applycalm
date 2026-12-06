@@ -64,6 +64,8 @@ export function PreviewProviders({
       codex={variant.codex}
       savedPath=""
       savedModel=""
+      savedEffort=""
+      savedSpeed=""
       signingIn={variant.signingIn === true}
       installing={new Set(variant.installing === true ? [id] : [])}
       notices={notices}
@@ -74,6 +76,8 @@ export function PreviewProviders({
         onSignIn: nothing,
         onCancelSignIn: nothing,
         onPickModel: nothing,
+        onPickEffort: nothing,
+        onPickSpeed: nothing,
         onSavePath: nothing,
         onBrowse: nothing,
       }}

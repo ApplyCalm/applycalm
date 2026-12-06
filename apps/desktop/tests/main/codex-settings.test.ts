@@ -113,5 +113,29 @@ void test("runnableModels offers only the models in the catalog a locked run sta
     { id: "gpt-6.3-nova", displayName: "GPT-6.3-Nova", isDefault: false },
   ];
   const bundled = { models: [{ slug: "gpt-6.2-sol", shell_type: "local" }, { slug: "gpt-5" }] };
-  assert.deepEqual(runnableModels(listed, bundled), [listed[0]]);
+  assert.deepEqual(
+    runnableModels(listed, bundled).map((model) => model.id),
+    ["gpt-6.2-sol"],
+  );
+});
+
+void test("runnableModels gives each model the efforts and speeds its catalog entry offers", () => {
+  const listed = [{ id: "gpt-6.2-sol", displayName: "GPT-6.2-Sol", isDefault: true }];
+  const entry = {
+    slug: "gpt-6.2-sol",
+    default_reasoning_level: "low",
+    supported_reasoning_levels: [{ effort: "low" }, { effort: "max" }, { effort: "ultra" }],
+    service_tiers: [{ id: "priority", name: "Fast", description: "2x speed, increased usage" }],
+  };
+  assert.deepEqual(runnableModels(listed, { models: [entry] }), [
+    {
+      id: "gpt-6.2-sol",
+      displayName: "GPT-6.2-Sol",
+      isDefault: true,
+      efforts: ["low", "max"],
+      defaultEffort: "low",
+      speeds: [{ id: "priority", name: "Fast" }],
+      defaultSpeed: "default",
+    },
+  ]);
 });

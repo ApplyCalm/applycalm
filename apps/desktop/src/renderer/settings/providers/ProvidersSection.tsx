@@ -25,6 +25,8 @@ export interface ProvidersSectionProps {
   readonly codex: CodexView;
   readonly savedPath: string;
   readonly savedModel: string;
+  readonly savedEffort: string;
+  readonly savedSpeed: string;
   readonly signingIn: boolean;
   /** The providers whose Install this page started and that have not ended. */
   readonly installing: ReadonlySet<ProviderId>;
@@ -92,6 +94,8 @@ export function ProvidersSection(props: ProvidersSectionProps) {
           codex={codex}
           savedPath={props.savedPath}
           savedModel={props.savedModel}
+          savedEffort={props.savedEffort}
+          savedSpeed={props.savedSpeed}
           busy={
             props.signingIn ? "signingIn" : props.installing.has("codex") ? "installing" : "none"
           }

@@ -33,8 +33,14 @@ const AccountAnswer = Schema.Struct({
   requiresOpenaiAuth: Schema.Boolean,
 });
 const ModelConfig = Schema.Struct({
-  config: Schema.Struct({ model: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
+  config: Schema.Struct({
+    model: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    // Read as anything, so a Codex that writes these another way still inspects.
+    model_reasoning_effort: Schema.optionalKey(Schema.Unknown),
+    service_tier: Schema.optionalKey(Schema.Unknown),
+  }),
 });
+const textOrNull = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 const ModelList = Schema.Struct({
   data: Schema.Array(
     Schema.Struct({
@@ -58,6 +64,9 @@ export interface CodexInspection {
   readonly signedIn: boolean;
   readonly accountKind: string | null;
   readonly configuredModel: string | null;
+  /** The reasoning effort and speed the person's Codex config names, which a run uses unless told. */
+  readonly configuredEffort: string | null;
+  readonly configuredServiceTier: string | null;
   readonly models: readonly CodexModelOption[];
 }
 
@@ -97,6 +106,8 @@ export const inspectCodex = (client: CodexClient, cwd: string) =>
         signedIn: false,
         accountKind,
         configuredModel: null,
+        configuredEffort: null,
+        configuredServiceTier: null,
         models: [],
       };
       return result;
@@ -114,6 +125,8 @@ export const inspectCodex = (client: CodexClient, cwd: string) =>
       signedIn: true,
       accountKind,
       configuredModel: read.config.model ?? null,
+      configuredEffort: textOrNull(read.config.model_reasoning_effort),
+      configuredServiceTier: textOrNull(read.config.service_tier),
       models,
     };
     return result;

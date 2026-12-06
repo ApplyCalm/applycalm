@@ -8,10 +8,15 @@ export const CodexStatusSchema = Schema.Union([
 export type CodexStatus = typeof CodexStatusSchema.Type;
 export const parseCodexStatus = Schema.decodeUnknownSync(CodexStatusSchema);
 
+/** A model a locked run can start, with the efforts and speeds its catalog entry offers. */
 export const CodexModelOptionSchema = Schema.Struct({
   id: Schema.String,
   displayName: Schema.String,
   isDefault: Schema.Boolean,
+  efforts: Schema.Array(Schema.String),
+  defaultEffort: Schema.NullOr(Schema.String),
+  speeds: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })),
+  defaultSpeed: Schema.String,
 });
 export type CodexModelOption = typeof CodexModelOptionSchema.Type;
 
@@ -24,6 +29,8 @@ export const CodexOverviewSchema = Schema.Struct({
   accountKind: Schema.NullOr(Schema.String),
   selectedModel: Schema.NullOr(Schema.String),
   activeModel: Schema.NullOr(Schema.String),
+  configuredEffort: Schema.NullOr(Schema.String),
+  configuredServiceTier: Schema.NullOr(Schema.String),
   models: Schema.Array(CodexModelOptionSchema),
   checkedAt: Schema.String,
 });

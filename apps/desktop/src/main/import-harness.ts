@@ -134,13 +134,36 @@ const noCodex: Harness<CodexNotFound> = {
   runTurn: () => Effect.fail(new CodexNotFound({ message: "ApplyCalm found no Codex." })),
 };
 
+/** The Codex Settings finds, or null when it finds none, and the model, effort and speed saved. */
+export interface CodexChoice {
+  readonly program: string | null;
+  readonly model?: string | undefined;
+  readonly effort?: string | undefined;
+  readonly serviceTier?: string | undefined;
+}
+
+const kept = (value: string | undefined) => {
+  const clean = value?.trim() ?? "";
+  return clean === "" ? undefined : clean;
+};
+
+/** The model, effort and speed a run asks Codex for. Each one left empty is Codex's own. */
+export function chosenSetup(choice: CodexChoice) {
+  const model = kept(choice.model);
+  const effort = kept(choice.effort);
+  const serviceTier = kept(choice.serviceTier);
+  return {
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
+    ...(serviceTier === undefined ? {} : { serviceTier }),
+  };
+}
+
 export interface HarnessCallbacks {
   readonly told?: ((task: string) => Promise<void>) | undefined;
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
-  /** Reads the Codex Settings finds, or null when it finds none, and the model, for each run. */
-  readonly codex?:
-    | (() => { readonly program: string | null; readonly model?: string | undefined })
-    | undefined;
+  /** Reads Settings' Codex choice for each run. */
+  readonly codex?: (() => CodexChoice) | undefined;
 }
 
 /**
@@ -167,14 +190,7 @@ export function importHarness(
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
     const overrides = callbacks.codex?.();
     const program = overrides?.program?.trim() ?? "";
-    if (program === "") return noCodex;
-    const model = overrides?.model?.trim();
-    return codexHarness({
-      program,
-      env,
-      ownSetup,
-      ...(model === undefined || model === "" ? {} : { model }),
-      ...provider,
-    });
+    if (overrides === undefined || program === "") return noCodex;
+    return codexHarness({ program, env, ownSetup, ...chosenSetup(overrides), ...provider });
   };
 }

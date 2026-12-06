@@ -62,6 +62,14 @@ export const NO_PROVIDERS: ProvidersOverview = {
   })),
 };
 
+/** What Codex 0.174's catalog offers its current models, without the effort a locked run drops. */
+const TRAITS = {
+  efforts: ["low", "medium", "high", "xhigh", "max"],
+  defaultEffort: "low",
+  speeds: [{ id: "priority", name: "Fast" }],
+  defaultSpeed: "default",
+};
+
 export const CODEX: CodexOverview = {
   state: "ready",
   binaryPath: CODEX_PATH,
@@ -71,9 +79,11 @@ export const CODEX: CodexOverview = {
   accountKind: "chatgpt",
   selectedModel: null,
   activeModel: "gpt-6.2-sol",
+  configuredEffort: null,
+  configuredServiceTier: null,
   models: [
-    { id: "gpt-6.2-sol", displayName: "GPT-6.2-Sol", isDefault: true },
-    { id: "gpt-6.2-astra", displayName: "GPT-6.2-Astra", isDefault: false },
+    { id: "gpt-6.2-sol", displayName: "GPT-6.2-Sol", isDefault: true, ...TRAITS },
+    { id: "gpt-6.2-astra", displayName: "GPT-6.2-Astra", isDefault: false, ...TRAITS },
   ],
   checkedAt: CHECKED,
 };

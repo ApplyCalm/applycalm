@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Step now: reasoning effort and Fast in Settings (runs send them; map done).
+Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Step now: several Codex accounts (effort and Fast done).
 
 ## Next
 
@@ -134,6 +134,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-06 Settings offers Codex's Reasoning and Speed, as T3 Code does: the efforts and the Fast tier the model's catalog entry lists, without `ultra`, which hands work to Codex's own agents. Each run sends the choice when its model offers it.
 - 2026-12-06 Read T3 Code's settings, RPC methods, thread commands and menus again, and gave `docs/T3_FEATURES.md` every row it lacked, with the owner's answers: Codex accounts by name or home folder, effort and Fast, and handing an application between Codex accounts and models.
 - 2026-12-06 Recorded the owner's answers on Providers in ARCHITECTURE §3.2 and §3.4: Grok Build keeps Cursor's CLI, Kiro and Pi offer their guide, Install runs the vendor's script, and only a harness that can switch its built-in tools off runs applications.
 - 2026-12-06 Rebuilt Settings as T3 Code's Providers screen for Codex, Claude Code, Antigravity, OpenCode, Grok Build, Kiro and Pi: each CLI found on the PATH, in its vendor's folder or with its desktop app, installed by its vendor's script where that script needs no prompt, and the Codex lockdown checked on the codex inside ChatGPT.app.
