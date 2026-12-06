@@ -144,6 +144,11 @@ export async function runCodexSignIn(
   if (binaryPath === null) return "failed";
   await mkdir(input.runsDir, { recursive: true });
   const cwd = await mkdtemp(join(input.runsDir, "login-"));
+  // A Cancel while the folder was made came before anything listened for it.
+  if (input.signal.aborted) {
+    await rm(cwd, { recursive: true, force: true });
+    return "cancelled";
+  }
   const effect = Effect.scoped(
     Effect.gen(function* () {
       const transport = yield* startCodex({
