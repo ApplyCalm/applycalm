@@ -2,7 +2,6 @@
 // window size, in light and dark, in English and Arabic. It keeps a picture of each in
 // apps/desktop/dist/e2e/shots for the owner.
 import assert from "node:assert/strict";
-import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import type { Page } from "playwright-core";
@@ -155,22 +154,30 @@ interface Measured {
   readonly places: ReadonlyMap<string, readonly Part[]>;
 }
 
-async function measureSlice(
+async function allSettledValues<T>(promises: readonly Promise<T>[]): Promise<T[]> {
+  const settled = await Promise.allSettled(promises);
+  const errors = settled.flatMap((item) => (item.status === "rejected" ? [item.reason] : []));
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, "Multiple measured passes failed");
+  return settled.flatMap((item) => (item.status === "fulfilled" ? [item.value] : []));
+}
+
+async function measureLanguage(
   language: Language,
   appearance: Appearance,
-  screens: readonly string[],
-  shard: number,
+  signal: AbortSignal,
 ): Promise<Measured> {
   const faults: string[] = [];
   const places = new Map<string, readonly Part[]>();
-  const app = await startApp(freshFolder(`measured-${appearance}-${language}-${shard}`), {
+  const app = await startApp(freshFolder(`measured-${appearance}-${language}`), {
     language,
     appearance,
   });
   try {
     const problems = watchProblems(app.page);
-    for (const screen of screens) {
+    for (const screen of SCREENS) {
       for (const size of SIZES) {
+        signal.throwIfAborted();
         await setPageSize(app.page, size);
         await openScreen(app.page, screen);
         const where = `${screen}, ${language}, ${appearance}, ${size.name}`;
@@ -188,23 +195,11 @@ async function measureSlice(
   return { faults, places };
 }
 
-async function measureLanguage(language: Language, appearance: Appearance): Promise<Measured> {
-  if (availableParallelism() < 8) return measureSlice(language, appearance, SCREENS, 0);
-  const middle = Math.ceil(SCREENS.length / 2);
-  const parts = await Promise.all([
-    measureSlice(language, appearance, SCREENS.slice(0, middle), 0),
-    measureSlice(language, appearance, SCREENS.slice(middle), 1),
-  ]);
-  const faults = parts.flatMap((part) => part.faults);
-  const places = new Map<string, readonly Part[]>(parts.flatMap((part) => [...part.places]));
-  return { faults, places };
-}
-
 void describe("measured appearances", { concurrency: true }, () => {
   for (const appearance of ["light", "dark"] as const) {
-    void test(`every preview page passes the measured pass in ${appearance}`, LIMIT, async () => {
-      const [english, arabic] = await Promise.all(
-        LANGUAGES.map((language) => measureLanguage(language, appearance)),
+    void test(`every preview page passes the measured pass in ${appearance}`, LIMIT, async (t) => {
+      const [english, arabic] = await allSettledValues(
+        LANGUAGES.map((language) => measureLanguage(language, appearance, t.signal)),
       );
       const faults = [...(english?.faults ?? []), ...(arabic?.faults ?? [])];
       for (const [key, parts] of english?.places ?? [])

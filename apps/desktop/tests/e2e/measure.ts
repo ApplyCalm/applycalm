@@ -283,6 +283,3 @@ export async function measureWithParts(
 /** Every fault of the measured pass on the page as it is now, apart from mirroring. */
 export const measure = (page: Page): Promise<string[]> =>
   measureWithParts(page).then((measured) => measured.faults);
-
-export const partsOf = (page: Page): Promise<readonly Part[]> =>
-  page.evaluate(structure).then((found) => found.parts);
