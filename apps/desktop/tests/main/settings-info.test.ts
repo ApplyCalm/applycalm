@@ -14,7 +14,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { buildDiagnostics, readCodexStatus } from "../../src/main/settings-info.ts";
 import { exportWorkspace } from "../../src/main/workspace-export.ts";
 
@@ -28,22 +27,18 @@ async function inFolder<A>(body: (folder: string) => Promise<A>): Promise<A> {
   }
 }
 
-void test("readCodexStatus reports ready, wrongVersion, missing on ENOENT, and rethrows other errors", async () => {
-  const ready = await readCodexStatus(async () => `codex-cli ${PINNED_VERSION}\n`);
-  assert.deepEqual(ready, { kind: "ready", version: PINNED_VERSION });
+void test("readCodexStatus accepts any Codex version, reports missing on ENOENT, and rethrows other errors", async () => {
+  const ready = await readCodexStatus(async () => "codex-cli 0.174.0\n");
+  assert.deepEqual(ready, { kind: "ready", version: "0.174.0" });
 
-  const wrong = await readCodexStatus(async () => "codex-cli 0.999.0\n");
-  assert.deepEqual(wrong, {
-    kind: "wrongVersion",
-    found: "codex-cli 0.999.0",
-    expected: PINNED_VERSION,
-  });
+  const newer = await readCodexStatus(async () => "codex-cli 2.3.4\n");
+  assert.deepEqual(newer, { kind: "ready", version: "2.3.4" });
 
   const enoent = Object.assign(new Error("spawn codex ENOENT"), { code: "ENOENT" });
   const missing = await readCodexStatus(async () => {
     throw enoent;
   });
-  assert.deepEqual(missing, { kind: "missing", expected: PINNED_VERSION });
+  assert.deepEqual(missing, { kind: "missing" });
 
   const eacces = Object.assign(new Error("spawn codex EACCES"), { code: "EACCES" });
   await assert.rejects(
@@ -62,11 +57,11 @@ void test("buildDiagnostics includes runtime and Codex status with no personal p
     nodeVersion: "24.22.3",
     platform: "darwin",
     arch: "arm64",
-    codex: { kind: "ready", version: PINNED_VERSION },
+    codex: { kind: "ready", version: "0.174.0" },
   });
   assert.match(text, /ApplyCalm: 0\.0\.1/);
   assert.match(text, /Electron: 45\.4\.1/);
-  assert.match(text, new RegExp(`Codex: installed \\(${PINNED_VERSION}\\)`));
+  assert.match(text, /Codex: installed \(0\.174\.0\)/);
   assert.equal(text.includes("/Users/"), false);
   assert.equal(text.includes("applycalm.db"), false);
 
@@ -77,13 +72,12 @@ void test("buildDiagnostics includes runtime and Codex status with no personal p
     platform: "darwin",
     arch: "arm64",
     codex: {
-      kind: "wrongVersion",
-      found: "wrapper error for /Users/secret-person/codex",
-      expected: PINNED_VERSION,
+      kind: "ready",
+      version: "wrapper error for /Users/secret-person/codex",
     },
   });
   assert.equal(sanitized.includes("secret-person"), false);
-  assert.match(sanitized, /Codex: wrong version \(unrecognized, expected/);
+  assert.match(sanitized, /Codex: installed \(unrecognized\)/);
 });
 
 void test("exportWorkspace makes unique 0700 folders, snapshots DB first, and blocks symlinks or ..-named subdirs", () =>

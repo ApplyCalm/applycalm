@@ -20,9 +20,6 @@ export const FILES: readonly ImportFile[] = [
   { id: "3", name: "cv-scan-2017.pdf", kind: "PDF", kilobytes: 2256, state: "pictures" },
 ];
 
-/** The version of Codex ApplyCalm runs, which a refusal names. */
-export const CODEX_VERSION = "0.173.0";
-
 /** Where a person's Codex settings send its runs, when not to OpenAI. */
 export const OTHER_PROVIDER = "https://llm.example.com/v1";
 

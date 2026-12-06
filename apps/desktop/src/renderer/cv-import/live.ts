@@ -28,10 +28,10 @@ export function viewOf(result: FindResult, files: readonly ImportFile[]): Import
   if (result.kind === "found") return { step: "review", review: result.review };
   if (result.kind === "nothing") return { step: "nothing", files };
   if (result.kind === "provider") return { step: "provider", files, provider: result.provider };
-  const { reason, version } = result;
+  const { reason } = result;
   // The main process asks its question about a provider; it never refuses a run over one.
   if (reason === "provider") throw new Error("A run was refused over its provider");
-  return { step: "refused", files, reason, version };
+  return { step: "refused", files, reason };
 }
 
 /** A dropped file whole, or one past the size limit by its size and first bytes. */

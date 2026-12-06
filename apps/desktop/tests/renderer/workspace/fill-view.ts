@@ -32,7 +32,6 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   application: { ...kestrel, status: shape.status ?? "inProgress" },
   runs,
   working: shape.working ?? false,
-  codexVersion: "0.173.0",
   fit: null,
   cvs: [],
   tailored: null,

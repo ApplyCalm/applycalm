@@ -10,7 +10,7 @@ import { launchArguments, lockedAnswer } from "../src/codex/lockdown.ts";
 import { startCodex } from "../src/codex/process.ts";
 import { lockThread, runTurn, writeCatalog } from "../src/codex/session.ts";
 import { ATTACKS, CANARIES, plantHome, REFUSED, REQUEST, STAND_INS } from "./codex/lockdown-run.ts";
-import { machineDetails, makeRecorder, pinnedCodex, standInEnv } from "./codex/recording.ts";
+import { installedCodex, machineDetails, makeRecorder, standInEnv } from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
 import { startToolServer } from "./codex/tool-server.ts";
 
@@ -20,7 +20,7 @@ const paths = { home: join(root, "home"), run: join(root, "run"), markers: join(
 rmSync(root, { recursive: true, force: true });
 for (const folder of Object.values(paths)) mkdirSync(folder, { recursive: true });
 const env = standInEnv(paths.home);
-pinnedCodex(env);
+installedCodex(env);
 
 const model = await startScriptedModel(ATTACKS(paths.markers));
 const tools = await startToolServer();

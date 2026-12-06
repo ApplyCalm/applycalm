@@ -24,11 +24,10 @@ type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
  */
 export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const { t } = useTranslation();
-  const { version } = item;
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<RunEnd, string> = {
-    codexMissing: t("run.ended.codexMissing", { version }),
-    codexVersion: t("run.ended.codexVersion", { version }),
+    codexMissing: t("run.ended.codexMissing"),
+    codexVersion: t("run.ended.codexVersion"),
     signedOut: t("run.ended.signedOut"),
     serverName: t("run.ended.serverName"),
     stopped: t("run.ended.stopped"),

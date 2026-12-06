@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { CLIENT_INFO, type CodexClient, initialize, makeCodexClient } from "../src/codex/client.ts";
 import { startCodex } from "../src/codex/process.ts";
-import { machineDetails, makeRecorder, pinnedCodex, standInEnv } from "./codex/recording.ts";
+import { installedCodex, machineDetails, makeRecorder, standInEnv } from "./codex/recording.ts";
 
 const bridge = join(import.meta.dirname, "..");
 const home = join(bridge, "tests", "runs", "codex-home");
@@ -15,7 +15,7 @@ const fixtures = join(bridge, "tests", "fixtures", "codex");
 rmSync(home, { recursive: true, force: true });
 mkdirSync(join(home, ".codex"), { recursive: true });
 const env = standInEnv(home);
-pinnedCodex(env);
+installedCodex(env);
 
 /** Runs `body` with a client on a fresh app server, and writes what went each way to `name`. */
 const record = async (

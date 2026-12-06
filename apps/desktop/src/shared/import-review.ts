@@ -92,11 +92,10 @@ export type ImportSave = typeof ImportSaveSchema.Type;
 export const FindResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("found"), review: ImportReviewSchema }),
   Schema.Struct({ kind: Schema.Literal("nothing") }),
-  /** Codex would not run, with the version of Codex ApplyCalm runs, which some reasons name. */
+  /** Codex would not run, and why. */
   Schema.Struct({
     kind: Schema.Literal("refused"),
     reason: RefusedReasonSchema,
-    version: Schema.String,
   }),
   /** The person's Codex sends runs to another provider, named here, which they have not confirmed. */
   Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String }),

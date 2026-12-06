@@ -137,11 +137,10 @@ void test("Find entries with no file read runs no turn", async () => {
   assert.deepEqual(await flow.find([]), { kind: "nothing" });
 });
 
-void test("a refusal names the version of Codex ApplyCalm runs", async () => {
+void test("a refusal reports its reason without requiring a pinned Codex version", async () => {
   const { flow } = flowOn(() => fakeHarness([], { ended: "failed" }));
   assert.deepEqual(await flow.find(FILES), {
     kind: "refused",
     reason: "stopped",
-    version: "0.173.0",
   });
 });

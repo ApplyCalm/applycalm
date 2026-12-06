@@ -12,7 +12,7 @@ import { startCodex } from "../src/codex/process.ts";
 import { importTurn } from "../src/tools/import-task.ts";
 import type { ImportProposal } from "../src/tools/import.ts";
 import { startImportTools } from "../src/tools/server.ts";
-import { pinnedCodex, standInEnv } from "./codex/recording.ts";
+import { installedCodex, standInEnv } from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -53,7 +53,7 @@ const run = join(root, "run");
 rmSync(root, { recursive: true, force: true });
 for (const folder of [join(home, ".codex"), run]) mkdirSync(folder, { recursive: true });
 const env = standInEnv(home);
-pinnedCodex(env);
+installedCodex(env);
 
 const model = await startScriptedModel([
   {

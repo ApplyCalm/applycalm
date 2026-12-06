@@ -1,12 +1,12 @@
-// Read-only Codex version check and non-personal diagnostics text for Settings (PRD §5; §6.6).
+// Read-only Codex status check and non-personal diagnostics text for Settings (PRD §5; §6.6).
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
+import { parseCodexVersion } from "@applycalm/harness-bridge/codex/probe";
 import type { CodexStatus } from "../shared/settings-info.ts";
 import { isMissing } from "./file-errors.ts";
 
 const runFile = promisify(execFile);
-const SAFE_VERSION_LINE = /^codex-cli\s+[\w.+-]+$/;
+const SAFE_VERSION = /^[\w.+-]+$/;
 
 /** Runs `codex --version` with a short timeout and returns stdout. */
 export async function defaultCodexVersion(env: Readonly<Record<string, string>>): Promise<string> {
@@ -15,7 +15,7 @@ export async function defaultCodexVersion(env: Readonly<Record<string, string>>)
 }
 
 /**
- * Checks whether the detected Codex binary matches ApplyCalm's pinned version.
+ * Checks whether the Codex binary runs and reads its reported version (any version is accepted).
  * Only ENOENT reports `missing`; timeouts, permission errors, and crashes rise to the caller.
  */
 export async function readCodexStatus(readVersion: () => Promise<string>): Promise<CodexStatus> {
@@ -23,14 +23,11 @@ export async function readCodexStatus(readVersion: () => Promise<string>): Promi
   try {
     printed = await readVersion();
   } catch (error) {
-    if (isMissing(error)) return { kind: "missing", expected: PINNED_VERSION };
+    if (isMissing(error)) return { kind: "missing" };
     throw error;
   }
-  const found = printed.trim();
-  if (found === `codex-cli ${PINNED_VERSION}`) {
-    return { kind: "ready", version: PINNED_VERSION };
-  }
-  return { kind: "wrongVersion", found, expected: PINNED_VERSION };
+  const version = parseCodexVersion(printed);
+  return { kind: "ready", version: version === "" ? "unknown" : version };
 }
 
 export interface DiagnosticsInput {
@@ -43,12 +40,11 @@ export interface DiagnosticsInput {
 }
 
 function codexLine(codex: CodexStatus): string {
-  if (codex.kind === "ready") return `installed (${codex.version})`;
-  if (codex.kind === "wrongVersion") {
-    const label = SAFE_VERSION_LINE.test(codex.found) ? codex.found : "unrecognized";
-    return `wrong version (${label}, expected ${codex.expected})`;
+  if (codex.kind === "ready") {
+    const label = SAFE_VERSION.test(codex.version) ? codex.version : "unrecognized";
+    return `installed (${label})`;
   }
-  return `not found (expected ${codex.expected})`;
+  return "not found";
 }
 
 /** Non-personal environment summary suitable for copying into a bug report (no paths or names). */

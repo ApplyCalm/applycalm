@@ -1,4 +1,4 @@
-// What the record scripts share: the pinned Codex, a stand-in home, and a recording of what
+// What the record scripts share: the installed Codex, a stand-in home, and a recording of what
 // went each way with every detail of the machine that recorded it replaced by a made-up one.
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -6,9 +6,6 @@ import { hostname, userInfo } from "node:os";
 import { join } from "node:path";
 import { Effect, Stream } from "effect";
 import type { Transport } from "../../src/codex/client.ts";
-
-// The version whose lockdown was probed (ARCHITECTURE §3.2). Another one is refused.
-const PINNED = "codex-cli 0.173.0";
 
 /** The whole environment Codex gets: a stand-in home inside the repository, never ~/.codex. */
 export const standInEnv = (home: string) => ({
@@ -20,11 +17,13 @@ export const standInEnv = (home: string) => ({
   GIT_CEILING_DIRECTORIES: home,
 });
 
-/** Fails unless the Codex on the PATH is the pinned one. Answers its version. */
-export const pinnedCodex = (env: Readonly<Record<string, string>>) => {
-  const version = spawnSync("codex", ["--version"], { env, encoding: "utf8" }).stdout.trim();
-  if (version !== PINNED)
-    throw new Error(`Found ${version || "no Codex"}, where ${PINNED} is pinned`);
+/** Fails unless `codex --version` runs from `env`. Answers its printed version line. */
+export const installedCodex = (env: Readonly<Record<string, string>>) => {
+  const result = spawnSync("codex", ["--version"], { env, encoding: "utf8" });
+  const version = (result.stdout ?? "").trim();
+  if (result.status !== 0 || version === "") {
+    throw new Error(`Could not run codex --version: ${result.stderr || "not found"}`);
+  }
   return version;
 };
 

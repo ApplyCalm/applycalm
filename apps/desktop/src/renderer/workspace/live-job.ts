@@ -141,20 +141,17 @@ interface Feeding {
 /** What one event adds to the feed, besides the run's line. An answer changes its card instead. */
 function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   const at = date(event.at);
-  const version = view.codexVersion;
   if (event.kind === "fit") return [fitCard(event, view)];
   if (event.kind === "tailor")
     return view.tailored === null ? [] : [cvCard(at, view.tailored, language)];
-  if (event.kind === "noCv") return [{ kind: "ended", at, reason: "noCv", version }];
+  if (event.kind === "noCv") return [{ kind: "ended", at, reason: "noCv" }];
   if (event.kind === "agent")
     return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
   if (event.kind === "site")
     return [{ kind: "site", at, address: hostAndPath(event.address), domain: event.domain }];
   // A turn the posting watch stopped says nothing of its own: the feed ends with the closing.
   if (event.kind === "ended")
-    return event.reason === "postingClosed"
-      ? []
-      : [{ kind: "ended", at, reason: event.reason, version }];
+    return event.reason === "postingClosed" ? [] : [{ kind: "ended", at, reason: event.reason }];
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
   if (event.kind === "handoff") return handoffNotes(event, view);
   if (event.kind === "question") return [questionCard(event)];

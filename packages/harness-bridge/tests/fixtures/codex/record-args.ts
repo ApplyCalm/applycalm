@@ -1,12 +1,11 @@
 #!/usr/bin/env bun
-// Stand-in Codex executable for harness.test.ts: answers the pinned version and records probe args.
+// Stand-in Codex executable for harness.test.ts: answers any version and records probe args.
 import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { PINNED_VERSION } from "../../../src/codex/probe.ts";
 
 const args = process.argv.slice(2);
 if (args[0] === "--version") {
-  console.log(`codex-cli ${PINNED_VERSION}`);
+  console.log(process.env["APPLYCALM_FAKE_VERSION"] ?? "codex-cli 0.174.0");
   process.exit(0);
 }
 const capture = process.env["APPLYCALM_CAPTURE_ARGS"];

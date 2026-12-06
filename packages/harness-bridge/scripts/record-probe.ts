@@ -11,7 +11,7 @@ import { makeCodexClient } from "../src/codex/client.ts";
 import { startCodex } from "../src/codex/process.ts";
 import { probeCodex } from "../src/codex/probe.ts";
 import { Catalog, probeLaunchArguments } from "../src/codex/lockdown.ts";
-import { machineDetails, makeRecorder, pinnedCodex, standInEnv } from "./codex/recording.ts";
+import { installedCodex, machineDetails, makeRecorder, standInEnv } from "./codex/recording.ts";
 
 const bridge = join(import.meta.dirname, "..");
 const fixtures = join(bridge, "tests", "fixtures", "codex");
@@ -67,7 +67,7 @@ async function record(name: string, home: string, env: Readonly<Record<string, s
   ]);
 }
 
-pinnedCodex(standInEnv(bridge));
+installedCodex(standInEnv(bridge));
 const signedOut = standInHome("probe-signed-out", false);
 await record("probe-signed-out", signedOut.home, signedOut.env);
 const listed = standInHome("probe-default-model", true);

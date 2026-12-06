@@ -5,7 +5,7 @@ import type { Harness, HarnessTurn } from "../harness.ts";
 import { lockedAnswer, probeLaunchArguments } from "./lockdown.ts";
 import { makeCodexClient } from "./client.ts";
 import { startCodex } from "./process.ts";
-import { pinnedCodex, probeCodex } from "./probe.ts";
+import { codexInstalled, probeCodex } from "./probe.ts";
 import { type LockedCodex, runTurn, startLockedCodex, startOwnSetupCodex } from "./session.ts";
 
 /** The Codex a person's run uses: the program, its environment, confirmed provider, and mode. */
@@ -15,7 +15,7 @@ export type CodexSetup = Pick<LockedCodex, "program" | "env" | "confirmedProvide
 const modelFor = (codex: CodexSetup, cwd: string) =>
   Effect.scoped(
     Effect.gen(function* () {
-      yield* pinnedCodex(codex.program, codex.env);
+      yield* codexInstalled(codex.program, codex.env);
       const args = probeLaunchArguments();
       const transport = yield* startCodex({ program: codex.program, args, cwd, env: codex.env });
       return yield* probeCodex(yield* makeCodexClient(transport, lockedAnswer), cwd);

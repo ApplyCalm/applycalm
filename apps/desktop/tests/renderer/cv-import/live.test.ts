@@ -69,16 +69,15 @@ void test("each answer of a run becomes the page's step, with the files beside i
     files,
     provider: "https://llm.example.com/v1",
   });
-  assert.deepEqual(viewOf({ kind: "refused", reason: "signedOut", version: "0.173.0" }, files), {
+  assert.deepEqual(viewOf({ kind: "refused", reason: "signedOut" }, files), {
     step: "refused",
     files,
     reason: "signedOut",
-    version: "0.173.0",
   });
 });
 
 void test("a refusal over the provider comes as its question, so one as a refusal is an error", () => {
-  assert.throws(() => viewOf({ kind: "refused", reason: "provider", version: "0.173.0" }, []));
+  assert.throws(() => viewOf({ kind: "refused", reason: "provider" }, []));
 });
 
 void test("Save sends the names, the chosen facts and the ticked entries, trimmed", () => {

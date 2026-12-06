@@ -22,6 +22,7 @@ void test("codexHarness launches the probe with plugins, analytics and telemetry
       env: {
         PATH: process.env["PATH"] ?? "",
         APPLYCALM_CAPTURE_ARGS: capture,
+        APPLYCALM_FAKE_VERSION: "codex-cli 2.0.0",
       },
     });
     const failure = await Effect.runPromise(

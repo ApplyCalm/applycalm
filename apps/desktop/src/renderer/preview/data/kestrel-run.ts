@@ -8,7 +8,7 @@
 // fit card the person skipped, once they moved the application back to In progress (Next 13).
 import type { Application, CvSection, FeedItem, StepRow } from "../model.ts";
 import { CVS } from "./cvs.ts";
-import { CODEX_VERSION, OTHER_PROVIDER } from "./import.ts";
+import { OTHER_PROVIDER } from "./import.ts";
 import { kestrel } from "./kestrel.ts";
 import { at } from "./time.ts";
 
@@ -213,7 +213,7 @@ const KESTREL_RUN: Readonly<Record<string, RunState>> = {
     unread: true,
     application: {
       ...blank,
-      feed: [sent, { kind: "ended", at: at(11, 9), reason: "signedOut", version: CODEX_VERSION }],
+      feed: [sent, { kind: "ended", at: at(11, 9), reason: "signedOut" }],
     },
   },
   stopped: {
@@ -223,7 +223,7 @@ const KESTREL_RUN: Readonly<Record<string, RunState>> = {
       feed: [
         sent,
         { kind: "run", at: at(11, 9), seconds: 14, steps: [opened] },
-        { kind: "ended", at: at(11, 9), reason: "byPerson", version: CODEX_VERSION },
+        { kind: "ended", at: at(11, 9), reason: "byPerson" },
       ],
     },
   },
@@ -246,7 +246,7 @@ const KESTREL_RUN: Readonly<Record<string, RunState>> = {
       feed: [
         ...kestrel.feed.slice(0, -1),
         CONFIRMED,
-        { kind: "ended", at: at(11, 13), reason: "noCv", version: CODEX_VERSION },
+        { kind: "ended", at: at(11, 13), reason: "noCv" },
       ],
     },
   },
