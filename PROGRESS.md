@@ -84,7 +84,7 @@ Now: `codex-settings-and-launch-ux` (pull request 150): Settings as T3 Code's Pr
 70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep (council on 123).
 71. Done (130).
 72. Optional lockdown hardening without version pinning (council on 149): verify `thread/start`'s returned `sandbox` and `approvalPolicy`, or move `lockedCatalog` to an allow-list, if the owner wants extra runtime checks across Codex versions.
-73. Run Claude Code, Antigravity, OpenCode, Grok Build, Kiro and Pi, each with its client, lockdown and sign-in check in a pull request of its own (rule 28), starting from T3 Code's driver for it. Each CLI answered ACP's `initialize` on 2026-12-06, the desktop apps' copies too, and Claude Code answered its Agent SDK's (Questions 39).
+73. Run Claude Code, OpenCode and Pi, each with its client, lockdown and sign-in check in a pull request of its own (rule 28), starting from T3 Code's driver for it. Antigravity, Grok Build and Kiro run nothing until their vendor can switch built-in tools off (ARCHITECTURE §3.2). Each CLI answered ACP's `initialize` on 2026-12-06, the desktop apps' copies too, and Claude Code answered its Agent SDK's.
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
 75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
 
@@ -129,11 +129,12 @@ Each one waits for the owner.
 35. Keep or change Claude's choice in §4.4: a form that never left says "Not sent".
 36. Keep or change Claude's choices of 2026-12-04 for rule 30, in CHECKS.md under "What the design review finds". The taste skill is for websites, so it gave ideas only. The review moved the message box onto the 16 px line, so every Workspace picture waits.
 37. Say what the app does when it cannot make its data folder the person's alone, as on a folder another account owns. Today it stops at start and names the error log (council on 123).
-38. Keep or change Claude's choices of 2026-12-06 for Providers. Cursor is Grok Build now, so one row finds `grok` or `cursor-agent`. Kiro and Pi open their guide: Kiro's macOS script copies an app into `/Applications` and opens it, and Pi's needs Node and asks questions on a terminal. OpenCode and Grok Build install by their vendors' scripts, which T3 Code does not offer. The app finds a CLI inside ChatGPT.app (the Codex app now), OpenCode.app and Kiro CLI.app, Claude.app's own copy, and the `agy` the Antigravity IDE downloads. No on and off switch and no Sign out (rule 6).
-39. Say how far a provider must be locked before it runs. T3 Code's source turns off built-in tools only for Claude Code (its SDK's `tools`) and OpenCode (permission rules); for Antigravity, Kiro and Grok Build it found no switch, and Codex relies on its sandbox there.
+38. Answered on 2026-12-06, in ARCHITECTURE §3.2 and §3.4.
+39. Answered on 2026-12-06, in ARCHITECTURE §3.2.
 
 ## Log
 
+- 2026-12-06 Recorded the owner's answers on Providers in ARCHITECTURE §3.2 and §3.4: Grok Build keeps Cursor's CLI, Kiro and Pi offer their guide, Install runs the vendor's script, and only a harness that can switch its built-in tools off runs applications.
 - 2026-12-06 Rebuilt Settings as T3 Code's Providers screen for Codex, Claude Code, Antigravity, OpenCode, Grok Build, Kiro and Pi: each CLI found on the PATH, in its vendor's folder or with its desktop app, installed by its vendor's script where that script needs no prompt, and the Codex lockdown checked on the codex inside ChatGPT.app.
 - 2026-12-06 Changed default desktop window to `1280 x 800` so the sidebar and Settings show on launch, added `desktopCodexEnv` for GUI PATH lookup (`~/.local/bin`, Homebrew, managed tools), and built the T3-style Codex Settings panel (live probe, Test connection, native ChatGPT browser Sign in, local npm Install, model picker, and binary path override) per owner decision.
 - 2026-12-06 Removed exact Codex version pinning (`PINNED_VERSION`, `CodexNotPinned`, `wrongVersion`) per owner decision so ApplyCalm accepts any installed Codex version (rule 28). Archived 2026-12-05 log lines to `docs/log/2026-12.md`.
