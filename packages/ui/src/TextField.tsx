@@ -18,9 +18,11 @@ interface TextFieldProps {
   readonly detail?: string;
   /** Called with the text after each change. */
   readonly onChange?: (value: string) => void;
+  /** Off while something runs that a new value would start over. */
+  readonly disabled?: boolean;
 }
 
-const BOX = `w-full rounded-control border border-line-strong bg-surface px-3 text-body data-invalid:border-danger ${FOCUS}`;
+const BOX = `w-full rounded-control border border-line-strong bg-surface px-3 text-body data-invalid:border-danger disabled:bg-sunken disabled:text-ink-muted ${FOCUS}`;
 
 /** A labelled text field. Its text may be in either language, so it takes its own direction. */
 export function TextField({
@@ -33,10 +35,16 @@ export function TextField({
   error,
   detail,
   onChange,
+  disabled = false,
 }: TextFieldProps) {
   const change = (value: string) => onChange?.(value);
   return (
-    <Field.Root name={name} invalid={error !== undefined} className="flex flex-col gap-1">
+    <Field.Root
+      name={name}
+      invalid={error !== undefined}
+      disabled={disabled}
+      className="flex flex-col gap-1"
+    >
       <Field.Label className="text-small font-medium">
         {label}
         {detail === undefined ? null : <span className="sr-only"> {detail}</span>}

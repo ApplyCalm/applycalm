@@ -198,10 +198,45 @@ void test("Codex's model and path cannot change while it signs in", LIMIT, async
     assert.equal(await detail.locator("[data-part=codex-model-picker]").isDisabled(), true);
     const browse = detail.getByRole("button", { name: say("settings.providers.browsePath") });
     assert.equal(await browse.isDisabled(), true);
+    const path = detail.getByRole("textbox", { name: say("settings.providers.pathLabel") });
+    assert.equal(await path.isDisabled(), true);
   } finally {
     await app.close();
   }
 });
+
+void test(
+  "an install that leaves a tool that does not answer still offers the guide",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = freshFolder("providers-broken-install");
+    // A made-up curl whose script puts a claude in place that fails when asked its version.
+    plant(
+      join(providerRootOf(folder), "bin", "curl"),
+      [
+        "cat <<'SCRIPT'",
+        'mkdir -p "$HOME/.local/bin"',
+        'printf "#!/bin/sh\\nexit 1\\n" > "$HOME/.local/bin/claude"',
+        'chmod 755 "$HOME/.local/bin/claude"',
+        "SCRIPT",
+      ].join("\n"),
+    );
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    try {
+      await app.page.goto("applycalm://app/index.html#settings/claude");
+      const detail = detailOf(app.page);
+      await detail.getByRole("button", { name: say("settings.providers.install") }).click();
+      await shown(detail.getByText(say("settings.providers.installFailed")));
+      await shown(
+        rowOf(app.page, say, "claude").filter({ hasText: say("settings.providers.status.error") }),
+      );
+      await shown(detail.getByRole("button", { name: say("settings.providers.openGuide") }));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Selects provider `id` in the list, and waits until its rows show. */
 async function select(page: Page, say: Say, id: ProviderId): Promise<void> {

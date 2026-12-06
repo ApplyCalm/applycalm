@@ -107,6 +107,7 @@ export function PathField({ savedPath, onSave, onBrowse, disabled }: PathFieldPr
         defaultValue={savedPath}
         name="codex-binary-path"
         onChange={setDraft}
+        disabled={disabled}
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button

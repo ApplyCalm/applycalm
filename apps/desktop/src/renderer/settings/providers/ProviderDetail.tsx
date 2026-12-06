@@ -167,10 +167,12 @@ export function ProviderDetail(props: ProviderDetailProps) {
       {notice === undefined ? null : <NoticeLine notice={notice} name={name} />}
     </div>
   );
+  // A tool that is there but does not answer keeps the guide, which says how to set it up again.
+  const missing = provider.state === "missing";
   const control =
-    phase === "answered" && provider.state === "missing" ? (
+    phase === "answered" && (missing || provider.state === "error") ? (
       <InstallButtons
-        installable={provider.installable}
+        installable={missing && provider.installable}
         installing={props.installing}
         onInstall={props.onInstall}
         onGuide={props.onGuide}
