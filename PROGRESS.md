@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `codex-settings-and-launch-ux` (pull request 150): Settings as T3 Code's Providers screen for seven providers (owner, 2026-12-06). Only Codex runs applications (Next 73). Step now: the council fixes are pushed; answer the other findings on 150.
+Now: `codex-settings-and-launch-ux` (pull request 150): Settings as T3 Code's Providers screen for seven providers (owner, 2026-12-06). Only Codex runs applications (Next 73). Step now: council and CodeRabbit fixes are in; answer the rest on 150.
 
 ## Next
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId } from "../../../shared/providers.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
 import { latestReads } from "../../latest.ts";
@@ -29,26 +29,26 @@ async function readCodex(): Promise<CodexView> {
 function useChecks() {
   const [read, setRead] = useState<ProvidersRead>("checking");
   const [codex, setCodex] = useState<CodexView>("loading");
-  const readers = useMemo(
-    () => ({ providers: latestReads(setRead), codex: latestReads(setCodex) }),
-    [],
-  );
+  const readers = useRef({ providers: latestReads(setRead), codex: latestReads(setCodex) });
+  // Each run of the effect reads with readers of its own, since a stopped reader keeps nothing.
   useEffect(() => {
-    void readers.providers.read(readProviders);
-    void readers.codex.read(readCodex);
+    const mine = { providers: latestReads(setRead), codex: latestReads(setCodex) };
+    readers.current = mine;
+    void mine.providers.read(readProviders);
+    void mine.codex.read(readCodex);
     return () => {
-      readers.providers.stop();
-      readers.codex.stop();
+      mine.providers.stop();
+      mine.codex.stop();
     };
-  }, [readers]);
+  }, []);
   const checkProviders = useCallback(() => {
     setRead("checking");
-    void readers.providers.read(readProviders);
-  }, [readers]);
+    void readers.current.providers.read(readProviders);
+  }, []);
   const checkCodex = useCallback(() => {
     setCodex("loading");
-    void readers.codex.read(readCodex);
-  }, [readers]);
+    void readers.current.codex.read(readCodex);
+  }, []);
   return { read, codex, setCodex, checkProviders, checkCodex };
 }
 

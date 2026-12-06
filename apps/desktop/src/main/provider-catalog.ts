@@ -1,7 +1,7 @@
 // Each provider Settings lists: its tool's names, where its vendor puts it, its desktop app, its
 // vendor's install script and guide. Codex, Claude Code and Antigravity's scripts are T3 Code's
 // (packages/shared/src/vendorCliInstall.ts); OpenCode's and Grok Build's are from their own docs.
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ProviderId } from "../shared/providers.ts";
 import type { SearchRoots, ToolSpec } from "./provider-find.ts";
@@ -28,12 +28,21 @@ const inApps =
 
 const noDesktopCli = (): readonly string[] => [];
 
-const subfolders = (dir: string): readonly string[] =>
-  statSync(dir, { throwIfNoEntry: false })?.isDirectory() === true
-    ? readdirSync(dir, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name)
-    : [];
+// A folder that is not there, is a file or cannot be read holds no tool ApplyCalm could run.
+const UNREADABLE = ["ENOENT", "ENOTDIR", "EACCES", "EPERM"];
+
+function subfolders(dir: string): readonly string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && UNREADABLE.includes(String(error.code))) {
+      return [];
+    }
+    throw error;
+  }
+}
 
 /** Claude.app's own Claude Code, at claude-code/<version>/<checksum>/claude.app, newest first. */
 function claudeDesktopClis(roots: SearchRoots): readonly string[] {

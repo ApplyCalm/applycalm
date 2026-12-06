@@ -76,3 +76,15 @@ void test("Claude Code is simply not found when the folder Claude.app keeps it i
   writeFileSync(kept, "not a folder\n");
   assert.equal(findTool(PROVIDERS.claude, roots, null), null);
 });
+
+void test("Claude Code is simply not found when the folder Claude.app keeps it in cannot be read", () => {
+  const roots = rootsIn("claude-locked");
+  const kept = join(roots.home, "Library", "Application Support", "Claude", "claude-code");
+  mkdirSync(join(kept, "2.1.9"), { recursive: true });
+  chmodSync(kept, 0o000);
+  try {
+    assert.equal(findTool(PROVIDERS.claude, roots, null), null);
+  } finally {
+    chmodSync(kept, 0o755);
+  }
+});
