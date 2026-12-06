@@ -35,8 +35,11 @@ export interface JobRunOptions {
   readonly folder: string;
   /** The folder each turn makes a folder of its own in. */
   readonly runs: string;
-  /** The harness for one turn, locked down to the provider the person confirmed, if any. */
-  readonly harness: (confirmed: ConfirmedProvider | undefined) => Harness<unknown>;
+  /** The harness for one turn, locked down by default unless `ownSetup` is explicitly true. */
+  readonly harness: (
+    confirmed: ConfirmedProvider | undefined,
+    ownSetup?: boolean,
+  ) => Harness<unknown>;
   readonly providers: ProviderStore;
   /** The app's one tab, made when a run first needs it. */
   readonly tab: () => WebContents;
@@ -240,16 +243,18 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
   const { workspace, changed } = options;
   await Promise.all([...working.values()].map((fiber) => stopFiber(fiber)));
   const run = await workspace(startRun(scope.application, "codex"));
-  if (options.ownSetup?.() === true) await workspace(addRunEvent(run, { kind: "ownSetup" }));
   changed(scope.application);
   const made: { cwd?: string; tools?: ToolServer; owner?: Driven } = {};
   const turnOver = new AbortController();
   try {
+    // Snapshot ownSetup once per run so the recorded badge and launched Codex mode always match.
+    const useOwnSetup = options.ownSetup?.() === true;
+    if (useOwnSetup) await workspace(addRunEvent(run, { kind: "ownSetup" }));
     const cwd = await mkdtemp(join(options.runs, "job-"));
     made.cwd = cwd;
     const tools = await toolsOf(runs, { ...scope, run, cwd, ended: turnOver.signal }, made);
     made.tools = tools;
-    const harness = options.harness(await options.providers.read());
+    const harness = options.harness(await options.providers.read(), useOwnSetup);
     const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
     // Each answer the agent gives shows in the feed as it comes (PROGRESS, Questions 21).
     const said = async (words: string) => {

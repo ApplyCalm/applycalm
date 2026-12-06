@@ -45,7 +45,7 @@
       "onNote": "Codex runs with your own setup (tools, skills, MCP servers, and prompt). Every thread started this way shows an Own setup badge.",
       "turnOn": "Run this AI with my own setup",
       "turnOff": "Return to locked mode",
-      "warning": "If you turn this on, a hidden instruction on a job page could reach your files, shell, or other tools outside ApplyCalm's browser.",
+      "warning": "If you turn this on, a hidden instruction on a job page could reach your files, shell, or other tools outside ApplyCalm's browser, and your CV or profile data could reach your configured tools, MCP servers, or notify scripts.",
       "keeps": "ApplyCalm's action guard, restricted-site list, and site confirmation still apply inside ApplyCalm's browser.",
       "confirm": "Turn on own setup",
       "cancel": "Cancel"

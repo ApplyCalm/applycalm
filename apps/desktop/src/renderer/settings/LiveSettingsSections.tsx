@@ -288,6 +288,11 @@ function AdvancedSection({ state }: { readonly state: SettingsState }) {
           {enabled ? t("settings.advanced.turnOff") : t("settings.advanced.turnOn")}
         </Button>
       )}
+      {state.saveFailed ? (
+        <p role="alert" className="text-small text-danger">
+          {t("settings.saveFailed")}
+        </p>
+      ) : null}
     </section>
   );
 }

@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `own-setup-override`: added optional `ownSetup` user override for Codex lockdown (`ARCHITECTURE §3.3`), Advanced live Settings warning confirmation, `ownSetup` run event, and **Own setup** Workspace header badge.
+Now: `own-setup-override`: addressing Round 1 council findings (always keep CV import locked down, snapshot `ownSetup` once per job turn, keep telemetry disabled in own setup, wrap header badges, surface save error in Advanced settings, add `startOwnSetupThread` tests).
 
 ## Next
 
@@ -25,7 +25,7 @@ Now: `own-setup-override`: added optional `ownSetup` user override for Codex loc
 11. Done on 2026-12-04 (`judge-package-json`).
 12. When the browser is built, keep only the open application's tabs alive, and add a check that fails when the app's idle memory footprint grows past a budget. Ask the owner for the number ([ARCHITECTURE §1](./docs/ARCHITECTURE.md)).
 13. Done (113).
-14. Finish ARCHITECTURE §4.5's new windows: have the relay announce each child tab to Playwright, and give each page of the tab, child tabs too, to the application whose turn opened it, for its held forms and downloads (owner, 2026-12-04).
+14. Done (143).
 15. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
 16. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
 17. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
@@ -38,7 +38,7 @@ Now: `own-setup-override`: added optional `ownSetup` user override for Codex loc
 24. Done (98).
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it. Two Approve CV calls at once could leave the loser's `resume.json` (review of pull request 95).
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
-27. Let the person have the saved CV file itself, as Journey C's email route will need. Show in folder or another app's window takes the front, so no end-to-end test may run it (rule 1).
+27. Done (138).
 28. Ask the owner whether the logical-layout check may let Word's page margins through in the DOCX writer: `w:pgMar` has only `w:left` and `w:right`, which the check refuses, so the DOCX uses Word's default margins and not the PDF's. Changing the check needs the owner's yes (rule 20).
 29. Find a check for a conflict a rebase settles wrongly, as rule 22 asks: it happened twice on 2026-12-02, once keeping both sides of PROGRESS.md (item 24) and once dropping dev mode's lines from `main.ts`.
 30. Launch arguments done on 2026-12-05 (`probeLaunchArguments` in `lockdown.ts` and `harness.ts`, rule 28). Still to do when Codex matches `PINNED_VERSION`: record a probe on a person's own setup apart from the locked turn.
@@ -53,7 +53,7 @@ Now: `own-setup-override`: added optional `ownSetup` user override for Codex loc
 39. Done.
 40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
 41. For a job link on LinkedIn or Indeed, ask for the company and role and start a run from them, as the owner chose on 2026-12-02 (ARCHITECTURE §5): turn on the harness's read-only web search for that run, a lockdown change, and count a host a search result names as named for layer 1, a guard change, each its own task (rule 28). First read in Codex's source and T3 Code's how the app server reports a search and its results.
-42. Give each application its own tab (Next 12). Today the app has one, so a run that starts stops the one at work, and an application's named hosts, kept in its page reader, are lost when another runs or the app restarts. Child tabs stay too, and download for the new one (Questions 23).
+42. Done (143).
 43. Done (99).
 44. Test the path of `job-run.ts` no test runs: a turn whose start fails, which ends its run. A failing step needs a stand-in for the tab or the disk, which rule 19 does not allow.
 45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one. Stale link race on leaving NewWorkspace fixed on 2026-12-05.
@@ -61,7 +61,7 @@ Now: `own-setup-override`: added optional `ownSetup` user override for Codex loc
 47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
 48. Keep the measured pass inside its 120 s limit as end-to-end files grow: on 2026-12-03 its light run took 104 s, and once timed out.
 49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it (CodeRabbit, pull request 74). No test makes it happen (Next 21).
-50. Say on the Workspace what follows Approve CV on a job board or email route, drawn first: today nothing does until Journey C is built (Questions 14).
+50. Done (142).
 51. Draw what a form ready to submit shows when its agent attached no CV, and ask the owner: the ready card says "CV attached", so today the feed shows only the agent's words (Questions 14).
 52. Make the browser bar's Back, Forward, Reload and address take the tab from a filling agent, as a click in the tab does, once the owner agrees (Questions 14).
 53. Make `navigateTab` answer `download` for a file opened from a loaded page, not `failed: ERR_FAILED`. Electron stops loading 1 to 8 ms before `will-download`, and nothing before the stop tells a file from a 204, so Claude left it (Questions 22). Its test waits on it.
