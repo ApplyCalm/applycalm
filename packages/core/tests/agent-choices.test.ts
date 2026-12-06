@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Result } from "effect";
-import { agentChoiceOf, chooseAgent } from "../src/agent-choices.ts";
+import { type AgentChoice, agentChoiceOf, changeAgent, chooseAgent } from "../src/agent-choices.ts";
 import { addApplication, ApplicationNotFound, type NewApplication } from "../src/applications.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
@@ -17,6 +17,8 @@ const job: NewApplication = {
 };
 
 const WORK = { account: "codex-work", model: "gpt-made-up", effort: "high", serviceTier: "fast" };
+/** The agent an application with no pick follows, as Settings names it. */
+const settings = (stored: AgentChoice | undefined): AgentChoice => stored ?? WORK;
 
 void test("an application with no pick follows Settings, and a pick is kept whole until the next", () =>
   inFolder(async (folder) => {
@@ -49,6 +51,25 @@ void test("an application with no pick follows Settings, and a pick is kept whol
       { account: null, model: null, effort: null, serviceTier: null },
     );
     assert.equal(seen.other, undefined);
+  }));
+
+void test("two changes made at once both hold, on the pick before them or on Settings' agent", () =>
+  inFolder(async (folder) => {
+    const seen = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const id = yield* addApplication(job);
+        yield* Effect.all(
+          [
+            changeAgent(id, { model: "gpt-other" }, settings),
+            changeAgent(id, { effort: "low" }, settings),
+          ],
+          { concurrency: "unbounded" },
+        );
+        return yield* agentChoiceOf(id);
+      }),
+    );
+    assert.deepEqual({ ...seen }, { ...WORK, model: "gpt-other", effort: "low" });
   }));
 
 void test("a pick for an application that is not there is refused", () =>

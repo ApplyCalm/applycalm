@@ -47,3 +47,24 @@ export const chooseAgent = (application: number, choice: AgentChoice) =>
         service_tier = excluded.service_tier
     `;
   });
+
+/** A part of a pick. The parts it leaves out keep their value. */
+export type AgentChange = Partial<AgentChoice>;
+
+/**
+ * Keeps `change` on top of application `application`'s pick, which `base` reads, or reads as the
+ * agent it follows while there is none. The pick is read and written in one transaction.
+ */
+export const changeAgent = (
+  application: number,
+  change: AgentChange,
+  base: (stored: AgentChoice | undefined) => AgentChoice,
+) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const changing = Effect.gen(function* () {
+      const before = base(yield* agentChoiceOf(application));
+      yield* chooseAgent(application, { ...before, ...change });
+    });
+    yield* sql.withTransaction(changing);
+  });

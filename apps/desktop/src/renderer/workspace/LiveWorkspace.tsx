@@ -132,8 +132,8 @@ function LiveAgentPicker({
       agent={view.agent}
       accounts={state.settings.codexAccounts ?? NO_ACCOUNTS}
       readCatalog={readCodex}
-      onPick={(agent) => {
-        void window.applycalm.pickJobAgent({ application: id, ...agent });
+      onPick={(change) => {
+        void window.applycalm.pickJobAgent({ application: id, ...change });
       }}
     />
   );

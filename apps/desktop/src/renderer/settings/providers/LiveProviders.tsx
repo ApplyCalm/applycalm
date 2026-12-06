@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId } from "../../../shared/providers.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
-import { latestReads } from "../../latest.ts";
+import { latestMoves, latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
@@ -101,12 +101,17 @@ async function signIn(account: string | null, show: ShowCodex, notify: Notify): 
 /** Codex's own sign-in, in the person's browser, in the home of the Codex it signs in to. */
 function useSignIn(show: ShowCodex, notify: Notify) {
   const [signingIn, setSigningIn] = useState<string | undefined>(undefined);
+  // A sign-in main cancelled for a newer one ends after that one starts, and leaves it shown.
+  const [moves] = useState(latestMoves);
   const onSignIn = useCallback(
     (account: string | null) => {
+      const leads = moves.begin();
       setSigningIn(account ?? "codex");
-      void signIn(account, show, notify).finally(() => setSigningIn(undefined));
+      void signIn(account, show, notify).finally(() => {
+        if (leads()) setSigningIn(undefined);
+      });
     },
-    [show, notify],
+    [moves, show, notify],
   );
   const onCancelSignIn = useCallback(() => void window.applycalm.cancelCodexSignIn(), []);
   return { signingIn, onSignIn, onCancelSignIn };
