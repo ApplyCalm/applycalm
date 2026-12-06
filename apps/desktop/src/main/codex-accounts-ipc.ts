@@ -15,6 +15,7 @@ import {
   deleteAccountFolder,
   makeAccount,
   renameAccount,
+  roomForAccount,
   withAccount,
   withoutAccount,
 } from "./codex-accounts.ts";
@@ -28,6 +29,7 @@ export function serveCodexAccounts(
   keeper: SettingsKeeper,
 ): void {
   handle(window, CHANNELS.addCodexAccount, CodexAccountAddSchema, async (request) => {
+    roomForAccount(keeper.current());
     const made = await makeAccount(data, request);
     if (made.kind === "noFolder") return made satisfies CodexAccountAdded;
     const { account } = made;

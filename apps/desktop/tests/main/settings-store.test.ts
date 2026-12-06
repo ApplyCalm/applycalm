@@ -147,3 +147,21 @@ void test("an edit saves what it makes of the settings the change before it left
   });
   assert.deepEqual((await readSettings(file, ["en"])).settings, await edited);
 });
+
+/** Codex accounts with made-up ids and names, more than the settings may hold. */
+const tooMany = Array.from({ length: 21 }, (_, index) => ({
+  id: `codex-0d8f2a6e-5b1c-4f7a-9e3d-${String(index).padStart(12, "0")}`,
+  name: `Account ${index}`,
+}));
+
+void test("settings the schema refuses, such as a 21st Codex account, are neither saved nor kept", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
+  await assert.rejects(keeper.edit((current) => ({ ...current, codexAccounts: tooMany })));
+  assert.equal(existsSync(file), false);
+  assert.deepEqual(keeper.current(), { language: "en", appearance: "system" });
+  assert.deepEqual(await keeper.change({ appearance: "dark" }), {
+    language: "en",
+    appearance: "dark",
+  });
+});

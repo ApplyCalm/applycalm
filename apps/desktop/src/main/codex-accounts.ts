@@ -3,7 +3,12 @@
 import { randomUUID } from "node:crypto";
 import { chmod, mkdir, rm, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
-import type { CodexAccount, CodexAccountAdd, Settings } from "../shared/settings.ts";
+import {
+  type CodexAccount,
+  type CodexAccountAdd,
+  MAX_CODEX_ACCOUNTS,
+  type Settings,
+} from "../shared/settings.ts";
 import { isMissing } from "./file-errors.ts";
 
 /** One folder per account in ApplyCalm's data folder: the home it made, and the provider confirmed. */
@@ -100,7 +105,14 @@ export async function makeAccount(data: string, request: CodexAccountAdd): Promi
   return { kind: "made", account };
 }
 
+/** Refuses another account once Settings holds as many as it keeps. */
+export function roomForAccount(settings: Settings): void {
+  if (accountsOf(settings).length >= MAX_CODEX_ACCOUNTS)
+    throw new Error(`Settings keep at most ${MAX_CODEX_ACCOUNTS} Codex accounts.`);
+}
+
 export function withAccount(settings: Settings, account: CodexAccount): Settings {
+  roomForAccount(settings);
   return { ...settings, codexAccounts: [...accountsOf(settings), account] };
 }
 

@@ -8,6 +8,9 @@ export const APPEARANCES = AppearanceSchema.literals;
 export const SafeSingleLine = (max: number) =>
   Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\0\r\n]*$/));
 
+/** The most Codex accounts Settings keeps. */
+export const MAX_CODEX_ACCOUNTS = 20;
+
 /** A Codex account's id, which ApplyCalm makes: `codex-` and a UUID. */
 export const CodexAccountIdSchema = Schema.String.check(
   Schema.isPattern(/^codex-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
@@ -47,7 +50,9 @@ export const SettingsSchema = Schema.Struct({
   /** The reasoning effort and speed runs ask for. Omitted, Codex uses its config's or the model's. */
   codexEffort: Schema.optionalKey(SafeSingleLine(40)),
   codexServiceTier: Schema.optionalKey(SafeSingleLine(40)),
-  codexAccounts: Schema.optionalKey(Schema.Array(CodexAccountSchema).check(Schema.isMaxLength(20))),
+  codexAccounts: Schema.optionalKey(
+    Schema.Array(CodexAccountSchema).check(Schema.isMaxLength(MAX_CODEX_ACCOUNTS)),
+  ),
   /** The account runs use. Omitted, they use the Codex in the person's own home. */
   codexAccount: Schema.optionalKey(CodexAccountIdSchema),
 });
