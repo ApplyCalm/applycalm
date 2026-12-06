@@ -47,7 +47,7 @@ function PreviewPicker() {
       agent={agent}
       accounts={ACCOUNTS}
       readCatalog={readPreviewCatalog}
-      onPick={setAgent}
+      onPick={(change) => setAgent((current) => ({ ...current, ...change }))}
     />
   );
 }

@@ -16,11 +16,11 @@ export const agentTraits = (overview: CodexOverview, agent: Agent): TraitRows =>
   );
 
 /**
- * The agent on another account. The model goes back to that account's own, as its catalog may lack
- * this one. Effort and speed stay, and the run drops what the model does not offer.
+ * The change that moves the agent to another account. The model goes back to that account's own, as
+ * its catalog may lack this one. Effort and speed stay, and the run drops what the model does not offer.
  */
-export const onAccount = (agent: Agent, account: string | null): Agent =>
-  account === agent.account ? agent : { ...agent, account, model: null };
+export const onAccount = (agent: Agent, account: string | null): Partial<Agent> =>
+  account === agent.account ? {} : { account, model: null };
 
 /** The words of an agent. The person's own Codex has no account name. */
 export const agentWords = (agent: Agent, accounts: readonly CodexAccount[]): AgentWords => ({

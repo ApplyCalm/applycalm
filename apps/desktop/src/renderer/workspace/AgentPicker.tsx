@@ -48,7 +48,10 @@ function PickGroup({ label, choices, selected, onPick, after }: PickGroupProps) 
   );
 }
 
-/** Codex's check in the agent's account, read each time the menu opens until one is read. */
+const ready = (view: CodexView): CodexOverview | undefined =>
+  typeof view === "string" || view.state === "missing" || view.state === "error" ? undefined : view;
+
+/** Codex's check in the agent's account, read each time the menu opens until one lists models. */
 function useCatalog(
   account: string | null,
   open: boolean,
@@ -62,17 +65,14 @@ function useCatalog(
     asked.current.add(key);
     const readOne = async () => {
       const view = await read(account);
-      // A failed check is read again the next time the menu opens.
-      if (view === "failed") asked.current.delete(key);
+      // A check that lists no models is read again the next time the menu opens.
+      if (ready(view) === undefined) asked.current.delete(key);
       setCatalogs((current) => ({ ...current, [key]: view }));
     };
     void readOne();
   }, [account, open, read]);
   return catalogs[account ?? OWN] ?? "loading";
 }
-
-const ready = (view: CodexView): CodexOverview | undefined =>
-  typeof view === "string" || view.state === "missing" || view.state === "error" ? undefined : view;
 
 /** Codex's own model, then the account's models, and a picked model the list lacks by its id. */
 function useModelChoices(overview: CodexOverview | undefined, model: string | null): Choice[] {
@@ -133,7 +133,7 @@ interface ChoicesProps {
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
   readonly catalog: CodexView;
-  readonly onPick: (agent: Agent) => void;
+  readonly onPick: PickPart;
 }
 
 /** The account, then the model, reasoning and speed its catalog offers. */
@@ -144,7 +144,6 @@ function AgentChoices({ agent, accounts, catalog, onPick }: ChoicesProps) {
   const traits = overview === undefined ? undefined : agentTraits(overview, agent);
   const effort = traits?.effort ?? null;
   const speed = traits?.speed ?? null;
-  const pick: PickPart = (change) => onPick({ ...agent, ...change });
   const status =
     catalog === "loading"
       ? t("composer.checkingModels")
@@ -166,11 +165,11 @@ function AgentChoices({ agent, accounts, catalog, onPick }: ChoicesProps) {
         label={t("composer.model")}
         choices={models}
         selected={agent.model ?? OWN}
-        onPick={(model) => pick({ model: model === OWN ? null : model })}
+        onPick={(model) => onPick({ model: model === OWN ? null : model })}
         after={status === undefined ? null : <StatusItem words={status} />}
       />
-      {effort === null ? null : <EffortGroup row={effort} onPick={pick} />}
-      {speed === null ? null : <SpeedGroup row={speed} onPick={pick} />}
+      {effort === null ? null : <EffortGroup row={effort} onPick={onPick} />}
+      {speed === null ? null : <SpeedGroup row={speed} onPick={onPick} />}
     </>
   );
 }
@@ -180,7 +179,8 @@ interface AgentPickerProps {
   readonly accounts: readonly CodexAccount[];
   /** Codex's check in an account's home, or the person's own when null, which lists its models. */
   readonly readCatalog: (account: string | null) => Promise<CodexView>;
-  readonly onPick: (agent: Agent) => void;
+  /** Takes the part of the agent the person changed. */
+  readonly onPick: PickPart;
 }
 
 /**

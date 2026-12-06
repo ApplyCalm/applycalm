@@ -58,8 +58,8 @@ void test("another account takes Codex's own model there and keeps the effort an
     effort: "high",
     serviceTier: "priority",
   };
-  assert.deepEqual(onAccount(work, null), { ...work, account: null, model: null });
-  assert.deepEqual(onAccount(work, WORK.id), work);
+  assert.deepEqual(onAccount(work, null), { account: null, model: null });
+  assert.deepEqual(onAccount(work, WORK.id), {});
 });
 
 void test("the words name the account from Settings, and the person's own Codex by no name", () => {

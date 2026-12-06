@@ -64,10 +64,13 @@ export const AgentSchema = Schema.Struct({
 });
 export type Agent = typeof AgentSchema.Type;
 
-/** The person's pick of the agent for an application, in its message box. */
+/** The part of an application's agent the person picked in its message box. */
 export const AgentPickSchema = Schema.Struct({
   application: ApplicationIdSchema,
-  ...AgentSchema.fields,
+  account: Schema.optionalKey(AgentSchema.fields.account),
+  model: Schema.optionalKey(AgentSchema.fields.model),
+  effort: Schema.optionalKey(AgentSchema.fields.effort),
+  serviceTier: Schema.optionalKey(AgentSchema.fields.serviceTier),
 });
 export type AgentPick = typeof AgentPickSchema.Type;
 

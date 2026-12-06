@@ -75,6 +75,16 @@ void test("a run on the same agent, the first run and a run kept before runs nam
   ]);
 });
 
+void test("Standard and Codex's own speed are one agent, as its name shows neither", () => {
+  const standard = { ...OWN, serviceTier: "default" };
+  assert.deepEqual(feedOf([[used(OWN, 1)], [used(standard, 10)], [used(OWN, 20)]]), [
+    "person",
+    "run",
+    "run",
+    "run",
+  ]);
+});
+
 void test("a change of model, effort or speed alone is another agent, and a renamed account is not", () => {
   const faster = { ...WORK, serviceTier: null };
   const renamed = { ...WORK, accountName: "Job search" };

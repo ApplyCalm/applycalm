@@ -1,6 +1,6 @@
 // The IPC handlers of the run a job link starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
-import { type AgentChoice, agentChoiceOf, chooseAgent } from "@applycalm/core/agent-choices";
+import { type AgentChoice, agentChoiceOf, changeAgent } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound, AT_WORK, listApplications } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
 import { listCvs } from "@applycalm/core/cvs";
@@ -132,12 +132,29 @@ async function linkOf({ workspace }: JobServices, id: number) {
   return { link: application.sourceUrl, asked: asked?.kind === "site" ? asked.address : undefined };
 }
 
-/** Keeps the person's pick for an application. The page names an account Settings lists, or none. */
-async function pickAgent(services: JobServices, { application, ...choice }: AgentPick) {
+const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
+
+/**
+ * Keeps the part of an application's agent the person picked, on top of the agent its page shows,
+ * so a pick made before the page showed the one before it keeps both. The page names an account
+ * Settings lists, or none.
+ */
+async function pickAgent(services: JobServices, { application, ...change }: AgentPick) {
+  const { account } = change;
   // An account Settings no longer lists resolves to the person's own Codex.
-  if (choice.account !== null && services.agentOf(choice).account !== choice.account)
-    throw new Error(`Codex account ${choice.account} is not in the settings.`);
-  await services.workspace(chooseAgent(Number(application), choice));
+  if (account !== undefined && account !== null)
+    if (services.agentOf({ ...OWN_CODEX, account }).account !== account)
+      throw new Error(`Codex account ${account} is not in the settings.`);
+  const shown = (stored: AgentChoice | undefined): AgentChoice => {
+    const agent = services.agentOf(stored);
+    return {
+      account: agent.account,
+      model: agent.model,
+      effort: agent.effort,
+      serviceTier: agent.serviceTier,
+    };
+  };
+  await services.workspace(changeAgent(Number(application), change, shown));
   services.changed(Number(application));
 }
 
