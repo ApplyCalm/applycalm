@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, session } from "electron";
 import { Schema } from "effect";
 import type { i18n } from "i18next";
+import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { endWorkingRuns } from "@applycalm/core/runs";
 import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { FontFile } from "@applycalm/resume-engine/print";
@@ -19,6 +20,7 @@ import { serveBrowser, type ServedBrowser } from "./browser.ts";
 import { runAccount } from "./codex-accounts.ts";
 import { serveCodexAccounts } from "./codex-accounts-ipc.ts";
 import { runProviderStore } from "./codex-provider.ts";
+import { runAgent } from "./run-agent.ts";
 import { facesIn } from "./cv-fonts.ts";
 import { importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
@@ -214,6 +216,7 @@ async function runSetup(
     codexEnv: env,
     searchRoots: roots,
     providers: runProviderStore(data, currentSettings),
+    agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
     playbooks,
     ownSetup: () => currentSettings().ownSetup === true,
   };
@@ -250,8 +253,8 @@ function serveJobRuns(
   const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed });
   const files = { workspace, folder, ...print };
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
-  const { providers, tab, currentTab, held } = setup;
-  serveJobs(window, { runs, watch, workspace, providers, files, changed, tab, currentTab, held });
+  const { agentOf, tab, currentTab, held } = setup;
+  serveJobs(window, { runs, watch, workspace, agentOf, files, changed, tab, currentTab, held });
   watchDaily(watch);
   return runs;
 }

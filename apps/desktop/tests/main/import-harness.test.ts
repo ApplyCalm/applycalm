@@ -184,6 +184,7 @@ void test("a run with no Codex found fails as missing, and starts no codex from 
 async function codexHomeOfRun(
   shellHome: string | undefined,
   home: string | undefined,
+  picked?: { readonly home: string | undefined },
 ): Promise<string> {
   const bin = mkdtempSync(join(tmpdir(), "applycalm-codex-home-"));
   const noted = join(bin, "noted");
@@ -196,7 +197,7 @@ async function codexHomeOfRun(
   };
   const harness = importHarness(undefined, env, {
     codex: () => ({ program, ...(home === undefined ? {} : { home }) }),
-  })(undefined);
+  })(undefined, false, picked);
   const server = {
     url: "http://127.0.0.1:9/mcp",
     authorization: "Bearer none",
@@ -218,6 +219,18 @@ void test("a run of a Codex account starts Codex in that account's home, whateve
 void test("a run of the person's own Codex keeps the home their shell set", async () => {
   assert.equal(await codexHomeOfRun("/made-up/shell-home", undefined), "/made-up/shell-home");
   assert.equal(await codexHomeOfRun(undefined, undefined), "");
+});
+
+void test("an application's pick of an account, or of the person's own Codex, wins over Settings' account", async () => {
+  const settings = "/made-up/settings-account";
+  assert.equal(
+    await codexHomeOfRun("/made-up/shell-home", settings, { home: "/made-up/picked" }),
+    "/made-up/picked",
+  );
+  assert.equal(
+    await codexHomeOfRun("/made-up/shell-home", settings, { home: undefined }),
+    "/made-up/shell-home",
+  );
 });
 
 void test("a run asks Codex for the model, effort and speed saved in Settings, and none left empty", () => {

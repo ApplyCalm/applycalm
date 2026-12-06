@@ -6,7 +6,7 @@ import { isRestricted } from "@applycalm/browser-engine/guard/restricted";
 import type { TabState } from "@applycalm/browser-engine/tab";
 import { addApplication } from "@applycalm/core/applications";
 import type { SaveTabJobResult } from "../shared/job.ts";
-import type { StartResult } from "./job-run.ts";
+import type { StartResult } from "./job-start.ts";
 import type { Workspace } from "./workspace.ts";
 
 const TITLE_MAX = 200;
