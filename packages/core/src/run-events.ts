@@ -15,9 +15,21 @@ const Step = Schema.Struct({
 const Said = Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String });
 /** The run was started with the person's own Codex setup (ARCHITECTURE §3.3 override). */
 const OwnSetup = Schema.Struct({ kind: Schema.Literal("ownSetup") });
+/**
+ * The Codex a run started (T3_FEATURES row 68): its account, null for the person's own, with the
+ * name it had, and the model, effort and speed asked for, null for Codex's own.
+ */
+const AgentUsed = Schema.Struct({
+  kind: Schema.Literal("agentUsed"),
+  account: Schema.NullOr(Schema.String),
+  accountName: Schema.NullOr(Schema.String),
+  model: Schema.NullOr(Schema.String),
+  effort: Schema.NullOr(Schema.String),
+  serviceTier: Schema.NullOr(Schema.String),
+});
 
 /** What a run's host adds to its feed. A route, a site ask and its answer have calls of their own. */
-export const RunEventInput = Schema.Union([Step, Said, OwnSetup]);
+export const RunEventInput = Schema.Union([Step, Said, OwnSetup, AgentUsed]);
 export type RunEventInput = typeof RunEventInput.Type;
 
 /**
@@ -91,6 +103,7 @@ export const RunEvent = Schema.Union([
   Schema.Struct({ ...Step.fields, ...at }),
   Schema.Struct({ ...Said.fields, ...at }),
   Schema.Struct({ ...OwnSetup.fields, ...at }),
+  Schema.Struct({ ...AgentUsed.fields, ...at }),
   /** The address the agent is about to fill, and the host the person confirms or not. */
   Schema.Struct({
     kind: Schema.Literal("site"),

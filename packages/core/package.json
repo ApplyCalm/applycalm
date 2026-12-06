@@ -25,7 +25,8 @@
     "./private-file": "./src/private-file.ts",
     "./threads": "./src/threads.ts",
     "./pack": "./src/pack.ts",
-    "./helpers": "./src/helpers.ts"
+    "./helpers": "./src/helpers.ts",
+    "./agent-choices": "./src/agent-choices.ts"
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "4.1.7",

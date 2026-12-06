@@ -15,6 +15,7 @@ import qaMemory from "./migrations/0008_qa_memory.ts";
 import statusMoves from "./migrations/0009_status_moves.ts";
 import messages from "./migrations/0010_messages.ts";
 import threadState from "./migrations/0011_thread_state.ts";
+import agentChoices from "./migrations/0012_agent_choices.ts";
 
 export const DATABASE_FILE = "applycalm.db";
 
@@ -30,6 +31,7 @@ const migrations = SqliteMigrator.fromRecord({
   "0009_status_moves": statusMoves,
   "0010_messages": messages,
   "0011_thread_state": threadState,
+  "0012_agent_choices": agentChoices,
 });
 
 // Every connection checks foreign keys and writes ahead, as T3 Code's server sets them.

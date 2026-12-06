@@ -535,6 +535,7 @@ Stored in Electron's app data folder, beside `settings.json`, as the owner chose
 - **`messages`**: `id`, `application_id`, `text`, `sent_at`. What the person wrote to the agent in the application's message box, which its feed shows and every later turn reads. Claude added it while the owner was away (PROGRESS, Questions 19)
 - **`agent_runs`**: `id`, `application_id`, `harness_id`, `model_label`, `parent_run_id` (set for helpers), `state`, `pause_reason`, `events_json`, `handover_brief_json`, `started_at`, `ended_at`
 - **`thread_state`**: `application_id`, `pinned`, `settled_at`, `snoozed_until`, `archived_at`
+- **`agent_choices`**: `application_id`, `account_id`, `model`, `effort`, `service_tier`. The agent the person picked for an application in its message box ([T3_FEATURES](./T3_FEATURES.md) row 68), kept whole. An application with no row follows Settings. A null `account_id` is the person's own Codex, and a null model, effort or speed is Codex's own. Each run's events start with the account, its name, the model, effort and speed it used, so the feed can show when another agent took over. Claude added it on 2026-12-07
 - **`scheduled_tasks`** (later): `id`, `kind` (`scout | follow_up`), `schedule`, `payload_json`, `last_run_at`
 - **`harnesses`**: `id`, `installed_version`, `sign_in_state`, `terms_checked_at`, `last_detected_at`
 - **`paired_devices`** (phone phase): `id`, `device_name`, `public_key`, `last_seen_at`, `revoked_at`
