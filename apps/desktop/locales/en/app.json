@@ -18,6 +18,7 @@
       "title": "AI tool",
       "checking": "Checking Codex...",
       "ready": "Codex {{version}} is installed.",
+      "readyNoVersion": "Codex is installed.",
       "missing": "Codex was not found on PATH. Install Codex to run applications.",
       "checkFailed": "Could not check Codex. Try again.",
       "checkAgain": "Check again"
