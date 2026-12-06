@@ -20,7 +20,6 @@ import { serveBrowser, type ServedBrowser } from "./browser.ts";
 import { runAccount } from "./codex-accounts.ts";
 import { serveCodexAccounts } from "./codex-accounts-ipc.ts";
 import { codexSignIns } from "./codex-sign-ins.ts";
-import { runProviderStore } from "./codex-provider.ts";
 import { runAgent } from "./run-agent.ts";
 import { facesIn } from "./cv-fonts.ts";
 import { importFlow } from "./cv-import-flow.ts";
@@ -216,7 +215,6 @@ async function runSetup(
     runs,
     codexEnv: env,
     searchRoots: roots,
-    providers: runProviderStore(data, currentSettings),
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
     settings: currentSettings,
     playbooks,

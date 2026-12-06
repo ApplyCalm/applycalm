@@ -6,18 +6,27 @@ import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import type { ImportFileText } from "@applycalm/harness-bridge/tools/import-task";
 import { Effect, Result } from "effect";
 import type { FindResult, ImportSave, SaveResult } from "../shared/import-review.ts";
-import type { ProviderStore } from "./codex-provider.ts";
+import type { Settings } from "../shared/settings.ts";
+import { providerStore } from "./codex-provider.ts";
 import { reviewOf } from "./cv-import-review.ts";
 import { type ConfirmedProvider, findEntries } from "./cv-import-run.ts";
 import { ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
+import type { PickedCodex } from "./import-harness.ts";
+import { confirmAsk, type ProviderAsk, type RunAgent, setupOf } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface ImportFlowOptions {
-  /** The harness for one run, locked down to the provider the person confirmed, if any. */
-  readonly harness: (confirmed: ConfirmedProvider | undefined) => Harness<unknown>;
+  /** The harness for one run in the agent's home, locked down to the provider confirmed, if any. */
+  readonly harness: (
+    confirmed: ConfirmedProvider | undefined,
+    ownSetup: boolean,
+    picked: PickedCodex,
+  ) => Harness<unknown>;
   /** The folder each run makes a folder of its own in. */
   readonly runs: string;
-  readonly providers: ProviderStore;
+  /** The agent Settings names for runs, read once as each run starts. */
+  readonly agentOf: (picked: undefined) => RunAgent;
+  readonly settings: () => Settings;
   readonly workspace: Workspace;
 }
 
@@ -34,9 +43,10 @@ export interface ImportFlow {
 const providerLabel = ({ name, address }: ConfirmedProvider) => address ?? name ?? "";
 
 export function importFlow(options: ImportFlowOptions): ImportFlow {
-  const { workspace, providers } = options;
+  const { workspace } = options;
   let proposal: ImportProposal | undefined;
-  let asked: ConfirmedProvider | undefined;
+  // The provider a run asked about, kept for the account that run used.
+  let asked: ProviderAsk | undefined;
   // Each reset starts a new run, so a run that ends after it keeps nothing for Save or the question.
   let runs = 0;
 
@@ -50,11 +60,14 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     reset();
     const run = runs;
     if (files.length === 0) return { kind: "nothing" };
-    const harness = options.harness(await providers.read());
+    const agent = options.agentOf(undefined);
+    const confirmed = await providerStore(agent.providerFile).read();
+    const harness = options.harness(confirmed, false, setupOf(agent));
     const outcome = await findEntries(files, harness, options.runs);
     const current = run === runs;
     if (outcome.kind === "provider") {
-      if (current) asked = outcome.provider;
+      if (current)
+        asked = { provider: outcome.provider, account: agent.account, file: agent.providerFile };
       return { kind: "provider", provider: providerLabel(outcome.provider) };
     }
     if (outcome.kind === "refused") return outcome;
@@ -70,7 +83,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   };
 
   const confirmProvider = async (files: readonly ImportFileText[]): Promise<FindResult> => {
-    if (asked !== undefined) await providers.write(asked);
+    await confirmAsk(asked, options.settings());
     return find(files);
   };
 
