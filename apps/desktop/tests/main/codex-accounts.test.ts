@@ -1,5 +1,14 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -62,10 +71,23 @@ void test("a named home that is not a folder, or not a whole path, adds no accou
   const data = freshData();
   const file = join(root, "a-file");
   writeFileSync(file, "made-up");
-  for (const home of [join(root, "no-such-folder"), file, "relative/home"]) {
+  for (const home of [join(root, "no-such-folder"), file, join(file, "below"), "relative/home"]) {
     assert.deepEqual(await makeAccount(data, { name: "Side", home }), { kind: "noFolder" });
   }
   assert.equal(existsSync(join(data, "codex-accounts")), false);
+});
+
+void test("a named home in ApplyCalm's data folder, even through a link, adds no account", async () => {
+  const data = freshData();
+  const { id } = await added(data, BASE, "Work");
+  const made = join(data, "codex-accounts", id, "home");
+  mkdirSync(join(data, "workspace"));
+  const link = join(root, `link-${folders}`);
+  symlinkSync(made, link);
+  for (const home of [data, made, join(data, "workspace"), link]) {
+    assert.deepEqual(await makeAccount(data, { name: "Side", home }), { kind: "inData" });
+  }
+  assert.deepEqual(readdirSync(join(data, "codex-accounts")), [id]);
 });
 
 void test("a 21st account is refused before ApplyCalm makes it a folder", async () => {

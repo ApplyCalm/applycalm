@@ -170,29 +170,37 @@ void test(
   },
 );
 
-void test("live Codex accounts: a folder that is not there adds no account", LIMIT, async () => {
-  const say = messagesOf("en");
-  const folder = freshFolder("codex-accounts-no-folder");
-  const app = await startApp(folder, { language: "en", appearance: "light" });
-  try {
-    await app.page.goto("applycalm://app/index.html#settings/codex");
-    const detail = detailOf(app.page);
-    await detail.getByRole("button", { name: say("settings.providers.addAccount") }).click();
-    const form = detail.locator("[data-part=add-account-form]");
-    await form
-      .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
-      .fill("Side");
-    const homeField = form.getByRole("textbox", {
-      name: say("settings.providers.accountHomeLabel"),
-    });
-    await homeField.fill("/nonexistent/made-up/codex-home");
-    await form.getByRole("button", { name: say("settings.providers.addAccount") }).click();
-    await shown(form.getByText(say("settings.providers.noFolder")));
-    assert.deepEqual(accountsIn(folder), []);
-    assert.equal(savedIn(folder).codexAccounts, undefined);
-  } finally {
-    await app.close();
-  }
-});
+void test(
+  "live Codex accounts: a folder not there, or in ApplyCalm's data, adds no account",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = freshFolder("codex-accounts-no-folder");
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    try {
+      await app.page.goto("applycalm://app/index.html#settings/codex");
+      const detail = detailOf(app.page);
+      await detail.getByRole("button", { name: say("settings.providers.addAccount") }).click();
+      const form = detail.locator("[data-part=add-account-form]");
+      await form
+        .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
+        .fill("Side");
+      const homeField = form.getByRole("textbox", {
+        name: say("settings.providers.accountHomeLabel"),
+      });
+      await homeField.fill("/nonexistent/made-up/codex-home");
+      await form.getByRole("button", { name: say("settings.providers.addAccount") }).click();
+      await shown(form.getByText(say("settings.providers.noFolder")));
+      // The app's data folder, where Remove deletes account folders, takes no home.
+      await homeField.fill(folder);
+      await form.getByRole("button", { name: say("settings.providers.addAccount") }).click();
+      await shown(form.getByText(say("settings.providers.homeInData")));
+      assert.deepEqual(accountsIn(folder), []);
+      assert.equal(savedIn(folder).codexAccounts, undefined);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

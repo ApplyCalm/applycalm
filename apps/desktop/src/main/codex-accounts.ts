@@ -1,15 +1,15 @@
 // Codex accounts beside the Codex in the person's own home (ARCHITECTURE §3.4). Each one runs Codex
 // with CODEX_HOME set to its home, where Codex keeps that account's sign-in and settings.
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, rm, stat } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { chmod, mkdir, realpath, rm, stat } from "node:fs/promises";
+import { isAbsolute, join, relative, sep } from "node:path";
 import {
   type CodexAccount,
   type CodexAccountAdd,
   MAX_CODEX_ACCOUNTS,
   type Settings,
 } from "../shared/settings.ts";
-import { isMissing } from "./file-errors.ts";
+import { isMissing, isNotFolder } from "./file-errors.ts";
 
 /** One folder per account in ApplyCalm's data folder: the home it made, and the provider confirmed. */
 const accountFolder = (data: string, id: string) => join(data, "codex-accounts", id);
@@ -72,27 +72,38 @@ async function makePrivate(folder: string): Promise<void> {
   await chmod(folder, 0o700);
 }
 
-async function isFolder(path: string): Promise<boolean> {
+/** The real path of the folder at `path`, past any link, or undefined when no folder is there. */
+async function realFolder(path: string): Promise<string | undefined> {
   try {
-    return (await stat(path)).isDirectory();
+    const real = await realpath(path);
+    return (await stat(real)).isDirectory() ? real : undefined;
   } catch (error) {
-    if (isMissing(error)) return false;
+    if (isMissing(error) || isNotFolder(error)) return undefined;
     throw error;
   }
 }
 
+const within = (folder: string, path: string) => {
+  const rest = relative(folder, path);
+  return rest === "" || !(rest === ".." || rest.startsWith(`..${sep}`) || isAbsolute(rest));
+};
+
 export type MadeAccount =
   | { readonly kind: "made"; readonly account: CodexAccount }
-  | { readonly kind: "noFolder" };
+  | { readonly kind: "noFolder" }
+  | { readonly kind: "inData" };
 
 /**
  * Makes an account's folder in ApplyCalm's data folder. With no home named, ApplyCalm makes it one
- * there, readable by the person alone. A named home must be a folder already, used as it is.
+ * there, readable by the person alone. A named home must be a folder already, used as it is,
+ * outside ApplyCalm's data folder, where Remove deletes account folders and Export copies files.
  */
 export async function makeAccount(data: string, request: CodexAccountAdd): Promise<MadeAccount> {
   const home = request.home?.trim();
-  if (home !== undefined && !(isAbsolute(home) && (await isFolder(home)))) {
-    return { kind: "noFolder" };
+  if (home !== undefined) {
+    const real = isAbsolute(home) ? await realFolder(home) : undefined;
+    if (real === undefined) return { kind: "noFolder" };
+    if (within(await realpath(data), real)) return { kind: "inData" };
   }
   const id = `codex-${randomUUID()}`;
   await makePrivate(accountFolder(data, id));
