@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
+import { Effect, Result } from "effect";
 import {
   codexEnv,
   desktopCodexEnv,
@@ -10,6 +12,7 @@ import {
   fakeTaskLog,
   fakeTurns,
   fileAppears,
+  importHarness,
 } from "../../src/main/import-harness.ts";
 
 const CALLS = [{ name: "ac_profile_import_propose", arguments: { cvs: [], entries: [] } }];
@@ -153,4 +156,25 @@ void test("a stopped turn's wait for its cue fails, so nothing waits on after it
   const waiting = fileAppears(cue, stop.signal);
   stop.abort();
   await assert.rejects(waiting, { name: "AbortError" });
+});
+
+void test("a run with no Codex found fails as missing, and starts no codex from the PATH", async () => {
+  const bin = mkdtempSync(join(tmpdir(), "applycalm-no-codex-"));
+  const started = join(bin, "started");
+  writeFileSync(join(bin, "codex"), `#!/bin/sh\n/usr/bin/touch ${JSON.stringify(started)}\n`);
+  chmodSync(join(bin, "codex"), 0o755);
+  const harness = importHarness(
+    undefined,
+    { PATH: bin },
+    { codex: () => ({ program: null }) },
+  )(undefined);
+  const server = {
+    url: "http://127.0.0.1:9/mcp",
+    authorization: "Bearer none",
+    toolTimeoutSec: 60,
+  };
+  const turn = { cwd: bin, prompt: "", compactPrompt: "", task: "Read this job.", server };
+  const ended = await Effect.runPromise(Effect.result(harness.runTurn(turn)));
+  assert.ok(Result.isFailure(ended) && ended.failure instanceof CodexNotFound, String(ended));
+  assert.equal(existsSync(started), false);
 });

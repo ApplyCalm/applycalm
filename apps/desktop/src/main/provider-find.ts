@@ -2,7 +2,7 @@
 // vendor's install script uses, or inside the vendor's desktop app. Every root is passed in.
 import { execFile } from "node:child_process";
 import { accessSync, constants, existsSync, statSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { delimiter, join, posix, win32 } from "node:path";
 import { promisify } from "node:util";
 import type { FoundIn } from "../shared/providers.ts";
 import { isMissing } from "./file-errors.ts";
@@ -35,9 +35,14 @@ export function searchRoots(input: {
     return { pathDirs: [join(root, "bin")], home: join(root, "home"), appDirs, platform };
   }
   const sep = platform === "win32" ? ";" : delimiter;
-  const pathDirs = input.path.split(sep).filter((dir) => dir !== "");
+  // A folder that is not absolute names one place here and another in the folder a run starts in.
+  const pathDirs = input.path.split(sep).filter((dir) => isAbsoluteOn(platform, dir));
   const appDirs = platform === "darwin" ? ["/Applications", join(input.home, "Applications")] : [];
   return { pathDirs, home: input.home, appDirs, platform };
+}
+
+function isAbsoluteOn(platform: NodeJS.Platform, path: string): boolean {
+  return (platform === "win32" ? win32 : posix).isAbsolute(path);
 }
 
 /** The PATH of an environment copied from the process's, which Windows names in any case. */
@@ -90,7 +95,7 @@ function firstIn(dirs: readonly string[], names: readonly string[], roots: Searc
 }
 
 /**
- * The tool the person set, when they set one, and otherwise the first found on the PATH, then in
+ * The tool at the absolute path the person set, when they set one, and otherwise the first found on the PATH, then in
  * the vendor's folder, then inside the desktop app. A PATH folder that is the vendor's own folder
  * counts as the vendor's.
  */
@@ -101,7 +106,8 @@ export function findTool(
 ): Found | null {
   const chosen = configured?.trim() ?? "";
   if (chosen !== "") {
-    return isRunnable(chosen, roots.platform) ? { path: chosen, foundIn: "configured" } : null;
+    const runs = isAbsoluteOn(roots.platform, chosen) && isRunnable(chosen, roots.platform);
+    return runs ? { path: chosen, foundIn: "configured" } : null;
   }
   const names = namesOf(spec, roots.platform);
   const vendorDirs = spec.vendorDirs.map((dir) => join(roots.home, dir));
