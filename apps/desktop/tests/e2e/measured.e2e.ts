@@ -32,7 +32,9 @@ const SIZES = [
 // and once with the log not written, which the owner approved on 2026-12-04.
 // Kestrel's held form shows held, sent, and not sent once Hand back dropped it, approved the same day,
 // and no answer from the site after Send it, drawn while the owner was away.
-// Settings' Providers, drawn on 2026-12-06 as T3 Code's, shows each provider's states.
+// Settings' Providers, drawn on 2026-12-06 as T3 Code's, shows each provider's states. Kestrel's
+// "agent", drawn on 2026-12-07 while the owner was away, shows the feed's line when another agent
+// takes the application over, and the agent picker in the message box.
 const SCREENS = [
   "workspace",
   "workspace/new",
@@ -71,6 +73,7 @@ const SCREENS = [
   "workspace/kestrel/took",
   "workspace/kestrel/downloaded",
   "workspace/kestrel/popup",
+  "workspace/kestrel/agent",
   "workspace/kestrel/handedOver",
   "workspace/kestrel/held",
   "workspace/kestrel/heldSent",
