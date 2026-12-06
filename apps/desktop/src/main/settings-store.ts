@@ -103,6 +103,9 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
   let last: Promise<unknown> = Promise.resolve();
   const save = async (apply: (current: Settings) => Settings): Promise<Settings> => {
     const next = apply(settings);
+    // Settings the schema refuses would be set aside at the next start, with all the rest.
+    if (!isSettings(next))
+      throw new Error("The settings do not fit their schema, so they were not saved.");
     await writeSettings(file, next);
     settings = next;
     return next;
