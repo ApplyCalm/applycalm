@@ -81,7 +81,8 @@ export function isRunnable(candidate: string, platform: NodeJS.Platform): boolea
 
 function namesOf(spec: ToolSpec, platform: NodeJS.Platform): readonly string[] {
   if (platform !== "win32") return spec.binaries;
-  return spec.binaries.flatMap((name) => [`${name}.cmd`, `${name}.exe`, name]);
+  // A .cmd runs only through a shell, which the version check and the runs do not start.
+  return spec.binaries.flatMap((name) => [`${name}.exe`, `${name}.cmd`, name]);
 }
 
 function firstIn(dirs: readonly string[], names: readonly string[], roots: SearchRoots) {

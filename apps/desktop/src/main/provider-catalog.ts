@@ -1,7 +1,7 @@
 // Each provider Settings lists: its tool's names, where its vendor puts it, its desktop app, its
 // vendor's install script and guide. Codex, Claude Code and Antigravity's scripts are T3 Code's
 // (packages/shared/src/vendorCliInstall.ts); OpenCode's and Grok Build's are from their own docs.
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { ProviderId } from "../shared/providers.ts";
 import type { SearchRoots, ToolSpec } from "./provider-find.ts";
@@ -29,7 +29,7 @@ const inApps =
 const noDesktopCli = (): readonly string[] => [];
 
 const subfolders = (dir: string): readonly string[] =>
-  existsSync(dir)
+  statSync(dir, { throwIfNoEntry: false })?.isDirectory() === true
     ? readdirSync(dir, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
         .map((entry) => entry.name)

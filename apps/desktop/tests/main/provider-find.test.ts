@@ -172,3 +172,11 @@ void test("pathOf reads the PATH under the name Windows gives it, such as Path",
   assert.equal(pathOf({ PATH: "/usr/bin" }, "darwin"), "/usr/bin");
   assert.equal(pathOf({ Path: "/usr/bin" }, "darwin"), "");
 });
+
+void test("findTool takes a tool's .exe before its .cmd on Windows, which runs only in a shell", () => {
+  const roots = { ...rootsIn("windows"), platform: "win32" } as const;
+  const bin = roots.pathDirs[0] ?? "";
+  plantTool(join(bin, "madeup.cmd"), "madeup 1.0.0");
+  const exe = plantTool(join(bin, "madeup.exe"), "madeup 1.0.0");
+  assert.deepEqual(findTool(SPEC, roots, null), { path: exe, foundIn: "path" });
+});

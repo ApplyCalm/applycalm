@@ -86,6 +86,7 @@ Now: `codex-settings-and-launch-ux` (pull request 150): Settings as T3 Code's Pr
 72. Optional lockdown hardening without version pinning (council on 149): verify `thread/start`'s returned `sandbox` and `approvalPolicy`, or move `lockedCatalog` to an allow-list, if the owner wants extra runtime checks across Codex versions.
 73. Run Claude Code, Antigravity, OpenCode, Grok Build, Kiro and Pi, each with its client, lockdown and sign-in check in a pull request of its own (rule 28), starting from T3 Code's driver for it. Each CLI answered ACP's `initialize` on 2026-12-06, the desktop apps' copies too, and Claude Code answered its Agent SDK's (Questions 39).
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
+75. Before Windows builds: run a `.cmd` through `cmd.exe /d /s /c` as T3 Code does, PowerShell by its full path, and the Install test without the real `%LOCALAPPDATA%` (council on 150).
 
 ## Questions
 
