@@ -62,7 +62,12 @@ for (const language of ["en", "ar"] as const) {
         // The choice starts the tailoring turn, which ends before the app closes.
         await untilKind(page, "tailor");
         const kinds = await kindsShown(page);
-        assert.deepEqual(kinds.slice(kinds.indexOf("fit")), ["fit", "cvChoice", "tailor"]);
+        assert.deepEqual(kinds.slice(kinds.indexOf("fit")), [
+          "fit",
+          "cvChoice",
+          "agentUsed",
+          "tailor",
+        ]);
         const used = await page.evaluate(() => window.applycalm.listCvs());
         assert.deepEqual(
           used.map((cv) => [cv.name, cv.lastUsedAt !== null]),
@@ -260,7 +265,12 @@ void test(
       writeFileSync(cue, "");
       await untilKind(page, "tailor");
       const kinds = await kindsShown(page);
-      assert.deepEqual(kinds.slice(kinds.indexOf("fit")), ["fit", "cvChoice", "tailor"]);
+      assert.deepEqual(kinds.slice(kinds.indexOf("fit")), [
+        "fit",
+        "cvChoice",
+        "agentUsed",
+        "tailor",
+      ]);
       assert.deepEqual(await endings(page), ["ended", "ended", "ended"]);
     } finally {
       await app.close();
@@ -293,7 +303,13 @@ void test(
       await shown(card.getByText(say("fit.chosen"), { exact: true }), { timeout: STEP_MS });
       await untilKind(page, "tailor");
       const kinds = await kindsShown(page);
-      assert.deepEqual(kinds.slice(kinds.indexOf("fit")), ["fit", "skip", "cvChoice", "tailor"]);
+      assert.deepEqual(kinds.slice(kinds.indexOf("fit")), [
+        "fit",
+        "skip",
+        "cvChoice",
+        "agentUsed",
+        "tailor",
+      ]);
       // The tailored CV then waits on the person, as after any Tailor and fill.
       const [back] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(back?.status, "needsYou");
