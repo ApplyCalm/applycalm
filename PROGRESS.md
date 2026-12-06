@@ -87,6 +87,7 @@ Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one pr
 73. Run Claude Code, OpenCode and Pi, each with its client, lockdown and sign-in check in a pull request of its own (rule 28), starting from T3 Code's driver for it. Antigravity, Grok Build and Kiro run nothing until their vendor can switch built-in tools off (ARCHITECTURE §3.2). Each CLI answered ACP's `initialize` on 2026-12-06, the desktop apps' copies too, and Claude Code answered its Agent SDK's.
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
 75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
+76. Find why `probeCodexOverview`'s test in `apps/desktop/tests/main/codex-settings.test.ts` twice passed its 20 seconds under `bun run check` on 2026-12-06, while it takes 300 ms alone and the made-up Codex's steps take under 150 ms under load. Time the Effect client and `bun test` too, since the 15 seconds of the probe's own limit fit the miss.
 
 ## Questions
 
@@ -135,6 +136,3 @@ Each one waits for the owner.
 ## Log
 
 - 2026-12-06 Settings offers Codex's Reasoning and Speed, as T3 Code does: the efforts and the Fast tier the model's catalog entry lists, without `ultra`, which hands work to Codex's own agents. Each run sends the choice when its model offers it.
-- 2026-12-06 Read T3 Code's settings, RPC methods, thread commands and menus again, and gave `docs/T3_FEATURES.md` every row it lacked, with the owner's answers: Codex accounts by name or home folder, effort and Fast, and handing an application between Codex accounts and models.
-- 2026-12-06 Recorded the owner's answers on Providers in ARCHITECTURE §3.2 and §3.4: Grok Build keeps Cursor's CLI, Kiro and Pi offer their guide, Install runs the vendor's script, and only a harness that can switch its built-in tools off runs applications.
-- 2026-12-06 Rebuilt Settings as T3 Code's Providers screen for Codex, Claude Code, Antigravity, OpenCode, Grok Build, Kiro and Pi: each CLI found on the PATH, in its vendor's folder or with its desktop app, installed by its vendor's script where that script needs no prompt, and the Codex lockdown checked on the codex inside ChatGPT.app.
