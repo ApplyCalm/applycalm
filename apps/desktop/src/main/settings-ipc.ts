@@ -16,6 +16,7 @@ import {
 } from "../shared/settings-info.ts";
 import { accountUse, envFor } from "./codex-accounts.ts";
 import { probeCodexOverview, runCodexSignIn } from "./codex-settings.ts";
+import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
@@ -35,6 +36,8 @@ export interface SettingsInfoServices {
   /** Where providers' tools are looked for: the person's own folders, or a test's. */
   readonly searchRoots: SearchRoots;
   readonly settings: () => Settings;
+  /** The one Codex sign-in at a time, which Remove ends too. */
+  readonly signIns: CodexSignIns;
 }
 
 /** Codex's environment in `account`'s home, or in the person's own when null. */
@@ -56,28 +59,21 @@ function serveCodexSignIn(
   services: SettingsInfoServices,
   overview: (account: CodexAccountRef) => ReturnType<typeof probeCodexOverview>,
 ): void {
-  let activeLogin: AbortController | undefined;
-  window.once("closed", () => activeLogin?.abort());
-  handle(window, CHANNELS.cancelCodexSignIn, Schema.Undefined, () => {
-    activeLogin?.abort();
-  });
+  const { signIns } = services;
+  window.once("closed", signIns.cancel);
+  handle(window, CHANNELS.cancelCodexSignIn, Schema.Undefined, signIns.cancel);
   handle(window, CHANNELS.signInCodex, CodexAccountRefSchema, async (account) => {
-    activeLogin?.abort();
-    const controller = new AbortController();
-    activeLogin = controller;
-    try {
-      const outcome = await runCodexSignIn({
+    const outcome = await signIns.run(account, (signal) =>
+      runCodexSignIn({
         binaryPath: codexConfig(services).binaryPath,
         env: envOf(services, account),
         runsDir: services.runsDir,
         openBrowser: (url) => shell.openExternal(url),
-        signal: controller.signal,
-      });
-      if (outcome !== "signedIn") return { kind: outcome } satisfies CodexSignInResult;
-      return { kind: "signedIn", overview: await overview(account) } satisfies CodexSignInResult;
-    } finally {
-      if (activeLogin === controller) activeLogin = undefined;
-    }
+        signal,
+      }),
+    );
+    if (outcome !== "signedIn") return { kind: outcome } satisfies CodexSignInResult;
+    return { kind: "signedIn", overview: await overview(account) } satisfies CodexSignInResult;
   });
 }
 

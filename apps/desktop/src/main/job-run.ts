@@ -322,6 +322,7 @@ async function finish(runs: Runs, scope: TurnScope, begun: Begun): Promise<boole
     if (ended.state === "failed" && ended.provider !== undefined) {
       runs.asked.set(scope.application, {
         provider: ended.provider,
+        account: begun.agent.account,
         file: begun.agent.providerFile,
       });
     }

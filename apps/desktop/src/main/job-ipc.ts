@@ -35,6 +35,7 @@ import {
   type StartJobResult,
 } from "../shared/job.ts";
 import { type Move, MoveSchema } from "../shared/record.ts";
+import type { Settings } from "../shared/settings.ts";
 import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
 import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
 import { savedPrint, showCvFile } from "./cv-saved.ts";
@@ -56,6 +57,7 @@ export interface JobServices {
   readonly workspace: Workspace;
   /** The agent a turn of an application runs with: its pick, or Settings' while it has none. */
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
+  readonly settings: () => Settings;
   /** Where the tailored CV's files go, and what prints them. */
   readonly files: TailoredFiles;
   /** Tells the page that the application's feed changed. */
@@ -300,7 +302,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.stopJob, ApplicationIdSchema, (id) => runs.stop(Number(id)));
   handle(window, CHANNELS.tryJobAgain, ApplicationIdSchema, (id) => again(services, Number(id)));
   handle(window, CHANNELS.confirmJobProvider, ApplicationIdSchema, async (id) => {
-    await confirmAsk(runs.asked(Number(id)));
+    await confirmAsk(runs.asked(Number(id)), services.settings());
     await again(services, Number(id));
   });
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) => pickAgent(services, pick));

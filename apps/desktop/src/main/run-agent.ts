@@ -78,10 +78,17 @@ export function setupOf(agent: RunAgent): PickedCodex {
 /** A provider a turn asked about, and the file of the account that turn ran with. */
 export interface ProviderAsk {
   readonly provider: ConfirmedProvider;
+  /** The account whose turn asked, or null for the person's own Codex. */
+  readonly account: string | null;
   readonly file: string;
 }
 
-/** Keeps the provider the person confirmed for the account whose turn asked, if one asked. */
-export async function confirmAsk(ask: ProviderAsk | undefined): Promise<void> {
-  if (ask !== undefined) await providerStore(ask.file).write(ask.provider);
+/**
+ * Keeps the provider the person confirmed for the account whose turn asked, if one asked. An
+ * account removed since keeps none, as its folder went with it, and the next turn asks again.
+ */
+export async function confirmAsk(ask: ProviderAsk | undefined, settings: Settings): Promise<void> {
+  if (ask === undefined) return;
+  const listed = (settings.codexAccounts ?? []).some(({ id }) => id === ask.account);
+  if (ask.account === null || listed) await providerStore(ask.file).write(ask.provider);
 }
