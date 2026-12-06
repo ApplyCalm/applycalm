@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `speed-up-tests-and-e2e`: hardened e2e process-group teardown (worker-crash sweep, SIGHUP, single-file parity), gated concurrent measured appearances on 6+ cores with abort-driven close, and verified 501/501 fault equivalence with `main`.
+Now: `ignore-generated-spike-lint`: ignored `spikes/codex-lockdown/codex-app-server/_generated/**` in `.oxlintrc.json` as approved by the owner on 2026-12-06 (rule 20).
 
 ## Next
 
@@ -128,6 +128,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-06 Ignored auto-generated `spikes/codex-lockdown/codex-app-server/_generated/**` in `.oxlintrc.json` (owner-approved under rule 20) to speed up `bun run lint` and `bun run check`.
 - 2026-12-06 Hardened e2e runner process-group teardown (crash sweep, SIGHUP, single-file cleanup) and matched measured.e2e.ts concurrency (4 apps on 6+ cores, 2 below) with abort-driven app close.
 - 2026-12-06 Sped up typecheck (incremental tsbuildinfo cache) and e2e (single-load openScreen, Uint32Array pixel diff, parallel probes and measureWithParts, concurrent light/dark measured.e2e.ts, and weighted LPT worker pool in e2e.ts).
 - 2026-12-06 Fixed macOS TMPDIR symlink failure in settings-info.test.ts, added openEmailDraft to settings.e2e.ts, switched watchFront() to async cached lsappinfo with dist/e2e cleanup, and ran readInHost once in snapshot.e2e.ts.
