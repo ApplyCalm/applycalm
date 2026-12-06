@@ -104,7 +104,7 @@ async function seedApplication(folder: string) {
   await store(folder, proposeCv(run, { cv: cvId, reasons: ["Matches UI systems"] }));
   await store(folder, chooseCv(application, cvId));
   await store(folder, keepTailoring(run, []));
-  await store(folder, approveTailoring(application, [], "harbor-grid-cv.pdf"));
+  await store(folder, approveTailoring(application, [], "/tmp/private/harbor-grid-cv.pdf"));
   const q1 = await store(
     folder,
     askQuestion(run, { question: "Earliest start date?", draft: "Two weeks", saveable: true }),
@@ -156,7 +156,6 @@ void test("helper runs stay scoped to parent run, refuse nesting and over-limit,
       startHelperRun(parentA, {
         harness: "codex",
         modelLabel: "gpt-5.4-mini",
-        task: "Review the tailored CV summary for clarity.",
       }),
     );
     assert.equal(child.applicationId, appA);
@@ -174,7 +173,7 @@ void test("helper runs stay scoped to parent run, refuse nesting and over-limit,
     // Nested helper delegation is refused.
     const nestedErr = await store(
       folder,
-      Effect.flip(startHelperRun(child.id, { harness: "codex", task: "Delegate again" })),
+      Effect.flip(startHelperRun(child.id, { harness: "codex" })),
     );
     assert.equal(nestedErr instanceof NestedHelperRefused, true);
 
@@ -194,11 +193,11 @@ void test("helper runs stay scoped to parent run, refuse nesting and over-limit,
 
     // Create helpers up to MAX_HELPERS_PER_RUN, then hit HelperLimitReached.
     for (let i = 1; i < MAX_HELPERS_PER_RUN; i++) {
-      await store(folder, startHelperRun(parentA, { harness: "codex", task: `Helper ${i}` }));
+      await store(folder, startHelperRun(parentA, { harness: "codex" }));
     }
     const limitErr = await store(
       folder,
-      Effect.flip(startHelperRun(parentA, { harness: "codex", task: "One too many" })),
+      Effect.flip(startHelperRun(parentA, { harness: "codex" })),
     );
     assert.equal(limitErr instanceof HelperLimitReached, true);
 
@@ -210,7 +209,7 @@ void test("helper runs stay scoped to parent run, refuse nesting and over-limit,
     await store(folder, endRun(parentA, "ended"));
     const endedErr = await store(
       folder,
-      Effect.flip(startHelperRun(parentA, { harness: "codex", task: "After end" })),
+      Effect.flip(startHelperRun(parentA, { harness: "codex" })),
     );
     assert.equal(endedErr instanceof RunEnded, true);
   }));

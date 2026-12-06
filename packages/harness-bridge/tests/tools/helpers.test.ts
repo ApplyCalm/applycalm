@@ -15,6 +15,7 @@ import {
   type DelegateInput,
   type HelperRunner,
   helperTools,
+  MAX_USER_NOTES_PER_RUN,
   startHelperSessionTools,
 } from "../../src/tools/helpers.ts";
 import { serveTools, type ToolServer } from "../../src/tools/server.ts";
@@ -123,6 +124,16 @@ void test("ac_send_to_user records agent text, notifies UI, and refuses ended ru
     await store(folder, endRun(run, "ended"));
     const afterEnd = await callTool(server, "ac_send_to_user", { message: "Too late." });
     assert.equal(afterEnd.isError, true);
+  }));
+
+void test("ac_send_to_user refuses notes past MAX_USER_NOTES_PER_RUN", () =>
+  withHelperServer(async ({ server }) => {
+    for (let i = 0; i < MAX_USER_NOTES_PER_RUN; i++) {
+      const ok = await callTool(server, "ac_send_to_user", { message: `Note ${i}` });
+      assert.equal(ok.isError, false);
+    }
+    const over = await callTool(server, "ac_send_to_user", { message: "One too many" });
+    assert.equal(over.isError, true);
   }));
 
 void test("ac_delegate and ac_task_status enforce schemas, runner replies, and parent scope", () =>

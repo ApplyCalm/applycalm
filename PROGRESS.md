@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `helper-agents-and-handover`: adding read-only helper agent runs, handover briefs, and `ac_send_to_user` / `ac_delegate` / `ac_task_status` MCP tools (`ARCHITECTURE §3.6-3.7`).
+Now: `helper-agents-and-handover`: addressed Round 1 council findings on PR 145, extracted `job-readers.ts` to keep `job-run.ts` under 400 lines, and pinned helper turns to locked mode (`ownSetup = false`).
 
 ## Next
 

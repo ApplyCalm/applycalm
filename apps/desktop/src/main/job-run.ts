@@ -7,7 +7,7 @@ import { addressToOpen } from "@applycalm/browser-engine/address";
 import { isRestricted } from "@applycalm/browser-engine/guard/restricted";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
-import { type PageReader, pageReaderFor, READ_LIMIT_MS } from "@applycalm/browser-engine/snapshot";
+import { type PageReader } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication, AT_WORK, statusOf } from "@applycalm/core/applications";
 import { handedOver } from "@applycalm/core/fill";
@@ -25,8 +25,9 @@ import { Effect, Fiber } from "effect";
 import type { ProviderStore } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
-import { createHelperRunner } from "./job-helpers.ts";
+import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import { goOn, type NextTurns, turnThenFit } from "./job-next.ts";
+import { readerManager } from "./job-readers.ts";
 import { type StoppedBy, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
@@ -104,6 +105,8 @@ interface Begun {
   readonly turnOver: AbortController;
   /** Who drives the tab, when the turn drives it. */
   readonly owner: Driven | undefined;
+  /** Helper runner to drain when the turn ends, if this turn enabled helper delegation. */
+  readonly helpers: ManagedHelperRunner | undefined;
 }
 
 /** The tab's owner for the run `run` of a turn that drives it. */
@@ -214,7 +217,11 @@ function stopDriving(runs: Runs, application: number, driven: Driven | undefined
 }
 
 /** The turn's own tools, or every tool of the run, on the application's tab. */
-async function toolsOf(runs: Runs, scope: TurnRun, made: { owner?: Driven }): Promise<ToolServer> {
+async function toolsOf(
+  runs: Runs,
+  scope: TurnRun,
+  made: { owner?: Driven; helpers?: ManagedHelperRunner },
+): Promise<ToolServer> {
   const { options } = runs;
   const { application, run } = scope;
   // A turn that uses the tab drops every form still held, as each keeps the tab loading and holds
@@ -228,13 +235,14 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: { owner?: Driven }): Pr
       workspace: options.workspace,
       folder: options.folder,
       runs: options.runs,
-      harness: options.harness,
+      harness: (confirmed) => options.harness(confirmed, false),
       providers: options.providers,
       application,
       parentRun: run,
       ended: scope.ended,
       onChanged: () => options.changed(application),
     });
+    made.helpers = helpers;
     return startRunTools(
       { folder: options.folder, application, run },
       await browser(),
@@ -261,7 +269,12 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
   await Promise.all([...working.values()].map((fiber) => stopFiber(fiber)));
   const run = await workspace(startRun(scope.application, "codex"));
   changed(scope.application);
-  const made: { cwd?: string; tools?: ToolServer; owner?: Driven } = {};
+  const made: {
+    cwd?: string;
+    tools?: ToolServer;
+    owner?: Driven;
+    helpers?: ManagedHelperRunner;
+  } = {};
   const turnOver = new AbortController();
   try {
     // Snapshot ownSetup once per run so the recorded badge and launched Codex mode always match.
@@ -282,13 +295,14 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
     working.set(scope.application, fiber);
     // The page learns the turn is at work, so it shows Stop.
     changed(scope.application);
-    return { run, cwd, tools, fiber, turnOver, owner: made.owner };
+    return { run, cwd, tools, fiber, turnOver, owner: made.owner, helpers: made.helpers };
   } catch (error) {
     turnOver.abort();
-    await workspace(stopChildRuns(run));
     stopDriving(runs, scope.application, made.owner);
-    await workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
     await made.tools?.stop();
+    await made.helpers?.stop();
+    await workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
+    await workspace(stopChildRuns(run)).catch(() => undefined);
     if (made.cwd !== undefined) await rm(made.cwd, { recursive: true, force: true });
     changed(scope.application);
     throw error;
@@ -300,12 +314,11 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
  * of the app's own ends the run, then rises.
  */
 async function finish(runs: Runs, scope: TurnScope, begun: Begun): Promise<boolean> {
-  const { run, cwd, tools, fiber } = begun;
+  const { run, cwd, tools, fiber, helpers } = begun;
   const { workspace, changed } = runs.options;
   try {
     const exit = await Effect.runPromise(Fiber.await(fiber));
     begun.turnOver.abort();
-    await workspace(stopChildRuns(run));
     stopDriving(runs, scope.application, begun.owner);
     const ended = await ending(
       () => turnEnd(exit, runs.stoppedBy.get(fiber)),
@@ -321,6 +334,8 @@ async function finish(runs: Runs, scope: TurnScope, begun: Begun): Promise<boole
     // A newer turn of the application may have started since, and it stays at work.
     if (runs.working.get(scope.application) === fiber) runs.working.delete(scope.application);
     await tools.stop();
+    await helpers?.stop();
+    await workspace(stopChildRuns(run)).catch(() => undefined);
     await rm(cwd, { recursive: true, force: true });
     changed(scope.application);
   }
@@ -407,32 +422,6 @@ async function queuedTurn(runs: Runs, starting: OneAtATime, scope: TurnScope, wh
   });
   if (started === undefined) return false;
   return finish(runs, scope, started);
-}
-
-/** Keeps one reader at a time while preserving named hosts per application across switches. */
-function readerManager(tab: () => WebContents) {
-  const hostsByApp = new Map<number, Set<string>>();
-  let reading: { readonly application: number; readonly reader: PageReader } | undefined;
-  return {
-    currentApplication: () => reading?.application,
-    readerFor: async (application: number) => {
-      const page = tab();
-      if (reading?.application === application) {
-        tabOwners.bindPrimary(page.id, application);
-        return reading.reader;
-      }
-      if (reading !== undefined) {
-        hostsByApp.set(reading.application, new Set(reading.reader.namedHosts()));
-        await reading.reader.close();
-      }
-      tabOwners.bindPrimary(page.id, application);
-      reading = {
-        application,
-        reader: pageReaderFor(page, READ_LIMIT_MS, hostsByApp.get(application) ?? [], application),
-      };
-      return reading.reader;
-    },
-  };
 }
 
 /** The runs of every application, one turn at a time, since the app has one tab. */

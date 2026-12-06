@@ -1,6 +1,6 @@
 // Host runner for read-only helper agent sessions (ARCHITECTURE §3.7). Each helper gets its own
-// isolated folder, locked-down harness, read-only profile MCP tools, and stops when its parent
-// turn stops.
+// isolated folder, locked-down harness, read-only profile MCP tools, turn deadline, and awaited
+// teardown when its parent turn stops.
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -30,6 +30,7 @@ import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { Workspace } from "./workspace.ts";
 
 const HELPER_TIMEOUT_SEC = 120;
+const HELPER_TURN_DEADLINE_MS = 180_000;
 const SUPPORTED_HARNESS = "codex";
 
 const HELPER_PROMPT = [
@@ -53,6 +54,13 @@ export interface HelperRunnerOptions {
   readonly parentRun: number;
   readonly ended: AbortSignal;
   readonly onChanged?: () => void;
+  /** Override helper turn deadline in milliseconds (defaults to 180s). */
+  readonly deadlineMs?: number;
+}
+
+/** A `HelperRunner` with an awaited `stop()` hook that interrupts and drains all child sessions. */
+export interface ManagedHelperRunner extends HelperRunner {
+  readonly stop: () => Promise<void>;
 }
 
 function helperTaskText(brief: HandoverBrief, task: string): string {
@@ -87,6 +95,43 @@ interface BackgroundHelper {
   readonly task: string;
 }
 
+async function finishHelper(
+  workspace: Workspace,
+  childId: number,
+  state: "ended" | "failed",
+  answer?: string,
+): Promise<void> {
+  try {
+    await workspace(endHelperRun(childId, state, answer));
+  } catch {
+    // Best-effort DB update during teardown; parent's stopChildRuns sweeps any remaining row.
+  }
+}
+
+async function settleHelperExit(
+  workspace: Workspace,
+  childId: number,
+  outcome: {
+    readonly aborted: boolean;
+    readonly timedOut: boolean;
+    readonly exit: Exit.Exit<string, unknown>;
+    readonly said: readonly string[];
+  },
+): Promise<void> {
+  if (outcome.aborted) {
+    await finishHelper(workspace, childId, "ended");
+  } else if (
+    !outcome.timedOut &&
+    Exit.isSuccess(outcome.exit) &&
+    outcome.exit.value === "completed"
+  ) {
+    const answer = outcome.said.join("\n\n").trim();
+    await finishHelper(workspace, childId, "ended", answer === "" ? undefined : answer);
+  } else {
+    await finishHelper(workspace, childId, "failed");
+  }
+}
+
 async function runHelperSession({
   options,
   active,
@@ -96,24 +141,25 @@ async function runHelperSession({
 }: BackgroundHelper): Promise<void> {
   const { workspace, folder, runs, ended } = options;
   if (ended.aborted) {
-    await workspace(endHelperRun(childId, "ended"));
+    await finishHelper(workspace, childId, "ended");
     return;
   }
   let cwd: string | undefined;
   let tools: ToolServer | undefined;
   let fiber: Fiber.Fiber<string, unknown> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
   const said: string[] = [];
   try {
     cwd = await mkdtemp(join(runs, "helper-"));
     tools = await startHelperSessionTools(folder);
     const provider = await options.providers.read();
     if (ended.aborted) {
-      await workspace(endHelperRun(childId, "ended"));
+      await finishHelper(workspace, childId, "ended");
       return;
     }
-    const harness = options.harness(provider);
     fiber = Effect.runFork(
-      harness.runTurn({
+      options.harness(provider).runTurn({
         prompt: HELPER_PROMPT,
         compactPrompt: HELPER_COMPACT_PROMPT,
         task: helperTaskText(brief, task),
@@ -125,56 +171,61 @@ async function runHelperSession({
       }),
     );
     active.add(fiber);
-    if (ended.aborted) await Effect.runPromise(Fiber.interrupt(fiber));
-    const exit = await Effect.runPromise(Fiber.await(fiber));
-    if (ended.aborted) {
-      await workspace(endHelperRun(childId, "ended"));
-    } else if (Exit.isSuccess(exit)) {
-      const answer = said.join("\n\n").trim();
-      await workspace(endHelperRun(childId, "ended", answer === "" ? undefined : answer));
-    } else {
-      await workspace(endHelperRun(childId, "failed"));
-    }
+    const running = fiber;
+    timer = setTimeout(() => {
+      timedOut = true;
+      void Effect.runPromise(Fiber.interrupt(running));
+    }, options.deadlineMs ?? HELPER_TURN_DEADLINE_MS);
+    if (ended.aborted) await Effect.runPromise(Fiber.interrupt(running));
+    const exit = await Effect.runPromise(Fiber.await(running));
+    await settleHelperExit(workspace, childId, { aborted: ended.aborted, timedOut, exit, said });
   } catch {
-    await workspace(endHelperRun(childId, ended.aborted ? "ended" : "failed"));
+    await finishHelper(workspace, childId, ended.aborted ? "ended" : "failed");
   } finally {
+    if (timer !== undefined) clearTimeout(timer);
     if (fiber !== undefined) active.delete(fiber);
-    await tools?.stop();
-    if (cwd !== undefined) await rm(cwd, { recursive: true, force: true });
+    await tools?.stop().catch(() => undefined);
+    if (cwd !== undefined) await rm(cwd, { recursive: true, force: true }).catch(() => undefined);
     options.onChanged?.();
   }
 }
 
+function validateDelegateInput(ended: AbortSignal, input: DelegateInput): string | undefined {
+  if (ended.aborted) return "The parent run has already stopped.";
+  const requested = input.harness ?? SUPPORTED_HARNESS;
+  if (requested !== SUPPORTED_HARNESS) {
+    return `Harness ${JSON.stringify(requested)} is not configured.`;
+  }
+  if (input.model !== undefined) {
+    return "Selecting a different model for a helper is not supported yet; omit model.";
+  }
+  return undefined;
+}
+
 /**
- * Creates a `HelperRunner` scoped to one parent run. Stopping `ended` interrupts all running
- * helper fibers immediately.
+ * Creates a `ManagedHelperRunner` scoped to one parent run. Calling `stop()` or aborting `ended`
+ * interrupts all active helpers and waits for their tool servers and temp folders to close.
  */
-export function createHelperRunner(options: HelperRunnerOptions): HelperRunner {
+export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperRunner {
   const active = new Set<Fiber.Fiber<string, unknown>>();
-  options.ended.addEventListener(
-    "abort",
-    () => {
-      for (const fiber of active) void Effect.runPromise(Fiber.interrupt(fiber));
-    },
-    { once: true },
-  );
+  const sessions = new Set<Promise<void>>();
+  const interruptAll = () => {
+    for (const fiber of active) void Effect.runPromise(Fiber.interrupt(fiber));
+  };
+  options.ended.addEventListener("abort", interruptAll, { once: true });
+
+  const stop = async (): Promise<void> => {
+    interruptAll();
+    await Promise.allSettled(sessions);
+  };
 
   const delegate = async (input: DelegateInput): Promise<DelegateReply> => {
-    if (options.ended.aborted) {
-      return { ok: false, message: "The parent run has already stopped." };
-    }
-    const requested = input.harness ?? SUPPORTED_HARNESS;
-    if (requested !== SUPPORTED_HARNESS) {
-      return { ok: false, message: `Harness ${JSON.stringify(requested)} is not configured.` };
-    }
+    const refused = validateDelegateInput(options.ended, input);
+    if (refused !== undefined) return { ok: false, message: refused };
     let childId: number;
     try {
       const started = await options.workspace(
-        startHelperRun(options.parentRun, {
-          harness: SUPPORTED_HARNESS,
-          modelLabel: input.model,
-          task: input.task,
-        }),
+        startHelperRun(options.parentRun, { harness: SUPPORTED_HARNESS }),
       );
       childId = started.id;
     } catch (error) {
@@ -185,10 +236,12 @@ export function createHelperRunner(options: HelperRunnerOptions): HelperRunner {
     try {
       const brief = await options.workspace(buildHandoverBrief(options.application));
       await options.workspace(saveHandoverBrief(childId, brief));
-      void runHelperSession({ options, active, childId, brief, task: input.task });
+      const session = runHelperSession({ options, active, childId, brief, task: input.task });
+      sessions.add(session);
+      void session.finally(() => sessions.delete(session));
       return { ok: true, taskId: childId, status: "working" };
     } catch (error) {
-      await options.workspace(endHelperRun(childId, "failed"));
+      await finishHelper(options.workspace, childId, "failed");
       throw error;
     }
   };
@@ -205,5 +258,5 @@ export function createHelperRunner(options: HelperRunnerOptions): HelperRunner {
     }
   };
 
-  return { delegate, status };
+  return { delegate, status, stop };
 }

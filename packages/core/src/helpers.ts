@@ -1,4 +1,5 @@
 // Handover briefs and helper agent run lifecycle (ARCHITECTURE §3.7).
+import { basename } from "node:path";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { ApplicationNotFound, ApplicationRoute, ApplicationStatus } from "./applications.ts";
@@ -77,8 +78,12 @@ const AppBriefRow = Schema.Struct({
   cvId: Schema.NullOr(Schema.Int),
 });
 
-const clip = (text: string): string =>
-  text.length > MAX_MESSAGE_CHARS ? `${text.slice(0, MAX_MESSAGE_CHARS - 1)}…` : text;
+const clip = (text: string): string => {
+  const chars = Array.from(text);
+  return chars.length > MAX_MESSAGE_CHARS
+    ? `${chars.slice(0, MAX_MESSAGE_CHARS - 1).join("")}…`
+    : text;
+};
 
 /** Builds a compact handover brief from durable workspace state (no raw tool logs or reasoning). */
 export const buildHandoverBrief = (application: number) =>
@@ -105,7 +110,7 @@ export const buildHandoverBrief = (application: number) =>
     const cvName = app.cvId === null ? undefined : cvs.find((cv) => cv.id === app.cvId)?.name;
     const approvedCv =
       approved !== undefined && app.cvId !== null && cvName !== undefined
-        ? { id: app.cvId, name: cvName, file: approved.file }
+        ? { id: app.cvId, name: cvName, file: basename(approved.file) }
         : null;
     const confirmedSites = yield* confirmedHosts(application);
     const answeredQuestions = yield* givenAnswers(application);
@@ -123,7 +128,7 @@ export const buildHandoverBrief = (application: number) =>
           : [],
       );
     const recentMessages = [...userMessages, ...agentMessages]
-      .toSorted((a, b) => a.at.localeCompare(b.at))
+      .toSorted((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
       .slice(-MAX_RECENT_MESSAGES)
       .map(({ who, text }) => ({ who, text }));
     return {
@@ -173,7 +178,6 @@ export const readHandoverBrief = (runId: number) =>
 export interface NewHelperRun {
   readonly harness: string;
   readonly modelLabel?: string | undefined;
-  readonly task: string;
 }
 
 const ParentRow = Schema.Struct({
