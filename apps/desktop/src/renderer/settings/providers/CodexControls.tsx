@@ -48,12 +48,13 @@ export function ModelPicker({ overview, selected, onPick }: ModelPickerProps) {
       : overview.activeModel === null
         ? t("settings.providers.modelDefault")
         : t("settings.providers.modelDefaultNamed", { model: overview.activeModel });
+  // The row's group names the picker, so the picker's own name is the words it shows. One width in
+  // both languages keeps it where the other language's picker is, mirrored.
   return (
     <Menu.Root>
       <Menu.Trigger
-        aria-label={t("settings.providers.modelRow")}
         data-part="codex-model-picker"
-        className={`inline-flex h-9 max-w-full items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken ${FOCUS}`}
+        className={`inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken ${FOCUS}`}
       >
         <span className="truncate">
           {selected !== "" ? <bdi dir="ltr">{triggerText}</bdi> : triggerText}

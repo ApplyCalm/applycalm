@@ -79,9 +79,10 @@ export function LocationRow({
     provider.binaryPath === null || provider.foundIn === null ? undefined : (
       <span className="flex flex-col gap-0.5">
         <span>{foundInWords(t, provider.foundIn, name)}</span>
-        <bdi dir="ltr" className="break-all text-ink">
-          {provider.binaryPath}
-        </bdi>
+        {/* An inline bdi, so the line starts where the page's language starts, as its neighbours do. */}
+        <span className="break-all text-ink">
+          <bdi dir="ltr">{provider.binaryPath}</bdi>
+        </span>
       </span>
     );
   if (found === undefined && children === undefined) return null;
