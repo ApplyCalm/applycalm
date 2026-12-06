@@ -1,9 +1,9 @@
 // Runs the end-to-end tests on Electron's Node, as the owner chose on 2026-12-01, so they need
 // no Node install. Build the test app first: bun apps/desktop/scripts/build.ts --test
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { availableParallelism } from "node:os";
+import { availableParallelism, constants } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,9 +31,10 @@ const SLOW_FIRST: readonly string[] = [
   "cv-sheet.e2e.ts",
 ];
 
-// measured.e2e.ts runs 2 appearances x 2 languages concurrently (4 Electron apps).
-const MEASURED_APPS = 4;
+// Matches tests/e2e/measured.e2e.ts: 4 apps on 6+ cores (2 appearances x 2 languages), else 2.
+const MEASURED_CONCURRENT_CORES = 6;
 const STOP_GRACE_MS = 3_000;
+const STOP_SIGNALS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
 /** Selects e2e files matching `requested` (exact filename or stem), or all files when empty. */
 export function selectE2eFiles(
@@ -65,7 +66,14 @@ function e2eConcurrency(): number {
 }
 
 function fileWeight(name: string, maxSlots: number): number {
-  return name === "measured.e2e.ts" ? Math.min(maxSlots, MEASURED_APPS) : 1;
+  if (name !== "measured.e2e.ts") return 1;
+  const apps = availableParallelism() >= MEASURED_CONCURRENT_CORES ? 4 : 2;
+  return Math.min(maxSlots, apps);
+}
+
+function exitCodeForSignal(signal: NodeJS.Signals): number {
+  const code = constants.signals[signal];
+  return typeof code === "number" ? 128 + code : 1;
 }
 
 interface FileEntry {
@@ -88,13 +96,25 @@ interface ActiveRun {
   readonly closed: Promise<void>;
 }
 
+function errorCode(error: unknown): string | undefined {
+  return error instanceof Error && "code" in error && typeof error.code === "string"
+    ? error.code
+    : undefined;
+}
+
 function signalGroup(pid: number | undefined, child: ChildProcess, signal: NodeJS.Signals): void {
   if (pid === undefined) return;
   try {
     if (process.platform !== "win32") process.kill(-pid, signal);
     else child.kill(signal);
   } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
+    const code = errorCode(error);
+    if (code === "ESRCH") return;
+    if (code === "EPERM") {
+      child.kill(signal);
+      return;
+    }
+    throw error;
   }
 }
 
@@ -107,7 +127,9 @@ function groupAlive(run: ActiveRun): boolean {
     process.kill(-pid, 0);
     return true;
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ESRCH") return false;
+    const code = errorCode(error);
+    if (code === "ESRCH") return false;
+    if (code === "EPERM") return true;
     throw error;
   }
 }
@@ -121,11 +143,20 @@ async function waitGroupsGone(runs: readonly ActiveRun[], limitMs: number): Prom
   return true;
 }
 
-async function stopActive(active: Set<ActiveRun>): Promise<void> {
+async function sweepGroup(run: ActiveRun): Promise<void> {
+  signalGroup(run.child.pid, run.child, "SIGTERM");
+  if (await waitGroupsGone([run], STOP_GRACE_MS)) return;
+  signalGroup(run.child.pid, run.child, "SIGKILL");
+  await waitGroupsGone([run], STOP_GRACE_MS);
+}
+
+async function stopActive(active: Set<ActiveRun>, printPartial: boolean): Promise<void> {
   const runs = [...active];
   for (const run of runs) {
-    const partial = Buffer.concat(run.chunks).toString("utf8");
-    process.stdout.write(`\n[STOPPED] ${run.name}\n${partial}`);
+    if (printPartial) {
+      const partial = Buffer.concat(run.chunks).toString("utf8");
+      process.stdout.write(`\n[STOPPED] ${run.name}\n${partial}`);
+    }
     signalGroup(run.child.pid, run.child, "SIGTERM");
   }
   if (runs.length === 0) return;
@@ -138,35 +169,51 @@ async function stopActive(active: Set<ActiveRun>): Promise<void> {
   await allClosed;
 }
 
-function runFile(electron: string, entry: FileEntry, active: Set<ActiveRun>): Promise<FileResult> {
+function runFile(
+  electron: string,
+  entry: FileEntry,
+  active: Set<ActiveRun>,
+  inherit: boolean,
+): Promise<FileResult> {
   const started = Date.now();
   return new Promise((resolve, reject) => {
     const child = spawn(electron, ["--test", entry.file], {
       detached: process.platform !== "win32",
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: inherit ? "inherit" : ["ignore", "pipe", "pipe"],
       env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
     });
     const chunks: Buffer[] = [];
     const { promise: closed, resolve: markClosed } = Promise.withResolvers<void>();
     const tracked: ActiveRun = { child, name: entry.name, chunks, closed };
     active.add(tracked);
-    child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => chunks.push(chunk));
+    child.stdout?.on("data", (chunk: Buffer) => chunks.push(chunk));
+    child.stderr?.on("data", (chunk: Buffer) => chunks.push(chunk));
     child.once("error", (error) => {
       active.delete(tracked);
       markClosed();
       reject(error);
     });
     child.once("close", (code, signal) => {
-      active.delete(tracked);
-      markClosed();
-      resolve({
-        name: entry.name,
-        code: code ?? 1,
-        signal,
-        output: Buffer.concat(chunks).toString("utf8"),
-        ms: Date.now() - started,
-      });
+      const done = async (): Promise<void> => {
+        try {
+          if (groupAlive(tracked)) await sweepGroup(tracked);
+          active.delete(tracked);
+          markClosed();
+          resolve({
+            name: entry.name,
+            code: code ?? (signal !== null ? exitCodeForSignal(signal) : 1),
+            signal,
+            output: Buffer.concat(chunks).toString("utf8"),
+            ms: Date.now() - started,
+          });
+        } catch (error) {
+          active.delete(tracked);
+          markClosed();
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      };
+      // Sweep any grandchild Electron process left behind if the worker exited abruptly.
+      void done();
     });
   });
 }
@@ -204,6 +251,7 @@ async function runPool(
   electron: string,
   entries: readonly FileEntry[],
   jobs: number,
+  inherit: boolean,
 ): Promise<PoolOutcome> {
   const active = new Set<ActiveRun>();
   const queue = [...entries];
@@ -214,15 +262,16 @@ async function runPool(
   let failure: unknown;
   const { promise: stopSignal, resolve: onSignal } = Promise.withResolvers<NodeJS.Signals>();
   const handleSignal = (signal: NodeJS.Signals) => {
-    interrupted ??= signal;
+    if (interrupted !== undefined) return;
+    interrupted = signal;
     onSignal(signal);
   };
   const launch = async (entry: FileEntry, weight: number): Promise<void> => {
     try {
-      const result = await runFile(electron, entry, active);
+      const result = await runFile(electron, entry, active, inherit);
       if (interrupted !== undefined || failure !== undefined) return;
       results.push(result);
-      printResult(result);
+      if (!inherit) printResult(result);
     } catch (error) {
       failure ??= error;
     } finally {
@@ -239,8 +288,7 @@ async function runPool(
       picked = takeNext(queue, jobs - used, jobs);
     }
   };
-  process.once("SIGINT", handleSignal);
-  process.once("SIGTERM", handleSignal);
+  for (const sig of STOP_SIGNALS) process.on(sig, handleSignal);
   try {
     startNext();
     while (inFlight.size > 0) {
@@ -249,9 +297,8 @@ async function runPool(
       startNext();
     }
   } finally {
-    process.off("SIGINT", handleSignal);
-    process.off("SIGTERM", handleSignal);
-    if (active.size > 0) await stopActive(active);
+    if (active.size > 0) await stopActive(active, !inherit);
+    for (const sig of STOP_SIGNALS) process.off(sig, handleSignal);
   }
   if (failure !== undefined) throw failure;
   return { results, interrupted };
@@ -266,19 +313,16 @@ async function main(): Promise<void> {
     .filter((name) => name.endsWith(".e2e.ts"))
     .toSorted();
   const selected = orderSlowFirst(selectE2eFiles(all, process.argv.slice(2)));
-  if (selected.length === 1 && selected[0] !== undefined) {
-    const single = spawnSync(electron, ["--test", join(folder, selected[0])], {
-      stdio: "inherit",
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-    });
-    process.exitCode = single.status ?? 1;
-    return;
-  }
+  const inherit = selected.length === 1;
   const started = Date.now();
   const entries = selected.map((name) => ({ name, file: join(folder, name) }));
-  const { results, interrupted } = await runPool(electron, entries, e2eConcurrency());
+  const { results, interrupted } = await runPool(electron, entries, e2eConcurrency(), inherit);
   if (interrupted !== undefined) {
-    process.exitCode = interrupted === "SIGINT" ? 130 : 143;
+    process.exitCode = exitCodeForSignal(interrupted);
+    return;
+  }
+  if (inherit) {
+    process.exitCode = results[0]?.code ?? 1;
     return;
   }
   const failed = results.filter((result) => result.code !== 0);

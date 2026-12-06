@@ -2,6 +2,7 @@
 // window size, in light and dark, in English and Arabic. It keeps a picture of each in
 // apps/desktop/dist/e2e/shots for the owner.
 import assert from "node:assert/strict";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import type { Page } from "playwright-core";
@@ -167,12 +168,23 @@ async function measureLanguage(
   appearance: Appearance,
   signal: AbortSignal,
 ): Promise<Measured> {
+  signal.throwIfAborted();
   const faults: string[] = [];
   const places = new Map<string, readonly Part[]>();
   const app = await startApp(freshFolder(`measured-${appearance}-${language}`), {
     language,
     appearance,
   });
+  let closing: Promise<void> | undefined;
+  const closeOnce = (): Promise<void> => {
+    closing ??= app.close();
+    return closing;
+  };
+  const onAbort = () => {
+    void closeOnce();
+  };
+  signal.addEventListener("abort", onAbort, { once: true });
+  if (signal.aborted) onAbort();
   try {
     const problems = watchProblems(app.page);
     for (const screen of SCREENS) {
@@ -190,17 +202,27 @@ async function measureLanguage(
     }
     faults.push(...problems);
   } finally {
-    await app.close();
+    signal.removeEventListener("abort", onAbort);
+    await closeOnce();
   }
   return { faults, places };
 }
 
-void describe("measured appearances", { concurrency: true }, () => {
+// Keep peak apps at 2 on <6-core machines and 4 on 6+ cores, matching scripts/e2e.ts.
+void describe("measured appearances", { concurrency: availableParallelism() >= 6 }, () => {
   for (const appearance of ["light", "dark"] as const) {
     void test(`every preview page passes the measured pass in ${appearance}`, LIMIT, async (t) => {
-      const [english, arabic] = await allSettledValues(
-        LANGUAGES.map((language) => measureLanguage(language, appearance, t.signal)),
-      );
+      const stop = new AbortController();
+      const signal = AbortSignal.any([t.signal, stop.signal]);
+      const runOne = async (language: Language): Promise<Measured> => {
+        try {
+          return await measureLanguage(language, appearance, signal);
+        } catch (error) {
+          stop.abort();
+          throw error;
+        }
+      };
+      const [english, arabic] = await allSettledValues(LANGUAGES.map(runOne));
       const faults = [...(english?.faults ?? []), ...(arabic?.faults ?? [])];
       for (const [key, parts] of english?.places ?? [])
         faults.push(
