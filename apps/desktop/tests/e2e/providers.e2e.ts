@@ -162,4 +162,45 @@ void test("live Providers counts the command line tool inside a desktop app", LI
   }
 });
 
+void test(
+  "live Providers says nothing runs at the saved Codex path, and offers no Install",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const app = await startApp(freshFolder("providers-saved-path"), {
+      language: "en",
+      appearance: "light",
+      codexPath: "/nonexistent/made-up/codex",
+    });
+    try {
+      await app.page.goto("applycalm://app/index.html#settings");
+      const detail = detailOf(app.page);
+      await shown(detail.getByText(say("settings.providers.state.pathMissing")));
+      await shown(detail.getByRole("button", { name: say("settings.providers.resetPath") }));
+      const install = detail.getByRole("button", { name: say("settings.providers.install") });
+      assert.equal(await install.count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("Codex's model and path cannot change while it signs in", LIMIT, async () => {
+  const say = messagesOf("en");
+  const app = await startApp(freshFolder("providers-signing-in"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    await openScreen(app.page, "settings/codex/signing-in");
+    const detail = detailOf(app.page);
+    await shown(detail.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
+    assert.equal(await detail.locator("[data-part=codex-model-picker]").isDisabled(), true);
+    const browse = detail.getByRole("button", { name: say("settings.providers.browsePath") });
+    assert.equal(await browse.isDisabled(), true);
+  } finally {
+    await app.close();
+  }
+});
+
 void test("the app never came to the front while the tests ran", neverInFront);

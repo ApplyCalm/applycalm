@@ -47,6 +47,7 @@
         "codexError": "Found, but it did not answer the connection check.",
         "found": "Installed. ApplyCalm does not read its sign-in yet.",
         "missing": "Not found on this computer.",
+        "pathMissing": "Nothing runs at the Codex path you set. Reset it to let ApplyCalm find Codex.",
         "missingDesktop": "Its desktop app is here, but not the command line tool ApplyCalm uses.",
         "error": "Found, but it did not answer when asked for its version."
       },
