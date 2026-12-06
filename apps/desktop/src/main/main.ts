@@ -42,7 +42,7 @@ import { postingWatch, watchDaily } from "./posting-watch.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
-import { findTool, searchRoots } from "./provider-find.ts";
+import { findTool, pathOf, searchRoots } from "./provider-find.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
@@ -181,7 +181,7 @@ async function runSetup(
   await mkdir(runs, { recursive: true });
   const env = desktopCodexEnv(process.env);
   const roots = searchRoots({
-    path: env["PATH"] ?? "",
+    path: pathOf(env, process.platform),
     home: env["HOME"] ?? homedir(),
     providerRoot,
     platform: process.platform,

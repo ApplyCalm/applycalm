@@ -7,6 +7,7 @@ import {
   findTool,
   hasDesktopApp,
   parseToolVersion,
+  pathOf,
   readToolVersion,
   searchRoots,
   type SearchRoots,
@@ -149,4 +150,10 @@ void test("searchRoots looks only inside a test's folder when the test names one
       platform: "darwin",
     },
   );
+});
+
+void test("pathOf reads the PATH under the name Windows gives it, such as Path", () => {
+  assert.equal(pathOf({ Path: "C:\\tools;C:\\bin" }, "win32"), "C:\\tools;C:\\bin");
+  assert.equal(pathOf({ PATH: "/usr/bin" }, "darwin"), "/usr/bin");
+  assert.equal(pathOf({ Path: "/usr/bin" }, "darwin"), "");
 });
