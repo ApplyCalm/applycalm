@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { after, test } from "node:test";
 import {
   findTool,
@@ -79,6 +79,12 @@ void test("findTool takes only the path the person set, when they set one", () =
   assert.equal(findTool(SPEC, roots, join(root, "configured", "nowhere", "madeup")), null);
 });
 
+void test("findTool takes no saved path that is not absolute, which a run would start elsewhere", () => {
+  const roots = rootsIn("relative");
+  const chosen = plantTool(join(root, "relative", "elsewhere", "madeup"), "madeup 3.0.0");
+  assert.equal(findTool(SPEC, roots, relative(process.cwd(), chosen)), null);
+});
+
 void test("findTool skips folders and files that do not run", () => {
   const roots = rootsIn("not-runnable");
   mkdirSync(join(roots.pathDirs[0] ?? "", "madeup"));
@@ -133,6 +139,15 @@ void test("searchRoots reads the PATH and the Mac's application folders", () => 
       platform: "darwin",
     },
   );
+});
+
+void test("searchRoots skips PATH folders that are not absolute", () => {
+  const darwin = { home: "/Users/maya", providerRoot: undefined, platform: "darwin" } as const;
+  const posix = searchRoots({ ...darwin, path: "/opt/homebrew/bin:.:bin:/usr/bin" });
+  assert.deepEqual(posix.pathDirs, ["/opt/homebrew/bin", "/usr/bin"]);
+  const windows = { home: "C:\\Users\\maya", providerRoot: undefined, platform: "win32" } as const;
+  const win = searchRoots({ ...windows, path: "C:\\tools;.;bin;D:\\bin" });
+  assert.deepEqual(win.pathDirs, ["C:\\tools", "D:\\bin"]);
 });
 
 void test("searchRoots looks only inside a test's folder when the test names one", () => {

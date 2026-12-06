@@ -6,13 +6,14 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { codexHarness } from "@applycalm/harness-bridge/codex/harness";
+import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
 import {
   FakeCallSchema,
   fakeHarness,
   type FakeReply,
 } from "@applycalm/harness-bridge/fake-harness";
 import type { Harness } from "@applycalm/harness-bridge/harness";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 
 const Calls = Schema.Array(FakeCallSchema);
@@ -128,19 +129,24 @@ export function desktopCodexEnv(
   return { ...base, PATH: merged.join(delimiter) };
 }
 
+// A run with no Codex found says so, and never starts another codex from the PATH.
+const noCodex: Harness<CodexNotFound> = {
+  runTurn: () => Effect.fail(new CodexNotFound({ message: "ApplyCalm found no Codex." })),
+};
+
 export interface HarnessCallbacks {
   readonly told?: ((task: string) => Promise<void>) | undefined;
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
-  /** Reads the current Codex binary path and model override from Settings for each run. */
+  /** Reads the Codex Settings finds, or null when it finds none, and the model, for each run. */
   readonly codex?:
-    | (() => { readonly program?: string | undefined; readonly model?: string | undefined })
+    | (() => { readonly program: string | null; readonly model?: string | undefined })
     | undefined;
 }
 
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
- * `told` and each call's reply to `heard`, otherwise the configured Codex binary (or `codex` on
- * PATH). `ownSetup` defaults to false so callers such as CV import always stay locked down.
+ * `told` and each call's reply to `heard`, otherwise the Codex Settings finds, and none when it
+ * finds none. `ownSetup` defaults to false so callers such as CV import always stay locked down.
  */
 export function importHarness(
   turns: readonly [FakeTurn, ...FakeTurn[]] | undefined,
@@ -160,7 +166,8 @@ export function importHarness(
     }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
     const overrides = callbacks.codex?.();
-    const program = overrides?.program?.trim() || "codex";
+    const program = overrides?.program?.trim() ?? "";
+    if (program === "") return noCodex;
     const model = overrides?.model?.trim();
     return codexHarness({
       program,
