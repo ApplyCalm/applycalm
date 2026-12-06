@@ -36,10 +36,12 @@ interface ModelPickerProps {
   readonly overview: CodexOverview;
   readonly selected: string;
   readonly onPick: (model: string) => void;
+  /** Off while a sign-in or an install runs, which a new model would start over. */
+  readonly disabled: boolean;
 }
 
 /** The model ApplyCalm's runs use: Codex's own default, or one Codex lists. */
-export function ModelPicker({ overview, selected, onPick }: ModelPickerProps) {
+export function ModelPicker({ overview, selected, onPick, disabled }: ModelPickerProps) {
   const { t } = useTranslation();
   const chosen = overview.models.find((item) => item.id === selected);
   const triggerText =
@@ -54,7 +56,8 @@ export function ModelPicker({ overview, selected, onPick }: ModelPickerProps) {
     <Menu.Root>
       <Menu.Trigger
         data-part="codex-model-picker"
-        className={`inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken ${FOCUS}`}
+        disabled={disabled}
+        className={`inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken disabled:bg-sunken disabled:text-ink-muted ${FOCUS}`}
       >
         <span className="truncate">
           {selected !== "" ? <bdi dir="ltr">{triggerText}</bdi> : triggerText}
@@ -79,14 +82,19 @@ export function ModelPicker({ overview, selected, onPick }: ModelPickerProps) {
   );
 }
 
+// A quiet button that is off looks sunken, so it does not read as one the person can press.
+const OFF = "disabled:bg-sunken disabled:text-ink-muted";
+
 interface PathFieldProps {
   readonly savedPath: string;
   readonly onSave: (next: string) => void;
   readonly onBrowse: () => void;
+  /** Off while a sign-in or an install runs, which a new path would start over. */
+  readonly disabled: boolean;
 }
 
 /** The path of the Codex the person picked, which ApplyCalm then uses over the one it finds. */
-export function PathField({ savedPath, onSave, onBrowse }: PathFieldProps) {
+export function PathField({ savedPath, onSave, onBrowse, disabled }: PathFieldProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(savedPath);
   const dirty = draft.trim() !== savedPath;
@@ -103,17 +111,23 @@ export function PathField({ savedPath, onSave, onBrowse }: PathFieldProps) {
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="small"
-          disabled={!dirty}
-          className="disabled:bg-sunken disabled:text-ink-muted"
+          disabled={!dirty || disabled}
+          className={OFF}
           onClick={() => onSave(draft.trim())}
         >
           {t("settings.providers.savePath")}
         </Button>
-        <Button size="small" icon={FolderOpen} onClick={onBrowse}>
+        <Button
+          size="small"
+          icon={FolderOpen}
+          disabled={disabled}
+          className={OFF}
+          onClick={onBrowse}
+        >
           {t("settings.providers.browsePath")}
         </Button>
         {savedPath === "" ? null : (
-          <Button size="small" onClick={() => onSave("")}>
+          <Button size="small" disabled={disabled} className={OFF} onClick={() => onSave("")}>
             {t("settings.providers.resetPath")}
           </Button>
         )}

@@ -18,13 +18,14 @@ import { SettingsRow } from "./SettingsRow.tsx";
 
 export type CodexBusy = "none" | "signingIn" | "installing";
 
-function useCodexWords(provider: ProviderOverview, codex: CodexView): string {
+function useCodexWords(provider: ProviderOverview, codex: CodexView, savedPath: string): string {
   const { t } = useTranslation();
   if (codex === "loading") return t("settings.providers.checking");
   if (codex === "failed") return t("settings.providers.checkFailed");
   if (codex.state === "signedOut") return t("settings.providers.state.codexSignedOut");
   if (codex.state === "error") return t("settings.providers.state.codexError");
   if (codex.state === "missing") {
+    if (savedPath !== "") return t("settings.providers.state.pathMissing");
     return provider.desktopApp
       ? t("settings.providers.state.missingDesktop")
       : t("settings.providers.state.missing");
@@ -64,6 +65,8 @@ function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
     );
   }
   if (codexStatus(codex) === "missing") {
+    // An install would not change the saved path, which ApplyCalm keeps using; Reset is below.
+    if (props.savedPath !== "") return undefined;
     return (
       <InstallButtons
         installable={provider.installable}
@@ -85,7 +88,8 @@ function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
 export function CodexDetail(props: CodexDetailProps) {
   const { t } = useTranslation();
   const { provider, codex, notice, actions } = props;
-  const words = useCodexWords(provider, codex);
+  const words = useCodexWords(provider, codex, props.savedPath);
+  const busy = props.busy !== "none";
   const loaded = codex === "loading" || codex === "failed" ? undefined : codex;
   const control = statusControl(t, props);
   const description = (
@@ -119,6 +123,7 @@ export function CodexDetail(props: CodexDetailProps) {
                 overview={loaded}
                 selected={props.savedModel}
                 onPick={actions.onPickModel}
+                disabled={busy}
               />
             }
           />
@@ -128,6 +133,7 @@ export function CodexDetail(props: CodexDetailProps) {
             savedPath={props.savedPath}
             onSave={actions.onSavePath}
             onBrowse={actions.onBrowse}
+            disabled={busy}
           />
         </LocationRow>
         <RunsRow id="codex" />
