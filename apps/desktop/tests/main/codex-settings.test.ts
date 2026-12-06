@@ -47,32 +47,43 @@ void test("chooseActiveModel prefers Settings override, then Codex config, then 
   assert.equal(chooseActiveModel(null, null, []), null);
 });
 
-void test("probeCodexOverview reports missing when no Codex was found and error when app-server exits early", async () => {
-  const runsDir = join(root, "runs");
-  mkdirSync(runsDir, { recursive: true });
+// The made-up Codex starts Bun twice, which can take seconds while the other checks run beside it,
+// and the probe itself may wait up to its own 15 seconds.
+const PROBE_TEST = { timeout: 20_000 };
 
-  const missing = await probeCodexOverview({
-    binaryPath: null,
-    configuredPath: null,
-    selectedModel: null,
-    env: { PATH: "" },
-    runsDir,
-  });
-  assert.equal(missing.state, "missing");
-  assert.equal(missing.binaryPath, null);
-  assert.equal(missing.signedIn, false);
+void test(
+  "probeCodexOverview reports missing when no Codex was found and error when app-server exits early",
+  PROBE_TEST,
+  async () => {
+    const runsDir = join(root, "runs");
+    mkdirSync(runsDir, { recursive: true });
 
-  const errored = await probeCodexOverview({
-    binaryPath: stub,
-    configuredPath: stub,
-    selectedModel: null,
-    env: { PATH: process.env["PATH"] ?? "", APPLYCALM_FAKE_VERSION: "codex-cli 2.1.0" },
-    runsDir,
-  });
-  assert.equal(errored.state, "error");
-  assert.equal(errored.binaryPath, stub);
-  assert.equal(errored.version, "2.1.0");
-});
+    const missing = await probeCodexOverview({
+      binaryPath: null,
+      configuredPath: null,
+      selectedModel: null,
+      env: { PATH: "" },
+      runsDir,
+    });
+    assert.equal(missing.state, "missing");
+    assert.equal(missing.binaryPath, null);
+    assert.equal(missing.signedIn, false);
+
+    const errored = await probeCodexOverview({
+      binaryPath: stub,
+      configuredPath: stub,
+      selectedModel: null,
+      env: {
+        PATH: process.env["PATH"] ?? "",
+        APPLYCALM_FAKE_VERSION: "codex-cli 2.1.0",
+      },
+      runsDir,
+    });
+    assert.equal(errored.state, "error");
+    assert.equal(errored.binaryPath, stub);
+    assert.equal(errored.version, "2.1.0");
+  },
+);
 
 void test("runCodexSignIn starts no Codex when Cancel comes while it prepares its folder", async () => {
   const runsDir = join(root, "sign-in-runs");
