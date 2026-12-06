@@ -83,7 +83,7 @@ The skill folders in `.agents/skills/` are copies of other people's skills, kept
 
 ### The copy of T3 Code's Codex client
 
-`spikes/codex-lockdown/codex-app-server/` is T3 Code's Effect client for `codex app-server`, copied with its MIT notice and changed only by the formatter. Six style rules of the linter are off for that folder: `consistent-return`, `no-underscore-dangle`, `no-unnecessary-type-arguments`, `no-unnecessary-type-assertion`, `switch-exhaustiveness-check` and `consistent-function-scoping`. They would make the copy differ from T3 Code's source. The owner approved this on 2026-11-30.
+`spikes/codex-lockdown/codex-app-server/` is T3 Code's Effect client for `codex app-server`, copied with its MIT notice and changed only by the formatter. Six style rules of the linter are off for that folder: `consistent-return`, `no-underscore-dangle`, `no-unnecessary-type-arguments`, `no-unnecessary-type-assertion`, `switch-exhaustiveness-check` and `consistent-function-scoping`. They would make the copy differ from T3 Code's source. The owner approved this on 2026-11-30. On 2026-12-06 the owner also approved skipping `spikes/codex-lockdown/codex-app-server/_generated/**` in `.oxlintrc.json` (`ignorePatterns`), while the type check still covers it.
 
 ### The React plugin
 
