@@ -16,6 +16,7 @@ import {
   chooseActiveModel,
   probeCodexOverview,
   runCodexSignIn,
+  runnableModels,
 } from "../../src/main/codex-settings.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-codex-settings-"));
@@ -104,4 +105,13 @@ void test("runCodexSignIn starts no Codex when Cancel comes while it prepares it
   assert.equal(await outcome, "cancelled");
   assert.equal(existsSync(started), false);
   assert.deepEqual(readdirSync(runsDir), []);
+});
+
+void test("runnableModels offers only the models in the catalog a locked run starts from", () => {
+  const listed = [
+    { id: "gpt-6.2-sol", displayName: "GPT-6.2-Sol", isDefault: true },
+    { id: "gpt-6.3-nova", displayName: "GPT-6.3-Nova", isDefault: false },
+  ];
+  const bundled = { models: [{ slug: "gpt-6.2-sol", shell_type: "local" }, { slug: "gpt-5" }] };
+  assert.deepEqual(runnableModels(listed, bundled), [listed[0]]);
 });
