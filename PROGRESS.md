@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `codex-settings-and-launch-ux` (pull request 150): Settings as T3 Code's Providers screen for seven providers (owner, 2026-12-06). Only Codex runs applications (Next 73). Step now: council and CodeRabbit fixes are in; answer the rest on 150.
+Now: `codex-settings-and-launch-ux` (pull request 150): Settings as T3 Code's Providers screen for seven providers (owner, 2026-12-06). Only Codex runs applications (Next 73). Step now: fixes are in; answer the other reviews on 150.
 
 ## Next
 
@@ -86,7 +86,7 @@ Now: `codex-settings-and-launch-ux` (pull request 150): Settings as T3 Code's Pr
 72. Optional lockdown hardening without version pinning (council on 149): verify `thread/start`'s returned `sandbox` and `approvalPolicy`, or move `lockedCatalog` to an allow-list, if the owner wants extra runtime checks across Codex versions.
 73. Run Claude Code, Antigravity, OpenCode, Grok Build, Kiro and Pi, each with its client, lockdown and sign-in check in a pull request of its own (rule 28), starting from T3 Code's driver for it. Each CLI answered ACP's `initialize` on 2026-12-06, the desktop apps' copies too, and Claude Code answered its Agent SDK's (Questions 39).
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
-75. For Windows builds (council on 150): run a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, a saved Codex path only as `.exe`, and the Install test off the real `%LOCALAPPDATA%`.
+75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
 
 ## Questions
 
