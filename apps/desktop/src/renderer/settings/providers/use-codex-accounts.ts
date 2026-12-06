@@ -58,7 +58,7 @@ export function useAccountActions(state: SettingsState, signIn: (account: string
   const onAddAccount = useCallback(
     async (request: CodexAccountAdd): Promise<AddOutcome> => {
       const added = await window.applycalm.addCodexAccount(request);
-      if (added.kind === "noFolder") return "noFolder";
+      if (added.kind !== "added") return added.kind;
       await saveWith(() => Promise.resolve(added.settings));
       location.hash = `settings/codex/${added.id}`;
       // A home ApplyCalm made has no sign-in yet. A home the person named has its own.

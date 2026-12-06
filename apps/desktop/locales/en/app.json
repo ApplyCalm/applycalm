@@ -108,6 +108,7 @@
       "accountHomeLabel": "Codex folder",
       "accountHomeHelp": "Leave it empty and ApplyCalm makes a new folder for this account. Or pick a folder Codex already uses.",
       "noFolder": "No folder is at this path. Pick a folder that exists, or leave the field empty.",
+      "homeInData": "This folder is in ApplyCalm's own data. Pick a folder outside it, or leave the field empty.",
       "addFailed": "ApplyCalm could not add the account. Try again.",
       "cancelAdd": "Cancel",
       "nameRow": "Name",

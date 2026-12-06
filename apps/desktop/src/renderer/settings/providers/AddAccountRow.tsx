@@ -8,7 +8,7 @@ import { SettingsRow } from "./SettingsRow.tsx";
 // A quiet button that is off looks sunken, so it does not read as one the person can press.
 const OFF = "disabled:bg-sunken disabled:text-ink-muted";
 
-export type AddOutcome = "added" | "noFolder";
+export type AddOutcome = "added" | "noFolder" | "inData";
 
 interface AccountsRowProps {
   /** Adds the account. The page then shows it, so the person can sign in there. */
@@ -45,7 +45,7 @@ export function AccountsRow(props: AccountsRowProps) {
   );
 }
 
-type Problem = "none" | "noFolder" | "failed";
+type Problem = "none" | "noFolder" | "inData" | "failed";
 
 type FormProps = AccountsRowProps & { readonly onClose: () => void };
 
@@ -62,7 +62,7 @@ function useAddForm({ onAdd, onBrowseHome, onClose }: FormProps) {
     try {
       const outcome = await onAdd({ name: name.trim(), ...(named === "" ? {} : { home: named }) });
       if (outcome === "added") onClose();
-      else setProblem("noFolder");
+      else setProblem(outcome);
     } catch (error: unknown) {
       // The person sees that no account was added. The cause goes to the developer console.
       console.error(error);
@@ -104,7 +104,13 @@ function AddAccountForm(props: FormProps) {
         description={t("settings.providers.accountHomeHelp")}
         defaultValue={home.text}
         name="codex-account-home"
-        error={problem === "noFolder" ? t("settings.providers.noFolder") : undefined}
+        error={
+          problem === "noFolder"
+            ? t("settings.providers.noFolder")
+            : problem === "inData"
+              ? t("settings.providers.homeInData")
+              : undefined
+        }
         onChange={typeHome}
         disabled={off}
       />
