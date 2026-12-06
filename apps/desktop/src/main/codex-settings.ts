@@ -5,7 +5,11 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { makeCodexClient } from "@applycalm/harness-bridge/codex/client";
-import { lockedAnswer, probeLaunchArguments } from "@applycalm/harness-bridge/codex/lockdown";
+import {
+  Catalog,
+  lockedAnswer,
+  probeLaunchArguments,
+} from "@applycalm/harness-bridge/codex/lockdown";
 import { startCodex } from "@applycalm/harness-bridge/codex/process";
 import {
   type CodexModelOption,
@@ -13,7 +17,7 @@ import {
   parseCodexVersion,
   startCodexChatGptLogin,
 } from "@applycalm/harness-bridge/codex/probe";
-import { Cause, Effect, Exit, Fiber, Option, Result } from "effect";
+import { Cause, Effect, Exit, Fiber, Option, Result, Schema } from "effect";
 import type { CodexOverview } from "../shared/settings-info.ts";
 import { isMissing } from "./file-errors.ts";
 
@@ -33,6 +37,25 @@ export function chooseActiveModel(
   if (configured !== "") return configured;
   return models.find((item) => item.isDefault)?.id ?? null;
 }
+
+/** The models Codex lists that a locked run can start: those in the catalog its Codex carries. */
+export function runnableModels(
+  listed: readonly CodexModelOption[],
+  bundled: typeof Catalog.Type,
+): readonly CodexModelOption[] {
+  const slugs = new Set(bundled.models.map((entry) => entry["slug"]));
+  return listed.filter((model) => slugs.has(model.id));
+}
+
+/** The catalog a locked run takes its model from, which `model/list` may list more than. */
+const bundledCatalog = (program: string, cwd: string, env: Readonly<Record<string, string>>) =>
+  Effect.tryPromise(() =>
+    runFile(program, ["debug", "models", "--bundled"], { cwd, env, maxBuffer: 64 * 1024 * 1024 }),
+  ).pipe(
+    Effect.flatMap((printed) =>
+      Schema.decodeUnknownEffect(Schema.fromJsonString(Catalog))(printed.stdout),
+    ),
+  );
 
 export interface ProbeOverviewInput {
   /** The Codex the caller found, or null when it found none. */
@@ -102,7 +125,9 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
           env: input.env,
         });
         const client = yield* makeCodexClient(transport, lockedAnswer);
-        return yield* inspectCodex(client, cwd);
+        const info = yield* inspectCodex(client, cwd);
+        const bundled = yield* bundledCatalog(binaryPath, cwd, input.env);
+        return { ...info, runnable: runnableModels(info.models, bundled) };
       }),
     ).pipe(Effect.timeoutOption(PROBE_TIMEOUT_MS));
     const outcome = await Effect.runPromise(Effect.result(program));
@@ -119,7 +144,7 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
       accountKind: info.accountKind,
       selectedModel: input.selectedModel,
       activeModel: chooseActiveModel(input.selectedModel, info.configuredModel, info.models),
-      models: info.models,
+      models: info.runnable,
       checkedAt: new Date().toISOString(),
     };
   } finally {
