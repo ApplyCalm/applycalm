@@ -126,7 +126,7 @@ function AgentChanged({ item }: { readonly item: Extract<FeedItem, { kind: "took
   return (
     <p data-part="agent-changed" className="flex items-baseline gap-2 text-small">
       <When at={item.at} />
-      <Icon icon={ArrowRightLeft} className="mt-0.5 self-start text-ink-muted" />
+      <Icon icon={ArrowRightLeft} pointing className="mt-0.5 self-start text-ink-muted" />
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span>{t("feed.agentChanged")}</span>
         <span className="flex min-w-0 text-ink-muted">
