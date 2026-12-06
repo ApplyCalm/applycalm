@@ -19,6 +19,7 @@ import { serveApplications } from "./applications-ipc.ts";
 import { serveBrowser, type ServedBrowser } from "./browser.ts";
 import { runAccount } from "./codex-accounts.ts";
 import { serveCodexAccounts } from "./codex-accounts-ipc.ts";
+import { codexSignIns } from "./codex-sign-ins.ts";
 import { runProviderStore } from "./codex-provider.ts";
 import { runAgent } from "./run-agent.ts";
 import { facesIn } from "./cv-fonts.ts";
@@ -217,6 +218,7 @@ async function runSetup(
     searchRoots: roots,
     providers: runProviderStore(data, currentSettings),
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
+    settings: currentSettings,
     playbooks,
     ownSetup: () => currentSettings().ownSetup === true,
   };
@@ -253,8 +255,9 @@ function serveJobRuns(
   const runs = jobRuns({ ...setup, workspace, folder, tab: setup.tab, changed });
   const files = { workspace, folder, ...print };
   const watch = postingWatch({ workspace, settle: runs.settle, changed });
-  const { agentOf, tab, currentTab, held } = setup;
-  serveJobs(window, { runs, watch, workspace, agentOf, files, changed, tab, currentTab, held });
+  const { agentOf, settings, tab, currentTab, held } = setup;
+  const served = { runs, watch, workspace, agentOf, settings, files, changed, tab, currentTab };
+  serveJobs(window, { ...served, held });
   watchDaily(watch);
   return runs;
 }
@@ -299,7 +302,8 @@ async function start(): Promise<void> {
   caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
   serveSettings(window, loaded, settings, text);
-  serveCodexAccounts(window, app.getPath("userData"), settings);
+  const signIns = codexSignIns();
+  serveCodexAccounts(window, app.getPath("userData"), settings, signIns);
   const folder = join(app.getPath("userData"), "workspace");
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
@@ -341,6 +345,7 @@ async function start(): Promise<void> {
     codexEnv: setup.codexEnv,
     searchRoots: setup.searchRoots,
     settings: () => settings.current(),
+    signIns,
   });
   runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);

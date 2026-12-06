@@ -19,14 +19,19 @@ import {
   withAccount,
   withoutAccount,
 } from "./codex-accounts.ts";
+import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 
-/** Serves the account actions. `data` is ApplyCalm's data folder, where account folders go. */
+/**
+ * Serves the account actions. `data` is ApplyCalm's data folder, where account folders go, and
+ * Remove ends a sign-in to the account it removes before it deletes the account's home.
+ */
 export function serveCodexAccounts(
   window: BrowserWindow,
   data: string,
   keeper: SettingsKeeper,
+  signIns: CodexSignIns,
 ): void {
   handle(window, CHANNELS.addCodexAccount, CodexAccountAddSchema, async (request) => {
     roomForAccount(keeper.current());
@@ -46,6 +51,7 @@ export function serveCodexAccounts(
     keeper.edit((current) => renameAccount(current, id, name)),
   );
   handle(window, CHANNELS.removeCodexAccount, CodexAccountIdSchema, async (id) => {
+    await signIns.endFor(id);
     const settings = await keeper.edit((current) => withoutAccount(current, id));
     await deleteAccountFolder(data, id);
     return settings;
