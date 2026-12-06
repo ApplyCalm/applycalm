@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `remove-codex-version-pin`: removed exact Codex version pinning per owner decision on 2026-12-06 so ApplyCalm accepts any installed Codex version (rule 28 standalone change). Next: launch window size, macOS PATH lookup, and T3-style Codex settings.
+Now: `remove-codex-version-pin`: removed exact Codex version pinning per owner decision on 2026-12-06 and closed Round 1 and Round 2 council findings (rule 28 standalone change). Next: launch window size, macOS PATH lookup, and T3-style Codex settings.
 
 ## Next
 
