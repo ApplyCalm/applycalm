@@ -1,0 +1,95 @@
+// Maya's providers: Codex signed in, two others installed, the rest not found.
+import type { ProviderOverview, ProvidersOverview } from "../../../shared/providers.ts";
+import type { CodexOverview } from "../../../shared/settings-info.ts";
+import { at } from "./time.ts";
+
+const CHECKED = at(11, 18).toISOString();
+const CODEX_PATH = "/Users/maya/.local/bin/codex";
+
+const missing = (id: ProviderOverview["id"], installable: boolean): ProviderOverview => ({
+  id,
+  state: "missing",
+  version: "",
+  binaryPath: null,
+  foundIn: null,
+  desktopApp: false,
+  installable,
+});
+
+export const PROVIDERS: ProvidersOverview = {
+  checkedAt: CHECKED,
+  providers: [
+    {
+      id: "codex",
+      state: "found",
+      version: "0.174.0",
+      binaryPath: CODEX_PATH,
+      foundIn: "vendor",
+      desktopApp: false,
+      installable: true,
+    },
+    {
+      id: "claude",
+      state: "found",
+      version: "2.1.4",
+      binaryPath: "/Users/maya/.local/bin/claude",
+      foundIn: "vendor",
+      desktopApp: true,
+      installable: true,
+    },
+    { ...missing("antigravity", true), desktopApp: true },
+    {
+      id: "opencode",
+      state: "found",
+      version: "1.14.2",
+      binaryPath: "/opt/homebrew/bin/opencode",
+      foundIn: "path",
+      desktopApp: false,
+      installable: true,
+    },
+    missing("grok", true),
+    missing("kiro", false),
+    missing("pi", false),
+  ],
+};
+
+/** A computer where ApplyCalm finds no provider, though Antigravity's desktop app is there. */
+export const NO_PROVIDERS: ProvidersOverview = {
+  checkedAt: CHECKED,
+  providers: PROVIDERS.providers.map((provider) => ({
+    ...missing(provider.id, provider.installable),
+    desktopApp: provider.id === "antigravity",
+  })),
+};
+
+export const CODEX: CodexOverview = {
+  state: "ready",
+  binaryPath: CODEX_PATH,
+  configuredPath: null,
+  version: "0.174.0",
+  signedIn: true,
+  accountKind: "chatgpt",
+  selectedModel: null,
+  activeModel: "gpt-6.2-sol",
+  models: [
+    { id: "gpt-6.2-sol", displayName: "GPT-6.2-Sol", isDefault: true },
+    { id: "gpt-6.2-astra", displayName: "GPT-6.2-Astra", isDefault: false },
+  ],
+  checkedAt: CHECKED,
+};
+
+export const CODEX_SIGNED_OUT: CodexOverview = {
+  ...CODEX,
+  state: "signedOut",
+  signedIn: false,
+  accountKind: null,
+};
+
+export const CODEX_MISSING: CodexOverview = {
+  ...CODEX_SIGNED_OUT,
+  state: "missing",
+  binaryPath: null,
+  version: "",
+  activeModel: null,
+  models: [],
+};

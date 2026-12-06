@@ -1,5 +1,6 @@
 // The desktop app's main process: one window that shows the interface from the app's own files.
 import { mkdir, readFile, rm } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, session } from "electron";
@@ -40,6 +41,8 @@ import { type JobRuns, jobRuns } from "./job-run.ts";
 import { postingWatch, watchDaily } from "./posting-watch.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { serveProfile } from "./profile-ipc.ts";
+import { PROVIDERS } from "./provider-catalog.ts";
+import { findTool, searchRoots } from "./provider-find.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
@@ -70,7 +73,12 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 // Tests start the app in the background, so it never takes the owner's focus (AGENTS.md rule 1).
-const { background: inBackground, userData, fail } = testRun(process.env, APPLYCALM_TEST_BUILD);
+const {
+  background: inBackground,
+  userData,
+  fail,
+  providerRoot,
+} = testRun(process.env, APPLYCALM_TEST_BUILD);
 if (userData !== undefined) app.setPath("userData", userData);
 if (inBackground && process.platform === "darwin") app.setActivationPolicy("accessory");
 // A dev build keeps its data apart from a person's build, and trusts its own dev server only.
@@ -171,19 +179,28 @@ async function runSetup(
   const data = app.getPath("userData");
   const runs = join(data, "runs");
   await mkdir(runs, { recursive: true });
-  const env = desktopCodexEnv(process.env, data);
+  const env = desktopCodexEnv(process.env);
+  const roots = searchRoots({
+    path: env["PATH"] ?? "",
+    home: env["HOME"] ?? homedir(),
+    providerRoot,
+    platform: process.platform,
+  });
   const turns = await fakeTurns(process.env, APPLYCALM_TEST_BUILD);
   return {
     harness: importHarness(turns, env, {
       told: fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
       heard: fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
+      // The runs use the Codex Settings finds, so Settings never says ready for another one.
       codex: () => {
         const current = currentSettings();
-        return { program: current.codexPath, model: current.codexModel };
+        const found = findTool(PROVIDERS.codex, roots, current.codexPath ?? null);
+        return { program: found?.path ?? current.codexPath, model: current.codexModel };
       },
     }),
     runs,
     codexEnv: env,
+    searchRoots: roots,
     providers: providerStore(join(data, "codex-provider.json")),
     playbooks,
     ownSetup: () => currentSettings().ownSetup === true,
@@ -307,9 +324,9 @@ async function start(): Promise<void> {
   serveSettingsInfo(window, {
     workspace,
     folder,
-    userData: app.getPath("userData"),
     runsDir: setup.runs,
     codexEnv: setup.codexEnv,
+    searchRoots: setup.searchRoots,
     settings: () => settings.current(),
   });
   runs = serveJobRuns(window, workspace, setup, { messages: text, faces });

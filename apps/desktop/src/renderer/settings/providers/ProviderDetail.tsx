@@ -1,0 +1,197 @@
+import { Download, ExternalLink } from "lucide-react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@applycalm/ui";
+import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts";
+import { StatusLine, Version } from "./ProvidersPanel.tsx";
+import { type CheckPhase, providerStatus } from "./provider-status.ts";
+import { foundInWords, type ProviderStatus, providerName } from "./provider-words.ts";
+import { SettingsRow } from "./SettingsRow.tsx";
+
+/** What the last install or sign-in said, under the status row. */
+export type ProviderNotice =
+  | "installingHint"
+  | "installed"
+  | "installFailed"
+  | "signingInHint"
+  | "signedInDone"
+  | "signInCancelled"
+  | "signInFailed";
+
+const FAILURES: ReadonlySet<ProviderNotice> = new Set(["installFailed", "signInFailed"]);
+
+export function NoticeLine({
+  notice,
+  name,
+}: {
+  readonly notice: ProviderNotice;
+  readonly name: string;
+}) {
+  const { t } = useTranslation();
+  const words: Record<ProviderNotice, string> = {
+    installingHint: t("settings.providers.installingHint", { name }),
+    installed: t("settings.providers.installed", { name }),
+    installFailed: t("settings.providers.installFailed"),
+    signingInHint: t("settings.providers.signingInHint"),
+    signedInDone: t("settings.providers.signedInDone"),
+    signInCancelled: t("settings.providers.signInCancelled"),
+    signInFailed: t("settings.providers.signInFailed"),
+  };
+  const failed = FAILURES.has(notice);
+  return (
+    <p role={failed ? "alert" : "status"} className={failed ? "text-danger" : "text-ink-muted"}>
+      {words[notice]}
+    </p>
+  );
+}
+
+interface DetailHeaderProps {
+  readonly id: ProviderId;
+  readonly version: string;
+  readonly status: ProviderStatus;
+}
+
+/** The selected provider's name, version and status, over its rows. */
+export function DetailHeader({ id, version, status }: DetailHeaderProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-3">
+      <h3 className="text-heading font-medium text-ink">{providerName(t, id)}</h3>
+      <Version version={version} />
+      <span className="ms-auto">
+        <StatusLine status={status} />
+      </span>
+    </div>
+  );
+}
+
+/** Where ApplyCalm found the provider's tool, and how. */
+export function LocationRow({
+  provider,
+  children,
+}: {
+  readonly provider: ProviderOverview;
+  readonly children?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const name = providerName(t, provider.id);
+  const found =
+    provider.binaryPath === null || provider.foundIn === null ? undefined : (
+      <span className="flex flex-col gap-0.5">
+        <span>{foundInWords(t, provider.foundIn, name)}</span>
+        <bdi dir="ltr" className="break-all text-ink">
+          {provider.binaryPath}
+        </bdi>
+      </span>
+    );
+  if (found === undefined && children === undefined) return null;
+  return (
+    <SettingsRow title={t("settings.providers.locationRow")} description={found} part="location">
+      {children}
+    </SettingsRow>
+  );
+}
+
+/** Whether ApplyCalm runs applications with this provider in this version. */
+export function RunsRow({ id }: { readonly id: ProviderId }) {
+  const { t } = useTranslation();
+  const words =
+    id === "codex"
+      ? t("settings.providers.runsYes")
+      : t("settings.providers.runsNotYet", { name: providerName(t, id) });
+  return <SettingsRow title={t("settings.providers.runsRow")} description={words} />;
+}
+
+/** What the status row says about a provider ApplyCalm only finds. */
+export function foundWords(t: ReturnType<typeof useTranslation>["t"], provider: ProviderOverview) {
+  if (provider.state === "found") return t("settings.providers.state.found");
+  if (provider.state === "error") return t("settings.providers.state.error");
+  return provider.desktopApp
+    ? t("settings.providers.state.missingDesktop")
+    : t("settings.providers.state.missing");
+}
+
+interface InstallButtonsProps {
+  readonly installable: boolean;
+  readonly installing: boolean;
+  readonly onInstall: () => void;
+  readonly onGuide: () => void;
+}
+
+/** Install through the vendor's own script, or the vendor's guide when there is no script. */
+export function InstallButtons({
+  installable,
+  installing,
+  onInstall,
+  onGuide,
+}: InstallButtonsProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {installable ? (
+        <Button kind="main" size="small" icon={Download} disabled={installing} onClick={onInstall}>
+          {installing ? t("settings.providers.installing") : t("settings.providers.install")}
+        </Button>
+      ) : null}
+      <Button size="small" icon={ExternalLink} onClick={onGuide}>
+        {t("settings.providers.openGuide")}
+      </Button>
+    </>
+  );
+}
+
+interface ProviderDetailProps {
+  readonly provider: ProviderOverview;
+  readonly phase: CheckPhase;
+  readonly installing: boolean;
+  readonly notice: ProviderNotice | undefined;
+  readonly onInstall: () => void;
+  readonly onGuide: () => void;
+}
+
+/** A provider ApplyCalm finds and installs, and does not run applications with yet. */
+export function ProviderDetail(props: ProviderDetailProps) {
+  const { provider, phase, notice } = props;
+  const { t } = useTranslation();
+  const name = providerName(t, provider.id);
+  const words =
+    phase === "checking"
+      ? t("settings.providers.checking")
+      : phase === "failed"
+        ? t("settings.providers.checkFailed")
+        : foundWords(t, provider);
+  const description = (
+    <div className="flex flex-col gap-1">
+      <p>{words}</p>
+      {notice === undefined ? null : <NoticeLine notice={notice} name={name} />}
+    </div>
+  );
+  const control =
+    phase === "answered" && provider.state === "missing" ? (
+      <InstallButtons
+        installable={provider.installable}
+        installing={props.installing}
+        onInstall={props.onInstall}
+        onGuide={props.onGuide}
+      />
+    ) : undefined;
+  return (
+    <>
+      <DetailHeader
+        id={provider.id}
+        version={provider.version}
+        status={providerStatus(provider, phase)}
+      />
+      <div className="flex flex-col divide-y divide-line">
+        <SettingsRow
+          title={t("settings.providers.statusRow")}
+          description={description}
+          control={control}
+          part="status"
+        />
+        <LocationRow provider={provider} />
+        <RunsRow id={provider.id} />
+      </div>
+    </>
+  );
+}

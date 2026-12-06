@@ -1,0 +1,136 @@
+// Finds a provider's command line tool where a person may have it: on the PATH, in the folder the
+// vendor's install script uses, or inside the vendor's desktop app. Every root is passed in.
+import { execFile } from "node:child_process";
+import { accessSync, constants, existsSync, statSync } from "node:fs";
+import { delimiter, join } from "node:path";
+import { promisify } from "node:util";
+import type { FoundIn } from "../shared/providers.ts";
+import { isMissing } from "./file-errors.ts";
+
+const runFile = promisify(execFile);
+const VERSION_TIMEOUT_MS = 5000;
+
+/** Where to look. Tests pass temporary folders, so they never see the person's own tools. */
+export interface SearchRoots {
+  readonly pathDirs: readonly string[];
+  readonly home: string;
+  /** The folders that hold desktop apps, such as /Applications and ~/Applications. */
+  readonly appDirs: readonly string[];
+  readonly platform: NodeJS.Platform;
+}
+
+/**
+ * The person's own folders: the PATH the app gives Codex, their home folder and, on a Mac, the
+ * application folders. A test build that names a provider root looks only inside it.
+ */
+export function searchRoots(input: {
+  readonly path: string;
+  readonly home: string;
+  readonly providerRoot: string | undefined;
+  readonly platform: NodeJS.Platform;
+}): SearchRoots {
+  const { providerRoot: root, platform } = input;
+  if (root !== undefined) {
+    const appDirs = [join(root, "Applications")];
+    return { pathDirs: [join(root, "bin")], home: join(root, "home"), appDirs, platform };
+  }
+  const sep = platform === "win32" ? ";" : delimiter;
+  const pathDirs = input.path.split(sep).filter((dir) => dir !== "");
+  const appDirs = platform === "darwin" ? ["/Applications", join(input.home, "Applications")] : [];
+  return { pathDirs, home: input.home, appDirs, platform };
+}
+
+/** How one provider's tool is named and where its vendor puts it. */
+export interface ToolSpec {
+  readonly binaries: readonly string[];
+  /** Folders under the home folder where the vendor's install script puts the tool. */
+  readonly vendorDirs: readonly string[];
+  /** The vendor's desktop app bundles, by name inside an application folder. */
+  readonly desktopApps: readonly string[];
+  /** Paths of the tool a desktop app ships, which runs without opening the app's window. */
+  readonly desktopClis: (roots: SearchRoots) => readonly string[];
+}
+
+export interface Found {
+  readonly path: string;
+  readonly foundIn: FoundIn;
+}
+
+/** True when `candidate` is a file this process may run. */
+export function isRunnable(candidate: string, platform: NodeJS.Platform): boolean {
+  try {
+    if (!statSync(candidate).isFile()) return false;
+    accessSync(candidate, platform === "win32" ? constants.F_OK : constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function namesOf(spec: ToolSpec, platform: NodeJS.Platform): readonly string[] {
+  if (platform !== "win32") return spec.binaries;
+  return spec.binaries.flatMap((name) => [`${name}.cmd`, `${name}.exe`, name]);
+}
+
+function firstIn(dirs: readonly string[], names: readonly string[], roots: SearchRoots) {
+  for (const dir of dirs) {
+    for (const name of names) {
+      const candidate = join(dir, name);
+      if (isRunnable(candidate, roots.platform)) return { dir, path: candidate };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The tool the person set, when they set one, and otherwise the first found on the PATH, then in
+ * the vendor's folder, then inside the desktop app. A PATH folder that is the vendor's own folder
+ * counts as the vendor's.
+ */
+export function findTool(
+  spec: ToolSpec,
+  roots: SearchRoots,
+  configured: string | null,
+): Found | null {
+  const chosen = configured?.trim() ?? "";
+  if (chosen !== "") {
+    return isRunnable(chosen, roots.platform) ? { path: chosen, foundIn: "configured" } : null;
+  }
+  const names = namesOf(spec, roots.platform);
+  const vendorDirs = spec.vendorDirs.map((dir) => join(roots.home, dir));
+  const onPath = firstIn(roots.pathDirs, names, roots);
+  if (onPath !== undefined) {
+    return { path: onPath.path, foundIn: vendorDirs.includes(onPath.dir) ? "vendor" : "path" };
+  }
+  const inVendor = firstIn(vendorDirs, names, roots);
+  if (inVendor !== undefined) return { path: inVendor.path, foundIn: "vendor" };
+  const inApp = spec.desktopClis(roots).find((path) => isRunnable(path, roots.platform));
+  return inApp === undefined ? null : { path: inApp, foundIn: "desktopApp" };
+}
+
+/** True when one of the vendor's desktop apps is in an application folder. */
+export function hasDesktopApp(spec: ToolSpec, roots: SearchRoots): boolean {
+  return roots.appDirs.some((dir) => spec.desktopApps.some((app) => existsSync(join(dir, app))));
+}
+
+/** The first version number a tool prints, such as 0.174.0 from "codex-cli 0.174.0". */
+export function parseToolVersion(printed: string): string {
+  return /\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.]+)?/.exec(printed)?.[0] ?? "";
+}
+
+export type VersionRead =
+  | { readonly kind: "ok"; readonly version: string }
+  | { readonly kind: "missing" | "error" };
+
+/** Runs the tool with --version. A tool that is gone is missing; one that fails is an error. */
+export async function readToolVersion(
+  path: string,
+  env: Readonly<Record<string, string>>,
+): Promise<VersionRead> {
+  try {
+    const { stdout } = await runFile(path, ["--version"], { env, timeout: VERSION_TIMEOUT_MS });
+    return { kind: "ok", version: parseToolVersion(stdout) };
+  } catch (error) {
+    return { kind: isMissing(error) ? "missing" : "error" };
+  }
+}

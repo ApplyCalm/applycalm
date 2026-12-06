@@ -30,18 +30,6 @@ export const CodexOverviewSchema = Schema.Struct({
 export type CodexOverview = typeof CodexOverviewSchema.Type;
 export const parseCodexOverview = Schema.decodeUnknownSync(CodexOverviewSchema);
 
-export const CodexInstallResultSchema = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("installed"),
-    binaryPath: Schema.String,
-    overview: CodexOverviewSchema,
-  }),
-  Schema.Struct({ kind: Schema.Literal("manual"), url: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal("failed") }),
-]);
-export type CodexInstallResult = typeof CodexInstallResultSchema.Type;
-export const parseCodexInstallResult = Schema.decodeUnknownSync(CodexInstallResultSchema);
-
 export const CodexSignInResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("signedIn"), overview: CodexOverviewSchema }),
   Schema.Struct({ kind: Schema.Literal("cancelled") }),

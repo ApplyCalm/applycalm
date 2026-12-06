@@ -1,0 +1,59 @@
+// The words and marks of the Providers section, each from a message key written out in full.
+import type { TFunction } from "i18next";
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  LoaderCircle,
+  type LucideIcon,
+} from "lucide-react";
+import type { FoundIn, ProviderId } from "../../../shared/providers.ts";
+
+/** What a row of the provider list says about the provider. */
+export type ProviderStatus = "ready" | "signedOut" | "found" | "missing" | "error" | "checking";
+
+export function providerName(t: TFunction, id: ProviderId): string {
+  const names: Record<ProviderId, string> = {
+    codex: t("settings.providers.names.codex"),
+    claude: t("settings.providers.names.claude"),
+    antigravity: t("settings.providers.names.antigravity"),
+    opencode: t("settings.providers.names.opencode"),
+    grok: t("settings.providers.names.grok"),
+    kiro: t("settings.providers.names.kiro"),
+    pi: t("settings.providers.names.pi"),
+  };
+  return names[id];
+}
+
+export function statusWord(t: TFunction, status: ProviderStatus): string {
+  const words: Record<ProviderStatus, string> = {
+    ready: t("settings.providers.status.ready"),
+    signedOut: t("settings.providers.status.signedOut"),
+    found: t("settings.providers.status.found"),
+    missing: t("settings.providers.status.missing"),
+    error: t("settings.providers.status.error"),
+    checking: t("settings.providers.status.checking"),
+  };
+  return words[status];
+}
+
+/** The mark beside a status word, and its colour. The word carries the meaning. */
+export const STATUS_MARKS: Record<ProviderStatus, { icon: LucideIcon; tone: string }> = {
+  ready: { icon: CircleCheck, tone: "text-success" },
+  signedOut: { icon: CircleAlert, tone: "text-attention" },
+  found: { icon: CircleCheck, tone: "text-ink-muted" },
+  missing: { icon: CircleDashed, tone: "text-ink-muted" },
+  error: { icon: CircleX, tone: "text-danger" },
+  checking: { icon: LoaderCircle, tone: "text-ink-muted" },
+};
+
+export function foundInWords(t: TFunction, foundIn: FoundIn, name: string): string {
+  const words: Record<FoundIn, string> = {
+    path: t("settings.providers.foundIn.path"),
+    vendor: t("settings.providers.foundIn.vendor", { name }),
+    desktopApp: t("settings.providers.foundIn.desktopApp", { name }),
+    configured: t("settings.providers.foundIn.configured"),
+  };
+  return words[foundIn];
+}

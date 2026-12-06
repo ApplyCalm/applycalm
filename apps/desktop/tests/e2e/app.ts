@@ -282,6 +282,13 @@ export const fakeTasksFile = (userData: string): string => join(userData, "fake-
 /** Where the fake harness writes what each of its calls was answered, one JSON line each. */
 export const fakeRepliesFile = (userData: string): string => join(userData, "fake-replies.jsonl");
 
+/**
+ * The folder that stands in for the PATH, the home folder and the application folders when the
+ * app on `userData` looks for providers' tools, so no test runs the person's own Codex or Claude.
+ * A test plants made-up tools under its bin, home and Applications folders.
+ */
+export const providerRootOf = (userData: string): string => join(userData, "providers");
+
 /** Where the test build fails on cue (test-run.ts). */
 export interface Cues {
   readonly APPLYCALM_FAIL?: "start" | "moves";
@@ -299,6 +306,7 @@ function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
     APPLYCALM_FAKE_HARNESS: fakeHarnessFile(userData),
     APPLYCALM_FAKE_TASKS: fakeTasksFile(userData),
     APPLYCALM_FAKE_REPLIES: fakeRepliesFile(userData),
+    APPLYCALM_PROVIDER_ROOT: providerRootOf(userData),
     ...cues,
   };
 }

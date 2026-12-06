@@ -1,24 +1,24 @@
-// IPC handlers for Settings live sections: Codex setup, confirmed sites, export, and diagnostics.
+// IPC handlers for Settings live sections: providers, Codex setup, confirmed sites, export and
+// diagnostics.
 import { app, type BrowserWindow, clipboard, dialog, shell } from "electron";
 import { Schema } from "effect";
 import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { backupDatabase } from "@applycalm/core/storage";
 import { CHANNELS } from "../shared/bridge.ts";
+import { PROVIDER_IDS, ProviderIdSchema } from "../shared/providers.ts";
 import type { Settings } from "../shared/settings.ts";
 import {
   type CodexBinaryChoice,
-  type CodexInstallResult,
   type CodexSignInResult,
+  type CodexStatus,
   type ExportResult,
   SiteIdSchema,
 } from "../shared/settings-info.ts";
-import {
-  CODEX_INSTALL_GUIDE_URL,
-  installManagedCodex,
-  probeCodexOverview,
-  runCodexSignIn,
-} from "./codex-settings.ts";
+import { probeCodexOverview, runCodexSignIn } from "./codex-settings.ts";
 import { handle } from "./ipc.ts";
+import { PROVIDERS } from "./provider-catalog.ts";
+import { checkProvider, installProvider } from "./provider-check.ts";
+import { findTool, type SearchRoots } from "./provider-find.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
 import type { Workspace } from "./workspace.ts";
@@ -27,17 +27,20 @@ import { exportWorkspace } from "./workspace-export.ts";
 export interface SettingsInfoServices {
   readonly workspace: Workspace;
   readonly folder: string;
-  readonly userData: string;
   readonly runsDir: string;
   readonly codexEnv: Readonly<Record<string, string>>;
+  /** Where providers' tools are looked for: the person's own folders, or a test's. */
+  readonly searchRoots: SearchRoots;
   readonly settings: () => Settings;
 }
 
+/** The Codex Settings and the runs use: the path the person set, or the one ApplyCalm finds. */
 function codexConfig(services: SettingsInfoServices) {
   const current = services.settings();
   const configuredPath = current.codexPath?.trim() || null;
   const selectedModel = current.codexModel?.trim() || null;
-  return { program: configuredPath ?? "codex", configuredPath, selectedModel };
+  const found = findTool(PROVIDERS.codex, services.searchRoots, configuredPath);
+  return { binaryPath: found?.path ?? null, configuredPath, selectedModel };
 }
 
 function serveCodexSignIn(
@@ -56,7 +59,7 @@ function serveCodexSignIn(
     activeLogin = controller;
     try {
       const outcome = await runCodexSignIn({
-        program: codexConfig(services).program,
+        binaryPath: codexConfig(services).binaryPath,
         env: services.codexEnv,
         runsDir: services.runsDir,
         openBrowser: (url) => shell.openExternal(url),
@@ -71,7 +74,7 @@ function serveCodexSignIn(
 }
 
 function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices): void {
-  const [inspecting, installing] = [oneAtATime(), oneAtATime()];
+  const inspecting = oneAtATime();
   const overview = () =>
     inspecting.inTurn(() => {
       const cfg = codexConfig(services);
@@ -91,31 +94,44 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
         : { kind: "chosen", path: chosen };
     },
   );
-  handle(window, CHANNELS.openCodexInstallGuide, Schema.Undefined, async () => {
-    await shell.openExternal(CODEX_INSTALL_GUIDE_URL);
-  });
-  handle(window, CHANNELS.installCodex, Schema.Undefined, (): Promise<CodexInstallResult> =>
-    installing.inTurn(async (): Promise<CodexInstallResult> => {
-      const result = await installManagedCodex({
-        userData: services.userData,
-        env: services.codexEnv,
-      });
-      if (result.kind !== "installed") return result;
-      return { kind: "installed", binaryPath: result.binaryPath, overview: await overview() };
+  serveCodexSignIn(window, services, overview);
+}
+
+/** Serves every provider's check, its vendor's install script and its guide. */
+function serveProviders(window: BrowserWindow, services: SettingsInfoServices): void {
+  const [checking, installing] = [oneAtATime(), oneAtATime()];
+  const { searchRoots, codexEnv } = services;
+  handle(window, CHANNELS.getProviders, Schema.Undefined, () =>
+    checking.inTurn(async () => {
+      const configured = codexConfig(services).configuredPath;
+      const providers = await Promise.all(
+        PROVIDER_IDS.map((id) =>
+          checkProvider(PROVIDERS[id], searchRoots, codexEnv, id === "codex" ? configured : null),
+        ),
+      );
+      return { providers, checkedAt: new Date().toISOString() };
     }),
   );
-  serveCodexSignIn(window, services, overview);
+  handle(window, CHANNELS.installProvider, ProviderIdSchema, (id) =>
+    installing.inTurn(() => installProvider(PROVIDERS[id], searchRoots, codexEnv)),
+  );
+  handle(window, CHANNELS.openProviderGuide, ProviderIdSchema, async (id) => {
+    await shell.openExternal(PROVIDERS[id].guide);
+  });
 }
 
 /** Serves the Settings page's Codex setup, confirmed site list, export, and diagnostics. */
 export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoServices): void {
   const [probing, exporting] = [oneAtATime(), oneAtATime()];
   const probe = () =>
-    probing.inTurn(() =>
-      readCodexStatus(() => defaultCodexVersion(services.codexEnv, codexConfig(services).program)),
-    );
+    probing.inTurn(async (): Promise<CodexStatus> => {
+      const found = codexConfig(services).binaryPath;
+      if (found === null) return { kind: "missing" };
+      return readCodexStatus(() => defaultCodexVersion(services.codexEnv, found));
+    });
   handle(window, CHANNELS.getCodexStatus, Schema.Undefined, probe);
   serveCodexSetup(window, services);
+  serveProviders(window, services);
   handle(window, CHANNELS.listConfirmedSites, Schema.Undefined, async () => {
     const rows = await services.workspace(listConfirmedSites);
     return rows.map((row) => ({

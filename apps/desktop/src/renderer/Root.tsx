@@ -12,6 +12,8 @@ import { useWorkingOn } from "./frame/use-working-on.ts";
 import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
 import { SettingsPage } from "./settings/SettingsPage.tsx";
+import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
+import { providerInRoute } from "./settings/providers/provider-route.ts";
 import { type SettingsState, useSettings } from "./use-settings.ts";
 import { LiveWorkspace } from "./workspace/LiveWorkspace.tsx";
 import { NewWorkspace } from "./workspace/NewWorkspace.tsx";
@@ -35,8 +37,12 @@ interface PageProps {
 
 /** The app's own pages. It opens on a new application (DESIGN.md). */
 function AppPage({ route, state, setAside }: PageProps) {
-  if (route === "settings")
-    return <SettingsPage route={route} state={state} setAside={setAside} live />;
+  if (route === "settings" || route.startsWith("settings/")) {
+    const providers = <LiveProviders state={state} selected={providerInRoute(route).id} />;
+    return (
+      <SettingsPage route={route} state={state} setAside={setAside} providers={providers} live />
+    );
+  }
   if (route === "cv/import") return <ImportScreen route={route} state={state} />;
   if (route === "applications" || route.startsWith("applications/"))
     return <ApplicationsScreen route={route} state={state} />;

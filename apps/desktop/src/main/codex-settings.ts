@@ -1,8 +1,8 @@
-// Live Codex probe, binary resolution, managed local install, and native browser sign-in for Settings.
+// Codex's own check for Settings, which reads its sign-in and models, and its browser sign-in. The
+// caller finds the tool (provider-find.ts), so Settings and the runs use the same Codex.
 import { execFile } from "node:child_process";
-import { accessSync, constants, statSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { makeCodexClient } from "@applycalm/harness-bridge/codex/client";
 import { lockedAnswer, probeLaunchArguments } from "@applycalm/harness-bridge/codex/lockdown";
@@ -16,48 +16,10 @@ import {
 import { Cause, Effect, Exit, Fiber, Option, Result } from "effect";
 import type { CodexOverview } from "../shared/settings-info.ts";
 import { isMissing } from "./file-errors.ts";
-import { keepPrivate } from "./private-folder.ts";
 
 const runFile = promisify(execFile);
 const PROBE_TIMEOUT_MS = 15_000;
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
-const INSTALL_TIMEOUT_MS = 180_000;
-
-/** Official OpenAI Codex CLI install guide used when npm is not available on PATH. */
-export const CODEX_INSTALL_GUIDE_URL = "https://developers.openai.com/codex/cli";
-
-function isExecutableFile(candidate: string, platform: NodeJS.Platform): boolean {
-  try {
-    if (!statSync(candidate).isFile()) return false;
-    accessSync(candidate, platform === "win32" ? constants.F_OK : constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Resolves an explicit binary path or looks up `program` on `env.PATH`. */
-export function resolveExecutable(
-  program: string,
-  env: Readonly<Record<string, string>>,
-  platform: NodeJS.Platform = process.platform,
-): string | null {
-  const trimmed = program.trim();
-  if (trimmed === "") return null;
-  if (trimmed.includes("/") || trimmed.includes("\\")) {
-    return isExecutableFile(trimmed, platform) ? trimmed : null;
-  }
-  const sep = platform === "win32" ? ";" : delimiter;
-  const names = platform === "win32" ? [`${trimmed}.cmd`, `${trimmed}.exe`, trimmed] : [trimmed];
-  for (const dir of (env["PATH"] ?? "").split(sep)) {
-    if (dir === "") continue;
-    for (const name of names) {
-      const candidate = join(dir, name);
-      if (isExecutableFile(candidate, platform)) return candidate;
-    }
-  }
-  return null;
-}
 
 /** Picks the effective model: Settings override, then Codex config, then Codex default. */
 export function chooseActiveModel(
@@ -73,7 +35,8 @@ export function chooseActiveModel(
 }
 
 export interface ProbeOverviewInput {
-  readonly program: string;
+  /** The Codex the caller found, or null when it found none. */
+  readonly binaryPath: string | null;
   readonly configuredPath: string | null;
   readonly selectedModel: string | null;
   readonly env: Readonly<Record<string, string>>;
@@ -116,7 +79,7 @@ async function readVersionLine(
 
 /** Runs a live Codex probe (binary path, version, sign-in status, and models) for Settings. */
 export async function probeCodexOverview(input: ProbeOverviewInput): Promise<CodexOverview> {
-  const binaryPath = resolveExecutable(input.program, input.env);
+  const { binaryPath } = input;
   if (binaryPath === null) return emptyOverview(input, "missing", null, "");
   const versionRead = await readVersionLine(binaryPath, input.env);
   if (versionRead.kind !== "ok") {
@@ -164,40 +127,8 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
   }
 }
 
-export type ManagedInstallOutcome =
-  | { readonly kind: "installed"; readonly binaryPath: string }
-  | { readonly kind: "manual"; readonly url: string }
-  | { readonly kind: "failed" };
-
-/** Installs `@openai/codex` locally under `userData/tools/codex` when `npm` is available. */
-export async function installManagedCodex(options: {
-  readonly userData: string;
-  readonly env: Readonly<Record<string, string>>;
-  readonly platform?: NodeJS.Platform;
-}): Promise<ManagedInstallOutcome> {
-  const platform = options.platform ?? process.platform;
-  const npmPath = resolveExecutable("npm", options.env, platform);
-  if (npmPath === null) return { kind: "manual", url: CODEX_INSTALL_GUIDE_URL };
-  const toolsDir = join(options.userData, "tools", "codex");
-  keepPrivate(toolsDir);
-  try {
-    await runFile(
-      npmPath,
-      ["install", "--no-audit", "--no-fund", "--prefix", toolsDir, "@openai/codex"],
-      { env: options.env, timeout: INSTALL_TIMEOUT_MS },
-    );
-  } catch {
-    return { kind: "failed" };
-  }
-  const binName = platform === "win32" ? "codex.cmd" : "codex";
-  const binaryPath = join(toolsDir, "node_modules", ".bin", binName);
-  return isExecutableFile(binaryPath, platform)
-    ? { kind: "installed", binaryPath }
-    : { kind: "failed" };
-}
-
 export interface SignInCodexInput {
-  readonly program: string;
+  readonly binaryPath: string | null;
   readonly env: Readonly<Record<string, string>>;
   readonly runsDir: string;
   readonly openBrowser: (url: string) => Promise<void>;
@@ -209,7 +140,7 @@ export async function runCodexSignIn(
   input: SignInCodexInput,
 ): Promise<"signedIn" | "cancelled" | "failed"> {
   if (input.signal.aborted) return "cancelled";
-  const binaryPath = resolveExecutable(input.program, input.env);
+  const { binaryPath } = input;
   if (binaryPath === null) return "failed";
   await mkdir(input.runsDir, { recursive: true });
   const cwd = await mkdtemp(join(input.runsDir, "login-"));

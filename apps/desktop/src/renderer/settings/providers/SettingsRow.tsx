@@ -1,0 +1,42 @@
+import { type ReactNode, useId } from "react";
+
+interface SettingsRowProps {
+  readonly title: string;
+  readonly description?: ReactNode;
+  /** The row's buttons or picker, at the end of the row, or under the words when it is narrow. */
+  readonly control?: ReactNode;
+  /** A field or a line that needs the row's whole width, under its words. */
+  readonly children?: ReactNode;
+  readonly part?: string;
+}
+
+/**
+ * One setting: its name and what it does at the start, its control at the end, as T3 Code's rows.
+ * Under 32 rem the control drops under the words.
+ */
+export function SettingsRow({ title, description, control, children, part }: SettingsRowProps) {
+  const heading = useId();
+  return (
+    <div
+      role="group"
+      aria-labelledby={heading}
+      data-part={part}
+      className="@container/row flex flex-col gap-3 px-4 py-3"
+    >
+      <div className="flex flex-col gap-3 @min-[32rem]/row:grid @min-[32rem]/row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/row:items-center @min-[32rem]/row:gap-8">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h4 id={heading} className="text-body font-medium text-ink">
+            {title}
+          </h4>
+          {description === undefined ? null : (
+            <div className="text-small text-ink-muted">{description}</div>
+          )}
+        </div>
+        {control === undefined ? null : (
+          <div className="flex flex-wrap items-center gap-2">{control}</div>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}

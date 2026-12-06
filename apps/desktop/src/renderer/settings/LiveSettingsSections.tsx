@@ -4,7 +4,6 @@ import { Button, ContentText } from "@applycalm/ui";
 import type { ConfirmedSite } from "../../shared/settings-info.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
-import { CodexSettingsSection } from "./CodexSettingsSection.tsx";
 
 function SiteList({
   sites,
@@ -253,7 +252,6 @@ function AdvancedSection({ state }: { readonly state: SettingsState }) {
 export function LiveSettingsSections({ state }: { readonly state: SettingsState }) {
   return (
     <>
-      <CodexSettingsSection state={state} />
       <SitesSection />
       <DataSection />
       <AdvancedSection state={state} />
