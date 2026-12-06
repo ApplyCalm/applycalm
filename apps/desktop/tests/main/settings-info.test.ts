@@ -74,6 +74,8 @@ void test("buildDiagnostics includes runtime and Codex status with no personal p
   for (const untrusted of [
     "wrapper error for /Users/secret-person/codex",
     "example-user",
+    "1.2.3+example-user",
+    "1.2.3-example-user",
     "codex-cli",
     "",
   ]) {

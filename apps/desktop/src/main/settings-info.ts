@@ -6,7 +6,7 @@ import type { CodexStatus } from "../shared/settings-info.ts";
 import { isMissing } from "./file-errors.ts";
 
 const runFile = promisify(execFile);
-const SAFE_VERSION = /^\d+\.\d+(?:\.\d+)?(?:-[\w.+-]+)?(?:\+[\w.+-]+)?$/;
+const SAFE_VERSION = /^\d+\.\d+(?:\.\d+)?$/;
 
 /** Runs `codex --version` with a short timeout and returns stdout. */
 export async function defaultCodexVersion(env: Readonly<Record<string, string>>): Promise<string> {
