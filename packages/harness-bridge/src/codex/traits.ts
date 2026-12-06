@@ -77,8 +77,10 @@ export function modelTraits(entry: unknown): ModelTraits {
 const fromIds = (listed: typeof Entry.Type): Speed[] =>
   (listed.additional_speed_tiers ?? []).map((id) => ({ id, name: id }));
 
+// A model that lists no speeds offers no Standard either, as T3 Code shows it no speed to pick.
 const offersSpeed = (traits: ModelTraits, speed: string | null | undefined) =>
-  speed === STANDARD_SPEED || traits.speeds.some((offered) => offered.id === speed);
+  traits.speeds.length > 0 &&
+  (speed === STANDARD_SPEED || traits.speeds.some((offered) => offered.id === speed));
 
 /** The part of the person's choice the run's model offers, which the turn sends. */
 export function offeredChoice(traits: ModelTraits, chosen: ChosenTraits): TurnChoice {
