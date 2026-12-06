@@ -3,14 +3,17 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
+import { makeCodexClient } from "../../src/codex/client.ts";
 import {
   codexInstalled,
   CodexNotFound,
   CodexSignedOut,
+  inspectCodex,
   parseCodexVersion,
   probeCodex,
+  startCodexChatGptLogin,
 } from "../../src/codex/probe.ts";
-import { onSession } from "./replay.ts";
+import { onSession, replaySession } from "./replay.ts";
 
 // The sessions were recorded from Codex in stand-in homes, with the network shut.
 const HOME = "/stand-in/home";
@@ -32,6 +35,171 @@ void test("the model the person's config names is the one a run uses", async () 
 void test("with no model in the config, a run uses the one Codex marks its default", async () => {
   const model = await onSession("probe-default-model", (client) => probeCodex(client, HOME));
   assert.equal(model, "gpt-6.2-sol");
+});
+
+void test("probeCodex honors an explicit preferred model when signed in, and still refuses when signed out", async () => {
+  const chosen = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession([
+          {
+            from: "applycalm",
+            message: {
+              id: 0,
+              method: "initialize",
+              params: {
+                clientInfo: { name: "applycalm", title: null, version: "0.0.1" },
+                capabilities: { experimentalApi: true },
+              },
+            },
+          },
+          {
+            from: "codex",
+            message: {
+              id: 0,
+              result: {
+                userAgent: "codex/0.174.0",
+                codexHome: "/stand-in/home/.codex",
+                platformFamily: "unix",
+                platformOs: "macos",
+              },
+            },
+          },
+          { from: "applycalm", message: { method: "initialized" } },
+          { from: "applycalm", message: { id: 1, method: "account/read", params: {} } },
+          {
+            from: "codex",
+            message: { id: 1, result: { account: { type: "chatgpt" }, requiresOpenaiAuth: true } },
+          },
+        ]);
+        const client = yield* makeCodexClient(replay.transport);
+        const model = yield* probeCodex(client, HOME, "gpt-6.2-astra");
+        yield* replay.finished;
+        return model;
+      }),
+    ),
+  );
+  assert.equal(chosen, "gpt-6.2-astra");
+
+  const refused = await onSession("probe-signed-out", (client) =>
+    Effect.flip(probeCodex(client, HOME, "gpt-6.2-astra")),
+  );
+  assert.ok(refused instanceof CodexSignedOut, String(refused));
+});
+
+void test("inspectCodex reports account status and available models from the recorded sessions", async () => {
+  const signedIn = await onSession("probe-default-model", (client) => inspectCodex(client, HOME));
+  assert.equal(signedIn.signedIn, true);
+  assert.equal(signedIn.accountKind, "apiKey");
+  assert.equal(signedIn.configuredModel, null);
+  assert.ok(signedIn.models.length > 0);
+  assert.deepEqual(signedIn.models[0], {
+    id: "gpt-6.2-sol",
+    displayName: "GPT-6.2-Sol",
+    isDefault: true,
+  });
+
+  const signedOut = await onSession("probe-signed-out", (client) => inspectCodex(client, HOME));
+  assert.equal(signedOut.signedIn, false);
+  assert.equal(signedOut.accountKind, null);
+});
+
+const INIT_EXCHANGE = [
+  {
+    from: "applycalm" as const,
+    message: {
+      id: 0,
+      method: "initialize",
+      params: {
+        clientInfo: { name: "applycalm", title: null, version: "0.0.1" },
+        capabilities: { experimentalApi: true },
+      },
+    },
+  },
+  {
+    from: "codex" as const,
+    message: {
+      id: 0,
+      result: {
+        userAgent: "codex/0.174.0",
+        codexHome: "/stand-in/home/.codex",
+        platformFamily: "unix",
+        platformOs: "macos",
+      },
+    },
+  },
+  { from: "applycalm" as const, message: { method: "initialized" } },
+];
+
+void test("startCodexChatGptLogin opens https authUrl and waits for account/login/completed", async () => {
+  const opened: string[] = [];
+  const outcome = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession([
+          ...INIT_EXCHANGE,
+          {
+            from: "applycalm",
+            message: { id: 1, method: "account/login/start", params: { type: "chatgpt" } },
+          },
+          {
+            from: "codex",
+            message: {
+              id: 1,
+              result: {
+                type: "chatgpt",
+                loginId: "login-1",
+                authUrl: "https://auth.openai.com/authorize?state=abc",
+              },
+            },
+          },
+          {
+            from: "codex",
+            message: {
+              method: "account/login/completed",
+              params: { loginId: "login-1", success: true, error: null },
+            },
+          },
+        ]);
+        const client = yield* makeCodexClient(replay.transport);
+        const result = yield* startCodexChatGptLogin(client, async (url) => {
+          opened.push(url);
+        });
+        yield* replay.finished;
+        return result;
+      }),
+    ),
+  );
+  assert.deepEqual(outcome, { ok: true });
+  assert.deepEqual(opened, ["https://auth.openai.com/authorize?state=abc"]);
+});
+
+void test("startCodexChatGptLogin rejects non-https authUrl without opening the browser", async () => {
+  const rejected = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession([
+          ...INIT_EXCHANGE,
+          {
+            from: "applycalm",
+            message: { id: 1, method: "account/login/start", params: { type: "chatgpt" } },
+          },
+          {
+            from: "codex",
+            message: {
+              id: 1,
+              result: { type: "chatgpt", loginId: "login-2", authUrl: "javascript:alert(1)" },
+            },
+          },
+        ]);
+        const client = yield* makeCodexClient(replay.transport);
+        return yield* startCodexChatGptLogin(client, async () => {
+          throw new Error("should not open non-https URL");
+        });
+      }),
+    ),
+  );
+  assert.equal(rejected.ok, false);
 });
 
 void test("parseCodexVersion reads any Codex CLI version string", () => {

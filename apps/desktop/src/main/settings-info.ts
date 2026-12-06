@@ -9,8 +9,11 @@ const runFile = promisify(execFile);
 const SAFE_VERSION = /^\d+\.\d+(?:\.\d+)?$/;
 
 /** Runs `codex --version` with a short timeout and returns stdout. */
-export async function defaultCodexVersion(env: Readonly<Record<string, string>>): Promise<string> {
-  const { stdout } = await runFile("codex", ["--version"], { env, timeout: 5000 });
+export async function defaultCodexVersion(
+  env: Readonly<Record<string, string>>,
+  program = "codex",
+): Promise<string> {
+  const { stdout } = await runFile(program, ["--version"], { env, timeout: 5000 });
   return stdout;
 }
 

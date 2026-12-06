@@ -154,8 +154,10 @@ const BRIDGE_CALLS = [
   "answerQuestion",
   "answerSite",
   "approveCv",
+  "cancelCodexSignIn",
   "changeSettings",
   "checkPosting",
+  "chooseCodexBinary",
   "chooseCv",
   "chooseCvFiles",
   "closeTab",
@@ -167,6 +169,7 @@ const BRIDGE_CALLS = [
   "editSavedAnswer",
   "exportWorkspace",
   "findCvEntries",
+  "getCodexOverview",
   "getCodexStatus",
   "getErrors",
   "getJob",
@@ -177,6 +180,7 @@ const BRIDGE_CALLS = [
   "goBack",
   "goForward",
   "handBack",
+  "installCodex",
   "listApplications",
   "listConfirmedSites",
   "listCvs",
@@ -186,6 +190,7 @@ const BRIDGE_CALLS = [
   "onErrorsChanged",
   "onJobChanged",
   "onTabState",
+  "openCodexInstallGuide",
   "openEmailDraft",
   "openPage",
   "placeBrowser",
@@ -210,6 +215,7 @@ const BRIDGE_CALLS = [
   "showCvFile",
   "showErrorLog",
   "showTab",
+  "signInCodex",
   "skipJob",
   "startCvImport",
   "startJob",
@@ -316,20 +322,59 @@ void test("the page can load its own address again", LIMIT, async () => {
   }
 });
 
+const LIVE_SETTINGS_CASES = [
+  [
+    "en",
+    "Copy diagnostics",
+    "Diagnostics copied.",
+    "Confirmed employer sites",
+    "Test connection",
+    "Codex binary path",
+    "Save path",
+    "Reset",
+  ],
+  [
+    "ar",
+    "نسخ معلومات التشخيص",
+    "نُسخت معلومات التشخيص.",
+    "مواقع أصحاب العمل المؤكَّدة",
+    "اختبار الاتصال",
+    "مسار برنامج Codex",
+    "حفظ المسار",
+    "إعادة ضبط",
+  ],
+] as const;
+
 void test(
-  "live Settings shows Codex status, confirmed sites, and copies diagnostics in en and ar",
+  "live Settings shows T3-style Codex setup, saves binary path override, and copies diagnostics in en and ar",
   LIMIT,
   async () => {
-    for (const [language, copyLabel, copiedText, sitesHeading] of [
-      ["en", "Copy diagnostics", "Diagnostics copied.", "Confirmed employer sites"],
-      ["ar", "نسخ معلومات التشخيص", "نُسخت معلومات التشخيص.", "مواقع أصحاب العمل المؤكَّدة"],
-    ] as const) {
-      const app = await startOnSettings(freshFolder(`settings-live-${language}`), {
-        language,
-        appearance: "light",
-      });
+    for (const [
+      language,
+      copyLabel,
+      copiedText,
+      sitesHeading,
+      testLabel,
+      pathLabel,
+      saveLabel,
+      resetLabel,
+    ] of LIVE_SETTINGS_CASES) {
+      const folder = freshFolder(`settings-live-${language}`);
+      const app = await startOnSettings(folder, { language, appearance: "light" });
       try {
         await shown(app.page.getByRole("heading", { name: sitesHeading }));
+        await shown(app.page.getByRole("button", { name: testLabel }));
+        await app.page.getByRole("textbox", { name: pathLabel }).fill("/nonexistent/made-up/codex");
+        await app.page.getByRole("button", { name: saveLabel }).click();
+        const resetButton = app.page.getByRole("button", { name: resetLabel });
+        await shown(resetButton);
+        const saved: unknown = JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"));
+        assert.deepEqual(saved, {
+          language,
+          appearance: "light",
+          codexPath: "/nonexistent/made-up/codex",
+        });
+        await resetButton.click();
         const copyButton = app.page.getByRole("button", { name: copyLabel });
         await shown(copyButton);
         await copyButton.click();
@@ -337,6 +382,24 @@ void test(
       } finally {
         await app.close();
       }
+    }
+  },
+);
+
+void test(
+  "the app opens wide enough to show the sidebar and Settings on launch",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("launch-width"), ENGLISH);
+    try {
+      const size = await app.page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }));
+      assert.ok(size.width >= 1200, `expected launch width >= 1200, got ${size.width}`);
+      await shown(app.page.getByRole("link", { name: "Settings" }));
+    } finally {
+      await app.close();
     }
   },
 );

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   codexEnv,
+  desktopCodexEnv,
   fakeReplyLog,
   fakeTaskLog,
   fakeTurns,
@@ -64,6 +65,21 @@ void test("Codex gets the app's whole environment, as T3 Code gives it", () => {
     PATH: "/usr/bin",
     HOME: "/home/rana",
   });
+});
+
+void test("desktopCodexEnv adds standard user CLI folders and managed tools bin without duplicates", () => {
+  const env = desktopCodexEnv(
+    { PATH: "/usr/bin:/opt/homebrew/bin", HOME: "/home/rana" },
+    "/data/applycalm",
+    "darwin",
+  );
+  const dirs = (env["PATH"] ?? "").split(":");
+  assert.equal(dirs[0], "/usr/bin");
+  assert.equal(dirs[1], "/opt/homebrew/bin");
+  assert.ok(dirs.includes("/home/rana/.local/bin"));
+  assert.ok(dirs.includes("/usr/local/bin"));
+  assert.ok(dirs.includes("/data/applycalm/tools/codex/node_modules/.bin"));
+  assert.equal(new Set(dirs).size, dirs.length);
 });
 
 void test("a person's build writes no task down, whatever the variable says", () => {

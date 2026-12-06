@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `remove-codex-version-pin`: removed exact Codex version pinning per owner decision on 2026-12-06 and closed Round 1 and Round 2 council findings (rule 28 standalone change). Next: launch window size, macOS PATH lookup, and T3-style Codex settings.
+Now: `codex-settings-and-launch-ux`: opened default launch window at `1280 x 800`, augmented macOS/Linux GUI PATH for `codex` (`desktopCodexEnv`), and built the T3-style Codex setup section in Settings (live probe, Test connection, Sign in, Install, model picker, binary path override).
 
 ## Next
 
@@ -129,6 +129,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-06 Changed default desktop window to `1280 x 800` so the sidebar and Settings show on launch, added `desktopCodexEnv` for GUI PATH lookup (`~/.local/bin`, Homebrew, managed tools), and built the T3-style Codex Settings panel (live probe, Test connection, native ChatGPT browser Sign in, local npm Install, model picker, and binary path override) per owner decision.
 - 2026-12-06 Removed exact Codex version pinning (`PINNED_VERSION`, `CodexNotPinned`, `wrongVersion`) per owner decision so ApplyCalm accepts any installed Codex version (rule 28). Archived 2026-12-05 log lines to `docs/log/2026-12.md`.
 - 2026-12-06 Ignored auto-generated `spikes/codex-lockdown/codex-app-server/_generated/**` in `.oxlintrc.json` (owner-approved under rule 20) to speed up `bun run lint` and `bun run check`.
 - 2026-12-06 Hardened e2e runner process-group teardown (crash sweep, SIGHUP, single-file cleanup) and matched measured.e2e.ts concurrency (4 apps on 6+ cores, 2 below) with abort-driven app close.

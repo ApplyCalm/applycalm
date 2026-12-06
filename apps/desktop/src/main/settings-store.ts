@@ -62,6 +62,28 @@ export interface SettingsKeeper {
   readonly change: (change: SettingsChange) => Promise<Settings>;
 }
 
+function trimmedOptional(
+  incoming: string | undefined,
+  current: string | undefined,
+): string | undefined {
+  if (incoming === undefined) return current;
+  const clean = incoming.trim();
+  return clean === "" ? undefined : clean;
+}
+
+function mergeSettings(current: Settings, change: SettingsChange): Settings {
+  const codexPath = trimmedOptional(change.codexPath, current.codexPath);
+  const codexModel = trimmedOptional(change.codexModel, current.codexModel);
+  const ownSetup = change.ownSetup ?? current.ownSetup;
+  return {
+    language: change.language ?? current.language,
+    appearance: change.appearance ?? current.appearance,
+    ...(ownSetup === undefined ? {} : { ownSetup }),
+    ...(codexPath === undefined ? {} : { codexPath }),
+    ...(codexModel === undefined ? {} : { codexModel }),
+  };
+}
+
 /**
  * Applies changes one at a time, each to the settings the change before it left, and saves each
  * before the next begins. A change that cannot be saved is not kept. Its error reaches its own
@@ -71,7 +93,7 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
   let settings = initial;
   let last: Promise<unknown> = Promise.resolve();
   const apply = async (change: SettingsChange): Promise<Settings> => {
-    const next: Settings = { ...settings, ...change };
+    const next = mergeSettings(settings, change);
     await writeSettings(file, next);
     settings = next;
     return next;

@@ -29,13 +29,27 @@ import type {
 } from "./profile.ts";
 import type { KeptRecord, Move } from "./record.ts";
 import type { LoadedSettings, Settings, SettingsChange } from "./settings.ts";
-import type { CodexStatus, ConfirmedSite, ExportResult } from "./settings-info.ts";
+import type {
+  CodexBinaryChoice,
+  CodexInstallResult,
+  CodexOverview,
+  CodexSignInResult,
+  CodexStatus,
+  ConfirmedSite,
+  ExportResult,
+} from "./settings-info.ts";
 import type { PinInput, SnoozeInput, ThreadState } from "./threads.ts";
 
 export const CHANNELS = {
   getSettings: "settings:get",
   changeSettings: "settings:change",
   getCodexStatus: "settings:codex-status",
+  getCodexOverview: "settings:codex-overview",
+  chooseCodexBinary: "settings:choose-codex-binary",
+  installCodex: "settings:codex-install",
+  openCodexInstallGuide: "settings:codex-install-guide",
+  signInCodex: "settings:codex-sign-in",
+  cancelCodexSignIn: "settings:codex-sign-in-cancel",
   listConfirmedSites: "settings:confirmed-sites",
   revokeConfirmedSite: "settings:revoke-site",
   copyDiagnostics: "settings:copy-diagnostics",
@@ -215,8 +229,20 @@ export interface ApplyCalmBridge {
   readonly showCvFile: (application: string) => Promise<void>;
   /** Opens application `application`'s saved email draft in the user's mail app. */
   readonly openEmailDraft: (application: string) => Promise<OpenEmailResult>;
-  /** Detected Codex CLI version status against ApplyCalm's pinned version. */
+  /** Detected Codex CLI version status. */
   readonly getCodexStatus: () => Promise<CodexStatus>;
+  /** Full live Codex probe: resolved binary path, version, sign-in status, and available models. */
+  readonly getCodexOverview: () => Promise<CodexOverview>;
+  /** Opens a file picker to select a custom Codex executable path. */
+  readonly chooseCodexBinary: () => Promise<CodexBinaryChoice>;
+  /** Installs `@openai/codex` locally under ApplyCalm's tools folder when npm is available. */
+  readonly installCodex: () => Promise<CodexInstallResult>;
+  /** Opens OpenAI's official Codex CLI install guide in the system browser. */
+  readonly openCodexInstallGuide: () => Promise<void>;
+  /** Starts Codex's native ChatGPT browser sign-in flow and waits for completion. */
+  readonly signInCodex: () => Promise<CodexSignInResult>;
+  /** Cancels an active Codex sign-in flow. */
+  readonly cancelCodexSignIn: () => Promise<void>;
   /** Employer domains confirmed across applications, newest first. */
   readonly listConfirmedSites: () => Promise<readonly ConfirmedSite[]>;
   /** Revokes one confirmed employer domain by its id. */

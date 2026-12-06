@@ -85,3 +85,24 @@ void test("a change that cannot be saved is not kept, and the next change still 
     appearance: "dark",
   });
 });
+
+void test("codexPath and codexModel save when set and clear cleanly when set to empty strings", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
+  const saved = await keeper.change({
+    codexPath: "  /opt/custom/codex  ",
+    codexModel: "gpt-6.2-astra",
+  });
+  assert.deepEqual(saved, {
+    language: "en",
+    appearance: "system",
+    codexPath: "/opt/custom/codex",
+    codexModel: "gpt-6.2-astra",
+  });
+  const cleared = await keeper.change({ codexPath: "", codexModel: "" });
+  assert.deepEqual(cleared, { language: "en", appearance: "system" });
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), {
+    language: "en",
+    appearance: "system",
+  });
+});

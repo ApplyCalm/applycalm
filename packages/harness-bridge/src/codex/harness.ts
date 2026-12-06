@@ -8,8 +8,10 @@ import { startCodex } from "./process.ts";
 import { codexInstalled, probeCodex } from "./probe.ts";
 import { type LockedCodex, runTurn, startLockedCodex, startOwnSetupCodex } from "./session.ts";
 
-/** The Codex a person's run uses: the program, its environment, confirmed provider, and mode. */
-export type CodexSetup = Pick<LockedCodex, "program" | "env" | "confirmedProvider" | "ownSetup">;
+/** The Codex a person's run uses: the program, its environment, confirmed provider, model, and mode. */
+export type CodexSetup = Pick<LockedCodex, "program" | "env" | "confirmedProvider" | "ownSetup"> & {
+  readonly model?: string | undefined;
+};
 
 /** The model the person's Codex runs, from a probe that starts no thread. */
 const modelFor = (codex: CodexSetup, cwd: string) =>
@@ -18,7 +20,7 @@ const modelFor = (codex: CodexSetup, cwd: string) =>
       yield* codexInstalled(codex.program, codex.env);
       const args = probeLaunchArguments();
       const transport = yield* startCodex({ program: codex.program, args, cwd, env: codex.env });
-      return yield* probeCodex(yield* makeCodexClient(transport, lockedAnswer), cwd);
+      return yield* probeCodex(yield* makeCodexClient(transport, lockedAnswer), cwd, codex.model);
     }),
   );
 

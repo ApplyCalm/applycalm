@@ -5,11 +5,18 @@ export const LanguageSchema = Schema.Literals(["en", "ar"]);
 export const AppearanceSchema = Schema.Literals(["light", "dark", "system"]);
 export const LANGUAGES = LanguageSchema.literals;
 export const APPEARANCES = AppearanceSchema.literals;
+const SafeSingleLine = (max: number) =>
+  Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\0\r\n]*$/));
+
 export const SettingsSchema = Schema.Struct({
   language: LanguageSchema,
   appearance: AppearanceSchema,
   /** Explicit user opt-out from Codex lockdown (ARCHITECTURE §3.3). Off by default. */
   ownSetup: Schema.optionalKey(Schema.Boolean),
+  /** Optional custom path to the Codex CLI executable. Empty/omitted uses `codex` on PATH. */
+  codexPath: Schema.optionalKey(SafeSingleLine(1024)),
+  /** Optional model override for Codex runs. Empty/omitted uses Codex's own config or default. */
+  codexModel: Schema.optionalKey(SafeSingleLine(200)),
 });
 
 /** The settings the app runs with, and where it set aside a settings file it could not read. */
@@ -23,6 +30,8 @@ export const SettingsChangeSchema = Schema.Struct({
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
   ownSetup: Schema.optionalKey(Schema.Boolean),
+  codexPath: Schema.optionalKey(SafeSingleLine(1024)),
+  codexModel: Schema.optionalKey(SafeSingleLine(200)),
 });
 
 export type Language = typeof LanguageSchema.Type;
