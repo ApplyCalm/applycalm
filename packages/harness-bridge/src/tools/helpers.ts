@@ -1,0 +1,166 @@
+// Helper agent and user-note MCP tools (ARCHITECTURE §3.6-3.7): ac_send_to_user, ac_delegate,
+// and ac_task_status, plus the read-only tool server scope given to a helper session. A change
+// here is the owner's to read line by line (AGENTS.md, rule 28).
+import { addRunEvent, atWork, RunEnded, RunNotFound } from "@applycalm/core/runs";
+import { storageLayer } from "@applycalm/core/storage";
+import { Effect, Layer, Schema } from "effect";
+import { McpServer, Tool, Toolkit } from "effect/ai";
+import { SqlClient } from "effect/sql";
+import { profileHandlers, ProfileToolkit } from "./profile.ts";
+import { type RunScope, serveTools, type ToolServer } from "./server.ts";
+
+const ToolFailure = Schema.Struct({ message: Schema.String });
+const HelperStatus = Schema.Literals(["working", "ended", "failed"]);
+
+const SendToUser = Tool.make("ac_send_to_user", {
+  description:
+    "Show the person a note, draft, or update in the thread feed right away while your turn continues. Use plain text in the person's language.",
+  parameters: Schema.Struct({
+    message: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
+  }),
+  success: Schema.Struct({ sent: Schema.Literal(true) }),
+  failure: ToolFailure,
+  failureMode: "return",
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+const Delegate = Tool.make("ac_delegate", {
+  description:
+    "Ask a read-only helper agent to review a CV draft, draft a cover note, or double-check facts against the profile. The helper has no browser tools and cannot modify workspace records. Poll its result with ac_task_status.",
+  parameters: Schema.Struct({
+    task: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
+    harness: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))),
+    model: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128))),
+  }),
+  success: Schema.Struct({
+    taskId: Schema.Int,
+    status: HelperStatus,
+  }),
+  failure: ToolFailure,
+  failureMode: "return",
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+const TaskStatus = Tool.make("ac_task_status", {
+  description:
+    "Check the progress or final text result of a helper agent started by this run with ac_delegate.",
+  parameters: Schema.Struct({
+    taskId: Schema.Int.check(Schema.isGreaterThan(0)),
+  }),
+  success: Schema.Struct({
+    taskId: Schema.Int,
+    status: HelperStatus,
+    result: Schema.NullOr(Schema.String),
+  }),
+  failure: ToolFailure,
+  failureMode: "return",
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+export const HelperToolkit = Toolkit.make(SendToUser, Delegate, TaskStatus);
+
+export interface DelegateInput {
+  readonly task: string;
+  readonly harness?: string | undefined;
+  readonly model?: string | undefined;
+}
+
+export type DelegateReply =
+  | { readonly ok: true; readonly taskId: number; readonly status: "working" | "ended" | "failed" }
+  | { readonly ok: false; readonly message: string };
+
+export type HelperStatusReply =
+  | {
+      readonly ok: true;
+      readonly taskId: number;
+      readonly status: "working" | "ended" | "failed";
+      readonly result: string | null;
+    }
+  | { readonly ok: false; readonly message: string };
+
+/** Host callbacks that run and inspect read-only helper sessions scoped to one parent run. */
+export interface HelperRunner {
+  readonly delegate: (input: DelegateInput) => Promise<DelegateReply>;
+  readonly status: (taskId: number) => Promise<HelperStatusReply>;
+}
+
+const SENT: { readonly sent: true } = { sent: true };
+
+const runEndedFailure = (error: unknown) => {
+  if (error instanceof RunEnded || error instanceof RunNotFound) {
+    return Effect.fail({ message: "This run has already ended." });
+  }
+  return Effect.die(error);
+};
+
+/** Handlers for ac_send_to_user, ac_delegate, and ac_task_status on one parent run. */
+export const helperHandlers = (run: number, runner: HelperRunner, notified: () => void) =>
+  HelperToolkit.toLayer(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const checkOpen = atWork(run).pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+        Effect.catch(runEndedFailure),
+      );
+      return {
+        ac_send_to_user: ({ message }) =>
+          addRunEvent(run, { kind: "agent", text: message }).pipe(
+            Effect.provideService(SqlClient.SqlClient, sql),
+            Effect.tap(() => Effect.sync(notified)),
+            Effect.as(SENT),
+            Effect.catch(runEndedFailure),
+          ),
+        ac_delegate: (input) =>
+          checkOpen.pipe(
+            Effect.andThen(() => Effect.promise(() => runner.delegate(input))),
+            Effect.flatMap((reply) =>
+              reply.ok
+                ? Effect.succeed({ taskId: reply.taskId, status: reply.status })
+                : Effect.fail({ message: reply.message }),
+            ),
+          ),
+        ac_task_status: ({ taskId }) =>
+          checkOpen.pipe(
+            Effect.andThen(() => Effect.promise(() => runner.status(taskId))),
+            Effect.flatMap((reply) =>
+              reply.ok
+                ? Effect.succeed({
+                    taskId: reply.taskId,
+                    status: reply.status,
+                    result: reply.result,
+                  })
+                : Effect.fail({ message: reply.message }),
+            ),
+          ),
+      };
+    }),
+  );
+
+/** MCP registration layer for helper and user-note tools on one parent run. */
+export const helperTools = (
+  { folder, run }: RunScope,
+  runner: HelperRunner,
+  notified: () => void,
+) =>
+  McpServer.toolkit(HelperToolkit).pipe(
+    Layer.provide(helperHandlers(run, runner, notified)),
+    Layer.provide(Layer.orDie(storageLayer(folder))),
+  );
+
+/**
+ * Read-only MCP tool server for a helper session (ARCHITECTURE §3.7): exposes only profile read
+ * tools, with no browser tools, no workspace write tools, and no nested ac_delegate.
+ */
+export function startHelperSessionTools(
+  folder: string,
+  answered?: () => void,
+): Promise<ToolServer> {
+  const registrations = McpServer.toolkit(ProfileToolkit).pipe(
+    Layer.provide(profileHandlers),
+    Layer.provide(Layer.orDie(storageLayer(folder))),
+  );
+  return serveTools(registrations, answered);
+}

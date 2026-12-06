@@ -12,6 +12,7 @@ import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication, AT_WORK, statusOf } from "@applycalm/core/applications";
 import { handedOver } from "@applycalm/core/fill";
 import { chooseCv, skipFit } from "@applycalm/core/fit";
+import { stopChildRuns } from "@applycalm/core/helpers";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { addRunEvent, answerSite, endRun, startRun } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
@@ -24,6 +25,7 @@ import { Effect, Fiber } from "effect";
 import type { ProviderStore } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
+import { createHelperRunner } from "./job-helpers.ts";
 import { goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StoppedBy, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
@@ -221,10 +223,25 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: { owner?: Driven }): Pr
     dropForms();
     return browserRun(options, await runs.readerFor(application), scope);
   };
-  if (scope.tools === undefined)
-    return startRunTools({ folder: options.folder, application, run }, await browser(), () =>
-      options.changed(application),
+  if (scope.tools === undefined) {
+    const helpers = createHelperRunner({
+      workspace: options.workspace,
+      folder: options.folder,
+      runs: options.runs,
+      harness: options.harness,
+      providers: options.providers,
+      application,
+      parentRun: run,
+      ended: scope.ended,
+      onChanged: () => options.changed(application),
+    });
+    return startRunTools(
+      { folder: options.folder, application, run },
+      await browser(),
+      () => options.changed(application),
+      helpers,
     );
+  }
   const drive = () => {
     const owner = agentDrives(options.tab(), () => {
       void tookControl(runs, application, driven);
@@ -268,6 +285,7 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
     return { run, cwd, tools, fiber, turnOver, owner: made.owner };
   } catch (error) {
     turnOver.abort();
+    await workspace(stopChildRuns(run));
     stopDriving(runs, scope.application, made.owner);
     await workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
     await made.tools?.stop();
@@ -287,6 +305,7 @@ async function finish(runs: Runs, scope: TurnScope, begun: Begun): Promise<boole
   try {
     const exit = await Effect.runPromise(Fiber.await(fiber));
     begun.turnOver.abort();
+    await workspace(stopChildRuns(run));
     stopDriving(runs, scope.application, begun.owner);
     const ended = await ending(
       () => turnEnd(exit, runs.stoppedBy.get(fiber)),
