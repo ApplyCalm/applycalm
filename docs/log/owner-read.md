@@ -18,3 +18,4 @@ The changes the owner reads line by line (rule 28), by pull request or branch. T
 - `held-forms`: `held.ts`, `tab.ts`, `held-lines.ts`, `heldFor` and the drops.
 - `held-no-answer`: `held.ts` and `held-lines.ts`.
 - `remove-codex-version-pin`: `probe.ts` and `harness.ts` (removed exact Codex version lock, owner decision 2026-12-06).
+- `t3-provider-parity`: `session.ts` and `harness.ts`, where `turn/start` now carries the reasoning effort and speed the person chose, and a locked run drops what its model does not list and `ultra`.

@@ -6,12 +6,21 @@ import { lockedAnswer, probeLaunchArguments } from "./lockdown.ts";
 import { makeCodexClient } from "./client.ts";
 import { startCodex } from "./process.ts";
 import { codexInstalled, probeCodex } from "./probe.ts";
-import { type LockedCodex, runTurn, startLockedCodex, startOwnSetupCodex } from "./session.ts";
+import {
+  type LockedCodex,
+  runTurn,
+  startLockedCodex,
+  startOwnSetupCodex,
+  turnStartParams,
+} from "./session.ts";
+import { type ChosenTraits, offeredChoice, type TurnChoice } from "./traits.ts";
 
-/** The Codex a person's run uses: the program, its environment, confirmed provider, model, and mode. */
-export type CodexSetup = Pick<LockedCodex, "program" | "env" | "confirmedProvider" | "ownSetup"> & {
-  readonly model?: string | undefined;
-};
+/**
+ * The Codex a person's run uses: the program, its environment, confirmed provider, mode, and the
+ * model, effort and speed chosen in Settings.
+ */
+export type CodexSetup = Pick<LockedCodex, "program" | "env" | "confirmedProvider" | "ownSetup"> &
+  ChosenTraits & { readonly model?: string | undefined };
 
 /** The model the person's Codex runs, from a probe that starts no thread. */
 const modelFor = (codex: CodexSetup, cwd: string) =>
@@ -24,13 +33,28 @@ const modelFor = (codex: CodexSetup, cwd: string) =>
     }),
   );
 
+/** The person's own setup has no locked catalog to check against, so Codex checks the choice. */
+const asChosen = ({ effort, serviceTier }: ChosenTraits): TurnChoice => ({
+  ...(effort === undefined ? {} : { effort }),
+  ...(serviceTier === undefined ? {} : { serviceTier }),
+});
+
+const startFor = (run: LockedCodex, chosen: ChosenTraits) =>
+  run.ownSetup === true
+    ? Effect.map(startOwnSetupCodex(run), (started) => ({ ...started, choice: asChosen(chosen) }))
+    : Effect.map(startLockedCodex(run), ({ traits, ...started }) => ({
+        ...started,
+        choice: offeredChoice(traits, chosen),
+      }));
+
 const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
   Effect.scoped(
     Effect.gen(function* () {
       const model = yield* modelFor(codex, turn.cwd);
-      const start = codex.ownSetup === true ? startOwnSetupCodex : startLockedCodex;
-      const { client, threadId } = yield* start({ ...codex, ...turn, model });
-      return yield* runTurn(client, threadId, turn.task, turn.said);
+      const { effort, serviceTier, ...setup } = codex;
+      const started = yield* startFor({ ...setup, ...turn, model }, { effort, serviceTier });
+      const params = turnStartParams(started.threadId, turn.task, started.choice);
+      return yield* runTurn(started.client, params, turn.said);
     }),
   );
 

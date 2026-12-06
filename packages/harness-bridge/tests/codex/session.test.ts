@@ -3,7 +3,12 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer, ProviderNotConfirmed } from "../../src/codex/lockdown.ts";
-import { lockThread, runTurn, type ThreadRequest } from "../../src/codex/session.ts";
+import {
+  lockThread,
+  runTurn,
+  type ThreadRequest,
+  turnStartParams,
+} from "../../src/codex/session.ts";
 import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
 import { onSession, readSession, replaySession } from "./replay.ts";
 
@@ -31,7 +36,7 @@ void test("a locked thread starts as recorded, and its turn runs ApplyCalm's too
     "locked-turn",
     (client) =>
       lockThread(client, THREAD).pipe(
-        Effect.flatMap((threadId) => runTurn(client, threadId, STAND_INS.task)),
+        Effect.flatMap((threadId) => runTurn(client, turnStartParams(threadId, STAND_INS.task))),
       ),
     lockedAnswer,
   );
@@ -82,7 +87,7 @@ void test("a turn fails, and does not wait for ever, when Codex stops before it 
         const replay = yield* replaySession(cutAfterTurnStart());
         const client = yield* makeCodexClient(replay.transport, lockedAnswer);
         const threadId = yield* lockThread(client, THREAD);
-        return yield* Effect.flip(runTurn(client, threadId, STAND_INS.task));
+        return yield* Effect.flip(runTurn(client, turnStartParams(threadId, STAND_INS.task)));
       }),
     ),
   );
@@ -148,7 +153,7 @@ void test("the person gets the agent's answers in the turn, and not its commenta
         );
         const client = yield* makeCodexClient(replay.transport, lockedAnswer);
         const threadId = yield* lockThread(client, THREAD);
-        const ended = yield* runTurn(client, threadId, STAND_INS.task, keep);
+        const ended = yield* runTurn(client, turnStartParams(threadId, STAND_INS.task), keep);
         yield* replay.finished;
         return ended;
       }),
@@ -159,4 +164,21 @@ void test("the person gets the agent's answers in the turn, and not its commenta
     "The posting asks for five years of support work.",
     "Your profile holds no phone number.",
   ]);
+});
+
+void test("turn/start carries the person's text alone when they chose no effort or speed", () => {
+  assert.deepEqual(turnStartParams("thread-1", "Fill the form."), {
+    threadId: "thread-1",
+    input: [{ type: "text", text: "Fill the form." }],
+  });
+});
+
+void test("turn/start carries the effort and speed the person chose", () => {
+  const choice = { effort: "max", serviceTier: "priority" };
+  assert.deepEqual(turnStartParams("thread-1", "Fill the form.", choice), {
+    threadId: "thread-1",
+    input: [{ type: "text", text: "Fill the form." }],
+    effort: "max",
+    serviceTier: "priority",
+  });
 });
