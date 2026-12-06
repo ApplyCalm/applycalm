@@ -25,7 +25,13 @@ import { downloadingIn, placeDownloads } from "./downloads.ts";
 import { described, errorLog } from "./error-log.ts";
 import { type HeldLines, heldLines } from "./held-lines.ts";
 import { isMissing } from "./file-errors.ts";
-import { codexEnv, fakeReplyLog, fakeTaskLog, fakeTurns, importHarness } from "./import-harness.ts";
+import {
+  desktopCodexEnv,
+  fakeReplyLog,
+  fakeTaskLog,
+  fakeTurns,
+  importHarness,
+} from "./import-harness.ts";
 import { handle } from "./ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { menuTemplate } from "./menu.ts";
@@ -134,8 +140,8 @@ function reveal(window: BrowserWindow): void {
 
 function openWindow(): BrowserWindow {
   const window = new BrowserWindow({
-    width: 1100,
-    height: 780,
+    width: 1280,
+    height: 800,
     minWidth: 400,
     minHeight: 360,
     show: false,
@@ -158,20 +164,29 @@ function openWindow(): BrowserWindow {
  * What every run needs, CV import's and a job's: its harness, its folder and the provider, and the
  * `playbooks` the app ships.
  */
-async function runSetup(playbooks: readonly Playbook[], ownSetup: () => boolean) {
+async function runSetup(
+  playbooks: readonly Playbook[],
+  currentSettings: () => ReturnType<ReturnType<typeof settingsKeeper>["current"]>,
+) {
   const data = app.getPath("userData");
   const runs = join(data, "runs");
   await mkdir(runs, { recursive: true });
+  const env = desktopCodexEnv(process.env, data);
   const turns = await fakeTurns(process.env, APPLYCALM_TEST_BUILD);
   return {
-    harness: importHarness(turns, codexEnv(process.env), {
+    harness: importHarness(turns, env, {
       told: fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
       heard: fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
+      codex: () => {
+        const current = currentSettings();
+        return { program: current.codexPath, model: current.codexModel };
+      },
     }),
     runs,
+    codexEnv: env,
     providers: providerStore(join(data, "codex-provider.json")),
     playbooks,
-    ownSetup,
+    ownSetup: () => currentSettings().ownSetup === true,
   };
 }
 
@@ -276,7 +291,7 @@ async function start(): Promise<void> {
   });
   serveProfile(window, workspace);
   const setup = {
-    ...(await runSetup(playbooks, () => settings.current().ownSetup === true)),
+    ...(await runSetup(playbooks, () => settings.current())),
     ...browser,
     held,
   };
@@ -289,7 +304,14 @@ async function start(): Promise<void> {
   await workspace(endWorkingRuns);
   // A download the app left half saved when it last quit is not kept.
   await rm(downloadingIn(folder), { recursive: true, force: true });
-  serveSettingsInfo(window, { workspace, folder, codexEnv: codexEnv(process.env) });
+  serveSettingsInfo(window, {
+    workspace,
+    folder,
+    userData: app.getPath("userData"),
+    runsDir: setup.runs,
+    codexEnv: setup.codexEnv,
+    settings: () => settings.current(),
+  });
   runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }

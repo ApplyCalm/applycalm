@@ -20,6 +20,10 @@ import { parseJobId, parseProfileView } from "../shared/profile.ts";
 import { parseRecord } from "../shared/record.ts";
 import { parseLoadedSettings, parseSettings } from "../shared/settings.ts";
 import {
+  parseCodexBinaryChoice,
+  parseCodexInstallResult,
+  parseCodexOverview,
+  parseCodexSignInResult,
   parseCodexStatus,
   parseConfirmedSites,
   parseDiagnosticsText,
@@ -111,6 +115,15 @@ const bridge: ApplyCalmBridge = {
   openEmailDraft: async (application) =>
     parseOpenEmailResult(await ipcRenderer.invoke(CHANNELS.openEmailDraft, application)),
   getCodexStatus: async () => parseCodexStatus(await ipcRenderer.invoke(CHANNELS.getCodexStatus)),
+  getCodexOverview: async () =>
+    parseCodexOverview(await ipcRenderer.invoke(CHANNELS.getCodexOverview)),
+  chooseCodexBinary: async () =>
+    parseCodexBinaryChoice(await ipcRenderer.invoke(CHANNELS.chooseCodexBinary)),
+  installCodex: async () =>
+    parseCodexInstallResult(await ipcRenderer.invoke(CHANNELS.installCodex)),
+  openCodexInstallGuide: () => done(CHANNELS.openCodexInstallGuide),
+  signInCodex: async () => parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodex)),
+  cancelCodexSignIn: () => done(CHANNELS.cancelCodexSignIn),
   listConfirmedSites: async () =>
     parseConfirmedSites(await ipcRenderer.invoke(CHANNELS.listConfirmedSites)),
   revokeConfirmedSite: (id) => done(CHANNELS.revokeConfirmedSite, id),

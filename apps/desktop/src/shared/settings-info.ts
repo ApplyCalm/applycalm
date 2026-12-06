@@ -1,4 +1,4 @@
-// Shared schemas for Settings status, confirmed employer sites, diagnostics, and workspace export.
+// Shared schemas for Settings Codex setup, confirmed employer sites, diagnostics, and workspace export.
 import { Schema } from "effect";
 
 export const CodexStatusSchema = Schema.Union([
@@ -7,6 +7,55 @@ export const CodexStatusSchema = Schema.Union([
 ]);
 export type CodexStatus = typeof CodexStatusSchema.Type;
 export const parseCodexStatus = Schema.decodeUnknownSync(CodexStatusSchema);
+
+export const CodexModelOptionSchema = Schema.Struct({
+  id: Schema.String,
+  displayName: Schema.String,
+  isDefault: Schema.Boolean,
+});
+export type CodexModelOption = typeof CodexModelOptionSchema.Type;
+
+export const CodexOverviewSchema = Schema.Struct({
+  state: Schema.Literals(["ready", "signedOut", "missing", "error"]),
+  binaryPath: Schema.NullOr(Schema.String),
+  configuredPath: Schema.NullOr(Schema.String),
+  version: Schema.String,
+  signedIn: Schema.Boolean,
+  accountKind: Schema.NullOr(Schema.String),
+  selectedModel: Schema.NullOr(Schema.String),
+  activeModel: Schema.NullOr(Schema.String),
+  models: Schema.Array(CodexModelOptionSchema),
+  checkedAt: Schema.String,
+});
+export type CodexOverview = typeof CodexOverviewSchema.Type;
+export const parseCodexOverview = Schema.decodeUnknownSync(CodexOverviewSchema);
+
+export const CodexInstallResultSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("installed"),
+    binaryPath: Schema.String,
+    overview: CodexOverviewSchema,
+  }),
+  Schema.Struct({ kind: Schema.Literal("manual"), url: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("failed") }),
+]);
+export type CodexInstallResult = typeof CodexInstallResultSchema.Type;
+export const parseCodexInstallResult = Schema.decodeUnknownSync(CodexInstallResultSchema);
+
+export const CodexSignInResultSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("signedIn"), overview: CodexOverviewSchema }),
+  Schema.Struct({ kind: Schema.Literal("cancelled") }),
+  Schema.Struct({ kind: Schema.Literal("failed") }),
+]);
+export type CodexSignInResult = typeof CodexSignInResultSchema.Type;
+export const parseCodexSignInResult = Schema.decodeUnknownSync(CodexSignInResultSchema);
+
+export const CodexBinaryChoiceSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("chosen"), path: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("cancelled") }),
+]);
+export type CodexBinaryChoice = typeof CodexBinaryChoiceSchema.Type;
+export const parseCodexBinaryChoice = Schema.decodeUnknownSync(CodexBinaryChoiceSchema);
 
 export const ConfirmedSiteSchema = Schema.Struct({
   id: Schema.String,

@@ -1,57 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ContentText } from "@applycalm/ui";
-import type { CodexStatus, ConfirmedSite } from "../../shared/settings-info.ts";
+import type { ConfirmedSite } from "../../shared/settings-info.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
-
-type CodexView = CodexStatus | "loading" | "failed";
-
-async function readCodex(): Promise<CodexView> {
-  try {
-    return await window.applycalm.getCodexStatus();
-  } catch {
-    return "failed";
-  }
-}
-
-function CodexSection() {
-  const { t } = useTranslation();
-  const heading = useId();
-  const [status, setStatus] = useState<CodexView>("loading");
-  const reads = useRef(latestReads(setStatus));
-  useEffect(() => {
-    const reader = latestReads(setStatus);
-    reads.current = reader;
-    void reader.read(readCodex);
-    return () => reader.stop();
-  }, []);
-  const recheck = useCallback(() => {
-    setStatus("loading");
-    void reads.current.read(readCodex);
-  }, []);
-  const summary =
-    status === "loading"
-      ? t("settings.ai.checking")
-      : status === "failed"
-        ? t("settings.ai.checkFailed")
-        : status.kind === "ready"
-          ? status.version === ""
-            ? t("settings.ai.readyNoVersion")
-            : t("settings.ai.ready", { version: status.version })
-          : t("settings.ai.missing");
-  return (
-    <section aria-labelledby={heading} className="flex flex-col items-start gap-2">
-      <h2 id={heading} className="text-heading font-medium text-ink">
-        {t("settings.ai.title")}
-      </h2>
-      <p className="text-body text-ink-muted">{summary}</p>
-      <Button kind="plain" size="small" disabled={status === "loading"} onClick={recheck}>
-        {t("settings.ai.checkAgain")}
-      </Button>
-    </section>
-  );
-}
+import { CodexSettingsSection } from "./CodexSettingsSection.tsx";
 
 function SiteList({
   sites,
@@ -75,7 +28,7 @@ function SiteList({
               </ContentText>
             )}
           </div>
-          <Button kind="plain" size="small" onClick={() => onRevoke(site.id)}>
+          <Button size="small" onClick={() => onRevoke(site.id)}>
             {t("settings.sites.revoke")}
           </Button>
         </li>
@@ -212,10 +165,10 @@ function DataSection() {
         {t("settings.data.title")}
       </h2>
       <div className="flex flex-wrap items-center gap-2">
-        <Button kind="plain" size="small" disabled={exporting} onClick={() => void onExport()}>
+        <Button size="small" disabled={exporting} onClick={() => void onExport()}>
           {t("settings.data.export")}
         </Button>
-        <Button kind="plain" size="small" onClick={() => void onCopy()}>
+        <Button size="small" onClick={() => void onCopy()}>
           {t("settings.data.copyDiagnostics")}
         </Button>
       </div>
@@ -278,7 +231,6 @@ function AdvancedSection({ state }: { readonly state: SettingsState }) {
         />
       ) : (
         <Button
-          kind="plain"
           size="small"
           onClick={() => {
             if (enabled) state.choose({ ownSetup: false });
@@ -301,7 +253,7 @@ function AdvancedSection({ state }: { readonly state: SettingsState }) {
 export function LiveSettingsSections({ state }: { readonly state: SettingsState }) {
   return (
     <>
-      <CodexSection />
+      <CodexSettingsSection state={state} />
       <SitesSection />
       <DataSection />
       <AdvancedSection state={state} />

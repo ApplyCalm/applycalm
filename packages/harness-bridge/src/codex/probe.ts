@@ -3,8 +3,8 @@
 // The probe accepts any Codex version (owner, 2026-12-06) and starts no thread.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { Data, Effect, Schema } from "effect";
-import { CLIENT_INFO, type CodexClient, initialize } from "./client.ts";
+import { Data, Effect, PubSub, Schema } from "effect";
+import { CLIENT_INFO, type CodexClient, type CodexEvent, initialize } from "./client.ts";
 
 /** No Codex program ran from the PATH or path the run gives it. */
 export class CodexNotFound extends Data.TaggedError("CodexNotFound")<{
@@ -36,8 +36,30 @@ const ModelConfig = Schema.Struct({
   config: Schema.Struct({ model: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
 });
 const ModelList = Schema.Struct({
-  data: Schema.Array(Schema.Struct({ model: Schema.String, isDefault: Schema.Boolean })),
+  data: Schema.Array(
+    Schema.Struct({
+      model: Schema.String,
+      displayName: Schema.optionalKey(Schema.String),
+      hidden: Schema.optionalKey(Schema.Boolean),
+      isDefault: Schema.Boolean,
+    }),
+  ),
 });
+
+/** One model reported by Codex's `model/list` RPC. */
+export interface CodexModelOption {
+  readonly id: string;
+  readonly displayName: string;
+  readonly isDefault: boolean;
+}
+
+/** Live sign-in status, configured model, and selectable models read from Codex app-server. */
+export interface CodexInspection {
+  readonly signedIn: boolean;
+  readonly accountKind: string | null;
+  readonly configuredModel: string | null;
+  readonly models: readonly CodexModelOption[];
+}
 
 /** The model the person's config names in `cwd`, or the one Codex's own list marks its default. */
 const modelOf = (client: CodexClient, cwd: string) =>
@@ -52,11 +74,118 @@ const modelOf = (client: CodexClient, cwd: string) =>
   });
 
 /** Makes the handshake, checks the person is signed in, and answers the model a run uses. */
-export const probeCodex = (client: CodexClient, cwd: string) =>
+export const probeCodex = (client: CodexClient, cwd: string, preferredModel?: string) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
     const answer = yield* client.request("account/read", {}, AccountAnswer);
     if (answer.account === null && answer.requiresOpenaiAuth)
       return yield* Effect.fail(new CodexSignedOut());
+    const chosen = preferredModel?.trim() ?? "";
+    if (chosen !== "") return chosen;
     return yield* modelOf(client, cwd);
   });
+
+/** Reads sign-in status, Codex config model, and available models for Settings. */
+export const inspectCodex = (client: CodexClient, cwd: string) =>
+  Effect.gen(function* () {
+    yield* initialize(client, CLIENT_INFO);
+    const answer = yield* client.request("account/read", {}, AccountAnswer);
+    const signedIn = !(answer.account === null && answer.requiresOpenaiAuth);
+    const accountKind = answer.account?.type ?? null;
+    if (!signedIn) {
+      const result: CodexInspection = {
+        signedIn: false,
+        accountKind,
+        configuredModel: null,
+        models: [],
+      };
+      return result;
+    }
+    const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
+    const listed = yield* client.request("model/list", {}, ModelList);
+    const models: CodexModelOption[] = listed.data
+      .filter((entry) => entry.hidden !== true)
+      .map((entry) => ({
+        id: entry.model,
+        displayName: entry.displayName ?? entry.model,
+        isDefault: entry.isDefault,
+      }));
+    const result: CodexInspection = {
+      signedIn: true,
+      accountKind,
+      configuredModel: read.config.model ?? null,
+      models,
+    };
+    return result;
+  });
+
+const ChatGptLoginResponse = Schema.Struct({
+  type: Schema.Literal("chatgpt"),
+  loginId: Schema.String,
+  authUrl: Schema.String,
+});
+const LoginCompleted = Schema.Struct({
+  loginId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  success: Schema.Boolean,
+  error: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
+
+/** Allows only plain https sign-in URLs with no embedded credentials. */
+export function isSafeAuthUrl(raw: string): boolean {
+  const parsed = URL.parse(raw);
+  return (
+    parsed !== null &&
+    parsed.protocol === "https:" &&
+    parsed.hostname !== "" &&
+    parsed.username === "" &&
+    parsed.password === ""
+  );
+}
+
+const nextEvent = (client: CodexClient, events: PubSub.Subscription<CodexEvent>) =>
+  Effect.gen(function* () {
+    const [sent] = yield* PubSub.takeUpTo(events, 1);
+    if (sent !== undefined) return sent;
+    return yield* Effect.raceFirst(
+      PubSub.take(events),
+      Effect.flatMap(client.stopped, Effect.fail),
+    );
+  });
+
+export type CodexLoginOutcome =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly error: string };
+
+/** Runs Codex's native ChatGPT browser login over app-server without touching tokens. */
+export const startCodexChatGptLogin = (
+  client: CodexClient,
+  openBrowser: (url: string) => Promise<void>,
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const events = yield* client.subscribe;
+      yield* initialize(client, CLIENT_INFO);
+      const started = yield* client.request(
+        "account/login/start",
+        { type: "chatgpt" },
+        ChatGptLoginResponse,
+      );
+      if (!isSafeAuthUrl(started.authUrl)) {
+        const invalid: CodexLoginOutcome = { ok: false, error: "invalidUrl" };
+        return invalid;
+      }
+      yield* Effect.promise(() => openBrowser(started.authUrl));
+      const checkEvent = Effect.gen(function* () {
+        const event = yield* nextEvent(client, events);
+        if (event.method !== "account/login/completed") return undefined;
+        const done = yield* Schema.decodeUnknownEffect(LoginCompleted)(event.params);
+        if (done.loginId !== undefined && done.loginId !== null && done.loginId !== started.loginId)
+          return undefined;
+        const outcome: CodexLoginOutcome = done.success
+          ? { ok: true }
+          : { ok: false, error: done.error ?? "failed" };
+        return outcome;
+      });
+      return yield* Effect.repeat(checkEvent, { until: (result) => result !== undefined });
+    }),
+  );

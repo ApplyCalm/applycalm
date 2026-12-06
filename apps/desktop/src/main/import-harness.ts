@@ -2,6 +2,8 @@
 // fake harness the end-to-end tests name, so a test never starts a real model (ENGINEERING §2.2).
 import { existsSync } from "node:fs";
 import { appendFile, readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { codexHarness } from "@applycalm/harness-bridge/codex/harness";
 import {
@@ -102,15 +104,50 @@ export function codexEnv(
   );
 }
 
+/**
+ * The app's Codex environment augmented for GUI launches (such as macOS Finder), where `PATH`
+ * omits user CLI folders like `~/.local/bin` and Homebrew, plus ApplyCalm's managed tools folder.
+ */
+export function desktopCodexEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  userData: string,
+  platform: NodeJS.Platform = process.platform,
+): Record<string, string> {
+  const base = codexEnv(env);
+  const home = base["HOME"] ?? homedir();
+  const managedBin = join(userData, "tools", "codex", "node_modules", ".bin");
+  const extras =
+    platform === "win32"
+      ? [managedBin]
+      : [
+          ...(home === "" ? [] : [join(home, ".local", "bin")]),
+          "/opt/homebrew/bin",
+          "/opt/homebrew/sbin",
+          "/usr/local/bin",
+          managedBin,
+        ];
+  const sep = platform === "win32" ? ";" : delimiter;
+  const existing = (base["PATH"] ?? "").split(sep).filter((entry) => entry !== "");
+  const merged = [...existing];
+  for (const dir of extras) {
+    if (!merged.includes(dir)) merged.push(dir);
+  }
+  return { ...base, PATH: merged.join(sep) };
+}
+
 export interface HarnessCallbacks {
   readonly told?: ((task: string) => Promise<void>) | undefined;
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
+  /** Reads the current Codex binary path and model override from Settings for each run. */
+  readonly codex?:
+    | (() => { readonly program?: string | undefined; readonly model?: string | undefined })
+    | undefined;
 }
 
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
- * `told` and each call's reply to `heard`, otherwise the `codex` on the PATH. `ownSetup` defaults
- * to false so callers such as CV import always stay locked down.
+ * `told` and each call's reply to `heard`, otherwise the configured Codex binary (or `codex` on
+ * PATH). `ownSetup` defaults to false so callers such as CV import always stay locked down.
  */
 export function importHarness(
   turns: readonly [FakeTurn, ...FakeTurn[]] | undefined,
@@ -129,6 +166,15 @@ export function importHarness(
       return fakeHarness(calls, { ...end, ...cue }, callbacks.told, callbacks.heard);
     }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
-    return codexHarness({ program: "codex", env, ownSetup, ...provider });
+    const overrides = callbacks.codex?.();
+    const program = overrides?.program?.trim() || "codex";
+    const model = overrides?.model?.trim();
+    return codexHarness({
+      program,
+      env,
+      ownSetup,
+      ...(model === undefined || model === "" ? {} : { model }),
+      ...provider,
+    });
   };
 }
