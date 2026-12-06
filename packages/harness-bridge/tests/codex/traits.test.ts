@@ -63,6 +63,13 @@ void test("offeredChoice keeps only what the model offers", () => {
   assert.deepEqual(offeredChoice(traits, {}), {});
 });
 
+void test("a model that lists no speeds is sent none, not even Standard, as T3 Code sends it", () => {
+  const traits = modelTraits({ ...ENTRY, service_tiers: [], additional_speed_tiers: [] });
+  assert.deepEqual(offeredChoice(traits, { effort: "high", serviceTier: STANDARD_SPEED }), {
+    effort: "high",
+  });
+});
+
 void test("Settings shows the effort a run uses: the choice, then Codex's config, then the default", () => {
   const traits = modelTraits(ENTRY);
   assert.equal(shownEffort(traits, "high", "medium"), "high");
