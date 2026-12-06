@@ -28,7 +28,15 @@ import type {
   StudyInput,
 } from "./profile.ts";
 import type { KeptRecord, Move } from "./record.ts";
-import type { LoadedSettings, Settings, SettingsChange } from "./settings.ts";
+import type {
+  CodexAccountAdd,
+  CodexAccountAdded,
+  CodexAccountRef,
+  CodexAccountRename,
+  LoadedSettings,
+  Settings,
+  SettingsChange,
+} from "./settings.ts";
 import type { ProviderId, ProviderInstallResult, ProvidersOverview } from "./providers.ts";
 import type {
   CodexBinaryChoice,
@@ -51,6 +59,11 @@ export const CHANNELS = {
   openProviderGuide: "settings:provider-guide",
   signInCodex: "settings:codex-sign-in",
   cancelCodexSignIn: "settings:codex-sign-in-cancel",
+  addCodexAccount: "settings:codex-account-add",
+  renameCodexAccount: "settings:codex-account-rename",
+  removeCodexAccount: "settings:codex-account-remove",
+  chooseCodexAccount: "settings:codex-account-choose",
+  chooseCodexHome: "settings:codex-account-home",
   listConfirmedSites: "settings:confirmed-sites",
   revokeConfirmedSite: "settings:revoke-site",
   copyDiagnostics: "settings:copy-diagnostics",
@@ -232,8 +245,8 @@ export interface ApplyCalmBridge {
   readonly openEmailDraft: (application: string) => Promise<OpenEmailResult>;
   /** Detected Codex CLI version status. */
   readonly getCodexStatus: () => Promise<CodexStatus>;
-  /** Full live Codex probe: resolved binary path, version, sign-in status, and available models. */
-  readonly getCodexOverview: () => Promise<CodexOverview>;
+  /** A live check of Codex in `account`'s home, or the person's own when null: sign-in and models. */
+  readonly getCodexOverview: (account: CodexAccountRef) => Promise<CodexOverview>;
   /** Opens a file picker to select a custom Codex executable path. */
   readonly chooseCodexBinary: () => Promise<CodexBinaryChoice>;
   /** Every provider Settings lists: where its tool was found, its version and its desktop app. */
@@ -242,10 +255,19 @@ export interface ApplyCalmBridge {
   readonly installProvider: (id: ProviderId) => Promise<ProviderInstallResult>;
   /** Opens the vendor's install guide for provider `id` in the person's browser. */
   readonly openProviderGuide: (id: ProviderId) => Promise<void>;
-  /** Starts Codex's native ChatGPT browser sign-in flow and waits for completion. */
-  readonly signInCodex: () => Promise<CodexSignInResult>;
+  /** Starts Codex's own sign-in in `account`'s home, in the person's browser, and waits for it. */
+  readonly signInCodex: (account: CodexAccountRef) => Promise<CodexSignInResult>;
   /** Cancels an active Codex sign-in flow. */
   readonly cancelCodexSignIn: () => Promise<void>;
+  /** Adds a Codex account by name, with a home ApplyCalm makes or one the person names. */
+  readonly addCodexAccount: (request: CodexAccountAdd) => Promise<CodexAccountAdded>;
+  readonly renameCodexAccount: (request: CodexAccountRename) => Promise<Settings>;
+  /** Removes an account, and the home and sign-in ApplyCalm made for it. */
+  readonly removeCodexAccount: (id: string) => Promise<Settings>;
+  /** Makes runs use `account`, or the person's own Codex when null. */
+  readonly chooseCodexAccount: (account: CodexAccountRef) => Promise<Settings>;
+  /** Opens a folder picker for a Codex home the person already has. */
+  readonly chooseCodexHome: () => Promise<CodexBinaryChoice>;
   /** Employer domains confirmed across applications, newest first. */
   readonly listConfirmedSites: () => Promise<readonly ConfirmedSite[]>;
   /** Revokes one confirmed employer domain by its id. */

@@ -6,12 +6,16 @@ import type { ProviderId } from "../../../shared/providers.ts";
 import { useFrameData } from "../../frame/frame-data.ts";
 import { type ProviderStatus, providerName, STATUS_MARKS, statusWord } from "./provider-words.ts";
 
-/** What the list says about one provider. */
+/** What the list says about one provider, or about one of the Codex accounts the person added. */
 export interface ProviderRow {
   readonly id: ProviderId;
+  readonly account?: { readonly id: string; readonly name: string } | undefined;
   readonly version: string;
   readonly status: ProviderStatus;
 }
+
+/** The row's own key: the account's id, or the provider's. */
+export const rowKey = (row: ProviderRow) => row.account?.id ?? row.id;
 
 export function StatusLine({ status }: { readonly status: ProviderStatus }) {
   const { t } = useTranslation();
@@ -37,17 +41,23 @@ export function Version({ version }: { readonly version: string }) {
 function Row({ row, selected }: { readonly row: ProviderRow; readonly selected: boolean }) {
   const { t } = useTranslation();
   const { base } = useFrameData();
+  const place = row.account === undefined ? row.id : `codex/${row.account.id}`;
+  const name =
+    row.account === undefined
+      ? providerName(t, row.id)
+      : t("settings.providers.accountTitle", {
+          provider: providerName(t, row.id),
+          name: row.account.name,
+        });
   return (
     <a
-      href={`${base}settings/${row.id}`}
+      href={`${base}settings/${place}`}
       aria-current={selected ? "true" : undefined}
       className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-line ${FOCUS}`}
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-3">
-          <span className="min-w-0 flex-1 truncate text-body font-medium text-ink">
-            {providerName(t, row.id)}
-          </span>
+          <span className="min-w-0 flex-1 truncate text-body font-medium text-ink">{name}</span>
           <Version version={row.version} />
         </span>
         <StatusLine status={row.status} />
@@ -58,7 +68,8 @@ function Row({ row, selected }: { readonly row: ProviderRow; readonly selected: 
 
 interface ProvidersPanelProps {
   readonly rows: readonly ProviderRow[];
-  readonly selected: ProviderId;
+  /** The key of the row whose settings show. */
+  readonly selected: string;
   /** When the providers were last checked, as the person's clock shows it, or undefined. */
   readonly checkedAt: string | undefined;
   readonly checking: boolean;
@@ -105,8 +116,8 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
           className="flex shrink-0 flex-col gap-0.5 border-b border-line p-2 @min-[48rem]/providers:w-64 @min-[48rem]/providers:border-e @min-[48rem]/providers:border-b-0"
         >
           {props.rows.map((row) => (
-            <li key={row.id}>
-              <Row row={row} selected={row.id === props.selected} />
+            <li key={rowKey(row)}>
+              <Row row={row} selected={rowKey(row) === props.selected} />
             </li>
           ))}
         </ul>

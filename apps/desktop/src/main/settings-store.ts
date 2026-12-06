@@ -60,6 +60,8 @@ export async function writeSettings(file: string, settings: Settings): Promise<v
 export interface SettingsKeeper {
   readonly current: () => Settings;
   readonly change: (change: SettingsChange) => Promise<Settings>;
+  /** Saves what `apply` makes of the settings, in turn with the changes. */
+  readonly edit: (apply: (current: Settings) => Settings) => Promise<Settings>;
 }
 
 function trimmedOptional(
@@ -77,9 +79,12 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexEffort = trimmedOptional(change.codexEffort, current.codexEffort);
   const codexServiceTier = trimmedOptional(change.codexServiceTier, current.codexServiceTier);
   const ownSetup = change.ownSetup ?? current.ownSetup;
+  const { codexAccounts, codexAccount } = current;
   return {
     language: change.language ?? current.language,
     appearance: change.appearance ?? current.appearance,
+    ...(codexAccounts === undefined ? {} : { codexAccounts }),
+    ...(codexAccount === undefined ? {} : { codexAccount }),
     ...(ownSetup === undefined ? {} : { ownSetup }),
     ...(codexPath === undefined ? {} : { codexPath }),
     ...(codexModel === undefined ? {} : { codexModel }),
@@ -96,19 +101,21 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
 export function settingsKeeper(file: string, initial: Settings): SettingsKeeper {
   let settings = initial;
   let last: Promise<unknown> = Promise.resolve();
-  const apply = async (change: SettingsChange): Promise<Settings> => {
-    const next = mergeSettings(settings, change);
+  const save = async (apply: (current: Settings) => Settings): Promise<Settings> => {
+    const next = apply(settings);
     await writeSettings(file, next);
     settings = next;
     return next;
   };
+  const inTurn = (apply: (current: Settings) => Settings): Promise<Settings> => {
+    const run = () => save(apply);
+    const result = last.then(run, run);
+    last = result;
+    return result;
+  };
   return {
     current: () => settings,
-    change: (change) => {
-      const run = () => apply(change);
-      const result = last.then(run, run);
-      last = result;
-      return result;
-    },
+    change: (change) => inTurn((current) => mergeSettings(current, change)),
+    edit: inTurn,
   };
 }

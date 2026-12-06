@@ -38,7 +38,9 @@ interface PageProps {
 /** The app's own pages. It opens on a new application (DESIGN.md). */
 function AppPage({ route, state, setAside }: PageProps) {
   if (route === "settings" || route.startsWith("settings/")) {
-    const providers = <LiveProviders state={state} selected={providerInRoute(route).id} />;
+    const { id, rest } = providerInRoute(route);
+    const account = id === "codex" ? rest[0] : undefined;
+    const providers = <LiveProviders state={state} selected={id} selectedAccount={account} />;
     return (
       <SettingsPage route={route} state={state} setAside={setAside} providers={providers} live />
     );

@@ -7,6 +7,11 @@ export interface SettingsState {
   readonly settings: Settings;
   readonly saveFailed: boolean;
   readonly choose: (change: SettingsChange) => void;
+  /**
+   * Shows the settings `save` answers with, as an account action saves them in the main process.
+   * Answers whether the save was kept.
+   */
+  readonly saveWith: (save: () => Promise<Settings>) => Promise<boolean>;
 }
 
 /** The person's settings, and a way to change them that the main process saves. */
@@ -14,10 +19,10 @@ export function useSettings(initial: Settings): SettingsState {
   const { i18n } = useTranslation();
   const [settings, setSettings] = useState(initial);
   const [saveFailed, setSaveFailed] = useState(false);
-  const pending = useRef<Promise<void>>(Promise.resolve());
+  const pending = useRef<Promise<unknown>>(Promise.resolve());
 
-  async function save(change: SettingsChange): Promise<void> {
-    const saved = await window.applycalm.changeSettings(change);
+  async function show(save: () => Promise<Settings>): Promise<void> {
+    const saved = await save();
     if (saved.language !== i18n.language) {
       await i18n.changeLanguage(saved.language);
       showLanguage(i18n, saved.language);
@@ -27,15 +32,24 @@ export function useSettings(initial: Settings): SettingsState {
   }
 
   // One change at a time, so the page shows each answer in the order the choices were made.
-  function choose(change: SettingsChange): void {
-    pending.current = pending.current
-      .then(() => save(change))
+  function saveWith(save: () => Promise<Settings>): Promise<boolean> {
+    const kept = pending.current
+      .then(async () => {
+        await show(save);
+        return true;
+      })
       .catch((error: unknown) => {
         // The person sees that the choice was not kept. The cause goes to the developer console.
         console.error(error);
         setSaveFailed(true);
+        return false;
       });
+    pending.current = kept;
+    return kept;
   }
 
-  return { settings, saveFailed, choose };
+  const choose = (change: SettingsChange): void =>
+    void saveWith(() => window.applycalm.changeSettings(change));
+
+  return { settings, saveFailed, choose, saveWith };
 }

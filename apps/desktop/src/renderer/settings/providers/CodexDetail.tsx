@@ -4,7 +4,10 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ProviderOverview } from "../../../shared/providers.ts";
+import type { CodexAccount, CodexAccountAdd } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
+import { HomeRow, NameRow, RemoveRow, UseRow } from "./AccountRows.tsx";
+import { AccountsRow, type AddOutcome } from "./AddAccountRow.tsx";
 import { ModelPicker, PathField } from "./CodexControls.tsx";
 import { traitRows } from "./codex-traits.ts";
 import {
@@ -48,6 +51,23 @@ export interface CodexActions {
   readonly onPickSpeed: (speed: string) => void;
   readonly onSavePath: (path: string) => void;
   readonly onBrowse: () => void;
+  readonly onAddAccount: (request: CodexAccountAdd) => Promise<AddOutcome>;
+  readonly onBrowseHome: () => Promise<string | undefined>;
+  readonly onRename: (name: string) => void;
+  /** Makes runs use this page's Codex. */
+  readonly onUse: () => void;
+  readonly onRemove: () => void;
+}
+
+/** Which Codex this page shows, beside the accounts the person added. */
+export interface AccountPlace {
+  /** This page's account, or undefined for the Codex in the person's own home. */
+  readonly account: CodexAccount | undefined;
+  /** Whether the person added any account, which brings the choice of the one runs use. */
+  readonly anyAccount: boolean;
+  /** Whether runs use this page's Codex, and the name of the one they use. */
+  readonly inUse: boolean;
+  readonly inUseName: string;
 }
 
 interface CodexDetailProps {
@@ -59,6 +79,7 @@ interface CodexDetailProps {
   readonly savedSpeed: string;
   readonly busy: CodexBusy;
   readonly notice: ProviderNotice | undefined;
+  readonly place: AccountPlace;
   readonly actions: CodexActions;
 }
 
@@ -93,8 +114,8 @@ function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
 
 const saved = (value: string) => (value === "" ? undefined : value);
 
-/** The model's Reasoning and Speed rows, each shown only when the model offers it. */
-function TraitRowsOf({
+/** The Model row, and the model's Reasoning and Speed rows, each shown when the model offers it. */
+function ModelRows({
   overview,
   props,
 }: {
@@ -109,6 +130,20 @@ function TraitRowsOf({
   });
   return (
     <>
+      {overview.models.length === 0 ? null : (
+        <SettingsRow
+          title={t("settings.providers.modelRow")}
+          description={t("settings.providers.modelHelp")}
+          control={
+            <ModelPicker
+              overview={overview}
+              selected={props.savedModel}
+              onPick={props.actions.onPickModel}
+              disabled={disabled}
+            />
+          }
+        />
+      )}
       {rows.effort === null ? null : (
         <SettingsRow
           title={t("settings.providers.reasoningRow")}
@@ -135,60 +170,95 @@ function TraitRowsOf({
   );
 }
 
-/** Codex, the provider ApplyCalm runs applications with: sign-in, model, effort, speed and path. */
-export function CodexDetail(props: CodexDetailProps) {
+/** Whether Codex is ready, and the sign-in or the install that would make it so. */
+function StatusRow({ props }: { readonly props: CodexDetailProps }) {
   const { t } = useTranslation();
-  const { provider, codex, notice, actions } = props;
-  const words = useCodexWords(provider, codex, props.savedPath);
-  const busy = props.busy !== "none";
-  const loaded = codex === "loading" || codex === "failed" ? undefined : codex;
-  const control = statusControl(t, props);
+  const words = useCodexWords(props.provider, props.codex, props.savedPath);
   const description = (
     <div className="flex flex-col gap-1">
       <p>{words}</p>
-      {notice === undefined ? null : (
-        <NoticeLine notice={notice} name={t("settings.providers.names.codex")} />
+      {props.notice === undefined ? null : (
+        <NoticeLine notice={props.notice} name={t("settings.providers.names.codex")} />
       )}
     </div>
   );
   return (
+    <SettingsRow
+      title={t("settings.providers.statusRow")}
+      description={description}
+      control={statusControl(t, props)}
+      part="status"
+    />
+  );
+}
+
+/** The rows only the person's own Codex has, or only an account has. */
+function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
+  const { account, anyAccount, inUse, inUseName } = props.place;
+  const { actions } = props;
+  const busy = props.busy !== "none";
+  const use = anyAccount ? (
+    <UseRow inUseName={inUseName} inUse={inUse} onUse={actions.onUse} disabled={busy} />
+  ) : (
+    <RunsRow id="codex" />
+  );
+  if (account !== undefined) {
+    return (
+      <>
+        <HomeRow account={account} />
+        {use}
+        <RemoveRow account={account} onRemove={actions.onRemove} disabled={busy} />
+      </>
+    );
+  }
+  return (
+    <>
+      <LocationRow provider={props.provider}>
+        <PathField
+          savedPath={props.savedPath}
+          onSave={actions.onSavePath}
+          onBrowse={actions.onBrowse}
+          disabled={busy}
+        />
+      </LocationRow>
+      {use}
+      <AccountsRow
+        onAdd={actions.onAddAccount}
+        onBrowseHome={actions.onBrowseHome}
+        disabled={busy}
+      />
+    </>
+  );
+}
+
+/**
+ * Codex, the provider ApplyCalm runs applications with, in the person's own home or an account's:
+ * sign-in, model, effort, speed, and where Codex keeps the sign-in.
+ */
+export function CodexDetail(props: CodexDetailProps) {
+  const { provider, codex } = props;
+  const { account } = props.place;
+  const loaded = codex === "loading" || codex === "failed" ? undefined : codex;
+  return (
     <>
       <DetailHeader
         id="codex"
+        title={account?.name}
         version={loaded?.version ?? provider.version}
         status={codexStatus(codex)}
       />
       <div className="flex flex-col divide-y divide-line">
-        <SettingsRow
-          title={t("settings.providers.statusRow")}
-          description={description}
-          control={control}
-          part="status"
-        />
-        {loaded === undefined || loaded.models.length === 0 ? null : (
-          <SettingsRow
-            title={t("settings.providers.modelRow")}
-            description={t("settings.providers.modelHelp")}
-            control={
-              <ModelPicker
-                overview={loaded}
-                selected={props.savedModel}
-                onPick={actions.onPickModel}
-                disabled={busy}
-              />
-            }
+        <StatusRow props={props} />
+        {account === undefined ? null : (
+          <NameRow
+            key={account.id}
+            account={account}
+            onRename={props.actions.onRename}
+            disabled={props.busy !== "none"}
           />
         )}
-        {loaded === undefined ? null : <TraitRowsOf overview={loaded} props={props} />}
-        <LocationRow provider={provider}>
-          <PathField
-            savedPath={props.savedPath}
-            onSave={actions.onSavePath}
-            onBrowse={actions.onBrowse}
-            disabled={busy}
-          />
-        </LocationRow>
-        <RunsRow id="codex" />
+        {loaded === undefined ? null : <ModelRows overview={loaded} props={props} />}
+        <PlaceRows props={props} />
       </div>
     </>
   );

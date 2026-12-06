@@ -6,9 +6,9 @@ Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 
 
 What `main` holds is in `docs/log/`.
 
-On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
+On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens of `t3-provider-parity` wait for the owner.
 
-Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Step now: several Codex accounts (effort and Fast done).
+Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Step now: the Workspace picker of account, model, effort and Fast for each application, and the feed line when another agent takes over (effort, Fast and Codex accounts done).
 
 ## Next
 
@@ -135,4 +135,5 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-07 Settings adds Codex accounts, as T3 Code's Add account does: a name, and a Codex home ApplyCalm makes in its data folder, readable by the person alone, where OpenAI's sign-in opens, or a home the person names. Each account has its own page with its check, sign-in, name and Remove. Use for applications picks the account runs start with `CODEX_HOME` set to its home.
 - 2026-12-06 Settings offers Codex's Reasoning and Speed, as T3 Code does: the efforts and the Fast tier the model's catalog entry lists, without `ultra`, which hands work to Codex's own agents. Each run sends the choice when its model offers it.

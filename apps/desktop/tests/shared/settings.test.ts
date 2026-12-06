@@ -50,3 +50,25 @@ void test("a language or an appearance the app does not know is refused", () => 
   assert.throws(() => parseSettings({ language: "en", appearance: "sepia" }));
   assert.throws(() => parseSettings("en"));
 });
+
+const ACCOUNT = "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07";
+
+void test("Codex accounts and the account runs use are read back as they were written", () => {
+  const settings = {
+    language: "en",
+    appearance: "system",
+    codexAccounts: [
+      { id: ACCOUNT, name: "Work" },
+      { id: "codex-7a1e9c3b-2d4f-4b6a-8c0e-5f7d9b1a3c2e", name: "Side", home: "/made-up/home" },
+    ],
+    codexAccount: ACCOUNT,
+  };
+  assert.deepEqual(parseSettings(settings), settings);
+});
+
+void test("an account id ApplyCalm would not make, or a blank name, is refused", () => {
+  const base = { language: "en", appearance: "system" };
+  assert.throws(() => parseSettings({ ...base, codexAccounts: [{ id: "../x", name: "Work" }] }));
+  assert.throws(() => parseSettings({ ...base, codexAccounts: [{ id: ACCOUNT, name: "  " }] }));
+  assert.throws(() => parseSettings({ ...base, codexAccount: "codex" }));
+});

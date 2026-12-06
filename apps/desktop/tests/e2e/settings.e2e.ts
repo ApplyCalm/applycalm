@@ -150,6 +150,7 @@ void test(
 
 /** Every call the preload gives the page, in the order of their names. */
 const BRIDGE_CALLS = [
+  "addCodexAccount",
   "addCvFiles",
   "answerQuestion",
   "answerSite",
@@ -157,7 +158,9 @@ const BRIDGE_CALLS = [
   "cancelCodexSignIn",
   "changeSettings",
   "checkPosting",
+  "chooseCodexAccount",
   "chooseCodexBinary",
+  "chooseCodexHome",
   "chooseCv",
   "chooseCvFiles",
   "closeTab",
@@ -196,9 +199,11 @@ const BRIDGE_CALLS = [
   "openProviderGuide",
   "placeBrowser",
   "reload",
+  "removeCodexAccount",
   "removeCvFile",
   "removeFromProfile",
   "removeSavedAnswer",
+  "renameCodexAccount",
   "revokeConfirmedSite",
   "saveCertification",
   "saveContact",

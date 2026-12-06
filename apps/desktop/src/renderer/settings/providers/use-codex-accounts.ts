@@ -1,0 +1,95 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CodexAccountAdd } from "../../../shared/settings.ts";
+import type { SettingsState } from "../../use-settings.ts";
+import type { AddOutcome } from "./AddAccountRow.tsx";
+import type { CodexView } from "./provider-status.ts";
+
+/** Codex's check in \`account\`'s home, or in the person's own home when null. */
+export async function readCodex(account: string | null): Promise<CodexView> {
+  try {
+    return await window.applycalm.getCodexOverview(account);
+  } catch {
+    return "failed";
+  }
+}
+
+/**
+ * Each account's check, read when the page opens and when an account is added. The main process
+ * checks one Codex at a time. A check started before the latest Check again keeps nothing.
+ */
+export function useAccountViews(ids: readonly string[]) {
+  const [views, setViews] = useState<Readonly<Record<string, CodexView>>>({});
+  const round = useRef(0);
+  const readAll = useCallback((each: readonly string[]) => {
+    round.current += 1;
+    const mine = round.current;
+    const readOne = async (id: string) => {
+      const view = await readCodex(id);
+      if (mine === round.current) setViews((current) => ({ ...current, [id]: view }));
+    };
+    for (const id of each) void readOne(id);
+  }, []);
+  // The ids as one string, so the check runs again only when the list of accounts changes.
+  const listed = ids.join("\n");
+  useEffect(() => {
+    const each = listed === "" ? [] : listed.split("\n");
+    readAll(each);
+    return () => {
+      round.current += 1;
+    };
+  }, [listed, readAll]);
+  const checkAll = useCallback(() => {
+    const each = listed === "" ? [] : listed.split("\n");
+    setViews(Object.fromEntries(each.map((id) => [id, "loading"])));
+    readAll(each);
+  }, [listed, readAll]);
+  const show = useCallback((id: string, view: CodexView) => {
+    setViews((current) => ({ ...current, [id]: view }));
+  }, []);
+  return { views, checkAll, show };
+}
+
+/**
+ * Add, rename, remove and the account runs use, each saved by the main process. `signIn` starts
+ * OpenAI's sign-in in an account's home.
+ */
+export function useAccountActions(state: SettingsState, signIn: (account: string) => void) {
+  const { saveWith } = state;
+  const onAddAccount = useCallback(
+    async (request: CodexAccountAdd): Promise<AddOutcome> => {
+      const added = await window.applycalm.addCodexAccount(request);
+      if (added.kind === "noFolder") return "noFolder";
+      await saveWith(() => Promise.resolve(added.settings));
+      location.hash = `settings/codex/${added.id}`;
+      // A home ApplyCalm made has no sign-in yet. A home the person named has its own.
+      if (request.home === undefined) signIn(added.id);
+      return "added";
+    },
+    [saveWith, signIn],
+  );
+  const onRename = useCallback(
+    (id: string, name: string) =>
+      void saveWith(() => window.applycalm.renameCodexAccount({ id, name })),
+    [saveWith],
+  );
+  const onUse = useCallback(
+    (account: string | null) => void saveWith(() => window.applycalm.chooseCodexAccount(account)),
+    [saveWith],
+  );
+  const onRemove = useCallback(
+    (id: string) => {
+      const remove = async () => {
+        const removed = await saveWith(() => window.applycalm.removeCodexAccount(id));
+        // The account's page is gone, so the page shows the person's own Codex.
+        if (removed) location.hash = "settings/codex";
+      };
+      void remove();
+    },
+    [saveWith],
+  );
+  const onBrowseHome = useCallback(async () => {
+    const picked = await window.applycalm.chooseCodexHome();
+    return picked.kind === "chosen" ? picked.path : undefined;
+  }, []);
+  return { onAddAccount, onRename, onUse, onRemove, onBrowseHome };
+}

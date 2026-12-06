@@ -8,6 +8,33 @@ export const APPEARANCES = AppearanceSchema.literals;
 const SafeSingleLine = (max: number) =>
   Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\0\r\n]*$/));
 
+/** A Codex account's id, which ApplyCalm makes: `codex-` and a UUID. */
+export const CodexAccountIdSchema = Schema.String.check(
+  Schema.isPattern(/^codex-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+);
+const AccountNameSchema = SafeSingleLine(60).check(Schema.isPattern(/\S/));
+const HomeSchema = SafeSingleLine(1024);
+
+/** A Codex account beside the Codex in the person's own home (ARCHITECTURE §3.4). */
+export const CodexAccountSchema = Schema.Struct({
+  id: CodexAccountIdSchema,
+  name: AccountNameSchema,
+  /** A Codex home the person named. Omitted, the account's home is in ApplyCalm's data folder. */
+  home: Schema.optionalKey(HomeSchema),
+});
+
+/** What Add account asks for: a name, and a Codex home the person already has, or none. */
+export const CodexAccountAddSchema = Schema.Struct({
+  name: AccountNameSchema,
+  home: Schema.optionalKey(HomeSchema),
+});
+export const CodexAccountRenameSchema = Schema.Struct({
+  id: CodexAccountIdSchema,
+  name: AccountNameSchema,
+});
+/** An account, or null for the Codex in the person's own home. */
+export const CodexAccountRefSchema = Schema.NullOr(CodexAccountIdSchema);
+
 export const SettingsSchema = Schema.Struct({
   language: LanguageSchema,
   appearance: AppearanceSchema,
@@ -20,6 +47,9 @@ export const SettingsSchema = Schema.Struct({
   /** The reasoning effort and speed runs ask for. Omitted, Codex uses its config's or the model's. */
   codexEffort: Schema.optionalKey(SafeSingleLine(40)),
   codexServiceTier: Schema.optionalKey(SafeSingleLine(40)),
+  codexAccounts: Schema.optionalKey(Schema.Array(CodexAccountSchema).check(Schema.isMaxLength(20))),
+  /** The account runs use. Omitted, they use the Codex in the person's own home. */
+  codexAccount: Schema.optionalKey(CodexAccountIdSchema),
 });
 
 /** The settings the app runs with, and where it set aside a settings file it could not read. */
@@ -27,6 +57,18 @@ export const LoadedSettingsSchema = Schema.Struct({
   settings: SettingsSchema,
   setAside: Schema.optionalKey(Schema.String),
 });
+
+/** What Add account made: the account and the settings that list it, or no folder at the home named. */
+export const CodexAccountAddedSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("added"),
+    id: CodexAccountIdSchema,
+    settings: SettingsSchema,
+  }),
+  Schema.Struct({ kind: Schema.Literal("noFolder") }),
+]);
+export type CodexAccountAdded = typeof CodexAccountAddedSchema.Type;
+export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAddedSchema);
 
 /** One choice the page asks to change. The main process merges it into the saved settings. */
 export const SettingsChangeSchema = Schema.Struct({
@@ -42,6 +84,10 @@ export const SettingsChangeSchema = Schema.Struct({
 export type Language = typeof LanguageSchema.Type;
 export type Appearance = typeof AppearanceSchema.Type;
 export type Settings = typeof SettingsSchema.Type;
+export type CodexAccount = typeof CodexAccountSchema.Type;
+export type CodexAccountAdd = typeof CodexAccountAddSchema.Type;
+export type CodexAccountRename = typeof CodexAccountRenameSchema.Type;
+export type CodexAccountRef = typeof CodexAccountRefSchema.Type;
 export type SettingsChange = typeof SettingsChangeSchema.Type;
 export type LoadedSettings = typeof LoadedSettingsSchema.Type;
 export type Direction = "ltr" | "rtl";

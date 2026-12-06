@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import {
+  chooseAccount,
+  deleteAccountFolder,
+  envFor,
+  makeAccount,
+  renameAccount,
+  runAccount,
+  withAccount,
+  withoutAccount,
+} from "../../src/main/codex-accounts.ts";
+import type { Settings } from "../../src/shared/settings.ts";
+
+const root = mkdtempSync(join(tmpdir(), "applycalm-codex-accounts-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+let folders = 0;
+/** A fresh ApplyCalm data folder. */
+function freshData(): string {
+  folders += 1;
+  const data = join(root, `data-${folders}`);
+  mkdirSync(data);
+  return data;
+}
+
+const BASE: Settings = { language: "en", appearance: "system" };
+const ID = /^codex-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+async function added(data: string, settings: Settings, name: string, home?: string) {
+  const made = await makeAccount(data, home === undefined ? { name } : { name, home });
+  if (made.kind !== "made") throw new Error(`not made: ${made.kind}`);
+  return { id: made.account.id, settings: withAccount(settings, made.account) };
+}
+
+void test("Add account makes the account a Codex home in ApplyCalm's data folder that only the person can read", async () => {
+  const data = freshData();
+  const { settings, id } = await added(data, BASE, "  Work  ");
+  assert.match(id, ID);
+  assert.deepEqual(settings.codexAccounts, [{ id, name: "Work" }]);
+  const home = join(data, "codex-accounts", id, "home");
+  assert.equal(statSync(home).isDirectory(), true);
+  assert.equal(statSync(home).mode & 0o777, 0o700);
+  assert.equal(statSync(join(data, "codex-accounts", id)).mode & 0o777, 0o700);
+  assert.equal(runAccount(data, settings).home, undefined);
+});
+
+void test("Add account with a Codex home the person names keeps that home and makes no other", async () => {
+  const data = freshData();
+  const named = join(root, "named-home");
+  mkdirSync(named, { recursive: true });
+  const { settings, id } = await added(data, BASE, "Side", named);
+  assert.deepEqual(settings.codexAccounts, [{ id, name: "Side", home: named }]);
+  assert.equal(existsSync(join(data, "codex-accounts", id, "home")), false);
+});
+
+void test("a named home that is not a folder, or not a whole path, adds no account", async () => {
+  const data = freshData();
+  const file = join(root, "a-file");
+  writeFileSync(file, "made-up");
+  for (const home of [join(root, "no-such-folder"), file, "relative/home"]) {
+    assert.deepEqual(await makeAccount(data, { name: "Side", home }), { kind: "noFolder" });
+  }
+  assert.equal(existsSync(join(data, "codex-accounts")), false);
+});
+
+void test("runs use the chosen account, and the person's own Codex when none is chosen or it is gone", async () => {
+  const data = freshData();
+  const { settings, id } = await added(data, BASE, "Work");
+  assert.deepEqual(runAccount(data, settings), {
+    id: null,
+    home: undefined,
+    providerFile: join(data, "codex-provider.json"),
+  });
+  const chosen = chooseAccount(settings, id);
+  assert.deepEqual(runAccount(data, chosen), {
+    id,
+    home: join(data, "codex-accounts", id, "home"),
+    providerFile: join(data, "codex-accounts", id, "provider.json"),
+  });
+  assert.equal(runAccount(data, { ...chosen, codexAccounts: [] }).id, null);
+  assert.equal(chooseAccount(chosen, null).codexAccount, undefined);
+});
+
+void test("removing an account ApplyCalm made deletes its home and its provider, and runs go back to the person's own Codex", async () => {
+  const data = freshData();
+  const { settings, id } = await added(data, BASE, "Work");
+  writeFileSync(join(data, "codex-accounts", id, "home", "auth.json"), "{}");
+  const left = withoutAccount(chooseAccount(settings, id), id);
+  await deleteAccountFolder(data, id);
+  assert.deepEqual(left, { ...BASE, codexAccounts: [] });
+  assert.equal(existsSync(join(data, "codex-accounts", id)), false);
+});
+
+void test("removing an account with a named home leaves that home as it was", async () => {
+  const data = freshData();
+  const named = join(root, "kept-home");
+  mkdirSync(named, { recursive: true });
+  writeFileSync(join(named, "auth.json"), "{}");
+  const { settings, id } = await added(data, BASE, "Side", named);
+  withoutAccount(settings, id);
+  await deleteAccountFolder(data, id);
+  assert.equal(existsSync(join(named, "auth.json")), true);
+});
+
+void test("rename trims the new name, and an account that is not there is an error", async () => {
+  const data = freshData();
+  const { settings, id } = await added(data, BASE, "Work");
+  assert.deepEqual(renameAccount(settings, id, " Evenings ").codexAccounts, [
+    { id, name: "Evenings" },
+  ]);
+  const other = "codex-7a1e9c3b-2d4f-4b6a-8c0e-5f7d9b1a3c2e";
+  assert.throws(() => renameAccount(settings, other, "Side"));
+  assert.throws(() => chooseAccount(settings, other));
+  assert.throws(() => withoutAccount(settings, other));
+});
+
+void test("an account's home wins over a CODEX_HOME the shell set, and the person's own Codex keeps it", () => {
+  const env = { PATH: "/usr/bin", CODEX_HOME: "/made-up/shell-home" };
+  assert.deepEqual(envFor(env, "/made-up/account-home"), {
+    PATH: "/usr/bin",
+    CODEX_HOME: "/made-up/account-home",
+  });
+  assert.deepEqual(envFor(env, undefined), env);
+});

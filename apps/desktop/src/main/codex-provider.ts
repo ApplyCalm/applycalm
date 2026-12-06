@@ -3,6 +3,8 @@
 import { readFile } from "node:fs/promises";
 import { writePrivateFile } from "@applycalm/core/private-file";
 import { Schema } from "effect";
+import type { Settings } from "../shared/settings.ts";
+import { runAccount } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { isMissing } from "./file-errors.ts";
 
@@ -31,4 +33,13 @@ export function providerStore(file: string): ProviderStore {
     },
     write: (provider) => writePrivateFile(file, `${JSON.stringify(provider)}\n`),
   };
+}
+
+/**
+ * The provider confirmed for the Codex account runs use, as Settings names it when each run reads
+ * or writes it. Each account keeps its own, since each home names a provider of its own.
+ */
+export function runProviderStore(data: string, settings: () => Settings): ProviderStore {
+  const store = () => providerStore(runAccount(data, settings()).providerFile);
+  return { read: () => store().read(), write: (provider) => store().write(provider) };
 }

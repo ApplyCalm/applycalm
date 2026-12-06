@@ -5,6 +5,8 @@ import {
   type ProviderOverview,
   type ProvidersOverview,
 } from "../../../shared/providers.ts";
+import type { CodexAccount, CodexAccountAdd } from "../../../shared/settings.ts";
+import type { AddOutcome } from "./AddAccountRow.tsx";
 import { type CodexActions, CodexDetail } from "./CodexDetail.tsx";
 import { ProviderDetail, type ProviderNotice } from "./ProviderDetail.tsx";
 import { type CheckPhase, codexStatus, type CodexView, providerStatus } from "./provider-status.ts";
@@ -13,24 +15,47 @@ import { type ProviderRow, ProvidersPanel } from "./ProvidersPanel.tsx";
 /** The providers' check while it runs, when it fails, and its answer. */
 export type ProvidersRead = ProvidersOverview | "checking" | "failed";
 
-export interface ProvidersActions extends Omit<CodexActions, "onInstall" | "onGuide"> {
+/** The Codex accounts the person added, the one runs use, and each one's check. */
+export interface AccountsView {
+  readonly list: readonly CodexAccount[];
+  /** The account runs use, or null for the Codex in the person's own home. */
+  readonly inUse: string | null;
+  readonly views: Readonly<Record<string, CodexView>>;
+}
+
+/** Each Codex action names its account, or null for the person's own Codex. */
+export interface ProvidersActions extends Omit<
+  CodexActions,
+  "onInstall" | "onGuide" | "onSignIn" | "onRename" | "onUse" | "onRemove"
+> {
   readonly onRefresh: () => void;
   readonly onInstall: (id: ProviderId) => void;
   readonly onGuide: (id: ProviderId) => void;
+  readonly onSignIn: (account: string | null) => void;
+  readonly onRename: (account: string, name: string) => void;
+  readonly onUse: (account: string | null) => void;
+  readonly onRemove: (account: string) => void;
+  readonly onAddAccount: (request: CodexAccountAdd) => Promise<AddOutcome>;
 }
 
 export interface ProvidersSectionProps {
   readonly read: ProvidersRead;
   readonly selected: ProviderId;
+  /** The Codex account the address names, if any. */
+  readonly selectedAccount: string | undefined;
+  /** The Codex in the person's own home. */
   readonly codex: CodexView;
+  readonly accounts: AccountsView;
   readonly savedPath: string;
   readonly savedModel: string;
   readonly savedEffort: string;
   readonly savedSpeed: string;
-  readonly signingIn: boolean;
+  /** The row whose sign-in runs: "codex" for the person's own, or an account's id. */
+  readonly signingIn: string | undefined;
   /** The providers whose Install this page started and that have not ended. */
   readonly installing: ReadonlySet<ProviderId>;
-  readonly notices: Partial<Record<ProviderId, ProviderNotice>>;
+  /** What each row last said, by the row's key. */
+  readonly notices: Readonly<Partial<Record<string, ProviderNotice>>>;
   readonly actions: ProvidersActions;
 }
 
@@ -62,54 +87,95 @@ function checkedTime(read: ProvidersRead, language: string): string | undefined 
   return new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(parsed);
 }
 
+const loadedOf = (view: CodexView) => (view === "loading" || view === "failed" ? undefined : view);
+
+/** Each provider's row, with the Codex accounts after Codex's own. */
+function rowsOf(props: ProvidersSectionProps): ProviderRow[] {
+  const { read, codex, accounts } = props;
+  const phase = phaseOf(read);
+  return PROVIDER_IDS.flatMap((id): ProviderRow[] => {
+    const provider = overviewOf(read, id);
+    if (id !== "codex") {
+      return [{ id, version: provider.version, status: providerStatus(provider, phase) }];
+    }
+    const own = {
+      id,
+      version: loadedOf(codex)?.version ?? provider.version,
+      status: codexStatus(codex),
+    };
+    const added = accounts.list.map((account): ProviderRow => {
+      const view = accounts.views[account.id] ?? "loading";
+      return {
+        id,
+        account: { id: account.id, name: account.name },
+        version: loadedOf(view)?.version ?? provider.version,
+        status: codexStatus(view),
+      };
+    });
+    return [own, ...added];
+  });
+}
+
+/** The Codex page of the person's own home, or of \`account\`. */
+function CodexPage(props: ProvidersSectionProps & { readonly account: CodexAccount | undefined }) {
+  const { t } = useTranslation();
+  const { account, accounts, actions } = props;
+  const key = account?.id ?? "codex";
+  const ref = account?.id ?? null;
+  const inUse = accounts.list.find((candidate) => candidate.id === accounts.inUse);
+  const busy =
+    props.signingIn === key ? "signingIn" : props.installing.has("codex") ? "installing" : "none";
+  return (
+    <CodexDetail
+      provider={overviewOf(props.read, "codex")}
+      codex={account === undefined ? props.codex : (accounts.views[account.id] ?? "loading")}
+      savedPath={props.savedPath}
+      savedModel={props.savedModel}
+      savedEffort={props.savedEffort}
+      savedSpeed={props.savedSpeed}
+      busy={busy}
+      notice={props.notices[key]}
+      place={{
+        account,
+        anyAccount: accounts.list.length > 0,
+        inUse: (inUse?.id ?? null) === ref,
+        inUseName: inUse?.name ?? t("settings.providers.ownCodex"),
+      }}
+      actions={{
+        ...actions,
+        onInstall: () => actions.onInstall("codex"),
+        onGuide: () => actions.onGuide("codex"),
+        onSignIn: () => actions.onSignIn(ref),
+        onRename: (name) => (ref === null ? undefined : actions.onRename(ref, name)),
+        onUse: () => actions.onUse(ref),
+        onRemove: () => (ref === null ? undefined : actions.onRemove(ref)),
+      }}
+    />
+  );
+}
+
 /** Settings' Providers: every provider the owner chose, found, installed and, for Codex, run. */
 export function ProvidersSection(props: ProvidersSectionProps) {
   const { i18n } = useTranslation();
   const { read, codex, actions } = props;
-  const phase = phaseOf(read);
-  const rows: ProviderRow[] = PROVIDER_IDS.map((id) => {
-    const provider = overviewOf(read, id);
-    if (id !== "codex") {
-      return { id, version: provider.version, status: providerStatus(provider, phase) };
-    }
-    const loaded = codex === "loading" || codex === "failed" ? undefined : codex;
-    return {
-      id,
-      version: loaded?.version ?? provider.version,
-      status: codexStatus(codex),
-    };
-  });
-  const selected = overviewOf(read, props.selected);
+  const account =
+    props.selected === "codex"
+      ? props.accounts.list.find((candidate) => candidate.id === props.selectedAccount)
+      : undefined;
   return (
     <ProvidersPanel
-      rows={rows}
-      selected={props.selected}
+      rows={rowsOf(props)}
+      selected={account?.id ?? props.selected}
       checkedAt={checkedTime(read, i18n.language)}
       checking={read === "checking" || codex === "loading"}
       onRefresh={actions.onRefresh}
     >
       {props.selected === "codex" ? (
-        <CodexDetail
-          provider={selected}
-          codex={codex}
-          savedPath={props.savedPath}
-          savedModel={props.savedModel}
-          savedEffort={props.savedEffort}
-          savedSpeed={props.savedSpeed}
-          busy={
-            props.signingIn ? "signingIn" : props.installing.has("codex") ? "installing" : "none"
-          }
-          notice={props.notices.codex}
-          actions={{
-            ...actions,
-            onInstall: () => actions.onInstall("codex"),
-            onGuide: () => actions.onGuide("codex"),
-          }}
-        />
+        <CodexPage {...props} account={account} />
       ) : (
         <ProviderDetail
-          provider={selected}
-          phase={phase}
+          provider={overviewOf(read, props.selected)}
+          phase={phaseOf(read)}
           installing={props.installing.has(props.selected)}
           notice={props.notices[props.selected]}
           onInstall={() => actions.onInstall(props.selected)}

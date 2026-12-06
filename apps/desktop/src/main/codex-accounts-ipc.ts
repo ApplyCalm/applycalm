@@ -1,0 +1,69 @@
+// IPC handlers for Settings' Codex accounts: add, rename, remove, the account runs use, and a home.
+import { type BrowserWindow, dialog } from "electron";
+import { Schema } from "effect";
+import { CHANNELS } from "../shared/bridge.ts";
+import {
+  type CodexAccountAdded,
+  CodexAccountAddSchema,
+  CodexAccountIdSchema,
+  CodexAccountRefSchema,
+  CodexAccountRenameSchema,
+} from "../shared/settings.ts";
+import type { CodexBinaryChoice } from "../shared/settings-info.ts";
+import {
+  chooseAccount,
+  deleteAccountFolder,
+  makeAccount,
+  renameAccount,
+  withAccount,
+  withoutAccount,
+} from "./codex-accounts.ts";
+import { handle } from "./ipc.ts";
+import type { SettingsKeeper } from "./settings-store.ts";
+
+/** Serves the account actions. `data` is ApplyCalm's data folder, where account folders go. */
+export function serveCodexAccounts(
+  window: BrowserWindow,
+  data: string,
+  keeper: SettingsKeeper,
+): void {
+  handle(window, CHANNELS.addCodexAccount, CodexAccountAddSchema, async (request) => {
+    const made = await makeAccount(data, request);
+    if (made.kind === "noFolder") return made satisfies CodexAccountAdded;
+    const { account } = made;
+    try {
+      const settings = await keeper.edit((current) => withAccount(current, account));
+      return { kind: "added", id: account.id, settings } satisfies CodexAccountAdded;
+    } catch (error) {
+      // Settings that do not list the account leave its folder to no one, so it goes too.
+      await deleteAccountFolder(data, account.id);
+      throw error;
+    }
+  });
+  handle(window, CHANNELS.renameCodexAccount, CodexAccountRenameSchema, ({ id, name }) =>
+    keeper.edit((current) => renameAccount(current, id, name)),
+  );
+  handle(window, CHANNELS.removeCodexAccount, CodexAccountIdSchema, async (id) => {
+    const settings = await keeper.edit((current) => withoutAccount(current, id));
+    await deleteAccountFolder(data, id);
+    return settings;
+  });
+  handle(window, CHANNELS.chooseCodexAccount, CodexAccountRefSchema, (account) =>
+    keeper.edit((current) => chooseAccount(current, account)),
+  );
+  // Codex's home is a hidden folder, such as ~/.codex, so the picker shows hidden folders.
+  handle(
+    window,
+    CHANNELS.chooseCodexHome,
+    Schema.Undefined,
+    async (): Promise<CodexBinaryChoice> => {
+      const picked = await dialog.showOpenDialog(window, {
+        properties: ["openDirectory", "showHiddenFiles"],
+      });
+      const chosen = picked.filePaths[0];
+      return picked.canceled || chosen === undefined
+        ? { kind: "cancelled" }
+        : { kind: "chosen", path: chosen };
+    },
+  );
+}

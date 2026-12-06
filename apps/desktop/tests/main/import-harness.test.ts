@@ -180,6 +180,46 @@ void test("a run with no Codex found fails as missing, and starts no codex from 
   assert.equal(existsSync(started), false);
 });
 
+/** Runs one turn of the Codex `codex` returns, a made-up one that notes its CODEX_HOME and stops. */
+async function codexHomeOfRun(
+  shellHome: string | undefined,
+  home: string | undefined,
+): Promise<string> {
+  const bin = mkdtempSync(join(tmpdir(), "applycalm-codex-home-"));
+  const noted = join(bin, "noted");
+  const program = join(bin, "codex");
+  writeFileSync(program, `#!/bin/sh\nprintf '%s' "$CODEX_HOME" > ${JSON.stringify(noted)}\n`);
+  chmodSync(program, 0o755);
+  const env = {
+    PATH: "/usr/bin:/bin",
+    ...(shellHome === undefined ? {} : { CODEX_HOME: shellHome }),
+  };
+  const harness = importHarness(undefined, env, {
+    codex: () => ({ program, ...(home === undefined ? {} : { home }) }),
+  })(undefined);
+  const server = {
+    url: "http://127.0.0.1:9/mcp",
+    authorization: "Bearer none",
+    toolTimeoutSec: 60,
+  };
+  const turn = { cwd: bin, prompt: "", compactPrompt: "", task: "Read this job.", server };
+  const ended = await Effect.runPromise(Effect.result(harness.runTurn(turn)));
+  assert.ok(Result.isFailure(ended), String(ended));
+  return readFileSync(noted, "utf8");
+}
+
+void test("a run of a Codex account starts Codex in that account's home, whatever the shell set", async () => {
+  assert.equal(
+    await codexHomeOfRun("/made-up/shell-home", "/made-up/account-home"),
+    "/made-up/account-home",
+  );
+});
+
+void test("a run of the person's own Codex keeps the home their shell set", async () => {
+  assert.equal(await codexHomeOfRun("/made-up/shell-home", undefined), "/made-up/shell-home");
+  assert.equal(await codexHomeOfRun(undefined, undefined), "");
+});
+
 void test("a run asks Codex for the model, effort and speed saved in Settings, and none left empty", () => {
   assert.deepEqual(
     chosenSetup({
