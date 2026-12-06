@@ -5,7 +5,7 @@ import { type ChildProcess, execFile, spawn, spawnSync } from "node:child_proces
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { env } from "node:process";
-import { after, before } from "node:test";
+import { after, afterEach, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Schema } from "effect";
@@ -43,18 +43,21 @@ export async function setPageSize(
 }
 
 const execFileAsync = promisify(execFile);
-const tempFolders = new Set<string>();
-process.once("exit", () => {
-  for (const temp of tempFolders) rmSync(temp, { recursive: true, force: true });
-  tempFolders.clear();
+const runRoot = join(desktop, "dist", "e2e", `run-${process.pid}`);
+let createdRunRoot = false;
+process.once("exit", (code) => {
+  // Keep failure artifacts for inspection; clean passing runs with retries for lingering handles.
+  if (code === 0 && createdRunRoot) {
+    rmSync(runRoot, { recursive: true, force: true, maxRetries: 3 });
+  }
 });
 
 /** An empty folder of its own under dist/e2e, for one test's app data or pictures. */
 export function freshFolder(name: string): string {
-  const folder = join(desktop, "dist", "e2e", name);
+  const folder = name === "shots" ? join(desktop, "dist", "e2e", name) : join(runRoot, name);
+  if (name !== "shots") createdRunRoot = true;
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
-  if (name !== "shots") tempFolders.add(folder);
   return folder;
 }
 
@@ -116,30 +119,39 @@ export function watchFront(bundleId: string = BUNDLE_ID): () => void {
   const errors: string[] = [];
   const cache = { asn: "", id: "" };
   let sampler: NodeJS.Timeout | undefined;
-  let running = false;
+  let pending: Promise<void> | undefined;
   let stopped = false;
-  const tick = async () => {
-    if (running || stopped) return;
-    running = true;
+  const runTick = async () => {
     try {
       fronts.push(await sampleFront(cache));
     } catch (error) {
       if (!stopped) errors.push(String(error));
     } finally {
-      running = false;
+      pending = undefined;
     }
+  };
+  const tick = () => {
+    if (pending !== undefined || stopped) return pending ?? Promise.resolve();
+    pending = runTick();
+    return pending;
   };
   before(async () => {
     await tick();
     sampler = setInterval(() => {
       void tick();
-    }, 200);
+    }, 100);
+  }, LIMIT);
+  afterEach(async () => {
+    await pending;
   }, LIMIT);
   after(() => {
     stopped = true;
     clearInterval(sampler);
   }, LIMIT);
   return () => {
+    clearInterval(sampler);
+    stopped = true;
+    fronts.push(frontBundleId());
     assert.deepEqual(errors, []);
     assert.ok(fronts.length > 0, "the sampler took no samples");
     assert.equal(fronts.filter((id) => id === bundleId).length, 0);
