@@ -1,10 +1,22 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { chooseActiveModel, probeCodexOverview } from "../../src/main/codex-settings.ts";
+import {
+  chooseActiveModel,
+  probeCodexOverview,
+  runCodexSignIn,
+} from "../../src/main/codex-settings.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-codex-settings-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -60,4 +72,25 @@ void test("probeCodexOverview reports missing when no Codex was found and error 
   assert.equal(errored.state, "error");
   assert.equal(errored.binaryPath, stub);
   assert.equal(errored.version, "2.1.0");
+});
+
+void test("runCodexSignIn starts no Codex when Cancel comes while it prepares its folder", async () => {
+  const runsDir = join(root, "sign-in-runs");
+  const started = join(root, "codex-started");
+  // A made-up Codex that only leaves a mark that it ran.
+  const codex = join(root, "made-up-codex");
+  writeFileSync(codex, '#!/bin/sh\ntouch "$STARTED"\n');
+  chmodSync(codex, 0o755);
+  const controller = new AbortController();
+  const outcome = runCodexSignIn({
+    binaryPath: codex,
+    env: { PATH: process.env["PATH"] ?? "", STARTED: started },
+    runsDir,
+    openBrowser: () => Promise.resolve(),
+    signal: controller.signal,
+  });
+  controller.abort();
+  assert.equal(await outcome, "cancelled");
+  assert.equal(existsSync(started), false);
+  assert.deepEqual(readdirSync(runsDir), []);
 });
