@@ -33,11 +33,15 @@ async function compareInPage({ taken, approved }: Pictures): Promise<string | un
     const bytes = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     const bitmap = await createImageBitmap(new Blob([bytes]), options);
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (context === null) throw new Error("The page gave no 2D canvas");
-    context.drawImage(bitmap, 0, 0);
-    return context.getImageData(0, 0, bitmap.width, bitmap.height);
+    try {
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (context === null) throw new Error("The page gave no 2D canvas");
+      context.drawImage(bitmap, 0, 0);
+      return context.getImageData(0, 0, bitmap.width, bitmap.height);
+    } finally {
+      bitmap.close();
+    }
   };
   const [a, b] = await Promise.all([decode(taken), decode(approved)]);
   if (a.width !== b.width || a.height !== b.height)
