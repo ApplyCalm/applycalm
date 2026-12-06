@@ -1,5 +1,5 @@
 import { ArrowUp, Square } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 
@@ -15,13 +15,59 @@ interface ComposerProps {
   readonly canSend?: (text: string) => boolean;
   /** The person's Stop, while the agent works. */
   readonly onStop?: () => void;
+  /** Controls at the start of the box's foot, such as the agent picker, as T3 Code's box has. */
+  readonly tools?: ReactNode;
 }
 
+interface SendButtonsProps {
+  readonly working: boolean;
+  readonly ready: boolean;
+  readonly off: boolean;
+  readonly sendOff: boolean;
+  readonly onStop: (() => void) | undefined;
+}
+
+function SendButtons({ working, ready, off, sendOff, onStop }: SendButtonsProps) {
+  const { t } = useTranslation();
+  if (!working)
+    return (
+      <IconButton
+        type="submit"
+        icon={ArrowUp}
+        name={t("composer.send")}
+        kind="main"
+        disabled={sendOff}
+      />
+    );
+  return (
+    <>
+      {ready && !off ? (
+        <IconButton type="submit" icon={ArrowUp} name={t("composer.queue")} kind="main" />
+      ) : null}
+      <Button icon={Square} className="h-8" onClick={onStop}>
+        {t("composer.stop")}
+      </Button>
+    </>
+  );
+}
+
+const BOX =
+  "mx-4 mb-3 rounded-sheet border border-line-strong bg-raised p-2 focus-within:border-accent";
+
 export function Composer(props: ComposerProps) {
-  const { working, placeholder, off = false, onSend, canSend, onStop } = props;
+  const { working, placeholder, off = false, onSend, canSend, onStop, tools } = props;
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const ready = onSend !== undefined && (canSend === undefined || canSend(text));
+  const buttons = (
+    <SendButtons
+      working={working}
+      ready={ready}
+      off={off}
+      sendOff={off || (onSend !== undefined && !ready)}
+      onStop={onStop}
+    />
+  );
   return (
     <form
       onSubmit={(event) => {
@@ -30,7 +76,7 @@ export function Composer(props: ComposerProps) {
         onSend(text.trim());
         setText("");
       }}
-      className="mx-4 mb-3 flex items-end gap-2 rounded-sheet border border-line-strong bg-raised p-2 focus-within:border-accent"
+      className={tools === undefined ? `${BOX} flex items-end gap-2` : `${BOX} flex flex-col gap-1`}
     >
       <label htmlFor="composer" className="sr-only">
         {t("composer.label")}
@@ -38,29 +84,20 @@ export function Composer(props: ComposerProps) {
       <textarea
         id="composer"
         dir="auto"
-        rows={2}
+        // Over the box's foot, the field takes three lines, so the box still reads as its edge.
+        rows={tools === undefined ? 2 : 3}
         placeholder={placeholder ?? t("composer.placeholder")}
         value={text}
         onChange={(event) => setText(event.target.value)}
         className="min-w-0 flex-1 resize-none bg-transparent px-2 py-1 text-body outline-none placeholder:text-ink-muted"
       />
-      {working ? (
-        <>
-          {ready && !off ? (
-            <IconButton type="submit" icon={ArrowUp} name={t("composer.queue")} kind="main" />
-          ) : null}
-          <Button icon={Square} className="h-8" onClick={onStop}>
-            {t("composer.stop")}
-          </Button>
-        </>
+      {tools === undefined ? (
+        buttons
       ) : (
-        <IconButton
-          type="submit"
-          icon={ArrowUp}
-          name={t("composer.send")}
-          kind="main"
-          disabled={off || (onSend !== undefined && !ready)}
-        />
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0">{tools}</div>
+          <div className="flex shrink-0 items-center gap-2">{buttons}</div>
+        </div>
       )}
     </form>
   );

@@ -1,0 +1,170 @@
+// The agent picker in the Workspace's message box and the feed's line when another agent takes an
+// application over (T3_FEATURES row 68): reviewed on made-up data in English and Arabic, light and
+// dark, at the usual and the smallest size, and a live app whose next turn runs on the agent picked.
+// It keeps a picture of each in apps/desktop/dist/e2e/agent-picker for the owner.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts agent-picker
+import assert from "node:assert/strict";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { Page } from "playwright-core";
+import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
+import type { Appearance, Language } from "../../src/shared/settings.ts";
+import { startFormServer } from "../forms/server.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  openScreen,
+  setPageSize,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
+import { firstTurnCalls, runsShown, send } from "./job-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+
+const SIZES = [
+  { width: 1280, height: 800 },
+  { width: 960, height: 640 },
+] as const;
+const [WORK] = ACCOUNTS;
+const shots = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "dist",
+  "e2e",
+  "agent-picker",
+);
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+
+const pickerOf = (page: Page) => page.locator("[data-part=agent-picker]");
+const menuOf = (page: Page) => page.getByRole("menu");
+const lineOf = (page: Page) => page.locator("[data-part=agent-changed]");
+
+/** Opens the picker, and waits for its menu with the group named `group`. */
+async function openPicker(page: Page, group: string): Promise<void> {
+  await pickerOf(page).click();
+  await shown(menuOf(page).getByText(group, { exact: true }));
+}
+
+async function closePicker(page: Page): Promise<void> {
+  await page.keyboard.press("Escape");
+  await shown(menuOf(page), { state: "hidden" });
+}
+
+/** Kestrel's turn on the agent Maya picked: the line, the picker's menu, and two picks in it. */
+async function previewIn(page: Page, say: Say, name: string): Promise<void> {
+  await openScreen(page, "workspace/kestrel/agent");
+  await shown(lineOf(page).getByText(say("feed.agentChanged")));
+  await shown(lineOf(page).getByText(say("composer.ownCodex")));
+  await shown(pickerOf(page).getByText("gpt-6.2-astra"));
+  await page.screenshot({ path: join(shots, `${name}-line.png`) });
+  await openPicker(page, say("composer.reasoning"));
+  await shown(menuOf(page).getByText(say("composer.speed"), { exact: true }));
+  await page.screenshot({ path: join(shots, `${name}-menu.png`) });
+  // The person's own Codex takes its own model, and keeps the reasoning and speed picked.
+  await menuOf(page)
+    .getByRole("menuitemradio", { name: say("composer.ownCodex") })
+    .click();
+  const own = pickerOf(page).getByText(say("composer.ownCodex"));
+  await shown(own);
+  assert.equal(await pickerOf(page).getByText("gpt-6.2-astra").count(), 0);
+  await shown(pickerOf(page).getByText(say("settings.providers.effort.high")));
+  await menuOf(page)
+    .getByRole("menuitemradio", { name: say("settings.providers.effort.low") })
+    .click();
+  await shown(pickerOf(page).getByText(say("settings.providers.effort.low")));
+  await closePicker(page);
+}
+
+async function previewsIn(language: Language, appearance: Appearance): Promise<void> {
+  const say = messagesOf(language);
+  const app = await startApp(freshFolder(`agent-picker-${language}-${appearance}`), {
+    language,
+    appearance,
+  });
+  try {
+    for (const size of SIZES) {
+      await setPageSize(app.page, size);
+      await previewIn(app.page, say, `${language}-${appearance}-${size.width}`);
+    }
+  } finally {
+    await app.close();
+  }
+}
+
+for (const language of ["en", "ar"] as const)
+  for (const appearance of ["light", "dark"] as const)
+    void test(
+      `the agent picker and its feed line pass the design review in ${language}, ${appearance}`,
+      LIMIT,
+      () => previewsIn(language, appearance),
+    );
+
+/** The account each run of the application the page shows used, by id, from its record. */
+const accountsUsed = async (page: Page) =>
+  (await runsShown(page)).map(
+    (run) => run.events.find((event) => event.kind === "agentUsed")?.account,
+  );
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, an account picked while a turn works runs the next turn, and the feed says so`,
+    LIMIT,
+    async () => {
+      if (WORK === undefined) throw new Error("The preview has no Work account");
+      const userData = freshFolder(`agent-picker-live-${language}`);
+      // Every turn opens the job, then works until it is stopped.
+      const calls = firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1);
+      writeFileSync(
+        fakeHarnessFile(userData),
+        `${JSON.stringify({ turns: [{ calls, waits: true }] })}\n`,
+      );
+      const app = await startApp(userData, {
+        language,
+        appearance: "light",
+        codexAccounts: [{ id: WORK.id, name: WORK.name }],
+      });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, forms.pageUrl("employer"));
+        const stop = page.getByRole("button", { name: say("composer.stop") });
+        await shown(stop, { timeout: STEP_MS });
+        await openPicker(page, say("composer.account"));
+        await shown(menuOf(page).getByText(say("composer.nextTurn")));
+        // The test app has no Codex, so the account's models cannot be read.
+        await shown(menuOf(page).getByText(say("composer.modelsFailed")), { timeout: STEP_MS });
+        await page.screenshot({ path: join(shots, `live-${language}-menu.png`) });
+        await menuOf(page).getByRole("menuitemradio", { name: WORK.name }).click();
+        await shown(pickerOf(page).getByText(WORK.name, { exact: true }));
+        await closePicker(page);
+        // The turn at work keeps the agent it started with.
+        assert.equal(await lineOf(page).count(), 0);
+        await stop.click();
+        await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+        await send(page, say, say("composer.ownCodex"));
+        await shown(lineOf(page).getByText(WORK.name, { exact: true }), { timeout: STEP_MS });
+        await page.screenshot({ path: join(shots, `live-${language}-line.png`) });
+        assert.deepEqual(await accountsUsed(page), [null, WORK.id]);
+        await stop.click();
+        await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("the app never came to the front while the tests ran", neverInFront);

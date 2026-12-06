@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon, TextField } from "@applycalm/ui";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 
-const ITEM_CLASS =
+export const ITEM_CLASS =
   "flex h-8 cursor-default items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken";
 
 /** One item of a picker. A name Codex gives, such as a model's, reads left to right. */
@@ -19,6 +19,38 @@ export interface Choice {
 
 const ChoiceWords = ({ choice }: { readonly choice: Choice }) =>
   choice.fromCodex === true ? <bdi dir="ltr">{choice.label}</bdi> : <>{choice.label}</>;
+
+/** A picker's items, each with its quiet note, and the mark of the one picked. */
+export function ChoiceItems({
+  choices,
+  closeOnClick,
+}: {
+  readonly choices: readonly Choice[];
+  readonly closeOnClick: boolean;
+}) {
+  return (
+    <>
+      {choices.map((choice) => (
+        <Menu.RadioItem
+          key={choice.value}
+          value={choice.value}
+          closeOnClick={closeOnClick}
+          className={ITEM_CLASS}
+        >
+          <span className="flex-1 truncate">
+            <ChoiceWords choice={choice} />
+          </span>
+          {choice.note === undefined ? null : (
+            <span className="text-small text-ink-muted">{choice.note}</span>
+          )}
+          <Menu.RadioItemIndicator>
+            <Icon icon={Check} />
+          </Menu.RadioItemIndicator>
+        </Menu.RadioItem>
+      ))}
+    </>
+  );
+}
 
 interface ChoicePickerProps {
   readonly part: string;
@@ -66,24 +98,7 @@ export function ChoicePicker({
                 if (typeof value === "string") onPick(value);
               }}
             >
-              {choices.map((choice) => (
-                <Menu.RadioItem
-                  key={choice.value}
-                  value={choice.value}
-                  closeOnClick
-                  className={ITEM_CLASS}
-                >
-                  <span className="flex-1 truncate">
-                    <ChoiceWords choice={choice} />
-                  </span>
-                  {choice.note === undefined ? null : (
-                    <span className="text-small text-ink-muted">{choice.note}</span>
-                  )}
-                  <Menu.RadioItemIndicator>
-                    <Icon icon={Check} />
-                  </Menu.RadioItemIndicator>
-                </Menu.RadioItem>
-              ))}
+              <ChoiceItems choices={choices} closeOnClick />
             </Menu.RadioGroup>
           </Menu.Popup>
         </Menu.Positioner>

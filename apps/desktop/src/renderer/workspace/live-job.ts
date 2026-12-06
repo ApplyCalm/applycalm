@@ -8,6 +8,7 @@ import { atWork } from "../applications/live-record.ts";
 import { listed } from "../format.ts";
 import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled } from "./live-fill.ts";
+import { tookOverLine } from "./live-agent.ts";
 import { heldLine } from "./live-held.ts";
 import { answeredCard, questionCard, questionWaits } from "./live-questions.ts";
 
@@ -270,14 +271,17 @@ function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
   const upTo = (at: string) => (closing !== undefined && closing < at ? closing : at);
   const placed = view.runs.reduce<Placed>(
-    (kept, run) => {
+    (kept, run, index) => {
       const before = withMessages(view, kept, upTo(run.startedAt));
       return run.events.reduce<Placed>(
         (withRun, event) => {
           const { items, shown } = withMessages(view, withRun, upTo(event.at));
           return { items: withEvent(items, event, feeding), shown };
         },
-        { items: [...before.items, lineOf(run, now)], shown: before.shown },
+        {
+          items: [...before.items, ...tookOverLine(view.runs, index), lineOf(run, now)],
+          shown: before.shown,
+        },
       );
     },
     { items: sent, shown: 0 },

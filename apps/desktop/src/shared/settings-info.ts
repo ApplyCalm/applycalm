@@ -29,6 +29,8 @@ export const CodexOverviewSchema = Schema.Struct({
   accountKind: Schema.NullOr(Schema.String),
   selectedModel: Schema.NullOr(Schema.String),
   activeModel: Schema.NullOr(Schema.String),
+  /** The model Codex runs when ApplyCalm names none: its config's, then its default. */
+  ownModel: Schema.NullOr(Schema.String),
   configuredEffort: Schema.NullOr(Schema.String),
   configuredServiceTier: Schema.NullOr(Schema.String),
   models: Schema.Array(CodexModelOptionSchema),

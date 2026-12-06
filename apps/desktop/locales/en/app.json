@@ -346,7 +346,8 @@
     "sendIt": "Send it",
     "heldSent": "Sent on your press: the form {{site}} tried to send",
     "heldNotSent": "Not sent: the form {{site}} tried to send",
-    "heldNoAnswer": "No answer from the site: the form {{site}} tried to send"
+    "heldNoAnswer": "No answer from the site: the form {{site}} tried to send",
+    "agentChanged": "Agent changed"
   },
   "site": {
     "question": "Is this the employer's site?",
@@ -418,7 +419,16 @@
     "placeholder": "Write to the agent",
     "send": "Send",
     "queue": "Queue message",
-    "stop": "Stop"
+    "stop": "Stop",
+    "agent": "Agent",
+    "ownCodex": "Your Codex",
+    "account": "Account",
+    "model": "Model",
+    "reasoning": "Reasoning",
+    "speed": "Speed",
+    "checkingModels": "Checking models...",
+    "modelsFailed": "Could not read this account's models",
+    "nextTurn": "Applies from the agent's next turn"
   },
   "start": {
     "newApplication": "New application",
