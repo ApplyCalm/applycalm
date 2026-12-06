@@ -32,11 +32,24 @@ const SIZES = [
 // and once with the log not written, which the owner approved on 2026-12-04.
 // Kestrel's held form shows held, sent, and not sent once Hand back dropped it, approved the same day,
 // and no answer from the site after Send it, drawn while the owner was away.
+// Settings' Providers, drawn on 2026-12-06 as T3 Code's, shows each provider's states.
 const SCREENS = [
   "workspace",
   "workspace/new",
   "first",
   "first/settings",
+  "settings",
+  "settings/claude",
+  "settings/antigravity",
+  "settings/opencode",
+  "settings/pi",
+  "settings/codex/signed-out",
+  "settings/codex/signing-in",
+  "settings/codex/nothing",
+  "settings/claude/installing",
+  "settings/kiro/install-failed",
+  "settings/codex/checking",
+  "settings/codex/failed",
   "first/applications",
   "first/profile",
   "first/profile/contact",
