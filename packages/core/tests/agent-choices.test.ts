@@ -1,0 +1,61 @@
+// The Codex account, model, effort and speed a person picks for one application (T3_FEATURES row 68).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect, Result } from "effect";
+import { agentChoiceOf, chooseAgent } from "../src/agent-choices.ts";
+import { addApplication, ApplicationNotFound, type NewApplication } from "../src/applications.ts";
+import { storageLayer } from "../src/storage.ts";
+import { inFolder, run } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const job: NewApplication = {
+  company: "Orchard Lane",
+  roleTitle: "Systems Designer",
+  location: "Remote",
+  sourceUrl: "https://orchard-lane.example/jobs/7",
+  status: "in_progress",
+};
+
+const WORK = { account: "codex-work", model: "gpt-made-up", effort: "high", serviceTier: "fast" };
+
+void test("an application with no pick follows Settings, and a pick is kept whole until the next", () =>
+  inFolder(async (folder) => {
+    const seen = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const id = yield* addApplication(job);
+        const other = yield* addApplication({
+          ...job,
+          sourceUrl: "https://orchard-lane.example/8",
+        });
+        const before = yield* agentChoiceOf(id);
+        yield* chooseAgent(id, WORK);
+        const picked = yield* agentChoiceOf(id);
+        const own = { account: null, model: null, effort: null, serviceTier: null };
+        yield* chooseAgent(id, own);
+        return {
+          before,
+          picked,
+          again: yield* agentChoiceOf(id),
+          other: yield* agentChoiceOf(other),
+        };
+      }),
+    );
+    assert.equal(seen.before, undefined);
+    assert.deepEqual({ ...seen.picked }, WORK);
+    // A null account is the person's own Codex, which differs from following Settings.
+    assert.deepEqual(
+      { ...seen.again },
+      { account: null, model: null, effort: null, serviceTier: null },
+    );
+    assert.equal(seen.other, undefined);
+  }));
+
+void test("a pick for an application that is not there is refused", () =>
+  inFolder(async (folder) => {
+    const ended = await run(storageLayer(folder), Effect.result(chooseAgent(41, WORK)));
+    assert.ok(
+      Result.isFailure(ended) && ended.failure instanceof ApplicationNotFound,
+      String(ended),
+    );
+  }));
