@@ -37,14 +37,20 @@ const FEATURES_OFF = [
   "memories",
 ];
 
-// Codex reads these only when it starts. Plugins sync before any thread, and the telemetry
-// exporters are built once, so both the probe and the locked thread pass them.
-const BASE_LAUNCH_SETTINGS = {
-  "features.plugins": false,
+// Telemetry stays off in both locked and own-setup modes so CV/profile prompts are never sent to
+// corporate OTEL or analytics endpoints without notice.
+const TELEMETRY_OFF = {
   "analytics.enabled": false,
   "otel.exporter": "none",
   "otel.trace_exporter": "none",
   "otel.metrics_exporter": "none",
+};
+
+// Codex reads these only when it starts. Plugins sync before any thread, and the telemetry
+// exporters are built once, so both the probe and the locked thread pass them.
+const BASE_LAUNCH_SETTINGS = {
+  "features.plugins": false,
+  ...TELEMETRY_OFF,
 };
 
 const launchSettings = (catalogFile: string) => ({
@@ -67,10 +73,9 @@ export const launchArguments = (catalogFile: string): readonly string[] =>
 
 /**
  * The arguments for `codex` when the person explicitly enabled "Run this AI with my own setup"
- * (ARCHITECTURE §3.3). Keeps the isolated run cwd and ApplyCalm's MCP server without disabling
- * the person's own plugins, tools, or model catalog.
+ * (ARCHITECTURE §3.3). Keeps telemetry off while leaving plugins and the model catalog unlocked.
  */
-export const ownSetupLaunchArguments = (): readonly string[] => ["app-server"];
+export const ownSetupLaunchArguments = (): readonly string[] => configArguments(TELEMETRY_OFF);
 
 const CatalogEntry = Schema.Record(Schema.String, Schema.Unknown);
 /** What `codex debug models --bundled` prints. */

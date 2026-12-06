@@ -168,7 +168,7 @@ export function AgentHeader({ application }: { readonly application: Application
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <StatusMenu status={application.status} onMove={actions?.move} />
           {application.ownSetup === true ? (
             <span

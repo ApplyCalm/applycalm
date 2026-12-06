@@ -167,7 +167,6 @@ async function runSetup(playbooks: readonly Playbook[], ownSetup: () => boolean)
     harness: importHarness(turns, codexEnv(process.env), {
       told: fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
       heard: fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
-      ownSetup,
     }),
     runs,
     providers: providerStore(join(data, "codex-provider.json")),

@@ -1,5 +1,6 @@
-// Opens a thread on Codex only under the lockdown (ARCHITECTURE §3.3). No other code of
-// ApplyCalm's starts one. The owner reads every change to this file line by line (rule 28).
+// Opens a thread on Codex under the lockdown by default, or with the person's own setup only when
+// they explicitly enabled the Settings Advanced override (ARCHITECTURE §3.3). The owner reads
+// every change to this file line by line (rule 28).
 import { execFile } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,8 +35,6 @@ import { startCodex } from "./process.ts";
 export interface ThreadRequest extends Omit<LockedThread, "setup"> {
   /** The provider and address the person confirmed, when their Codex sends runs elsewhere. */
   readonly confirmedProvider?: UserSetup["provider"];
-  /** Explicit user opt-out from Settings Advanced (ARCHITECTURE §3.3). Off by default. */
-  readonly ownSetup?: boolean;
 }
 
 const ThreadStarted = Schema.Struct({ thread: Schema.Struct({ id: Schema.String }) });
@@ -72,6 +71,8 @@ export interface LockedCodex extends ThreadRequest {
   readonly program: string;
   /** The whole environment Codex gets. */
   readonly env: Readonly<Record<string, string>>;
+  /** Explicit user opt-out from Settings Advanced (ARCHITECTURE §3.3). Off by default. */
+  readonly ownSetup?: boolean;
 }
 
 /** Writes the locked catalog for the model into the run folder, and answers its path. */

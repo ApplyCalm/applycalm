@@ -105,21 +105,20 @@ export function codexEnv(
 export interface HarnessCallbacks {
   readonly told?: ((task: string) => Promise<void>) | undefined;
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
-  /** Whether the person explicitly opted into "Run this AI with my own setup" (§3.3). */
-  readonly ownSetup?: (() => boolean) | undefined;
 }
 
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
- * `told` and each call's reply to `heard`, otherwise the `codex` on the PATH.
+ * `told` and each call's reply to `heard`, otherwise the `codex` on the PATH. `ownSetup` defaults
+ * to false so callers such as CV import always stay locked down.
  */
 export function importHarness(
   turns: readonly [FakeTurn, ...FakeTurn[]] | undefined,
   env: Readonly<Record<string, string>>,
   callbacks: HarnessCallbacks = {},
-): (confirmed: ConfirmedProvider | undefined) => Harness<unknown> {
+): (confirmed: ConfirmedProvider | undefined, ownSetup?: boolean) => Harness<unknown> {
   let made = 0;
-  return (confirmed) => {
+  return (confirmed, ownSetup = false) => {
     if (turns !== undefined) {
       const { calls, endsWhen, ...end } = turns[Math.min(made, turns.length - 1)] ?? turns[0];
       made += 1;
@@ -130,7 +129,6 @@ export function importHarness(
       return fakeHarness(calls, { ...end, ...cue }, callbacks.told, callbacks.heard);
     }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
-    const ownSetup = callbacks.ownSetup?.() === true;
     return codexHarness({ program: "codex", env, ownSetup, ...provider });
   };
 }
