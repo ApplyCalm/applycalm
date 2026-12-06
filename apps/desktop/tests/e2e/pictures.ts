@@ -28,40 +28,50 @@ interface Pictures {
 async function compareInPage({ taken, approved }: Pictures): Promise<string | undefined> {
   const NOISE = 2;
   const options = { colorSpaceConversion: "none", premultiplyAlpha: "none" } as const;
-  const [a, b] = await Promise.all(
-    [taken, approved].map(async (base64) => {
-      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([bytes]), options);
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      if (context === null) throw new Error("The page gave no 2D canvas");
-      context.drawImage(bitmap, 0, 0);
-      return context.getImageData(0, 0, bitmap.width, bitmap.height);
-    }),
-  );
-  if (a === undefined || b === undefined) throw new Error("A picture was not decoded");
+  const decode = async (base64: string) => {
+    const raw = atob(base64);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const bitmap = await createImageBitmap(new Blob([bytes]), options);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("The page gave no 2D canvas");
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height);
+  };
+  const [a, b] = await Promise.all([decode(taken), decode(approved)]);
   if (a.width !== b.width || a.height !== b.height)
     return `The size is ${a.width} by ${a.height}, not ${b.width} by ${b.height}`;
+  const a32 = new Uint32Array(a.data.buffer, a.data.byteOffset, a.data.byteLength / 4);
+  const b32 = new Uint32Array(b.data.buffer, b.data.byteOffset, b.data.byteLength / 4);
+  const aData = a.data;
+  const bData = b.data;
+  const width = a.width;
   let count = 0;
-  const box = { top: a.height, start: a.width, bottom: -1, end: -1 };
-  for (let index = 0; index < a.data.length; index += 4) {
-    const same = [0, 1, 2, 3].every(
-      (channel) =>
-        Math.abs((a.data[index + channel] ?? 0) - (b.data[index + channel] ?? 0)) <= NOISE,
-    );
-    if (same) continue;
+  let top = a.height;
+  let start = width;
+  let bottom = -1;
+  let end = -1;
+  for (let pixel = 0; pixel < a32.length; pixel++) {
+    if (a32[pixel] === b32[pixel]) continue;
+    const index = pixel * 4;
+    if (
+      Math.abs((aData[index] ?? 0) - (bData[index] ?? 0)) <= NOISE &&
+      Math.abs((aData[index + 1] ?? 0) - (bData[index + 1] ?? 0)) <= NOISE &&
+      Math.abs((aData[index + 2] ?? 0) - (bData[index + 2] ?? 0)) <= NOISE &&
+      Math.abs((aData[index + 3] ?? 0) - (bData[index + 3] ?? 0)) <= NOISE
+    )
+      continue;
     count += 1;
-    const x = (index / 4) % a.width;
-    const y = Math.floor(index / 4 / a.width);
-    Object.assign(box, {
-      top: Math.min(box.top, y),
-      bottom: Math.max(box.bottom, y),
-      start: Math.min(box.start, x),
-      end: Math.max(box.end, x),
-    });
+    const x = pixel % width;
+    const y = (pixel - x) / width;
+    if (y < top) top = y;
+    if (y > bottom) bottom = y;
+    if (x < start) start = x;
+    if (x > end) end = x;
   }
   if (count === 0) return undefined;
-  return `${count} pixels differ, from (${box.start}, ${box.top}) to (${box.end}, ${box.bottom})`;
+  return `${count} pixels differ, from (${start}, ${top}) to (${end}, ${bottom})`;
 }
 
 /** What changed between a picture taken now and the approved one, or undefined when nothing did. */
