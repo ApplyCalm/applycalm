@@ -9,6 +9,7 @@ import { HttpRouter } from "effect/http";
 import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
 import { emailHandlers, EmailToolkit } from "./email.ts";
 import { handoffHandlers, HandoffToolkit } from "./handoff.ts";
+import { type HelperRunner, helperTools } from "./helpers.ts";
 import type { Playbook } from "../playbooks.ts";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { jobHandlers, JobToolkit } from "./job.ts";
@@ -164,8 +165,12 @@ export function startRunTools(
   scope: RunScope,
   browser: BrowserRun,
   answered: () => void,
+  helpers?: HelperRunner,
 ): Promise<ToolServer> {
-  return serveTools(Layer.mergeAll(workspaceTools(scope), browserTools(browser)), answered);
+  const base = Layer.mergeAll(workspaceTools(scope), browserTools(browser));
+  const all =
+    helpers === undefined ? base : Layer.mergeAll(base, helperTools(scope, helpers, answered));
+  return serveTools(all, answered);
 }
 
 /** What a fill turn's tools tell the app at once, while the agent's turn may still be ending. */

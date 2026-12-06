@@ -160,7 +160,7 @@ export const runsOf = (application: number) =>
       Result: Schema.Struct({ ...StoredRun.fields, events: EventsJson }),
       execute: (key) => sql`
         SELECT id, state, started_at AS startedAt, ended_at AS endedAt, events_json AS events
-        FROM agent_runs WHERE application_id = ${key} ORDER BY id
+        FROM agent_runs WHERE application_id = ${key} AND parent_run_id IS NULL ORDER BY id
       `,
     });
     return yield* findAll(application);

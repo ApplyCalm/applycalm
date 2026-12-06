@@ -43,7 +43,8 @@ export const toldMessages = (application: number) =>
     const sql = yield* SqlClient.SqlClient;
     const sent = yield* messagesOf(application);
     const latest = yield* sql<{ startedAt: string | null }>`
-      SELECT MAX(started_at) AS startedAt FROM agent_runs WHERE application_id = ${application}
+      SELECT MAX(started_at) AS startedAt FROM agent_runs
+      WHERE application_id = ${application} AND parent_run_id IS NULL
     `;
     const since = latest[0]?.startedAt ?? null;
     const isNew = ({ sentAt }: Message) => since === null || sentAt > since;

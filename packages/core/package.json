@@ -24,7 +24,8 @@
     "./held-forms": "./src/held-forms.ts",
     "./private-file": "./src/private-file.ts",
     "./threads": "./src/threads.ts",
-    "./pack": "./src/pack.ts"
+    "./pack": "./src/pack.ts",
+    "./helpers": "./src/helpers.ts"
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "4.1.7",
