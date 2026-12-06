@@ -11,6 +11,7 @@
     "./codex/probe": "./src/codex/probe.ts",
     "./codex/process": "./src/codex/process.ts",
     "./codex/session": "./src/codex/session.ts",
+    "./codex/traits": "./src/codex/traits.ts",
     "./fake-harness": "./src/fake-harness.ts",
     "./harness": "./src/harness.ts",
     "./playbooks": "./src/playbooks.ts",

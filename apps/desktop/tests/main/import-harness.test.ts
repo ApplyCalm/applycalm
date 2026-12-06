@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
 import { Effect, Result } from "effect";
 import {
+  chosenSetup,
   codexEnv,
   desktopCodexEnv,
   fakeReplyLog,
@@ -177,4 +178,22 @@ void test("a run with no Codex found fails as missing, and starts no codex from 
   const ended = await Effect.runPromise(Effect.result(harness.runTurn(turn)));
   assert.ok(Result.isFailure(ended) && ended.failure instanceof CodexNotFound, String(ended));
   assert.equal(existsSync(started), false);
+});
+
+void test("a run asks Codex for the model, effort and speed saved in Settings, and none left empty", () => {
+  assert.deepEqual(
+    chosenSetup({
+      program: "codex",
+      model: " gpt-6.2-sol ",
+      effort: "max",
+      serviceTier: "priority",
+    }),
+    {
+      model: "gpt-6.2-sol",
+      effort: "max",
+      serviceTier: "priority",
+    },
+  );
+  assert.deepEqual(chosenSetup({ program: "codex", model: "", effort: " " }), {});
+  assert.deepEqual(chosenSetup({ program: "codex" }), {});
 });

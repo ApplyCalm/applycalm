@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ProviderOverview } from "../../../shared/providers.ts";
+import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { ModelPicker, PathField } from "./CodexControls.tsx";
+import { traitRows } from "./codex-traits.ts";
 import {
   DetailHeader,
   InstallButtons,
@@ -15,6 +17,7 @@ import {
 } from "./ProviderDetail.tsx";
 import { codexStatus, type CodexView } from "./provider-status.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
+import { EffortPicker, SpeedPicker } from "./TraitPickers.tsx";
 
 export type CodexBusy = "none" | "signingIn" | "installing";
 
@@ -41,6 +44,8 @@ export interface CodexActions {
   readonly onInstall: () => void;
   readonly onGuide: () => void;
   readonly onPickModel: (model: string) => void;
+  readonly onPickEffort: (effort: string) => void;
+  readonly onPickSpeed: (speed: string) => void;
   readonly onSavePath: (path: string) => void;
   readonly onBrowse: () => void;
 }
@@ -50,6 +55,8 @@ interface CodexDetailProps {
   readonly codex: CodexView;
   readonly savedPath: string;
   readonly savedModel: string;
+  readonly savedEffort: string;
+  readonly savedSpeed: string;
   readonly busy: CodexBusy;
   readonly notice: ProviderNotice | undefined;
   readonly actions: CodexActions;
@@ -84,7 +91,51 @@ function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
   );
 }
 
-/** Codex, the provider ApplyCalm runs applications with: sign-in, model and path. */
+const saved = (value: string) => (value === "" ? undefined : value);
+
+/** The model's Reasoning and Speed rows, each shown only when the model offers it. */
+function TraitRowsOf({
+  overview,
+  props,
+}: {
+  readonly overview: CodexOverview;
+  readonly props: CodexDetailProps;
+}) {
+  const { t } = useTranslation();
+  const disabled = props.busy !== "none";
+  const rows = traitRows(overview, {
+    effort: saved(props.savedEffort),
+    serviceTier: saved(props.savedSpeed),
+  });
+  return (
+    <>
+      {rows.effort === null ? null : (
+        <SettingsRow
+          title={t("settings.providers.reasoningRow")}
+          description={t("settings.providers.reasoningHelp")}
+          control={
+            <EffortPicker
+              row={rows.effort}
+              onPick={props.actions.onPickEffort}
+              disabled={disabled}
+            />
+          }
+        />
+      )}
+      {rows.speed === null ? null : (
+        <SettingsRow
+          title={t("settings.providers.speedRow")}
+          description={t("settings.providers.speedHelp")}
+          control={
+            <SpeedPicker row={rows.speed} onPick={props.actions.onPickSpeed} disabled={disabled} />
+          }
+        />
+      )}
+    </>
+  );
+}
+
+/** Codex, the provider ApplyCalm runs applications with: sign-in, model, effort, speed and path. */
 export function CodexDetail(props: CodexDetailProps) {
   const { t } = useTranslation();
   const { provider, codex, notice, actions } = props;
@@ -128,6 +179,7 @@ export function CodexDetail(props: CodexDetailProps) {
             }
           />
         )}
+        {loaded === undefined ? null : <TraitRowsOf overview={loaded} props={props} />}
         <LocationRow provider={provider}>
           <PathField
             savedPath={props.savedPath}

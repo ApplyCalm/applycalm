@@ -124,6 +124,8 @@ interface LiveProvidersProps {
 function CheckedProviders({ state, selected }: LiveProvidersProps) {
   const savedPath = state.settings.codexPath ?? "";
   const savedModel = state.settings.codexModel ?? "";
+  const savedEffort = state.settings.codexEffort ?? "";
+  const savedSpeed = state.settings.codexServiceTier ?? "";
   const checks = useChecks();
   const [notices, setNotices] = useState<Partial<Record<ProviderId, ProviderNotice>>>({});
   const notify = useCallback<Notify>((id, notice) => {
@@ -138,6 +140,8 @@ function CheckedProviders({ state, selected }: LiveProvidersProps) {
       codex={checks.codex}
       savedPath={savedPath}
       savedModel={savedModel}
+      savedEffort={savedEffort}
+      savedSpeed={savedSpeed}
       signingIn={signIns.signingIn}
       installing={installs.installing}
       notices={notices}
@@ -151,6 +155,8 @@ function CheckedProviders({ state, selected }: LiveProvidersProps) {
         onSignIn: signIns.onSignIn,
         onCancelSignIn: signIns.onCancelSignIn,
         onPickModel: (model) => state.choose({ codexModel: model }),
+        onPickEffort: (codexEffort) => state.choose({ codexEffort }),
+        onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),
         onSavePath: (codexPath) => state.choose({ codexPath }),
         onBrowse: () => void browse(state),
       }}

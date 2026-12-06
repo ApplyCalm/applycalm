@@ -13,7 +13,7 @@ import {
   probeCodex,
   startCodexChatGptLogin,
 } from "../../src/codex/probe.ts";
-import { onSession, replaySession } from "./replay.ts";
+import { onSession, readSession, replaySession } from "./replay.ts";
 
 // The sessions were recorded from Codex in stand-in homes, with the network shut.
 const HOME = "/stand-in/home";
@@ -219,4 +219,42 @@ void test("codexInstalled accepts any installed version and fails only when miss
     Effect.flip(codexInstalled(join(here, "no-such-codex-binary"), env)),
   );
   assert.ok(missing instanceof CodexNotFound, String(missing));
+});
+
+/** The default-model recording, with the person's config naming `config` instead of nothing. */
+const withConfig = (config: Record<string, unknown>) =>
+  readSession("probe-default-model").map(({ from, message: sent }) => {
+    let text = JSON.stringify(sent);
+    for (const [key, value] of Object.entries(config))
+      text = text.replace(`"${key}":null`, `"${key}":${JSON.stringify(value)}`);
+    const message: unknown = JSON.parse(text);
+    return { from, message };
+  });
+
+const inspectWith = (config: Record<string, unknown>) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession(withConfig(config));
+        const client = yield* makeCodexClient(replay.transport);
+        const inspection = yield* inspectCodex(client, HOME);
+        yield* replay.finished;
+        return inspection;
+      }),
+    ),
+  );
+
+void test("inspectCodex reads the effort and speed the person's Codex config names", async () => {
+  const named = await inspectWith({ model_reasoning_effort: "high", service_tier: "fast" });
+  assert.equal(named.configuredEffort, "high");
+  assert.equal(named.configuredServiceTier, "fast");
+  const none = await onSession("probe-default-model", (client) => inspectCodex(client, HOME));
+  assert.equal(none.configuredEffort, null);
+  assert.equal(none.configuredServiceTier, null);
+});
+
+void test("a config that names the speed in a shape ApplyCalm does not know still inspects", async () => {
+  const odd = await inspectWith({ service_tier: { tier: "fast" } });
+  assert.equal(odd.signedIn, true);
+  assert.equal(odd.configuredServiceTier, null);
 });

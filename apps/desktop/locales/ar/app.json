@@ -77,6 +77,24 @@
       "modelHelp": "استخدم نموذج Codex الافتراضي أو اختر نموذجاً لتشغيلات ApplyCalm.",
       "modelDefault": "افتراضي Codex",
       "modelDefaultNamed": "افتراضي Codex ({{model}})",
+      "reasoningRow": "التفكير",
+      "reasoningHelp": "المدة التي يفكر فيها النموذج قبل أن يتصرف. التفكير الأطول يستغرق وقتاً أطول.",
+      "speedRow": "السرعة",
+      "speedHelp": "تُنهي السرعة العالية العمل أسرع، وتُحتسب أكثر من حدود استخدام خطتك.",
+      "effortDefault": "الافتراضي",
+      "effort": {
+        "none": "بلا تفكير",
+        "minimal": "أدنى",
+        "low": "منخفض",
+        "medium": "متوسط",
+        "high": "مرتفع",
+        "xhigh": "مرتفع جداً",
+        "max": "أقصى"
+      },
+      "speed": {
+        "standard": "عادية",
+        "fast": "سريعة"
+      },
       "pathLabel": "مسار Codex",
       "pathHelp": "اتركه فارغاً ليجد ApplyCalm برنامج Codex بنفسه.",
       "savePath": "حفظ المسار",

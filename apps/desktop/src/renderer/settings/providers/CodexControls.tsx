@@ -8,59 +8,52 @@ import type { CodexOverview } from "../../../shared/settings-info.ts";
 const ITEM_CLASS =
   "flex h-8 cursor-default items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken";
 
-function ModelMenuItems({ overview }: { readonly overview: CodexOverview }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <Menu.RadioItem value="" closeOnClick className={ITEM_CLASS}>
-        <span className="flex-1">{t("settings.providers.modelDefault")}</span>
-        <Menu.RadioItemIndicator>
-          <Icon icon={Check} />
-        </Menu.RadioItemIndicator>
-      </Menu.RadioItem>
-      {overview.models.map((item) => (
-        <Menu.RadioItem key={item.id} value={item.id} closeOnClick className={ITEM_CLASS}>
-          <span className="flex-1 truncate">
-            <bdi dir="ltr">{item.displayName}</bdi>
-          </span>
-          <Menu.RadioItemIndicator>
-            <Icon icon={Check} />
-          </Menu.RadioItemIndicator>
-        </Menu.RadioItem>
-      ))}
-    </>
-  );
+/** One item of a picker. A name Codex gives, such as a model's, reads left to right. */
+export interface Choice {
+  readonly value: string;
+  readonly label: string;
+  readonly fromCodex?: boolean;
+  /** Quiet words after the name, such as the model's own default. */
+  readonly note?: string;
 }
 
-interface ModelPickerProps {
-  readonly overview: CodexOverview;
+const ChoiceWords = ({ choice }: { readonly choice: Choice }) =>
+  choice.fromCodex === true ? <bdi dir="ltr">{choice.label}</bdi> : <>{choice.label}</>;
+
+interface ChoicePickerProps {
+  readonly part: string;
+  readonly choices: readonly Choice[];
   readonly selected: string;
-  readonly onPick: (model: string) => void;
-  /** Off while a sign-in or an install runs, which a new model would start over. */
+  /** The trigger's words when they are not the selected item's name. */
+  readonly shown?: Choice;
+  readonly onPick: (value: string) => void;
+  /** Off while a sign-in or an install runs, which a new choice would start over. */
   readonly disabled: boolean;
 }
 
-/** The model ApplyCalm's runs use: Codex's own default, or one Codex lists. */
-export function ModelPicker({ overview, selected, onPick, disabled }: ModelPickerProps) {
-  const { t } = useTranslation();
-  const chosen = overview.models.find((item) => item.id === selected);
-  const triggerText =
-    selected !== ""
-      ? (chosen?.displayName ?? selected)
-      : overview.activeModel === null
-        ? t("settings.providers.modelDefault")
-        : t("settings.providers.modelDefaultNamed", { model: overview.activeModel });
-  // The row's group names the picker, so the picker's own name is the words it shows. One width in
-  // both languages keeps it where the other language's picker is, mirrored.
+/**
+ * One of Codex's settings for ApplyCalm's runs, as a menu. The row's group names the picker, so the
+ * picker's own name is the words it shows. One width in both languages keeps the pickers of the
+ * rows on one line, mirrored.
+ */
+export function ChoicePicker({
+  part,
+  choices,
+  selected,
+  shown,
+  onPick,
+  disabled,
+}: ChoicePickerProps) {
+  const current = shown ?? choices.find((choice) => choice.value === selected);
   return (
     <Menu.Root>
       <Menu.Trigger
-        data-part="codex-model-picker"
+        data-part={part}
         disabled={disabled}
         className={`inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken disabled:bg-sunken disabled:text-ink-muted ${FOCUS}`}
       >
         <span className="truncate">
-          {selected !== "" ? <bdi dir="ltr">{triggerText}</bdi> : triggerText}
+          {current === undefined ? null : <ChoiceWords choice={current} />}
         </span>
         <Icon icon={ChevronDown} className="text-ink-muted" />
       </Menu.Trigger>
@@ -73,12 +66,70 @@ export function ModelPicker({ overview, selected, onPick, disabled }: ModelPicke
                 if (typeof value === "string") onPick(value);
               }}
             >
-              <ModelMenuItems overview={overview} />
+              {choices.map((choice) => (
+                <Menu.RadioItem
+                  key={choice.value}
+                  value={choice.value}
+                  closeOnClick
+                  className={ITEM_CLASS}
+                >
+                  <span className="flex-1 truncate">
+                    <ChoiceWords choice={choice} />
+                  </span>
+                  {choice.note === undefined ? null : (
+                    <span className="text-small text-ink-muted">{choice.note}</span>
+                  )}
+                  <Menu.RadioItemIndicator>
+                    <Icon icon={Check} />
+                  </Menu.RadioItemIndicator>
+                </Menu.RadioItem>
+              ))}
             </Menu.RadioGroup>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
+  );
+}
+
+interface ModelPickerProps {
+  readonly overview: CodexOverview;
+  readonly selected: string;
+  readonly onPick: (model: string) => void;
+  readonly disabled: boolean;
+}
+
+/** The model ApplyCalm's runs use: Codex's own default, or one Codex lists. */
+export function ModelPicker({ overview, selected, onPick, disabled }: ModelPickerProps) {
+  const { t } = useTranslation();
+  const models = overview.models.map((item): Choice => ({
+    value: item.id,
+    label: item.displayName,
+    fromCodex: true,
+  }));
+  const named = overview.activeModel;
+  // A saved model Codex no longer lists still shows, by its id.
+  const shown: Choice | undefined =
+    selected === ""
+      ? {
+          value: "",
+          label:
+            named === null
+              ? t("settings.providers.modelDefault")
+              : t("settings.providers.modelDefaultNamed", { model: named }),
+        }
+      : models.some((model) => model.value === selected)
+        ? undefined
+        : { value: selected, label: selected, fromCodex: true };
+  return (
+    <ChoicePicker
+      part="codex-model-picker"
+      choices={[{ value: "", label: t("settings.providers.modelDefault") }, ...models]}
+      selected={selected}
+      {...(shown === undefined ? {} : { shown })}
+      onPick={onPick}
+      disabled={disabled}
+    />
   );
 }
 

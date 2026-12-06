@@ -106,3 +106,16 @@ void test("codexPath and codexModel save when set and clear cleanly when set to 
     appearance: "system",
   });
 });
+
+void test("the reasoning effort and speed save when set and clear when set to empty strings", async () => {
+  const keeper = settingsKeeper(freshFile(), { language: "en", appearance: "system" });
+  const saved = await keeper.change({ codexEffort: " max ", codexServiceTier: "priority" });
+  assert.deepEqual(saved, {
+    language: "en",
+    appearance: "system",
+    codexEffort: "max",
+    codexServiceTier: "priority",
+  });
+  const cleared = await keeper.change({ codexEffort: "", codexServiceTier: "" });
+  assert.deepEqual(cleared, { language: "en", appearance: "system" });
+});

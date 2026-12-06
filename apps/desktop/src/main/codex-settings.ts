@@ -11,6 +11,7 @@ import {
   probeLaunchArguments,
 } from "@applycalm/harness-bridge/codex/lockdown";
 import { startCodex } from "@applycalm/harness-bridge/codex/process";
+import { modelTraits } from "@applycalm/harness-bridge/codex/traits";
 import {
   type CodexModelOption,
   inspectCodex,
@@ -18,7 +19,7 @@ import {
   startCodexChatGptLogin,
 } from "@applycalm/harness-bridge/codex/probe";
 import { Cause, Effect, Exit, Fiber, Option, Result, Schema } from "effect";
-import type { CodexOverview } from "../shared/settings-info.ts";
+import type { CodexOverview, CodexModelOption as RunnableModel } from "../shared/settings-info.ts";
 import { isMissing } from "./file-errors.ts";
 
 const runFile = promisify(execFile);
@@ -38,13 +39,18 @@ export function chooseActiveModel(
   return models.find((item) => item.isDefault)?.id ?? null;
 }
 
-/** The models Codex lists that a locked run can start: those in the catalog its Codex carries. */
+/**
+ * The models Codex lists that a locked run can start: those in the catalog its Codex carries,
+ * each with the efforts and speeds its entry there offers.
+ */
 export function runnableModels(
   listed: readonly CodexModelOption[],
   bundled: typeof Catalog.Type,
-): readonly CodexModelOption[] {
-  const slugs = new Set(bundled.models.map((entry) => entry["slug"]));
-  return listed.filter((model) => slugs.has(model.id));
+): readonly RunnableModel[] {
+  return listed.flatMap((model) => {
+    const entry = bundled.models.find((candidate) => candidate["slug"] === model.id);
+    return entry === undefined ? [] : [{ ...model, ...modelTraits(entry) }];
+  });
 }
 
 /** The catalog a locked run takes its model from, which `model/list` may list more than. */
@@ -81,6 +87,8 @@ function emptyOverview(
     accountKind: null,
     selectedModel: input.selectedModel,
     activeModel: input.selectedModel,
+    configuredEffort: null,
+    configuredServiceTier: null,
     models: [],
     checkedAt: new Date().toISOString(),
   };
@@ -144,6 +152,8 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
       accountKind: info.accountKind,
       selectedModel: input.selectedModel,
       activeModel: chooseActiveModel(input.selectedModel, info.configuredModel, info.models),
+      configuredEffort: info.configuredEffort,
+      configuredServiceTier: info.configuredServiceTier,
       models: info.runnable,
       checkedAt: new Date().toISOString(),
     };

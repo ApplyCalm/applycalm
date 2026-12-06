@@ -74,6 +74,8 @@ function trimmedOptional(
 function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexPath = trimmedOptional(change.codexPath, current.codexPath);
   const codexModel = trimmedOptional(change.codexModel, current.codexModel);
+  const codexEffort = trimmedOptional(change.codexEffort, current.codexEffort);
+  const codexServiceTier = trimmedOptional(change.codexServiceTier, current.codexServiceTier);
   const ownSetup = change.ownSetup ?? current.ownSetup;
   return {
     language: change.language ?? current.language,
@@ -81,6 +83,8 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(ownSetup === undefined ? {} : { ownSetup }),
     ...(codexPath === undefined ? {} : { codexPath }),
     ...(codexModel === undefined ? {} : { codexModel }),
+    ...(codexEffort === undefined ? {} : { codexEffort }),
+    ...(codexServiceTier === undefined ? {} : { codexServiceTier }),
   };
 }
 

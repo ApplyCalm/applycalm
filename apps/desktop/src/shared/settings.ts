@@ -17,6 +17,9 @@ export const SettingsSchema = Schema.Struct({
   codexPath: Schema.optionalKey(SafeSingleLine(1024)),
   /** Optional model override for Codex runs. Empty/omitted uses Codex's own config or default. */
   codexModel: Schema.optionalKey(SafeSingleLine(200)),
+  /** The reasoning effort and speed runs ask for. Omitted, Codex uses its config's or the model's. */
+  codexEffort: Schema.optionalKey(SafeSingleLine(40)),
+  codexServiceTier: Schema.optionalKey(SafeSingleLine(40)),
 });
 
 /** The settings the app runs with, and where it set aside a settings file it could not read. */
@@ -32,6 +35,8 @@ export const SettingsChangeSchema = Schema.Struct({
   ownSetup: Schema.optionalKey(Schema.Boolean),
   codexPath: Schema.optionalKey(SafeSingleLine(1024)),
   codexModel: Schema.optionalKey(SafeSingleLine(200)),
+  codexEffort: Schema.optionalKey(SafeSingleLine(40)),
+  codexServiceTier: Schema.optionalKey(SafeSingleLine(40)),
 });
 
 export type Language = typeof LanguageSchema.Type;

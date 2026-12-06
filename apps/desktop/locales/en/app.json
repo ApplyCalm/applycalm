@@ -77,6 +77,24 @@
       "modelHelp": "Use Codex's own default or pick a model for ApplyCalm runs.",
       "modelDefault": "Codex default",
       "modelDefaultNamed": "Codex default ({{model}})",
+      "reasoningRow": "Reasoning",
+      "reasoningHelp": "How long the model thinks before it acts. Longer thinking takes more time.",
+      "speedRow": "Speed",
+      "speedHelp": "Fast finishes sooner and counts more against your plan's usage limits.",
+      "effortDefault": "default",
+      "effort": {
+        "none": "None",
+        "minimal": "Minimal",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Extra high",
+        "max": "Max"
+      },
+      "speed": {
+        "standard": "Standard",
+        "fast": "Fast"
+      },
       "pathLabel": "Codex path",
       "pathHelp": "Leave empty to let ApplyCalm find Codex.",
       "savePath": "Save path",
