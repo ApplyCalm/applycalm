@@ -1,4 +1,5 @@
 // Runs independent check, typecheck and test commands concurrently without a shell.
+import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 export interface Task {
@@ -15,12 +16,17 @@ export interface TaskResult {
 }
 
 const LOCAL_TSC = resolve(import.meta.dirname, "..", "node_modules", ".bin", "tsc");
+const TSC_CACHE = resolve(import.meta.dirname, "..", "node_modules", ".cache", "applycalm-tsc");
 
-const tsc = (name: string, project?: string): Task => ({
-  name,
-  command: LOCAL_TSC,
-  args: project === undefined ? ["--noEmit"] : ["--noEmit", "-p", project],
-});
+const tsc = (name: string, project?: string): Task => {
+  const cacheFile = resolve(TSC_CACHE, `${name}.tsbuildinfo`);
+  const base = ["--noEmit", "--incremental", "--tsBuildInfoFile", cacheFile];
+  return {
+    name,
+    command: LOCAL_TSC,
+    args: project === undefined ? base : [...base, "-p", project],
+  };
+};
 
 const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
   [
@@ -98,6 +104,7 @@ async function main(): Promise<void> {
     console.error(`usage: bun checks/run-parallel.ts <${[...GROUPS.keys()].join("|")}>`);
     process.exit(2);
   }
+  if (group === "typecheck") mkdirSync(TSC_CACHE, { recursive: true });
   const results = await runAll(tasks);
   const failed = results.filter((result) => result.code !== 0);
   for (const result of failed.length > 0 ? failed : results) {

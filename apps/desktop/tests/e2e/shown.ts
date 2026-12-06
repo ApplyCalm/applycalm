@@ -164,13 +164,12 @@ export const drawnWhole = ({ screen }: Readonly<Record<string, string | number>>
       one.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
   );
 
+let screenOpens = 0;
+
 /** Opens one preview page afresh and waits until it is drawn in its own fonts. */
 export async function openScreen(page: Page, screen: string): Promise<void> {
   await fontsLoaded(page);
-  await page.goto(`applycalm://app/index.html#preview/${screen}`);
+  screenOpens += 1;
+  await page.goto(`applycalm://app/index.html?open=${screenOpens}#preview/${screen}`);
   await shownWhen(page, drawnWhole, { screen });
-  await fontsLoaded(page);
-  await page.reload();
-  await shownWhen(page, drawnWhole, { screen });
-  await fontsLoaded(page);
 }

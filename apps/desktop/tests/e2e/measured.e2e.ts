@@ -2,12 +2,13 @@
 // window size, in light and dark, in English and Arabic. It keeps a picture of each in
 // apps/desktop/dist/e2e/shots for the owner.
 import assert from "node:assert/strict";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import type { Page } from "playwright-core";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
 import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
-import { measure, mirrorFaults, partsOf } from "./measure.ts";
+import { measure, measureWithParts, mirrorFaults } from "./measure.ts";
 import { approvalFault, approvedPicture, pictureChange } from "./pictures.ts";
 import type { Part } from "./page-facts.ts";
 
@@ -154,22 +155,28 @@ interface Measured {
   readonly places: ReadonlyMap<string, readonly Part[]>;
 }
 
-async function measureLanguage(language: Language, appearance: Appearance): Promise<Measured> {
+async function measureSlice(
+  language: Language,
+  appearance: Appearance,
+  screens: readonly string[],
+  shard: number,
+): Promise<Measured> {
   const faults: string[] = [];
   const places = new Map<string, readonly Part[]>();
-  const app = await startApp(freshFolder(`measured-${appearance}-${language}`), {
+  const app = await startApp(freshFolder(`measured-${appearance}-${language}-${shard}`), {
     language,
     appearance,
   });
   try {
     const problems = watchProblems(app.page);
-    for (const screen of SCREENS) {
+    for (const screen of screens) {
       for (const size of SIZES) {
         await setPageSize(app.page, size);
         await openScreen(app.page, screen);
         const where = `${screen}, ${language}, ${appearance}, ${size.name}`;
-        faults.push(...(await measure(app.page)).map((fault) => `${where}: ${fault}`));
-        places.set(`${screen} ${size.name}`, await partsOf(app.page));
+        const checked = await measureWithParts(app.page);
+        faults.push(...checked.faults.map((fault) => `${where}: ${fault}`));
+        places.set(`${screen} ${size.name}`, checked.parts);
         const name = `${screen}-${language}-${appearance}-${size.name}`;
         faults.push(...(await takePicture(app.page, name)).map((fault) => `${where}: ${fault}`));
       }
@@ -181,17 +188,33 @@ async function measureLanguage(language: Language, appearance: Appearance): Prom
   return { faults, places };
 }
 
-for (const appearance of ["light", "dark"] as const) {
-  void test(`every preview page passes the measured pass in ${appearance}`, LIMIT, async () => {
-    const [english, arabic] = await Promise.all(
-      LANGUAGES.map((language) => measureLanguage(language, appearance)),
-    );
-    const faults = [...(english?.faults ?? []), ...(arabic?.faults ?? [])];
-    for (const [key, parts] of english?.places ?? [])
-      faults.push(...mirrorFaults(parts, arabic?.places.get(key) ?? []).map((f) => `${key}: ${f}`));
-    assert.deepEqual(faults, []);
-  });
+async function measureLanguage(language: Language, appearance: Appearance): Promise<Measured> {
+  if (availableParallelism() < 8) return measureSlice(language, appearance, SCREENS, 0);
+  const middle = Math.ceil(SCREENS.length / 2);
+  const parts = await Promise.all([
+    measureSlice(language, appearance, SCREENS.slice(0, middle), 0),
+    measureSlice(language, appearance, SCREENS.slice(middle), 1),
+  ]);
+  const faults = parts.flatMap((part) => part.faults);
+  const places = new Map<string, readonly Part[]>(parts.flatMap((part) => [...part.places]));
+  return { faults, places };
 }
+
+void describe("measured appearances", { concurrency: true }, () => {
+  for (const appearance of ["light", "dark"] as const) {
+    void test(`every preview page passes the measured pass in ${appearance}`, LIMIT, async () => {
+      const [english, arabic] = await Promise.all(
+        LANGUAGES.map((language) => measureLanguage(language, appearance)),
+      );
+      const faults = [...(english?.faults ?? []), ...(arabic?.faults ?? [])];
+      for (const [key, parts] of english?.places ?? [])
+        faults.push(
+          ...mirrorFaults(parts, arabic?.places.get(key) ?? []).map((f) => `${key}: ${f}`),
+        );
+      assert.deepEqual(faults, []);
+    });
+  }
+});
 
 void test(
   "no menu or overlay lies over the browser's page at the smallest size",

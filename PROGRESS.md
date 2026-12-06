@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `fix-e2e-and-macos-blockers`: addressed PR 146 council findings (restored 100 ms focus-check cadence, awaited in-flight sample before asserting, isolated `freshFolder` per worker PID with passing-run-only retry cleanup).
+Now: `speed-up-tests-and-e2e`: added incremental `tsc` caching in `checks/run-parallel.ts`, single-navigation `openScreen` in `shown.ts`, `Uint32Array` pixel comparison in `pictures.ts`, parallel probes and `measureWithParts` in `measure.ts`, concurrent sharded `measured.e2e.ts`, and a weighted LPT worker pool in `e2e.ts`.
 
 ## Next
 
@@ -59,7 +59,7 @@ Now: `fix-e2e-and-macos-blockers`: addressed PR 146 council findings (restored 1
 45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one. Stale link race on leaving NewWorkspace fixed on 2026-12-05.
 46. Done on 2026-12-05.
 47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
-48. Keep the measured pass inside its 120 s limit as end-to-end files grow: on 2026-12-03 its light run took 104 s, and once timed out.
+48. Done (147).
 49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it (CodeRabbit, pull request 74). No test makes it happen (Next 21).
 50. Done (142).
 51. Draw what a form ready to submit shows when its agent attached no CV, and ask the owner: the ready card says "CV attached", so today the feed shows only the agent's words (Questions 14).
@@ -74,11 +74,11 @@ Now: `fix-e2e-and-macos-blockers`: addressed PR 146 council findings (restored 1
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
 61. Done (112).
 62. Let an act change nothing when its turn ends during Playwright's own wait, up to `ACT_MS` (112).
-63. Find why the Arabic CV print and two `snapshot.e2e.ts` reads timed out in a full run on 2026-12-03 and passed alone (rule 18).
+63. Done (146, 147).
 64. Unanswered fit card after posting closed fixed on 2026-12-05 (§6.3). Still to check: the guard's lesser findings from councils on 113, 114 and 119 (§4.4).
 65. `playbooks/greenhouse.md` fitted to the guard on 2026-12-05. Still to do: draw the feed when the guard gives the tab and the agent never calls `ac_handoff`, where only the browser bar says so.
 66. Folder modes (0700) done (123); file modes (0600) done (130).
-67. Find why `held.e2e.ts`'s tab host ran past its 120 s in a full run on 2026-12-04, when it passes alone in about a second (rule 18), as Next 63 asks of `snapshot.e2e.ts`.
+67. Done (146).
 68. Done.
 69. Mend, drawn first, what the measured pass's own measures found at the e2e waits on 2026-12-04: the feed's address cut at its beginning, a host and port read as a number in the machine's form, and axe on the CV import's switch and My profile's list.
 70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep (council on 123).
@@ -128,6 +128,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-06 Sped up typecheck (incremental tsbuildinfo cache) and e2e (single-load openScreen, Uint32Array pixel diff, parallel probes and measureWithParts, concurrent sharded measured.e2e.ts, and weighted LPT worker pool in e2e.ts).
 - 2026-12-06 Fixed macOS TMPDIR symlink failure in settings-info.test.ts, added openEmailDraft to settings.e2e.ts, switched watchFront() to async cached lsappinfo with dist/e2e cleanup, and ran readInHost once in snapshot.e2e.ts.
 - 2026-12-06 Added read-only helper agent runs, handover briefs, and ac_send_to_user/ac_delegate/ac_task_status MCP tools (ARCHITECTURE §3.6-3.7).
 - 2026-12-05 Added Codex own-setup lockdown override (`ownSetup` setting, Advanced Settings warning confirmation, `ownSetupLaunchArguments`/`ownSetupThreadStart`, `ownSetup` run event, and Own setup header badge) with en/ar e2e tests.

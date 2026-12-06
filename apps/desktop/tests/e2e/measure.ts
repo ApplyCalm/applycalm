@@ -240,32 +240,49 @@ export async function axeFindings(page: Page): Promise<AxeResult> {
   });
 }
 
-/** Every fault of the measured pass on the page as it is now, apart from mirroring. */
-export async function measure(page: Page): Promise<string[]> {
+/** Every fault of the measured pass on the page as it is now, plus its parts for mirror checks. */
+export async function measureWithParts(
+  page: Page,
+): Promise<{ readonly faults: string[]; readonly parts: readonly Part[] }> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const runs = await page.evaluate(textRuns);
-  const rtl = await page.evaluate(() => document.documentElement.dir === "rtl");
-  const open = await page.evaluate(popupsAndPage);
-  const found = await page.evaluate(structure);
-  const axe = await axeFindings(page);
-  return [
-    ...nameFaults(
-      runs,
-      "ApplyCalm",
-      (found.navigation === 0 && found.sidebarButton) || found.dialog,
-    ),
-    ...textFaults(runs),
-    ...overlapFaults(runs),
-    ...structureFaults(found),
-    ...(await page.evaluate(clipped)).map((name) => `Cut off or scrolls sideways: ${name}`),
-    ...(await page.evaluate(cutAtStart)).map((name) => `Cut at its beginning: ${name}`),
-    ...(await page.evaluate(farFromStart)).map((name) => `Starts at the far edge: ${name}`),
-    ...iconFaults(await page.evaluate(icons), rtl),
-    ...popupFaults(open.popups, open.page),
-    ...axe.findings.map((rule) => `axe ${rule.id}: ${rule.targets.join(", ")}`),
-    ...shortTextFaults(await page.evaluate(textColours, axe.shortText)),
-  ];
+  const [runs, rtl, open, found, clip, startCut, far, iconList, axe] = await Promise.all([
+    page.evaluate(textRuns),
+    page.evaluate(() => document.documentElement.dir === "rtl"),
+    page.evaluate(popupsAndPage),
+    page.evaluate(structure),
+    page.evaluate(clipped),
+    page.evaluate(cutAtStart),
+    page.evaluate(farFromStart),
+    page.evaluate(icons),
+    axeFindings(page),
+  ]);
+  const shortColours =
+    axe.shortText.length === 0 ? [] : await page.evaluate(textColours, axe.shortText);
+  return {
+    parts: found.parts,
+    faults: [
+      ...nameFaults(
+        runs,
+        "ApplyCalm",
+        (found.navigation === 0 && found.sidebarButton) || found.dialog,
+      ),
+      ...textFaults(runs),
+      ...overlapFaults(runs),
+      ...structureFaults(found),
+      ...clip.map((name) => `Cut off or scrolls sideways: ${name}`),
+      ...startCut.map((name) => `Cut at its beginning: ${name}`),
+      ...far.map((name) => `Starts at the far edge: ${name}`),
+      ...iconFaults(iconList, rtl),
+      ...popupFaults(open.popups, open.page),
+      ...axe.findings.map((rule) => `axe ${rule.id}: ${rule.targets.join(", ")}`),
+      ...shortTextFaults(shortColours),
+    ],
+  };
 }
+
+/** Every fault of the measured pass on the page as it is now, apart from mirroring. */
+export const measure = (page: Page): Promise<string[]> =>
+  measureWithParts(page).then((measured) => measured.faults);
 
 export const partsOf = (page: Page): Promise<readonly Part[]> =>
   page.evaluate(structure).then((found) => found.parts);
