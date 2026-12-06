@@ -36,7 +36,9 @@ function CodexSection() {
       : status === "failed"
         ? t("settings.ai.checkFailed")
         : status.kind === "ready"
-          ? t("settings.ai.ready", { version: status.version })
+          ? status.version === ""
+            ? t("settings.ai.readyNoVersion")
+            : t("settings.ai.ready", { version: status.version })
           : t("settings.ai.missing");
   return (
     <section aria-labelledby={heading} className="flex flex-col items-start gap-2">

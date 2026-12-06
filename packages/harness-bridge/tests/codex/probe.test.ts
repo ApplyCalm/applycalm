@@ -38,6 +38,7 @@ void test("parseCodexVersion reads any Codex CLI version string", () => {
   assert.equal(parseCodexVersion("codex-cli 0.174.0\n"), "0.174.0");
   assert.equal(parseCodexVersion("codex-cli 2.1.0"), "2.1.0");
   assert.equal(parseCodexVersion("1.5.0-rc1\n"), "1.5.0-rc1");
+  assert.equal(parseCodexVersion("codex-cli\n"), "");
   assert.equal(parseCodexVersion("   \n"), "");
 });
 

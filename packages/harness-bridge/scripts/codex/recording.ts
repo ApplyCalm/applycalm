@@ -22,7 +22,7 @@ export const installedCodex = (env: Readonly<Record<string, string>>) => {
   const result = spawnSync("codex", ["--version"], { env, encoding: "utf8" });
   const version = (result.stdout ?? "").trim();
   if (result.status !== 0 || version === "") {
-    throw new Error(`Could not run codex --version: ${result.stderr || "not found"}`);
+    throw new Error(`Could not run codex --version (exit ${String(result.status ?? "none")})`);
   }
   return version;
 };

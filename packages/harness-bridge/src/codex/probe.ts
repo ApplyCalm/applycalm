@@ -19,12 +19,12 @@ export class NoModel extends Data.TaggedError("NoModel")<{}> {}
 
 /** Reads the version label from `codex --version`, such as `codex-cli 0.174.0` -> `0.174.0`. */
 export const parseCodexVersion = (printed: string): string =>
-  printed.trim().replace(/^codex-cli\s+/i, "");
+  printed.trim().replace(/^codex-cli(?:\s+|$)/i, "");
 
 /** Runs `codex --version` and accepts any installed version. Fails only if Codex cannot run. */
 export const codexInstalled = (program: string, env: Readonly<Record<string, string>>) =>
   Effect.tryPromise({
-    try: () => promisify(execFile)(program, ["--version"], { env }),
+    try: () => promisify(execFile)(program, ["--version"], { env, timeout: 5000 }),
     catch: (error) => new CodexNotFound({ message: String(error) }),
   }).pipe(Effect.map((printed) => parseCodexVersion(printed.stdout)));
 

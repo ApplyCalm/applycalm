@@ -41,7 +41,7 @@ Now: `remove-codex-version-pin`: removed exact Codex version pinning per owner d
 27. Done (138).
 28. Ask the owner whether the logical-layout check may let Word's page margins through in the DOCX writer: `w:pgMar` has only `w:left` and `w:right`, which the check refuses, so the DOCX uses Word's default margins and not the PDF's. Changing the check needs the owner's yes (rule 20).
 29. Find a check for a conflict a rebase settles wrongly, as rule 22 asks: it happened twice on 2026-12-02, once keeping both sides of PROGRESS.md (item 24) and once dropping dev mode's lines from `main.ts`.
-30. Launch arguments done on 2026-12-05 (`probeLaunchArguments` in `lockdown.ts` and `harness.ts`, rule 28). Still to do when Codex matches `PINNED_VERSION`: record a probe on a person's own setup apart from the locked turn.
+30. Launch arguments done on 2026-12-05 (`probeLaunchArguments` in `lockdown.ts` and `harness.ts`, rule 28). Still to do: record a probe on a person's own setup apart from the locked turn.
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
 32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
 33. Done.
@@ -83,6 +83,7 @@ Now: `remove-codex-version-pin`: removed exact Codex version pinning per owner d
 69. Mend, drawn first, what the measured pass's own measures found at the e2e waits on 2026-12-04: the feed's address cut at its beginning, a host and port read as a number in the machine's form, and axe on the CV import's switch and My profile's list.
 70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep (council on 123).
 71. Done (130).
+72. Optional lockdown hardening without version pinning (council on 149): verify `thread/start`'s returned `sandbox` and `approvalPolicy`, or move `lockedCatalog` to an allow-list, if the owner wants extra runtime checks across Codex versions.
 
 ## Questions
 

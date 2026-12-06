@@ -6,7 +6,7 @@ import type { CodexStatus } from "../shared/settings-info.ts";
 import { isMissing } from "./file-errors.ts";
 
 const runFile = promisify(execFile);
-const SAFE_VERSION = /^[\w.+-]+$/;
+const SAFE_VERSION = /^\d+\.\d+(?:\.\d+)?(?:-[\w.+-]+)?(?:\+[\w.+-]+)?$/;
 
 /** Runs `codex --version` with a short timeout and returns stdout. */
 export async function defaultCodexVersion(env: Readonly<Record<string, string>>): Promise<string> {
@@ -26,8 +26,7 @@ export async function readCodexStatus(readVersion: () => Promise<string>): Promi
     if (isMissing(error)) return { kind: "missing" };
     throw error;
   }
-  const version = parseCodexVersion(printed);
-  return { kind: "ready", version: version === "" ? "unknown" : version };
+  return { kind: "ready", version: parseCodexVersion(printed) };
 }
 
 export interface DiagnosticsInput {

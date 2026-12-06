@@ -34,6 +34,12 @@ void test("readCodexStatus accepts any Codex version, reports missing on ENOENT,
   const newer = await readCodexStatus(async () => "codex-cli 2.3.4\n");
   assert.deepEqual(newer, { kind: "ready", version: "2.3.4" });
 
+  const blank = await readCodexStatus(async () => "   \n");
+  assert.deepEqual(blank, { kind: "ready", version: "" });
+
+  const bareName = await readCodexStatus(async () => "codex-cli\n");
+  assert.deepEqual(bareName, { kind: "ready", version: "" });
+
   const enoent = Object.assign(new Error("spawn codex ENOENT"), { code: "ENOENT" });
   const missing = await readCodexStatus(async () => {
     throw enoent;
@@ -65,19 +71,24 @@ void test("buildDiagnostics includes runtime and Codex status with no personal p
   assert.equal(text.includes("/Users/"), false);
   assert.equal(text.includes("applycalm.db"), false);
 
-  const sanitized = buildDiagnostics({
-    appVersion: "0.0.1",
-    electronVersion: "45.4.1",
-    nodeVersion: "24.22.3",
-    platform: "darwin",
-    arch: "arm64",
-    codex: {
-      kind: "ready",
-      version: "wrapper error for /Users/secret-person/codex",
-    },
-  });
-  assert.equal(sanitized.includes("secret-person"), false);
-  assert.match(sanitized, /Codex: installed \(unrecognized\)/);
+  for (const untrusted of [
+    "wrapper error for /Users/secret-person/codex",
+    "example-user",
+    "codex-cli",
+    "",
+  ]) {
+    const sanitized = buildDiagnostics({
+      appVersion: "0.0.1",
+      electronVersion: "45.4.1",
+      nodeVersion: "24.22.3",
+      platform: "darwin",
+      arch: "arm64",
+      codex: { kind: "ready", version: untrusted },
+    });
+    assert.equal(sanitized.includes("secret-person"), false);
+    assert.equal(sanitized.includes("example-user"), false);
+    assert.match(sanitized, /Codex: installed \(unrecognized\)/);
+  }
 });
 
 void test("exportWorkspace makes unique 0700 folders, snapshots DB first, and blocks symlinks or ..-named subdirs", () =>
