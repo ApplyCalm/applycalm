@@ -17,3 +17,4 @@ The changes the owner reads line by line (rule 28), by pull request or branch. T
 - `refused-forms`: `owner.ts`, `job-fill.ts`, `act.ts`, the guard's keys, the act and read words, and `frames.ts`.
 - `held-forms`: `held.ts`, `tab.ts`, `held-lines.ts`, `heldFor` and the drops.
 - `held-no-answer`: `held.ts` and `held-lines.ts`.
+- `remove-codex-version-pin`: `probe.ts` and `harness.ts` (removed exact Codex version lock, owner decision 2026-12-06).

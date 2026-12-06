@@ -16,7 +16,6 @@ import { Workspace } from "../workspace/Workspace.tsx";
 import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data.ts";
 import { SettingsPage } from "../settings/SettingsPage.tsx";
 import {
-  CODEX_VERSION,
   EDITED_ENTRY,
   FILES,
   OTHER_PROVIDER,
@@ -99,7 +98,7 @@ const IMPORT_VIEWS: Readonly<Record<string, ImportView>> = {
   problems: { step: "ready", files: PROBLEM_FILES },
   reading: { step: "reading", files: FILES },
   provider: { step: "provider", files: READY_FILES, provider: OTHER_PROVIDER },
-  refused: { step: "refused", files: READY_FILES, reason: "signedOut", version: CODEX_VERSION },
+  refused: { step: "refused", files: READY_FILES, reason: "signedOut" },
   nothing: { step: "nothing", files: READY_FILES },
   review: { step: "review", review: REVIEW },
   edit: { step: "review", review: REVIEW },

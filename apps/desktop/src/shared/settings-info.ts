@@ -3,12 +3,7 @@ import { Schema } from "effect";
 
 export const CodexStatusSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("ready"), version: Schema.String }),
-  Schema.Struct({
-    kind: Schema.Literal("wrongVersion"),
-    found: Schema.String,
-    expected: Schema.String,
-  }),
-  Schema.Struct({ kind: Schema.Literal("missing"), expected: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("missing") }),
 ]);
 export type CodexStatus = typeof CodexStatusSchema.Type;
 export const parseCodexStatus = Schema.decodeUnknownSync(CodexStatusSchema);

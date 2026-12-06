@@ -38,7 +38,6 @@ export type ImportView =
       readonly step: "refused";
       readonly files: readonly ImportFile[];
       readonly reason: Exclude<RefusedReason, "provider">;
-      readonly version: string;
     }
   | { readonly step: "nothing"; readonly files: readonly ImportFile[] }
   /** A step that failed in the app itself, with nothing saved. */

@@ -18,8 +18,7 @@
       "title": "AI tool",
       "checking": "Checking Codex...",
       "ready": "Codex {{version}} is installed.",
-      "wrongVersion": "Found {{found}}, but ApplyCalm needs Codex {{expected}}.",
-      "missing": "Codex was not found on PATH. Install Codex {{expected}} to run applications.",
+      "missing": "Codex was not found on PATH. Install Codex to run applications.",
       "checkFailed": "Could not check Codex. Try again.",
       "checkAgain": "Check again"
     },
@@ -460,8 +459,7 @@
     "readyNote": "Find entries sends the text of these files to Codex, which runs on your own Codex account. Nothing is saved until you press Save.",
     "refusedTitle": "Codex did not run",
     "refused": {
-      "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex {{version}}, then press Find entries again.",
-      "codexVersion": "ApplyCalm works with Codex {{version}}, and this computer has another version. Install {{version}}, then press Find entries again.",
+      "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex, then press Find entries again.",
       "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Find entries again.",
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Find entries again.",
       "stopped": "Codex stopped before it finished, and nothing was saved. Press Find entries to try again."
@@ -516,8 +514,8 @@
   },
   "run": {
     "ended": {
-      "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex {{version}}, then press Try again.",
-      "codexVersion": "ApplyCalm works with Codex {{version}}, and this computer has another version. Install {{version}}, then press Try again.",
+      "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex, then press Try again.",
+      "codexVersion": "An older version check stopped this run. Press Try again to continue.",
       "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Try again.",
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Try again.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",

@@ -9,12 +9,7 @@ import {
   ServerNameTaken,
   type UserSetup,
 } from "@applycalm/harness-bridge/codex/lockdown";
-import {
-  CodexNotFound,
-  CodexNotPinned,
-  CodexSignedOut,
-  NoModel,
-} from "@applycalm/harness-bridge/codex/probe";
+import { CodexNotFound, CodexSignedOut, NoModel } from "@applycalm/harness-bridge/codex/probe";
 import { CatalogUnread } from "@applycalm/harness-bridge/codex/session";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
@@ -35,7 +30,6 @@ export type ConfirmedProvider = UserSetup["provider"];
 
 const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReason])[] = [
   [CodexNotFound, "codexMissing"],
-  [CodexNotPinned, "codexVersion"],
   [CodexSignedOut, "signedOut"],
   [ProviderNotConfirmed, "provider"],
   [ServerNameTaken, "serverName"],

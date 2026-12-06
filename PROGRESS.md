@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 35. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119 and `designer-review` wait for the owner.
 
-Now: `ignore-generated-spike-lint`: ignored `spikes/codex-lockdown/codex-app-server/_generated/**` in `.oxlintrc.json` as approved by the owner on 2026-12-06 (rule 20).
+Now: `remove-codex-version-pin`: removed exact Codex version pinning per owner decision on 2026-12-06 so ApplyCalm accepts any installed Codex version (rule 28 standalone change). Next: launch window size, macOS PATH lookup, and T3-style Codex settings.
 
 ## Next
 
@@ -128,14 +128,9 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-06 Removed exact Codex version pinning (`PINNED_VERSION`, `CodexNotPinned`, `wrongVersion`) per owner decision so ApplyCalm accepts any installed Codex version (rule 28). Archived 2026-12-05 log lines to `docs/log/2026-12.md`.
 - 2026-12-06 Ignored auto-generated `spikes/codex-lockdown/codex-app-server/_generated/**` in `.oxlintrc.json` (owner-approved under rule 20) to speed up `bun run lint` and `bun run check`.
 - 2026-12-06 Hardened e2e runner process-group teardown (crash sweep, SIGHUP, single-file cleanup) and matched measured.e2e.ts concurrency (4 apps on 6+ cores, 2 below) with abort-driven app close.
 - 2026-12-06 Sped up typecheck (incremental tsbuildinfo cache) and e2e (single-load openScreen, Uint32Array pixel diff, parallel probes and measureWithParts, concurrent light/dark measured.e2e.ts, and weighted LPT worker pool in e2e.ts).
 - 2026-12-06 Fixed macOS TMPDIR symlink failure in settings-info.test.ts, added openEmailDraft to settings.e2e.ts, switched watchFront() to async cached lsappinfo with dist/e2e cleanup, and ran readInHost once in snapshot.e2e.ts.
 - 2026-12-06 Added read-only helper agent runs, handover briefs, and ac_send_to_user/ac_delegate/ac_task_status MCP tools (ARCHITECTURE §3.6-3.7).
-- 2026-12-05 Added Codex own-setup lockdown override (`ownSetup` setting, Advanced Settings warning confirmation, `ownSetupLaunchArguments`/`ownSetupThreadStart`, `ownSetup` run event, and Own setup header badge) with en/ar e2e tests.
-- 2026-12-05 Announced non-restricted child tabs over the Playwright CDP relay, bound primary and child tabs to their owning application for held forms and downloads, and preserved per-application named hosts across switches (Next 14, Next 42).
-- 2026-12-05 Added Journey C1 prepared packs (`ac_pack_prepare`) and Journey C2 email drafts (`ac_email_draft`), hardened `mailto:` and file writes after 3-vendor council review, and added en/ar e2e design checks.
-- 2026-12-05 Added draft Lever and Ashby playbooks (`playbooks/lever.md`, `playbooks/ashby.md`), local test form fixtures (`lever.html`, `ashby.html`), and form-server tests after 3-vendor council review.
-- 2026-12-05 Added repository checks for MCP tool parameter schemas (`checks/tool-schemas.ts`), package layer boundaries (`checks/layers.ts`), and light/dark CSS token parity (`checks/theme-tokens.ts`).
-- 2026-12-05 Added thread_state migration, cross-application search, Pin/Snooze controls in live Applications, and follow-up message queuing in Composer.

@@ -9,7 +9,6 @@
 import type { Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
 import type { RunState } from "./kestrel-run.ts";
 import { KESTREL_APPROVED } from "./kestrel-run.ts";
-import { CODEX_VERSION } from "./import.ts";
 import { at, EMAIL, PHONE } from "./time.ts";
 
 const FORM_TAB: Tab = {
@@ -144,7 +143,7 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
       feed: [
         ...onForm.feed,
         { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
-        { kind: "ended", at: at(11, 20), reason: "tookControl", version: CODEX_VERSION },
+        { kind: "ended", at: at(11, 20), reason: "tookControl" },
       ],
     },
   },
@@ -160,7 +159,7 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
       feed: [
         ...onForm.feed,
         { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
-        { kind: "ended", at: at(11, 20), reason: "tookControl", version: CODEX_VERSION },
+        { kind: "ended", at: at(11, 20), reason: "tookControl" },
         { kind: "download", at: at(11, 21), file: "kestrel-benefits.pdf", kept: true },
         { kind: "download", at: at(11, 22), file: "team-handbook.pdf", kept: false },
       ],
@@ -180,7 +179,7 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
       feed: [
         ...onForm.feed,
         { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
-        { kind: "ended", at: at(11, 20), reason: "tookControl", version: CODEX_VERSION },
+        { kind: "ended", at: at(11, 20), reason: "tookControl" },
       ],
     },
   },

@@ -1,7 +1,6 @@
 // One CV import's run and save, in the main process (ARCHITECTURE §7, step 1). The main process
 // keeps what the agent found, so Save keeps only what the review showed, and only once.
 import { listEntries, loadProfile } from "@applycalm/core/profile";
-import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import type { ImportFileText } from "@applycalm/harness-bridge/tools/import-task";
@@ -58,7 +57,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
       if (current) asked = outcome.provider;
       return { kind: "provider", provider: providerLabel(outcome.provider) };
     }
-    if (outcome.kind === "refused") return { ...outcome, version: PINNED_VERSION };
+    if (outcome.kind === "refused") return outcome;
     if (outcome.kind === "nothing") return outcome;
     const found = outcome.proposal;
     if (current) proposal = found;

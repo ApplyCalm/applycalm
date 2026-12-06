@@ -5,11 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { CodexGone } from "@applycalm/harness-bridge/codex/client";
 import { ProviderNotConfirmed, ServerNameTaken } from "@applycalm/harness-bridge/codex/lockdown";
-import {
-  CodexNotFound,
-  CodexNotPinned,
-  CodexSignedOut,
-} from "@applycalm/harness-bridge/codex/probe";
+import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { findEntries, reasonOf } from "../../src/main/cv-import-run.ts";
@@ -77,7 +73,6 @@ void test("a run Codex refuses over the person's provider names that provider", 
 
 void test("each way Codex can refuse a run has a reason the page can show", () => {
   assert.equal(reasonOf(new CodexNotFound({ message: "spawn codex ENOENT" })), "codexMissing");
-  assert.equal(reasonOf(new CodexNotPinned({ found: "codex-cli 0.174.0" })), "codexVersion");
   assert.equal(reasonOf(new CodexSignedOut()), "signedOut");
   assert.equal(reasonOf(new ProviderNotConfirmed({ name: null, address: "x" })), "provider");
   assert.equal(reasonOf(new ServerNameTaken({ name: "applycalm" })), "serverName");

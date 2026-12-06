@@ -94,14 +94,13 @@ void test("the person's answer folds the card into one line, and only a yes keep
   assert.deepEqual([confirmed.site, confirmed.siteConfirmed], [HOST, true]);
 });
 
-void test("a run that ended early says why, with the version of Codex a refusal names", () => {
+void test("a run that ended early says why", () => {
   const ended: FeedEvent = { kind: "ended", reason: "signedOut", at: at(2) };
   const shown = applicationOf(view([run([ended], "failed")]), WORDS, NOW);
   assert.deepEqual(shown.feed.at(-1), {
     kind: "ended",
     at: new Date(at(2)),
     reason: "signedOut",
-    version: "0.173.0",
   });
   assert.equal(shown.agentDriving, false);
 });
@@ -247,7 +246,6 @@ void test("with no CV to propose, the feed says so, with Try again", () => {
     kind: "ended",
     at: new Date(at(27)),
     reason: "noCv",
-    version: "0.173.0",
   });
 });
 

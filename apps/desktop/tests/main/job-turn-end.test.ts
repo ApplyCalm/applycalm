@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CodexGone } from "@applycalm/harness-bridge/codex/client";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
-import { CodexNotPinned, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
+import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { Effect, Fiber } from "effect";
 import { turnEnd } from "../../src/main/job-turn-end.ts";
 
@@ -24,7 +24,7 @@ void test("each of Codex's refusals fails the run with its reason, as CV import 
   const reasons = await Promise.all(
     [
       new CodexSignedOut(),
-      new CodexNotPinned({ found: "codex-cli 0.172.0" }),
+      new CodexNotFound({ message: "spawn codex ENOENT" }),
       new CodexGone({ message: "Codex stopped" }),
     ]
       .map((error) => ended(Effect.fail(error)))
@@ -32,7 +32,7 @@ void test("each of Codex's refusals fails the run with its reason, as CV import 
   );
   assert.deepEqual(reasons, [
     { state: "failed", note: { kind: "ended", reason: "signedOut" } },
-    { state: "failed", note: { kind: "ended", reason: "codexVersion" } },
+    { state: "failed", note: { kind: "ended", reason: "codexMissing" } },
     { state: "failed", note: { kind: "ended", reason: "stopped" } },
   ]);
 });

@@ -51,18 +51,11 @@ export function ProviderQuestion({ provider, confirm }: ProviderQuestionProps) {
 }
 
 /** Codex would not run, why, and what the person can do before pressing Find entries again. */
-export function RunRefused({
-  reason,
-  version,
-}: {
-  readonly reason: Exclude<RefusedReason, "provider">;
-  readonly version: string;
-}) {
+export function RunRefused({ reason }: { readonly reason: Exclude<RefusedReason, "provider"> }) {
   const { t } = useTranslation();
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<Exclude<RefusedReason, "provider">, string> = {
-    codexMissing: t("import.refused.codexMissing", { version }),
-    codexVersion: t("import.refused.codexVersion", { version }),
+    codexMissing: t("import.refused.codexMissing"),
     signedOut: t("import.refused.signedOut"),
     serverName: t("import.refused.serverName"),
     stopped: t("import.refused.stopped"),

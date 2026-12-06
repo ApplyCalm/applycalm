@@ -146,8 +146,8 @@ export type FeedItem =
    * `downloads` folder, or the page's name for it when it was not kept (ARCHITECTURE §4.5).
    */
   | { readonly kind: "download"; readonly at: Date; readonly file: string; readonly kept: boolean }
-  /** The run ended before its work was done. The words for Codex name the version it needs. */
-  | { readonly kind: "ended"; readonly at: Date; readonly reason: RunEnd; readonly version: string }
+  /** The run ended before its work was done. */
+  | { readonly kind: "ended"; readonly at: Date; readonly reason: RunEnd }
   /**
    * A page of `site` sent a form no one pressed to send, and ApplyCalm held it, so the tab is the
    * person's. Send it sends that form once, and `sent` is when (ARCHITECTURE §4.4). `notSent` is

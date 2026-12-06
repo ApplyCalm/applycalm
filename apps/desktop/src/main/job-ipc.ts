@@ -11,7 +11,6 @@ import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { TabState } from "@applycalm/browser-engine/tab";
-import { PINNED_VERSION } from "@applycalm/harness-bridge/codex/probe";
 import { lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { type BrowserWindow, clipboard, shell, type WebContents } from "electron";
 import { Effect, Schema } from "effect";
@@ -100,7 +99,6 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
       events,
     })),
     working: runs.working(id),
-    codexVersion: PINNED_VERSION,
     fit: stored.fit,
     cvs: stored.cvs,
     tailored: await tailoredView(

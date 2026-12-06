@@ -124,7 +124,6 @@ void test("the person's Take control ends the turn with its note, and Hand back 
     kind: "ended",
     at: new Date(at(15)),
     reason: "tookControl",
-    version: "0.173.0",
   });
 });
 

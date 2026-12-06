@@ -82,7 +82,7 @@ function StepBody({ view, actions, editing, fields }: StepProps) {
 function RunNotice({ view, actions }: Pick<StepProps, "view" | "actions">) {
   if (view.step === "provider")
     return <ProviderQuestion provider={view.provider} confirm={actions?.confirmProvider} />;
-  if (view.step === "refused") return <RunRefused reason={view.reason} version={view.version} />;
+  if (view.step === "refused") return <RunRefused reason={view.reason} />;
   if (view.step === "failed") return <StepFailed />;
   return <NothingFound />;
 }

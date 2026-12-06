@@ -279,8 +279,6 @@ export const JobViewSchema = Schema.Struct({
   application: ListedApplicationSchema,
   runs: Schema.Array(JobRunSchema),
   working: Schema.Boolean,
-  /** The version of Codex ApplyCalm runs, which a refusal names. */
-  codexVersion: Schema.String,
   /** How the person fits the job, once the agent recorded it, which the fit card shows. */
   fit: Schema.NullOr(
     Schema.Struct({ strengths: Schema.Array(Schema.String), gaps: Schema.Array(Schema.String) }),
