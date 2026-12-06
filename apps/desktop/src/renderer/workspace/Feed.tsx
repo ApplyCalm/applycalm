@@ -1,11 +1,20 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronRight, CircleSlash, FileDown, FileX, LoaderCircle } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowRightLeft,
+  ChevronRight,
+  CircleSlash,
+  FileDown,
+  FileX,
+  LoaderCircle,
+} from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { Application, FeedItem, StepRow } from "../preview/model.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
+import { AgentName } from "./AgentName.tsx";
 import { FitCard, QuestionCard, ReadyCard, SiteCard } from "./Cards.tsx";
 import { CvChanges } from "./CvChanges.tsx";
 import { EmailDraftCard, PackCard } from "./PackCards.tsx";
@@ -111,7 +120,30 @@ function Downloaded({ item }: { readonly item: Extract<FeedItem, { kind: "downlo
   );
 }
 
+/** Another agent runs the application from this turn on, as T3 Code's handoff line shows it. */
+function AgentChanged({ item }: { readonly item: Extract<FeedItem, { kind: "tookOver" }> }) {
+  const { t } = useTranslation();
+  return (
+    <p data-part="agent-changed" className="flex items-baseline gap-2 text-small">
+      <When at={item.at} />
+      <Icon icon={ArrowRightLeft} className="mt-0.5 self-start text-ink-muted" />
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span>{t("feed.agentChanged")}</span>
+        <span className="flex min-w-0 text-ink-muted">
+          <AgentName agent={item.from} />
+        </span>
+        {/* The arrow keeps to the agent after it, so a line that wraps starts with it. */}
+        <span className="flex min-w-0 items-center gap-2">
+          <Icon icon={ArrowRight} pointing className="shrink-0 text-ink-muted" />
+          <AgentName agent={item.to} />
+        </span>
+      </span>
+    </p>
+  );
+}
+
 function Item({ item }: { readonly item: FeedItem }) {
+  if (item.kind === "tookOver") return <AgentChanged item={item} />;
   if (item.kind === "run") return <Run item={item} />;
   if (item.kind === "agent") return <AgentText item={item} />;
   if (item.kind === "person") return <PersonText item={item} />;

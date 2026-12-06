@@ -2,6 +2,7 @@
 import type { ProviderOverview, ProvidersOverview } from "../../../shared/providers.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 import type { CodexAccount } from "../../../shared/settings.ts";
+import type { AgentWords } from "../model.ts";
 import { at } from "./time.ts";
 
 const CHECKED = at(11, 18).toISOString();
@@ -80,6 +81,7 @@ export const CODEX: CodexOverview = {
   accountKind: "chatgpt",
   selectedModel: null,
   activeModel: "gpt-6.2-sol",
+  ownModel: "gpt-6.2-sol",
   configuredEffort: null,
   configuredServiceTier: null,
   models: [
@@ -102,7 +104,19 @@ export const CODEX_MISSING: CodexOverview = {
   binaryPath: null,
   version: "",
   activeModel: null,
+  ownModel: null,
   models: [],
+};
+
+/** The person's own Codex, with Codex's own model, reasoning and speed. */
+export const OWN_CODEX: AgentWords = { name: null, model: null, effort: null, serviceTier: null };
+
+/** Maya's Work account, on another model, with high reasoning and Fast. */
+export const WORK_CODEX: AgentWords = {
+  name: "Work",
+  model: "gpt-6.2-astra",
+  effort: "high",
+  serviceTier: "priority",
 };
 
 /** Maya's other Codex accounts: one for work in a folder ApplyCalm made, one in a folder she picked. */

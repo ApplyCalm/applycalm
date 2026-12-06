@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
+import type { CodexAccount } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { readCodex } from "../settings/providers/use-codex-accounts.ts";
 import { AgentHeader } from "./AgentHeader.tsx";
+import { AgentPicker } from "./AgentPicker.tsx";
 import { Composer } from "./Composer.tsx";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { Feed } from "./Feed.tsx";
@@ -112,6 +115,30 @@ function useFitPickOf(id: string): FitPick {
   );
 }
 
+const NO_ACCOUNTS: readonly CodexAccount[] = [];
+
+/** The agent that runs application `id`'s next turn, which the main process keeps. */
+function LiveAgentPicker({
+  id,
+  view,
+  state,
+}: {
+  readonly id: string;
+  readonly view: JobView;
+  readonly state: SettingsState;
+}) {
+  return (
+    <AgentPicker
+      agent={view.agent}
+      accounts={state.settings.codexAccounts ?? NO_ACCOUNTS}
+      readCatalog={readCodex}
+      onPick={(agent) => {
+        void window.applycalm.pickJobAgent({ application: id, ...agent });
+      }}
+    />
+  );
+}
+
 interface LiveWorkspaceProps {
   readonly route: string;
   readonly id: string;
@@ -163,6 +190,9 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 onStop={() => {
                   void window.applycalm.stopJob(id);
                 }}
+                tools={
+                  view === undefined ? null : <LiveAgentPicker id={id} view={view} state={state} />
+                }
               />
             </div>
             <LiveBrowserPane

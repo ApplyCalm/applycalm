@@ -41,6 +41,17 @@ export type Step =
   | "stoppedBeforeSubmit"
   | "filling";
 
+/**
+ * An agent as the feed and the message box name it: a Codex account's name, null for the person's
+ * own, and the model, effort and speed asked for, each null for Codex's own.
+ */
+export interface AgentWords {
+  readonly name: string | null;
+  readonly model: string | null;
+  readonly effort: string | null;
+  readonly serviceTier: string | null;
+}
+
 export interface StepRow {
   readonly at: Date;
   readonly step: Step;
@@ -141,6 +152,13 @@ export type FeedItem =
     }
   /** ApplyCalm found the posting closed before the person applied, and the agent stopped. */
   | { readonly kind: "closed"; readonly at: Date }
+  /** Another agent took the application over: its account, model, effort or speed changed. */
+  | {
+      readonly kind: "tookOver";
+      readonly at: Date;
+      readonly from: AgentWords;
+      readonly to: AgentWords;
+    }
   /**
    * A file a page of the tab downloaded: the name it was kept under in the application's
    * `downloads` folder, or the page's name for it when it was not kept (ARCHITECTURE §4.5).

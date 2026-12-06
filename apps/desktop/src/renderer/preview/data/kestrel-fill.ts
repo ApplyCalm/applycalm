@@ -5,10 +5,12 @@
 // person may not save (Questions 15). On 2026-12-04, a form the page sent with no press of the
 // person's, held by ApplyCalm, and the same form once the person pressed Send it (Next 14). Then
 // the same form not sent, as Hand back dropped it and the agent's next turn began. Then the same
-// form with no answer from the site after Send it let it go.
+// form with no answer from the site after Send it let it go. On 2026-12-07, the turn after Hand
+// back, run by the agent the person picked in the message box (T3_FEATURES row 68).
 import type { Application, FeedItem, StepRow, Tab, WebPage } from "../model.ts";
 import type { RunState } from "./kestrel-run.ts";
 import { KESTREL_APPROVED } from "./kestrel-run.ts";
+import { OWN_CODEX, WORK_CODEX } from "./providers.ts";
 import { at, EMAIL, PHONE } from "./time.ts";
 
 const FORM_TAB: Tab = {
@@ -180,6 +182,28 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
         ...onForm.feed,
         { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
         { kind: "ended", at: at(11, 20), reason: "tookControl" },
+      ],
+    },
+  },
+  // Drawn on 2026-12-07 while the owner was away: after Take control, the person picked their Work
+  // account, another model, high reasoning and Fast, then pressed Hand back.
+  agent: {
+    unread: false,
+    application: {
+      ...onForm,
+      page: formPage(3),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
+        { kind: "ended", at: at(11, 20), reason: "tookControl" },
+        { kind: "tookOver", at: at(11, 21), from: OWN_CODEX, to: WORK_CODEX },
+        {
+          kind: "run",
+          at: at(11, 21),
+          seconds: 9,
+          steps: [{ ...filledFour, at: at(11, 21) }],
+          live: true,
+        },
       ],
     },
   },

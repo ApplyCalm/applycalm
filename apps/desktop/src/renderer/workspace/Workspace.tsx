@@ -1,13 +1,17 @@
 import type { TFunction } from "i18next";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { FrameDataContext, useFrameData } from "../frame/frame-data.ts";
 import { FIRST_OPEN, SETTLED, WORKING_ON } from "../preview/data/index.ts";
+import { ACCOUNTS, CODEX } from "../preview/data/providers.ts";
 import { kestrelFill } from "../preview/data/kestrel-fill.ts";
 import { KESTREL_REFUSED, kestrelRun, type RunState } from "../preview/data/kestrel-run.ts";
+import type { Agent } from "../../shared/job.ts";
 import type { Application } from "../preview/model.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { AgentHeader } from "./AgentHeader.tsx";
+import { AgentPicker } from "./AgentPicker.tsx";
 import { BrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
 import { Feed } from "./Feed.tsx";
@@ -24,6 +28,28 @@ interface WorkspaceProps {
 /** The application as the page shows it. A job not read yet goes by "New application". */
 function shown({ application, unread }: RunState, t: TFunction): Application {
   return unread ? { ...application, role: t("start.newApplication"), company: "" } : application;
+}
+
+/** Maya's Work account, on the model, reasoning and speed she picked for Kestrel. */
+const PICKED: Agent = {
+  account: ACCOUNTS[0]?.id ?? null,
+  model: "gpt-6.2-astra",
+  effort: "high",
+  serviceTier: "priority",
+};
+const readPreviewCatalog = () => Promise.resolve(CODEX);
+
+/** The agent picker of Kestrel's turn on the agent Maya picked, which keeps her picks on the page. */
+function PreviewPicker() {
+  const [agent, setAgent] = useState(PICKED);
+  return (
+    <AgentPicker
+      agent={agent}
+      accounts={ACCOUNTS}
+      readCatalog={readPreviewCatalog}
+      onPick={setAgent}
+    />
+  );
 }
 
 /** The working screen: the agent pane and the browser, side by side (DESIGN.md, Panes). */
@@ -52,7 +78,10 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
         >
           <AgentHeader application={application} />
           <Feed key={application.id} application={application} />
-          <Composer working={application.agentDriving} />
+          <Composer
+            working={application.agentDriving}
+            {...(drawn !== undefined && variant === "agent" ? { tools: <PreviewPicker /> } : {})}
+          />
         </div>
         {/* Each drawn state of the run starts its pane afresh, with its own driver. */}
         <BrowserPane key={`${application.id}/${variant ?? ""}`} application={application} />

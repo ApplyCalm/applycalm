@@ -3,7 +3,7 @@ import { type Choice, ChoicePicker } from "./CodexControls.tsx";
 import type { EffortRow, SpeedRow } from "./codex-traits.ts";
 
 /** The efforts T3 Code names. Codex may list one this misses, which shows by Codex's own id. */
-function useEffortWords(): Readonly<Partial<Record<string, string>>> {
+export function useEffortWords(): Readonly<Partial<Record<string, string>>> {
   const { t } = useTranslation();
   return {
     none: t("settings.providers.effort.none"),
@@ -17,7 +17,7 @@ function useEffortWords(): Readonly<Partial<Record<string, string>>> {
 }
 
 /** Codex's speeds by id. `fast` is the older name of the Fast tier. Others show Codex's name. */
-function useSpeedWords(): Readonly<Partial<Record<string, string>>> {
+export function useSpeedWords(): Readonly<Partial<Record<string, string>>> {
   const { t } = useTranslation();
   return {
     default: t("settings.providers.speed.standard"),
@@ -35,15 +35,29 @@ interface PickerProps<Row> {
   readonly disabled: boolean;
 }
 
-/** How long the model thinks before it acts, from the efforts it offers. */
-export function EffortPicker({ row, onPick, disabled }: PickerProps<EffortRow>) {
+/** The efforts the model offers, its own default marked. */
+export function useEffortChoices(row: EffortRow): readonly Choice[] {
   const { t } = useTranslation();
   const words = useEffortWords();
-  const choices = row.efforts.map((effort): Choice => ({
+  return row.efforts.map((effort): Choice => ({
     value: effort,
     ...named(words[effort], effort),
     ...(effort === row.modelDefault ? { note: t("settings.providers.effortDefault") } : {}),
   }));
+}
+
+/** Standard, then the speeds the model offers. */
+export function useSpeedChoices(row: SpeedRow): readonly Choice[] {
+  const words = useSpeedWords();
+  return row.speeds.map((speed): Choice => ({
+    value: speed.id,
+    ...named(words[speed.id], speed.name),
+  }));
+}
+
+/** How long the model thinks before it acts, from the efforts it offers. */
+export function EffortPicker({ row, onPick, disabled }: PickerProps<EffortRow>) {
+  const choices = useEffortChoices(row);
   return (
     <ChoicePicker
       part="codex-effort-picker"
@@ -57,11 +71,7 @@ export function EffortPicker({ row, onPick, disabled }: PickerProps<EffortRow>) 
 
 /** Standard, or a faster speed the model offers. */
 export function SpeedPicker({ row, onPick, disabled }: PickerProps<SpeedRow>) {
-  const words = useSpeedWords();
-  const choices = row.speeds.map((speed): Choice => ({
-    value: speed.id,
-    ...named(words[speed.id], speed.name),
-  }));
+  const choices = useSpeedChoices(row);
   return (
     <ChoicePicker
       part="codex-speed-picker"

@@ -30,6 +30,7 @@ const OVERVIEW: CodexOverview = {
   accountKind: "chatgpt",
   selectedModel: null,
   activeModel: "gpt-6.2-sol",
+  ownModel: "gpt-6.2-sol",
   configuredEffort: null,
   configuredServiceTier: null,
   models: [SOL, PLAIN],

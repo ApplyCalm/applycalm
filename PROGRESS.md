@@ -6,9 +6,9 @@ Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 
 
 What `main` holds is in `docs/log/`.
 
-On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens of `t3-provider-parity` wait for the owner.
+On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Step now: the Workspace picker of account, model, effort and Fast, and the feed line when another agent takes over (the pick's table and the run path done).
+Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Step now: the measured pass's list, then e2e, council and pull request (picker, feed line and run path done).
 
 ## Next
 
@@ -132,8 +132,9 @@ Each one waits for the owner.
 37. Say what the app does when it cannot make its data folder the person's alone, as on a folder another account owns. Today it stops at start and names the error log (council on 123).
 38. Answered on 2026-12-06, in ARCHITECTURE §3.2 and §3.4.
 39. Answered on 2026-12-06, in ARCHITECTURE §3.2.
+40. Keep or change what Claude chose on 2026-12-07 for the agent picker (T3_FEATURES row 68). Another account in the picker takes that account's own model and keeps the reasoning and speed, and a run drops what its model lacks. With no model picked, the rows offer what Codex's own model offers. The picker sits at the start of the box's foot, which gives the field three lines. The feed compares each run with the run before it that kept its agent.
 
 ## Log
 
+- 2026-12-07 The Workspace's message box picks the agent for each application, as T3 Code's model picker does: the Codex account, model, reasoning and speed, from the account's own catalog. A pick applies from the next turn, and the feed says when another agent took the application over.
 - 2026-12-07 Settings adds Codex accounts, as T3 Code's Add account does: a name, and a Codex home ApplyCalm makes in its data folder, readable by the person alone, where OpenAI's sign-in opens, or a home the person names. Each account has its own page with its check, sign-in, name and Remove. Use for applications picks the account runs start with `CODEX_HOME` set to its home.
-- 2026-12-06 Settings offers Codex's Reasoning and Speed, as T3 Code does: the efforts and the Fast tier the model's catalog entry lists, without `ultra`, which hands work to Codex's own agents. Each run sends the choice when its model offers it.
