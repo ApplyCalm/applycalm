@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import type { ProviderEntry } from "../../src/main/provider-catalog.ts";
-import { checkProvider, installProvider } from "../../src/main/provider-check.ts";
+import { checkProvider, installProvider, providerInstalls } from "../../src/main/provider-check.ts";
 import type { SearchRoots } from "../../src/main/provider-find.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-provider-check-"));
@@ -43,6 +52,8 @@ const ENTRY: ProviderEntry = {
 };
 
 const ENV = { PATH: "/usr/bin:/bin" };
+/** A signal no test stops. */
+const OPEN = new AbortController().signal;
 
 void test("checkProvider reports a missing tool, and whether the desktop app is there", async () => {
   const roots = rootsIn("missing");
@@ -93,7 +104,7 @@ void test("installProvider runs the vendor's script and finds the tool it put in
       "SCRIPT",
     ].join("\n"),
   );
-  const result = await installProvider(ENTRY, roots, ENV);
+  const result = await installProvider(ENTRY, roots, ENV, OPEN);
   assert.equal(result.kind, "installed");
   if (result.kind !== "installed") return;
   assert.equal(result.overview.version, "2.0.1");
@@ -105,19 +116,73 @@ void test("installProvider fails when the script ends well but put no tool in pl
   const roots = rootsIn("install-nothing");
   // curl | bash ends with bash's exit code, so a download that failed still exits 0.
   plant(join(roots.pathDirs[0] ?? "", "curl"), "exit 22");
-  assert.deepEqual(await installProvider(ENTRY, roots, ENV), { kind: "failed" });
+  assert.deepEqual(await installProvider(ENTRY, roots, ENV, OPEN), { kind: "failed" });
 });
 
 void test("a provider whose vendor has no script for this system cannot be installed", async () => {
   const roots = { ...rootsIn("no-windows-script"), platform: "win32" as const };
   const entry = { ...ENTRY, install: { posix: ENTRY.install?.posix ?? "", windows: null } };
   assert.equal((await checkProvider(entry, roots, ENV, null)).installable, false);
-  assert.deepEqual(await installProvider(entry, roots, ENV), { kind: "failed" });
+  assert.deepEqual(await installProvider(entry, roots, ENV, OPEN), { kind: "failed" });
 });
 
 void test("installProvider refuses a provider that has no install script", async () => {
   const roots = rootsIn("install-none");
-  assert.deepEqual(await installProvider({ ...ENTRY, install: null }, roots, ENV), {
+  assert.deepEqual(await installProvider({ ...ENTRY, install: null }, roots, ENV, OPEN), {
     kind: "failed",
   });
+});
+
+const INSTALLS_MADEUP = [
+  "cat <<'SCRIPT'",
+  'mkdir -p "$HOME/.madeup/bin"',
+  "printf '#!/bin/sh\\necho madeup 2.0.1\\n' > \"$HOME/.madeup/bin/madeup\"",
+  'chmod 755 "$HOME/.madeup/bin/madeup"',
+  "SCRIPT",
+];
+
+void test("a second Install of a provider already installing gets that answer, and the script runs once", async () => {
+  const roots = rootsIn("install-twice");
+  const runs = join(root, "install-twice", "runs");
+  plant(
+    join(roots.pathDirs[0] ?? "", "curl"),
+    [`echo run >> ${JSON.stringify(runs)}`, ...INSTALLS_MADEUP].join("\n"),
+  );
+  const install = providerInstalls(roots, ENV, OPEN);
+  const [first, second] = await Promise.all([install(ENTRY), install(ENTRY)]);
+  assert.equal(first.kind, "installed");
+  assert.deepEqual(second, first);
+  assert.equal(readFileSync(runs, "utf8"), "run\n");
+});
+
+/** Resolves once `done` answers true, checking again each time the event loop is free. */
+async function until(done: () => boolean): Promise<void> {
+  while (!done()) await setImmediate();
+}
+
+function isGone(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ESRCH") return true;
+    throw error;
+  }
+}
+
+void test("a stopped install ends at once, and so does every program its script started", async () => {
+  const roots = rootsIn("install-stopped");
+  const pidFile = join(root, "install-stopped", "curl-pid");
+  // A made-up curl that never ends, as a download that hangs.
+  plant(
+    join(roots.pathDirs[0] ?? "", "curl"),
+    `echo $$ > ${JSON.stringify(`${pidFile}.part`)} && mv ${JSON.stringify(`${pidFile}.part`)} ${JSON.stringify(pidFile)}\nexec sleep 30`,
+  );
+  const stop = new AbortController();
+  const installing = installProvider(ENTRY, roots, ENV, stop.signal);
+  await until(() => existsSync(pidFile));
+  stop.abort();
+  assert.deepEqual(await installing, { kind: "failed" });
+  const pid = Number(readFileSync(pidFile, "utf8").trim());
+  await until(() => isGone(pid));
 });

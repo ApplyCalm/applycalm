@@ -66,13 +66,13 @@ async function install(id: ProviderId, notify: Notify): Promise<void> {
 
 /** Install, through the vendor's own script, and the vendor's guide. */
 function useInstall(checks: Checks, notify: Notify) {
-  const [installing, setInstalling] = useState<ProviderId | undefined>(undefined);
+  const [installing, setInstalling] = useState<ReadonlySet<ProviderId>>(new Set());
   const { checkProviders, checkCodex } = checks;
   const onInstall = useCallback(
     (id: ProviderId) => {
-      setInstalling(id);
+      setInstalling((current) => new Set([...current, id]));
       void install(id, notify).finally(() => {
-        setInstalling(undefined);
+        setInstalling((current) => new Set([...current].filter((other) => other !== id)));
         checkProviders();
         if (id === "codex") checkCodex();
       });

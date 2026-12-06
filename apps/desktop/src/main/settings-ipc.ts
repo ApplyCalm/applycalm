@@ -17,7 +17,7 @@ import {
 import { probeCodexOverview, runCodexSignIn } from "./codex-settings.ts";
 import { handle } from "./ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
-import { checkProvider, installProvider } from "./provider-check.ts";
+import { checkProvider, providerInstalls } from "./provider-check.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
@@ -99,8 +99,12 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
 
 /** Serves every provider's check, its vendor's install script and its guide. */
 function serveProviders(window: BrowserWindow, services: SettingsInfoServices): void {
-  const [checking, installing] = [oneAtATime(), oneAtATime()];
+  const checking = oneAtATime();
   const { searchRoots, codexEnv } = services;
+  // A closed window stops the install it started, with every program its script started.
+  const closed = new AbortController();
+  window.once("closed", () => closed.abort());
+  const install = providerInstalls(searchRoots, codexEnv, closed.signal);
   handle(window, CHANNELS.getProviders, Schema.Undefined, () =>
     checking.inTurn(async () => {
       const configured = codexConfig(services).configuredPath;
@@ -112,9 +116,7 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
       return { providers, checkedAt: new Date().toISOString() };
     }),
   );
-  handle(window, CHANNELS.installProvider, ProviderIdSchema, (id) =>
-    installing.inTurn(() => installProvider(PROVIDERS[id], searchRoots, codexEnv)),
-  );
+  handle(window, CHANNELS.installProvider, ProviderIdSchema, (id) => install(PROVIDERS[id]));
   handle(window, CHANNELS.openProviderGuide, ProviderIdSchema, async (id) => {
     await shell.openExternal(PROVIDERS[id].guide);
   });

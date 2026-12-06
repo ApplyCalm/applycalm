@@ -65,7 +65,7 @@ export function PreviewProviders({
       savedPath=""
       savedModel=""
       signingIn={variant.signingIn === true}
-      installing={variant.installing === true ? id : undefined}
+      installing={new Set(variant.installing === true ? [id] : [])}
       notices={notices}
       actions={{
         onRefresh: nothing,
