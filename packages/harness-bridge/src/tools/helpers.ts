@@ -89,6 +89,9 @@ export interface HelperRunner {
 
 const SENT: { readonly sent: true } = { sent: true };
 
+/** Maximum notes ac_send_to_user can post in a single run, preventing feed flooding. */
+export const MAX_USER_NOTES_PER_RUN = 20;
+
 const runEndedFailure = (error: unknown) => {
   if (error instanceof RunEnded || error instanceof RunNotFound) {
     return Effect.fail({ message: "This run has already ended." });
@@ -101,18 +104,26 @@ export const helperHandlers = (run: number, runner: HelperRunner, notified: () =
   HelperToolkit.toLayer(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      let sentNotes = 0;
       const checkOpen = atWork(run).pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
         Effect.catch(runEndedFailure),
       );
       return {
-        ac_send_to_user: ({ message }) =>
-          addRunEvent(run, { kind: "agent", text: message }).pipe(
+        ac_send_to_user: ({ message }) => {
+          if (sentNotes >= MAX_USER_NOTES_PER_RUN) {
+            return Effect.fail({
+              message: `This run already posted the limit of ${MAX_USER_NOTES_PER_RUN} user notes.`,
+            });
+          }
+          sentNotes += 1;
+          return addRunEvent(run, { kind: "agent", text: message }).pipe(
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.tap(() => Effect.sync(notified)),
             Effect.as(SENT),
             Effect.catch(runEndedFailure),
-          ),
+          );
+        },
         ac_delegate: (input) =>
           checkOpen.pipe(
             Effect.andThen(() => Effect.promise(() => runner.delegate(input))),
@@ -139,16 +150,17 @@ export const helperHandlers = (run: number, runner: HelperRunner, notified: () =
     }),
   );
 
-/** MCP registration layer for helper and user-note tools on one parent run. */
+/** MCP registration layer for helper tools reusing an existing `SqlClient` layer. */
+export const helperRegistration = (run: number, runner: HelperRunner, notified: () => void) =>
+  McpServer.toolkit(HelperToolkit).pipe(Layer.provide(helperHandlers(run, runner, notified)));
+
+/** Standalone MCP registration layer for helper tools with its own `storageLayer`. */
 export const helperTools = (
   { folder, run }: RunScope,
   runner: HelperRunner,
   notified: () => void,
 ) =>
-  McpServer.toolkit(HelperToolkit).pipe(
-    Layer.provide(helperHandlers(run, runner, notified)),
-    Layer.provide(Layer.orDie(storageLayer(folder))),
-  );
+  helperRegistration(run, runner, notified).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
 
 /**
  * Read-only MCP tool server for a helper session (ARCHITECTURE §3.7): exposes only profile read

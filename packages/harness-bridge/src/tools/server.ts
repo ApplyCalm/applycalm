@@ -9,7 +9,7 @@ import { HttpRouter } from "effect/http";
 import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
 import { emailHandlers, EmailToolkit } from "./email.ts";
 import { handoffHandlers, HandoffToolkit } from "./handoff.ts";
-import { type HelperRunner, helperTools } from "./helpers.ts";
+import { helperRegistration, type HelperRunner } from "./helpers.ts";
 import type { Playbook } from "../playbooks.ts";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { jobHandlers, JobToolkit } from "./job.ts";
@@ -156,6 +156,23 @@ export function startFitTools(
   return serveTools(fitTools(scope), answered);
 }
 
+/** The run's workspace tools plus optional helper tools, sharing one SQLite connection. */
+const runWorkspaceTools = (scope: RunScope, answered: () => void, helpers?: HelperRunner) => {
+  const core = Layer.mergeAll(
+    McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
+    McpServer.toolkit(JobToolkit).pipe(
+      Layer.provide(jobHandlers(scope.folder, scope.application, scope.run)),
+    ),
+    McpServer.toolkit(RouteToolkit).pipe(Layer.provide(routeHandlers(scope.run))),
+    McpServer.toolkit(ResumeToolkit).pipe(Layer.provide(resumeHandlers(scope.run))),
+  );
+  const merged =
+    helpers === undefined
+      ? core
+      : Layer.mergeAll(core, helperRegistration(scope.run, helpers, answered));
+  return merged.pipe(Layer.provide(Layer.orDie(storageLayer(scope.folder))));
+};
+
 /**
  * Every tool of one application's run, on one server. Each call works on that application only
  * (ARCHITECTURE §3.6), and `answered` follows each answer, so the page shows a kept job or route
@@ -167,10 +184,10 @@ export function startRunTools(
   answered: () => void,
   helpers?: HelperRunner,
 ): Promise<ToolServer> {
-  const base = Layer.mergeAll(workspaceTools(scope), browserTools(browser));
-  const all =
-    helpers === undefined ? base : Layer.mergeAll(base, helperTools(scope, helpers, answered));
-  return serveTools(all, answered);
+  return serveTools(
+    Layer.mergeAll(runWorkspaceTools(scope, answered, helpers), browserTools(browser)),
+    answered,
+  );
 }
 
 /** What a fill turn's tools tell the app at once, while the agent's turn may still be ending. */
