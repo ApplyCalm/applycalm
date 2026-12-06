@@ -68,3 +68,11 @@ void test("Claude Code is found where Claude.app keeps its own copy, the newest 
     foundIn: "desktopApp",
   });
 });
+
+void test("Claude Code is simply not found when the folder Claude.app keeps it in is a file", () => {
+  const roots = rootsIn("claude-file");
+  const kept = join(roots.home, "Library", "Application Support", "Claude", "claude-code");
+  mkdirSync(dirname(kept), { recursive: true });
+  writeFileSync(kept, "not a folder\n");
+  assert.equal(findTool(PROVIDERS.claude, roots, null), null);
+});
