@@ -114,6 +114,7 @@ Now: `bar-takes-tab` (Next 52) waits for its pull request. Then the other small 
 100. Say on screen why the app stopped when it cannot make its data folder the person's alone, and name the folder (owner, 2026-12-07).
 101. Add a quiet line under the message box that says messages go to the AI provider (owner, 2026-12-07).
 102. Build one local page of every picture that waits, by screen, for the owner to review (owner, 2026-12-07).
+103. Close what the council of `bar-takes-tab` found where the tab changes hands, each older than the browser bar and each in a file the owner reads (rule 28). A take between a fill turn's first drive and its start leaves the turn at work with every tool refused, and a move before the drive is taken back by the agent. A read or a page load of the agent's still under way when the person moves the tab follows the person's page: the read adds its link hosts to the turn's named hosts and can answer the agent before the tools close, and the load holds the person's first press and stops their page at its time limit. An act let in before the take still runs after it.
 
 ## Questions
 
