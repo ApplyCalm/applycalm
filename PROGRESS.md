@@ -155,4 +155,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 Each storage test file removes its databases once its tests end.
+- 2026-12-07 The seven storage test files that kept their databases in `apps/desktop/dist` remove them once their tests end.
