@@ -11,7 +11,7 @@ import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFron
 import { measure, measureWithParts, mirrorFaults } from "./measure.ts";
 import { approvalFault, approvedPicture, pictureChange } from "./pictures.ts";
 import { liesOver, type Part } from "./page-facts.ts";
-import { plantFaintFields } from "./plants.ts";
+import { faintFieldFaults, layeredFields, plantFaintFields } from "./plants.ts";
 
 const neverInFront = watchFront();
 const SIZES = [
@@ -349,7 +349,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
     await app.page.evaluate(plantFaults);
     await app.page.evaluate(plantFaintFields);
     await app.page.evaluate(() => fetch("./missing.js").then(() => undefined));
-    for (const name of ["veiled", "covered", "pictured", "dimmed"])
+    for (const name of layeredFields)
       assert.ok(await app.page.evaluate(liesOver, [`#over-${name}`, `#planted-${name}`] as const));
     const faults = [...(await measure(app.page)), ...problems];
     const expected = [
@@ -358,11 +358,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
       /^Weight 700 outside the open application's role: "Bold words"/,
       /machine's form: "Applied 2026-11-17"/,
       /^axe color-contrast: .*#planted-words/,
-      /^axe color-contrast \(could not decide: emptyValue\).*#planted-faint/,
-      /^axe color-contrast \(could not decide: emptyValue\).*#planted-veiled/,
-      /^Text under 4\.5 to 1: #planted-covered is rgb\(230, 230, 230\) on rgb/,
-      /^Text under 4\.5 to 1: #planted-pictured is rgb\(51, 51, 51\) on linear-gradient/,
-      /^Text under 4\.5 to 1: #planted-dimmed is rgb\(51, 51, 51\) on textarea with opacity 0\.3/,
+      ...faintFieldFaults,
       /^axe button-name/,
       /^Cut off or scrolls sideways: p "A line far too long/,
       /^Cut at its beginning: p "An English title"/,
@@ -403,7 +399,7 @@ void test("an empty field the person's menu covers is weighed by the pass", LIMI
     assert.deepEqual(await measure(app.page), []);
     const box = app.page.locator("#composer");
     await box.evaluate((field) => field.style.setProperty("color", "#e6e6e6"));
-    const faint = /^Text under 4\.5 to 1: #composer is rgb\(230, 230, 230\) on rgb/;
+    const faint = /^Text under 4\.5 to 1: #composer is rgb\(230, 230, 230\) on rgb\(/m;
     assert.match((await measure(app.page)).join("\n"), faint);
   } finally {
     await app.close();

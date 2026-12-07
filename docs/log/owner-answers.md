@@ -238,7 +238,9 @@ Answer: Fix the check. In a commit of its own, the measured pass leaves out an e
 
 The council of `message-box-note` found that the first fix took any part on top of the field for a cover, also the see-through layer a menu lays over the whole page, so it could leave out a faint field anyone can see. A second fix asked axe again with a value in the field, and the council found that axe calls a field covered under a see-through layer too. A third fix left the field out only when the part on top at its middle belonged to an open menu, dialog or sidebar sheet. Two of the council's three reviewers found that it could miss a faint field that partly shows beside the menu, and a probe showed that only a menu stops axe, not the sidebar sheet. Claude asked whether the pass should keep leaving such a field out or weigh it itself.
 
-Answer, on 2026-12-07: Weigh it itself. The pass works out the field's text colour against its background, as it does for one-letter text, and fails under 4.5 to 1. No field is left out.
+Answer, on 2026-12-07: Weigh it itself. The pass works out the field's text colour against its background, as it does for one- and two-letter text, and fails under 4.5 to 1. No field is left out.
+
+The question's words were wrong on one point, which the council found afterwards: axe leaves out text of one character only, so the pass weighs one-letter text itself and axe weighs two letters.
 
 ## Next 96
 
