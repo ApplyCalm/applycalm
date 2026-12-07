@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, and `cv/import/reading` of `import-stop` wait for the owner.
 
-Now: `owner-answers`, then the small fixes the owner put first: 52 and 99 to 101.
+Now: `bar-takes-tab` (Next 52) waits for its pull request. Then the other small fixes the owner put first: 99 to 101.
 
 ## Next
 
@@ -63,14 +63,14 @@ Now: `owner-answers`, then the small fixes the owner put first: 52 and 99 to 101
 49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it (CodeRabbit, pull request 74). No test makes it happen (Next 21).
 50. Done.
 51. Draw what a form ready to submit shows when its agent attached no CV, and ask the owner: the ready card says "CV attached", so today the feed shows only the agent's words (Questions 14).
-52. Make the browser bar's Back, Forward, Reload and address take the tab from a filling agent, as a click in the tab does. The owner agreed on 2026-12-07.
+52. Done.
 53. Make `navigateTab` answer `download` for a file opened from a loaded page, not `failed: ERR_FAILED`. Electron stops loading 1 to 8 ms before `will-download`, and nothing before the stop tells a file from a 204, so Claude left it (Questions 22). Its test waits on it.
 54. Find why `fit-card`'s "a yes while the first turn still works" once saw no site event in 30 s.
 55. Have the posting watch read a playbook's `posting_closed` once one records it from a real closed posting. Until then a site that answers a closed posting with a page or a redirect counts as open (Questions 24).
 56. Done.
 57. Done.
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
-59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
+59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner. It happened again on 2026-12-07, on `main` too, with a second display attached and the comparison test reporting 49453 pixels.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
 61. Done.
 62. Let an act change nothing when its turn ends during Playwright's own wait, up to `ACT_MS` (112).
@@ -163,5 +163,6 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-07 Back, Forward, Reload and an address on the browser bar take the tab from a fill turn and end it.
 - 2026-12-07 The owner answered 36 open questions; the answers are in docs/log/owner-answers.md.
 - 2026-12-07 A write to a Codex that closed its input fails its send, with no uncaught error.

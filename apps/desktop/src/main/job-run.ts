@@ -143,8 +143,11 @@ export interface JobRuns {
   readonly chooseCv: (application: number, cv: number) => Promise<void>;
   /** The person's Skip on the fit card. */
   readonly skip: (application: number) => Promise<void>;
-  /** The person's Take control: the tab is theirs, and the turn that drives it ends. */
-  readonly takeControl: (application: number) => Promise<void>;
+  /**
+   * The person's Take control: the tab is theirs, and the turn that drives it ends. With no
+   * application, whichever turn drives the tab, as the browser bar cannot tell.
+   */
+  readonly takeControl: (application?: number) => Promise<void>;
   /** Whether the turn of `application` at work drives the tab, as a fill turn does. */
   readonly drives: (application: number) => boolean;
   /** Whether the tab the turn of `application` drives is the person's, though the turn works. */
@@ -189,8 +192,8 @@ interface Runs {
 }
 
 /**
- * The person took the tab the turn of `application` drives, by a click or key in it or by Take
- * control, so the turn ends. A turn that handed the tab over ends by itself.
+ * The person took the tab the turn of `application` drives, by a click or key in it, by the
+ * browser bar or by Take control, so the turn ends. A turn that handed the tab over ends by itself.
  */
 async function tookControl(runs: Runs, application: number, driven: Driven): Promise<void> {
   // Before the turn has ended, the tab is already the person's: a form they send opens.
@@ -377,10 +380,10 @@ async function leaveWork(
   return true;
 }
 
-/** The person's Take control on the turn of `application`, if it drives the tab. */
-async function takeControl(runs: Runs, application: number): Promise<void> {
-  const driven = runs.driven.get(application);
-  if (driven !== undefined) await tookControl(runs, application, driven);
+/** The person's Take control on the turn of `application`, or of any, if it drives the tab. */
+async function takeControl(runs: Runs, application?: number): Promise<void> {
+  const turns = [...runs.driven].filter(([id]) => application === undefined || id === application);
+  await Promise.all(turns.map(([id, driven]) => tookControl(runs, id, driven)));
 }
 
 /** The application whose line shows a form held now on `tabId`, given the last primary-tab user. */
