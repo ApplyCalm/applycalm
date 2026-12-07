@@ -147,4 +147,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 A stopped run stops Codex's `--version` check, and its 5 s limit runs on the run's clock.
+- 2026-12-07 Each e2e run removes the folders failed runs left, about 100 MB each.
