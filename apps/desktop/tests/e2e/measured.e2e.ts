@@ -290,7 +290,7 @@ function plantFaults(): void {
   add("h1", "A second first-level heading");
   add("p", "Tiny").style.fontSize = "10px";
   add("p", "Applied 2026-11-17");
-  add("p", "Faint words").style.color = "#e6e6e6";
+  Object.assign(add("p", "Faint words"), { id: "planted-words" }).style.color = "#e6e6e6";
   add("p", "Bold words").style.fontWeight = "700";
   pane.prepend(document.createElement("button"));
   const cut = add("p", "A line far too long for the narrow box it sits in");
@@ -349,18 +349,20 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
     await app.page.evaluate(plantFaults);
     await app.page.evaluate(plantFaintFields);
     await app.page.evaluate(() => fetch("./missing.js").then(() => undefined));
-    assert.ok(await app.page.evaluate(liesOver, ["#planted-veil", "#planted-veiled"] as const));
-    assert.ok(await app.page.evaluate(liesOver, ["#planted-menu", "#planted-covered"] as const));
+    for (const name of ["veiled", "covered", "pictured", "dimmed"])
+      assert.ok(await app.page.evaluate(liesOver, [`#over-${name}`, `#planted-${name}`] as const));
     const faults = [...(await measure(app.page)), ...problems];
     const expected = [
       /^2 first-level headings/,
       /^Text under 12 px/,
       /^Weight 700 outside the open application's role: "Bold words"/,
       /machine's form: "Applied 2026-11-17"/,
-      /^axe color-contrast: /,
+      /^axe color-contrast: .*#planted-words/,
       /^axe color-contrast \(could not decide: emptyValue\).*#planted-faint/,
       /^axe color-contrast \(could not decide: emptyValue\).*#planted-veiled/,
-      /^Text under 4\.5 to 1: #planted-covered is rgb\(230, 230, 230\) on /,
+      /^Text under 4\.5 to 1: #planted-covered is rgb\(230, 230, 230\) on rgb/,
+      /^Text under 4\.5 to 1: #planted-pictured is rgb\(51, 51, 51\) on linear-gradient/,
+      /^Text under 4\.5 to 1: #planted-dimmed is rgb\(51, 51, 51\) on textarea with opacity 0\.3/,
       /^axe button-name/,
       /^Cut off or scrolls sideways: p "A line far too long/,
       /^Cut at its beginning: p "An English title"/,
@@ -399,6 +401,10 @@ void test("an empty field the person's menu covers is weighed by the pass", LIMI
     await shown(app.page.getByRole("menu"));
     assert.ok(await app.page.evaluate(liesOver, ["[role=menu]", "#composer"] as const));
     assert.deepEqual(await measure(app.page), []);
+    const box = app.page.locator("#composer");
+    await box.evaluate((field) => field.style.setProperty("color", "#e6e6e6"));
+    const faint = /^Text under 4\.5 to 1: #composer is rgb\(230, 230, 230\) on rgb/;
+    assert.match((await measure(app.page)).join("\n"), faint);
   } finally {
     await app.close();
   }
