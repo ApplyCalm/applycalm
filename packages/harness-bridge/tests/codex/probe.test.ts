@@ -227,9 +227,10 @@ void test("codexInstalled accepts any installed version and fails only when miss
 
 /**
  * Checks a made-up Codex whose `--version` hangs, and once it runs, moves the clock past the time
- * limit or stops the check. The command marks a SIGTERM, and ends by itself in under 5 s, so one
- * left running cannot pass. It waits in short sleeps: macOS's sh can hold a trap until a long
- * `wait` ends. Answers how the check ended, once the command is gone.
+ * limit or stops the check. The command marks a SIGTERM, and waits for nothing else until the
+ * check has ended and the test releases it, so a command the check left running cannot pass. It
+ * waits in short sleeps: macOS's sh can hold a trap until a long `wait` ends. Answers how the
+ * check ended, once the command is gone.
  */
 async function hangOnVersion(then: "time limit" | "stop") {
   const bin = mkdtempSync(join(tmpdir(), "applycalm-version-"));
@@ -242,8 +243,8 @@ async function hangOnVersion(then: "time limit" | "stop") {
         'here=$(dirname "$0")',
         "trap 'touch \"$here/stopped\"; exit 143' TERM",
         'echo $$ > "$here/pid.part" && mv "$here/pid.part" "$here/pid"',
-        "i=0",
-        'while [ "$i" -lt 35 ]; do /bin/sleep 0.1; i=$((i + 1)); done',
+        // Removing the folder ends it too, so a test that fails cannot leave it running.
+        'while [ -d "$here" ] && [ ! -f "$here/release" ]; do /bin/sleep 0.1; done',
         "echo codex-cli 0.1.0",
         "",
       ].join("\n"),
@@ -265,6 +266,8 @@ async function hangOnVersion(then: "time limit" | "stop") {
         return { ended: yield* Fiber.await(checking), early: before };
       }).pipe(Effect.provide(TestClock.layer())),
     );
+    // A SIGTERM the check sent is already waiting, so the command marks it before it reads this.
+    writeFileSync(join(bin, "release"), "");
     // A command that never started wrote no pid; its exit says why.
     if (existsSync(pidFile)) {
       const pid = Number(readFileSync(pidFile, "utf8").trim());
