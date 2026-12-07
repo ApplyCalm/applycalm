@@ -1,7 +1,7 @@
 // Starts Codex's app server as a child process and speaks to it over its standard input and output.
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { Effect, type Scope, Stream } from "effect";
+import { Effect, Option, type Scope, Stream } from "effect";
 import { CodexGone, type Transport } from "./client.ts";
 
 export interface CodexCommand {
@@ -17,8 +17,34 @@ export interface CodexCommand {
 
 // Enough of Codex's error output to say why it stopped, without keeping all of it.
 const KEPT_ERROR_TEXT = 2000;
+// Codex's time to exit after SIGTERM before SIGKILL, as T3 Code gives its app server.
+const FORCE_KILL_AFTER = "2 seconds";
+// Nothing outlives SIGKILL. The bound, from Effect's own spawner, keeps a lost exit from holding a run.
+const KILLED_GRACE = "1 second";
 
-/** Starts Codex's app server, and stops it when the scope closes. */
+/** Answers once `child` has exited, at once when it never started or has already exited. */
+const exited = (child: ChildProcess) =>
+  Effect.callback<void>((resume) => {
+    if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) {
+      resume(Effect.void);
+      return undefined;
+    }
+    const done = () => resume(Effect.void);
+    child.once("exit", done);
+    return Effect.sync(() => child.off("exit", done));
+  });
+
+/** Stops `child` and waits until it has exited, with SIGKILL when SIGTERM is not enough. */
+const stop = (child: ChildProcess) =>
+  Effect.gen(function* () {
+    child.kill();
+    const ended = yield* exited(child).pipe(Effect.timeoutOption(FORCE_KILL_AFTER));
+    if (Option.isSome(ended)) return;
+    child.kill("SIGKILL");
+    yield* exited(child).pipe(Effect.timeoutOption(KILLED_GRACE));
+  });
+
+/** Starts Codex's app server, and stops it when the scope closes, once it has exited. */
 export const startCodex = (command: CodexCommand): Effect.Effect<Transport, never, Scope.Scope> =>
   Effect.gen(function* () {
     const child = yield* Effect.acquireRelease(
@@ -29,7 +55,7 @@ export const startCodex = (command: CodexCommand): Effect.Effect<Transport, neve
           stdio: ["pipe", "pipe", "pipe"],
         }),
       ),
-      (started) => Effect.sync(() => started.kill()),
+      stop,
     );
     let said = "";
     let ended = "it is still running";
