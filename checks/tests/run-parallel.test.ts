@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, rmSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { runAll, runInOwnTemp, type Task } from "../run-parallel.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "fixtures", "echo-exit.ts");
 const LEAVES = resolve(import.meta.dirname, "fixtures", "leave-temp.ts");
 const LOCKS = resolve(import.meta.dirname, "fixtures", "lock-temp.ts");
-// One folder the fixture made under the temporary folder, as it printed it, and nothing else.
-const ONE_FOLDER = /^\/\S*\/applycalm-(left|locked)-[^/\s]+$/;
+
+/** Checks that `printed` is one folder named as `name` says, in the runner's own temporary folder. */
+function assertMadeInOwnTemp(printed: string, name: RegExp): void {
+  assert.equal(dirname(dirname(printed)), resolve(tmpdir()));
+  assert.match(basename(dirname(printed)), /^applycalm-tests-\w+$/);
+  assert.match(basename(printed), name);
+}
 
 const childTask = (name: string, out: string, err: string, code: number): Task => ({
   name,
@@ -45,7 +51,7 @@ void test("runInOwnTemp removes the temporary folders its tasks leave", async ()
   ]);
   const left = result?.output.trim() ?? "";
   assert.equal(result?.code, 0);
-  assert.match(left, ONE_FOLDER);
+  assertMadeInOwnTemp(left, /^applycalm-left-\w+$/);
   const stayed = { folder: existsSync(left), temp: existsSync(dirname(left)) };
   rmSync(left, { recursive: true, force: true });
   assert.deepEqual(stayed, { folder: false, temp: false });
@@ -68,7 +74,7 @@ void test("runInOwnTemp keeps every task's result when it cannot remove its fold
     childTask("broken", "", "broken", 2),
   ]);
   const locked = results[0]?.output.trim() ?? "";
-  assert.match(locked, ONE_FOLDER);
+  assertMadeInOwnTemp(locked, /^applycalm-locked-\w+$/);
   chmodSync(locked, 0o700);
   rmSync(locked, { recursive: true, force: true });
   const temp = dirname(locked);
