@@ -93,8 +93,11 @@ Now: `end-date-years`: show the year of a job dated by its end alone, and sort e
 79. Done (152, 153).
 80. Map a Codex reply to `client.request` or an event `runTurn` cannot read to a reason, as #152 does for the catalog (council on 152).
 81. Show the agent's words when a CV import ends with no proposal (live run on 151): two of 21 imports on 2026-12-07 did, one with no tool call.
-82. Show the year of a job dated by its end alone in `JobYears`, `JobEntries` and `OwnerLine`, and order `listEntries` by it (council on 153).
+82. Done (156).
 83. Fix what the council on #153 found outside it, listed under Dismissed in its text: a certificate renewal, `roleId` in matching, two jobs joining one undated job, an end past the stored end, a start after the end, a title-only edit's month, an undated job opening as current, and منذ and حاليًا in the tool's words (rule 28).
+84. Let a CV import stop during its catalog read: `findEntries` (`cv-import-run.ts`) cannot be interrupted (council on 155).
+85. Give `codexInstalled`'s `codex --version` (`probe.ts`) the run's signal (council on 155).
+86. Show on My profile the bullets an import kept on a job itself, not "No entries yet" (156).
 
 ## Questions
 
@@ -142,3 +145,5 @@ Each one waits for the owner.
 40. Keep or change Claude's choices of 2026-12-07 for the agent picker (T3_FEATURES row 68). Another account takes its own model and keeps the reasoning and speed. A run drops what its model lacks. With no model picked, the rows are those of Codex's own model. The picker starts the box's foot, which leaves the field three lines. The feed compares each run with the last run that kept its agent.
 
 ## Log
+
+- 2026-12-07 A job dated by its end alone shows that year on the import's review, My profile and its entry forms, and sorts by it.
