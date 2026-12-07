@@ -103,6 +103,14 @@ void test("the words leave out an effort or speed the model does not offer, as i
     effort: "high",
     serviceTier: "priority",
   });
+  // A check that lists no models, as when Codex is signed out, tells nothing, so the pick shows.
+  const signedOut: CodexOverview = { ...OVERVIEW, state: "signedOut", signedIn: false, models: [] };
+  assert.deepEqual(agentWords(astra, [WORK], signedOut), {
+    name: null,
+    model: "gpt-astra",
+    effort: "high",
+    serviceTier: "priority",
+  });
   // Before the menu has read the account's catalog, the words show the pick as it is.
   assert.deepEqual(agentWords(astra, [WORK]), {
     name: null,
