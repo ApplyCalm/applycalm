@@ -110,10 +110,26 @@ void test("a Stop before the turn starts runs no turn", async () => {
   assert.equal(told, false);
 });
 
-void test("a Stop while the folder and the tools start ends the turn as it begins", async () => {
+void test("a Stop while the folder and the tools start runs no turn, and leaves no folder", async () => {
+  const folder = runs();
+  const stop = new AbortController();
+  let told = false;
+  const harness = fakeHarness([], { waits: true }, () => {
+    told = true;
+    return Promise.resolve();
+  });
+  // The run is making its folder when the person presses Stop.
+  const pending = findEntries(FILES, harness, folder, stop.signal);
+  stop.abort();
+  assert.deepEqual(await pending, { kind: "cancelled" });
+  assert.equal(told, false);
+  assert.deepEqual(readdirSync(folder), []);
+});
+
+void test("a turn asked for after a Stop ends as it begins", async () => {
   const stop = new AbortController();
   const waiting = fakeHarness([], { waits: true });
-  // The person presses Stop as the turn is asked for, before the run listens for a Stop.
+  // The Stop comes as the turn is asked for, before the run listens for a Stop.
   const harness = {
     runTurn: (turn: HarnessTurn) => {
       stop.abort();
