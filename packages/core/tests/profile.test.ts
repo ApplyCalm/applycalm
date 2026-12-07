@@ -120,6 +120,22 @@ void test("entries come back newest first, and an entry with no date last", () =
     ]);
   }));
 
+// An entry with one date keeps it as its end (ARCHITECTURE §6.2), so it starts there too.
+void test("an entry dated by its end alone comes back where that date puts it", () =>
+  inFolder(async (folder) => {
+    const shop = { ...ROLE, org: "Harbor Books", title: "Bookseller", startDate: null };
+    const ended = { ...shop, endDate: "2022" };
+    const ids = await run(
+      storageLayer(folder),
+      Effect.all([addEntry(PRIZE), addEntry(STUDY), addEntry(ended), addEntry(ROLE)]),
+    );
+    const entries = await run(storageLayer(folder), listEntries);
+    assert.deepEqual(
+      entries.map((entry) => entry.id),
+      [ids[3], ids[2], ids[1], ids[0]],
+    );
+  }));
+
 void test("the table refuses an entry of a kind §6.2 does not name", () =>
   inFolder(async (folder) => {
     const hobby = Effect.gen(function* () {

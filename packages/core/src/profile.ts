@@ -173,7 +173,10 @@ export const updateEntry = (id: number, entry: Entry) =>
     if (Option.isNone(updated)) yield* new EntryNotFound({ id });
   });
 
-/** Every entry, the latest start first, and those with no date last. */
+/**
+ * Every entry, the latest start first, and those with no date last. An entry with one date keeps
+ * it as its end (ARCHITECTURE §6.2), so it starts there too, as the import places it.
+ */
 export const listEntries = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const findAll = SqlSchema.findAll({
@@ -184,7 +187,7 @@ export const listEntries = Effect.gen(function* () {
         verified_bullets_json AS bullets, skills_json AS skills, use_in_cvs AS useInCvs,
         role_id AS roleId
       FROM experience_items
-      ORDER BY start_date IS NULL, start_date DESC, id
+      ORDER BY COALESCE(start_date, end_date) IS NULL, COALESCE(start_date, end_date) DESC, id
     `,
   });
   return yield* findAll(undefined);
