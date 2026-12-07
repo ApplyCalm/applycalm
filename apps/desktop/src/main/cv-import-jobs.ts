@@ -60,15 +60,14 @@ interface Placing {
 // Only these sit under a job in My profile; education and certificates sit under none.
 const UNDER_A_JOB: ReadonlySet<string> = new Set(["project", "achievement"]);
 
+// A job holds an entry when it ran in the entry's first month, or in any month of its first year.
 function holds(job: Dated, entry: Dated): boolean {
   const [jobFrom, entryFrom] = [firstOf(job), firstOf(entry)];
   if (jobFrom === null || entryFrom === null) return false;
-  const month = startOf(entryFrom);
-  return startOf(jobFrom) <= month && month <= endOf(job.endDate);
+  return startOf(jobFrom) <= endOf(entryFrom) && startOf(entryFrom) <= endOf(job.endDate);
 }
 
-// The job that started last, one with no date after all others, as My profile's migration
-// chooses the job an older entry joins.
+// The job that started last. A job with one date starts at it, and a job with no date comes last.
 const startKey = (job: Placing) => {
   const from = firstOf(job.dates);
   return from === null ? "" : startOf(from);
@@ -81,12 +80,11 @@ function jobsAt(org: string, here: readonly ProposedEntry[], stored: readonly St
     (entry) => entry.type === "role" && same(entry.org) === same(org),
   );
   const given = here.filter((found) => found.type === "role");
-  const proposed = given.map((role): Placing => ({
-    role,
-    held: heldAs(role, heldRoles),
-    dates: role,
-    entries: [],
-  }));
+  // A job My profile holds keeps its own dates, as the review shows it and the save files under it.
+  const proposed = given.map((role): Placing => {
+    const held = heldAs(role, heldRoles);
+    return { role, held, dates: held ?? role, entries: [] };
+  });
   const taken = new Set(proposed.map((job) => job.held));
   const others = heldRoles
     .filter((held) => !taken.has(held))

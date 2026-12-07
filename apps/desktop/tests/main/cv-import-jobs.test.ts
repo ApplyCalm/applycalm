@@ -105,6 +105,47 @@ void test("a job with one date holds the entries of that year, and is the latest
   ]);
 });
 
+void test("an entry dated by a year sits under the job that ran in that year", () => {
+  const jobs = jobsOf(
+    [
+      found({
+        id: "eng",
+        type: "role",
+        title: "Engineer",
+        startDate: "2021-06",
+        endDate: "2023-05",
+      }),
+      found({ id: "lead", type: "role", title: "Lead", startDate: "2023-06" }),
+      found({ id: "gig", type: "role", title: "Contractor", endDate: "2019-06" }),
+      found({ id: "award", type: "achievement", title: "Award", endDate: "2021" }),
+      found({ id: "audit", title: "Audit", endDate: "2019" }),
+    ],
+    [],
+  );
+  assert.deepEqual(shape(jobs), [
+    { role: "eng", held: null, entries: ["award"] },
+    { role: "lead", held: null, entries: [] },
+    { role: "gig", held: null, entries: ["audit"] },
+  ]);
+});
+
+void test("a job My profile holds keeps its own dates when the files give it one date", () => {
+  const jobs = jobsOf(
+    [
+      found({ id: "eng", type: "role", title: "Engineer", endDate: "2024" }),
+      found({ id: "sync", title: "Offline sync" }),
+    ],
+    [
+      stored(1, { startDate: "2017", endDate: "2024" }),
+      stored(2, { title: "Lead", startDate: "2021" }),
+    ],
+  );
+  assert.deepEqual(shape(jobs), [
+    { role: "eng", held: 1, entries: [] },
+    { role: null, held: 2, entries: ["sync"] },
+  ]);
+});
+
 const top = (endDate: string): Pick<StoredEntry, "type" | "title" | "endDate"> => ({
   type: "achievement",
   title: "Top performer",
