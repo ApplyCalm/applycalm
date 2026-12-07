@@ -425,6 +425,7 @@
   "composer": {
     "label": "Message to the agent",
     "placeholder": "Write to the agent",
+    "toProvider": "What you write here goes to your AI provider",
     "send": "Send",
     "queue": "Queue message",
     "stop": "Stop",

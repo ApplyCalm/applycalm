@@ -71,7 +71,41 @@ const afterTheCard = (page: Page, text: string) =>
     return (card.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   }, text);
 
+/** The words that describe the message box, and whether they sit under the box. */
+const noteOfTheBox = (page: Page) =>
+  page.evaluate(() => {
+    const field = document.querySelector("#composer");
+    const note = document.getElementById(field?.getAttribute("aria-describedby") ?? "");
+    const box = field?.closest("form");
+    if (note === null || box === null || box === undefined) return undefined;
+    const under = note.getBoundingClientRect().top >= box.getBoundingClientRect().bottom;
+    return { words: note.textContent, under };
+  });
+
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a line under the message box says where the words go, on a new application and on an open one`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`agent-messages-note-${language}`);
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(CALLS)}\n`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      const say = messagesOf(language);
+      const note = { words: say("composer.toProvider"), under: true };
+      try {
+        const { page } = app;
+        await shown(page.getByText(say("composer.toProvider"), { exact: true }));
+        assert.deepEqual(await noteOfTheBox(page), note);
+        await send(page, say, LINK);
+        await siteCard(page, say, FORM);
+        await shown(page.getByText(say("composer.toProvider"), { exact: true }));
+        assert.deepEqual(await noteOfTheBox(page), note);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
   void test(
     `in ${language}, a message sent while the site card waits starts nothing, and the next turn reads it`,
     LIMIT,
