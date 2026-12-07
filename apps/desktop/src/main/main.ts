@@ -44,6 +44,7 @@ import { serveJobs } from "./job-ipc.ts";
 import { type JobRuns, jobRuns } from "./job-run.ts";
 import { postingWatch, watchDaily } from "./posting-watch.ts";
 import { keepPrivate } from "./private-folder.ts";
+import { startFailureWords } from "./start-failure.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, pathOf, searchRoots } from "./provider-find.ts";
@@ -370,8 +371,8 @@ async function failedToStart(cause: unknown): Promise<void> {
   if (inBackground) return;
   const language = startLanguage ?? firstSupportedLanguage(app.getPreferredSystemLanguages());
   const text = await startMainI18n(language);
-  const where = written ? text.t("errors.logged") : text.t("errors.startLost");
-  dialog.showErrorBox(text.t("errors.startTitle"), `${where}\n${file}`);
+  const words = startFailureWords(cause, text, { written, file });
+  dialog.showErrorBox(text.t("errors.startTitle"), words);
 }
 
 quitAfter(stops);

@@ -1,11 +1,11 @@
 // The data folder and the workspace hold the person's settings, sign-ins, runs, CVs and
 // applications, so only they may open them (Next 66). A folder's mode guards every file in it.
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { keepPrivate } from "../../src/main/private-folder.ts";
+import { keepPrivate, NotPrivate } from "../../src/main/private-folder.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-private-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -28,4 +28,15 @@ void test("a folder others could open is made the person's alone", () => {
   chmodSync(made, 0o755);
   keepPrivate(made);
   assert.equal(modeOf(made), 0o700);
+});
+
+void test("a folder that cannot be made the person's alone fails with its path", () => {
+  const file = join(folder, "a-file");
+  writeFileSync(file, "");
+  // No folder can be made under a file.
+  const under = join(file, "data");
+  assert.throws(
+    () => keepPrivate(under),
+    (cause) => cause instanceof NotPrivate && cause.folder === under,
+  );
 });

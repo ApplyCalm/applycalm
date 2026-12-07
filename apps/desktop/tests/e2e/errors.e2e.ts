@@ -120,3 +120,21 @@ void test(
     neverInFront();
   },
 );
+
+void test(
+  "a workspace folder that cannot be the person's alone stops the start, and the log names the folder",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("errors-not-private");
+    // A file where the workspace's folder belongs, so no folder can be made there.
+    const workspace = join(userData, "workspace");
+    writeFileSync(workspace, "");
+    assert.equal(await exitCodeOf(userData), 1);
+    const logged = readFileSync(logOf(userData), "utf8");
+    assert.ok(
+      logged.includes(`The folder could not be made the person's alone: ${workspace}`),
+      logged,
+    );
+    neverInFront();
+  },
+);

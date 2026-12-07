@@ -682,6 +682,7 @@
     "showFile": "Show log file",
     "dismiss": "Dismiss",
     "startTitle": "ApplyCalm could not start",
+    "startNotPrivate": "ApplyCalm keeps your data in a folder that only you can open. It could not make this folder yours alone, so it stopped:",
     "startLost": "The details could not be written to the log file, so they are lost:"
   }
 }
