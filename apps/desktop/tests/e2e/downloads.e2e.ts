@@ -2,7 +2,7 @@
 // kept in the `downloads` folder of the application whose turn last used the tab, under a name no
 // file there has, with no dialog, and nothing is kept before a turn used the tab.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
@@ -140,6 +140,33 @@ void test(
       await openInTab(page, say, FILE);
       await feedLine(page, say("feed.notDownloaded"), "cv.pdf");
       assert.deepEqual(await untilDownloads(page, 1), [{ file: "cv.pdf", kept: false }]);
+      assert.deepEqual(stillComing(userData), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a file with no place to come into is noted as not saved, and the next one is kept",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("downloads-no-place");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await siteCard(page, say, FORM);
+      // A file where the folder for coming downloads belongs, so no folder can be made there.
+      const { downloading } = workspaceOf(userData);
+      writeFileSync(downloading, "");
+      await openInTab(page, say, FILE);
+      await feedLine(page, say("feed.notDownloaded"), "cv.pdf");
+      assert.deepEqual(await untilDownloads(page, 1), [{ file: "cv.pdf", kept: false }]);
+      rmSync(downloading);
+      await openInTab(page, say, FILE);
+      await feedLine(page, say("feed.downloaded"), "cv.pdf");
       assert.deepEqual(stillComing(userData), []);
     } finally {
       await app.close();
