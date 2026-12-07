@@ -412,7 +412,7 @@ type PauseReason =
   | "site_not_confirmed";
 ```
 
-Any click or keystroke from the user moves the tab to `human` at once and pauses the agent's current step. The agent resumes only when the user hands the tab back. Once the tab is the person's, whether by their click, Take control, the agent's handoff or a button the guard refused, the agent of a fill turn neither reads nor acts on it, so it reads nothing the person types there, as the owner chose on 2026-12-04 after Claude's review of #115.
+Any click or keystroke from the user moves the tab to `human` at once and pauses the agent's current step. The agent resumes only when the user hands the tab back. The browser bar counts as the tab: Back, Forward, Reload or an address sent from it, while the agent's tab is the one shown, moves the tab to `human` before the page moves, as the owner chose on 2026-12-07. Words in the address field that are no address open nothing and take nothing, and the bar on a tab the page opened leaves the agent its own tab. T3 Code's toolbar only moves the page. Once the tab is the person's, whether by their click, Take control, the agent's handoff or a button the guard refused, the agent of a fill turn neither reads nor acts on it, so it reads nothing the person types there, as the owner chose on 2026-12-04 after Claude's review of #115.
 
 ### 4.4 The action guard
 

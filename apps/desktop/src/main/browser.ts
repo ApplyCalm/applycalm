@@ -24,6 +24,11 @@ export interface BrowserOptions {
   readonly downloads: PlaceDownload;
   /** Whether no turn of the agent's is at work, or the person took the tab, so a form may post. */
   readonly personDrives: () => boolean;
+  /**
+   * The person moved the first tab from the browser bar, so it is theirs as this is called, and
+   * this answers once the turn that drove it has ended (ARCHITECTURE §4.3).
+   */
+  readonly personMoves: () => Promise<void>;
   readonly forms: FormWatch;
 }
 
@@ -55,19 +60,26 @@ export function serveBrowser(window: BrowserWindow, options: BrowserOptions): Se
     tab = opened;
     return opened;
   };
-  handle(window, CHANNELS.openPage, AddressTextSchema, (typed) => {
+  // The bar moves the tab on show. The agent drives only the first one, where a move takes the tab
+  // from it before the page moves, as a click in the page does.
+  const byPerson = async (move: () => void) => {
+    const taken = latest === null || latest.shown === 0 ? options.personMoves() : undefined;
+    move();
+    await taken;
+  };
+  handle(window, CHANNELS.openPage, AddressTextSchema, async (typed) => {
     const address = addressToOpen(typed);
     if (address === undefined) return false;
-    made().open(address);
+    await byPerson(() => made().open(address));
     return true;
   });
   handle(window, CHANNELS.placeBrowser, PlaceSchema, (place) => {
     bounds = place ?? undefined;
     tab?.place(placed());
   });
-  handle(window, CHANNELS.goBack, Schema.Undefined, () => tab?.back());
-  handle(window, CHANNELS.goForward, Schema.Undefined, () => tab?.forward());
-  handle(window, CHANNELS.reload, Schema.Undefined, () => tab?.reload());
+  handle(window, CHANNELS.goBack, Schema.Undefined, () => byPerson(() => tab?.back()));
+  handle(window, CHANNELS.goForward, Schema.Undefined, () => byPerson(() => tab?.forward()));
+  handle(window, CHANNELS.reload, Schema.Undefined, () => byPerson(() => tab?.reload()));
   handle(window, CHANNELS.showTab, TabIndexSchema, (index) => tab?.show(index));
   handle(window, CHANNELS.closeTab, TabIndexSchema, (index) => tab?.close(index));
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);

@@ -286,6 +286,12 @@ function serveSettings(
   });
 }
 
+/** What the browser asks of the runs, which are served after it: until then no turn drives the tab. */
+const askedOfRuns = (runs: () => JobRuns | undefined) => ({
+  personDrives: () => runs()?.personDrives() ?? true,
+  personMoves: async () => runs()?.takeControl(),
+});
+
 async function start(): Promise<void> {
   if (fail === "start") throw new Error("A made-up failure as the app starts");
   // Beside the workspace, the data folder holds the settings, the tab's sign-ins and the runs.
@@ -321,8 +327,8 @@ async function start(): Promise<void> {
   });
   const browser = serveBrowser(window, {
     downloads,
-    personDrives: () => runs?.personDrives() ?? true,
     forms: held.watch,
+    ...askedOfRuns(() => runs),
   });
   serveProfile(window, workspace);
   const setup = {
