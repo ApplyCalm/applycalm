@@ -4,6 +4,7 @@ import type {
   ContactInput,
   EntryInput,
   JobInput,
+  JobWorkInput,
   Profile as ProfileData,
   StudyInput,
 } from "../../shared/profile.ts";
@@ -16,12 +17,14 @@ import { Profile } from "./Profile.tsx";
 import type { Remove, Removing } from "./Removal.tsx";
 import { StudyForm } from "./StudyForm.tsx";
 import type { Save } from "./use-submit.tsx";
+import { WorkForm } from "./WorkForm.tsx";
 
 /** How each form saves, and how a row is removed. A preview page saves nothing. */
 export interface ProfileSaves {
   readonly contact: Save<ContactInput>;
   readonly job: Save<JobInput>;
   readonly entry: Save<EntryInput>;
+  readonly work: Save<JobWorkInput>;
   readonly study: Save<StudyInput>;
   readonly certification: Save<CertificationInput>;
   readonly remove: Remove;
@@ -31,6 +34,7 @@ export const NO_SAVES: ProfileSaves = {
   contact: undefined,
   job: undefined,
   entry: undefined,
+  work: undefined,
   study: undefined,
   certification: undefined,
   remove: undefined,
@@ -38,7 +42,7 @@ export const NO_SAVES: ProfileSaves = {
 
 interface ProfilePagesProps {
   readonly route: string;
-  /** The address after "profile/", split at each "/": a form, a job's new entry, or a row. */
+  /** The address after "profile/", split at each "/": a form, a job's new entry or own work, or a row. */
   readonly path: readonly string[];
   readonly state: SettingsState;
   readonly profile: ProfileData;
@@ -86,6 +90,8 @@ export function ProfilePages(props: ProfilePagesProps) {
     return (
       <EntryForm route={route} owner={{ job }} entry={undefined} state={state} save={saves.entry} />
     );
+  if (job !== undefined && more === "work")
+    return <WorkForm route={route} job={job} state={state} save={saves.work} />;
   const removing = { remove: saves.remove, cvs: profile.cvs, asked: more === "remove" };
   const form = id === undefined ? undefined : rowForm(id, props, removing);
   return form ?? <Profile route={route} state={state} profile={profile} />;

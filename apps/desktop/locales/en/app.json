@@ -260,6 +260,8 @@
     "saveFailed": "This was not saved. Try again.",
     "readFailed": "Your profile could not be read. Restart ApplyCalm to try again.",
     "editJob": "Edit {{role}} at {{company}}",
+    "workAs": "Your work as {{role}}",
+    "editWork": "Edit your work as {{role}} at {{company}}",
     "otherEntries": "Other experience",
     "addStudy": "Add education",
     "noStudies": "No education yet",
@@ -279,6 +281,10 @@
     "save": "Save entry",
     "new": "New entry",
     "remove": "Remove entry"
+  },
+  "work": {
+    "title": "Edit your work",
+    "save": "Save your work"
   },
   "preview": {
     "notDrawn": "This page is not drawn yet."

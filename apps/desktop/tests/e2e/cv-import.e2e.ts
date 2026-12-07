@@ -3,10 +3,8 @@
 // presses Save, and My profile holds the rest in their words (ARCHITECTURE §7, step 1). The CVs
 // page then lists the CV the import kept, and still reads once the person removes an entry it shows.
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { writeFileSync } from "node:fs";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import {
   fakeHarnessFile,
@@ -18,13 +16,10 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { dropFile } from "./cv-drop.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
-
-// Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test file.
-const packages = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "packages");
-const CV_PDF = [...readFileSync(join(packages, "resume-engine", "tests", "fixtures", "cv.pdf"))];
 
 /** The study the CV shows, which the person removes from My profile at the end. */
 const STUDY = "BSc in Computing";
@@ -148,20 +143,6 @@ async function checkShopYears(page: Page, say: Say): Promise<void> {
     page,
     say,
     form.locator("p", { has: page.getByText(SHOP.org, { exact: true }) }),
-  );
-}
-
-/** Drops one file on the import's drop zone, as a person drags it from their files. */
-async function dropFile(page: Page, file: string): Promise<void> {
-  await page.locator("[data-part=drop]").evaluate(
-    (zone, sent) => {
-      const data = new DataTransfer();
-      data.items.add(new File([new Uint8Array(sent.bytes)], sent.name));
-      zone.dispatchEvent(
-        new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }),
-      );
-    },
-    { name: file, bytes: CV_PDF },
   );
 }
 

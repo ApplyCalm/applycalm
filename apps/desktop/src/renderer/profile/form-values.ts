@@ -5,6 +5,7 @@ import {
   ENTRY_TEXT_MAX,
   type EntryInput,
   type JobInput,
+  type JobWorkInput,
   type StudyInput,
 } from "../../shared/profile.ts";
 
@@ -116,6 +117,12 @@ export function readEntry(get: Fields, place: EntryPlace): Read<EntryInput, "nam
   if (input.name === "") problems.name = "required";
   if (input.text.length > ENTRY_TEXT_MAX) problems.text = "tooLong";
   return done(input, problems);
+}
+
+/** Reads the form of the lines and skills kept on the job with `jobId`. */
+export function readWork(get: Fields, jobId: string): Read<JobWorkInput, "text"> {
+  const input = { jobId, text: get("text").trim(), skills: skillsOf(get("skills")) };
+  return done(input, input.text.length > ENTRY_TEXT_MAX ? { text: "tooLong" } : {});
 }
 
 /** A year the person may leave out: null when empty, or the problem when it is not a year. */

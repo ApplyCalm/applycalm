@@ -17,6 +17,7 @@ import type {
   ContactInput,
   EntryInput,
   JobInput,
+  JobWorkInput,
   Profile,
   StudyInput,
 } from "../shared/profile.ts";
@@ -26,6 +27,7 @@ import {
   editedEntry,
   editedRole,
   editedStudy,
+  editedWork,
   entryToSave,
   profileView,
   roleEntry,
@@ -93,6 +95,16 @@ export const saveJob = (input: JobInput) =>
     }),
   );
 
+/** Changes the lines and skills kept on a job itself. */
+export const saveJobWork = (input: JobWorkInput) =>
+  thenRead(
+    Effect.gen(function* () {
+      const before = rowOf(yield* listEntries, "role", input.jobId);
+      if (before === undefined) return yield* new NotInProfile({ id: input.jobId });
+      return yield* updateEntry(before.id, editedWork(input, before));
+    }),
+  );
+
 /** Adds the row a form made, or changes the row of this kind with the form's id. */
 const saveRow = (
   type: Entry["type"],
@@ -126,6 +138,7 @@ export interface ProfileStore {
   /** Adds or changes the job, and answers with its id, so the page can add its entries. */
   readonly saveJob: (input: JobInput) => Promise<string>;
   readonly saveEntry: (input: EntryInput) => Promise<Profile>;
+  readonly saveJobWork: (input: JobWorkInput) => Promise<Profile>;
   readonly saveStudy: (input: StudyInput) => Promise<Profile>;
   readonly saveCertification: (input: CertificationInput) => Promise<Profile>;
   readonly remove: (id: string) => Promise<Profile>;
@@ -145,6 +158,7 @@ export function openProfileStore(workspace: Workspace): ProfileStore {
       ),
     saveJob: (input) => workspace(saveJob(input)),
     saveEntry: (input) => workspace(saveEntry(input)),
+    saveJobWork: (input) => workspace(saveJobWork(input)),
     saveStudy: (input) => workspace(saveStudy(input)),
     saveCertification: (input) => workspace(saveCertification(input)),
     remove: (id) => workspace(removeRow(id)),

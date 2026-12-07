@@ -9,7 +9,7 @@ import type { Contact, Job, Profile as ProfileData } from "../../shared/profile.
 import { Button, Dot, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { ActionLink, Rows, Section, someYears } from "./parts.tsx";
-import { EntryItem, MoreSections } from "./Sections.tsx";
+import { EntryItem, MoreSections, WorkItem } from "./Sections.tsx";
 
 function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {
   return (
@@ -101,7 +101,10 @@ function NoContact() {
   );
 }
 
-/** One job and its entries. Each entry carries the name a tailored CV line cites it by. */
+/**
+ * One job, the work kept on the job itself, and its entries. Each entry carries the name a
+ * tailored CV line cites it by.
+ */
 function JobEntries({ job }: { readonly job: Job }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -139,10 +142,11 @@ function JobEntries({ job }: { readonly job: Job }) {
           {t("profile.addEntry")}
         </ActionLink>
       </div>
-      {job.entries.length === 0 ? (
+      {job.work === undefined && job.entries.length === 0 ? (
         <p className="mt-2 text-small text-ink-muted">{t("profile.noEntries")}</p>
       ) : (
         <Rows>
+          <WorkItem job={job} />
           {job.entries.map((entry) => (
             <EntryItem key={entry.id} company={job.company} entry={entry} />
           ))}

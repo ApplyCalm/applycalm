@@ -23,7 +23,7 @@ interface EntryFormProps {
 }
 
 /** The job or the company above the entry's fields. */
-function OwnerLine({ owner }: { readonly owner: EntryOwner }) {
+export function OwnerLine({ owner }: { readonly owner: EntryOwner }) {
   const { t } = useTranslation();
   const language = useLanguage();
   if ("company" in owner)

@@ -6,6 +6,7 @@ import {
   readEntry,
   readJob,
   readStudy,
+  readWork,
 } from "../../../src/renderer/profile/form-values.ts";
 
 /** A form's fields as the page reads them: a missing field reads as empty. */
@@ -118,6 +119,19 @@ void test("an entry's text may run to 4,000 characters, and no further", () => {
   const longest = readEntry(fields({ name: "Help pages", text: "a".repeat(4000) }), place);
   assert.ok("input" in longest, "4,000 characters were refused");
   assert.deepEqual(readEntry(fields({ name: "Help pages", text: "a".repeat(4001) }), place), {
+    problems: { text: "tooLong" },
+  });
+});
+
+void test("a job's work form trims its text and reads its skills, up to the entry's limit", () => {
+  assert.deepEqual(
+    readWork(fields({ text: " Answered the tickets. ", skills: "SQL، Zendesk" }), "4"),
+    {
+      input: { jobId: "4", text: "Answered the tickets.", skills: ["SQL", "Zendesk"] },
+    },
+  );
+  assert.deepEqual(readWork(fields({}), "4"), { input: { jobId: "4", text: "", skills: [] } });
+  assert.deepEqual(readWork(fields({ text: "a".repeat(4001) }), "4"), {
     problems: { text: "tooLong" },
   });
 });

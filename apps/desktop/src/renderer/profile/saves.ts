@@ -3,7 +3,13 @@ import type { ProfileSaves } from "./ProfilePages.tsx";
 
 type Bridge = Pick<
   ApplyCalmBridge,
-  "saveContact" | "saveJob" | "saveEntry" | "saveStudy" | "saveCertification" | "removeFromProfile"
+  | "saveContact"
+  | "saveJob"
+  | "saveEntry"
+  | "saveJobWork"
+  | "saveStudy"
+  | "saveCertification"
+  | "removeFromProfile"
 >;
 
 /**
@@ -46,6 +52,10 @@ export function profileSaves(
     },
     entry: async (input) => {
       await bridge.saveEntry(input);
+      back();
+    },
+    work: async (input) => {
+      await bridge.saveJobWork(input);
       back();
     },
     study: async (input) => {

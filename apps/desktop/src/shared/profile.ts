@@ -29,6 +29,10 @@ export const JobViewSchema = Schema.Struct({
   from: Schema.optionalKey(Schema.Number),
   /** The year the job ended. A job the person still holds has none. */
   to: Schema.optionalKey(Schema.Number),
+  /** The lines and skills an import kept on the job itself. A job with neither has none. */
+  work: Schema.optionalKey(
+    Schema.Struct({ text: Schema.String, skills: Schema.Array(Schema.String) }),
+  ),
   entries: Schema.Array(EntryViewSchema),
 });
 export type Job = typeof JobViewSchema.Type;
@@ -138,6 +142,14 @@ export const EntryInputSchema = Schema.Union([
   Schema.Struct({ jobId: Schema.Null, entryId: Id, ...entryFields }),
 ]);
 export type EntryInput = typeof EntryInputSchema.Type;
+
+/** The lines and skills kept on a job itself, which the job's own row edits. */
+export const JobWorkInputSchema = Schema.Struct({
+  jobId: Id,
+  text: entryFields.text,
+  skills: Lines,
+});
+export type JobWorkInput = typeof JobWorkInputSchema.Type;
 
 export const StudyInputSchema = Schema.Struct({
   /** The study to change, or null for a new one. */
