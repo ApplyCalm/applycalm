@@ -135,9 +135,18 @@ void test(
     mkdirSync(folder);
     const pidFile = join(folder, "pid");
     const codex = join(folder, "made-up-codex");
+    // It marks a SIGTERM before it ends, so a command that ended by itself cannot pass.
     writeFileSync(
       codex,
-      '#!/bin/sh\necho $$ > "$PID_FILE.part" && mv "$PID_FILE.part" "$PID_FILE"\nexec /bin/sleep 30\n',
+      [
+        "#!/bin/sh",
+        'trap \'touch "$PID_FILE.stopped"; kill "$sleeping"; exit 143\' TERM',
+        "/bin/sleep 30 &",
+        "sleeping=$!",
+        'echo $$ > "$PID_FILE.part" && mv "$PID_FILE.part" "$PID_FILE"',
+        'wait "$sleeping"',
+        "",
+      ].join("\n"),
     );
     chmodSync(codex, 0o755);
     const env = { PATH: process.env["PATH"] ?? "", PID_FILE: pidFile };
@@ -145,9 +154,11 @@ void test(
     // A read that ends by itself, such as a made-up Codex that cannot start, fails here at once.
     await until(() => existsSync(pidFile) || reading.pollUnsafe() !== undefined);
     assert.equal(reading.pollUnsafe(), undefined);
-    await Effect.runPromise(Fiber.interrupt(reading));
     const pid = Number(readFileSync(pidFile, "utf8").trim());
+    assert.ok(Number.isInteger(pid) && pid > 0, String(pid));
+    await Effect.runPromise(Fiber.interrupt(reading));
     await until(() => isGone(pid));
+    assert.equal(existsSync(`${pidFile}.stopped`), true);
   },
 );
 
