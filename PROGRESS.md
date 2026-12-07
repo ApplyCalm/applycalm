@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: #153 (`import-current-role`): the CV import tool says how to write a date. A tool definition (rule 28), so it waits on the owner.
+Now: `coderabbit-leftovers`: CodeRabbit's last threads on #149 and #150. #149 to #153 are merged, as the owner said on 2026-12-07.
 
 ## Next
 
@@ -143,4 +143,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 The CV import tool says how to write a date, and that a finished entry's one date is its end, so a role "to now" imports. The import places and matches an entry by that date, a year as the whole year.
+- 2026-12-07 A Settings check that times out now stops Codex's catalog command, and the record scripts take a Codex that prints no version. The owner said to merge #149 to #153, and Claude merged them.
