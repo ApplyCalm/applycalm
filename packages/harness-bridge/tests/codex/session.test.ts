@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { Effect, Fiber, Result } from "effect";
+import { Cause, Effect, Exit, Fiber, Result } from "effect";
 import { TestClock } from "effect/testing";
 import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer, ProviderNotConfirmed } from "../../src/codex/lockdown.ts";
@@ -246,8 +246,13 @@ function isGone(pid: number): boolean {
   }
 }
 
-// A Codex that hangs on its catalog must fail the run with a reason, never hold it open.
-void test("a catalog Codex does not print in 15 s fails as unread, its command stops, and no app server starts", async () => {
+/**
+ * Starts a locked run on a made-up Codex whose catalog command hangs, and once that command runs,
+ * moves the clock past the time limit or stops the run. The command marks a SIGTERM before it
+ * ends, so one that ended by itself cannot pass. Answers how the start ended, once it is gone.
+ * It waits in short sleeps: macOS's sh, bash 3.2, can hold a trap until a long `wait` ends.
+ */
+async function hangOnCatalog(then: "time limit" | "stop") {
   const bin = mkdtempSync(join(tmpdir(), "applycalm-catalog-"));
   try {
     const program = join(bin, "codex");
@@ -256,7 +261,13 @@ void test("a catalog Codex does not print in 15 s fails as unread, its command s
       [
         "#!/bin/sh",
         'here=$(dirname "$0")',
-        'if [ "$1" = "debug" ]; then echo $$ > "$here/pid.part" && mv "$here/pid.part" "$here/pid"; exec /bin/sleep 30; fi',
+        'if [ "$1" = "debug" ]; then',
+        "  trap 'touch \"$here/stopped\"; exit 143' TERM",
+        '  echo $$ > "$here/pid.part" && mv "$here/pid.part" "$here/pid"',
+        "  i=0",
+        '  while [ "$i" -lt 300 ]; do /bin/sleep 0.1; i=$((i + 1)); done',
+        "  exit 0",
+        "fi",
         'touch "$here/served"',
         "",
       ].join("\n"),
@@ -272,16 +283,36 @@ void test("a catalog Codex does not print in 15 s fails as unread, its command s
         yield* Effect.promise(() =>
           until(() => existsSync(pidFile) || starting.pollUnsafe() !== undefined),
         );
-        yield* TestClock.adjust("15 seconds");
-        return yield* Fiber.join(starting);
+        yield* then === "time limit" ? TestClock.adjust("15 seconds") : Fiber.interrupt(starting);
+        return yield* Fiber.await(starting);
       }).pipe(Effect.provide(TestClock.layer())),
     );
-    assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
-    // The time limit ended it: a command that ended by itself would fail with its own exit.
-    assert.match(ended.failure.message, /^No catalog in 15000 ms$/);
     await until(() => isGone(Number(readFileSync(pidFile, "utf8").trim())));
-    assert.equal(existsSync(join(bin, "served")), false);
+    return {
+      ended,
+      stopped: existsSync(join(bin, "stopped")),
+      served: existsSync(join(bin, "served")),
+    };
   } finally {
     rmSync(bin, { recursive: true, force: true });
   }
+}
+
+// A Codex that hangs on its catalog must fail the run with a reason, never hold it open.
+void test("a catalog Codex does not print in 15 s fails as unread, its command stops, and no app server starts", async () => {
+  const { ended, stopped, served } = await hangOnCatalog("time limit");
+  const failure =
+    Exit.isSuccess(ended) && Result.isFailure(ended.value) ? ended.value.failure : undefined;
+  assert.ok(failure instanceof CatalogUnread, String(ended));
+  // The time limit ended it: a command that ended by itself would fail with its own exit.
+  assert.match(failure.message, /^No catalog in 15000 ms$/);
+  assert.equal(stopped, true);
+  assert.equal(served, false);
+});
+
+void test("a run stopped while Codex prints its catalog stops the catalog command, and no app server starts", async () => {
+  const { ended, stopped, served } = await hangOnCatalog("stop");
+  assert.ok(Exit.isFailure(ended) && Cause.hasInterruptsOnly(ended.cause), String(ended));
+  assert.equal(stopped, true);
+  assert.equal(served, false);
 });
