@@ -297,3 +297,16 @@ export async function measureWithParts(
 /** Every fault of the measured pass on the page as it is now, apart from mirroring. */
 export const measure = (page: Page): Promise<string[]> =>
   measureWithParts(page).then((measured) => measured.faults);
+
+/** Collects every console error and failed request of the page from now on. */
+export function watchProblems(page: Page): string[] {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(`Console error: ${message.text()}`);
+  });
+  page.on("requestfailed", (request) => problems.push(`Request failed: ${request.url()}`));
+  page.on("response", (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+  });
+  return problems;
+}
