@@ -137,6 +137,19 @@ void test("an entry dated by its end alone comes back where that date puts it", 
     );
   }));
 
+// The import reads a year alone as its January, so 2022 and 2022-01 start in the same month.
+void test("a year alone sorts as its January, and the entry added first comes first", () =>
+  inFolder(async (folder) => {
+    const held = { ...ROLE, startDate: "2022" };
+    const ended = { ...ROLE, title: "Support Lead", startDate: null, endDate: "2022-01" };
+    const ids = await run(storageLayer(folder), Effect.all([addEntry(held), addEntry(ended)]));
+    const entries = await run(storageLayer(folder), listEntries);
+    assert.deepEqual(
+      entries.map((entry) => entry.id),
+      ids,
+    );
+  }));
+
 void test("the table refuses an entry of a kind §6.2 does not name", () =>
   inFolder(async (folder) => {
     const hobby = Effect.gen(function* () {
