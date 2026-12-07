@@ -10,7 +10,7 @@
 
 <!-- Name each change to one of these, with its file and one sentence. Write "None" when there is none. -->
 
-- The action guard, the MCP tool definitions, the harness lockdown or the restricted-site list
+- The action guard, the MCP tool definitions or the harness lockdown
 - Electron security settings, or where personal data is stored
 - The checks, the hooks or the CI configuration
 - A new dependency
