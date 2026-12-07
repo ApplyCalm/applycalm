@@ -1,4 +1,4 @@
-// Flaws the self-tests of the design review plant in a page. Each runs inside the page through
+// Flaws the self-tests of the design review and of the measured pass plant in a page. Each runs inside the page through
 // page.evaluate, so it uses nothing from this module's scope.
 
 /** Three lines of one column, the last 2 px in from the others: off the line they share. */
@@ -186,4 +186,28 @@ export function plantUnseenOffLine(): void {
     line.style.cssText = hidden[at] ?? "";
   }
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(column);
+}
+
+/**
+ * Three empty fields whose text would be faint: in the open, under a see-through layer that hides
+ * nothing, and under a menu, where axe cannot weigh the field and the measured pass does.
+ */
+export function plantFaintFields(): void {
+  const pane = document.querySelector("[data-part=agent]") ?? document.body;
+  const fields = [
+    { name: "faint" },
+    { name: "veiled", layer: "planted-veil", background: "none" },
+    { name: "covered", layer: "planted-menu", background: "#ffffff", role: "menu" },
+  ];
+  for (const { name, layer, background, role } of fields) {
+    const box = document.createElement("div");
+    box.style.position = "relative";
+    const area = box.appendChild(document.createElement("textarea"));
+    Object.assign(area, { id: `planted-${name}`, ariaLabel: name }).style.color = "#e6e6e6";
+    pane.prepend(box);
+    if (layer === undefined) continue;
+    const over = box.appendChild(document.createElement("div"));
+    Object.assign(over, { id: layer, role: role ?? null });
+    Object.assign(over.style, { position: "absolute", inset: "0", background });
+  }
 }
