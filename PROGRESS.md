@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 41. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, and `cv/import/reading` of `import-stop` wait for the owner.
 
-Now: `bridge-list` (#162).
+Now: `test-leftovers` (Next 92).
 
 ## Next
 
@@ -103,7 +103,8 @@ Now: `bridge-list` (#162).
 89. Tie a kept tailoring change to its line's text, not only its place, so a line added above moves nothing (159).
 90. Remove the CV import's run folder when its tools fail to start or stop; a test needs a stand-in (rule 19).
 91. Stop the runs and Codex when the app quits (161).
-92. Make the unit tests remove their temp folders, which held 15 GB on 2026-12-07.
+92. Done.
+93. Listen for a failed spawn of Codex before its scope can be interrupted (161).
 
 ## Questions
 
@@ -153,4 +154,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 The settings e2e test names the bridge calls #159 and #160 added, and the compiler refuses a list that leaves one out.
+- 2026-12-07 Each test run keeps its temporary folders in one of its own, which goes when the run ends.
