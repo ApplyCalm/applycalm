@@ -189,25 +189,32 @@ export function plantUnseenOffLine(): void {
 }
 
 /**
- * Three empty fields whose text would be faint: in the open, under a see-through layer that hides
- * nothing, and under a menu, where axe cannot weigh the field and the measured pass does.
+ * Empty fields whose text would be hard to read. Three are faint: in the open, under a see-through
+ * layer that hides nothing, and under a menu, where axe cannot weigh the field and the measured
+ * pass does. Two under a menu have good colours that are not all a person sees: one lies over a
+ * gradient as dark as its text, and one is seen through.
  */
 export function plantFaintFields(): void {
   const pane = document.querySelector("[data-part=agent]") ?? document.body;
-  const fields = [
+  const menu = { background: "#ffffff", role: "menu" };
+  const dark = "color: #333333; background: #ffffff";
+  const fields: { name: string; background?: string; role?: string; look?: string }[] = [
     { name: "faint" },
-    { name: "veiled", layer: "planted-veil", background: "none" },
-    { name: "covered", layer: "planted-menu", background: "#ffffff", role: "menu" },
+    { name: "veiled", background: "none" },
+    { name: "covered", ...menu },
+    { name: "pictured", ...menu, look: `${dark} linear-gradient(#333333, #333333)` },
+    { name: "dimmed", ...menu, look: `${dark}; opacity: 0.3` },
   ];
-  for (const { name, layer, background, role } of fields) {
+  for (const { name, background, role, look } of fields) {
     const box = document.createElement("div");
     box.style.position = "relative";
     const area = box.appendChild(document.createElement("textarea"));
-    Object.assign(area, { id: `planted-${name}`, ariaLabel: name }).style.color = "#e6e6e6";
+    Object.assign(area, { id: `planted-${name}`, ariaLabel: name });
+    area.style.cssText = look ?? "color: #e6e6e6";
     pane.prepend(box);
-    if (layer === undefined) continue;
+    if (background === undefined) continue;
     const over = box.appendChild(document.createElement("div"));
-    Object.assign(over, { id: layer, role: role ?? null });
+    Object.assign(over, { id: `over-${name}`, role: role ?? null });
     Object.assign(over.style, { position: "absolute", inset: "0", background });
   }
 }

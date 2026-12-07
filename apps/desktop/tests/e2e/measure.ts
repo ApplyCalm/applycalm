@@ -164,7 +164,7 @@ interface AxeFinding {
 
 interface AxeResult {
   readonly findings: readonly AxeFinding[];
-  /** Text axe would not judge: one or two characters, or an empty field under a menu. */
+  /** Text axe would not judge: one character, such as a count, or an empty field under a menu. */
   readonly unjudged: readonly string[];
 }
 

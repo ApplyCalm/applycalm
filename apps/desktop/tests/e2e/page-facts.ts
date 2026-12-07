@@ -252,16 +252,31 @@ export interface TextColours {
   readonly background: string;
 }
 
-/** The text colour of each element, and the first colour behind it that is not see-through. */
+/**
+ * The text colour of each element, and the background colour of the element or of its nearest
+ * ancestor that has one. What is not two plain colours is named in place of the background, so
+ * it reads as no colour: a picture or a gradient up to there, a text fill of another colour, and
+ * on the element or any ancestor an opacity under 1, a filter or a blend mode.
+ */
 export function textColours(selectors: readonly string[]): TextColours[] {
   return selectors.map((target) => {
     const element = document.querySelector(target);
-    let background = "rgba(0, 0, 0, 0)";
-    for (let at = element; at !== null; at = at.parentElement) {
-      background = getComputedStyle(at).backgroundColor;
-      if (background !== "rgba(0, 0, 0, 0)" && background !== "transparent") break;
+    if (element === null) return { target, color: "", background: "" };
+    const { color, webkitTextFillColor: fill } = getComputedStyle(element);
+    if (fill !== color) return { target, color, background: `a text fill of ${fill}` };
+    let background = "";
+    for (let at: Element | null = element; at !== null; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      const drawn = `opacity ${style.opacity}, filter ${style.filter}, blend ${style.mixBlendMode}`;
+      if (drawn !== "opacity 1, filter none, blend normal")
+        return { target, color, background: `${at.localName} with ${drawn}` };
+      const here = background === "" ? style.backgroundImage : "none";
+      if (here !== "none") return { target, color, background: here };
+      const plain = style.backgroundColor;
+      if (background === "" && plain !== "rgba(0, 0, 0, 0)" && plain !== "transparent")
+        background = plain;
     }
-    return { target, color: element === null ? "" : getComputedStyle(element).color, background };
+    return { target, color, background };
   });
 }
 
