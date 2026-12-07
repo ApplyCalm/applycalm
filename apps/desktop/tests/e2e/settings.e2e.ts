@@ -149,7 +149,7 @@ void test(
   },
 );
 
-// Each call of the bridge, which the compiler refuses a list to leave out, as #159 and #160 each did.
+// The bridge's calls. The compiler refuses a list that leaves one out, as #159 and #160 each did.
 const CALLS: Record<keyof ApplyCalmBridge, true> = {
   addCodexAccount: true,
   addCvFiles: true,
