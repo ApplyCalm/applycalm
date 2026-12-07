@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Step now: the council's findings (three reviewers, 2026-12-07; the 20-account cap, named homes, Remove, the CV import's provider question, the renderer's four, no speed for a model without one, and a removed account's model done), then e2e and the pull request.
+Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Step now: the full e2e, then the pull request. The council's findings of 2026-12-07 are fixed, or answered on the pull request.
 
 ## Next
 
@@ -88,6 +88,8 @@ Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one pr
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
 75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
 76. Find why `probeCodexOverview`'s test in `apps/desktop/tests/main/codex-settings.test.ts` twice passed its 20 seconds under `bun run check` on 2026-12-06, while it takes 300 ms alone and the made-up Codex's steps take under 150 ms under load. Time the Effect client and `bun test` too, since the 15 seconds of the probe's own limit fit the miss.
+77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it (council on `t3-provider-parity`).
+78. Keep in `agentUsed` what `turn/start` sent, not what the pick asked (council on `t3-provider-parity`).
 
 ## Questions
 
@@ -132,8 +134,8 @@ Each one waits for the owner.
 37. Say what the app does when it cannot make its data folder the person's alone, as on a folder another account owns. Today it stops at start and names the error log (council on 123).
 38. Answered on 2026-12-06, in ARCHITECTURE §3.2 and §3.4.
 39. Answered on 2026-12-06, in ARCHITECTURE §3.2.
-40. Keep or change what Claude chose on 2026-12-07 for the agent picker (T3_FEATURES row 68). Another account in the picker takes that account's own model and keeps the reasoning and speed, and a run drops what its model lacks. With no model picked, the rows offer what Codex's own model offers. The picker sits at the start of the box's foot, which gives the field three lines. The feed compares each run with the run before it that kept its agent.
+40. Keep or change Claude's choices of 2026-12-07 for the agent picker (T3_FEATURES row 68). Another account takes its own model and keeps the reasoning and speed. A run drops what its model lacks. With no model picked, the rows are those of Codex's own model. The picker starts the box's foot, which leaves the field three lines. The feed compares each run with the last run that kept its agent.
 
 ## Log
 
-- 2026-12-07 The Workspace's message box picks the agent for each application, as T3 Code's model picker does: the Codex account, model, reasoning and speed, from the account's own catalog. A pick applies from the next turn, and the feed says when another agent took the application over.
+- 2026-12-07 The Workspace's message box picks the agent for each application, as T3 Code's model picker does: the Codex account, model, reasoning and speed, from the account's own catalog. A pick applies from the next turn, and the feed says when another agent took the application over. The three-reviewer council's findings are fixed, or answered on the pull request.
