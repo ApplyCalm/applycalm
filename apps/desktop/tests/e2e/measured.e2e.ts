@@ -399,7 +399,7 @@ void test("an empty field the person's menu covers is weighed by the pass", LIMI
     assert.deepEqual(await measure(app.page), []);
     const box = app.page.locator("#composer");
     await box.evaluate((field) => field.style.setProperty("color", "#e6e6e6"));
-    const faint = /^Text under 4\.5 to 1: #composer is rgb\(230, 230, 230\) on rgb\(/m;
+    const faint = /^Text under 4\.5 to 1: #composer is rgb\(230, 230, 230\) on rgb\([^\n]*$/;
     assert.match((await measure(app.page)).join("\n"), faint);
   } finally {
     await app.close();

@@ -240,7 +240,7 @@ The council of `message-box-note` found that the first fix took any part on top 
 
 Answer, on 2026-12-07: Weigh it itself. The pass works out the field's text colour against its background, as it does for one- and two-letter text, and fails under 4.5 to 1. No field is left out.
 
-The question's words were wrong on one point, which the council found afterwards: axe leaves out text of one character only, so the pass weighs one-letter text itself and axe weighs two letters.
+The question's words were wrong on one point, which the council found afterwards: axe leaves undecided only text of one character, and only when it finds that text's contrast too low. The pass weighs that text itself, and axe decides text of two letters.
 
 ## Next 96
 
