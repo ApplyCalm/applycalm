@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { Effect, Exit, Fiber, Scope } from "effect";
 import { TestClock } from "effect/testing";
 import { startCodex } from "../../src/codex/process.ts";
@@ -166,23 +167,14 @@ void test("a run stopped as its Codex is spawned, a spawn that fails, leaves no 
   }
 });
 
-/** Writes a made-up Codex in `bin` that closes its input, marks it, and runs on until `bin` goes. */
-function codexClosingInput(bin: string): string {
-  const program = join(bin, "codex");
-  writeFileSync(
-    program,
-    [
-      "#!/bin/sh",
-      'here=$(dirname "$0")',
-      "exec 0<&-",
-      'touch "$here/closed"',
-      'while [ -d "$here" ]; do /bin/sleep 0.1; done',
-      "",
-    ].join("\n"),
-  );
-  chmodSync(program, 0o755);
-  return program;
-}
+// A made-up Codex that closes its input, marks it, and runs on until its folder goes.
+const closesInput = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "fixtures",
+  "codex",
+  "closes-input.ts",
+);
 
 void test("a send to a Codex that closed its input fails, says why, and leaves no uncaught error", async () => {
   const uncaught: unknown[] = [];
@@ -192,8 +184,14 @@ void test("a send to a Codex that closed its input fails, says why, and leaves n
     const failed = await inFolder((bin) =>
       Effect.scoped(
         Effect.gen(function* () {
-          const program = codexClosingInput(bin);
-          const codex = yield* startCodex({ program, args: ["app-server"], cwd: bin, env: ENV });
+          // The PATH that finds Bun, which runs the made-up Codex.
+          const env = { PATH: process.env["PATH"] ?? "" };
+          const codex = yield* startCodex({
+            program: closesInput,
+            args: ["app-server"],
+            cwd: bin,
+            env,
+          });
           yield* Effect.promise(() => until(() => existsSync(join(bin, "closed"))));
           const said = Effect.match(codex.send("{}\n"), {
             onSuccess: () => "sent",
