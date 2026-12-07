@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: `catalog-time-limit`: a run's catalog read ends after 15 s, and when the run stops (Next 80). The council's test points are fixed; CI next.
+Now: `end-date-years`: show the year of a job dated by its end alone, and sort entries by it (Next 82).
 
 ## Next
 
@@ -142,5 +142,3 @@ Each one waits for the owner.
 40. Keep or change Claude's choices of 2026-12-07 for the agent picker (T3_FEATURES row 68). Another account takes its own model and keeps the reasoning and speed. A run drops what its model lacks. With no model picked, the rows are those of Codex's own model. The picker starts the box's foot, which leaves the field three lines. The feed compares each run with the last run that kept its agent.
 
 ## Log
-
-- 2026-12-07 A run whose Codex prints no catalog in 15 s now ends with a reason, and the catalog command stops with the run.

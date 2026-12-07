@@ -3,7 +3,7 @@ import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { ContactChoice, ImportReview, ReviewGroup } from "../../shared/import-review.ts";
 import { useLanguage } from "../i18n.ts";
-import { years } from "../profile/parts.tsx";
+import { someYears } from "../profile/parts.tsx";
 import { cvLanguageName } from "../workspace/words.ts";
 import { ChoiceGroup, Dot, Icon, TextField } from "@applycalm/ui";
 import type { Fields } from "../profile/form-values.ts";
@@ -70,18 +70,19 @@ function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
 /** The year of a month the files give, as YYYY or YYYY-MM. */
 const yearOf = (month: string): number => Number(month.slice(0, 4));
 
-/** The years of a job, from the months the files give, or nothing when they give no start. */
+/** The years of a job, from the months the files give: its end alone with no start, or none. */
 function JobYears({ group }: { readonly group: ReviewGroup }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  if (group.from === null) return null;
-  const to = group.to === null ? undefined : yearOf(group.to);
+  const [from, to] = [group.from, group.to].map((month) =>
+    month === null ? undefined : yearOf(month),
+  );
+  const shown = someYears(t, language, from, to);
+  if (shown === undefined) return null;
   return (
     <>
       <Dot />
-      <span className="font-normal text-ink-muted">
-        {years(t, language, yearOf(group.from), to)}
-      </span>
+      <span className="font-normal text-ink-muted">{shown}</span>
     </>
   );
 }

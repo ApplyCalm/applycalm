@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -28,6 +28,35 @@ const CV_PDF = [...readFileSync(join(packages, "resume-engine", "tests", "fixtur
 
 /** The study the CV shows, which the person removes from My profile at the end. */
 const STUDY = "BSc in Computing";
+
+/** A job the files date by its end alone, and the entry under it. */
+const SHOP = { org: "Harbor Books", role: "Bookseller", entry: "Shop window displays", end: 2019 };
+
+/** The shop job and its entry, as the agent hands them back for `file`. */
+const shopEntries = (file: string) => [
+  {
+    files: [file],
+    id: "shop",
+    type: "role",
+    org: SHOP.org,
+    title: SHOP.role,
+    startDate: null,
+    endDate: String(SHOP.end),
+    bullets: [],
+    skills: [],
+  },
+  {
+    files: [file],
+    id: "window",
+    type: "project",
+    org: SHOP.org,
+    title: SHOP.entry,
+    startDate: null,
+    endDate: null,
+    bullets: ["Dressed the shop window each month."],
+    skills: [],
+  },
+];
 
 /** What the agent hands back for one dropped file, named as the person's computer names it. */
 function proposal(file: string) {
@@ -85,8 +114,36 @@ function proposal(file: string) {
         startDate: "2016",
         endDate: "2019",
       },
+      ...shopEntries(file),
     ],
   };
+}
+
+/** The year the shop job ended, as the page writes a year in its language. */
+const shopYear = (page: Page) =>
+  page.evaluate(
+    (end) =>
+      new Intl.NumberFormat(document.documentElement.lang, { useGrouping: false }).format(end),
+    SHOP.end,
+  );
+
+/** The text of `part`, which must hold the year the shop job ended. */
+async function showsShopYear(page: Page, part: Locator): Promise<void> {
+  await shown(part, { timeout: STEP_MS });
+  const text = await part.innerText();
+  assert.ok(text.includes(await shopYear(page)), text);
+}
+
+/**
+ * The shop job, dated by its end alone, shows that year on My profile and above a new entry's
+ * fields, as it did in the review.
+ */
+async function checkShopYears(page: Page, say: Say): Promise<void> {
+  const screen = page.locator('[data-screen="profile"]');
+  await showsShopYear(page, screen.locator(`[data-entry="${SHOP.org} · ${SHOP.role}"]`));
+  await page.getByRole("link", { name: say("profile.addEntryTo", { company: SHOP.org }) }).click();
+  const form = page.locator('[data-screen$="/new"]');
+  await showsShopYear(page, form.locator("p", { has: page.getByText(SHOP.org, { exact: true }) }));
 }
 
 /** Drops one file on the import's drop zone, as a person drags it from their files. */
@@ -203,6 +260,7 @@ async function importCv(page: Page, say: Say, file: string): Promise<void> {
   await page.getByRole("button", { name: say("import.find") }).click();
   await shown(page.getByText(say("import.found"), { exact: true }), { timeout: STEP_MS });
   await shown(page.getByRole("heading", { name: say("import.otherEntries") }));
+  await showsShopYear(page, page.getByRole("heading", { name: new RegExp(SHOP.org) }));
   await editHelpPages(page, say);
   await page.getByRole("checkbox", { name: "Refund tickets" }).click();
   await page.getByRole("button", { name: say("import.save") }).click();
@@ -242,12 +300,20 @@ for (const [language, file] of [
               to: undefined,
               entries: [[EDITED.name, EDITED.text]],
             },
+            {
+              company: SHOP.org,
+              role: SHOP.role,
+              from: undefined,
+              to: SHOP.end,
+              entries: [[SHOP.entry, "Dressed the shop window each month."]],
+            },
           ],
         );
         assert.deepEqual(
           profile.studies.map(({ id: _id, ...study }) => study),
           [{ what: "BSc in Computing", where: "Northgate College", from: 2016, to: 2019 }],
         );
+        await checkShopYears(app.page, messagesOf(language));
         await checkCvsPage(app.page, messagesOf(language));
         await removeStudy(app.page, messagesOf(language));
       } finally {
