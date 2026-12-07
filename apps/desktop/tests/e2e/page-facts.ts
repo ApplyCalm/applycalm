@@ -277,3 +277,11 @@ export function popupsAndPage(): { readonly popups: Box[]; readonly page: Box | 
   const page = r === undefined ? undefined : { x: r.x, y: r.y, width: r.width, height: r.height };
   return { popups, page };
 }
+
+/** Whether the part on top at the middle of the field `under` is in the part `cover`. */
+export function liesOver([cover, under]: readonly [string, string]): boolean {
+  const box = document.querySelector(under)?.getBoundingClientRect();
+  if (box === undefined) return false;
+  const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  return top?.closest(cover) instanceof Element;
+}

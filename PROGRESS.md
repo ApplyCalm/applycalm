@@ -117,7 +117,7 @@ Now: `message-box-note` (Next 101) waits for its pull request. Then 102.
 103. Close what the council of `bar-takes-tab` found where the tab changes hands, each older than the browser bar and each in a file the owner reads (rule 28). A take between a fill turn's first drive and its start leaves the turn at work with every tool refused, and a move before the drive is taken back by the agent. A read or a page load of the agent's still under way when the person moves the tab follows the person's page: the read adds its link hosts to the turn's named hosts and can answer the agent before the tools close, and the load holds the person's first press and stops their page at its time limit. An act let in before the take still runs after it.
 104. Look at the box of a failed start in Arabic on each system, which no test shows since a box takes the focus. If a folder's line reads from the wrong end, mark each path as left to right (council of `data-folder-says-why`).
 105. Start the message box's empty hint at the start edge in Arabic. The field reads its direction from what is typed, so while it is empty the Arabic hint sits at the left, the far edge (seen in the pictures of `message-box-note`; older than it).
-106. Measure text under a see-through layer. axe answers `bgOverlap` for text with any part above it in its stack, also one that hides nothing, and the measured pass leaves every `bgOverlap` out. A probe on 2026-12-07 showed it for a field with a value; older than `message-box-note`.
+106. Measure text under a see-through layer. axe answers `bgOverlap` for text with any part above it in its stack, also one that hides nothing, and the measured pass leaves every `bgOverlap` out. A probe on 2026-12-07 showed it for a field with a value; older than `message-box-note`. The council of `message-box-note` named three layouts the app does not have, where the pass would weigh an empty field itself though it shows: a field cut by a scrolling parent whose whole box has its middle under a menu, a field that takes no clicks drawn above a menu, and a see-through menu.
 
 ## Questions
 
@@ -169,7 +169,7 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 The measured pass leaves an empty field out only under an open menu, dialog or sidebar sheet, and no longer under any part on top of it (council of `message-box-note`).
+- 2026-12-07 The measured pass weighs an empty field under a menu itself, at 4.5 to 1, and leaves no field out (owner, council of `message-box-note`).
 - 2026-12-07 A line under the message box says that what is written goes to the AI provider, in English and Arabic.
 - 2026-12-07 The measured pass leaves out an empty field whose middle a menu covers, as it leaves out other covered text (owner, 2026-12-07).
 - 2026-12-07 A start that fails on a data folder it cannot make, or not make the person's alone, says which in the system's box and names the folder.

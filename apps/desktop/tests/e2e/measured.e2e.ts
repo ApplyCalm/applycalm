@@ -10,7 +10,8 @@ import type { Appearance, Language } from "../../src/shared/settings.ts";
 import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
 import { measure, measureWithParts, mirrorFaults } from "./measure.ts";
 import { approvalFault, approvedPicture, pictureChange } from "./pictures.ts";
-import type { Part } from "./page-facts.ts";
+import { liesOver, type Part } from "./page-facts.ts";
+import { plantFaintFields } from "./plants.ts";
 
 const neverInFront = watchFront();
 const SIZES = [
@@ -291,13 +292,6 @@ function plantFaults(): void {
   add("p", "Applied 2026-11-17");
   add("p", "Faint words").style.color = "#e6e6e6";
   add("p", "Bold words").style.fontWeight = "700";
-  // An empty field in the open whose text would be faint.
-  Object.assign(add("textarea", ""), { id: "planted-faint", ariaLabel: "Faint" }).style.color =
-    "#e6e6e6";
-  // The same under a see-through layer drawn over it, which hides nothing.
-  add("div", "").style.cssText = "position: relative; height: 60px; margin-top: -60px";
-  Object.assign(add("textarea", ""), { id: "planted-veiled", ariaLabel: "Veiled" }).style.color =
-    "#e6e6e6";
   pane.prepend(document.createElement("button"));
   const cut = add("p", "A line far too long for the narrow box it sits in");
   Object.assign(cut.style, { width: "40px", overflow: "hidden", whiteSpace: "nowrap" });
@@ -353,16 +347,20 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
     await setPageSize(app.page, SIZES[0]);
     await openScreen(app.page, "workspace");
     await app.page.evaluate(plantFaults);
+    await app.page.evaluate(plantFaintFields);
     await app.page.evaluate(() => fetch("./missing.js").then(() => undefined));
+    assert.ok(await app.page.evaluate(liesOver, ["#planted-veil", "#planted-veiled"] as const));
+    assert.ok(await app.page.evaluate(liesOver, ["#planted-menu", "#planted-covered"] as const));
     const faults = [...(await measure(app.page)), ...problems];
     const expected = [
       /^2 first-level headings/,
       /^Text under 12 px/,
       /^Weight 700 outside the open application's role: "Bold words"/,
       /machine's form: "Applied 2026-11-17"/,
-      /^axe color-contrast/,
+      /^axe color-contrast: /,
       /^axe color-contrast \(could not decide: emptyValue\).*#planted-faint/,
       /^axe color-contrast \(could not decide: emptyValue\).*#planted-veiled/,
+      /^Text under 4\.5 to 1: #planted-covered is rgb\(230, 230, 230\) on /,
       /^axe button-name/,
       /^Cut off or scrolls sideways: p "A line far too long/,
       /^Cut at its beginning: p "An English title"/,
@@ -387,15 +385,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
   }
 });
 
-/** Whether the open menu lies over the middle of the message box's field. */
-function menuCoversMessageBox(): boolean {
-  const box = document.querySelector("#composer")?.getBoundingClientRect();
-  if (box === undefined) return false;
-  const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-  return top?.closest("[role=menu]") instanceof Element;
-}
-
-void test("an empty field the person's menu covers is left out", LIMIT, async () => {
+void test("an empty field the person's menu covers is weighed by the pass", LIMIT, async () => {
   const app = await startApp(freshFolder("measured-covered"), {
     language: "ar",
     appearance: "light",
@@ -407,7 +397,7 @@ void test("an empty field the person's menu covers is left out", LIMIT, async ()
     await shown(app.page.locator("[data-overlay]"));
     await app.page.locator("[data-overlay] [data-part=person]").click();
     await shown(app.page.getByRole("menu"));
-    assert.ok(await app.page.evaluate(menuCoversMessageBox), "The menu covers the field");
+    assert.ok(await app.page.evaluate(liesOver, ["[role=menu]", "#composer"] as const));
     assert.deepEqual(await measure(app.page), []);
   } finally {
     await app.close();

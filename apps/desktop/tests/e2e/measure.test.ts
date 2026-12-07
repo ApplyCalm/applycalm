@@ -7,7 +7,7 @@ import {
   nameFaults,
   overlapFaults,
   popupFaults,
-  shortTextFaults,
+  unjudgedFaults,
   structureFaults,
   textFaults,
 } from "./measure.ts";
@@ -142,12 +142,12 @@ void test("a popup over the browser's page is a fault", () => {
 void test("short text axe cannot judge is measured here, at 4.5 to 1", () => {
   const white = "rgb(255, 255, 255)";
   assert.deepEqual(
-    shortTextFaults([{ target: "dd", color: "rgb(0, 0, 0)", background: white }]),
+    unjudgedFaults([{ target: "dd", color: "rgb(0, 0, 0)", background: white }]),
     [],
   );
   assert.equal(
-    shortTextFaults([{ target: "dd", color: "rgb(150, 150, 150)", background: white }]).length,
+    unjudgedFaults([{ target: "dd", color: "rgb(150, 150, 150)", background: white }]).length,
     1,
   );
-  assert.equal(shortTextFaults([{ target: "dd", color: "", background: white }]).length, 1);
+  assert.equal(unjudgedFaults([{ target: "dd", color: "", background: white }]).length, 1);
 });

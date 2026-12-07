@@ -164,17 +164,15 @@ interface AxeFinding {
 
 interface AxeResult {
   readonly findings: readonly AxeFinding[];
-  /** Text axe would not judge because it is one or two characters, such as a count. */
-  readonly shortText: readonly string[];
+  /** Text axe would not judge: one or two characters, or an empty field under a menu. */
+  readonly unjudged: readonly string[];
 }
 
-/** Short text that axe would not judge needs 4.5 to 1, as any other text. */
-export function shortTextFaults(found: readonly TextColours[]): string[] {
+/** Text that axe would not judge needs 4.5 to 1, as any other text. */
+export function unjudgedFaults(found: readonly TextColours[]): string[] {
   return found
     .filter((text) => (contrast(text.color, text.background) ?? 0) < 4.5)
-    .map(
-      (text) => `Short text under 4.5 to 1: ${text.target} is ${text.color} on ${text.background}`,
-    );
+    .map((text) => `Text under 4.5 to 1: ${text.target} is ${text.color} on ${text.background}`);
 }
 
 interface AxeRule {
@@ -215,14 +213,14 @@ export async function axeFindings(page: Page): Promise<AxeResult> {
     const result = await window.axe.run(context, { runOnly: { type: "tag", values: tags } });
     // Text an open menu or the sidebar covers cannot be seen, so axe cannot weigh its colours
     // (bgOverlap). The text on top is measured, and so is text that shows through. Short text
-    // is measured by shortTextFaults.
-    const shortText = result.incomplete
+    // is measured by unjudgedFaults.
+    const unjudged = result.incomplete
       .flatMap((rule) => rule.nodes)
       .filter((node) => node.any[0]?.data?.messageKey === "shortTextContent")
       .map((node) => node.target.join(" "));
-    // axe names an empty field it could not weigh emptyValue, whatever stopped it. It is left out
-    // only when the part on top at its middle is in an open menu, dialog or sidebar sheet, the
-    // popups of popupsAndPage. Under any other part, such as a see-through layer, it is a finding.
+    // axe names an empty field it could not weigh emptyValue, whatever stopped it. When the part
+    // on top at its middle is in a menu the field is not in, unjudgedFaults weighs the field. Under
+    // any other part, such as a see-through layer or the sidebar sheet, it is a finding.
     const undecided = result.incomplete
       .map((rule) => ({
         ...rule,
@@ -238,8 +236,10 @@ export async function axeFindings(page: Page): Promise<AxeResult> {
           if (fields.length !== 1 || field === undefined) return true;
           const box = field.getBoundingClientRect();
           const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-          const popup = top?.closest("[role=menu], [role=dialog], [data-overlay]") ?? null;
-          return popup === null || popup.contains(field);
+          const menu = top?.closest("[role=menu]") ?? null;
+          if (menu === null || menu.contains(field)) return true;
+          unjudged.push(selector);
+          return false;
         }),
       }))
       .filter((rule) => rule.nodes.length > 0)
@@ -251,7 +251,7 @@ export async function axeFindings(page: Page): Promise<AxeResult> {
       id: rule.id,
       targets: rule.nodes.map((node) => node.target.join(" ")),
     }));
-    return { findings, shortText };
+    return { findings, unjudged };
   });
 }
 
@@ -271,8 +271,7 @@ export async function measureWithParts(
     page.evaluate(icons),
     axeFindings(page),
   ]);
-  const shortColours =
-    axe.shortText.length === 0 ? [] : await page.evaluate(textColours, axe.shortText);
+  const unjudged = axe.unjudged.length === 0 ? [] : await page.evaluate(textColours, axe.unjudged);
   return {
     parts: found.parts,
     faults: [
@@ -290,7 +289,7 @@ export async function measureWithParts(
       ...iconFaults(iconList, rtl),
       ...popupFaults(open.popups, open.page),
       ...axe.findings.map((rule) => `axe ${rule.id}: ${rule.targets.join(", ")}`),
-      ...shortTextFaults(shortColours),
+      ...unjudgedFaults(unjudged),
     ],
   };
 }
