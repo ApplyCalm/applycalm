@@ -98,6 +98,7 @@ Now: `version-stop`: a stopped run stops `codex --version` (Next 85).
 84. Let a CV import stop during its catalog read: `findEntries` (`cv-import-run.ts`) cannot be interrupted (council on 155).
 85. Done (157).
 86. Show on My profile the bullets an import kept on a job itself, not "No entries yet" (156).
+87. Let Settings' `codex --version` (`readVersionLine`) stop with its probe; it has only Node's timer (157).
 
 ## Questions
 
@@ -147,4 +148,3 @@ Each one waits for the owner.
 ## Log
 
 - 2026-12-07 A stopped run stops Codex's `--version` check, and its 5 s limit runs on the run's clock.
-- 2026-12-07 A job dated by its end alone shows that year on the import's review, My profile and its entry forms, and sorts by it.
