@@ -80,10 +80,12 @@ function jobsAt(org: string, here: readonly ProposedEntry[], stored: readonly St
     (entry) => entry.type === "role" && same(entry.org) === same(org),
   );
   const given = here.filter((found) => found.type === "role");
-  // A job My profile holds keeps its own dates, as the review shows it and the save files under it.
+  // A job My profile holds with a start keeps its dates, as the review shows them and the save
+  // files under it; with no start, the files' dates say more.
   const proposed = given.map((role): Placing => {
     const held = heldAs(role, heldRoles);
-    return { role, held, dates: held ?? role, entries: [] };
+    const dates = held !== undefined && held.startDate !== null ? held : role;
+    return { role, held, dates, entries: [] };
   });
   const taken = new Set(proposed.map((job) => job.held));
   const others = heldRoles

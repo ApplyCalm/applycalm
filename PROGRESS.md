@@ -92,7 +92,7 @@ Now: #153 (`import-current-role`): the CV import tool says how to write a date. 
 78. Keep in `agentUsed` the effort and speed Codex says a turn used, not what the pick asked, so a config's Fast and a picked Standard differ (council and CodeRabbit on 151).
 79. Done (152, 153).
 80. Map a Codex reply to `client.request` or an event `runTurn` cannot read to a reason, as #152 does for the catalog, and give `codex debug models --bundled` a time limit (council on 152).
-81. Show the agent's words when a CV import ends with no proposal (live run on 151): two of 20 imports on 2026-12-07 did, one with no tool call.
+81. Show the agent's words when a CV import ends with no proposal (live run on 151): two of 21 imports on 2026-12-07 did, one with no tool call.
 82. Show the year of a job dated by its end alone in `JobYears`, `JobEntries` and `OwnerLine`, and order `listEntries` by it (council on 153).
 83. Fix what the council on #153 found outside it, listed under Dismissed in its text: a certificate renewal, `roleId` in matching, two jobs joining one undated job, an end past the stored end, a start after the end, a title-only edit's month, an undated job opening as current, and منذ and حاليًا in the tool's words (rule 28).
 
