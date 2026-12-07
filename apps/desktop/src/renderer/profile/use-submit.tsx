@@ -47,8 +47,13 @@ export function useSubmit<I, K extends string>(
   return { problems, failed, onSubmit };
 }
 
-/** Each problem in the person's language, or undefined for a field with none. */
-export function useProblemText(): (problem: Problem | undefined) => string | undefined {
+/**
+ * Each problem in the person's language, or undefined for a field with none. A text past `max`
+ * characters is too long.
+ */
+export function useProblemText(
+  max = ENTRY_TEXT_MAX,
+): (problem: Problem | undefined) => string | undefined {
   const { t } = useTranslation();
   const language = useLanguage();
   return (problem) => {
@@ -56,8 +61,8 @@ export function useProblemText(): (problem: Problem | undefined) => string | und
     if (problem === "year") return t("form.year", { example: year(2022, language) });
     if (problem === "toMissing") return t("job.toMissing");
     if (problem === "toBeforeFrom") return t("job.toBeforeFrom");
-    // Only an entry's text has a length the person can reach.
-    if (problem === "tooLong") return t("form.tooLong", { max: count(ENTRY_TEXT_MAX, language) });
+    // Only the text of an entry or of a job's own work has a length the person can reach.
+    if (problem === "tooLong") return t("form.tooLong", { max: count(max, language) });
     return undefined;
   };
 }
