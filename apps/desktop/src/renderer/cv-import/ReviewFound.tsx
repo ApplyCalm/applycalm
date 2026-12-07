@@ -185,7 +185,11 @@ function Groups({ title, groups, ...rest }: GroupsProps) {
   return (
     <Section title={title}>
       {groups.map((group) => (
-        <FoundJobEntries key={`${group.org} ${group.role} ${group.from}`} group={group} {...rest} />
+        <FoundJobEntries
+          key={`${group.org} ${group.role} ${group.from} ${group.to}`}
+          group={group}
+          {...rest}
+        />
       ))}
     </Section>
   );
