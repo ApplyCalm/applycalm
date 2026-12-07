@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -17,12 +18,15 @@ import {
   deleteAccountFolder,
   envFor,
   makeAccount,
+  removeAccount,
   renameAccount,
   roomForAccount,
   runAccount,
   withAccount,
   withoutAccount,
 } from "../../src/main/codex-accounts.ts";
+import { codexSignIns } from "../../src/main/codex-sign-ins.ts";
+import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { MAX_CODEX_ACCOUNTS, type Settings } from "../../src/shared/settings.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-codex-accounts-"));
@@ -144,6 +148,24 @@ void test("removing an account with a named home leaves that home as it was", as
   withoutAccount(settings, id);
   await deleteAccountFolder(data, id);
   assert.equal(existsSync(join(named, "auth.json")), true);
+});
+
+void test("a Remove whose delete fails keeps the account, so Remove can run again", async () => {
+  const data = freshData();
+  const { settings, id } = await added(data, BASE, "Work");
+  const keeper = settingsKeeper(join(data, "settings.json"), settings);
+  const accounts = join(data, "codex-accounts");
+  // A folder the person cannot write to keeps the account's folder in it.
+  chmodSync(accounts, 0o500);
+  try {
+    await assert.rejects(removeAccount(data, keeper, codexSignIns(), id));
+  } finally {
+    chmodSync(accounts, 0o700);
+  }
+  assert.deepEqual(keeper.current().codexAccounts, [{ id, name: "Work" }]);
+  const left = await removeAccount(data, keeper, codexSignIns(), id);
+  assert.deepEqual(left.codexAccounts, []);
+  assert.equal(existsSync(join(accounts, id)), false);
 });
 
 void test("rename trims the new name, and an account that is not there is an error", async () => {

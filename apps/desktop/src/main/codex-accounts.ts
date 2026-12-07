@@ -9,7 +9,9 @@ import {
   MAX_CODEX_ACCOUNTS,
   type Settings,
 } from "../shared/settings.ts";
+import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { isMissing, isNotFolder } from "./file-errors.ts";
+import type { SettingsKeeper } from "./settings-store.ts";
 
 /** One folder per account in ApplyCalm's data folder: the home it made, and the provider confirmed. */
 const accountFolder = (data: string, id: string) => join(data, "codex-accounts", id);
@@ -153,4 +155,21 @@ export function withoutAccount(settings: Settings, id: string): Settings {
   accountIn(settings, id);
   const kept = settings.codexAccount === id ? chooseAccount(settings, null) : settings;
   return { ...kept, codexAccounts: accountsOf(kept).filter((account) => account.id !== id) };
+}
+
+/**
+ * Removes the account `id`: its sign-in, its folder and its place in the settings. The settings
+ * keep the account until its folder is gone, so a Remove that failed can run again.
+ */
+export function removeAccount(
+  data: string,
+  keeper: SettingsKeeper,
+  signIns: CodexSignIns,
+  id: string,
+): Promise<Settings> {
+  accountIn(keeper.current(), id);
+  return signIns.removing(id, async () => {
+    await deleteAccountFolder(data, id);
+    return keeper.edit((current) => withoutAccount(current, id));
+  });
 }
