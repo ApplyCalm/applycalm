@@ -63,9 +63,9 @@ export function freshFolder(name: string): string {
 
 export interface RunningApp {
   readonly page: Page;
-  /** Quits the app as the system does, with SIGTERM, and fails when it had to be killed. */
+  /** Quits the app as the system does, with SIGTERM, and fails unless it quit by itself with 0. */
   readonly close: () => Promise<void>;
-  /** Waits until the app has quit by itself, as after its window closed, and fails if it does not. */
+  /** Waits until the app has quit by itself with 0, as after its window closed, or fails. */
   readonly quits: () => Promise<void>;
 }
 
@@ -270,25 +270,33 @@ function exitedWithin(child: ChildProcess, ms: number): Promise<boolean> {
   ]);
 }
 
-/** Stops the app, and answers whether it quit by itself after SIGTERM, not killed after 10 s. */
-async function stop(child: ChildProcess, browser: Browser | undefined): Promise<boolean> {
+/** How `child` ended: "quit" when it exited with 0, or what it ended with. */
+const endingOf = (child: ChildProcess): string =>
+  child.exitCode === 0 ? "quit" : `ended with ${String(child.signalCode ?? child.exitCode)}`;
+
+/** Stops the app, and answers how it ended, as `endingOf` says, unless it was killed after 10 s. */
+async function stop(child: ChildProcess, browser: Browser | undefined): Promise<string> {
   await browser?.close();
-  if (child.exitCode !== null || child.signalCode !== null) return true;
+  if (child.exitCode !== null || child.signalCode !== null) return endingOf(child);
   child.kill("SIGTERM");
-  const quit = await exitedWithin(child, 10_000);
-  if (!quit) child.kill("SIGKILL");
-  return quit;
+  if (await exitedWithin(child, 10_000)) return endingOf(child);
+  child.kill("SIGKILL");
+  return "was still running 10 s after SIGTERM, and was killed";
 }
 
-/** Fails unless the app quit by itself. A quit that hangs fails a test, as it would fail a person. */
-function quitOrFail(quit: boolean): void {
-  if (!quit) throw new Error("The app was still running 10 s after SIGTERM, and was killed");
+/**
+ * Fails unless the app quit by itself with 0. A quit that hangs fails a test, as it would fail a
+ * person, and so does a crash after the last thing a test reads.
+ */
+function quitOrFail(ending: string): void {
+  if (ending !== "quit") throw new Error(`The app ${ending}`);
 }
 
-/** Waits up to STEP_MS for `child` to quit by itself. */
+/** Waits up to STEP_MS for `child` to quit by itself, and fails unless it quit with 0. */
 const quitsBy = (child: ChildProcess) => async () => {
   if (!(await exitedWithin(child, STEP_MS)))
     throw new Error(`The app was still running ${String(STEP_MS)} ms after it was to quit`);
+  quitOrFail(endingOf(child));
 };
 
 /**
@@ -388,10 +396,10 @@ export async function startApp(
     await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
     const opened = browser;
     const close = async () => {
-      const quit = await stop(child, opened);
+      const ending = await stop(child, opened);
       // A test that cues a failure reads the log itself.
       if (cues.APPLYCALM_FAIL === undefined) assertNoErrorsLogged(userData);
-      quitOrFail(quit);
+      quitOrFail(ending);
     };
     return { page, close, quits: quitsBy(child) };
   } catch (error) {
@@ -423,11 +431,11 @@ export async function startDevApp(
     const page = windowPage(browser);
     const opened = browser;
     const close = async () => {
-      const quit = await stop(child, opened);
+      const ending = await stop(child, opened);
       // A dev build keeps its data in a folder of its own (main.ts). A test that cues a failure
       // reads the log itself.
       if (cues.APPLYCALM_FAIL === undefined) assertNoErrorsLogged(`${userData} Dev`);
-      quitOrFail(quit);
+      quitOrFail(ending);
     };
     return { page, close, quits: quitsBy(child) };
   } catch (error) {

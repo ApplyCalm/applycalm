@@ -129,11 +129,12 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     return { kind: "found", review: answer.review };
   };
 
-  const confirmProvider = async (files: readonly ImportFileText[]): Promise<FindResult> => {
+  const confirmProvider = (files: readonly ImportFileText[]): Promise<FindResult> => {
     const ask = asked;
     const stop = begin();
-    await confirmAsk(ask, options.settings());
-    return runs.track(look(files, stop));
+    // Once the app quits, a run's signal is stopped from the start, and a quit waits for no write.
+    const kept = stop.aborted ? Promise.resolve() : confirmAsk(ask, options.settings());
+    return runs.track(kept.then(() => look(files, stop)));
   };
 
   const save = async (input: ImportSave): Promise<SaveResult> => {
