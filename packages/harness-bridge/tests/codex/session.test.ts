@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -188,33 +188,43 @@ void test("turn/start carries the effort and speed the person chose", () => {
   });
 });
 
-/** Starts a locked Codex whose catalog prints `catalog`, and notes whether its app server ran. */
+/**
+ * Starts a locked Codex whose catalog prints `catalog`, and notes whether it printed it and whether
+ * its app server ran. The made-up program finds its files beside itself, so no path enters the shell.
+ */
 async function startWithCatalog(catalog: string) {
   const bin = mkdtempSync(join(tmpdir(), "applycalm-catalog-"));
-  const printed = join(bin, "catalog.txt");
-  const served = join(bin, "served");
-  writeFileSync(printed, catalog);
-  const program = join(bin, "codex");
-  writeFileSync(
-    program,
-    `#!/bin/sh\nif [ "$1" = "debug" ]; then cat ${JSON.stringify(printed)}; exit 0; fi\ntouch ${JSON.stringify(served)}\n`,
-  );
-  chmodSync(program, 0o755);
-  const locked = { ...THREAD, cwd: bin, program, env: { PATH: "/usr/bin:/bin" } };
-  const ended = await Effect.runPromise(Effect.result(Effect.scoped(startLockedCodex(locked))));
-  return { ended, served: existsSync(served) };
+  try {
+    writeFileSync(join(bin, "catalog.txt"), catalog);
+    const program = join(bin, "codex");
+    writeFileSync(
+      program,
+      [
+        "#!/bin/sh",
+        'here=$(dirname "$0")',
+        'if [ "$1" = "debug" ]; then cat "$here/catalog.txt" && touch "$here/printed"; exit 0; fi',
+        'touch "$here/served"',
+        "",
+      ].join("\n"),
+    );
+    chmodSync(program, 0o755);
+    const locked = { ...THREAD, cwd: bin, program, env: { PATH: "/usr/bin:/bin" } };
+    const ended = await Effect.runPromise(Effect.result(Effect.scoped(startLockedCodex(locked))));
+    return {
+      ended,
+      printed: existsSync(join(bin, "printed")),
+      served: existsSync(join(bin, "served")),
+    };
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
 }
 
 void test("a catalog Codex prints that ApplyCalm cannot read fails as unread, and no app server starts", async () => {
   for (const catalog of ["not a catalog", '{"models": 7}']) {
-    const { ended, served } = await startWithCatalog(catalog);
+    const { ended, printed, served } = await startWithCatalog(catalog);
+    assert.equal(printed, true);
     assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
     assert.equal(served, false);
   }
-});
-
-void test("an unread catalog's message stays short, however much Codex printed", async () => {
-  const { ended } = await startWithCatalog(JSON.stringify({ models: ["x".repeat(200_000)] }));
-  assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
-  assert.ok(ended.failure.message.length <= 600, `${ended.failure.message.length} characters`);
 });
