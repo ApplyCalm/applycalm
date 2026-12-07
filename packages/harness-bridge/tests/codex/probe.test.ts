@@ -265,7 +265,11 @@ async function hangOnVersion(then: "time limit" | "stop") {
         return { ended: yield* Fiber.await(checking), early: before };
       }).pipe(Effect.provide(TestClock.layer())),
     );
-    await until(() => isGone(Number(readFileSync(pidFile, "utf8").trim())));
+    // A command that never started wrote no pid; its exit says why.
+    if (existsSync(pidFile)) {
+      const pid = Number(readFileSync(pidFile, "utf8").trim());
+      await until(() => isGone(pid));
+    }
     return { ended, early, stopped: existsSync(join(bin, "stopped")) };
   } finally {
     rmSync(bin, { recursive: true, force: true });
@@ -274,7 +278,7 @@ async function hangOnVersion(then: "time limit" | "stop") {
 
 void test("a `codex --version` that does not answer in 5 s fails as no Codex, and stops", async () => {
   const { ended, early, stopped } = await hangOnVersion("time limit");
-  assert.equal(early, undefined, "the check ended before its 5 s");
+  assert.equal(early, undefined, `the check ended before its 5 s: ${String(early)}`);
   const failure = Exit.isFailure(ended) ? Cause.squash(ended.cause) : undefined;
   assert.ok(failure instanceof CodexNotFound, String(ended));
   assert.match(failure.message, /^No answer to --version in 5000 ms$/);
