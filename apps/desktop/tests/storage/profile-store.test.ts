@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addCv } from "@applycalm/core/cvs";
 import { addEntry, type Entry, listEntries } from "@applycalm/core/profile";
 import { storageLayer } from "@applycalm/core/storage";
@@ -18,10 +17,9 @@ import {
   saveJobWork,
   saveStudy,
 } from "../../src/main/profile-store.ts";
+import { testFolder } from "./folder.ts";
 
-// Each test's database, in a folder of the build output that git ignores (AGENTS.md, rule 1).
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "storage-tests");
-mkdirSync(runs, { recursive: true });
+const runs = testFolder("profile-store");
 const fresh = () => mkdtempSync(join(runs, "profile-store-"));
 const run = <A, E>(folder: string, body: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(Effect.provide(body, storageLayer(folder)));

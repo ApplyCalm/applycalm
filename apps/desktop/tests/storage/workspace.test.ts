@@ -1,17 +1,15 @@
 // The workspace holds the person's profile, CVs, applications and downloads, so only they may open
 // it, as the error log's folder (Next 66). The folder's mode guards the files in it.
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { chmodSync, existsSync, mkdtempSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { listEntries } from "@applycalm/core/profile";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { testFolder } from "./folder.ts";
 
-// Each test's folder, in the build output that git ignores (AGENTS.md, rule 1).
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "storage-tests");
-mkdirSync(runs, { recursive: true });
+const runs = testFolder("workspace");
 const modeOf = (path: string) => statSync(path).mode & 0o777;
 
 void test("a new workspace folder is the person's alone, and its database opens in it", async () => {

@@ -3,18 +3,16 @@
 // held.e2e.ts and held-line.e2e.ts send one.
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication } from "@applycalm/core/applications";
 import { runsOf, startRun } from "@applycalm/core/runs";
 import { heldLines } from "../../src/main/held-lines.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { testFolder } from "./folder.ts";
 
-// Each test's database, in a folder of the build output that git ignores (AGENTS.md, rule 1).
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "storage-tests");
-mkdirSync(runs, { recursive: true });
+const runs = testFolder("held-lines");
 
 // Made-up data only (AGENTS.md, rule 8).
 const SITE = "apply.workable.example";

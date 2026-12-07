@@ -2,11 +2,10 @@
 // Journey B step 10): the daily check asks only about a posting due, and a closed one settles its
 // application. Claude chose these while the owner was away (PROGRESS, Questions 24).
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { moveApplication } from "@applycalm/core/tracking";
@@ -14,10 +13,7 @@ import { Effect, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { postingWatch } from "../../src/main/posting-watch.ts";
-
-// Each test's database, in a folder of the build output that git ignores (AGENTS.md, rule 1).
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "storage-tests");
-mkdirSync(runs, { recursive: true });
+import { testFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8). 2026-12-03 at 14:00 UTC.
 const NOW = Date.UTC(2026, 11, 3, 14, 0);
@@ -47,6 +43,8 @@ after(() => {
   server.closeAllConnections();
   server.close();
 });
+// Made once the server listens, so its removal comes after the server has closed.
+const runs = testFolder("posting-watch");
 
 /** A workspace in a new folder whose clock reads `clock.now`, as the app's own runs work in it. */
 function workspaceAt(clock: { now: number }) {
