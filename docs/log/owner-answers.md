@@ -1,0 +1,219 @@
+# The owner's answers of 2026-12-07
+
+The questions that waited in [PROGRESS.md](../../PROGRESS.md), each as it stood, with what the owner chose. Claude asked them with the question tool. The owner also chose to review the waiting pictures on one local page (Next 102), to do the three Phase 0 checks of Next 1 later, and to have the small fixes built first (Next 52 and 99 to 101).
+
+## Question 1
+
+Keep or change five choices Claude made on 2026-12-01 and 2026-12-02 while building the tab. The tab keeps Electron's own user agent, as "does not disguise itself" reads, where T3 Code gives Chrome's. An address with no scheme opens over https, and words that are not an address open nothing, since the app has no search. A page that does not open says "This page did not open" in the page area, and a bridge that fails says "The browser did not answer", in the style of the approved "No page open". Closing or adding a tab is off until something answers it, as "Save this job" is, and an off button loses its accent. The tab keeps its page while the person visits Settings or another page of the app, and the pane asks the main process for it when it comes back.
+
+Answer: The tab gives Chrome's user agent, as T3 Code's does, and the README's line about not disguising the browser is reworded (Next 97). The owner keeps the other four choices as built.
+
+## Question 2
+
+Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The owner chose on 2026-11-30 to send them later. The answer is needed before Phase 2.
+
+Answer: The owner has written to Anthropic, and said that doing what T3 Code does with Claude Code is fine.
+
+## Question 5
+
+Keep or change the shapes Claude gave the profile's storage on 2026-12-02, where ARCHITECTURE §6.2 names a column and not what it holds. `links_json` is a list of addresses. `work_auth_json` is a list of lines, one for each country, in the person's words. `preferences_json` maps a name to a value, both text, and `languages_json` is a list of names. A date is a year or a year and a month, such as 2023 or 2023-04, and an entry with no end date is one the person still holds, or one with a single date. Entries list the latest start first, and those with no date last. The profile's id is always 1, because a person keeps one profile.
+
+Answer: The owner keeps these choices as built.
+
+## Question 6
+
+Say whether a CV may show an entry whose "use in CVs" is off. `addCv` keeps any entry of the profile today, as ARCHITECTURE §6.2 says nothing more. Claude recommends refusing one, so the agent never cites, in a tailored CV, an entry the person kept out of CVs.
+
+Answer: Refuse it. A CV never holds an entry kept out of CVs (Next 98).
+
+## Question 7
+
+Keep or change three choices Claude made on 2026-12-02 for the CV engine, where ARCHITECTURE §7 leaves them open. A CV that a patch changes has a summary, a list of skills and its entries' bullets, and keeps any other field as it is. Neither §6.2's `cvs` table nor the drawn CV has a list of skills, so `reorder_skills` needs one: Claude recommends adding `skills_json` to `cvs` when the CV screen is built. Every patch cites at least one entry, `reorder_skills` too, as §7 says of each patch. A rewritten bullet must cite its own entry, so one job's facts never land under another. Separately, the approved CV changes mark a line as added, removed or rewritten (`preview/model.ts`), while §7's three patches can only rewrite one. Claude recommends adding `add_bullet` and `remove_bullet` to §7, each citing its entry, before the tool is built; the owner decides, since the design and the spec disagree.
+
+Answer: Add `add_bullet` and `remove_bullet` to §7, each citing its entry, and add `skills_json` to `cvs` when the CV screen is built (Next 98). The owner keeps the other choices as built.
+
+## Question 8
+
+Keep or change four choices Claude made in the action guard on 2026-12-02 while the owner slept. The restricted list holds `linkedin.com` and `indeed.com` with their subdomains, and no other domain such as `indeed.co.uk`. Every act of typing needs the page's host to be one the person confirmed, not only typing profile data, because the guard cannot tell which text came from the profile. A confirmed host matches exactly, so `www.` and the bare domain are two hosts. Only moving keys are pressed (Tab, the arrows, Home, End, Escape), so Space and Enter always go to the person.
+
+Answer: The owner removes the block on LinkedIn and Indeed: the agent may read and fill forms there as on any other site (Next 96). The owner keeps the other three choices: every act of typing needs a confirmed host, a confirmed host matches exactly, and only moving keys are pressed. Asked the same day, the owner also kept the first promise: only the person presses Submit.
+
+## Question 9
+
+Approve or change the 48 pictures of the run's states, from `workspace/kestrel/reading`, `failed`, `stopped`, `refused`, `restricted` and `provider` in the measured pass, and keep or change the choices Claude made in them from the night of 2026-12-02. While the agent only reads, the browser's mark says "Agent is reading". The header leaves out its row of facts until one is known. "Not this site" withdraws the route that named the site. A LinkedIn or Indeed link keeps the new application, with a card that names the site's host, such as linkedin.com, and asks for the company and role; its "Find the job" is off, without its accent, until web search comes (Next 41). A turn the app stops because another one starts says Codex stopped, not the person.
+
+Answer: The owner keeps these choices as built. The LinkedIn and Indeed card goes with Next 96. The pictures still wait.
+
+## Question 10
+
+Say what counts as a host "a search result names" for layer 1 (Next 41). Codex 0.173.0 tells the app a web search's query and its action: a search, a page it opened with that page's address, or a find in a page. It never sends the results. Claude recommends counting the host of a page the search opened, which is the nearest thing ApplyCalm can see. Claude parked Next 41 until the owner decides.
+
+Answer: Count the host of a page the search opened (Next 41).
+
+## Question 11
+
+Keep or change the choices Claude made on 2026-12-03 for the fit card's CV, where ARCHITECTURE §7 step 2 leaves them open. The agent proposes one of the person's CVs with one to six reasons, each one line in the person's language, kept as an event of its run beside the job's fit from `ac_job_record`. A run proposes a CV only once it has a route, and on the employer's site only once the person confirmed its host. The card waits on the person, and the run proposes no other CV, before their answer or after it. Only the person's choice sets the application's CV, and it marks that CV as last used. The agent reads each CV without the entries kept out of CVs, as Question 6 recommends. The tools are named `ac_resume_list` and `ac_resume_propose`, after `ac_resume_propose_diff`.
+
+Answer: The owner keeps these choices as built.
+
+## Question 12
+
+Keep or change the choices Claude made on 2026-12-03 for the turn after the site, where no spec decides them. ApplyCalm picks the next turn, not the agent: the first turn until the job and its route are kept and the site confirmed, then a fit turn that proposes the CV. A yes on the site card, Try again and the provider's confirmation each start the turn that is due, and a first turn that ends well on a job board or email route goes on to the fit turn. With no CV, no turn starts, and the feed says to add one, with Try again. Skip moves the application to Archived. Tailor and fill starts the tailoring turn (Questions 13). The 16 pictures of `workspace/kestrel/nocv` and `skipped` in the measured pass wait for the owner too.
+
+Answer: The owner keeps these choices as built. The pictures still wait.
+
+## Question 13
+
+Keep or change tailoring's core, as Claude built it on 2026-12-03. The tailoring turn is due after Tailor and fill, a job is tailored once, and its one tool is `ac_resume_propose_diff`. The changes a turn proposed last wait on the person even when it ended early. A change may cite only an entry kept for CVs (Question 6). The approval keeps the changes kept, by place, and the PDF's name. The card and the PDF take one list of skills: the CV's entries' skills, each once. Drawn in `workspace/kestrel/tailored`, `unchanged` and `notSaved`, whose 24 pictures wait: each change is a rewritten line, or an added summary, since Question 7 is open; a line is marked whole, not word by word as §7 says; Approve CV saves the PDF, which the run's line then shows. A fit turn at work at Tailor and fill goes on to tailoring when it ends well; a tailoring turn with no call found nothing to change. A change that no longer fits the CV, as after an edit of My profile, shows nowhere, and Approve CV refuses one kept. Approve CV writes `resume.pdf`, `resume.json` (the CV as printed and the card as approved) and `resume.docx` for an Arabic CV.
+
+Answer: The owner keeps these choices as built. The pictures still wait.
+
+## Question 14
+
+Keep or change what Claude chose on 2026-12-03 once the owner's order ended with tailoring. Filling comes next (ROADMAP Phase 1 step 1). After Approve CV the fill turn is due, on the confirmed employer's site only; a board or email route waits for Journey C. Tab ownership (ARCHITECTURE §4.3) comes first: Take control, or the person's click or key in the tab, ends a fill turn as Stop does, and Hand back starts it again from the page as it is. `ac_handoff` takes no tab id and ends the turn. The ready card counts the fields ApplyCalm saw the agent fill, as from the profile or a saved answer only when the value matches one, each once by its label, and shows only once the agent attached a CV (Next 51). Drawn in `workspace/kestrel/filling`, `took` and `handedOver`, whose 24 pictures wait: one step row names the fields filled; Take control ends the turn with a quiet note and no Try again; a handoff shows the agent's words, waits as "Form needs you", and offers no main action. A pressed button or key in the tab, outside the agent's acts, gives the tab to the person, and pointer moves and the wheel do not, as in T3 Code. Input during an act, up to five seconds, is the act's, and an act already running when the tab passes finishes. A button the guard refuses gives the person the tab at once, as the owner chose on 2026-12-04 (Next 14). Hand back puts a handed-over application back in progress and starts the fill turn, and shows whenever the fill is due and no turn works. The browser bar does not take the tab from a filling agent; Claude recommends it does (Next 52).
+
+Answer: The owner keeps these choices as built. The browser bar takes the tab from a filling agent, as Claude recommended (Next 52). The pictures still wait.
+
+## Question 15
+
+Keep or change what Claude chose on 2026-12-03 for the question cards (PRD, Journey B step 7). `ac_ask_user` answers at once and the turn ends on the card, as in the approved Saffron and Fernbrook pictures, though ARCHITECTURE §3.6 said "Pause". The agent may ask several questions in one turn, each its own card, and the fill goes on once all are answered; no picture shows two cards waiting. A question the application already has is refused, with the answer once given. A handoff ready to submit while a question waits leaves the application waiting on the person. A saved answer is kept once per question, by its words, in the language its letters show. A filled field counts as answered when its value matches a card's answer, and as saved when it matches a saved answer. The tools tell the agent to type a saved answer only in the form's language and to offer one in another as a translated draft (§12.4), to send a sensitive field to `ac_handoff`, never to a card, and to end the turn after its questions. The fill prompt types the person's answers as data, looks for a saved answer before it asks, asks only about a required field, and hands over once no required field is empty. On the card Send is off while the answer is empty, and Go to question focuses the first card that waits. An answer sent while the turn ends waits for it, then the fill goes on. The agent's last words come after the card, unlike the Saffron picture (Questions 21). A question about this job only offers no saving, drawn in `workspace/kestrel/asked`, whose 8 pictures wait. `ac_handoff`'s `unknown_question` now names only what a card cannot take, such as a file other than the CV.
+
+Answer: The owner keeps these choices as built. The pictures still wait.
+
+## Question 16
+
+Keep or change what Claude chose on 2026-12-03 for tracking (PRD, Journey B step 9). A new table, `status_moves`, keeps each status the person chooses, by Mark as applied, Move to or Skip, for the record's Activity; the agent's changes are not kept there. A move to Applied sets `applied_at`. A move out of In progress, Needs you and Ready to submit stops the agent's turn, and no turn is due until the person moves it back, which starts nothing; a fit card they skipped then waits again under the status they chose, where a fit card otherwise sets Needs you (Next 13). A row in those three statuses opens the Workspace, so `applications-live.e2e.ts` no longer expects one chosen in place; any other row opens its record. The record's CV is the one the approved tailoring changed, as version 1; its answers are those given on cards (Questions 18); its job is job.md's text. It shows the CV and answers even when the person never applied; Claude recommends keeping that. Mark as applied shows only on a form ready to submit, so a board or email route reaches Applied through Move to.
+
+Answer: The owner keeps these choices as built. The record shows the CV and answers even when the person never applied.
+
+## Question 17
+
+Keep or change what Claude chose on 2026-12-03 for Saved answers (PRD, Screens). The page lists the answers the agent may type, the newest change first, each in full. Search keeps those that hold every word typed, as T3 Code's search does. An edit changes only the answer, and takes its language from its letters. Remove deletes the answer. Nothing adds one by hand. The search box has no visible label, as in T3 Code. Its 64 pictures wait for the owner.
+
+Answer: The owner keeps these choices as built. The pictures still wait.
+
+## Question 18
+
+Keep or change what Claude chose on 2026-12-03 for `answers.json` (ARCHITECTURE §6.1, "every answer entered"): it holds the answers the person gave on question cards, rewritten after each. A field the agent filled from the profile or a saved answer is not in it.
+
+Answer: The owner keeps these choices as built.
+
+## Question 19
+
+Keep or change what Claude chose on 2026-12-03 for the message box (`docs/T3_FEATURES.md` §3, P1). Core keeps each message, the feed shows it at its time, and every later turn reads them all. Send starts the turn that is due, as Try again does, but nothing while a turn works, a card waits or the fill waits for Hand back. The agent never types a fact only a message holds, nor adds one to a CV. The box keeps whatever the person types, sensitive or not, and every later turn sends it to the provider.
+
+Answer: The owner keeps these choices as built. A quiet line under the box says that messages go to the AI provider (Next 101).
+
+## Question 20
+
+Keep or change what Claude chose on 2026-12-03 for the tests of late turns (88): a fake turn may wait for a file the test makes, or end as Codex stopped it, and two tests act through the page's bridge (Next 43).
+
+Answer: The owner keeps these choices as built.
+
+## Question 21
+
+Keep or change what Claude chose on 2026-12-03 for the agent's words (89). The feed shows each answer the agent gives, not its commentary, as T3 Code does. The prompts ask for last words only to answer a new message, in plain sentences. A message is new only to the first turn that starts after it, even one stopped before it answers. Words after a card change nothing it waits on.
+
+Answer: The owner keeps these choices as built.
+
+## Question 22
+
+Keep or change what Claude chose on 2026-12-03 for downloads (ARCHITECTURE §4.5). A download goes to the application whose turn last used the tab's browser tools, and is cancelled with no word before any turn since the start. It comes into the workspace's `downloading` folder, outside every application's, then is copied into `downloads` as "name (1)" and on, never over a file. Before the job is recorded, when it did not come whole, or when the folder cannot take it, the feed says it was not saved. Each download is its own feed line, noted on its last run, even an ended one; drawn in `workspace/kestrel/downloaded`, whose 8 pictures wait. The navigate tool still refuses a file, in words that say where it goes, and Next 53 waits with no timer.
+
+Answer: The owner keeps these choices as built. The pictures still wait.
+
+## Question 23
+
+Keep or change what Claude chose on 2026-12-03 for popups (ARCHITECTURE §4.5). A popup, a link to a new tab or a form posted to a new window opens as a tab after the agent's, on the same profile, keeps `window.opener`, and outlives its opener; a page gets ten tabs at most. It shows at once only while no turn drives the tab, and opens behind during one. A form posted to a new window leaves only on the person's press (§4.4). The agent reads and acts only in the first tab, whose close is off. Child tabs stay when another application's turn takes the tab (Next 42). Drawn in `workspace/kestrel/popup`; 8 pictures wait.
+
+Answer: The owner keeps these choices as built. The pictures still wait.
+
+## Question 24
+
+Keep or change what Claude chose on 2026-12-03 for the posting watch (ARCHITECTURE §6.3). One GET of the job link from Node's HTTP stack in the main process: no cookie, user agent `node`, no redirect followed. A 404 or 410 is closed, a page open, and anything else changes nothing (Next 55). It asks when the person opens the application, and hourly about each posting not asked about for a day, but never about a closed posting, which nothing opens again, an archived application or a restricted site. A closing before applying stops the turn at work and starts none after; the status stays, and a message is kept and starts no turn. After applying, the record shows the day.
+
+Answer: The owner keeps these choices as built. The hourly check stays.
+
+## Question 25
+
+Keep or change what Claude chose on 2026-12-03 for the saved CV (T3_FEATURES §3, P1). The record's CV sent offers Show the CV, which draws under the file's name the CV as Approve CV printed it, from `resume.json`: one long page, not the PDF's own pages, which PDF.js could draw, as in T3 Code. The Workspace's approved card already shows the CV, so it gains nothing. Drawn in `applications/saltmarsh/cv`; its 8 pictures wait, and so do the 32 of the four records with a CV, which gain the button.
+
+Answer: The owner keeps these choices as built. The pictures still wait.
+
+## Question 26
+
+Keep or change what Claude chose on 2026-12-03 for `ac_playbook_get`, in ARCHITECTURE §3.6. Only the fill turn has it, though ATS_PLAYBOOKS §1 says any page a run opens, and the agent asks for it, where §1 has ApplyCalm give it. It answers with the guidance and none of the guard's fields (Next 23).
+
+Answer: The owner keeps these choices as built.
+
+## Question 27
+
+Keep or change what Claude chose on 2026-12-03 for the live Working on (Next 45): the applications at work, less one whose posting closed before it was sent, latest change first, each as the Workspace shows it, read again on each address and each change. A row changed this minute says 0 m.
+
+Answer: The owner keeps these choices as built.
+
+## Question 28
+
+Keep or change Claude's guard coverage check of 2026-12-03 (ENGINEERING §3.2): it reads Bun's LCOV, as `bunfig.toml` holds one threshold for all files.
+
+Answer: The owner keeps these choices as built.
+
+## Question 29
+
+Keep or change Claude's choice of 2026-12-03 for the tab (Next 36): a load ends at 30 s, a read at 10 s as in T3 Code, and a page that asks to stay from `beforeunload` keeps the tab.
+
+Answer: The owner keeps these choices as built.
+
+## Question 30
+
+Keep or change Claude's choice of 2026-12-03 (106): a read waits for a frame on its way, to its limit, as in T3 Code. Electron tells of no frame removed on its way, so the wait looks for one every 100 ms.
+
+Answer: The owner keeps these choices as built.
+
+## Question 31
+
+Keep or change Claude's choice of 2026-12-03 (107): Playwright leaves a restricted site's page once the step in hand ends. A restricted frame on an allowed page keeps it.
+
+Answer: The owner keeps these choices as built.
+
+## Question 33
+
+Keep or change Claude's choice of 2026-12-03 for Next 61: after the person moves an application out of work, a late answer, card choice or tailoring is still kept, and the status they chose stays. A ready card shows the form as at its handoff, and `personDrives` counts a first turn, which moves the tab without driving it. A queued move out of work gives way to a later move.
+
+Answer: The owner keeps these choices as built.
+
+## Question 34
+
+Say where a failure of the app's own background work shows. A download whose place in the workspace cannot be made, or whose feed note cannot be written, rises as Electron's main-process error, and the download is cancelled or kept with no note. CodeRabbit asked that it be caught and logged, which rule 14 forbids. Claude recommends a note in the application's feed.
+
+Answer: A line in the application's feed, as Claude recommended (Next 99).
+
+## Question 35
+
+Keep or change Claude's choice in §4.4: a form that never left says "Not sent".
+
+Answer: The owner keeps these choices as built.
+
+## Question 36
+
+Keep or change Claude's choices of 2026-12-04 for rule 30, in CHECKS.md under "What the design review finds". The taste skill is for websites, so it gave ideas only. The review moved the message box onto the 16 px line, so every Workspace picture waits.
+
+Answer: The owner keeps these choices as built. The pictures still wait.
+
+## Question 37
+
+Say what the app does when it cannot make its data folder the person's alone, as on a folder another account owns. Today it stops at start and names the error log (council on 123).
+
+Answer: Stop at start and say why on screen, naming the folder (Next 100).
+
+## Question 40
+
+Keep or change Claude's choices of 2026-12-07 for the agent picker (T3_FEATURES row 68). Another account takes its own model and keeps the reasoning and speed. A run drops what its model lacks. With no model picked, the rows are those of Codex's own model. The picker starts the box's foot, which leaves the field three lines. The feed compares each run with the last run that kept its agent.
+
+Answer: The owner keeps these choices as built.
+
+## Question 41
+
+Keep or change Claude's choice of 2026-12-07 (160): opening the CV import again ends a run an earlier visit left at work (ARCHITECTURE §7 step 1).
+
+Answer: The owner keeps these choices as built.
