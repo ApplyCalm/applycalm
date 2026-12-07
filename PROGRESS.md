@@ -52,7 +52,7 @@ Now: `import-cleanup` (Next 90).
 38. Done.
 39. Done.
 40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
-41. For a job link on LinkedIn or Indeed, ask for the company and role and start a run from them, as the owner chose on 2026-12-02 (ARCHITECTURE §5): turn on the harness's read-only web search for that run, a lockdown change, and count a host a search result names as named for layer 1, a guard change, each its own task (rule 28). First read in Codex's source and T3 Code's how the app server reports a search and its results.
+41. For a job link on LinkedIn or Indeed, ask for the company and role and start a run from them, as the owner chose on 2026-12-02 (ARCHITECTURE §5): turn on the harness's read-only web search for that run, a lockdown change, and count a host a search result names as named for layer 1, a guard change, each its own task (rule 28).
 42. Done.
 43. Done.
 44. Test the path of `job-run.ts` no test runs: a turn whose start fails, which ends its run. A failing step needs a stand-in for the tab or the disk, which rule 19 does not allow.
@@ -102,6 +102,8 @@ Now: `import-cleanup` (Next 90).
 88. Mirror the Arabic breadcrumb's chevron (`Icon pointing`). Show an entry's lines one to a line on My profile. Let the entry form keep a skill with a comma and take an import's longest text, as the job's form does (159).
 89. Tie a kept tailoring change to its line's text, not only its place, so a line added above moves nothing (159).
 90. Remove the CV import's run folder when its tools fail to start or stop; a test needs a stand-in (rule 19).
+91. Stop the runs and Codex when the app quits (161).
+92. Make the unit tests remove their temp folders, which held 15 GB on 2026-12-07.
 
 ## Questions
 
@@ -151,4 +153,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 Stopping Codex waits for it to exit, and sends SIGKILL after 2 s, as T3 Code does.
+- 2026-12-07 Stopping Codex waits for it to exit, with SIGKILL after 2 s as in T3 Code, and a Stop ends a turn's tools at once.

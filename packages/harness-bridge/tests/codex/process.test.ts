@@ -11,9 +11,9 @@ import { isGone, until } from "./processes.ts";
 const ENV = { PATH: "/usr/bin:/bin" };
 
 /**
- * Writes a made-up Codex in `bin` that marks a SIGTERM, then runs `onTerm`. It waits in short
- * sleeps: macOS's sh can hold a trap until a long `wait` ends. Removing `bin` ends it too, so a
- * test that fails cannot leave it running.
+ * Writes a made-up Codex in `bin` that marks a SIGTERM, then runs `onTerm`. It counts a beat each
+ * short sleep: macOS's sh can hold a trap until a long `wait` ends. Removing `bin` ends it too,
+ * so a test that fails cannot leave it running.
  */
 function madeUpCodex(bin: string, onTerm: string): string {
   const program = join(bin, "codex");
@@ -23,14 +23,24 @@ function madeUpCodex(bin: string, onTerm: string): string {
       "#!/bin/sh",
       'here=$(dirname "$0")',
       `trap 'touch "$here/term"${onTerm}' TERM`,
-      'echo $$ > "$here/pid.part" && mv "$here/pid.part" "$here/pid"',
-      'while [ -d "$here" ]; do /bin/sleep 0.1; done',
+      "n=0",
+      'beat() { n=$((n+1)); echo $n > "$here/beat.part" && mv "$here/beat.part" "$here/beat"; }',
+      'beat && echo $$ > "$here/pid.part" && mv "$here/pid.part" "$here/pid"',
+      'while [ -d "$here" ]; do /bin/sleep 0.1; beat; done',
       "",
     ].join("\n"),
   );
   chmodSync(program, 0o755);
   return program;
 }
+
+/** Answers with the pid of the made-up Codex in `bin` once it runs. */
+const pidOf = (bin: string) =>
+  Effect.promise(async () => {
+    const pidFile = join(bin, "pid");
+    await until(() => existsSync(pidFile));
+    return Number(readFileSync(pidFile, "utf8").trim());
+  });
 
 /** Starts the made-up Codex in `bin` in a scope of its own, and answers once it runs. */
 const started = (bin: string, onTerm: string) =>
@@ -40,9 +50,26 @@ const started = (bin: string, onTerm: string) =>
     yield* startCodex({ program, args: ["app-server"], cwd: bin, env: ENV }).pipe(
       Scope.provide(scope),
     );
-    const pidFile = join(bin, "pid");
-    yield* Effect.promise(() => until(() => existsSync(pidFile)));
-    return { scope, pid: Number(readFileSync(pidFile, "utf8").trim()) };
+    return { scope, pid: yield* pidOf(bin) };
+  });
+
+/** The last beat the made-up Codex in `bin` counted. */
+const beatOf = (bin: string) => readFileSync(join(bin, "beat"), "utf8");
+
+/**
+ * Lets `ending`, which stops a made-up Codex that ignores SIGTERM and answers whether Codex was
+ * gone as it ended, run on the test clock. Answers too what was seen 1 ms before the 2 s, once
+ * Codex had beaten again.
+ */
+const killedAfter2s = (bin: string, pid: number, ending: Fiber.Fiber<boolean>) =>
+  Effect.gen(function* () {
+    yield* Effect.promise(() => until(() => existsSync(join(bin, "term"))));
+    yield* TestClock.adjust("1999 millis");
+    const before = beatOf(bin);
+    yield* Effect.promise(() => until(() => isGone(pid) || beatOf(bin) !== before));
+    const early = { ended: ending.pollUnsafe() !== undefined, gone: isGone(pid) };
+    yield* TestClock.adjust("1 millis");
+    return { early, goneAsEnded: yield* Fiber.join(ending) };
   });
 
 /** Runs `effect` on a test clock with a fresh folder, which it removes after. */
@@ -59,17 +86,27 @@ void test("a Codex that ignores SIGTERM gets SIGKILL after 2 s, and the scope cl
   const seen = await inFolder((bin) =>
     Effect.gen(function* () {
       const { scope, pid } = yield* started(bin, "");
-      const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void));
-      yield* Effect.promise(() => until(() => existsSync(join(bin, "term"))));
-      yield* TestClock.adjust("1999 millis");
-      const early = { closed: closing.pollUnsafe() !== undefined, gone: isGone(pid) };
-      yield* TestClock.adjust("1 millis");
-      yield* Fiber.join(closing);
-      return { early, gone: isGone(pid) };
+      const closing = Effect.map(Scope.close(scope, Exit.void), () => isGone(pid));
+      return yield* killedAfter2s(bin, pid, yield* Effect.forkChild(closing));
     }),
   );
-  assert.deepEqual(seen.early, { closed: false, gone: false });
-  assert.equal(seen.gone, true);
+  assert.deepEqual(seen.early, { ended: false, gone: false });
+  assert.equal(seen.goneAsEnded, true);
+});
+
+void test("a stopped run whose Codex ignores SIGTERM ends only once SIGKILL has ended Codex", async () => {
+  const seen = await inFolder((bin) =>
+    Effect.gen(function* () {
+      const program = madeUpCodex(bin, "");
+      const codex = startCodex({ program, args: ["app-server"], cwd: bin, env: ENV });
+      const run = yield* Effect.forkChild(Effect.scoped(Effect.andThen(codex, Effect.never)));
+      const pid = yield* pidOf(bin);
+      const stopping = Effect.map(Fiber.interrupt(run), () => isGone(pid));
+      return yield* killedAfter2s(bin, pid, yield* Effect.forkChild(stopping));
+    }),
+  );
+  assert.deepEqual(seen.early, { ended: false, gone: false });
+  assert.equal(seen.goneAsEnded, true);
 });
 
 void test("a Codex that exits on SIGTERM is gone as the scope closes, with no wait", async () => {
@@ -81,6 +118,18 @@ void test("a Codex that exits on SIGTERM is gone as the scope closes, with no wa
     }),
   );
   assert.equal(gone, true);
+});
+
+void test("a scope whose Codex has already exited closes with no wait", async () => {
+  const closed = await inFolder((bin) =>
+    Effect.gen(function* () {
+      const { scope, pid } = yield* started(bin, "");
+      rmSync(bin, { recursive: true, force: true });
+      yield* Effect.promise(() => until(() => isGone(pid)));
+      return yield* Effect.exit(Scope.close(scope, Exit.void));
+    }),
+  );
+  assert.ok(Exit.isSuccess(closed), String(closed));
 });
 
 void test("a scope whose Codex never started closes with no wait", async () => {
