@@ -9,6 +9,8 @@ const Lines = Schema.Array(Line).check(Schema.isMaxLength(50));
 const Year = Schema.String.check(Schema.isPattern(/^\d{4}$/));
 /** The most an entry's text may hold, which the form checks before it sends. */
 export const ENTRY_TEXT_MAX = 4000;
+/** A job's own lines: an import keeps up to 30 of 1,000 characters on it (tools/import.ts). */
+export const WORK_TEXT_MAX = 30 * 1000 + 29;
 /** A row's id, as the page holds it. */
 const Id = Schema.String.check(Schema.isPattern(/^\d{1,15}$/));
 
@@ -146,7 +148,7 @@ export type EntryInput = typeof EntryInputSchema.Type;
 /** The lines and skills kept on a job itself, which the job's own row edits. */
 export const JobWorkInputSchema = Schema.Struct({
   jobId: Id,
-  text: entryFields.text,
+  text: Schema.String.check(Schema.isMaxLength(WORK_TEXT_MAX)),
   skills: Lines,
 });
 export type JobWorkInput = typeof JobWorkInputSchema.Type;

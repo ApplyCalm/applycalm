@@ -6,7 +6,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
+import { isolated } from "../../src/renderer/format.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -31,6 +32,7 @@ mkdirSync(shots, { recursive: true });
 const CAFE = { org: "Lantern Cafe", role: "Barista" };
 const LINES = ["Opened the cafe each morning.", "Trained two new baristas."];
 const ADDED = "Ran the weekend rota.";
+const MENU = { name: "Winter menu", line: "Wrote the winter drinks menu." };
 
 /** What the agent hands back: one job with lines and skills of its own, and nothing under it. */
 function proposal(file: string) {
@@ -77,16 +79,43 @@ async function importCv(page: Page, say: Say, file: string): Promise<void> {
   await page.getByRole("button", { name: say("import.save") }).click();
 }
 
-/** The job's own row, first under the job, with its lines and skills and no "No entries yet". */
-async function checkRow(page: Page, say: Say, lines: readonly string[]): Promise<void> {
-  const row = page.locator('[data-screen="profile"] [data-part=work]');
+/** The job's own row on My profile, which holds the link to its form. */
+function workRow(page: Page, say: Say): Locator {
+  const edit = say("profile.editWork", { role: CAFE.role, company: CAFE.org });
+  return page
+    .locator('[data-screen="profile"] li')
+    .filter({ has: page.getByRole("link", { name: edit }) });
+}
+
+/** The job's own row, with its lines and skills, and no "No entries yet" while it shows. */
+async function checkRow(page: Page, say: Say, work: Work): Promise<void> {
+  const row = workRow(page, say);
   await shown(row, { timeout: STEP_MS });
   // The role is set apart from the sentence around it, so its direction keeps to itself.
-  const title = (await row.locator("p").first().innerText()).replaceAll(/[⁨⁩]/g, "");
-  assert.equal(title, say("profile.workAs", { role: CAFE.role }));
+  const title = await row.locator("p").first().textContent();
+  assert.equal(title, say("profile.workAs", { role: isolated(CAFE.role) }));
   const text = await row.innerText();
-  for (const line of lines) assert.ok(text.includes(line), text);
+  for (const line of work.lines) assert.ok(text.includes(line), text);
+  assert.deepEqual(await row.locator("ul > li").allTextContents(), work.skills);
   assert.equal(await page.getByText(say("profile.noEntries")).count(), 0);
+}
+
+/** Adds an entry under the job, which then shows after the job's own row. */
+async function addEntry(page: Page, say: Say): Promise<void> {
+  await page.getByRole("link", { name: say("profile.addEntryTo", { company: CAFE.org }) }).click();
+  await shown(page.locator('[data-screen$="/new"]'), { timeout: STEP_MS });
+  await page.getByLabel(say("entry.name")).fill(MENU.name);
+  await page.getByLabel(say("entry.text")).fill(MENU.line);
+  await page.getByRole("button", { name: say("entry.save") }).click();
+  const rows = workRow(page, say).locator("xpath=../li");
+  await shown(rows.nth(1), { timeout: STEP_MS });
+  assert.equal(await rows.count(), 2);
+  assert.equal(await rows.nth(1).getAttribute("data-entry"), `${CAFE.org} · ${MENU.name}`);
+}
+
+interface Work {
+  readonly lines: readonly string[];
+  readonly skills: readonly string[];
 }
 
 /** Opens the row's form, filled with the job's lines and skills, and saves a line more. */
@@ -120,10 +149,12 @@ for (const [language, file] of [
       try {
         await setPageSize(app.page, { width: 1280, height: 800 });
         await importCv(app.page, say, file);
-        await checkRow(app.page, say, LINES);
+        await checkRow(app.page, say, { lines: LINES, skills: ["Latte art", "Rotas"] });
         await app.page.screenshot({ path: join(shots, `${language}-profile.png`) });
         await editWork(app.page, say, language);
-        await checkRow(app.page, say, [...LINES, ADDED]);
+        await checkRow(app.page, say, { lines: [...LINES, ADDED], skills: ["Latte art"] });
+        await addEntry(app.page, say);
+        await app.page.screenshot({ path: join(shots, `${language}-with-entry.png`) });
         const [job] = (await app.page.evaluate(() => window.applycalm.getProfile())).jobs;
         assert.deepEqual(job, {
           id: job?.id,
@@ -132,7 +163,15 @@ for (const [language, file] of [
           from: 2018,
           to: 2020,
           work: { text: [...LINES, ADDED].join("\n"), skills: ["Latte art"] },
-          entries: [],
+          entries: [
+            {
+              id: job?.entries[0]?.id,
+              name: MENU.name,
+              text: MENU.line,
+              skills: [],
+              useInCvs: true,
+            },
+          ],
         });
       } finally {
         await app.close();

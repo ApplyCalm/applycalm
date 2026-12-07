@@ -94,12 +94,13 @@ Now: `job-own-lines`: a job's own lines on My profile (Next 86).
 80. Map a Codex reply to `client.request` or an event `runTurn` cannot read to a reason, as #152 does for the catalog (council on 152).
 81. Show the agent's words when a CV import ends with no proposal (live run on 151): two of 21 imports on 2026-12-07 did, one with no tool call.
 82. Done (156).
-83. Fix what the council on #153 found outside it, listed under Dismissed in its text: a certificate renewal, `roleId` in matching, two jobs joining one undated job, an end past the stored end, a start after the end, a title-only edit's month, an undated job opening as current, and منذ and حاليًا in the tool's words (rule 28).
+83. Fix the eight findings the council on #153 made outside it, listed under Dismissed in its text. The tool's words among them are rule 28.
 84. A Stop beside "Sorting into entries" ends the import's run, saving nothing (owner, 2026-12-07).
 85. Done (157).
 86. Done (`job-own-lines`).
 87. Let Settings' `codex --version` (`readVersionLine`) stop with its probe; it has only Node's timer (157).
-88. Mirror the Arabic breadcrumb's chevron (`Icon pointing`), and show each line of an entry on its own line on My profile.
+88. Mirror the Arabic breadcrumb's chevron (`Icon pointing`). Show an entry's lines one to a line on My profile. Let the entry form keep a skill with a comma and take an import's longest text, as the job's form does (159).
+89. Tie a kept tailoring change to its line's text, not only its place, so a line added above moves nothing (159).
 
 ## Questions
 
