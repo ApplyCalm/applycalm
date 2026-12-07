@@ -171,6 +171,25 @@ void test("two entries with one date each are one entry only when the dates over
   assert.equal(heldAs(found(top("2020")), [kept]), kept);
 });
 
+void test("an entry is the held one with its own dates, before one whose dates only overlap", () => {
+  const dated = stored(6, { startDate: "2021-05", endDate: "2022-03" });
+  const ended = stored(7, { endDate: "2022" });
+  const again = found({
+    type: "role",
+    title: "Engineer",
+    startDate: "2021-05",
+    endDate: "2022-03",
+  });
+  const once = found({ type: "role", title: "Engineer", endDate: "2022" });
+  for (const held of [
+    [dated, ended],
+    [ended, dated],
+  ]) {
+    assert.equal(heldAs(again, held), dated);
+    assert.equal(heldAs(once, held), ended);
+  }
+});
+
 void test("a job taken again years later is a new job, and the old one keeps its own entries", () => {
   const jobs = jobsOf(
     [
