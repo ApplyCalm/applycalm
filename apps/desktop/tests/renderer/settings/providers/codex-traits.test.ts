@@ -74,3 +74,9 @@ void test("a model that offers neither, or a model Codex runs that the list lack
     speed: null,
   });
 });
+
+void test("a model whose catalog names no default effort still offers its efforts, none of them picked", () => {
+  const noDefault = { ...SOL, defaultEffort: null };
+  const rows = traitRows({ ...OVERVIEW, models: [noDefault] }, {});
+  assert.deepEqual(rows.effort, { efforts: SOL.efforts, selected: null, modelDefault: null });
+});

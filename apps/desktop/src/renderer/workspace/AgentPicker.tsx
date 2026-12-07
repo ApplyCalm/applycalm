@@ -11,7 +11,7 @@ import type { CodexView } from "../settings/providers/provider-status.ts";
 import type { EffortRow, SpeedRow } from "../settings/providers/codex-traits.ts";
 import { useEffortChoices, useSpeedChoices } from "../settings/providers/TraitPickers.tsx";
 import { AgentName } from "./AgentName.tsx";
-import { agentTraits, agentWords, onAccount } from "./agent-pick.ts";
+import { agentTraits, agentWords, listsModels, onAccount, ready } from "./agent-pick.ts";
 
 /** The value of the person's own Codex, and of Codex's own model. No account id is empty. */
 const OWN = "";
@@ -22,7 +22,7 @@ type PickPart = (change: Partial<Agent>) => void;
 interface PickGroupProps {
   readonly label: string;
   readonly choices: readonly Choice[];
-  readonly selected: string;
+  readonly selected: string | null;
   readonly onPick: (value: string) => void;
   /** Words after the items, such as that the models are being read. */
   readonly after?: ReactNode;
@@ -48,9 +48,6 @@ function PickGroup({ label, choices, selected, onPick, after }: PickGroupProps) 
   );
 }
 
-const ready = (view: CodexView): CodexOverview | undefined =>
-  typeof view === "string" || view.state === "missing" || view.state === "error" ? undefined : view;
-
 /** Codex's check in the agent's account, read each time the menu opens until one lists models. */
 function useCatalog(
   account: string | null,
@@ -65,8 +62,8 @@ function useCatalog(
     asked.current.add(key);
     const readOne = async () => {
       const view = await read(account);
-      // A check that lists no models is read again the next time the menu opens.
-      if (ready(view) === undefined) asked.current.delete(key);
+      // A check that lists no models, as when Codex is signed out, is read again next time.
+      if (!listsModels(view)) asked.current.delete(key);
       setCatalogs((current) => ({ ...current, [key]: view }));
     };
     void readOne();
@@ -198,7 +195,7 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
         className={`inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-sunken hover:text-ink data-popup-open:bg-sunken ${FOCUS}`}
       >
         <span className="sr-only">{t("composer.agent")}</span>
-        <AgentName agent={agentWords(agent, accounts)} />
+        <AgentName agent={agentWords(agent, accounts, ready(catalog))} />
         <Icon icon={ChevronUp} className="shrink-0" />
       </Menu.Trigger>
       <Menu.Portal>

@@ -22,7 +22,7 @@ import { codexStatus, type CodexView } from "./provider-status.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { EffortPicker, SpeedPicker } from "./TraitPickers.tsx";
 
-export type CodexBusy = "none" | "signingIn" | "installing";
+export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 
 function useCodexWords(provider: ProviderOverview, codex: CodexView, savedPath: string): string {
   const { t } = useTranslation();
@@ -251,7 +251,7 @@ export function CodexDetail(props: CodexDetailProps) {
         <StatusRow props={props} />
         {account === undefined ? null : (
           <NameRow
-            key={account.id}
+            key={`${account.id} ${account.name}`}
             account={account}
             onRename={props.actions.onRename}
             disabled={props.busy !== "none"}

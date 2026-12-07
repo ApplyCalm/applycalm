@@ -7,7 +7,7 @@ import {
 } from "../../../shared/providers.ts";
 import type { CodexAccount, CodexAccountAdd } from "../../../shared/settings.ts";
 import type { AddOutcome } from "./AddAccountRow.tsx";
-import { type CodexActions, CodexDetail } from "./CodexDetail.tsx";
+import { type CodexActions, type CodexBusy, CodexDetail } from "./CodexDetail.tsx";
 import { ProviderDetail, type ProviderNotice } from "./ProviderDetail.tsx";
 import { type CheckPhase, codexStatus, type CodexView, providerStatus } from "./provider-status.ts";
 import { type ProviderRow, ProvidersPanel } from "./ProvidersPanel.tsx";
@@ -116,6 +116,16 @@ function rowsOf(props: ProvidersSectionProps): ProviderRow[] {
   });
 }
 
+/**
+ * What a Codex page waits on. A sign-in on another page holds this one's controls too, as a new
+ * model or path starts every check again, and the running sign-in would lose its Cancel.
+ */
+function codexBusy(signingIn: string | undefined, key: string, installing: boolean): CodexBusy {
+  if (signingIn === key) return "signingIn";
+  if (signingIn !== undefined) return "otherSignIn";
+  return installing ? "installing" : "none";
+}
+
 /** The Codex page of the person's own home, or of \`account\`. */
 function CodexPage(props: ProvidersSectionProps & { readonly account: CodexAccount | undefined }) {
   const { t } = useTranslation();
@@ -123,8 +133,7 @@ function CodexPage(props: ProvidersSectionProps & { readonly account: CodexAccou
   const key = account?.id ?? "codex";
   const ref = account?.id ?? null;
   const inUse = accounts.list.find((candidate) => candidate.id === accounts.inUse);
-  const busy =
-    props.signingIn === key ? "signingIn" : props.installing.has("codex") ? "installing" : "none";
+  const busy = codexBusy(props.signingIn, key, props.installing.has("codex"));
   return (
     <CodexDetail
       provider={overviewOf(props.read, "codex")}

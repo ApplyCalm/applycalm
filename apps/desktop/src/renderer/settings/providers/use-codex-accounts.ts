@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CodexAccountAdd } from "../../../shared/settings.ts";
+import type { CodexAccountAdd, CodexAccountAdded } from "../../../shared/settings.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import type { AddOutcome } from "./AddAccountRow.tsx";
 import type { CodexView } from "./provider-status.ts";
@@ -57,9 +57,22 @@ export function useAccountActions(state: SettingsState, signIn: (account: string
   const { saveWith } = state;
   const onAddAccount = useCallback(
     async (request: CodexAccountAdd): Promise<AddOutcome> => {
-      const added = await window.applycalm.addCodexAccount(request);
+      // In turn with the other changes, so the answer cannot bring back an account removed since.
+      const answer: { added?: CodexAccountAdded; failure?: unknown } = {};
+      const kept = await saveWith(async () => {
+        try {
+          answer.added = await window.applycalm.addCodexAccount(request);
+        } catch (error: unknown) {
+          // The form says no account was added, so the page does not say that the save failed.
+          answer.failure = error;
+          return undefined;
+        }
+        return answer.added.kind === "added" ? answer.added.settings : undefined;
+      });
+      const { added, failure } = answer;
+      if (!kept || added === undefined)
+        throw new Error("The Codex account was not added.", { cause: failure });
       if (added.kind !== "added") return added.kind;
-      await saveWith(() => Promise.resolve(added.settings));
       location.hash = `settings/codex/${added.id}`;
       // A home ApplyCalm made has no sign-in yet. A home the person named has its own.
       if (request.home === undefined) signIn(added.id);
@@ -76,12 +89,20 @@ export function useAccountActions(state: SettingsState, signIn: (account: string
     (account: string | null) => void saveWith(() => window.applycalm.chooseCodexAccount(account)),
     [saveWith],
   );
+  // A second Remove while the first still runs would ask the main process twice.
+  const removing = useRef(new Set<string>());
   const onRemove = useCallback(
     (id: string) => {
+      if (removing.current.has(id)) return;
+      removing.current.add(id);
       const remove = async () => {
-        const removed = await saveWith(() => window.applycalm.removeCodexAccount(id));
-        // The account's page is gone, so the page shows the person's own Codex.
-        if (removed) location.hash = "settings/codex";
+        try {
+          const removed = await saveWith(() => window.applycalm.removeCodexAccount(id));
+          // The account's page is gone, so the page shows the person's own Codex.
+          if (removed) location.hash = "settings/codex";
+        } finally {
+          removing.current.delete(id);
+        }
       };
       void remove();
     },
