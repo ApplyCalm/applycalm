@@ -8,10 +8,10 @@ export interface SettingsState {
   readonly saveFailed: boolean;
   readonly choose: (change: SettingsChange) => void;
   /**
-   * Shows the settings `save` answers with, as an account action saves them in the main process.
-   * Answers whether the save was kept.
+   * Shows the settings `save` answers with, as an account action saves them in the main process,
+   * or nothing new when it answers with none. Answers whether the save was kept.
    */
-  readonly saveWith: (save: () => Promise<Settings>) => Promise<boolean>;
+  readonly saveWith: (save: () => Promise<Settings | undefined>) => Promise<boolean>;
 }
 
 /** The person's settings, and a way to change them that the main process saves. */
@@ -21,8 +21,9 @@ export function useSettings(initial: Settings): SettingsState {
   const [saveFailed, setSaveFailed] = useState(false);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
 
-  async function show(save: () => Promise<Settings>): Promise<void> {
+  async function show(save: () => Promise<Settings | undefined>): Promise<void> {
     const saved = await save();
+    if (saved === undefined) return;
     if (saved.language !== i18n.language) {
       await i18n.changeLanguage(saved.language);
       showLanguage(i18n, saved.language);
@@ -32,7 +33,7 @@ export function useSettings(initial: Settings): SettingsState {
   }
 
   // One change at a time, so the page shows each answer in the order the choices were made.
-  function saveWith(save: () => Promise<Settings>): Promise<boolean> {
+  function saveWith(save: () => Promise<Settings | undefined>): Promise<boolean> {
     const kept = pending.current
       .then(async () => {
         await show(save);

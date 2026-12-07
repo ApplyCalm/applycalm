@@ -14,7 +14,7 @@ interface NameRowProps {
   readonly disabled: boolean;
 }
 
-/** The account's name, which the list and the header show. */
+/** The account's name, which the list and the header show. Keyed by it, so a new name resets the draft. */
 export function NameRow({ account, onRename, disabled }: NameRowProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(account.name);
@@ -23,7 +23,6 @@ export function NameRow({ account, onRename, disabled }: NameRowProps) {
     <SettingsRow title={t("settings.providers.nameRow")} part="account-name">
       <div className="flex flex-col gap-3">
         <TextField
-          key={account.name}
           label={t("settings.providers.accountNameLabel")}
           defaultValue={account.name}
           name="codex-account-name"
@@ -140,7 +139,10 @@ export function RemoveRow({ account, onRemove, disabled }: RemoveRowProps) {
         title={t("settings.providers.removeTitle", { name: account.name })}
         confirm={t("remove.confirm")}
         cancel={t("remove.cancel")}
-        onConfirm={onRemove}
+        onConfirm={() => {
+          setOpen(false);
+          onRemove();
+        }}
       >
         {what}
       </ConfirmDialog>

@@ -55,7 +55,7 @@ export function ChoiceItems({
 interface ChoicePickerProps {
   readonly part: string;
   readonly choices: readonly Choice[];
-  readonly selected: string;
+  readonly selected: string | null;
   /** The trigger's words when they are not the selected item's name. */
   readonly shown?: Choice;
   readonly onPick: (value: string) => void;

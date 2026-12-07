@@ -8,7 +8,8 @@ import type { CodexOverview } from "../../../shared/settings-info.ts";
 
 export interface EffortRow {
   readonly efforts: readonly string[];
-  readonly selected: string;
+  /** The effort a run uses, or null when nothing names one and Codex uses its own. */
+  readonly selected: string | null;
   readonly modelDefault: string | null;
 }
 
@@ -35,12 +36,15 @@ interface SavedTraits {
 export function traitRows(overview: CodexOverview, saved: SavedTraits): TraitRows {
   const model = overview.models.find((item) => item.id === overview.activeModel);
   if (model === undefined) return { effort: null, speed: null };
-  const effort = shownEffort(model, saved.effort, overview.configuredEffort);
   return {
     effort:
-      effort === null
+      model.efforts.length === 0
         ? null
-        : { efforts: model.efforts, selected: effort, modelDefault: model.defaultEffort },
+        : {
+            efforts: model.efforts,
+            selected: shownEffort(model, saved.effort, overview.configuredEffort),
+            modelDefault: model.defaultEffort,
+          },
     speed:
       model.speeds.length === 0
         ? null

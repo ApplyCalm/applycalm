@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Agent } from "../../../src/shared/job.ts";
 import type { CodexOverview } from "../../../src/shared/settings-info.ts";
-import { agentTraits, agentWords, onAccount } from "../../../src/renderer/workspace/agent-pick.ts";
+import {
+  agentTraits,
+  agentWords,
+  listsModels,
+  onAccount,
+} from "../../../src/renderer/workspace/agent-pick.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const WORK = { id: "codex-11111111-1111-4111-8111-111111111111", name: "Work" };
@@ -76,4 +81,44 @@ void test("the words name the account from Settings, and the person's own Codex 
     effort: null,
     serviceTier: null,
   });
+});
+
+void test("the words leave out an effort or speed the model does not offer, as its run drops them", () => {
+  const astra: Agent = {
+    account: null,
+    model: "gpt-astra",
+    effort: "high",
+    serviceTier: "priority",
+  };
+  assert.deepEqual(agentWords(astra, [WORK], OVERVIEW), {
+    name: null,
+    model: "gpt-astra",
+    effort: null,
+    serviceTier: null,
+  });
+  // No model picked runs Codex's own, Sol, which offers both.
+  assert.deepEqual(agentWords({ ...astra, model: null }, [WORK], OVERVIEW), {
+    name: null,
+    model: null,
+    effort: "high",
+    serviceTier: "priority",
+  });
+  // Before the menu has read the account's catalog, the words show the pick as it is.
+  assert.deepEqual(agentWords(astra, [WORK]), {
+    name: null,
+    model: "gpt-astra",
+    effort: "high",
+    serviceTier: "priority",
+  });
+});
+
+void test("only a check that lists models is kept, so a signed-out one is read again", () => {
+  assert.equal(listsModels(OVERVIEW), true);
+  assert.equal(
+    listsModels({ ...OVERVIEW, state: "signedOut", signedIn: false, models: [] }),
+    false,
+  );
+  assert.equal(listsModels({ ...OVERVIEW, models: [] }), false);
+  assert.equal(listsModels("failed"), false);
+  assert.equal(listsModels("loading"), false);
 });
