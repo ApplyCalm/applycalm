@@ -5,6 +5,7 @@ import {
   FileText,
   LoaderCircle,
   type LucideIcon,
+  Square,
   X,
 } from "lucide-react";
 import { Fragment } from "react";
@@ -163,9 +164,14 @@ export function ReadingFiles({ files, ready = false, actions }: ReadingFilesProp
           </Button>
         </div>
       ) : (
-        <p role="status" className="text-small text-ink-muted">
-          {t("import.sortingNote")}
-        </p>
+        <div className="flex items-start gap-3">
+          <p role="status" className="flex-1 text-small text-ink-muted">
+            {t("import.sortingNote")}
+          </p>
+          <Button kind="quiet" icon={Square} onClick={actions?.stop}>
+            {t("import.stop")}
+          </Button>
+        </div>
       )}
     </section>
   );

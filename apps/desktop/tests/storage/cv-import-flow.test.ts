@@ -129,6 +129,21 @@ void test("a run that ends after the import started again leaves nothing to save
   assert.equal((await workspace(listEntries)).length, 0);
 });
 
+void test("a Stop ends the run at work, and what it found is not kept for Save", async () => {
+  // The person presses Stop once the tool has taken the proposal, while the turn goes on.
+  const press = new AbortController();
+  const { flow, workspace } = flowOn(() =>
+    fakeHarness(PROPOSE, { waits: true }, undefined, () => {
+      press.abort();
+      return Promise.resolve();
+    }),
+  );
+  press.signal.addEventListener("abort", () => flow.stop());
+  assert.deepEqual(await flow.find(FILES), { kind: "cancelled" });
+  assert.deepEqual(await flow.save(SAVE), { kind: "refused" });
+  assert.equal((await workspace(listEntries)).length, 0);
+});
+
 void test("a question about the provider from a run left behind confirms nothing", async () => {
   const { flow, providerOf } = flowOn(asks);
   const left = flow.find(FILES);

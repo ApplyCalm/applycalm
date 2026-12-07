@@ -555,6 +555,7 @@
     "remove": "Remove",
     "removeFile": "Remove {{file}}",
     "sortingNote": "The agent is sorting the files it read into entries.",
+    "stop": "Stop",
     "found": "The agent found these in your files. Untick an entry to leave it out, and edit one that is wrong.",
     "leftOut": "Entries already in My profile are left out.",
     "cvs": "CVs to keep",

@@ -120,6 +120,13 @@ export function ImportScreen({
     remove: (id) => attempt(async () => filesChanged(await window.applycalm.removeCvFile(id))),
     find: () => run(() => window.applycalm.findCvEntries()),
     confirmProvider: () => run(() => window.applycalm.confirmCodexProvider()),
+    // The run holds the step, so Stop goes past it. The run then answers that it was cancelled.
+    stop: () => {
+      window.applycalm.stopCvImport().catch((error: unknown) => {
+        console.error(error);
+        if (open.current) setPhase({ kind: "failed" });
+      });
+    },
     save: (input) => attempt(() => saved(input)),
   };
 

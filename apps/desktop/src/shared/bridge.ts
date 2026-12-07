@@ -93,6 +93,7 @@ export const CHANNELS = {
   removeCvFile: "import:remove",
   findCvEntries: "import:find",
   confirmCodexProvider: "import:provider",
+  stopCvImport: "import:stop",
   saveCvImport: "import:save",
   listCvs: "cvs:list",
   cvSheet: "cvs:sheet",
@@ -181,6 +182,8 @@ export interface ApplyCalmBridge {
   readonly findCvEntries: () => Promise<FindResult>;
   /** Keeps the provider the last run asked about, as the person confirmed it, and finds again. */
   readonly confirmCodexProvider: () => Promise<FindResult>;
+  /** Ends the run at work. Its Find then answers that it was cancelled, with nothing kept. */
+  readonly stopCvImport: () => Promise<void>;
   /** Saves what the person kept of the review. */
   readonly saveCvImport: (input: ImportSave) => Promise<SaveResult>;
   /** Every CV, the one used last first, with the entries it shows and what it prints. */

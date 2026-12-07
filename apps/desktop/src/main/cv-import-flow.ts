@@ -35,6 +35,8 @@ export interface ImportFlow {
   /** Keeps the provider the last Find entries asked about, then finds again. */
   readonly confirmProvider: (files: readonly ImportFileText[]) => Promise<FindResult>;
   readonly save: (input: ImportSave) => Promise<SaveResult>;
+  /** Ends the run at work, which then keeps nothing (owner, 2026-12-07). */
+  readonly stop: () => void;
   /** Forgets what the last run found, as a new import starts. */
   readonly reset: () => void;
 }
@@ -49,6 +51,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   let asked: ProviderAsk | undefined;
   // Each reset starts a new run, so a run that ends after it keeps nothing for Save or the question.
   let runs = 0;
+  let stopping = new AbortController();
 
   const reset = () => {
     runs += 1;
@@ -60,18 +63,20 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     reset();
     const run = runs;
     if (files.length === 0) return { kind: "nothing" };
+    const stopper = new AbortController();
+    stopping = stopper;
     const agent = options.agentOf(undefined);
     const confirmed = await providerStore(agent.providerFile).read();
     const harness = options.harness(confirmed, false, setupOf(agent));
-    const outcome = await findEntries(files, harness, options.runs);
+    const outcome = await findEntries(files, harness, options.runs, stopper.signal);
+    if (outcome.kind === "cancelled") return outcome;
     const current = run === runs;
     if (outcome.kind === "provider") {
       if (current)
         asked = { provider: outcome.provider, account: agent.account, file: agent.providerFile };
       return { kind: "provider", provider: providerLabel(outcome.provider) };
     }
-    if (outcome.kind === "refused") return outcome;
-    if (outcome.kind === "nothing") return outcome;
+    if (outcome.kind === "refused" || outcome.kind === "nothing") return outcome;
     const found = outcome.proposal;
     if (current) proposal = found;
     const review = await workspace(
@@ -99,5 +104,5 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     throw saved.failure;
   };
 
-  return { find, confirmProvider, save, reset };
+  return { find, confirmProvider, save, reset, stop: () => stopping.abort() };
 }

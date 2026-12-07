@@ -99,6 +99,8 @@ export const FindResultSchema = Schema.Union([
   }),
   /** The person's Codex sends runs to another provider, named here, which they have not confirmed. */
   Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String }),
+  /** The person pressed Stop, and the run kept nothing. */
+  Schema.Struct({ kind: Schema.Literal("cancelled") }),
 ]);
 export type FindResult = typeof FindResultSchema.Type;
 export const parseFindResult = Schema.decodeUnknownSync(FindResultSchema);

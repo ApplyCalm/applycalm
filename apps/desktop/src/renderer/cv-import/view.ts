@@ -52,6 +52,8 @@ export interface ImportActions {
   readonly remove: (id: string) => void;
   readonly find: () => void;
   readonly confirmProvider: () => void;
+  /** Ends the agent's run, which keeps nothing, and goes back to the files. */
+  readonly stop: () => void;
   /** Saves what the person kept of the review. */
   readonly save: (input: ImportSave) => void;
 }

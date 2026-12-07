@@ -74,6 +74,8 @@ void test("each answer of a run becomes the page's step, with the files beside i
     files,
     reason: "signedOut",
   });
+  // A run the person stopped goes back to the files, with no notice.
+  assert.deepEqual(viewOf({ kind: "cancelled" }, files), { step: "ready", files });
 });
 
 void test("a refusal over the provider comes as its question, so one as a refusal is an error", () => {
