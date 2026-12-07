@@ -129,6 +129,19 @@ void test("an entry dated by a year sits under the job that ran in that year", (
   ]);
 });
 
+void test("a job My profile holds with no start is placed by the dates the files give it", () => {
+  const files = [
+    found({ id: "eng", type: "role", title: "Engineer", startDate: "2018", endDate: "2020" }),
+    found({ id: "tiles", title: "Map tiles", endDate: "2019" }),
+  ];
+  const lead = stored(2, { title: "Lead", startDate: "2021" });
+  for (const held of [stored(1, {}), stored(1, { endDate: "2020" })]) {
+    assert.deepEqual(shape(jobsOf(files, [held, lead])), [
+      { role: "eng", held: 1, entries: ["tiles"] },
+    ]);
+  }
+});
+
 void test("a job My profile holds keeps its own dates when the files give it one date", () => {
   const jobs = jobsOf(
     [
