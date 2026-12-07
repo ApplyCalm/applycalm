@@ -3,7 +3,6 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { setImmediate } from "node:timers/promises";
 import { Cause, Effect, Exit, Fiber, Result } from "effect";
 import { TestClock } from "effect/testing";
 import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
@@ -17,6 +16,7 @@ import {
   turnStartParams,
 } from "../../src/codex/session.ts";
 import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
+import { isGone, until } from "./processes.ts";
 import { onSession, readSession, replaySession } from "./replay.ts";
 
 // The turn and thread of the recording.
@@ -230,21 +230,6 @@ void test("a catalog Codex prints that ApplyCalm cannot read fails as unread, an
     assert.equal(served, false);
   }
 });
-
-/** Resolves once `done` answers true, checking again each time the event loop is free. */
-async function until(done: () => boolean): Promise<void> {
-  while (!done()) await setImmediate();
-}
-
-function isGone(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return false;
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ESRCH") return true;
-    throw error;
-  }
-}
 
 /**
  * Starts a locked run on a made-up Codex whose catalog command hangs, and once that command runs,
