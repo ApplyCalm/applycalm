@@ -42,6 +42,8 @@ export interface ImportFlow {
   readonly stop: () => void;
   /** Ends the run at work and forgets what the last run found, as a new import starts. */
   readonly reset: () => void;
+  /** Ends the run at work, waits until it has ended, Codex included, and starts none after. */
+  readonly quit: () => Promise<void>;
 }
 
 // The lockdown asks only when the person's settings name a provider, by name or by address.
@@ -55,16 +57,47 @@ const reviewFor = (workspace: Workspace, found: ImportProposal) =>
     }),
   );
 
+/**
+ * The import's run at work, which a Stop, a new import or a quit ends, and every look not yet
+ * answered, which a quit waits for. After a quit, a run ends as it begins.
+ */
+function importRuns() {
+  let stopping = new AbortController();
+  const open = new Set<Promise<unknown>>();
+  let closed = false;
+  return {
+    stop: () => stopping.abort(),
+    /** Ends the run at work and gives the signal of the next. */
+    next: (): AbortSignal => {
+      stopping.abort();
+      stopping = new AbortController();
+      if (closed) stopping.abort();
+      return stopping.signal;
+    },
+    track: <T>(answer: Promise<T>): Promise<T> => {
+      open.add(answer);
+      const forget = () => open.delete(answer);
+      void answer.then(forget, forget);
+      return answer;
+    },
+    quit: async () => {
+      closed = true;
+      stopping.abort();
+      await Promise.allSettled(open);
+    },
+  };
+}
+
 export function importFlow(options: ImportFlowOptions): ImportFlow {
   const { workspace } = options;
   let proposal: ImportProposal | undefined;
   // The provider a run asked about, kept for the account that run used.
   let asked: ProviderAsk | undefined;
   // The run at work. A Stop or a new import ends it, and a run that ended keeps nothing.
-  let stopping = new AbortController();
+  const runs = importRuns();
 
   const reset = () => {
-    stopping.abort();
+    runs.stop();
     proposal = undefined;
     asked = undefined;
   };
@@ -72,8 +105,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   /** Ends the run at work and starts the next before anything is awaited, so a Stop reaches it. */
   const begin = (): AbortSignal => {
     reset();
-    stopping = new AbortController();
-    return stopping.signal;
+    return runs.next();
   };
 
   const look = async (files: readonly ImportFileText[], stop: AbortSignal): Promise<FindResult> => {
@@ -101,7 +133,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     const ask = asked;
     const stop = begin();
     await confirmAsk(ask, options.settings());
-    return look(files, stop);
+    return runs.track(look(files, stop));
   };
 
   const save = async (input: ImportSave): Promise<SaveResult> => {
@@ -117,10 +149,11 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   };
 
   return {
-    find: (files) => look(files, begin()),
+    find: (files) => runs.track(look(files, begin())),
     confirmProvider,
     save,
     reset,
     stop: reset,
+    quit: runs.quit,
   };
 }

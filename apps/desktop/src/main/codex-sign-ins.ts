@@ -22,6 +22,8 @@ export interface CodexSignIns {
    * ended.
    */
   readonly removing: <T>(account: string, remove: () => Promise<T>) => Promise<T>;
+  /** Ends every sign-in, waits until each has ended, and refuses any after, as the app quits. */
+  readonly quit: () => Promise<void>;
 }
 
 export function codexSignIns(): CodexSignIns {
@@ -30,8 +32,10 @@ export function codexSignIns(): CodexSignIns {
   const unfinished = new Set<Running>();
   // How many Removes of each account are running. A sign-in is refused until the last has ended.
   const removals = new Map<string, number>();
+  let quitting = false;
   return {
     run: async (account, signIn) => {
+      if (quitting) throw new Error("ApplyCalm is quitting.");
       if (account !== null && removals.has(account))
         throw new Error(`Codex account ${account} is being removed.`);
       running?.controller.abort();
@@ -61,6 +65,12 @@ export function codexSignIns(): CodexSignIns {
         if (left === 0) removals.delete(account);
         else removals.set(account, left);
       }
+    },
+    quit: async () => {
+      quitting = true;
+      for (const signIn of unfinished) signIn.controller.abort();
+      // Each sign-in's own caller hears how it ended.
+      await Promise.allSettled([...unfinished].map((signIn) => signIn.finished));
     },
   };
 }

@@ -257,3 +257,44 @@ void test("a refusal reports its reason without requiring a pinned Codex version
     reason: "stopped",
   });
 });
+
+void test("a quit ends the run at work, waits until it has ended, and starts none after", async () => {
+  const atWork = Promise.withResolvers<void>();
+  let turns = 0;
+  const { flow } = flowOn(() =>
+    fakeHarness(
+      PROPOSE,
+      { waits: true },
+      () => {
+        turns += 1;
+        return Promise.resolve();
+      },
+      () => {
+        atWork.resolve();
+        return Promise.resolve();
+      },
+    ),
+  );
+  const steps: string[] = [];
+  const finding = flow.find(FILES).then((found) => steps.push(`find ${found.kind}`));
+  await atWork.promise;
+  await flow.quit();
+  steps.push("quit");
+  await finding;
+  assert.deepEqual(steps, ["find cancelled", "quit"]);
+  assert.deepEqual(await flow.find(FILES), { kind: "cancelled" });
+  assert.equal(turns, 1);
+});
+
+void test("a quit with no run at work ends at once, and starts none after", async () => {
+  let turns = 0;
+  const { flow } = flowOn(() =>
+    fakeHarness(PROPOSE, {}, () => {
+      turns += 1;
+      return Promise.resolve();
+    }),
+  );
+  await flow.quit();
+  assert.deepEqual(await flow.find(FILES), { kind: "cancelled" });
+  assert.equal(turns, 0);
+});
