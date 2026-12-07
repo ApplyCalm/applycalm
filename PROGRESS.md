@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, and every Workspace picture of `message-box-note` wait for the owner.
 
-Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered. Then 96, 97 and 98.
+Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub's CI has not started on its last two commits. `no-site-block` (Next 96) removes the guard's restricted-site layer, as the owner chose on 2026-12-08: first the card's screen leaves the measured pass, then the guard, the tools, the app and the docs. Then 97 and 98.
 
 ## Next
 
