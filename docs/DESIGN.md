@@ -184,7 +184,7 @@ The agent pane, from the top:
    - the CV changes: a printed page, with each changed line marked in the margin, a switch for each change, and the profile entry the line comes from;
    - a question card: the question, a suggested draft to edit, "Send answer", and "Save for later applications";
    - the Ready-to-submit card: what was filled, a picture of the form, and "Review the form".
-4. **Message box:** the person writes to the agent. While the agent works, its send button becomes Stop.
+4. **Message box:** the person writes to the agent. While the agent works, its send button becomes Stop. Under the box, one muted line at 13 px says that what is written goes to the AI provider, as the owner chose on 2026-12-07.
 
 The CVs and the posting watch add three things to the agent pane:
 
@@ -204,7 +204,7 @@ After the person marks it as applied, the application shows the CV that was sent
 
 "Add job" on Applications opens the Workspace with no application open, as T3 Code opens a new thread. The owner approved it on 2026-12-01.
 
-- **Agent pane:** the header says "New application". The feed is empty. Above the message box, "Add a job" lists the three ways of PRD Journey B with their icons, then says that the agent first looks for the employer's own page and shows its address before it types anything. The message box asks for a job link, or a company and role.
+- **Agent pane:** the header says "New application". The feed is empty. Above the message box, "Add a job" lists the three ways of PRD Journey B with their icons, then says that the agent first looks for the employer's own page and shows its address before it types anything. The message box asks for a job link, or a company and role, and carries the same line under it as an open application's.
 - **Browser:** one new tab, driven by the person. Back, forward, reload and "Save this job" are off. The address is a field the person types into. With no page open, the app draws "No page open" where the page will be, because the native view comes only with a page.
 - No row of "Working on" is open.
 

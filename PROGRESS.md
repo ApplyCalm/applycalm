@@ -6,9 +6,9 @@ Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 
 
 What `main` holds is in `docs/log/`.
 
-On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, and `cv/import/reading` of `import-stop` wait for the owner.
+On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, and every Workspace picture of `message-box-note` wait for the owner.
 
-Now: `data-folder-says-why` (Next 100) waits for its pull request. Then 101.
+Now: `data-folder-says-why` (Next 100) waits for its pull request, #172, and `message-box-note` (Next 101) waits for that one to merge. Then 102.
 
 ## Next
 
@@ -107,15 +107,16 @@ Now: `data-folder-says-why` (Next 100) waits for its pull request. Then 101.
 93. Done.
 94. Let a quit wait for what follows a turn (`job-next.ts`) and for work the window starts as it waits (quit-stop's council).
 95. Write the made-up programs that tests now write as shell scripts in TypeScript, as `closes-input.ts` (168).
-96. Remove the block on LinkedIn and Indeed, as the owner chose on 2026-12-07: the README's promise, PRD §6, ARCHITECTURE's layer 5, the guard's list and the card a LinkedIn or Indeed link gets. It is its own task (rule 28). Ask the owner first what such a link then does.
+96. Remove the block on LinkedIn and Indeed, as the owner chose on 2026-12-07: the README's promise, PRD §6, ARCHITECTURE's layer 5, the guard's list and the card a LinkedIn or Indeed link gets. It is its own task (rule 28). Such a link is then as any job board's: the agent opens and reads the posting and looks for the employer's own page, fills only on the employer's confirmed site, and a job found only there gets a tailored CV and drafted answers to apply by hand (owner, 2026-12-07).
 97. Give the tab Chrome's user agent, as T3 Code does, and reword the README's line about not disguising the browser (owner, 2026-12-07).
 98. Add `add_bullet` and `remove_bullet` to §7 and `ac_resume_propose_diff`, each citing its entry, a tool change (rule 28). No CV holds an entry kept out of CVs: `addCv` refuses one, and a CV saved before the entry was kept out loses it or stops the change. Ask the owner which. Add `skills_json` to `cvs` with the CV screen (owner, 2026-12-07).
-99. Done for a download with no place. A note the workspace's file cannot take is Question 42.
+99. Done.
 100. Done.
-101. Add a quiet line under the message box that says messages go to the AI provider (owner, 2026-12-07).
+101. Done.
 102. Build one local page of every picture that waits, by screen, for the owner to review (owner, 2026-12-07).
 103. Close what the council of `bar-takes-tab` found where the tab changes hands, each older than the browser bar and each in a file the owner reads (rule 28). A take between a fill turn's first drive and its start leaves the turn at work with every tool refused, and a move before the drive is taken back by the agent. A read or a page load of the agent's still under way when the person moves the tab follows the person's page: the read adds its link hosts to the turn's named hosts and can answer the agent before the tools close, and the load holds the person's first press and stops their page at its time limit. An act let in before the take still runs after it.
 104. Look at the box of a failed start in Arabic on each system, which no test shows since a box takes the focus. If a folder's line reads from the wrong end, mark each path as left to right (council of `data-folder-says-why`).
+105. Start the message box's empty hint at the start edge in Arabic. The field reads its direction from what is typed, so while it is empty the Arabic hint sits at the left, the far edge (seen in the pictures of `message-box-note`; older than it).
 
 ## Questions
 
@@ -162,10 +163,12 @@ Each one waits for the owner.
 39. Answered on 2026-12-06, in ARCHITECTURE §3.2.
 40. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
 41. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-42. Keep or change what Claude chose on 2026-12-07 for Next 99. A download with no place to come into is cancelled, and the feed says it was not saved. When the workspace's file cannot take the feed's note, no feed line can say so, as the feed is read from that file, so the failure still shows as the app's error notice. The other way is a line the app holds in memory until it quits, which needs a drawing.
+42. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
+43. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
 
 ## Log
 
+- 2026-12-07 A line under the message box says that what is written goes to the AI provider, in English and Arabic.
 - 2026-12-07 The measured pass leaves out an empty field whose middle a menu covers, as it leaves out other covered text (owner, 2026-12-07).
 - 2026-12-07 A start that fails on a data folder it cannot make, or not make the person's alone, says which in the system's box and names the folder.
 - 2026-12-07 A download with no place to come into is cancelled, and the feed says it was not saved.

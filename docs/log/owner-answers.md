@@ -217,3 +217,27 @@ Answer: The owner keeps these choices as built.
 Keep or change Claude's choice of 2026-12-07 (160): opening the CV import again ends a run an earlier visit left at work (ARCHITECTURE §7 step 1).
 
 Answer: The owner keeps these choices as built.
+
+## Question 42
+
+Keep or change what Claude chose on 2026-12-07 for Next 99. A download with no place to come into is cancelled, and the feed says it was not saved. When the workspace's file cannot take the feed's note, no feed line can say so, as the feed is read from that file, so the failure still shows as the app's error notice. The other way is a line the app holds in memory until it quits, which needs a drawing.
+
+Answer: The owner keeps the app's error notice.
+
+## Question 43
+
+Keep or change what Claude chose on 2026-12-07 for Next 101. The line under the message box reads "What you write here goes to your AI provider", and names no vendor, since Codex's own settings can send a run elsewhere. It shows under every message box, the one of a new application too, where the link or the words written start the first turn.
+
+Answer: The owner keeps these choices as built.
+
+## The measured pass and an empty field under a menu
+
+The line under the message box (Next 101) moves the box up 28 px. In Arabic at the smallest window the person's menu then covers the middle of the empty box, and the measured pass failed on it: axe calls an empty field under a menu `emptyValue`, though the pass leaves out other text a menu covers. docs/CHECKS.md listed this as a known limit. Claude offered to fix the check, to put the line inside the box, or to leave the line out.
+
+Answer: Fix the check. In a commit of its own, the measured pass leaves out an empty field whose middle another part covers, and an empty field in the open with faint text still fails.
+
+## Next 96
+
+What the agent does with a LinkedIn or Indeed link once the block is gone.
+
+Answer: As any job board. The agent opens and reads the posting, then looks for the employer's own page. It fills forms only on the employer's confirmed site. A job found only on LinkedIn or Indeed gets a tailored CV and drafted answers to apply by hand.
