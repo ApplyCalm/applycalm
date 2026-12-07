@@ -116,10 +116,11 @@ export function stillPage(): void {
     element.style.scrollbarWidth = "none";
 }
 
-/** The folder a pass keeps its pictures in, and what it found of each. */
+/** The folder a pass keeps its pictures in, what it found of each, and how many its page was written from. */
 export interface Kept {
   readonly folder: string;
   readonly taken: Taken[];
+  written?: number;
 }
 
 /** Keeps a picture of the page for the owner, and names how it differs from the approved one. */
@@ -133,11 +134,14 @@ export async function takePicture(page: Page, kept: Kept, name: string): Promise
 
 /**
  * Writes review.html beside the pictures a pass of `expected` pictures kept: the page of those
- * that wait for the owner. It links each approved picture from where the page lies. Returns the file.
+ * that wait for the owner. It links each approved picture from where the page lies, and notes how
+ * many pictures it wrote the page from: a pass that ran out of time may take one more afterwards.
+ * Returns the file.
  */
 export function writeReview(kept: Kept, expected: number): string {
   const file = join(kept.folder, "review.html");
   const approvedFolder = relative(kept.folder, folder).split(sep).join("/");
+  kept.written = kept.taken.length;
   writeFileSync(file, reviewPage({ taken: kept.taken, expected, approvedFolder }));
   return file;
 }
