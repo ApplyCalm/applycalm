@@ -167,7 +167,10 @@ void test(
       rmSync(downloading);
       await openInTab(page, say, FILE);
       await feedLine(page, say("feed.downloaded"), "cv.pdf");
-      assert.deepEqual(stillComing(userData), []);
+      assert.deepEqual(await untilDownloads(page, 2), [
+        { file: "cv.pdf", kept: false },
+        { file: "cv.pdf", kept: true },
+      ]);
     } finally {
       await app.close();
     }
