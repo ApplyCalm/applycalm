@@ -23,11 +23,18 @@ export function filesOf(rows: readonly CvFileRow[], running: boolean): ImportFil
   }));
 }
 
-/** The step a run's answer brings the page to, with the files beside any notice. */
-export function viewOf(result: FindResult, files: readonly ImportFile[]): ImportView {
+/**
+ * The step a run's answer brings the page to, with the files beside any notice. A run the person
+ * `stopped` goes back to the files, even when its answer was on its way.
+ */
+export function viewOf(
+  result: FindResult,
+  files: readonly ImportFile[],
+  stopped = false,
+): ImportView {
+  if (stopped || result.kind === "cancelled") return { step: "ready", files };
   if (result.kind === "found") return { step: "review", review: result.review };
   if (result.kind === "nothing") return { step: "nothing", files };
-  if (result.kind === "cancelled") return { step: "ready", files };
   if (result.kind === "provider") return { step: "provider", files, provider: result.provider };
   const { reason } = result;
   // The main process asks its question about a provider; it never refuses a run over one.

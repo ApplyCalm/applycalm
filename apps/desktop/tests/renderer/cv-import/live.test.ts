@@ -76,6 +76,9 @@ void test("each answer of a run becomes the page's step, with the files beside i
   });
   // A run the person stopped goes back to the files, with no notice.
   assert.deepEqual(viewOf({ kind: "cancelled" }, files), { step: "ready", files });
+  // So does a run whose answer was on its way when the person pressed Stop.
+  for (const result of [{ kind: "found", review: REVIEW }, { kind: "nothing" }] as const)
+    assert.deepEqual(viewOf(result, files, true), { step: "ready", files });
 });
 
 void test("a refusal over the provider comes as its question, so one as a refusal is an error", () => {

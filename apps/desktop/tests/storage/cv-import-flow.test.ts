@@ -163,6 +163,14 @@ void test("a Stop pressed as the run ends keeps nothing either", async () => {
   assert.equal((await workspace(listEntries)).length, 0);
 });
 
+void test("a Stop pressed as Find's answer is on its way leaves nothing for Save", async () => {
+  const { flow, workspace } = flowOn(() => fakeHarness(PROPOSE));
+  assert.equal((await flow.find(FILES)).kind, "found");
+  flow.stop();
+  assert.deepEqual(await flow.save(SAVE), { kind: "refused" });
+  assert.equal((await workspace(listEntries)).length, 0);
+});
+
 void test("a new import ends the run an earlier visit left at work, which hands nothing back", async () => {
   // The person left the page while the agent sorted, and opened the import again.
   const press = new AbortController();

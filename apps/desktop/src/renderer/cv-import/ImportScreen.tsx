@@ -95,12 +95,15 @@ export function ImportScreen({
     setPhase({ kind: "files" });
   };
 
+  // A Stop pressed as the run's answer came still wins (owner, 2026-12-07).
+  const stopped = useRef(false);
   const answered = (result: FindResult) => {
-    setPhase({ kind: "shown", view: viewOf(result, filesOf(rows, false)) });
+    setPhase({ kind: "shown", view: viewOf(result, filesOf(rows, false), stopped.current) });
   };
 
   const run = (find: () => Promise<FindResult>) =>
     attempt(async () => {
+      stopped.current = false;
       setPhase({ kind: "running" });
       answered(await find());
     });
@@ -122,6 +125,7 @@ export function ImportScreen({
     confirmProvider: () => run(() => window.applycalm.confirmCodexProvider()),
     // The run holds the step, so Stop goes past it. The run then answers that it was cancelled.
     stop: () => {
+      stopped.current = true;
       window.applycalm.stopCvImport().catch((error: unknown) => {
         console.error(error);
         if (open.current) setPhase({ kind: "failed" });
