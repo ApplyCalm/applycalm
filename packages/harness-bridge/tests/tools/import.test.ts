@@ -97,15 +97,21 @@ const EntryDates = Schema.Struct({
   ),
 });
 
-void test("the import tool tells the agent how to write a date, and that a role still held ends in null", () =>
+// A start with no end prints as "to now" on a CV, and a certification keeps its one year as its
+// end (ARCHITECTURE §6.2), so an entry's one date goes in endDate (council on 153).
+void test("the import tool tells the agent how to write a date, that one date is an end, and that only a role still held ends in null", () =>
   withRun([ENGLISH], async (server) => {
     const reply = await (await connect(server)).call("tools/list", {});
     const [tool] = Schema.decodeUnknownSync(EntryDates)(reply.result).tools;
     const dates = tool?.inputSchema.properties.entries.items.properties;
+    // A month takes ASCII digits only, so an Arabic CV's dates are rewritten (council on 153).
     for (const date of [dates?.startDate, dates?.endDate]) {
-      assert.match(date?.description ?? "", /2021-03/);
+      assert.match(date?.description ?? "", /in the digits 0 to 9, as 2021 or 2021-03/);
+      assert.match(date?.description ?? "", /٢٠٢١/);
     }
-    assert.match(dates?.endDate.description ?? "", /null when the person still holds/);
+    assert.match(dates?.startDate.description ?? "", /one date, which goes in endDate/);
+    assert.match(dates?.endDate.description ?? "", /An entry with one date\b.* gives it here/);
+    assert.match(dates?.endDate.description ?? "", /null only when the person still holds/);
   }));
 
 void test("a proposal on the run's files reaches the run as the agent sent it", () =>
