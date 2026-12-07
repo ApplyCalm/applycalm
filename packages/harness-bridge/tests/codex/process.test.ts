@@ -132,6 +132,40 @@ void test("a scope whose Codex has already exited closes with no wait", async ()
   assert.ok(Exit.isSuccess(closed), String(closed));
 });
 
+void test("a run stopped as its Codex is spawned, a spawn that fails, leaves no uncaught error", async () => {
+  const uncaught: unknown[] = [];
+  const keep = (error: unknown) => uncaught.push(error);
+  process.on("uncaughtException", keep);
+  try {
+    const ended = await inFolder((bin) =>
+      Effect.gen(function* () {
+        let run: Fiber.Fiber<unknown> | undefined;
+        // The stop arrives while the spawn runs, so the run ends as soon as Codex is spawned.
+        const command = {
+          get program() {
+            if (run !== undefined) Effect.runFork(Fiber.interrupt(run));
+            return join(bin, "no-codex");
+          },
+          args: [],
+          cwd: bin,
+          env: ENV,
+        };
+        run = yield* Effect.forkChild(
+          Effect.scoped(Effect.andThen(Effect.yieldNow, startCodex(command))),
+        );
+        const exit = yield* Fiber.await(run);
+        // A spawn that fails tells so on the next tick, which has passed once the loop turns.
+        yield* Effect.promise(() => new Promise((resolve) => setImmediate(resolve)));
+        return Exit.hasInterrupts(exit);
+      }),
+    );
+    assert.equal(ended, true, "the run was stopped as Codex was spawned");
+    assert.deepEqual(uncaught, []);
+  } finally {
+    process.off("uncaughtException", keep);
+  }
+});
+
 void test("a scope whose Codex never started closes with no wait", async () => {
   const closed = await inFolder((bin) =>
     Effect.gen(function* () {

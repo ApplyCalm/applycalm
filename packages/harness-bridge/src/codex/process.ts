@@ -1,5 +1,5 @@
 // Starts Codex's app server as a child process and speaks to it over its standard input and output.
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { Effect, Option, type Scope, Stream } from "effect";
 import { CodexGone, type Transport } from "./client.ts";
@@ -44,33 +44,49 @@ const stop = (child: ChildProcess) =>
     yield* exited(child).pipe(Effect.timeoutOption(KILLED_GRACE));
   });
 
+/** What Codex said on its error output, and how it ended. */
+interface Heard {
+  said: string;
+  ended: string;
+}
+
+/** Keeps in `heard` what `child` says on its error output and how it ends, and gives `child`. */
+function listenedTo(child: ChildProcessWithoutNullStreams, heard: Heard) {
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (text: string) => {
+    heard.said = `${heard.said}${text}`.slice(-KEPT_ERROR_TEXT);
+  });
+  child.on("error", (error) => {
+    heard.ended = `it could not start: ${error.message}`;
+  });
+  child.on("exit", (code, signal) => {
+    heard.ended =
+      signal === null ? `it exited with code ${String(code)}` : `it was stopped by ${signal}`;
+  });
+  return child;
+}
+
 /** Starts Codex's app server, and stops it when the scope closes, once it has exited. */
 export const startCodex = (command: CodexCommand): Effect.Effect<Transport, never, Scope.Scope> =>
   Effect.gen(function* () {
+    const heard: Heard = { said: "", ended: "it is still running" };
+    // A stop during the spawn ends the run before the next line, so the listeners go on with it:
+    // a failed spawn tells so on the next tick, and with no listener that is an uncaught error.
     const child = yield* Effect.acquireRelease(
       Effect.sync(() =>
-        spawn(command.program, command.args, {
-          cwd: command.cwd,
-          env: command.env,
-          stdio: ["pipe", "pipe", "pipe"],
-        }),
+        listenedTo(
+          spawn(command.program, command.args, {
+            cwd: command.cwd,
+            env: command.env,
+            stdio: ["pipe", "pipe", "pipe"],
+          }),
+          heard,
+        ),
       ),
       stop,
     );
-    let said = "";
-    let ended = "it is still running";
-    child.stderr.setEncoding("utf8");
-    child.stderr.on("data", (text: string) => {
-      said = `${said}${text}`.slice(-KEPT_ERROR_TEXT);
-    });
-    child.on("error", (error) => {
-      ended = `it could not start: ${error.message}`;
-    });
-    child.on("exit", (code, signal) => {
-      ended =
-        signal === null ? `it exited with code ${String(code)}` : `it was stopped by ${signal}`;
-    });
-    const why = () => new CodexGone({ message: `Codex stopped: ${ended}. ${said.trim()}`.trim() });
+    const why = () =>
+      new CodexGone({ message: `Codex stopped: ${heard.ended}. ${heard.said.trim()}`.trim() });
     const lines = Stream.fromAsyncIterable(createInterface({ input: child.stdout }), why).pipe(
       Stream.concat(Stream.suspend(() => Stream.fail(why()))),
     );
