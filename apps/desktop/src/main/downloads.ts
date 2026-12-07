@@ -7,7 +7,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { PlaceDownload } from "@applycalm/browser-engine/tab";
 import { applicationFolder } from "@applycalm/core/applications";
-import { downloadName, keepDownload, noteDownload } from "@applycalm/core/downloads";
+import { type Download, downloadName, keepDownload, noteDownload } from "@applycalm/core/downloads";
 import type { Workspace } from "./workspace.ts";
 
 export interface DownloadOptions {
@@ -31,8 +31,17 @@ interface Came {
   readonly completed: boolean;
 }
 
+const notKept = (name: string): Download => ({ file: downloadName(name), kept: false });
+
+/** Notes `download` in the feed of `application`. */
+async function note(options: DownloadOptions, application: number, download: Download) {
+  await options.workspace(noteDownload(application, download));
+  options.changed(application);
+}
+
 /** Keeps a download that came whole in its application's folder, and notes it either way. */
-async function keep({ workspace, folder, changed }: DownloadOptions, came: Came): Promise<void> {
+async function keep(options: DownloadOptions, came: Came): Promise<void> {
+  const { workspace, folder } = options;
   const { application, path, name } = came;
   try {
     // Before its job is recorded, the application has no folder to keep the file in.
@@ -42,10 +51,7 @@ async function keep({ workspace, folder, changed }: DownloadOptions, came: Came)
       dir === null
         ? undefined
         : await keepDownload(path, join(folder, dir), name).catch(() => undefined);
-    const noted =
-      file === undefined ? { file: downloadName(name), kept: false } : { file, kept: true };
-    await workspace(noteDownload(application, noted));
-    changed(application);
+    await note(options, application, file === undefined ? notKept(name) : { file, kept: true });
   } finally {
     await rm(path, { force: true });
   }
@@ -61,7 +67,13 @@ export function placeDownloads(options: DownloadOptions): PlaceDownload {
   return (name, tabId) => {
     const application = options.tabUser(tabId);
     if (application === undefined) return undefined;
-    mkdirSync(downloading, { recursive: true });
+    try {
+      mkdirSync(downloading, { recursive: true });
+    } catch {
+      // With no place to come into, the download is cancelled, and the feed says it was not saved.
+      void note(options, application, notKept(name));
+      return undefined;
+    }
     const path = join(downloading, randomUUID());
     return {
       path,

@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, and `cv/import/reading` of `import-stop` wait for the owner.
 
-Now: `bar-takes-tab` (Next 52) waits for its pull request. Then the other small fixes the owner put first: 99 to 101.
+Now: `bar-takes-tab` (Next 52) waits for its pull request, #170, and `download-no-place` (Next 99) waits for that one to merge. Then 100 and 101.
 
 ## Next
 
@@ -110,7 +110,7 @@ Now: `bar-takes-tab` (Next 52) waits for its pull request. Then the other small 
 96. Remove the block on LinkedIn and Indeed, as the owner chose on 2026-12-07: the README's promise, PRD §6, ARCHITECTURE's layer 5, the guard's list and the card a LinkedIn or Indeed link gets. It is its own task (rule 28). Ask the owner first what such a link then does.
 97. Give the tab Chrome's user agent, as T3 Code does, and reword the README's line about not disguising the browser (owner, 2026-12-07).
 98. Add `add_bullet` and `remove_bullet` to §7 and `ac_resume_propose_diff`, each citing its entry, a tool change (rule 28). No CV holds an entry kept out of CVs: `addCv` refuses one, and a CV saved before the entry was kept out loses it or stops the change. Ask the owner which. Add `skills_json` to `cvs` with the CV screen (owner, 2026-12-07).
-99. Show a failure of the app's background work, such as a download with no place, as a line in the application's feed (owner, 2026-12-07).
+99. Done for a download with no place. A note the workspace's file cannot take is Question 42.
 100. Say on screen why the app stopped when it cannot make its data folder the person's alone, and name the folder (owner, 2026-12-07).
 101. Add a quiet line under the message box that says messages go to the AI provider (owner, 2026-12-07).
 102. Build one local page of every picture that waits, by screen, for the owner to review (owner, 2026-12-07).
@@ -161,9 +161,11 @@ Each one waits for the owner.
 39. Answered on 2026-12-06, in ARCHITECTURE §3.2.
 40. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
 41. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
+42. Keep or change what Claude chose on 2026-12-07 for Next 99. A download with no place to come into is cancelled, and the feed says it was not saved. When the workspace's file cannot take the feed's note, no feed line can say so, as the feed is read from that file, so the failure still shows as the app's error notice. The other way is a line the app holds in memory until it quits, which needs a drawing.
 
 ## Log
 
+- 2026-12-07 A download with no place to come into is cancelled, and the feed says it was not saved.
 - 2026-12-07 Back, Forward, Reload and an address on the browser bar take the tab from a fill turn and end it.
 - 2026-12-07 The owner answered 36 open questions; the answers are in docs/log/owner-answers.md.
 - 2026-12-07 A write to a Codex that closed its input fails its send, with no uncaught error.
