@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: `coderabbit-leftovers`: the council's findings on #154. #149 to #153 are merged, as the owner said on 2026-12-07.
+Now: `catalog-time-limit`: a run's catalog read ends after 15 s, and when the run stops (Next 80).
 
 ## Next
 
@@ -91,7 +91,7 @@ Now: `coderabbit-leftovers`: the council's findings on #154. #149 to #153 are me
 77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it (council on `t3-provider-parity`).
 78. Keep in `agentUsed` the effort and speed Codex says a turn used, not what the pick asked, so a config's Fast and a picked Standard differ (council and CodeRabbit on 151).
 79. Done (152, 153).
-80. Map a Codex reply to `client.request` or an event `runTurn` cannot read to a reason, as #152 does for the catalog, and give `codex debug models --bundled` a time limit (council on 152).
+80. Map a Codex reply to `client.request` or an event `runTurn` cannot read to a reason, as #152 does for the catalog (council on 152).
 81. Show the agent's words when a CV import ends with no proposal (live run on 151): two of 21 imports on 2026-12-07 did, one with no tool call.
 82. Show the year of a job dated by its end alone in `JobYears`, `JobEntries` and `OwnerLine`, and order `listEntries` by it (council on 153).
 83. Fix what the council on #153 found outside it, listed under Dismissed in its text: a certificate renewal, `roleId` in matching, two jobs joining one undated job, an end past the stored end, a start after the end, a title-only edit's month, an undated job opening as current, and منذ and حاليًا in the tool's words (rule 28).
@@ -143,4 +143,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 A Settings check that times out now stops Codex's catalog command, and the record scripts take a Codex that prints no version. The owner said to merge #149 to #153, and Claude merged them.
+- 2026-12-07 A run whose Codex prints no catalog in 15 s now ends with a reason, and the catalog command stops with the run.
