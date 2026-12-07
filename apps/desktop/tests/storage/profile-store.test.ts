@@ -15,6 +15,7 @@ import {
   saveCertification,
   saveEntry,
   saveJob,
+  saveJobWork,
   saveStudy,
 } from "../../src/main/profile-store.ts";
 
@@ -136,6 +137,41 @@ void test("a form names a row of another kind, or none, and nothing is saved", a
   const job = { jobId: "99", company: "A", role: "B", from: "2021", to: null };
   assert.deepEqual(await run(folder, Effect.flip(saveJob(job))), new NotInProfile({ id: "99" }));
   assert.equal((await run(folder, listEntries)).length, 1);
+});
+
+void test("a job's work is saved on the job, which keeps its company, role, year and use in CVs", async () => {
+  const folder = fresh();
+  const kept = { ...ROLE, bullets: ["Answered the tickets."], useInCvs: false };
+  const id = String(await run(folder, addEntry(kept)));
+  const text = "Answered the tickets.\nWrote the replies.";
+  const profile = await run(folder, saveJobWork({ jobId: id, text, skills: ["SQL"] }));
+  assert.deepEqual(profile.jobs, [
+    {
+      id,
+      company: "Orchard Lane",
+      role: "Support engineer",
+      from: 2021,
+      entries: [],
+      work: { text, skills: ["SQL"] },
+    },
+  ]);
+  const [saved] = await run(folder, listEntries);
+  assert.equal(saved?.useInCvs, false);
+});
+
+void test("a job's work names a job, so an entry's id or a missing one saves nothing", async () => {
+  const folder = fresh();
+  const role = await run(folder, addEntry(ROLE));
+  const entry = String(await run(folder, addEntry(under(role, "Help pages"))));
+  for (const jobId of [entry, "99"]) {
+    const refused = await run(
+      folder,
+      Effect.flip(saveJobWork({ jobId, text: "Typed.", skills: [] })),
+    );
+    assert.deepEqual(refused, new NotInProfile({ id: jobId }));
+  }
+  const bullets = (await run(folder, listEntries)).map((row) => row.bullets);
+  assert.deepEqual(bullets, [[], ["Wrote the help pages."]]);
 });
 
 /** Sets the bullets of the entry `id` to text no reader can parse, so My profile cannot be read. */

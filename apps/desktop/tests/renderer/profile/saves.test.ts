@@ -17,13 +17,20 @@ const CONTACT = {
 };
 const PROFILE = { jobs: [], others: [], studies: [], certifications: [], skills: [], cvs: [] };
 
-type Saving = "saveContact" | "saveJob" | "saveEntry" | "saveStudy" | "saveCertification";
+type Saving =
+  | "saveContact"
+  | "saveJob"
+  | "saveEntry"
+  | "saveJobWork"
+  | "saveStudy"
+  | "saveCertification";
 
 function bridge(): Pick<ApplyCalmBridge, Saving | "removeFromProfile"> {
   return {
     saveContact: () => Promise.resolve(PROFILE),
     saveJob: () => Promise.resolve("7"),
     saveEntry: () => Promise.resolve(PROFILE),
+    saveJobWork: () => Promise.resolve(PROFILE),
     saveStudy: () => Promise.resolve(PROFILE),
     saveCertification: () => Promise.resolve(PROFILE),
     removeFromProfile: () => Promise.resolve(PROFILE),
@@ -38,7 +45,8 @@ void test("after a save on the screen still open, the page goes back to My profi
     (address) => visits.push(address),
   );
   await saves.contact?.(CONTACT);
-  assert.deepEqual(visits, ["#profile"]);
+  await saves.work?.({ jobId: "4", text: "Answered the tickets.", skills: [] });
+  assert.deepEqual(visits, ["#profile", "#profile"]);
 });
 
 void test("a save that ends after the person left the screen takes them nowhere", async () => {

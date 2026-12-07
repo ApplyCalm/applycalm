@@ -7,6 +7,7 @@ import {
   ContactInputSchema,
   EntryInputSchema,
   JobInputSchema,
+  JobWorkInputSchema,
   RemoveInputSchema,
   StudyInputSchema,
 } from "../shared/profile.ts";
@@ -21,6 +22,7 @@ export function serveProfile(window: BrowserWindow, workspace: Workspace): void 
   handle(window, CHANNELS.saveContact, ContactInputSchema, store.saveContact);
   handle(window, CHANNELS.saveJob, JobInputSchema, store.saveJob);
   handle(window, CHANNELS.saveEntry, EntryInputSchema, store.saveEntry);
+  handle(window, CHANNELS.saveJobWork, JobWorkInputSchema, store.saveJobWork);
   handle(window, CHANNELS.saveStudy, StudyInputSchema, store.saveStudy);
   handle(window, CHANNELS.saveCertification, CertificationInputSchema, store.saveCertification);
   handle(window, CHANNELS.removeFromProfile, RemoveInputSchema, store.remove);

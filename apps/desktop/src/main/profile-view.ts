@@ -15,6 +15,7 @@ import type {
   EntryInput,
   Job,
   JobInput,
+  JobWorkInput,
   OtherEntry,
   Profile,
   Study,
@@ -55,11 +56,14 @@ const entryOf = (row: StoredEntry): Entry => ({
 
 function jobOf(role: StoredEntry, entries: readonly Entry[]): Job {
   const years = { from: yearOf(role.startDate), to: yearOf(role.endDate) };
+  // An import keeps on the job the lines a CV gives under it (ARCHITECTURE §7).
+  const own = role.bullets.length > 0 || role.skills.length > 0;
   return {
     id: String(role.id),
     company: role.org,
     role: role.title,
     ...Object.fromEntries(Object.entries(years).filter(([, year]) => year !== undefined)),
+    ...(own ? { work: { text: role.bullets.join("\n"), skills: [...new Set(role.skills)] } } : {}),
     entries,
   };
 }
@@ -160,18 +164,26 @@ export const workEntry = (input: EntryInput, job: StoredEntry): Row => ({
   roleId: job.id,
 });
 
+// Text sent back as shown keeps the bullets, even one an older version saved with a line break.
+const editedBullets = (text: string, before: StoredEntry): Row["bullets"] =>
+  text === before.bullets.join("\n").trim() ? before.bullets : bulletsOf(text);
+
 /** An entry changed in the form. It keeps its kind, company and dates, which the form does not show. */
 export function editedEntry(input: EntryInput, before: StoredEntry): Row {
   const { id: _id, ...kept } = before;
   return {
     ...kept,
     title: input.name,
-    // Text sent back as shown keeps the bullets, even one an older version saved with a line break.
-    bullets:
-      input.text === before.bullets.join("\n").trim() ? before.bullets : bulletsOf(input.text),
+    bullets: editedBullets(input.text, before),
     skills: input.skills,
     useInCvs: input.useInCvs,
   };
+}
+
+/** A job's own lines and skills changed in their form. The job keeps everything else. */
+export function editedWork(input: JobWorkInput, before: StoredEntry): Row {
+  const { id: _id, ...kept } = before;
+  return { ...kept, bullets: editedBullets(input.text, before), skills: input.skills };
 }
 
 /** A row a form changes keeps what the form does not show: its bullets, skills and use in CVs. */

@@ -2,9 +2,9 @@
 import { Pencil, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useFrameData } from "../frame/frame-data.ts";
-import { year } from "../format.ts";
+import { isolated, year } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import type { Entry, Profile as ProfileData } from "../../shared/profile.ts";
+import type { Entry, Job, Profile as ProfileData } from "../../shared/profile.ts";
 import { ContentText, Dot } from "@applycalm/ui";
 import { ActionLink, Chips, Rows, Section, someYears } from "./parts.tsx";
 
@@ -38,6 +38,32 @@ export function EntryItem({ company, entry, showCompany = false }: EntryItemProp
         href={`${base}profile/${entry.id}`}
         icon={Pencil}
         name={t("profile.editEntry", { entry: entry.name })}
+      >
+        {t("profile.edit")}
+      </ActionLink>
+    </li>
+  );
+}
+
+/** The lines and skills an import kept on the job itself, first among the job's rows. */
+export function WorkItem({ job }: { readonly job: Job }) {
+  const { t } = useTranslation();
+  const { base } = useFrameData();
+  if (job.work === undefined) return null;
+  const { text, skills } = job.work;
+  return (
+    <li data-part="work" className="flex items-start gap-4 px-4 py-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-body font-medium">{t("profile.workAs", { role: isolated(job.role) })}</p>
+        {text === "" ? null : (
+          <ContentText className="text-small text-ink-muted">{text}</ContentText>
+        )}
+        <Chips names={skills} />
+      </div>
+      <ActionLink
+        href={`${base}profile/${job.id}/work`}
+        icon={Pencil}
+        name={t("profile.editWork", { role: job.role, company: job.company })}
       >
         {t("profile.edit")}
       </ActionLink>

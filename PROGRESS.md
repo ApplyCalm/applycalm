@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: `e2e-leftovers`: tests of the council's fixes to #158 (owner, 2026-12-07).
+Now: `job-own-lines`: a job's own lines on My profile (Next 86).
 
 ## Next
 
@@ -95,10 +95,11 @@ Now: `e2e-leftovers`: tests of the council's fixes to #158 (owner, 2026-12-07).
 81. Show the agent's words when a CV import ends with no proposal (live run on 151): two of 21 imports on 2026-12-07 did, one with no tool call.
 82. Done (156).
 83. Fix what the council on #153 found outside it, listed under Dismissed in its text: a certificate renewal, `roleId` in matching, two jobs joining one undated job, an end past the stored end, a start after the end, a title-only edit's month, an undated job opening as current, and منذ and حاليًا in the tool's words (rule 28).
-84. Let a CV import stop during its catalog read: `findEntries` (`cv-import-run.ts`) cannot be interrupted (council on 155).
+84. A Stop beside "Sorting into entries" ends the import's run, saving nothing (owner, 2026-12-07).
 85. Done (157).
-86. Show on My profile the bullets an import kept on a job itself, not "No entries yet" (156).
+86. Done (`job-own-lines`).
 87. Let Settings' `codex --version` (`readVersionLine`) stop with its probe; it has only Node's timer (157).
+88. Mirror the Arabic breadcrumb's chevron (`Icon pointing`), and show each line of an entry on its own line on My profile.
 
 ## Questions
 
@@ -147,4 +148,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 Each e2e run removes the folders failed runs left, about 100 MB each.
+- 2026-12-07 My profile shows a job's own lines as its first row, with a form of its own.

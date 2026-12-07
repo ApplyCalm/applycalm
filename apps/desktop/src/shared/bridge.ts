@@ -25,6 +25,7 @@ import type {
   ContactInput,
   EntryInput,
   JobInput,
+  JobWorkInput,
   Profile,
   StudyInput,
 } from "./profile.ts";
@@ -82,6 +83,7 @@ export const CHANNELS = {
   saveContact: "profile:save-contact",
   saveJob: "profile:save-job",
   saveEntry: "profile:save-entry",
+  saveJobWork: "profile:save-job-work",
   saveStudy: "profile:save-study",
   saveCertification: "profile:save-certification",
   removeFromProfile: "profile:remove",
@@ -159,6 +161,8 @@ export interface ApplyCalmBridge {
   readonly saveJob: (input: JobInput) => Promise<string>;
   /** Adds or changes an entry and answers with the profile as saved. */
   readonly saveEntry: (input: EntryInput) => Promise<Profile>;
+  /** Changes the lines and skills kept on a job itself and answers with the profile as saved. */
+  readonly saveJobWork: (input: JobWorkInput) => Promise<Profile>;
   /** Adds or changes a study and answers with the profile as saved. */
   readonly saveStudy: (input: StudyInput) => Promise<Profile>;
   /** Adds or changes a certification and answers with the profile as saved. */
