@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 41. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, and `cv/import/reading` of `import-stop` wait for the owner.
 
-Now: `import-cleanup` (Next 90).
+Now: `bridge-list`.
 
 ## Next
 
@@ -153,4 +153,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 Stopping Codex waits for it to exit, with SIGKILL after 2 s as in T3 Code, and a Stop ends a turn's tools at once.
+- 2026-12-07 The settings e2e test names the bridge calls #159 and #160 added.
