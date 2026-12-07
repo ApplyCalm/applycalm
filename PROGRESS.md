@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Step now: the council's findings (three reviewers, 2026-12-07; the 20-account cap, named homes, Remove, the CV import's provider question, the renderer's four and no speed for a model without one done), then e2e and the pull request.
+Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Step now: the council's findings (three reviewers, 2026-12-07; the 20-account cap, named homes, Remove, the CV import's provider question, the renderer's four, no speed for a model without one, and a removed account's model done), then e2e and the pull request.
 
 ## Next
 
