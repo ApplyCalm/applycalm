@@ -319,31 +319,6 @@ function siteOf(view: JobView): Pick<Application, "site" | "siteConfirmed" | "wa
   return reply.confirmed ? { site: ask.domain, siteConfirmed: true } : { siteConfirmed: false };
 }
 
-/**
- * The feed of a link on a restricted site, at `now`: the link the person sent, and the card that
- * asks for the company and role. No application holds it, since no run starts.
- */
-export function restrictedApplication(
-  refused: { readonly link: string; readonly site: string },
-  newApplication: string,
-  now: Date,
-): Application {
-  return {
-    id: "",
-    role: newApplication,
-    company: "",
-    siteConfirmed: false,
-    status: "inProgress",
-    changed: now,
-    agentDriving: false,
-    tabs: [],
-    feed: [
-      { kind: "person", at: now, text: refused.link },
-      { kind: "restricted", at: now, site: refused.site, live: true },
-    ],
-  };
-}
-
 /** Whether a prepared pack or email draft is ready for the person to mark as applied. */
 const readyByPack = (view: JobView): boolean =>
   view.application.status === "ready" &&

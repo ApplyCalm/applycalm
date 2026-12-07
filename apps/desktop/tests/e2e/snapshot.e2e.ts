@@ -3,7 +3,6 @@
 // frame from another site. tab-host.ts runs the tab in an Electron of its own, never shown.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { RESTRICTED_FRAME } from "@applycalm/browser-engine/snapshot";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, watchFront } from "./app.ts";
@@ -22,6 +21,12 @@ const Page = Schema.Struct({ address: Schema.String, title: Schema.String, tree:
 const treeOf = (read: unknown) =>
   Schema.decodeUnknownSync(Schema.Struct({ read: Page }))(read).read.tree;
 const Failure = Schema.fromJsonString(Schema.Struct({ message: Schema.String }));
+// LinkedIn's host, which tab-host.ts maps to the local form server, and its made-up page.
+const linkedIn = () => {
+  const account = new URL("/account", forms.pageUrl("employer"));
+  account.hostname = "www.linkedin.com";
+  return { address: account.href, title: "Orchard Lane account" };
+};
 
 type ReadRun = Awaited<ReturnType<typeof readInHost>>;
 const ran: ReadRun[] = [];
@@ -51,12 +56,10 @@ void test(
     for (const field of ["First name", "Last name", "Email"])
       assert.match(tree, new RegExp(`textbox "${field}.*" \\[ref=f\\d+e\\d+\\]`), field);
     assert.match(tree, /button "Submit application" \[ref=f\d+e\d+\]/);
-    // A frame from a restricted site is left out, as the owner chose on 2026-12-02. It loaded
-    // from the local server, so it had text to leave out.
+    // A frame from LinkedIn is read as any other frame, as the owner chose on 2026-12-07.
     const withWidget = result.widget.read.tree;
     assert.ok(forms.requests.some((request) => request.path === "/account"));
-    assert.ok(withWidget.split("\n").some((line) => line.trim() === `- ${RESTRICTED_FRAME}`));
-    assert.doesNotMatch(withWidget, /Signed (in|out)/);
+    assert.match(withWidget, /paragraph \[ref=f\d+e\d+\]: Signed out/);
     assert.match(withWidget, /textbox "First name.*" \[ref=f\d+e\d+\]/);
     assert.deepEqual(
       forms.requests.filter((request) => request.submit),
@@ -66,7 +69,7 @@ void test(
 );
 
 void test(
-  "the agent reads the page with ac_browser_snapshot, and is refused on a restricted site, which Playwright leaves (Next 34)",
+  "the agent reads the page with ac_browser_snapshot, on LinkedIn as on any other site",
   LIMIT,
   () => {
     const employer = forms.pageUrl("employer");
@@ -107,13 +110,11 @@ void test(
     assert.equal(page.address, employer);
     assert.equal(page.title, "Careers at Orchard Lane");
     assert.match(page.tree, /textbox "First name.*" \[ref=f\d+e\d+\]/);
-    assert.ok(page.tree.split("\n").some((line) => line.trim() === `- ${RESTRICTED_FRAME}`));
-    assert.equal(tools.onRestricted.isError, true);
-    const refused = Schema.decodeUnknownSync(Failure)(tools.onRestricted.content[0]?.text);
-    assert.match(refused.message, /restricted site/);
-    assert.equal(tools.attachedOnRestricted, false);
-    // A redirect to a restricted site ends the connection, and a read after one keeps its own.
-    assert.deepEqual([tools.attachedAfterRedirect, tools.attachedAfterPassing], [false, true]);
+    assert.match(page.tree, /paragraph \[ref=f\d+e\d+\]: Signed out/);
+    assert.equal(tools.onLinkedIn.isError, false);
+    const { tree, ...posting } = Schema.decodeUnknownSync(Page)(tools.onLinkedIn.structuredContent);
+    assert.deepEqual(posting, linkedIn());
+    assert.match(tree, /paragraph \[ref=[a-z0-9]+\]: Signed out/);
   },
 );
 
@@ -194,12 +195,9 @@ void test(
     );
     assert.deepEqual(navigated["stale"], { refused: "unknown_link" });
     assert.deepEqual(navigated["notARef"], { refused: "unknown_link" });
-    // The link redirects to the restricted site. The tab stops the redirect before any request
-    // reaches that site, and stays on the links page, as the owner chose on 2026-12-02.
-    assert.deepEqual(navigated["toLinkedIn"], { refused: "restricted_site" });
+    // The link redirects to LinkedIn, which opens as any other site (owner, 2026-12-07).
+    assert.deepEqual(navigated["toLinkedIn"], { opened: linkedIn() });
     assert.ok(forms.requests.some((request) => request.path === "/to-linkedin"));
-    assert.ok(!forms.requests.some((request) => request.path === "/company/orchard-lane"));
-    assert.equal(navigated["afterLinkedIn"], links);
     assert.match(JSON.stringify(navigated["toDownload"]), /^\{"failed":".+"\}$/);
     assert.deepEqual(navigated["namedHome"], { failed: "ERR_NAME_NOT_RESOLVED" });
     assert.deepEqual(navigated["unnamedHome"], { refused: "unnamed_host" });
@@ -253,7 +251,6 @@ void test(
     const mail = forms.pageUrl("mail-us");
     assert.deepEqual(navigated["fromStillLoading"], {
       file: { opened: { refused: "download" }, read: slow },
-      linkedIn: { opened: { refused: "restricted_site" }, read: slow },
       noContent: { opened: { failed: "ERR_TIMED_OUT" }, read: slow },
       mail: { opened: { opened: { address: mail, title: "Mail us" } } },
     });

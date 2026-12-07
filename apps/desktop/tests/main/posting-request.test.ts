@@ -42,18 +42,14 @@ after(() => {
 });
 const at = (path: string) => `http://127.0.0.1:${String(port)}${path}`;
 
-void test("the request goes to the job's address only on the web, never to a restricted site", () => {
-  assert.equal(
-    requestable("https://jobs.example.com/orchard-lane/1"),
+void test("the request goes to the job's address only on the web, on LinkedIn or Indeed as on any site", () => {
+  for (const address of [
     "https://jobs.example.com/orchard-lane/1",
-  );
-  assert.equal(requestable("http://127.0.0.1:8080/support"), "http://127.0.0.1:8080/support");
-  for (const restricted of [
+    "http://127.0.0.1:8080/support",
     "https://www.linkedin.com/jobs/view/4012345678",
-    "https://LinkedIn.com./jobs/view/4012345678",
     "https://uk.indeed.com/viewjob?jk=1a2b3c",
   ])
-    assert.equal(requestable(restricted), undefined, restricted);
+    assert.equal(requestable(address), address, address);
   for (const other of ["file:///Users/rana/cv.pdf", "mailto:jobs@example.com", "not an address"])
     assert.equal(requestable(other), undefined, other);
 });

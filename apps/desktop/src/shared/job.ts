@@ -84,16 +84,13 @@ export type CvApproval = typeof CvApprovalSchema.Type;
 
 export const StartResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("started"), application: ApplicationIdSchema }),
-  /** The link's site, which the agent never opens, by its host with no www. */
-  Schema.Struct({ kind: Schema.Literal("restricted"), site: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("notLink") }),
 ]);
 export type StartJobResult = typeof StartResultSchema.Type;
 
-/** What Save this job in the browser toolbar did: started a run, saved to Inbox, or did nothing. */
+/** What Save this job in the browser toolbar did: started a run, or did nothing. */
 export const SaveTabJobResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("started"), application: ApplicationIdSchema }),
-  Schema.Struct({ kind: Schema.Literal("saved"), application: ApplicationIdSchema }),
   Schema.Struct({ kind: Schema.Literal("none") }),
 ]);
 export type SaveTabJobResult = typeof SaveTabJobResultSchema.Type;

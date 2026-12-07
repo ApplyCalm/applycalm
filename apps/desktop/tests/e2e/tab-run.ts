@@ -32,11 +32,11 @@ interface Run {
   readonly page: string;
   /** The file the run writes what it read to. */
   readonly result: string;
-  /** A restricted site's host, which tab-host.ts maps to the local form server. */
-  readonly restricted: string;
+  /** LinkedIn's host, which tab-host.ts maps to the local form server. */
+  readonly linkedIn: string;
 }
 
-/** Adds a frame from the restricted site, as an "Apply with LinkedIn" widget, and waits for it. */
+/** Adds a frame from LinkedIn's host, as an "Apply with LinkedIn" widget, and waits for it. */
 const addWidget = (account: string) => `new Promise((loaded) => {
   const frame = document.createElement("iframe");
   frame.title = "Apply with LinkedIn";
@@ -80,9 +80,7 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string,
     const listed = await agent.call("tools/list", {});
     const onEmployer = await agent.call("tools/call", read);
     await tab.loadURL(account);
-    // Asked in turn, so it comes after whatever the move to the restricted site set going.
-    const attachedOnRestricted = await reader.inTurn(async () => tab.debugger.isAttached());
-    const onRestricted = await agent.call("tools/call", read);
+    const onLinkedIn = await agent.call("tools/call", read);
     const toJob = await navigate({ kind: "job-link" });
     const toUnknown = await navigate({ kind: "snapshot-link", ref: "e999" });
     const written = new URL("/agent-wrote-this?name=Rana", page).href;
@@ -95,11 +93,6 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string,
     const clicked = await act({ kind: "click", ref: refIn(tree, "button", "Submit application") });
     const unknown = await act({ kind: "type", ref: "e9999", text: "Rana" });
     const hovered = await act({ kind: "hover", ref: first });
-    // A load the person starts that a redirect ends on a restricted site, once it commits there.
-    const redirected = once(tab, "did-navigate");
-    await tab.loadURL(new URL("/to-account", page).href);
-    await redirected;
-    const attachedAfterRedirect = await reader.inTurn(async () => tab.debugger.isAttached());
     return {
       typed: typed.result,
       clicked: clicked.result,
@@ -107,9 +100,7 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string,
       hovered,
       listed: listed.result,
       onEmployer: onEmployer.result,
-      onRestricted: onRestricted.result,
-      attachedOnRestricted,
-      attachedAfterRedirect,
+      onLinkedIn: onLinkedIn.result,
       toJob: toJob.result,
       toUnknown: toUnknown.result,
       toWritten,
@@ -160,8 +151,6 @@ async function navigateAsAgent(reader: PageReader, tab: WebContents, links: stri
     await go({ kind: "job-link" });
     return go({ kind: "snapshot-link", ref: await linkRef(reader, name) });
   };
-  const toLinkedIn = await open("Our page on LinkedIn");
-  const afterLinkedIn = tab.getURL();
   return {
     toJob,
     toApply,
@@ -171,8 +160,7 @@ async function navigateAsAgent(reader: PageReader, tab: WebContents, links: stri
     unnamedHome,
     quoted: await open("Job #12: Support Engineer"),
     framed: await open("Support Engineer, on the board"),
-    toLinkedIn,
-    afterLinkedIn,
+    toLinkedIn: await open("Our page on LinkedIn"),
     toDownload: await open("A sample CV"),
   };
 }
@@ -202,9 +190,8 @@ const addressRead = (read: SnapshotResult) => ("read" in read ? read.read.addres
 
 /**
  * What the agent gets on a page that never ends loading, the person's page with a hung picture,
- * when it opens an address that leaves no new page: a file and a redirect the tab stops and an
- * answer with no content, each read after, and a page whose own script tries an email address
- * while it is parsed.
+ * when it opens an address that leaves no new page: a file the tab stops and an answer with no
+ * content, each read after, and a page whose own script tries an email address while it is parsed.
  */
 async function navigateFromStillLoading(reader: PageReader, tab: WebContents, page: string) {
   const go = async (path: string, navigate = navigateTab) => {
@@ -216,7 +203,6 @@ async function navigateFromStillLoading(reader: PageReader, tab: WebContents, pa
   const read = async () => addressRead(await reader.snapshot());
   return {
     file: { opened: await go("/cv.pdf"), read: await read() },
-    linkedIn: { opened: await go("/to-linkedin"), read: await read() },
     noContent: {
       opened: await go("/no-content", navigateWithin(SHORT_LIMIT_MS)),
       read: await read(),
@@ -326,22 +312,6 @@ async function closeDuringFrameWait(tab: WebContents, page: string) {
 
 const nothing = async () => undefined;
 
-/**
- * Whether Playwright is still attached after a read that waited behind another turn while the tab
- * passed a restricted site on its way back to the employer's page.
- */
-async function passRestricted(reader: PageReader, tab: WebContents, account: string, page: string) {
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const holding = reader.inTurn(async () => held);
-  const reading = reader.snapshot();
-  await tab.loadURL(account);
-  await tab.loadURL(page);
-  release();
-  await holding;
-  await reading;
-  return reader.inTurn(async () => tab.debugger.isAttached());
-}
-
 /** Resolves once a frame of `tab` other than its main one begins to load `path`. */
 function frameStarts(tab: WebContents, path: string): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -432,7 +402,7 @@ function placeDownloads(folder: string) {
   return { place, all: () => Promise.all(ended) };
 }
 
-export async function readTab({ page, result, restricted }: Run): Promise<void> {
+export async function readTab({ page, result, linkedIn }: Run): Promise<void> {
   const window = new BrowserWindow(HIDDEN);
   const downloads = placeDownloads(join(dirname(result), "downloading"));
   const tab = openTab(window, {
@@ -443,16 +413,13 @@ export async function readTab({ page, result, restricted }: Run): Promise<void> 
   });
   tab.place({ x: 0, y: 0, ...SIZE });
   const reader = pageReaderFor(tab.page);
-  const account = `http://${restricted}:${new URL(page).port}/account`;
+  const account = `http://${linkedIn}:${new URL(page).port}/account`;
   const blank = await reader.snapshot();
   await tab.page.loadURL(page);
   const employer = await reader.snapshot();
   await tab.page.executeJavaScript(addWidget(account));
   const widget = await reader.snapshot();
-  const tools = {
-    ...(await askAsAgent(reader, tab.page, account, page)),
-    attachedAfterPassing: await passRestricted(reader, tab.page, account, page),
-  };
+  const tools = await askAsAgent(reader, tab.page, account, page);
   const slow = await readStillLoading(reader, tab.page, new URL("/slow", page).href);
   const navigated = {
     ...(await navigateAsAgent(reader, tab.page, new URL("/links", page).href)),

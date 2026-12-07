@@ -25,5 +25,5 @@ void test("a link's own ref is found, in a frame too, and nothing the page's tex
 });
 
 void test("a read with no link names none", () => {
-  assert.deepEqual(linkRefsOf("- iframe: from a restricted site, not read"), []);
+  assert.deepEqual(linkRefsOf('- heading "Careers" [level=1] [ref=e1]'), []);
 });

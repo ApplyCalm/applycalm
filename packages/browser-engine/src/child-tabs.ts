@@ -1,7 +1,6 @@
-// Tracks non-restricted child tabs per primary WebContents for the Playwright CDP relay
+// Tracks child tabs per primary WebContents for the Playwright CDP relay
 // (ARCHITECTURE §4.5, Next 14). Imports Electron as types only so snapshot.ts stays pure for Bun tests.
 import type { WebContents } from "electron";
-import { isRestricted } from "./guard/restricted.ts";
 import { type RelayChildren, type RelayTab, relayTabOf } from "./relay.ts";
 import { tabOwners } from "./tab-owners.ts";
 
@@ -26,17 +25,12 @@ const groupOf = (primary: WebContents): ChildGroup => {
   return created;
 };
 
-const isRestrictedUrl = (url: string): boolean => {
-  const parsed = URL.parse(url);
-  return parsed !== null && isRestricted(parsed.hostname.replace(/\.$/, ""));
-};
-
 const matchesOwner = (child: WebContents, application: number | undefined): boolean =>
   application === undefined || tabOwners.ownerOf(child.id) === application;
 
 /**
- * Exposes the non-restricted child tabs of `primary` (optionally scoped to `application`) to the
- * Playwright CDP relay.
+ * Exposes the child tabs of `primary` (optionally scoped to `application`) to the Playwright CDP
+ * relay.
  */
 export function childrenOf(primary: WebContents, application?: number): RelayChildren {
   const group = groupOf(primary);
@@ -60,42 +54,14 @@ export function childrenOf(primary: WebContents, application?: number): RelayChi
   };
 }
 
-/**
- * Registers `child` under `primary`, detaching pre-commit on any restricted-site navigation or
- * redirect (`did-start-navigation`, `will-redirect`, `did-navigate`) and re-attaching if the tab
- * returns to an allowed site.
- */
-export function registerChildTab(
-  primary: WebContents,
-  child: WebContents,
-  initialUrl: string,
-): () => void {
+/** Registers `child` under `primary`, until the returned stop. */
+export function registerChildTab(primary: WebContents, child: WebContents): () => void {
   const group = groupOf(primary);
   const record: ChildRecord = { webContents: child, relay: relayTabOf(child) };
-  const attach = () => {
-    if (group.relays.has(child)) return;
-    group.relays.set(child, record);
-    for (const listener of group.opened) listener(record);
-  };
-  const detach = () => {
+  group.relays.set(child, record);
+  for (const listener of group.opened) listener(record);
+  return () => {
     if (!group.relays.delete(child)) return;
     for (const listener of group.closed) listener(record);
-  };
-  if (!isRestrictedUrl(initialUrl)) attach();
-  const onStart = (details: { readonly isMainFrame: boolean; readonly url: string }) => {
-    if (details.isMainFrame && isRestrictedUrl(details.url)) detach();
-  };
-  const onNavigate = (_event: unknown, url: string) => {
-    if (isRestrictedUrl(url)) detach();
-    else attach();
-  };
-  child.on("did-start-navigation", onStart);
-  child.on("will-redirect", onStart);
-  child.on("did-navigate", onNavigate);
-  return () => {
-    child.off("did-start-navigation", onStart);
-    child.off("will-redirect", onStart);
-    child.off("did-navigate", onNavigate);
-    detach();
   };
 }

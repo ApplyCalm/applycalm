@@ -95,32 +95,6 @@ for (const language of ["en", "ar"] as const) {
 }
 
 void test(
-  "a link on LinkedIn starts no run, and the card asks for the company and role",
-  LIMIT,
-  async () => {
-    const userData = freshFolder("job-run-restricted");
-    const app = await startApp(userData, { language: "en", appearance: "light" });
-    const say = messagesOf("en");
-    try {
-      await send(app.page, say, "https://www.linkedin.com/jobs/view/4012345678");
-      const title = say("run.restricted.title", { site: "linkedin.com" });
-      await shown(app.page.getByRole("heading", { name: title }), { timeout: STEP_MS });
-      const find = app.page.getByRole("button", { name: say("run.restricted.find") });
-      assert.equal(await find.isDisabled(), true);
-      // An off button loses its accent, as the empty message box's off Send does.
-      const fill = (button: typeof find) =>
-        button.evaluate((element) => getComputedStyle(element).backgroundColor);
-      const sendButton = app.page.getByRole("button", { name: say("composer.send") });
-      assert.equal(await sendButton.isDisabled(), true);
-      assert.equal(await fill(find), await fill(sendButton));
-      assert.deepEqual(await app.page.evaluate(() => window.applycalm.listApplications()), []);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
   "Stop ends a turn at work, and a second Try again replaces the first, which says Codex stopped",
   LIMIT,
   async () => {

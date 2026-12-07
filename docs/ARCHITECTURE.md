@@ -179,7 +179,7 @@ The owner accepted two gaps for Codex on 2026-11-30, recorded in the table below
 **User override.** Decided on 2026-11-30: the user may switch the lockdown off. Settings has an Advanced switch per harness, **Run this AI with my own setup**. It is off by default.
 
 - **On:** ApplyCalm does not send the parameters for items 1, 3 and 5. The harness runs as the user set it up, with its own tools, skills, plugins, MCP servers and prompt, plus ApplyCalm's MCP server and task brief. Approval requests from the harness are shown to the user and no longer refused (item 4). The working directory is still a folder created for the run (item 2).
-- **What still holds:** the action guard (§4.4), the restricted-site list and site confirmation. They live in ApplyCalm's own browser tools, not in the harness.
+- **What still holds:** the action guard (§4.4) and site confirmation. They live in ApplyCalm's own browser tools, not in the harness.
 - **What no longer holds:** the guarantee that a hidden instruction in a job page cannot reach the user's files, shell or other tools. The harness can also act outside ApplyCalm's browser, where the action guard does not see it.
 - **The user is told.** The switch shows this in plain words before it turns on, and every thread that runs this way carries a visible **Own setup** label.
 - **Tests and claims.** The lockdown probe, the guard release suite and the "zero agent submissions" exit test describe the locked mode, which is the default. Public text says so wherever it states a guarantee.
@@ -374,7 +374,7 @@ Reasoning and raw tool-call history are not carried over. Nothing is lost that m
 - Stopping the parent stops its helpers.
 - Each helper sends the user's data to another provider. ApplyCalm shows which provider before the first use of each one.
 
-**Outside agents (later).** T3 Code lets external agents connect to it over MCP with a sign-in and permission tiers. ApplyCalm can offer the same, so that the user's agent elsewhere can ask ApplyCalm to prepare an application. The same guard and restricted-site rules apply to every caller.
+**Outside agents (later).** T3 Code lets external agents connect to it over MCP with a sign-in and permission tiers. ApplyCalm can offer the same, so that the user's agent elsewhere can ask ApplyCalm to prepare an application. The same guard applies to every caller.
 
 ---
 
@@ -426,7 +426,7 @@ _Moving between pages._ `ac_browser_navigate` accepts only three kinds of target
 - a link element from the current snapshot, which ApplyCalm follows by loading its address, never by clicking it, so no script on the page runs as a result,
 - a bare site address with no path or query, to reach an employer's home page, on a host that the application has already named: the job link's host, a host a link of a snapshot of this application points to, a site the person confirmed, or a site above one of these, such as `orchard-lane.example` above `careers.orchard-lane.example`.
 
-The agent cannot compose an arbitrary address. This stops a hijacked model from sending profile data out inside a link, or inside a host name it made up, whose lookup alone would carry the data out. The owner chose the named hosts on 2026-12-02, after a security review. Reading pages this way is allowed on any site that is not restricted, with or without a playbook, which is how the agent finds an employer's careers page.
+The agent cannot compose an arbitrary address. This stops a hijacked model from sending profile data out inside a link, or inside a host name it made up, whose lookup alone would carry the data out. The owner chose the named hosts on 2026-12-02, after a security review. Reading pages this way is allowed on any site, with or without a playbook, which is how the agent finds an employer's careers page.
 
 _Acting on a page._ `ac_browser_act` accepts only:
 
@@ -448,7 +448,7 @@ In Phase 1, a script's `fetch` or XHR and a GET form are not weighed, as the own
 
 **Layer 4: no approval token.** The agent is never given a way to click Submit "after approval". The user presses the button, on the desktop or later on the phone.
 
-**Layer 5: the restricted-site list.** On listed sites (LinkedIn and Indeed to start) `ac_browser_navigate`, `ac_browser_snapshot` and `ac_browser_act` return an error. The list is compiled into the app. Playbooks and settings cannot change it. A frame from a listed site inside another site's page is left out of a snapshot, with one line in its place that says so, as the owner chose on 2026-12-02. A read during which a frame goes or moves to another page, so that its site cannot be told, gives nothing, and the agent reads again. When an address the agent opens answers with a redirect to a listed site, the tab stops the redirect before any request reaches that site and stays on the page it was on, as the owner chose on 2026-12-02. A page's own script that moves the tab to a listed site is refused at the next step.
+**Layer 5: removed.** This layer was the restricted-site list, on whose sites (LinkedIn and Indeed) the browser tools returned an error. The owner removed it on 2026-12-08: the agent opens and reads those sites as any other job board (§5). The other layers keep their numbers. A read during which a frame goes or moves to another page still gives nothing, and the agent reads again.
 
 **Layer 6: where personal data may go.** `ac_browser_act` types profile data only into a domain the user confirmed for this application. A key press asks the same, because an arrow key can change a radio or a number, as the owner chose on 2026-12-02.
 
@@ -489,7 +489,7 @@ No stealth plugins, no fingerprint spoofing, no CAPTCHA solving, one application
 ## 5. Finding the way to apply
 
 1. **Input.** A link, or a company and role.
-2. **Restricted sites.** If the link is on a restricted site, the agent does not open it. No run starts: the Workspace says that ApplyCalm does not open that site and asks the user for the company and role, and a run starts from them, as the owner chose on 2026-12-02. That run finds the employer's page with the harness's read-only web search, and a host a search result names counts as named for layer 1 of the guard (§4.4), as the owner chose the same day. Each is a change to the lockdown or the guard, and its own task.
+2. **Job boards.** A link on LinkedIn or Indeed starts a run as a link on any other job board does, as the owner chose on 2026-12-07: the agent opens and reads the posting, then looks for the employer's own page. A run that starts from a company and role finds the employer's page with the harness's read-only web search, and a host a search result names counts as named for layer 1 of the guard (§4.4), as the owner chose on 2026-12-02. Each is a change to the lockdown or the guard, and its own task.
 3. **Search.** The agent looks for the employer's own posting, using the harness's read-only web search where available and by navigating the employer's site in the built-in browser.
 4. **Route.** The agent calls `ac_route_propose` with one of:
    - `employer_site`: a posting on the employer's own site or application system,
@@ -552,7 +552,7 @@ ApplyCalm follows each job's posting, as T3 Code follows a pull request, and the
 - **When.** When the user opens the application, and once a day while ApplyCalm runs.
 - **How.** The playbook of the job's system says what a closed posting answers, in its `posting_closed` field ([ATS_PLAYBOOKS](./ATS_PLAYBOOKS.md)). A site with no playbook counts as closed when the job's address answers 404 or 410. Any other answer leaves the state as it was.
 - **What it sends.** One request for the job's address, with no cookies and no personal data. The browser's profile is not used.
-- **Where it never looks.** A posting on a restricted site (§4) stays `unchecked`.
+- **Where it never looks.** A posting whose address is not on the web stays `unchecked`.
 - **What changes.** Before the user applied, a closed posting marks the application **Posting closed**, settles its thread and stops the agent. After, `posting_closed_at` records the day and the status stays.
 
 ---

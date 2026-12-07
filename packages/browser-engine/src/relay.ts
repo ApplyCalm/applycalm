@@ -1,11 +1,10 @@
-// Lets Playwright, in the main process, drive the application's primary tab and its non-restricted
-// child tabs through Electron's debugger with no socket (ARCHITECTURE §4.2 and §4.5). Playwright
+// Lets Playwright, in the main process, drive the application's primary tab and its child tabs
+// through Electron's debugger with no socket (ARCHITECTURE §4.2 and §4.5). Playwright
 // speaks to a whole browser, so the relay answers the browser's commands itself and routes each
 // target's commands and events to its debugger, as T3 Code's CdpRelay.ts does.
 import { Option, Schema } from "effect";
 import type { WebContents } from "electron";
 import type { ConnectOverCDPTransport } from "playwright-core";
-import { isRestricted } from "./guard/restricted.ts";
 
 /** What the relay needs of a tab: its debugger, and the facts a browser gives of its page. */
 export interface RelayTab {
@@ -35,7 +34,7 @@ export interface RelayChildren {
   readonly current: () => readonly RelayTab[];
   /** Fires when a child tab opens. Returns the way to unsubscribe. */
   readonly onOpened: (listener: (child: RelayTab) => void) => () => void;
-  /** Fires when a child tab closes or navigates to a restricted site. Returns the way to unsubscribe. */
+  /** Fires when a child tab closes. Returns the way to unsubscribe. */
   readonly onClosed: (listener: (child: RelayTab) => void) => () => void;
 }
 
@@ -93,11 +92,6 @@ const ACKNOWLEDGED: ReadonlySet<string> = new Set([
 const sessionOf = (command: Command) =>
   command.sessionId === undefined ? {} : { sessionId: command.sessionId };
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
-
-const isRestrictedTab = (tab: RelayTab): boolean => {
-  const parsed = URL.parse(tab.url());
-  return parsed !== null && isRestricted(parsed.hostname.replace(/\.$/, ""));
-};
 
 interface AttachedTarget {
   readonly sessionId: string;
@@ -235,7 +229,6 @@ async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
   state.attaching.add(child);
   let attachedNow = false;
   try {
-    if (isRestrictedTab(child)) return;
     if (!child.isAttached()) {
       child.attach();
       attachedNow = true;
@@ -243,7 +236,7 @@ async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
     const { targetId } = readTarget(
       await child.send("Target.getTargetInfo", {}, undefined),
     ).targetInfo;
-    if (!state.open || state.cancelled.has(child) || isRestrictedTab(child)) {
+    if (!state.open || state.cancelled.has(child)) {
       if (attachedNow && child.isAttached()) child.detach();
       return;
     }
@@ -318,7 +311,7 @@ function makeRelayState(tab: RelayTab, emit: (message: object) => void): RelaySt
 }
 
 /**
- * Attaches to `tab` (and any non-restricted child tabs reported by `children`) and gives
+ * Attaches to `tab` (and any child tabs reported by `children`) and gives
  * Playwright its transport. A start that fails after the debugger attached detaches it again.
  */
 export async function openRelay(

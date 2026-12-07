@@ -202,7 +202,7 @@ export interface ApplyCalmBridge {
   readonly setSnoozed: (input: SnoozeInput) => Promise<void>;
   /** Starts the run of the job link the person sent, in a new application. */
   readonly startJob: (sent: string) => Promise<StartJobResult>;
-  /** Saves the shown browser tab's page as a job (Inbox only on restricted sites, PRD §6.2). */
+  /** Saves the shown browser tab's page as a job, and starts its run. */
   readonly saveTabJob: () => Promise<SaveTabJobResult>;
   /** An application and its runs, for the Workspace's feed. */
   readonly getJob: (application: string) => Promise<JobView>;

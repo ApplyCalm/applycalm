@@ -1,12 +1,10 @@
 // What the agent reads of a tab: its page as an accessibility tree, each element with a ref
-// (ARCHITECTURE §4.2). Playwright connects through the relay only on a site that is not
-// restricted, and its connection ends when the tab moves to one (layer 5 of §4.4).
+// (ARCHITECTURE §4.2). Playwright connects through the relay at the first read.
 import type { WebContents } from "electron";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { elementsOf, type Seen } from "./elements.ts";
 import { frameWatchOf } from "./frames.ts";
-import { isRestricted } from "./guard/restricted.ts";
-import { linksOf, withElement } from "./links.ts";
+import { linksOf } from "./links.ts";
 import { childrenOf } from "./child-tabs.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
@@ -25,14 +23,7 @@ export type SnapshotResult =
    * `read_timed_out`: the page gave no read within the reader's limit, as one still loading does.
    * `persons_tab`: the tab is the person's, so the agent reads it no more (ARCHITECTURE §4.3).
    */
-  | {
-      readonly refused:
-        | "restricted_site"
-        | "no_page"
-        | "page_changed"
-        | "read_timed_out"
-        | "persons_tab";
-    };
+  | { readonly refused: "no_page" | "page_changed" | "read_timed_out" | "persons_tab" };
 
 export interface PageReader {
   readonly snapshot: () => Promise<SnapshotResult>;
@@ -162,55 +153,8 @@ export const hostOf = (address: string) =>
   URL.canParse(address) ? new URL(address).hostname.replace(/\.$/, "") : "";
 
 /** Why the agent may not read the page at `address`, if it may not. */
-export function refusalAt(address: string): "restricted_site" | "no_page" | undefined {
-  const host = hostOf(address);
-  if (host === "") return "no_page";
-  return isRestricted(host) ? "restricted_site" : undefined;
-}
-
-/** What the agent reads in place of a frame from a restricted site, as the owner chose on 2026-12-02. */
-export const RESTRICTED_FRAME = "iframe: from a restricted site, not read";
-
-// A frame's own line in Playwright's tree. Text on a page is quoted after a role, so it cannot
-// start a line of its own.
-const FRAME_LINE = /^( *)- iframe\b.*\[ref=([a-z0-9]+)\]/;
-
-/**
- * The tree with each frame from a restricted site left out, with all it holds (layer 5 of
- * ARCHITECTURE §4.4). `siteOf` gives the host of the page in the frame a ref names, or nothing
- * when that frame is gone, and then no tree is given at all.
- */
-export async function withoutRestrictedFrames(
-  tree: string,
-  siteOf: (ref: string) => Promise<string | undefined>,
-): Promise<string | undefined> {
-  const lines = tree.split("\n");
-  const refs = lines.flatMap((line) => FRAME_LINE.exec(line)?.[2] ?? []);
-  const sites = new Map(
-    await Promise.all(refs.map(async (ref) => [ref, await siteOf(ref)] as const)),
-  );
-  if ([...sites.values()].includes(undefined)) return undefined;
-  const kept: string[] = [];
-  let droppedAt: number | undefined;
-  for (const line of lines) {
-    const indent = line.length - line.trimStart().length;
-    if (droppedAt !== undefined && indent > droppedAt) continue;
-    droppedAt = undefined;
-    const ref = FRAME_LINE.exec(line)?.[2];
-    const restricted = ref !== undefined && isRestricted(sites.get(ref) ?? "");
-    kept.push(restricted ? `${" ".repeat(indent)}- ${RESTRICTED_FRAME}` : line);
-    if (restricted) droppedAt = indent;
-  }
-  return kept.join("\n");
-}
-
-/**
- * The host of the page in the frame `ref` names, "" for a frame the page wrote itself, such as
- * about:blank, or nothing when the frame is gone.
- */
-async function frameSiteOf(tab: Page, ref: string): Promise<string | undefined> {
-  const found = await withElement(tab, ref, async (frame) => (await frame.contentFrame())?.url());
-  return found.gone || found.value === undefined ? undefined : hostOf(found.value);
+export function refusalAt(address: string): "no_page" | undefined {
+  return hostOf(address) === "" ? "no_page" : undefined;
 }
 
 /** Every frame's address, so a read can tell that none moved while it ran. */
@@ -227,13 +171,10 @@ const framesOf = (tab: Page) =>
  */
 async function readOnce(tab: Page): Promise<Read | undefined> {
   const frames = framesOf(tab);
-  const tree = await withoutRestrictedFrames(await tab.ariaSnapshot({ mode: "ai" }), (ref) =>
-    frameSiteOf(tab, ref),
-  );
-  if (tree === undefined || framesOf(tab) !== frames) return undefined;
-  // Links come from the tree as given, so a restricted site's frame names none.
+  const tree = await tab.ariaSnapshot({ mode: "ai" });
+  if (framesOf(tab) !== frames) return undefined;
   const links = await linksOf(tab, tree);
-  // The page may have moved to another site while it was read.
+  // The tab may have left its page while it was read.
   const address = tab.url();
   const after = refusalAt(address);
   if (after !== undefined) return { result: { refused: after }, links: new Map() };
@@ -290,26 +231,6 @@ function takingTurns() {
   };
 }
 
-/**
- * Calls `leave` in its turn each time the tab commits a page of a restricted site, the address a
- * redirect ended on included, until the returned stop. A turn before it may have brought the tab
- * back to an allowed site, and then the turn leaves nothing.
- */
-function onRestrictedPage(
-  page: WebContents,
-  inTurn: ReturnType<typeof takingTurns>,
-  leave: () => Promise<void>,
-): () => void {
-  const leaving = async () => {
-    if (refusalAt(page.getURL()) === "restricted_site") await leave();
-  };
-  const committed = (_event: unknown, address: string) => {
-    if (refusalAt(address) === "restricted_site") void inTurn(leaving);
-  };
-  page.on("did-navigate", committed);
-  return () => page.off("did-navigate", committed);
-}
-
 function collectHosts(named: Set<string>, links: ReadonlyMap<string, string>): void {
   for (const address of links.values()) if (hostOf(address) !== "") named.add(hostOf(address));
 }
@@ -338,9 +259,8 @@ function applyRead(
 }
 
 /**
- * Reads `page` for the agent. Playwright connects at the first snapshot of a site that is not
- * restricted, and again after anything ends the connection, as the tab's move to a restricted
- * site does.
+ * Reads `page` for the agent. Playwright connects at the first snapshot, and again after
+ * anything ends the connection, as a read that ran out of time does.
  */
 export function pageReaderFor(
   page: WebContents,
@@ -359,7 +279,6 @@ export function pageReaderFor(
   const closed = () => closing.signal.aborted;
   const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
-  const unfollowRestricted = onRestrictedPage(page, inTurn, playwright.end);
   const read = async (late: Late): Promise<SnapshotResult | undefined> => {
     await document.wait();
     await frames.wait(limit, closing.signal);
@@ -394,7 +313,6 @@ export function pageReaderFor(
     close: async () => {
       closing.abort();
       document.stop();
-      unfollowRestricted();
       await playwright.end();
     },
   };

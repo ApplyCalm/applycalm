@@ -151,7 +151,7 @@
       "turnOn": "Run this AI with my own setup",
       "turnOff": "Return to locked mode",
       "warning": "If you turn this on, a hidden instruction on a job page could reach your files, shell, or other tools outside ApplyCalm's browser, and your CV or profile data could reach your configured tools, MCP servers, or notify scripts.",
-      "keeps": "ApplyCalm's action guard, restricted-site list, and site confirmation still apply inside ApplyCalm's browser.",
+      "keeps": "ApplyCalm's action guard and site confirmation still apply inside ApplyCalm's browser.",
       "confirm": "Turn on own setup",
       "cancel": "Cancel"
     }
@@ -648,12 +648,7 @@
       "tookControl": "You took control, so the agent stopped. Press Hand back when you want it to go on filling."
     },
     "tryAgain": "Try again",
-    "providerAsk": "Your Codex settings send its runs, with the job and your profile, to {{provider}}, not to OpenAI. Send this run there?",
-    "restricted": {
-      "title": "ApplyCalm does not open {{site}}",
-      "body": "{{site}} does not allow automated tools, so the agent stays off this link. Name the company and the role, and the agent looks for the employer's own page.",
-      "find": "Find the job"
-    }
+    "providerAsk": "Your Codex settings send its runs, with the job and your profile, to {{provider}}, not to OpenAI. Send this run there?"
   },
   "answers": {
     "intro": "When a form asks one of these questions, the agent types the answer you saved here.",

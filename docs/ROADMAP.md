@@ -51,7 +51,7 @@ Built in three steps, each usable on its own.
 - [ ] Electron shell with one built-in browser tab and a saved profile.
 - [ ] Languages from the first screen: message files for Arabic and English, direction set from the language, logical layout properties only, and lint rules against hardcoded text and left or right styles ([ARCHITECTURE §12](./ARCHITECTURE.md)).
 - [ ] Browser engine: snapshot, act, tab ownership with **Take control**.
-- [ ] Action guard, layers 1, 2, 4 and 5 (including the restricted-site list), with the first recorded-form tests.
+- [ ] Action guard, layers 1, 2 and 4, with the first recorded-form tests. Layer 5, the restricted-site list, was removed on 2026-12-08.
 - [ ] The Codex client and the Codex profile, locked down as in [ARCHITECTURE §3.3](./ARCHITECTURE.md), with the lockdown probe as a test.
 - [ ] ApplyCalm's MCP tool server with the profile, question, playbook, browser and handoff tools.
 - [ ] Profile entered by hand in a simple form. The existing CV files are uploaded as they are, one or several.
@@ -97,7 +97,7 @@ Built in three steps, each usable on its own.
 - [ ] Thread basics from T3 Code: queue or steer a follow-up, pin, settle, snooze, archive, search, resume after restart.
 - [ ] The posting watch: a posting that closes before the user applied marks the application **Posting closed** and settles its thread ([ARCHITECTURE §6.3](./ARCHITECTURE.md)). Each primary playbook records its `posting_closed` answers.
 - [ ] Lever and Ashby playbooks, tested, with network hold.
-- [ ] **Save this job** in the toolbar, which on restricted sites records the address and tab title only.
+- [ ] **Save this job** in the toolbar.
 - [ ] Prepared pack for job-board-only applications, and email drafts.
 - [ ] Packaged builds for macOS, Windows and Linux (unsigned, with instructions).
 - [ ] Public repository, contributor guide for playbooks, security and privacy page, short demo video.

@@ -14,10 +14,7 @@ const Tools = Schema.Struct({
     tools: Schema.Array(Schema.Struct({ name: Schema.String, annotations: Schema.Unknown })),
   }),
   onEmployer: Called,
-  onRestricted: Called,
-  attachedOnRestricted: Schema.Boolean,
-  attachedAfterRedirect: Schema.Boolean,
-  attachedAfterPassing: Schema.Boolean,
+  onLinkedIn: Called,
   toJob: Called,
   toUnknown: Called,
   toWritten: Schema.Struct({

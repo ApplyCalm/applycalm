@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, and every Workspace picture of `message-box-note` wait for the owner.
 
-Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub's CI has not started on its last two commits. `no-site-block` (Next 96) removes the guard's restricted-site layer, as the owner chose on 2026-12-08: first the card's screen leaves the measured pass, then the guard, the tools, the app and the docs. Then 97 and 98.
+Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub's CI has not started on its last two commits. `no-site-block` (Next 96) has removed the guard's restricted-site layer, as the owner chose on 2026-12-08. It waits for its council, for Questions 44 and 45, and for `review-page` to merge before its pull request, which the owner reads and merges (rule 28). Then 97 and 98.
 
 ## Next
 
@@ -52,7 +52,7 @@ Now: `review-page` (Next 102) waits for its merge, with the council's three roun
 38. Done.
 39. Done.
 40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
-41. For a job link on LinkedIn or Indeed, ask for the company and role and start a run from them, as the owner chose on 2026-12-02 (ARCHITECTURE §5): turn on the harness's read-only web search for that run, a lockdown change, and count a host a search result names as named for layer 1, a guard change, each its own task (rule 28). The owner chose on 2026-12-07 to count the host of a page the search opened. 96 comes first, since it changes what such a link does.
+41. Start a run from a company and role, with no link, as the owner chose on 2026-12-02 (ARCHITECTURE §5): turn on the harness's read-only web search for that run, a lockdown change, and count a host a search result names as named for layer 1, a guard change, each its own task (rule 28). The owner chose on 2026-12-07 to count the host of a page the search opened.
 42. Done.
 43. Done.
 44. Test the path of `job-run.ts` no test runs: a turn whose start fails, which ends its run. A failing step needs a stand-in for the tab or the disk, which rule 19 does not allow.
@@ -107,7 +107,7 @@ Now: `review-page` (Next 102) waits for its merge, with the council's three roun
 93. Done.
 94. Let a quit wait for what follows a turn (`job-next.ts`) and for work the window starts as it waits (quit-stop's council).
 95. Write the made-up programs that tests now write as shell scripts in TypeScript, as `closes-input.ts` (168).
-96. Remove the block on LinkedIn and Indeed, as the owner chose on 2026-12-07: the README's promise, PRD §6, ARCHITECTURE's layer 5, the guard's list and the card a LinkedIn or Indeed link gets. It is its own task (rule 28). Such a link is then as any job board's: the agent opens and reads the posting and looks for the employer's own page, fills only on the employer's confirmed site, and a job found only there gets a tailored CV and drafted answers to apply by hand (owner, 2026-12-07).
+96. Done.
 97. Give the tab Chrome's user agent, as T3 Code does, and reword the README's line about not disguising the browser (owner, 2026-12-07).
 98. Add `add_bullet` and `remove_bullet` to §7 and `ac_resume_propose_diff`, each citing its entry, a tool change (rule 28). No CV holds an entry kept out of CVs: `addCv` refuses one, and a CV saved before the entry was kept out loses it, after the app names the CVs that will change and the person confirms (owner, 2026-12-07). Add `skills_json` to `cvs` with the CV screen (owner, 2026-12-07).
 99. Done.
@@ -167,9 +167,12 @@ Each one waits for the owner.
 41. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
 42. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
 43. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
+44. PRD §6.2 after the list went (Next 96). The owner said §6.2 goes. Claude wrote a short §6.2 "Job boards" in its place, from the owner's answer of 2026-12-07, so §6.3 to §6.6 keep the numbers the code and ARCHITECTURE cite. Keep it, or leave only a line that says the section was removed?
+45. PRD §7 still says "Not an automation tool for LinkedIn or Indeed" (Next 96). The agent now opens and reads those sites, and only the job turn's words and the person's site card keep it from a form there. Keep the line, reword it, or remove it?
 
 ## Log
 
+- 2026-12-08 The guard's restricted-site list is gone: the agent opens and reads LinkedIn and Indeed as any job board, and a link or Save this job there starts a run (owner).
 - 2026-12-07 The measured pass writes `apps/desktop/dist/e2e/shots/review.html`, one page of every picture that waits, by screen (owner).
 - 2026-12-07 The measured pass weighs an empty field under a menu itself, at 4.5 to 1, and leaves no field out (owner, council of `message-box-note`).
 - 2026-12-07 A line under the message box says that what is written goes to the AI provider, in English and Arabic.

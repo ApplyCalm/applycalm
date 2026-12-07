@@ -10,8 +10,8 @@ const fail = (cause: unknown): void => {
 process.on("uncaughtException", fail);
 process.on("unhandledRejection", fail);
 
-/** The restricted site whose frame and page the run reads, served by the local form server. */
-const RESTRICTED = "www.linkedin.com";
+/** LinkedIn's host, whose frame and page the run reads, served by the local form server. */
+const LINKEDIN = "www.linkedin.com";
 
 const userData = process.env["APPLYCALM_USER_DATA"];
 const page = process.env["APPLYCALM_TAB_URL"];
@@ -23,11 +23,11 @@ if (userData === undefined || page === undefined || result === undefined) {
 } else {
   // The tab's saved session goes in the test's own folder (AGENTS.md, rule 1).
   app.setPath("userData", userData);
-  // The restricted site comes from the local form server, and no other name resolves, so the
+  // LinkedIn's host comes from the local form server, and no other name resolves, so the
   // host reaches no site on the internet (ENGINEERING §2.3).
   app.commandLine.appendSwitch(
     "host-resolver-rules",
-    `MAP ${RESTRICTED} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`,
+    `MAP ${LINKEDIN} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`,
   );
   // A top-level await of whenReady() hangs an ES module main file, so it is chained.
   void app
@@ -35,7 +35,7 @@ if (userData === undefined || page === undefined || result === undefined) {
     .then(async () =>
       held
         ? (await import("./tab-held.ts")).holdTab({ page, result })
-        : (await import("./tab-run.ts")).readTab({ page, result, restricted: RESTRICTED }),
+        : (await import("./tab-run.ts")).readTab({ page, result, linkedIn: LINKEDIN }),
     )
     .then(() => app.exit(0), fail);
 }

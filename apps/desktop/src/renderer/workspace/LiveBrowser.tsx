@@ -216,7 +216,6 @@ function useSaveJob(onTrouble: () => void): {
         const result = await window.applycalm.saveTabJob();
         if (!mounted.current || location.hash !== from) return;
         if (result.kind === "started") location.hash = `workspace/${result.application}`;
-        if (result.kind === "saved") location.hash = `applications/${result.application}`;
       } catch {
         onTrouble();
       } finally {

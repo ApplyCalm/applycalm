@@ -64,7 +64,7 @@ export interface JobServices {
   readonly changed: (application: number) => void;
   /** The tab the agent's turns drive. */
   readonly tab: () => WebContents;
-  /** The shown tab's latest state, for Save this job (PRD §6.2). */
+  /** The shown tab's latest state, for Save this job (PRD, Journey B step 1). */
   readonly currentTab: () => TabState | null;
   /** The lines of the forms the guard held, with Send it (ARCHITECTURE §4.4). */
   readonly held: HeldLines;
@@ -309,7 +309,6 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
       saveTabJob({
         currentTab: services.currentTab,
         busy: runs.anyWorking,
-        workspace: services.workspace,
         start: runs.start,
         changed: services.changed,
       }),

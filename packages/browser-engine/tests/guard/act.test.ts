@@ -265,14 +265,17 @@ void test("a file a page saved in the application's downloads folder is not uplo
   assert.equal(uploadOf("/workspace/applications/orchard-lane/my-downloads/cv.pdf"), "allow");
 });
 
-void test("on a restricted site, nothing is allowed", () => {
-  const restricted = { ...CONTEXT, host: "www.linkedin.com", confirmedHosts: ["www.linkedin.com"] };
-  for (const [act, element] of [
-    [{ kind: "type", ref: "e1", text: "Rana" }, FIELD],
-    [{ kind: "scroll", direction: "down" }, undefined],
-    [{ kind: "click", ref: "e5" }, REVEAL],
-  ] as const)
-    assert.equal(verdictOf(act, element, restricted), "refuse:restricted_site");
+void test("on LinkedIn or Indeed an act asks what it asks on any other site", () => {
+  const type = { kind: "type", ref: "e1", text: "Rana" } as const;
+  const confirmed = { ...CONTEXT, host: "www.linkedin.com", confirmedHosts: ["www.linkedin.com"] };
+  assert.equal(verdictOf(type, FIELD, confirmed), "allow");
+  assert.equal(verdictOf({ kind: "scroll", direction: "down" }, undefined, confirmed), "allow");
+  assert.equal(
+    verdictOf({ kind: "click", ref: "e5" }, SUBMIT, confirmed),
+    verdictOf({ kind: "click", ref: "e5" }, SUBMIT),
+  );
+  const unconfirmed = { ...CONTEXT, host: "www.indeed.com" };
+  assert.equal(verdictOf(type, FIELD, unconfirmed), "handoff:site_not_confirmed");
 });
 
 void test("a button that calls itself a checkbox or an option is not a choice", () => {

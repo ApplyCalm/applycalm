@@ -340,14 +340,14 @@ void test("the relay announces open and new child tabs, routes their commands an
   assert.equal(primary.detaches(), 1);
 });
 
-void test("the relay never attaches a child tab on a restricted site", async () => {
+void test("the relay attaches a child tab on LinkedIn as one on any other site", async () => {
   const primary = scriptedTab();
-  const restrictedChild = scriptedTab();
-  const restrictedTab: RelayTab = {
-    ...restrictedChild.tab,
+  const boardChild = scriptedTab();
+  const boardTab: RelayTab = {
+    ...boardChild.tab,
     url: () => "https://www.linkedin.com/jobs/1",
   };
-  const group = scriptedChildren([restrictedTab]);
+  const group = scriptedChildren([boardTab]);
   const relay = await openRelay(primary.tab, group.children);
   const received: Record<string, unknown>[] = [];
   Object.assign(relay, {
@@ -358,8 +358,8 @@ void test("the relay never attaches a child tab on a restricted site", async () 
   relay.send({ id: 1, method: "Target.setAutoAttach", params: { autoAttach: true } });
   await nextTurn();
   await nextTurn();
-  assert.equal(restrictedTab.isAttached(), false);
-  assert.equal(received.filter((msg) => msg["method"] === "Target.attachedToTarget").length, 1);
+  assert.equal(boardTab.isAttached(), true);
+  assert.equal(received.filter((msg) => msg["method"] === "Target.attachedToTarget").length, 2);
   relay.close();
 });
 

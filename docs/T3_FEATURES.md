@@ -95,16 +95,16 @@ ApplyCalm has less to carry. Each turn starts a new harness thread from the appl
 
 ## 4. Questions, approvals and permission modes
 
-| T3 Code                                                                       | ApplyCalm                                                                                                                                                                 | Decision |
-| :---------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------- |
-| Agent questions shown as a panel the user answers                             | Question cards, with "remember this answer" (`ac_ask_user`)                                                                                                               | **P1**   |
-| Files and images in answers                                                   | Same                                                                                                                                                                      | **P2**   |
-| `request_secret`: a private card instead of pasting secrets into chat         | Not copied. The agent never handles passwords, a safety rule. Logins are done by the user in the browser                                                                  | **No**   |
-| Four permission modes, from Supervised to Full access. Default is Full access | Two modes: **Ask before each step** and **Fill and ask when unsure** (default). No mode lets the agent submit                                                             | **P2**   |
-| Plan mode                                                                     | Shown as the fit summary and CV diff before any filling                                                                                                                   | **P1**   |
-| Subagent approval requests appear in the parent thread                        | Same for helper agents                                                                                                                                                    | **P2**   |
-| Managed policy for organisations                                              | A settings file a career service or a bootcamp hands its members, such as more restricted sites and the playbooks it has reviewed. It can add limits and never remove one | **P5**   |
-| Agent request cards: the agent drafts a bug report the person sends           | A GitHub issue the person sends from their own account; nothing goes to an ApplyCalm server                                                                               | **P3**   |
+| T3 Code                                                                       | ApplyCalm                                                                                                                                                                     | Decision |
+| :---------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------- |
+| Agent questions shown as a panel the user answers                             | Question cards, with "remember this answer" (`ac_ask_user`)                                                                                                                   | **P1**   |
+| Files and images in answers                                                   | Same                                                                                                                                                                          | **P2**   |
+| `request_secret`: a private card instead of pasting secrets into chat         | Not copied. The agent never handles passwords, a safety rule. Logins are done by the user in the browser                                                                      | **No**   |
+| Four permission modes, from Supervised to Full access. Default is Full access | Two modes: **Ask before each step** and **Fill and ask when unsure** (default). No mode lets the agent submit                                                                 | **P2**   |
+| Plan mode                                                                     | Shown as the fit summary and CV diff before any filling                                                                                                                       | **P1**   |
+| Subagent approval requests appear in the parent thread                        | Same for helper agents                                                                                                                                                        | **P2**   |
+| Managed policy for organisations                                              | A settings file a career service or a bootcamp hands its members, such as sites the agent stays off and the playbooks it has reviewed. It can add limits and never remove one | **P5**   |
+| Agent request cards: the agent drafts a bug report the person sends           | A GitHub issue the person sends from their own account; nothing goes to an ApplyCalm server                                                                                   | **P3**   |
 
 ---
 
@@ -137,7 +137,7 @@ T3 Code's docs describe `delegate_task`, which lets an agent hand a task to a su
 | Skills                                                                                        | Playbooks, which ship with the app and are reviewed                                                                                                                                       | **P1**          |
 | Plugins                                                                                       | Not copied, a safety rule: outside code would run beside personal data. Playbooks are the reviewed way to extend ApplyCalm                                                                | **No**          |
 | Visual replies (`html_render`)                                                                | Not copied, a safety rule: the agent's HTML would run in the app beside personal data. The fit card and the CV diff are built-in views                                                    | **No**          |
-| Outside agents: external agents connect to T3 Code over MCP with sign-in and permission tiers | An MCP endpoint so the user's own agent elsewhere can say "prepare an application for this job". Same guard, same restricted sites                                                        | **P5**          |
+| Outside agents: external agents connect to T3 Code over MCP with sign-in and permission tiers | An MCP endpoint so the user's own agent elsewhere can say "prepare an application for this job". Same guard                                                                               | **P5**          |
 | `t3 thread` commands for scripting                                                            | A small CLI for developers                                                                                                                                                                | **P2**          |
 
 ---
@@ -244,5 +244,5 @@ These are the job-specific parts, and where the product's own value is.
 - CV tailoring with citations and a visual diff.
 - Playbooks per application system.
 - Finding the employer's own way to apply.
-- The action guard: the agent cannot submit, cannot act on restricted sites, and types personal data only into confirmed sites.
+- The action guard: the agent cannot submit, and types personal data only into confirmed sites.
 - Application tracking with an archive of what was sent.

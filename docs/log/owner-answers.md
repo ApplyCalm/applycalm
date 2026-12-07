@@ -248,6 +248,14 @@ What the agent does with a LinkedIn or Indeed link once the block is gone.
 
 Answer: As any job board. The agent opens and reads the posting, then looks for the employer's own page. It fills forms only on the employer's confirmed site. A job found only on LinkedIn or Indeed gets a tailored CV and drafted answers to apply by hand.
 
+Whether the whole restricted-site layer of the guard goes, or only its two sites.
+
+Answer, on 2026-12-08: Remove the layer. The list, its checks in the guard, the browser tools and the relay, the card a LinkedIn link gets, and PRD §6.2 all go. The words "the restricted-site list" leave rule 28 in AGENTS.md, SECURITY.md, the pull request template and `.coderabbit.yaml`. A later managed policy builds its own list.
+
+What the README's promise says with the block gone.
+
+Answer, on 2026-12-08: Drop "respects each site's rules", since LinkedIn and Indeed both forbid automated tools. The promise reads: "ApplyCalm goes easy on the sites it visits. The agent never solves CAPTCHAs and never disguises the browser. It prepares one application at a time and runs no background crawling." The words about disguising the browser change with Next 97.
+
 ## Next 98
 
 What happens to a saved CV that shows an entry when the person keeps that entry out of CVs.
