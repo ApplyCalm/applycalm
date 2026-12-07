@@ -82,6 +82,7 @@
       "speedRow": "Speed",
       "speedHelp": "Fast finishes sooner and counts more against your plan's usage limits.",
       "effortDefault": "default",
+      "effortUnset": "Codex default",
       "effort": {
         "none": "None",
         "minimal": "Minimal",

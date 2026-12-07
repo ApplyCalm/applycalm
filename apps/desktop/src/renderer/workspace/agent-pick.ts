@@ -26,7 +26,8 @@ export const onAccount = (agent: Agent, account: string | null): Partial<Agent> 
 
 /**
  * The words of an agent. With its account's catalog, they leave out an effort or speed the model
- * does not offer, as its run drops them. The person's own Codex has no account name.
+ * does not offer, as its run drops them. A catalog with no models tells nothing, as when Codex is
+ * signed out. The person's own Codex has no account name.
  */
 export function agentWords(
   agent: Agent,
@@ -35,7 +36,8 @@ export function agentWords(
 ): AgentWords {
   const name = accounts.find((account) => account.id === agent.account)?.name ?? null;
   const { model, effort, serviceTier } = agent;
-  if (overview === undefined) return { name, model, effort, serviceTier };
+  if (overview === undefined || overview.models.length === 0)
+    return { name, model, effort, serviceTier };
   const id = model ?? overview.ownModel;
   const traits = overview.models.find((item) => item.id === id);
   const chosen = { effort: effort ?? undefined, serviceTier: serviceTier ?? undefined };

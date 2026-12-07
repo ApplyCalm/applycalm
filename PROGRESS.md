@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: 151 (`t3-provider-parity`, on 150): reasoning effort, several Codex accounts and handing an application to another agent (owner, 2026-12-06). Both wait on the owner. CI passes. CodeRabbit's threads are fixed or answered, but for replies. A run on the owner's Codex on 2026-12-07 found Next 79.
+Now: 151 (`t3-provider-parity`, on 150): reasoning effort, several Codex accounts and handing an application to another agent (owner, 2026-12-06). Both wait on the owner. CI passes. CodeRabbit's 14 threads are fixed or answered. A run on the owner's Codex on 2026-12-07 found Next 79.
 
 ## Next
 

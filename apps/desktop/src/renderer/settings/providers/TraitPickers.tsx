@@ -55,14 +55,20 @@ export function useSpeedChoices(row: SpeedRow): readonly Choice[] {
   }));
 }
 
-/** How long the model thinks before it acts, from the efforts it offers. */
+/**
+ * How long the model thinks before it acts, from the efforts it offers. With none named anywhere,
+ * the run sends none and Codex uses its own.
+ */
 export function EffortPicker({ row, onPick, disabled }: PickerProps<EffortRow>) {
+  const { t } = useTranslation();
   const choices = useEffortChoices(row);
+  const unset = { value: "", label: t("settings.providers.effortUnset") };
   return (
     <ChoicePicker
       part="codex-effort-picker"
       choices={choices}
       selected={row.selected}
+      {...(row.selected === null ? { shown: unset } : {})}
       onPick={onPick}
       disabled={disabled}
     />
