@@ -30,6 +30,7 @@ import { type StartResult, startJob } from "./job-start.ts";
 import { readerManager } from "./job-readers.ts";
 import { type StoppedBy, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
+import { type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { agentUsed, type ProviderAsk, type RunAgent, setupOf } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -176,6 +177,8 @@ interface Runs {
   readonly asked: Map<number, ProviderAsk>;
   /** How the person stopped each turn they stopped. Any other turn stopped was for a newer one. */
   readonly stoppedBy: WeakMap<Fiber.Fiber<string, unknown>, StoppedBy>;
+  /** Each turn's end for its tools, which every stop of a turn goes through. */
+  readonly ends: TurnEnds;
   /** Who drives the tab, for each application whose turn at work drives it. */
   readonly driven: Map<number, Driven>;
   readonly readerFor: (application: number) => Promise<PageReader>;
@@ -195,7 +198,7 @@ async function tookControl(runs: Runs, application: number, driven: Driven): Pro
   if (await runs.options.workspace(handedOver(driven.run))) return;
   if (runs.working.get(application) !== fiber) return;
   runs.stoppedBy.set(fiber, "tookControl");
-  await stopFiber(fiber);
+  await runs.ends.stop(fiber);
 }
 
 /** Stops watching the tab for a turn that drove it, once the turn has ended. */
@@ -256,7 +259,7 @@ async function toolsOf(
 async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
   const { options, working } = runs;
   const { workspace, changed } = options;
-  await Promise.all([...working.values()].map((fiber) => stopFiber(fiber)));
+  await Promise.all([...working.values()].map((fiber) => runs.ends.stop(fiber)));
   // Read once: a pick made while the turn works waits for the next turn, as in T3 Code.
   const agent = options.agentOf(await workspace(agentChoiceOf(scope.application)));
   const run = await workspace(startRun(scope.application, "codex"));
@@ -287,6 +290,7 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
       changed(scope.application);
     };
     const fiber = Effect.runFork(harness.runTurn({ ...scope.turn, cwd, server, said }));
+    runs.ends.keep(fiber, { over: turnOver, tools });
     working.set(scope.application, fiber);
     // The page learns the turn is at work, so it shows Stop.
     changed(scope.application);
@@ -345,7 +349,7 @@ async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise
   const fiber = runs.working.get(application);
   if (fiber === undefined) return;
   runs.stoppedBy.set(fiber, by);
-  await stopFiber(fiber);
+  await runs.ends.stop(fiber);
 }
 
 /** The person's move of `application` out of work, as `JobRuns.leaveWork` says. */
@@ -429,13 +433,13 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const working = new Map<number, Fiber.Fiber<string, unknown>>();
   const asked = new Map<number, ProviderAsk>();
   const readers = readerManager(options.tab);
-  const stoppedBy = new WeakMap<Fiber.Fiber<string, unknown>, StoppedBy>();
   const owners = new Map<number, Driven>();
   const runs: Runs = {
     options,
     working,
     asked,
-    stoppedBy,
+    stoppedBy: new WeakMap(),
+    ends: turnEnds(),
     driven: owners,
     readerFor: readers.readerFor,
   };
@@ -494,6 +498,3 @@ async function ending<A>(read: () => A, fail: () => Promise<void>): Promise<A> {
     throw error;
   }
 }
-
-const stopFiber = (fiber: Fiber.Fiber<string, unknown>) =>
-  Effect.runPromise(Fiber.interrupt(fiber));
