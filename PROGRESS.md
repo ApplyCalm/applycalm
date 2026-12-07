@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one provider and handing an application to another agent, from a full map of T3 Code (owner, 2026-12-06). 150 waits on the owner. Its pull request, stacked on 150, waits on the owner. The council's findings of 2026-12-07 are fixed, or answered on it.
+Now: 151 (`t3-provider-parity`, on 150): reasoning effort, several Codex accounts and handing an application to another agent (owner, 2026-12-06). Both wait on the owner. Its CI timeouts and CodeRabbit's threads are in hand. A run on the owner's Codex on 2026-12-07 found Next 79.
 
 ## Next
 
@@ -87,9 +87,10 @@ Now: `t3-provider-parity`, on 150: reasoning effort, several instances of one pr
 73. Run Claude Code, OpenCode and Pi, each with its client, lockdown and sign-in check in a pull request of its own (rule 28), starting from T3 Code's driver for it. Antigravity, Grok Build and Kiro run nothing until their vendor can switch built-in tools off (ARCHITECTURE §3.2). Each CLI answered ACP's `initialize` on 2026-12-06, the desktop apps' copies too, and Claude Code answered its Agent SDK's.
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
 75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
-76. Find why `probeCodexOverview`'s test in `apps/desktop/tests/main/codex-settings.test.ts` twice passed its 20 seconds under `bun run check` on 2026-12-06, while it takes 300 ms alone and the made-up Codex's steps take under 150 ms under load. Time the Effect client and `bun test` too, since the 15 seconds of the probe's own limit fit the miss.
+76. Find why `probeCodexOverview`'s test (`codex-settings.test.ts`) twice passed 20 s under `bun run check` on 2026-12-06, though it takes 300 ms alone.
 77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it (council on `t3-provider-parity`).
 78. Keep in `agentUsed` what `turn/start` sent, not what the pick asked (council on `t3-provider-parity`).
+79. Fix the three bugs a run on the owner's Codex found on 2026-12-07, listed on 151: the catalog's decode, a CV's current role (rule 28) and the snapshot answers no in-app test reads.
 
 ## Questions
 
