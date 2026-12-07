@@ -189,7 +189,13 @@ async function codexHomeOfRun(
   const bin = mkdtempSync(join(tmpdir(), "applycalm-codex-home-"));
   const noted = join(bin, "noted");
   const program = join(bin, "codex");
-  writeFileSync(program, `#!/bin/sh\nprintf '%s' "$CODEX_HOME" > ${JSON.stringify(noted)}\n`);
+  // The app server reads ApplyCalm's first line before it stops, as Codex does. Under Bun, a run
+  // of a program gone before that first write never ended, which CI's Linux met on every run.
+  const firstLine = `if [ "$1" = "app-server" ]; then read -r _; fi`;
+  writeFileSync(
+    program,
+    `#!/bin/sh\nprintf '%s' "$CODEX_HOME" > ${JSON.stringify(noted)}\n${firstLine}\n`,
+  );
   chmodSync(program, 0o755);
   const env = {
     PATH: "/usr/bin:/bin",
