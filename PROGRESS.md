@@ -109,7 +109,7 @@ Now: `owner-answers`, then the small fixes the owner put first: 52 and 99 to 101
 95. Write the made-up programs that tests now write as shell scripts in TypeScript, as `closes-input.ts` (168).
 96. Remove the block on LinkedIn and Indeed, as the owner chose on 2026-12-07: the README's promise, PRD §6, ARCHITECTURE's layer 5, the guard's list and the card a LinkedIn or Indeed link gets. It is its own task (rule 28). Ask the owner first what such a link then does.
 97. Give the tab Chrome's user agent, as T3 Code does, and reword the README's line about not disguising the browser (owner, 2026-12-07).
-98. Add `add_bullet` and `remove_bullet` to §7 and `ac_resume_propose_diff`, each citing its entry, a tool change (rule 28). Refuse a CV entry kept out of CVs in `addCv`. Add `skills_json` to `cvs` with the CV screen (owner, 2026-12-07).
+98. Add `add_bullet` and `remove_bullet` to §7 and `ac_resume_propose_diff`, each citing its entry, a tool change (rule 28). No CV holds an entry kept out of CVs: `addCv` refuses one, and a CV saved before the entry was kept out loses it or stops the change. Ask the owner which. Add `skills_json` to `cvs` with the CV screen (owner, 2026-12-07).
 99. Show a failure of the app's background work, such as a download with no place, as a line in the application's feed (owner, 2026-12-07).
 100. Say on screen why the app stopped when it cannot make its data folder the person's alone, and name the folder (owner, 2026-12-07).
 101. Add a quiet line under the message box that says messages go to the AI provider (owner, 2026-12-07).

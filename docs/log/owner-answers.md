@@ -10,7 +10,7 @@ Answer: The tab gives Chrome's user agent, as T3 Code's does, and the README's l
 
 ## Question 2
 
-Send the four Claude Code questions in [ARCHITECTURE §3.5](./docs/ARCHITECTURE.md) to Anthropic. The owner chose on 2026-11-30 to send them later. The answer is needed before Phase 2.
+Send the four Claude Code questions in [ARCHITECTURE §3.5](../ARCHITECTURE.md) to Anthropic. The owner chose on 2026-11-30 to send them later. The answer is needed before Phase 2.
 
 Answer: The owner has written to Anthropic, and said that doing what T3 Code does with Claude Code is fine.
 
