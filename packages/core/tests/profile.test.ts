@@ -120,11 +120,12 @@ void test("entries come back newest first, and an entry with no date last", () =
     ]);
   }));
 
-// An entry with one date keeps it as its end (ARCHITECTURE §6.2), so it starts there too.
+// An entry with one date keeps it as its end (ARCHITECTURE §6.2), so it starts there too. The study
+// ran from 2017 to 2021, so it comes after a 2019 entry only when entries sort by their start.
 void test("an entry dated by its end alone comes back where that date puts it", () =>
   inFolder(async (folder) => {
     const shop = { ...ROLE, org: "Harbor Books", title: "Bookseller", startDate: null };
-    const ended = { ...shop, endDate: "2022" };
+    const ended = { ...shop, endDate: "2019" };
     const ids = await run(
       storageLayer(folder),
       Effect.all([addEntry(PRIZE), addEntry(STUDY), addEntry(ended), addEntry(ROLE)]),

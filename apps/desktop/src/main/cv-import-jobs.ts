@@ -25,18 +25,25 @@ function overlap(a: Dated, b: Dated): boolean {
   return startOf(aFrom) <= endOf(b.endDate) && startOf(bFrom) <= endOf(a.endDate);
 }
 
-/** The entry of My profile `found` is: one type, organisation and title, at dates that overlap. */
+/**
+ * The entry of My profile `found` is: one type, organisation and title, at dates that overlap. Of
+ * several, the one with the same dates, whatever order My profile lists them in.
+ */
 export function heldAs(
   found: ProposedEntry,
   stored: readonly StoredEntry[],
 ): StoredEntry | undefined {
-  return stored.find(
+  const alike = stored.filter(
     (entry) =>
       entry.type === found.type &&
       same(entry.org) === same(found.org) &&
       same(entry.title) === same(found.title) &&
       overlap(entry, found),
   );
+  const own = alike.find(
+    (entry) => entry.startDate === found.startDate && entry.endDate === found.endDate,
+  );
+  return own ?? alike[0];
 }
 
 /** One job of the import, or an organisation's entries that sit under no job. */

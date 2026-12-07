@@ -127,11 +127,12 @@ const shopYear = (page: Page) =>
     SHOP.end,
   );
 
-/** The text of `part`, which must hold the year the shop job ended. */
-async function showsShopYear(page: Page, part: Locator): Promise<void> {
+/** The text of `part`, which must hold the year the shop job ended, and not as a job held now. */
+async function showsShopYear(page: Page, say: Say, part: Locator): Promise<void> {
   await shown(part, { timeout: STEP_MS });
-  const text = await part.innerText();
-  assert.ok(text.includes(await shopYear(page)), text);
+  const [text, end] = [await part.innerText(), await shopYear(page)];
+  assert.ok(text.includes(end), text);
+  assert.ok(!text.includes(say("profile.toNow", { from: end })), text);
 }
 
 /**
@@ -140,10 +141,14 @@ async function showsShopYear(page: Page, part: Locator): Promise<void> {
  */
 async function checkShopYears(page: Page, say: Say): Promise<void> {
   const screen = page.locator('[data-screen="profile"]');
-  await showsShopYear(page, screen.locator(`[data-entry="${SHOP.org} · ${SHOP.role}"]`));
+  await showsShopYear(page, say, screen.locator(`[data-entry="${SHOP.org} · ${SHOP.role}"]`));
   await page.getByRole("link", { name: say("profile.addEntryTo", { company: SHOP.org }) }).click();
   const form = page.locator('[data-screen$="/new"]');
-  await showsShopYear(page, form.locator("p", { has: page.getByText(SHOP.org, { exact: true }) }));
+  await showsShopYear(
+    page,
+    say,
+    form.locator("p", { has: page.getByText(SHOP.org, { exact: true }) }),
+  );
 }
 
 /** Drops one file on the import's drop zone, as a person drags it from their files. */
@@ -260,7 +265,7 @@ async function importCv(page: Page, say: Say, file: string): Promise<void> {
   await page.getByRole("button", { name: say("import.find") }).click();
   await shown(page.getByText(say("import.found"), { exact: true }), { timeout: STEP_MS });
   await shown(page.getByRole("heading", { name: say("import.otherEntries") }));
-  await showsShopYear(page, page.getByRole("heading", { name: new RegExp(SHOP.org) }));
+  await showsShopYear(page, say, page.getByRole("heading", { name: new RegExp(SHOP.org) }));
   await editHelpPages(page, say);
   await page.getByRole("checkbox", { name: "Refund tickets" }).click();
   await page.getByRole("button", { name: say("import.save") }).click();
