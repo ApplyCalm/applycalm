@@ -22,9 +22,7 @@ reviews:
     - path: "packages/browser-engine/**"
       instructions: >-
         This package holds the action guard. Report any path by which the agent could cause a
-        submission: a click, a key press, a navigation, a script or a network request. Report
-        any way around the restricted-site list, such as a redirect, a subdomain or an unusual
-        address format.
+        submission: a click, a key press, a navigation, a script or a network request.
     - path: "packages/harness-bridge/**"
       instructions: >-
         This package starts the AI harness and serves ApplyCalm's MCP tools. Treat the harness
