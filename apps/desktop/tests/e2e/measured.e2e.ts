@@ -294,6 +294,11 @@ function plantFaults(): void {
   // An empty field in the open whose text would be faint.
   Object.assign(add("textarea", ""), { id: "planted-faint", ariaLabel: "Faint" }).style.color =
     "#e6e6e6";
+  // The same on a gradient axe cannot weigh, under a see-through layer over the whole page,
+  // as an open menu lays one.
+  const veiled = Object.assign(add("textarea", ""), { id: "planted-veiled", ariaLabel: "Veiled" });
+  veiled.style.cssText = "color: #e6e6e6; background-image: linear-gradient(#fff, #fdfdfd)";
+  add("div", "").style.cssText = "position: fixed; inset: 0";
   pane.prepend(document.createElement("button"));
   const cut = add("p", "A line far too long for the narrow box it sits in");
   Object.assign(cut.style, { width: "40px", overflow: "hidden", whiteSpace: "nowrap" });
@@ -358,6 +363,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
       /machine's form: "Applied 2026-11-17"/,
       /^axe color-contrast/,
       /^axe color-contrast \(could not decide: emptyValue\).*#planted-faint/,
+      /^axe color-contrast \(could not decide: emptyValue\).*#planted-veiled/,
       /^axe button-name/,
       /^Cut off or scrolls sideways: p "A line far too long/,
       /^Cut at its beginning: p "An English title"/,
@@ -382,11 +388,12 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
   }
 });
 
-/** Lifts the message box, so the person's menu covers the middle of its empty field. */
-function liftMessageBox(): void {
-  const box = document.querySelector<HTMLElement>("#composer")?.closest("form");
-  if (box === null || box === undefined) throw new Error("The page has no message box");
-  box.style.marginBottom = "40px";
+/** Whether the open menu lies over the middle of the message box's field. */
+function menuCoversMessageBox(): boolean {
+  const box = document.querySelector("#composer")?.getBoundingClientRect();
+  if (box === undefined) return false;
+  const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  return top?.closest("[role=menu]") instanceof Element;
 }
 
 void test("an empty field the person's menu covers is left out", LIMIT, async () => {
@@ -397,11 +404,11 @@ void test("an empty field the person's menu covers is left out", LIMIT, async ()
   try {
     await setPageSize(app.page, SIZES[1]);
     await openScreen(app.page, "workspace");
-    await app.page.evaluate(liftMessageBox);
     await app.page.locator("[data-part=sidebar-button]").click();
     await shown(app.page.locator("[data-overlay]"));
     await app.page.locator("[data-overlay] [data-part=person]").click();
     await shown(app.page.getByRole("menu"));
+    assert.ok(await app.page.evaluate(menuCoversMessageBox), "The menu covers the field");
     assert.deepEqual(await measure(app.page), []);
   } finally {
     await app.close();

@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, and every Workspace picture of `message-box-note` wait for the owner.
 
-Now: `data-folder-says-why` (Next 100) waits for its pull request, #172, and `message-box-note` (Next 101) waits for that one to merge. Then 102.
+Now: `message-box-note` (Next 101) waits for its pull request. Then 102.
 
 ## Next
 
@@ -109,7 +109,7 @@ Now: `data-folder-says-why` (Next 100) waits for its pull request, #172, and `me
 95. Write the made-up programs that tests now write as shell scripts in TypeScript, as `closes-input.ts` (168).
 96. Remove the block on LinkedIn and Indeed, as the owner chose on 2026-12-07: the README's promise, PRD §6, ARCHITECTURE's layer 5, the guard's list and the card a LinkedIn or Indeed link gets. It is its own task (rule 28). Such a link is then as any job board's: the agent opens and reads the posting and looks for the employer's own page, fills only on the employer's confirmed site, and a job found only there gets a tailored CV and drafted answers to apply by hand (owner, 2026-12-07).
 97. Give the tab Chrome's user agent, as T3 Code does, and reword the README's line about not disguising the browser (owner, 2026-12-07).
-98. Add `add_bullet` and `remove_bullet` to §7 and `ac_resume_propose_diff`, each citing its entry, a tool change (rule 28). No CV holds an entry kept out of CVs: `addCv` refuses one, and a CV saved before the entry was kept out loses it or stops the change. Ask the owner which. Add `skills_json` to `cvs` with the CV screen (owner, 2026-12-07).
+98. Add `add_bullet` and `remove_bullet` to §7 and `ac_resume_propose_diff`, each citing its entry, a tool change (rule 28). No CV holds an entry kept out of CVs: `addCv` refuses one, and a CV saved before the entry was kept out loses it, after the app names the CVs that will change and the person confirms (owner, 2026-12-07). Add `skills_json` to `cvs` with the CV screen (owner, 2026-12-07).
 99. Done.
 100. Done.
 101. Done.
@@ -168,6 +168,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-07 The measured pass weighs an empty field with a value entered, and leaves it out only when axe then says a part covers it (council of `message-box-note`).
 - 2026-12-07 A line under the message box says that what is written goes to the AI provider, in English and Arabic.
 - 2026-12-07 The measured pass leaves out an empty field whose middle a menu covers, as it leaves out other covered text (owner, 2026-12-07).
 - 2026-12-07 A start that fails on a data folder it cannot make, or not make the person's alone, says which in the system's box and names the folder.
