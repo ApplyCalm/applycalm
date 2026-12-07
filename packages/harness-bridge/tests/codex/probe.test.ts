@@ -250,7 +250,7 @@ async function hangOnVersion(then: "time limit" | "stop") {
     );
     chmodSync(program, 0o755);
     const pidFile = join(bin, "pid");
-    const ended = await Effect.runPromise(
+    const { ended, early } = await Effect.runPromise(
       Effect.gen(function* () {
         const checking = yield* Effect.forkChild(
           codexInstalled(program, { PATH: "/usr/bin:/bin" }),
@@ -258,19 +258,23 @@ async function hangOnVersion(then: "time limit" | "stop") {
         yield* Effect.promise(() =>
           until(() => existsSync(pidFile) || checking.pollUnsafe() !== undefined),
         );
-        yield* then === "time limit" ? TestClock.adjust("5 seconds") : Fiber.interrupt(checking);
-        return yield* Fiber.await(checking);
+        // How the check stands a moment before its limit: still running, unless the limit is short.
+        yield* then === "time limit" ? TestClock.adjust("4999 millis") : Fiber.interrupt(checking);
+        const before = checking.pollUnsafe();
+        if (then === "time limit") yield* TestClock.adjust("1 millis");
+        return { ended: yield* Fiber.await(checking), early: before };
       }).pipe(Effect.provide(TestClock.layer())),
     );
     await until(() => isGone(Number(readFileSync(pidFile, "utf8").trim())));
-    return { ended, stopped: existsSync(join(bin, "stopped")) };
+    return { ended, early, stopped: existsSync(join(bin, "stopped")) };
   } finally {
     rmSync(bin, { recursive: true, force: true });
   }
 }
 
 void test("a `codex --version` that does not answer in 5 s fails as no Codex, and stops", async () => {
-  const { ended, stopped } = await hangOnVersion("time limit");
+  const { ended, early, stopped } = await hangOnVersion("time limit");
+  assert.equal(early, undefined, "the check ended before its 5 s");
   const failure = Exit.isFailure(ended) ? Cause.squash(ended.cause) : undefined;
   assert.ok(failure instanceof CodexNotFound, String(ended));
   assert.match(failure.message, /^No answer to --version in 5000 ms$/);
