@@ -175,7 +175,8 @@ export const updateEntry = (id: number, entry: Entry) =>
 
 /**
  * Every entry, the latest start first, and those with no date last. An entry with one date keeps
- * it as its end (ARCHITECTURE §6.2), so it starts there too, as the import places it.
+ * it as its end (ARCHITECTURE §6.2), so it starts there too, and a year alone starts in January,
+ * as the import places it (`cv-import-jobs.ts`).
  */
 export const listEntries = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -187,7 +188,8 @@ export const listEntries = Effect.gen(function* () {
         verified_bullets_json AS bullets, skills_json AS skills, use_in_cvs AS useInCvs,
         role_id AS roleId
       FROM experience_items
-      ORDER BY COALESCE(start_date, end_date) IS NULL, COALESCE(start_date, end_date) DESC, id
+      ORDER BY COALESCE(start_date, end_date) IS NULL,
+        substr(COALESCE(start_date, end_date) || '-01', 1, 7) DESC, id
     `,
   });
   return yield* findAll(undefined);
