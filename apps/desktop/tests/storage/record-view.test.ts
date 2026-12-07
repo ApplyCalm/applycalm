@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication, ApplicationNotFound, recordJob } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { moveApplication } from "@applycalm/core/tracking";
@@ -10,10 +9,9 @@ import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { recordOf } from "../../src/main/applications-view.ts";
 import { parseRecord } from "../../src/shared/record.ts";
+import { testFolder } from "./folder.ts";
 
-// Each test's database, in a folder of the build output that git ignores (AGENTS.md, rule 1).
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "storage-tests");
-mkdirSync(runs, { recursive: true });
+const runs = testFolder("record-view");
 const fresh = () => mkdtempSync(join(runs, "record-view-"));
 const run = <A, E>(folder: string, body: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(Effect.provide(body, storageLayer(folder)));
