@@ -40,9 +40,10 @@ const TURNS = {
 
 /** A server that answers no request, so the job page the agent opens there is still loading. */
 async function silentServer() {
-  const asked = Promise.withResolvers<void>();
-  const server = createServer(() => {
-    asked.resolve();
+  const opened = Promise.withResolvers<void>();
+  const server = createServer((request) => {
+    // The posting watch asks the job's address too, with Node's fetch. Only the tab navigates.
+    if (request.headers["sec-fetch-mode"] === "navigate") opened.resolve();
   });
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
@@ -51,7 +52,20 @@ async function silentServer() {
   const port = typeof address === "object" && address !== null ? address.port : 0;
   return {
     link: `http://127.0.0.1:${String(port)}/careers/job`,
-    asked: asked.promise,
+    /** Answers once the tab has asked for the page, and fails if it has not in `ms`. */
+    opened: async (ms: number) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`The tab asked for no page in ${String(ms)} ms`));
+        }, ms);
+      });
+      try {
+        await Promise.race([opened.promise, late]);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
     close: async () => {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -128,7 +142,7 @@ void test(
   async () => {
     const { app, userData, id } = await turnAtWork("quit-window-loading", silent.link);
     try {
-      await silent.asked;
+      await silent.opened(STEP_MS);
       await app.page.evaluate(() => {
         setTimeout(() => {
           window.close();
