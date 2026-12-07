@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: `catalog-unreadable`: a catalog Codex prints that ApplyCalm cannot read ends the run as Codex's (2026-12-07).
+Now: #152 (`catalog-unreadable`): a catalog ApplyCalm cannot read ends the run as Codex's. It waits on the owner.
 
 ## Next
 
@@ -91,6 +91,7 @@ Now: `catalog-unreadable`: a catalog Codex prints that ApplyCalm cannot read end
 77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it (council on `t3-provider-parity`).
 78. Keep in `agentUsed` the effort and speed Codex says a turn used, not what the pick asked, so a config's Fast and a picked Standard differ (council and CodeRabbit on 151).
 79. Fix the three bugs a run on the owner's Codex found on 2026-12-07, listed on 151: the catalog's decode (#152), a CV's current role (rule 28) and the snapshot answers no in-app test reads.
+80. Map each Codex answer ApplyCalm cannot read to a reason, as #152 does for the catalog. A reply to `client.request` or an event `runTurn` reads still rises as the app's own error. Give `codex debug models --bundled` a time limit too (council on 152).
 
 ## Questions
 
@@ -140,4 +141,3 @@ Each one waits for the owner.
 ## Log
 
 - 2026-12-07 A catalog Codex prints that ApplyCalm cannot read now ends the run as stopped, not as an error that escapes.
-- 2026-12-07 The Workspace's message box picks the agent for each application, as T3 Code's model picker does: the Codex account, model, reasoning and speed, from the account's own catalog. A pick applies from the next turn, and the feed says when another agent took the application over. The three-reviewer council's findings are fixed, or answered on the pull request.
