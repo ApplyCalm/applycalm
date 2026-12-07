@@ -135,16 +135,16 @@ void test(
     mkdirSync(folder);
     const pidFile = join(folder, "pid");
     const codex = join(folder, "made-up-codex");
-    // It marks a SIGTERM before it ends, so a command that ended by itself cannot pass.
+    // It marks a SIGTERM before it ends, so a command that ended by itself cannot pass. It waits
+    // in short sleeps: macOS's sh, bash 3.2, can hold a trap until a long `wait` ends.
     writeFileSync(
       codex,
       [
         "#!/bin/sh",
-        'trap \'touch "$PID_FILE.stopped"; kill "$sleeping"; exit 143\' TERM',
-        "/bin/sleep 30 &",
-        "sleeping=$!",
+        "trap 'touch \"$PID_FILE.stopped\"; exit 143' TERM",
         'echo $$ > "$PID_FILE.part" && mv "$PID_FILE.part" "$PID_FILE"',
-        'wait "$sleeping"',
+        "i=0",
+        'while [ "$i" -lt 300 ]; do /bin/sleep 0.1; i=$((i + 1)); done',
         "",
       ].join("\n"),
     );
