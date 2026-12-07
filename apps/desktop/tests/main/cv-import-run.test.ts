@@ -7,6 +7,7 @@ import { CodexGone } from "@applycalm/harness-bridge/codex/client";
 import { ProviderNotConfirmed, ServerNameTaken } from "@applycalm/harness-bridge/codex/lockdown";
 import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { findEntries, reasonOf } from "../../src/main/cv-import-run.ts";
 
@@ -107,6 +108,19 @@ void test("a Stop before the turn starts runs no turn", async () => {
   });
   assert.deepEqual(await findEntries(FILES, harness, runs(), stop.signal), { kind: "cancelled" });
   assert.equal(told, false);
+});
+
+void test("a Stop while the folder and the tools start ends the turn as it begins", async () => {
+  const stop = new AbortController();
+  const waiting = fakeHarness([], { waits: true });
+  // The person presses Stop as the turn is asked for, before the run listens for a Stop.
+  const harness = {
+    runTurn: (turn: HarnessTurn) => {
+      stop.abort();
+      return waiting.runTurn(turn);
+    },
+  };
+  assert.deepEqual(await findEntries(FILES, harness, runs(), stop.signal), { kind: "cancelled" });
 });
 
 void test("each way Codex can refuse a run has a reason the page can show", () => {

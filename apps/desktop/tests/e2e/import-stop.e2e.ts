@@ -2,13 +2,15 @@
 // files, Stop ends its run and the page goes back to the files with nothing saved, as the owner
 // chose on 2026-12-07. Find entries then runs again.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import {
   fakeHarnessFile,
+  fakeRepliesFile,
   freshFolder,
   LIMIT,
   setPageSize,
@@ -18,6 +20,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { dropFile } from "./cv-drop.ts";
+import { heard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -58,6 +61,15 @@ async function findEntries(page: Page, say: Say, file: string): Promise<void> {
   await page.getByRole("button", { name: say("import.find") }).click();
 }
 
+const PROPOSE = "ac_profile_import_propose";
+
+/** Resolves once the import tool has answered the agent's proposal, with no fixed wait. */
+async function proposed(userData: string): Promise<unknown> {
+  while (!existsSync(fakeRepliesFile(userData)) || heard(userData, PROPOSE).length === 0)
+    await setImmediate();
+  return heard(userData, PROPOSE)[0];
+}
+
 for (const [language, file] of [
   ["en", "lina.pdf"],
   ["ar", "لينا.pdf"],
@@ -68,7 +80,7 @@ for (const [language, file] of [
     async () => {
       const say = messagesOf(language);
       const userData = freshFolder(`import-stop-${language}`);
-      const propose = [{ name: "ac_profile_import_propose", arguments: proposal(file) }];
+      const propose = [{ name: PROPOSE, arguments: proposal(file) }];
       // The first turn proposes and keeps working until it is stopped. The second ends.
       const turns = [{ calls: propose, waits: true }, { calls: propose }];
       writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
@@ -78,6 +90,8 @@ for (const [language, file] of [
         await findEntries(app.page, say, file);
         const stop = app.page.getByRole("button", { name: say("import.stop") });
         await shown(stop, { timeout: STEP_MS });
+        // The tool has taken the proposal, and the turn goes on, when the person presses Stop.
+        assert.notEqual(await proposed(userData), undefined, "the tool refused the proposal");
         await app.page.screenshot({ path: join(shots, `${language}-sorting.png`) });
         await stop.click();
         await shown(app.page.getByText(say("import.readyNote"), { exact: true }), {
@@ -87,6 +101,16 @@ for (const [language, file] of [
         assert.equal(await app.page.getByText(say("import.found"), { exact: true }).count(), 0);
         const profile = await app.page.evaluate(() => window.applycalm.getProfile());
         assert.deepEqual(profile.jobs, []);
+        const save = {
+          cvs: [{ file, name: "Shop", title: "Bookseller" }],
+          contact: {},
+          keep: ["shop"],
+        };
+        const saved = await app.page.evaluate(
+          (input) => window.applycalm.saveCvImport(input),
+          save,
+        );
+        assert.deepEqual(saved, { kind: "refused" });
         await app.page.getByRole("button", { name: say("import.find") }).click();
         await shown(app.page.getByText(say("import.found"), { exact: true }), {
           timeout: STEP_MS,

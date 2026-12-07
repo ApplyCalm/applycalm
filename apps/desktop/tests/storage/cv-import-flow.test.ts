@@ -11,7 +11,7 @@ import { providerStore } from "../../src/main/codex-provider.ts";
 import { importFlow } from "../../src/main/cv-import-flow.ts";
 import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -77,22 +77,28 @@ const SETTINGS: Settings = {
 
 /**
  * A flow on a fresh workspace, with the fake harness `harness` gives for each run, whose runs use
- * the account Settings names as each starts. `use` changes the Settings.
+ * the account Settings names as each starts. `use` changes the Settings. `reading` runs as the
+ * flow opens the workspace, when given.
  */
 function flowOn(
   harness: (confirmed: ConfirmedProvider | undefined) => ReturnType<typeof fakeHarness>,
+  reading?: () => void,
 ) {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-import-flow-"));
   for (const { id } of SETTINGS.codexAccounts ?? [])
     mkdirSync(join(folder, "codex-accounts", id), { recursive: true });
   const workspace = openWorkspace(join(folder, "workspace"));
+  const read: Workspace = (effect) => {
+    reading?.();
+    return workspace(effect);
+  };
   let settings = SETTINGS;
   const flow = importFlow({
     harness,
     runs: folder,
     agentOf: () => runAgent(folder, settings, undefined),
     settings: () => settings,
-    workspace,
+    workspace: read,
   });
   const use = (next: Settings) => {
     settings = next;
@@ -142,6 +148,41 @@ void test("a Stop ends the run at work, and what it found is not kept for Save",
   assert.deepEqual(await flow.find(FILES), { kind: "cancelled" });
   assert.deepEqual(await flow.save(SAVE), { kind: "refused" });
   assert.equal((await workspace(listEntries)).length, 0);
+});
+
+void test("a Stop pressed as the run ends keeps nothing either", async () => {
+  // The turn has ended with a proposal, and the person presses Stop while the review is built.
+  const press = new AbortController();
+  const { flow, workspace } = flowOn(
+    () => fakeHarness(PROPOSE),
+    () => press.abort(),
+  );
+  press.signal.addEventListener("abort", () => flow.stop());
+  assert.deepEqual(await flow.find(FILES), { kind: "cancelled" });
+  assert.deepEqual(await flow.save(SAVE), { kind: "refused" });
+  assert.equal((await workspace(listEntries)).length, 0);
+});
+
+void test("a new import ends the run an earlier visit left at work, which hands nothing back", async () => {
+  // The person left the page while the agent sorted, and opened the import again.
+  const press = new AbortController();
+  const { flow } = flowOn(() =>
+    fakeHarness(PROPOSE, {}, undefined, () => {
+      press.abort();
+      return Promise.resolve();
+    }),
+  );
+  press.signal.addEventListener("abort", () => flow.reset());
+  assert.deepEqual(await flow.find(FILES), { kind: "cancelled" });
+});
+
+void test("a Stop while the provider is confirmed ends the run after it, and keeps the provider", async () => {
+  const { flow, providerOf } = flowOn(asks);
+  assert.equal((await flow.find(FILES)).kind, "provider");
+  const confirming = flow.confirmProvider(FILES);
+  flow.stop();
+  assert.deepEqual(await confirming, { kind: "cancelled" });
+  assert.deepEqual(await providerOf(WORK.id), { name: null, address: ADDRESS });
 });
 
 void test("a question about the provider from a run left behind confirms nothing", async () => {

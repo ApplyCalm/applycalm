@@ -37,59 +37,68 @@ export interface ImportFlow {
   readonly save: (input: ImportSave) => Promise<SaveResult>;
   /** Ends the run at work, which then keeps nothing (owner, 2026-12-07). */
   readonly stop: () => void;
-  /** Forgets what the last run found, as a new import starts. */
+  /** Ends the run at work and forgets what the last run found, as a new import starts. */
   readonly reset: () => void;
 }
 
 // The lockdown asks only when the person's settings name a provider, by name or by address.
 const providerLabel = ({ name, address }: ConfirmedProvider) => address ?? name ?? "";
 
+/** What the review shows of `found`, beside what the profile holds. */
+const reviewFor = (workspace: Workspace, found: ImportProposal) =>
+  workspace(
+    Effect.gen(function* () {
+      return reviewOf(found, yield* loadProfile, yield* listEntries);
+    }),
+  );
+
 export function importFlow(options: ImportFlowOptions): ImportFlow {
   const { workspace } = options;
   let proposal: ImportProposal | undefined;
   // The provider a run asked about, kept for the account that run used.
   let asked: ProviderAsk | undefined;
-  // Each reset starts a new run, so a run that ends after it keeps nothing for Save or the question.
-  let runs = 0;
+  // The run at work. A Stop or a new import ends it, and a run that ended keeps nothing.
   let stopping = new AbortController();
 
   const reset = () => {
-    runs += 1;
+    stopping.abort();
     proposal = undefined;
     asked = undefined;
   };
 
-  const find = async (files: readonly ImportFileText[]): Promise<FindResult> => {
+  /** Ends the run at work and starts the next before anything is awaited, so a Stop reaches it. */
+  const begin = (): AbortSignal => {
     reset();
-    const run = runs;
+    stopping = new AbortController();
+    return stopping.signal;
+  };
+
+  const look = async (files: readonly ImportFileText[], stop: AbortSignal): Promise<FindResult> => {
     if (files.length === 0) return { kind: "nothing" };
-    const stopper = new AbortController();
-    stopping = stopper;
     const agent = options.agentOf(undefined);
     const confirmed = await providerStore(agent.providerFile).read();
     const harness = options.harness(confirmed, false, setupOf(agent));
-    const outcome = await findEntries(files, harness, options.runs, stopper.signal);
-    if (outcome.kind === "cancelled") return outcome;
-    const current = run === runs;
-    if (outcome.kind === "provider") {
-      if (current)
-        asked = { provider: outcome.provider, account: agent.account, file: agent.providerFile };
-      return { kind: "provider", provider: providerLabel(outcome.provider) };
+    const outcome = await findEntries(files, harness, options.runs, stop);
+    const answer =
+      outcome.kind === "found"
+        ? { ...outcome, review: await reviewFor(workspace, outcome.proposal) }
+        : outcome;
+    // A Stop pressed as the run ended keeps nothing either (owner, 2026-12-07).
+    if (answer.kind === "cancelled" || stop.aborted) return { kind: "cancelled" };
+    if (answer.kind === "provider") {
+      asked = { provider: answer.provider, account: agent.account, file: agent.providerFile };
+      return { kind: "provider", provider: providerLabel(answer.provider) };
     }
-    if (outcome.kind === "refused" || outcome.kind === "nothing") return outcome;
-    const found = outcome.proposal;
-    if (current) proposal = found;
-    const review = await workspace(
-      Effect.gen(function* () {
-        return reviewOf(found, yield* loadProfile, yield* listEntries);
-      }),
-    );
-    return { kind: "found", review };
+    if (answer.kind === "refused" || answer.kind === "nothing") return answer;
+    proposal = answer.proposal;
+    return { kind: "found", review: answer.review };
   };
 
   const confirmProvider = async (files: readonly ImportFileText[]): Promise<FindResult> => {
-    await confirmAsk(asked, options.settings());
-    return find(files);
+    const ask = asked;
+    const stop = begin();
+    await confirmAsk(ask, options.settings());
+    return look(files, stop);
   };
 
   const save = async (input: ImportSave): Promise<SaveResult> => {
@@ -104,5 +113,11 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     throw saved.failure;
   };
 
-  return { find, confirmProvider, save, reset, stop: () => stopping.abort() };
+  return {
+    find: (files) => look(files, begin()),
+    confirmProvider,
+    save,
+    reset,
+    stop: () => stopping.abort(),
+  };
 }
