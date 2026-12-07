@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -27,17 +27,37 @@ void test("selectE2eFiles throws when a requested filter matches no e2e file", (
 void test("clearOldRuns removes the folders of runs that ended, and keeps a live run's and the pictures", () => {
   const root = mkdtempSync(join(tmpdir(), "applycalm-e2e-runs-"));
   try {
-    const { pid: ended } = spawnSync(process.execPath, ["-e", ""]);
-    const live = `run-${String(process.pid)}`;
-    for (const name of [`run-${String(ended)}`, live, "shots", "agent-picker"])
-      mkdirSync(join(root, name));
-    assert.deepEqual(clearOldRuns(root), [`run-${String(ended)}`]);
-    assert.deepEqual(readdirSync(root).toSorted(), ["agent-picker", live, "shots"].toSorted());
+    const { pid } = spawnSync(process.execPath, ["-e", ""]);
+    assert.ok(pid > 0, "the process that ends at once never started");
+    const [ended, live] = [`run-${String(pid)}`, `run-${String(process.pid)}`];
+    const kept = [live, "shots", "agent-picker", `${ended}-notes`, `old-${ended}`];
+    for (const name of [ended, ...kept]) mkdirSync(join(root, name));
+    writeFileSync(join(root, ended, "workspace.sqlite"), "");
+    assert.deepEqual(clearOldRuns(root), [ended]);
+    assert.deepEqual(readdirSync(root).toSorted(), kept.toSorted());
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// No process has the number 0 or one past the largest a process may have.
+void test("clearOldRuns leaves a folder whose number no process can have", () => {
+  const root = mkdtempSync(join(tmpdir(), "applycalm-e2e-runs-"));
+  try {
+    const names = ["run-0", "run-2147483648", "run-99999999999", `run-${"9".repeat(250)}`];
+    for (const name of names) mkdirSync(join(root, name));
+    assert.deepEqual(clearOldRuns(root), []);
+    assert.deepEqual(readdirSync(root).toSorted(), names.toSorted());
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 void test("clearOldRuns has nothing to remove before the first run", () => {
-  assert.deepEqual(clearOldRuns(join(tmpdir(), "applycalm-no-e2e-runs")), []);
+  const root = mkdtempSync(join(tmpdir(), "applycalm-e2e-runs-"));
+  try {
+    assert.deepEqual(clearOldRuns(join(root, "e2e")), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
