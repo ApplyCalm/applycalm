@@ -236,8 +236,16 @@ The line under the message box (Next 101) moves the box up 28 px. In Arabic at t
 
 Answer: Fix the check. In a commit of its own, the measured pass leaves out an empty field whose middle another part covers, and an empty field in the open with faint text still fails.
 
+The council of `message-box-note` found that the first fix took a menu's see-through layer over the whole page for a cover, so it could leave out a faint field anyone can see. The pass now enters a value in the empty field, runs axe again and leaves the field out only when axe itself says a part covers it.
+
 ## Next 96
 
 What the agent does with a LinkedIn or Indeed link once the block is gone.
 
 Answer: As any job board. The agent opens and reads the posting, then looks for the employer's own page. It fills forms only on the employer's confirmed site. A job found only on LinkedIn or Indeed gets a tailored CV and drafted answers to apply by hand.
+
+## Next 98
+
+What happens to a saved CV that shows an entry when the person keeps that entry out of CVs.
+
+Answer: The CV drops it. The switch goes through, and every saved CV that showed the entry stops showing it. Before it does, the app names the CVs that will change and asks the person to confirm.
