@@ -150,4 +150,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 The settings e2e test names the bridge calls #159 and #160 added.
+- 2026-12-07 The settings e2e test names the bridge calls #159 and #160 added, and the compiler refuses a list that leaves one out.
