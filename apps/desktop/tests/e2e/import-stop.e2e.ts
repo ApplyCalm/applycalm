@@ -63,10 +63,16 @@ async function findEntries(page: Page, say: Say, file: string): Promise<void> {
 
 const PROPOSE = "ac_profile_import_propose";
 
-/** Resolves once the import tool has answered the agent's proposal, with no fixed wait. */
+/**
+ * Resolves once the import tool has answered the agent's proposal, with no fixed wait, and fails
+ * past a step's time, so the test still closes the app.
+ */
 async function proposed(userData: string): Promise<unknown> {
-  while (!existsSync(fakeRepliesFile(userData)) || heard(userData, PROPOSE).length === 0)
+  const deadline = Date.now() + STEP_MS;
+  while (!existsSync(fakeRepliesFile(userData)) || heard(userData, PROPOSE).length === 0) {
+    if (Date.now() > deadline) throw new Error("The import tool never answered the proposal");
     await setImmediate();
+  }
   return heard(userData, PROPOSE)[0];
 }
 

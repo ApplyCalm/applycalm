@@ -35,7 +35,10 @@ export interface ImportFlow {
   /** Keeps the provider the last Find entries asked about, then finds again. */
   readonly confirmProvider: (files: readonly ImportFileText[]) => Promise<FindResult>;
   readonly save: (input: ImportSave) => Promise<SaveResult>;
-  /** Ends the run at work, which then keeps nothing (owner, 2026-12-07). */
+  /**
+   * Ends the run at work, which then keeps nothing (owner, 2026-12-07), and forgets what a run
+   * found whose answer is still on its way to the page.
+   */
   readonly stop: () => void;
   /** Ends the run at work and forgets what the last run found, as a new import starts. */
   readonly reset: () => void;
@@ -118,6 +121,6 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     confirmProvider,
     save,
     reset,
-    stop: () => stopping.abort(),
+    stop: reset,
   };
 }
