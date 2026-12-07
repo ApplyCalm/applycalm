@@ -76,18 +76,31 @@ export interface LockedCodex extends ThreadRequest {
   readonly ownSetup?: boolean;
 }
 
-/** Writes the locked catalog for the model into the run folder. Answers its path and the model's traits. */
+// How long Codex may take to print its catalog, as long as Settings waits for its whole check.
+const CATALOG_MS = 15_000;
+
+/**
+ * Writes the locked catalog for the model into the run folder. Answers its path and the model's
+ * traits. A run that stops, or a Codex that prints nothing in time, stops the catalog command.
+ */
 export const writeCatalog = (codex: LockedCodex) =>
   Effect.gen(function* () {
     const printed = yield* Effect.tryPromise({
-      try: () =>
+      try: (signal) =>
         promisify(execFile)(codex.program, ["debug", "models", "--bundled"], {
           cwd: codex.cwd,
           env: codex.env,
           maxBuffer: 64 * 1024 * 1024,
+          signal,
         }),
       catch: (error) => new CatalogUnread({ message: String(error) }),
-    });
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: CATALOG_MS,
+        orElse: () =>
+          Effect.fail(new CatalogUnread({ message: `No catalog in ${String(CATALOG_MS)} ms` })),
+      }),
+    );
     // Codex's own output, so a newer Codex fails the run as Codex's, never as ApplyCalm's own error.
     const bundled = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Catalog))(
       printed.stdout,

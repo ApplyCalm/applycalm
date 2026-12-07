@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Effect, Result } from "effect";
+import { setImmediate } from "node:timers/promises";
+import { Effect, Fiber, Result } from "effect";
+import { TestClock } from "effect/testing";
 import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer, ProviderNotConfirmed } from "../../src/codex/lockdown.ts";
 import {
@@ -226,5 +228,60 @@ void test("a catalog Codex prints that ApplyCalm cannot read fails as unread, an
     assert.equal(printed, true);
     assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
     assert.equal(served, false);
+  }
+});
+
+/** Resolves once `done` answers true, checking again each time the event loop is free. */
+async function until(done: () => boolean): Promise<void> {
+  while (!done()) await setImmediate();
+}
+
+function isGone(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ESRCH") return true;
+    throw error;
+  }
+}
+
+// A Codex that hangs on its catalog must fail the run with a reason, never hold it open.
+void test("a catalog Codex does not print in 15 s fails as unread, its command stops, and no app server starts", async () => {
+  const bin = mkdtempSync(join(tmpdir(), "applycalm-catalog-"));
+  try {
+    const program = join(bin, "codex");
+    writeFileSync(
+      program,
+      [
+        "#!/bin/sh",
+        'here=$(dirname "$0")',
+        'if [ "$1" = "debug" ]; then echo $$ > "$here/pid.part" && mv "$here/pid.part" "$here/pid"; exec /bin/sleep 30; fi',
+        'touch "$here/served"',
+        "",
+      ].join("\n"),
+    );
+    chmodSync(program, 0o755);
+    const locked = { ...THREAD, cwd: bin, program, env: { PATH: "/usr/bin:/bin" } };
+    const pidFile = join(bin, "pid");
+    const ended = await Effect.runPromise(
+      Effect.gen(function* () {
+        const starting = yield* Effect.forkChild(
+          Effect.result(Effect.scoped(startLockedCodex(locked))),
+        );
+        yield* Effect.promise(() =>
+          until(() => existsSync(pidFile) || starting.pollUnsafe() !== undefined),
+        );
+        yield* TestClock.adjust("15 seconds");
+        return yield* Fiber.join(starting);
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+    assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
+    // The time limit ended it: a command that ended by itself would fail with its own exit.
+    assert.match(ended.failure.message, /^No catalog in 15000 ms$/);
+    await until(() => isGone(Number(readFileSync(pidFile, "utf8").trim())));
+    assert.equal(existsSync(join(bin, "served")), false);
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
   }
 });
