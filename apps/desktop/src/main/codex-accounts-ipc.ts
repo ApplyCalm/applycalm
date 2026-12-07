@@ -14,10 +14,10 @@ import {
   chooseAccount,
   deleteAccountFolder,
   makeAccount,
+  removeAccount,
   renameAccount,
   roomForAccount,
   withAccount,
-  withoutAccount,
 } from "./codex-accounts.ts";
 import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
@@ -50,12 +50,9 @@ export function serveCodexAccounts(
   handle(window, CHANNELS.renameCodexAccount, CodexAccountRenameSchema, ({ id, name }) =>
     keeper.edit((current) => renameAccount(current, id, name)),
   );
-  handle(window, CHANNELS.removeCodexAccount, CodexAccountIdSchema, async (id) => {
-    await signIns.endFor(id);
-    const settings = await keeper.edit((current) => withoutAccount(current, id));
-    await deleteAccountFolder(data, id);
-    return settings;
-  });
+  handle(window, CHANNELS.removeCodexAccount, CodexAccountIdSchema, (id) =>
+    removeAccount(data, keeper, signIns, id),
+  );
   handle(window, CHANNELS.chooseCodexAccount, CodexAccountRefSchema, (account) =>
     keeper.edit((current) => chooseAccount(current, account)),
   );

@@ -1,5 +1,5 @@
-// The one Codex sign-in at a time, as in T3 Code. Settings starts and cancels it, and Remove ends it
-// in the account it removes before it deletes that account's home.
+// The one Codex sign-in at a time, as in T3 Code. Settings starts and cancels it, and Remove ends
+// every sign-in to the account it removes before it deletes that account's home.
 import type { CodexAccountRef } from "../shared/settings.ts";
 
 interface Running {
@@ -16,32 +16,47 @@ export interface CodexSignIns {
   ) => Promise<T>;
   /** The person's Cancel, or the window closing. */
   readonly cancel: () => void;
-  /** Ends the sign-in to `account`, if one runs, and waits until it has ended. */
-  readonly endFor: (account: string) => Promise<void>;
+  /**
+   * Ends every sign-in to `account`, and waits until each has ended, a cancelled one still ending
+   * included. Then runs `remove`, and refuses a sign-in to `account` until `remove` has ended.
+   */
+  readonly removing: <T>(account: string, remove: () => Promise<T>) => Promise<T>;
 }
 
 export function codexSignIns(): CodexSignIns {
   let running: Running | undefined;
+  // A cancelled sign-in may still hold its home after a newer one has started.
+  const unfinished = new Set<Running>();
+  const removed = new Set<string>();
   return {
     run: async (account, signIn) => {
+      if (account !== null && removed.has(account))
+        throw new Error(`Codex account ${account} is being removed.`);
       running?.controller.abort();
       const controller = new AbortController();
       const finished = signIn(controller.signal);
       const mine = { account, controller, finished };
       running = mine;
+      unfinished.add(mine);
       try {
         return await finished;
       } finally {
+        unfinished.delete(mine);
         if (running === mine) running = undefined;
       }
     },
     cancel: () => running?.controller.abort(),
-    endFor: async (account) => {
-      const current = running;
-      if (current?.account !== account) return;
-      current.controller.abort();
-      // Its own caller hears how it ended. Remove waits only until Codex has let the home go.
-      await Promise.allSettled([current.finished]);
+    removing: async (account, remove) => {
+      removed.add(account);
+      try {
+        const ending = [...unfinished].filter((signIn) => signIn.account === account);
+        for (const signIn of ending) signIn.controller.abort();
+        // Each sign-in's own caller hears how it ended. Remove waits only until Codex let the home go.
+        await Promise.allSettled(ending.map((signIn) => signIn.finished));
+        return await remove();
+      } finally {
+        removed.delete(account);
+      }
     },
   };
 }

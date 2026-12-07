@@ -17,14 +17,15 @@ const waiting = (ended: string[], name: string) => (signal: AbortSignal) =>
     });
   });
 
+/** Lets every step already due run, so a removal that does not wait has done its work. */
+const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
+
 void test("Remove ends the sign-in to the account it removes, and waits for it to end", async () => {
   const signIns = codexSignIns();
   const ended: string[] = [];
   const side = signIns.run(SIDE, waiting(ended, "side"));
-  await signIns.endFor(WORK);
-  assert.deepEqual(ended, []);
-  await signIns.endFor(SIDE);
-  assert.deepEqual(ended, ["side"]);
+  await signIns.removing(WORK, async () => assert.deepEqual(ended, []));
+  await signIns.removing(SIDE, async () => assert.deepEqual(ended, ["side"]));
   assert.equal(await side, "cancelled");
 });
 
@@ -36,11 +37,58 @@ void test("a new sign-in ends the one before it, and Cancel ends the one running
   assert.equal(await own, "cancelled");
   assert.deepEqual(ended, ["own"]);
   // The sign-in that ended first leaves the one after it to Remove.
-  await signIns.endFor(WORK);
-  assert.deepEqual(ended, ["own", "work"]);
+  await signIns.removing(WORK, async () => assert.deepEqual(ended, ["own", "work"]));
   assert.equal(await work, "cancelled");
   const side = signIns.run(SIDE, waiting(ended, "side"));
   signIns.cancel();
   assert.equal(await side, "cancelled");
   assert.deepEqual(ended, ["own", "work", "side"]);
+});
+
+void test("Remove waits for a cancelled sign-in to the account that is still ending, though a newer one runs", async () => {
+  const signIns = codexSignIns();
+  const steps: string[] = [];
+  // Codex keeps the home a while after the cancel, until the test lets it go.
+  const letGo = Promise.withResolvers<void>();
+  const work = signIns.run(WORK, async (signal) => {
+    await new Promise<unknown>((aborted) => signal.addEventListener("abort", aborted));
+    await letGo.promise;
+    steps.push("work let the home go");
+    return "cancelled";
+  });
+  const side = signIns.run(SIDE, waiting([], "side"));
+  const removed = signIns.removing(WORK, async () => {
+    steps.push("home deleted");
+  });
+  await settled();
+  letGo.resolve();
+  await removed;
+  assert.deepEqual(steps, ["work let the home go", "home deleted"]);
+  assert.equal(await work, "cancelled");
+  signIns.cancel();
+  assert.equal(await side, "cancelled");
+});
+
+void test("no sign-in to the account starts while Remove runs, and one may start once it ends, even when it failed", async () => {
+  const signIns = codexSignIns();
+  const ended: string[] = [];
+  let started = false;
+  const late = (signal: AbortSignal) => {
+    started = true;
+    return waiting(ended, "late")(signal);
+  };
+  await assert.rejects(
+    signIns.removing(WORK, async () => {
+      const refused = signIns.run(WORK, late);
+      assert.equal(started, false);
+      await assert.rejects(refused);
+      throw new Error("The home could not be deleted.");
+    }),
+    { message: "The home could not be deleted." },
+  );
+  assert.equal(started, false);
+  const again = signIns.run(WORK, waiting(ended, "again"));
+  signIns.cancel();
+  assert.equal(await again, "cancelled");
+  assert.deepEqual(ended, ["again"]);
 });
