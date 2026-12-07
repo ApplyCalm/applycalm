@@ -62,7 +62,7 @@ async function stoppable<A, E>(
     void Effect.runPromise(Fiber.interrupt(fiber));
   };
   stop.addEventListener("abort", interrupt, { once: true });
-  // A Stop while the folder and the tools started came before anything listened for it.
+  // A Stop that came before the listener would never reach it.
   if (stop.aborted) interrupt();
   try {
     return await Effect.runPromise(Fiber.await(fiber));
@@ -91,6 +91,8 @@ export async function findEntries<E>(
     },
   });
   try {
+    // A Stop while the folder and the tools started ends the run before Codex starts.
+    if (stop.aborted) return { kind: "cancelled" };
     const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
     const exit = await stoppable(
       Effect.result(harness.runTurn({ ...importTurn(files), cwd, server })),
