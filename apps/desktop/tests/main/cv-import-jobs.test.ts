@@ -72,6 +72,51 @@ void test("each job keeps the entries whose dates it holds, and the latest job t
   ]);
 });
 
+// An entry with one date keeps it as its end, as the owner chose on 2026-12-07 (council on 153).
+void test("an entry with one date sits under the job that holds that date", () => {
+  const jobs = jobsOf(
+    [
+      found({ id: "eng", type: "role", title: "Engineer", startDate: "2019", endDate: "2021-05" }),
+      found({ id: "lead", type: "role", title: "Lead", startDate: "2021-06" }),
+      found({ id: "tiles", title: "Map tiles", endDate: "2020" }),
+      found({ id: "award", type: "achievement", title: "Award", endDate: "2022" }),
+    ],
+    [],
+  );
+  assert.deepEqual(shape(jobs), [
+    { role: "eng", held: null, entries: ["tiles"] },
+    { role: "lead", held: null, entries: ["award"] },
+  ]);
+});
+
+void test("a job with one date holds the entries of that year, and is the latest when it is", () => {
+  const jobs = jobsOf(
+    [
+      found({ id: "eng", type: "role", title: "Engineer", startDate: "2019", endDate: "2021" }),
+      found({ id: "gig", type: "role", title: "Contractor", endDate: "2024" }),
+      found({ id: "audit", title: "Audit", endDate: "2024-03" }),
+      found({ id: "sync", title: "Offline sync" }),
+    ],
+    [],
+  );
+  assert.deepEqual(shape(jobs), [
+    { role: "eng", held: null, entries: [] },
+    { role: "gig", held: null, entries: ["audit", "sync"] },
+  ]);
+});
+
+const top = (endDate: string): Pick<StoredEntry, "type" | "title" | "endDate"> => ({
+  type: "achievement",
+  title: "Top performer",
+  endDate,
+});
+
+void test("two entries with one date each are one entry only when the dates overlap", () => {
+  const kept = stored(5, top("2020"));
+  assert.equal(heldAs(found(top("2024")), [kept]), undefined);
+  assert.equal(heldAs(found(top("2020")), [kept]), kept);
+});
+
 void test("a job taken again years later is a new job, and the old one keeps its own entries", () => {
   const jobs = jobsOf(
     [

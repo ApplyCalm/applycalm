@@ -41,7 +41,7 @@ export const Entry = Schema.Struct({
   org: Schema.String,
   title: Schema.String,
   startDate: Schema.NullOr(Month),
-  /** No end date: the person is still there, or the entry has one date. */
+  /** No end date: the person is still there, or the entry has no date. One date is the end. */
   endDate: Schema.NullOr(Month),
   bullets: Lines,
   skills: Lines,
