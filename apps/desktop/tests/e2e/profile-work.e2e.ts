@@ -7,7 +7,9 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
-import { isolated } from "../../src/renderer/format.ts";
+import { count, isolated } from "../../src/renderer/format.ts";
+import { WORK_TEXT_MAX } from "../../src/shared/profile.ts";
+import type { Language } from "../../src/shared/settings.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -118,8 +120,11 @@ interface Work {
   readonly skills: readonly string[];
 }
 
-/** Opens the row's form, filled with the job's lines and skills, and saves a line more. */
-async function editWork(page: Page, say: Say, language: string): Promise<void> {
+/**
+ * Opens the row's form, filled with the job's lines and skills. Text past the form's limit names
+ * that limit, and then the form saves a line more.
+ */
+async function editWork(page: Page, say: Say, language: Language): Promise<void> {
   const edit = say("profile.editWork", { role: CAFE.role, company: CAFE.org });
   await page.getByRole("link", { name: edit }).click();
   await shown(page.locator('[data-screen$="/work"]'), { timeout: STEP_MS });
@@ -128,6 +133,10 @@ async function editWork(page: Page, say: Say, language: string): Promise<void> {
   const skills = page.getByLabel(say("entry.skills"));
   assert.equal(await skills.inputValue(), "Latte art, Rotas");
   await page.screenshot({ path: join(shots, `${language}-form.png`) });
+  await text.fill("a".repeat(WORK_TEXT_MAX + 1));
+  await page.getByRole("button", { name: say("work.save") }).click();
+  const tooLong = say("form.tooLong", { max: count(WORK_TEXT_MAX, language) });
+  await shown(page.getByText(tooLong, { exact: true }), { timeout: STEP_MS });
   await text.fill([...LINES, ADDED].join("\n"));
   await skills.fill("Latte art");
   await page.getByRole("button", { name: say("work.save") }).click();

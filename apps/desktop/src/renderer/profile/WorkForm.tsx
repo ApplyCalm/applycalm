@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { Job, JobWorkInput } from "../../shared/profile.ts";
+import { type Job, type JobWorkInput, WORK_TEXT_MAX } from "../../shared/profile.ts";
 import { TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { OwnerLine } from "./EntryForm.tsx";
@@ -21,7 +21,7 @@ interface WorkFormProps {
 export function WorkForm({ route, job, state, save }: WorkFormProps) {
   const { t } = useTranslation();
   const { problems, failed, onSubmit } = useSubmit((get) => readWork(get, job), save);
-  const problem = useProblemText();
+  const problem = useProblemText(WORK_TEXT_MAX);
   return (
     <FormPage
       route={route}
