@@ -59,8 +59,8 @@ async function goTo(bar: Locator, say: Say, text: string): Promise<void> {
 const turnNow = (page: Page) =>
   page.evaluate(async () => {
     const [, application = ""] = location.hash.split("/");
-    const { working, personsTab } = await window.applycalm.getJob(application);
-    return { working, personsTab };
+    const { working, drives, personsTab } = await window.applycalm.getJob(application);
+    return { working, drives, personsTab };
   });
 
 interface Move {
@@ -104,7 +104,7 @@ void test(
       // Words that are no address open nothing, so the agent keeps the tab.
       await goTo(bar, say, "not an address");
       await shown(bar.locator('input[aria-invalid="true"]'));
-      assert.deepEqual(await turnNow(page), { working: true, personsTab: false });
+      assert.deepEqual(await turnNow(page), { working: true, drives: true, personsTab: false });
       await mark(tab);
       await takes(page, say, { tab, press: named("browser.reload"), moved: () => unmarked(tab) });
       const sent = (shownBar: Locator) => goTo(shownBar, say, AGAIN);
@@ -150,7 +150,7 @@ void test("Reload on a tab the page opened leaves the fill turn its own tab", LI
     await shown(strip.locator('button[aria-current="true"]', { hasText: "Orchard Lane account" }), {
       timeout: STEP_MS,
     });
-    assert.deepEqual(await turnNow(page), { working: true, personsTab: false });
+    assert.deepEqual(await turnNow(page), { working: true, drives: true, personsTab: false });
   } finally {
     await app.close();
   }
@@ -169,7 +169,7 @@ void test(
       await toFill(page, say, FORM);
       const bar = browserBar(page);
       await shown(bar.getByText(say("browser.personDriving")), { timeout: STEP_MS });
-      assert.deepEqual(await turnNow(page), { working: true, personsTab: true });
+      assert.deepEqual(await turnNow(page), { working: true, drives: true, personsTab: true });
       const tab = tabPage(app, FORM);
       await mark(tab);
       await bar.getByRole("button", { name: say("browser.reload") }).click();
