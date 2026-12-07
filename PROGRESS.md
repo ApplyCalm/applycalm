@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, and `cv/import/reading` of `import-stop` wait for the owner.
 
-Now: `download-no-place` (Next 99) waits for its pull request, #171, and `data-folder-says-why` (Next 100) waits for that one to merge. Then 101.
+Now: `data-folder-says-why` (Next 100) waits for its pull request. Then 101.
 
 ## Next
 
@@ -115,6 +115,7 @@ Now: `download-no-place` (Next 99) waits for its pull request, #171, and `data-f
 101. Add a quiet line under the message box that says messages go to the AI provider (owner, 2026-12-07).
 102. Build one local page of every picture that waits, by screen, for the owner to review (owner, 2026-12-07).
 103. Close what the council of `bar-takes-tab` found where the tab changes hands, each older than the browser bar and each in a file the owner reads (rule 28). A take between a fill turn's first drive and its start leaves the turn at work with every tool refused, and a move before the drive is taken back by the agent. A read or a page load of the agent's still under way when the person moves the tab follows the person's page: the read adds its link hosts to the turn's named hosts and can answer the agent before the tools close, and the load holds the person's first press and stops their page at its time limit. An act let in before the take still runs after it.
+104. Look at the box of a failed start in Arabic on each system, which no test shows since a box takes the focus. If a folder's line reads from the wrong end, mark each path as left to right (council of `data-folder-says-why`).
 
 ## Questions
 
@@ -165,7 +166,7 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 A start that fails on a data folder not the person's alone says why in the system's box and names the folder.
+- 2026-12-07 A start that fails on a data folder it cannot make, or not make the person's alone, says which in the system's box and names the folder.
 - 2026-12-07 A download with no place to come into is cancelled, and the feed says it was not saved.
 - 2026-12-07 Back, Forward, Reload and an address on the browser bar take the tab from a fill turn and end it.
 - 2026-12-07 The owner answered 36 open questions; the answers are in docs/log/owner-answers.md.

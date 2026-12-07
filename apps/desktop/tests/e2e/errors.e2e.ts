@@ -122,7 +122,7 @@ void test(
 );
 
 void test(
-  "a workspace folder that cannot be the person's alone stops the start, and the log names the folder",
+  "a workspace folder that cannot be made stops the start, and the log names the folder and the system's error",
   LIMIT,
   async () => {
     const userData = freshFolder("errors-not-private");
@@ -131,10 +131,9 @@ void test(
     writeFileSync(workspace, "");
     assert.equal(await exitCodeOf(userData), 1);
     const logged = readFileSync(logOf(userData), "utf8");
-    assert.ok(
-      logged.includes(`The folder could not be made the person's alone: ${workspace}`),
-      logged,
-    );
+    assert.ok(logged.includes(`The folder could not be made: ${workspace}`), logged);
+    // The system's own error stays in the log, under the app's.
+    assert.match(logged, /\[cause\]: Error: EEXIST/);
     neverInFront();
   },
 );

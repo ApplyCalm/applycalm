@@ -9,12 +9,13 @@ export interface StartLog {
 }
 
 /**
- * The box's words: why the app stopped and the folder, when its data folder could not be made the
- * person's alone, then where the details are, or that they are lost.
+ * The box's words: why the app stopped and the folder, when its data folder could not be made or
+ * not made the person's alone, then where the details are, or that they are lost.
  */
 export function startFailureWords(cause: unknown, text: i18n, log: StartLog): string {
   const said = log.written ? text.t("errors.logged") : text.t("errors.startLost");
   const where = `${said}\n${log.file}`;
   if (!(cause instanceof NotPrivate)) return where;
-  return `${text.t("errors.startNotPrivate")}\n${cause.folder}\n\n${where}`;
+  const why = cause.made ? text.t("errors.startNotPrivate") : text.t("errors.startNoFolder");
+  return `${why}\n${cause.folder}\n\n${where}`;
 }

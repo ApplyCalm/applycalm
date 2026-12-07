@@ -30,13 +30,18 @@ void test("a folder others could open is made the person's alone", () => {
   assert.equal(modeOf(made), 0o700);
 });
 
-void test("a folder that cannot be made the person's alone fails with its path", () => {
+void test("a folder that cannot be made fails as not made, with its path and the system's error", () => {
   const file = join(folder, "a-file");
   writeFileSync(file, "");
   // No folder can be made under a file.
   const under = join(file, "data");
   assert.throws(
     () => keepPrivate(under),
-    (cause) => cause instanceof NotPrivate && cause.folder === under,
+    (failure) =>
+      failure instanceof NotPrivate &&
+      failure.folder === under &&
+      !failure.made &&
+      failure.cause instanceof Error &&
+      failure.cause.message.includes("ENOTDIR"),
   );
 });
