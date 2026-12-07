@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
+import { chmodSync, existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer, ProviderNotConfirmed } from "../../src/codex/lockdown.ts";
 import {
+  CatalogUnread,
   lockThread,
   runTurn,
+  startLockedCodex,
   type ThreadRequest,
   turnStartParams,
 } from "../../src/codex/session.ts";
@@ -181,4 +186,35 @@ void test("turn/start carries the effort and speed the person chose", () => {
     effort: "max",
     serviceTier: "priority",
   });
+});
+
+/** Starts a locked Codex whose catalog prints `catalog`, and notes whether its app server ran. */
+async function startWithCatalog(catalog: string) {
+  const bin = mkdtempSync(join(tmpdir(), "applycalm-catalog-"));
+  const printed = join(bin, "catalog.txt");
+  const served = join(bin, "served");
+  writeFileSync(printed, catalog);
+  const program = join(bin, "codex");
+  writeFileSync(
+    program,
+    `#!/bin/sh\nif [ "$1" = "debug" ]; then cat ${JSON.stringify(printed)}; exit 0; fi\ntouch ${JSON.stringify(served)}\n`,
+  );
+  chmodSync(program, 0o755);
+  const locked = { ...THREAD, cwd: bin, program, env: { PATH: "/usr/bin:/bin" } };
+  const ended = await Effect.runPromise(Effect.result(Effect.scoped(startLockedCodex(locked))));
+  return { ended, served: existsSync(served) };
+}
+
+void test("a catalog Codex prints that ApplyCalm cannot read fails as unread, and no app server starts", async () => {
+  for (const catalog of ["not a catalog", '{"models": 7}']) {
+    const { ended, served } = await startWithCatalog(catalog);
+    assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
+    assert.equal(served, false);
+  }
+});
+
+void test("an unread catalog's message stays short, however much Codex printed", async () => {
+  const { ended } = await startWithCatalog(JSON.stringify({ models: ["x".repeat(200_000)] }));
+  assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
+  assert.ok(ended.failure.message.length <= 600, `${ended.failure.message.length} characters`);
 });

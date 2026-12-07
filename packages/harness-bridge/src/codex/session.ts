@@ -62,7 +62,7 @@ export const lockThread = (client: CodexClient, request: ThreadRequest) =>
     return started.thread.id;
   });
 
-/** `codex debug models --bundled` did not run. */
+/** `codex debug models --bundled` did not run, or printed what ApplyCalm cannot read. */
 export class CatalogUnread extends Data.TaggedError("CatalogUnread")<{
   readonly message: string;
 }> {}
@@ -88,9 +88,11 @@ export const writeCatalog = (codex: LockedCodex) =>
         }),
       catch: (error) => new CatalogUnread({ message: String(error) }),
     });
+    // Codex's own output, so a newer Codex fails the run as Codex's, never as ApplyCalm's own error.
+    // The message stays short, as a decode error may quote all Codex printed.
     const bundled = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Catalog))(
       printed.stdout,
-    );
+    ).pipe(Effect.mapError((error) => new CatalogUnread({ message: String(error).slice(0, 500) })));
     const file = join(codex.cwd, "applycalm-catalog.json");
     const catalog = yield* lockedCatalog(bundled, codex.model);
     yield* Effect.sync(() => writeFileSync(file, JSON.stringify(catalog)));
