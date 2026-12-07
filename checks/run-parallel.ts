@@ -1,6 +1,7 @@
 // Runs independent check, typecheck and test commands concurrently without a shell.
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 export interface Task {
   readonly name: string;
@@ -77,12 +78,13 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
   ],
 ]);
 
-async function runOne(task: Task): Promise<TaskResult> {
+async function runOne(task: Task, env?: Record<string, string | undefined>): Promise<TaskResult> {
   const started = Date.now();
   const child = Bun.spawn([task.command, ...task.args], {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    ...(env === undefined ? {} : { env }),
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),
@@ -93,8 +95,24 @@ async function runOne(task: Task): Promise<TaskResult> {
 }
 
 /** Runs every command in `tasks` concurrently and returns their results in input order. */
-export function runAll(tasks: readonly Task[]): Promise<TaskResult[]> {
-  return Promise.all(tasks.map(runOne));
+export function runAll(
+  tasks: readonly Task[],
+  env?: Record<string, string | undefined>,
+): Promise<TaskResult[]> {
+  return Promise.all(tasks.map((task) => runOne(task, env)));
+}
+
+/**
+ * Runs `tasks` as `runAll` does, with a temporary folder of their own, which goes once they end
+ * with whatever they left in it. A test that forgot its folder had left 15 GB by 2026-12-07.
+ */
+export async function runInOwnTemp(tasks: readonly Task[]): Promise<TaskResult[]> {
+  const temp = mkdtempSync(join(tmpdir(), "applycalm-tests-"));
+  try {
+    return await runAll(tasks, { ...process.env, TMPDIR: temp });
+  } finally {
+    rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+  }
 }
 
 async function main(): Promise<void> {
@@ -105,7 +123,7 @@ async function main(): Promise<void> {
     process.exit(2);
   }
   if (group === "typecheck") mkdirSync(TSC_CACHE, { recursive: true });
-  const results = await runAll(tasks);
+  const results = await (group === "test" ? runInOwnTemp(tasks) : runAll(tasks));
   const failed = results.filter((result) => result.code !== 0);
   for (const result of failed.length > 0 ? failed : results) {
     const label = result.code === 0 ? "ok" : `FAIL(${String(result.code)})`;
