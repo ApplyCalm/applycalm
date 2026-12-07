@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: `coderabbit-leftovers`: CodeRabbit's last threads on #149 and #150, and the council's findings on #154. #149 to #153 are merged, as the owner said on 2026-12-07.
+Now: `coderabbit-leftovers`: the council's findings on #154. #149 to #153 are merged, as the owner said on 2026-12-07.
 
 ## Next
 
