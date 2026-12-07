@@ -286,6 +286,26 @@ void test("a quit ends the run at work, waits until it has ended, and starts non
   assert.equal(turns, 1);
 });
 
+void test("a quit as the provider is confirmed waits until it is kept and the run after has ended", async () => {
+  const { flow, providerOf } = flowOn(asks);
+  assert.equal((await flow.find(FILES)).kind, "provider");
+  const steps: string[] = [];
+  const confirming = flow.confirmProvider(FILES).then((found) => steps.push(`find ${found.kind}`));
+  await flow.quit();
+  steps.push("quit");
+  await confirming;
+  assert.deepEqual(steps, ["find cancelled", "quit"]);
+  assert.deepEqual(await providerOf(WORK.id), { name: null, address: ADDRESS });
+});
+
+void test("a provider confirmed once the app quits is not kept", async () => {
+  const { flow, providerOf } = flowOn(asks);
+  assert.equal((await flow.find(FILES)).kind, "provider");
+  await flow.quit();
+  assert.deepEqual(await flow.confirmProvider(FILES), { kind: "cancelled" });
+  assert.equal(await providerOf(WORK.id), undefined);
+});
+
 void test("a quit with no run at work ends at once, and starts none after", async () => {
   let turns = 0;
   const { flow } = flowOn(() =>

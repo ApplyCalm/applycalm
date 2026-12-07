@@ -3,6 +3,7 @@
 // stayed `working` until the next start, and Codex was left to the operating system.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { runsOf } from "@applycalm/core/runs";
@@ -24,8 +25,10 @@ import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
+const silent = await silentServer();
 after(async () => {
   await forms.close();
+  await silent.close();
 });
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -35,16 +38,38 @@ const TURNS = {
   turns: [{ calls: firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1), waits: true }],
 };
 
-/** Starts the app on a fresh folder with a turn at work, and gives its application's id. */
+/** A server that answers no request, so the job page the agent opens there is still loading. */
+async function silentServer() {
+  const asked = Promise.withResolvers<void>();
+  const server = createServer(() => {
+    asked.resolve();
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  return {
+    link: `http://127.0.0.1:${String(port)}/careers/job`,
+    asked: asked.promise,
+    close: async () => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+/** Starts the app on a fresh folder with a turn at work on `link`, and gives its application's id. */
 async function turnAtWork(
   name: string,
+  link = LINK,
 ): Promise<{ app: RunningApp; userData: string; id: number }> {
   const userData = freshFolder(name);
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(TURNS)}\n`);
   const app = await startApp(userData, { language: "en", appearance: "light" });
   const say = messagesOf("en");
   try {
-    await send(app.page, say, LINK);
+    await send(app.page, say, link);
     await shown(app.page.getByRole("button", { name: say("composer.stop") }), { timeout: STEP_MS });
     return { app, userData, id: Number(shownId(app.page)) };
   } catch (error) {
@@ -84,6 +109,26 @@ void test(
   async () => {
     const { app, userData, id } = await turnAtWork("quit-window");
     try {
+      await app.page.evaluate(() => {
+        setTimeout(() => {
+          window.close();
+        }, 0);
+      });
+      await app.quits();
+    } finally {
+      await app.close();
+    }
+    assert.deepEqual(await lastEnding(userData, id), STOPPED);
+  },
+);
+
+void test(
+  "closing the window as the agent opens a page stops the turn while the tab is still there",
+  LIMIT,
+  async () => {
+    const { app, userData, id } = await turnAtWork("quit-window-loading", silent.link);
+    try {
+      await silent.asked;
       await app.page.evaluate(() => {
         setTimeout(() => {
           window.close();
