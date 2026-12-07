@@ -89,7 +89,7 @@ Now: 151 (`t3-provider-parity`, on 150): reasoning effort, several Codex account
 75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
 76. Find why `probeCodexOverview`'s test (`codex-settings.test.ts`) twice passed 20 s under `bun run check` on 2026-12-06, though it takes 300 ms alone.
 77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it (council on `t3-provider-parity`).
-78. Keep in `agentUsed` what `turn/start` sent, not what the pick asked (council on `t3-provider-parity`).
+78. Keep in `agentUsed` the effort and speed Codex says a turn used, not what the pick asked, so a config's Fast and a picked Standard differ (council and CodeRabbit on 151).
 79. Fix the three bugs a run on the owner's Codex found on 2026-12-07, listed on 151: the catalog's decode, a CV's current role (rule 28) and the snapshot answers no in-app test reads.
 
 ## Questions
