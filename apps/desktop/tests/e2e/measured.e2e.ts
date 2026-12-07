@@ -291,6 +291,9 @@ function plantFaults(): void {
   add("p", "Applied 2026-11-17");
   add("p", "Faint words").style.color = "#e6e6e6";
   add("p", "Bold words").style.fontWeight = "700";
+  // An empty field in the open whose text would be faint.
+  Object.assign(add("textarea", ""), { id: "planted-faint", ariaLabel: "Faint" }).style.color =
+    "#e6e6e6";
   pane.prepend(document.createElement("button"));
   const cut = add("p", "A line far too long for the narrow box it sits in");
   Object.assign(cut.style, { width: "40px", overflow: "hidden", whiteSpace: "nowrap" });
@@ -354,6 +357,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
       /^Weight 700 outside the open application's role: "Bold words"/,
       /machine's form: "Applied 2026-11-17"/,
       /^axe color-contrast/,
+      /^axe color-contrast \(could not decide: emptyValue\).*#planted-faint/,
       /^axe button-name/,
       /^Cut off or scrolls sideways: p "A line far too long/,
       /^Cut at its beginning: p "An English title"/,
@@ -373,6 +377,32 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
         faults.some((fault) => pattern.test(fault)),
         `${pattern} in\n${faults.join("\n")}`,
       );
+  } finally {
+    await app.close();
+  }
+});
+
+/** Lifts the message box, so the person's menu covers the middle of its empty field. */
+function liftMessageBox(): void {
+  const box = document.querySelector<HTMLElement>("#composer")?.closest("form");
+  if (box === null || box === undefined) throw new Error("The page has no message box");
+  box.style.marginBottom = "40px";
+}
+
+void test("an empty field the person's menu covers is left out", LIMIT, async () => {
+  const app = await startApp(freshFolder("measured-covered"), {
+    language: "ar",
+    appearance: "light",
+  });
+  try {
+    await setPageSize(app.page, SIZES[1]);
+    await openScreen(app.page, "workspace");
+    await app.page.evaluate(liftMessageBox);
+    await app.page.locator("[data-part=sidebar-button]").click();
+    await shown(app.page.locator("[data-overlay]"));
+    await app.page.locator("[data-overlay] [data-part=person]").click();
+    await shown(app.page.getByRole("menu"));
+    assert.deepEqual(await measure(app.page), []);
   } finally {
     await app.close();
   }

@@ -166,6 +166,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-07 The measured pass leaves out an empty field whose middle a menu covers, as it leaves out other covered text (owner, 2026-12-07).
 - 2026-12-07 A start that fails on a data folder it cannot make, or not make the person's alone, says which in the system's box and names the folder.
 - 2026-12-07 A download with no place to come into is cancelled, and the feed says it was not saved.
 - 2026-12-07 Back, Forward, Reload and an address on the browser bar take the tab from a fill turn and end it.
