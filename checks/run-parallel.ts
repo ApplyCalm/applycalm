@@ -80,12 +80,18 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
 
 async function runOne(task: Task, env?: Record<string, string | undefined>): Promise<TaskResult> {
   const started = Date.now();
-  const child = Bun.spawn([task.command, ...task.args], {
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    ...(env === undefined ? {} : { env }),
-  });
+  let child;
+  try {
+    child = Bun.spawn([task.command, ...task.args], {
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      ...(env === undefined ? {} : { env }),
+    });
+  } catch (error) {
+    // A command that cannot start fails as a shell would fail it, and the others still end first.
+    return { name: task.name, code: 127, output: `${String(error)}\n`, ms: Date.now() - started };
+  }
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
@@ -108,10 +114,21 @@ export function runAll(
  */
 export async function runInOwnTemp(tasks: readonly Task[]): Promise<TaskResult[]> {
   const temp = mkdtempSync(join(tmpdir(), "applycalm-tests-"));
+  const results = await runAll(tasks, { ...process.env, TMPDIR: temp }).catch((error: unknown) => {
+    removed(temp);
+    throw error;
+  });
+  return [...results, ...removed(temp)];
+}
+
+/** Removes `temp`, or answers a failed result that says why it stays, so no task's result is lost. */
+function removed(temp: string): TaskResult[] {
   try {
-    return await runAll(tasks, { ...process.env, TMPDIR: temp });
-  } finally {
     rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+    return [];
+  } catch (error) {
+    const output = `Could not remove ${temp}: ${String(error)}\n`;
+    return [{ name: "temporary folder", code: 1, output, ms: 0 }];
   }
 }
 
