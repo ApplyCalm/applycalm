@@ -53,10 +53,22 @@ export function runnableModels(
   });
 }
 
-/** The catalog a locked run takes its model from, which `model/list` may list more than. */
-const bundledCatalog = (program: string, cwd: string, env: Readonly<Record<string, string>>) =>
-  Effect.tryPromise(() =>
-    runFile(program, ["debug", "models", "--bundled"], { cwd, env, maxBuffer: 64 * 1024 * 1024 }),
+/**
+ * The catalog a locked run takes its model from, which `model/list` may list more than. An
+ * interrupted read stops the command, so a Codex that hangs there never outlives its overview.
+ */
+export const bundledCatalog = (
+  program: string,
+  cwd: string,
+  env: Readonly<Record<string, string>>,
+) =>
+  Effect.tryPromise((signal) =>
+    runFile(program, ["debug", "models", "--bundled"], {
+      cwd,
+      env,
+      maxBuffer: 64 * 1024 * 1024,
+      signal,
+    }),
   ).pipe(
     Effect.flatMap((printed) =>
       Schema.decodeUnknownEffect(Schema.fromJsonString(Catalog))(printed.stdout),

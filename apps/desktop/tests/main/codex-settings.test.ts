@@ -5,14 +5,18 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { Effect, Fiber } from "effect";
 import {
+  bundledCatalog,
   chooseActiveModel,
   probeCodexOverview,
   runCodexSignIn,
@@ -106,6 +110,44 @@ void test("runCodexSignIn starts no Codex when Cancel comes while it prepares it
   assert.equal(existsSync(started), false);
   assert.deepEqual(readdirSync(runsDir), []);
 });
+
+/** Resolves once `done` answers true, checking again each time the event loop is free. */
+async function until(done: () => boolean): Promise<void> {
+  while (!done()) await setImmediate();
+}
+
+function isGone(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ESRCH") return true;
+    throw error;
+  }
+}
+
+// A Codex whose catalog command hangs must not outlive the overview that timed out on it.
+void test(
+  "an interrupted catalog read stops Codex's catalog command",
+  { timeout: 10_000 },
+  async () => {
+    const folder = join(root, "catalog-hangs");
+    mkdirSync(folder);
+    const pidFile = join(folder, "pid");
+    const codex = join(folder, "made-up-codex");
+    writeFileSync(
+      codex,
+      '#!/bin/sh\necho $$ > "$PID_FILE.part" && mv "$PID_FILE.part" "$PID_FILE"\nexec sleep 30\n',
+    );
+    chmodSync(codex, 0o755);
+    const env = { PATH: process.env["PATH"] ?? "", PID_FILE: pidFile };
+    const reading = Effect.runFork(bundledCatalog(codex, folder, env));
+    await until(() => existsSync(pidFile));
+    await Effect.runPromise(Fiber.interrupt(reading));
+    const pid = Number(readFileSync(pidFile, "utf8").trim());
+    await until(() => isGone(pid));
+  },
+);
 
 void test("runnableModels offers only the models in the catalog a locked run starts from", () => {
   const listed = [

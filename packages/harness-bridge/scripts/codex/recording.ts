@@ -17,11 +17,11 @@ export const standInEnv = (home: string) => ({
   GIT_CEILING_DIRECTORIES: home,
 });
 
-/** Fails unless `codex --version` runs from `env`. Answers its printed version line. */
+/** Fails unless `codex --version` runs from `env`. Answers its printed version line, maybe empty. */
 export const installedCodex = (env: Readonly<Record<string, string>>) => {
   const result = spawnSync("codex", ["--version"], { env, encoding: "utf8" });
   const version = (result.stdout ?? "").trim();
-  if (result.status !== 0 || version === "") {
+  if (result.status !== 0) {
     throw new Error(`Could not run codex --version (exit ${String(result.status ?? "none")})`);
   }
   return version;
