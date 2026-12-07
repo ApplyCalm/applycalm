@@ -191,23 +191,35 @@ export function plantUnseenOffLine(): void {
 /**
  * Empty fields whose text would be hard to read. Three are faint: in the open, under a see-through
  * layer that hides nothing, and under a menu, where axe cannot weigh the field and the measured
- * pass does. Two under a menu have good colours that are not all a person sees: one lies over a
- * gradient as dark as its text, and one is seen through.
+ * pass does. The rest lie under a menu with good colours that are not all a person sees, one for
+ * each thing the pass's own reading refuses, on the field or on the box around it.
  */
 export function plantFaintFields(): void {
   const pane = document.querySelector("[data-part=agent]") ?? document.body;
   const menu = { background: "#ffffff", role: "menu" };
   const dark = "color: #333333; background: #ffffff";
-  const fields: { name: string; background?: string; role?: string; look?: string }[] = [
+  const gradient = "linear-gradient(#333333, #333333)";
+  type Field = { name: string; background?: string; role?: string; look?: string; around?: string };
+  const fields: Field[] = [
     { name: "faint" },
     { name: "veiled", background: "none" },
     { name: "covered", ...menu },
-    { name: "pictured", ...menu, look: `${dark} linear-gradient(#333333, #333333)` },
+    { name: "pictured", ...menu, look: `${dark} ${gradient}` },
     { name: "dimmed", ...menu, look: `${dark}; opacity: 0.3` },
+    { name: "filtered", ...menu, look: `${dark}; filter: opacity(0.3)` },
+    { name: "blended", ...menu, look: `${dark}; mix-blend-mode: difference` },
+    { name: "filled", ...menu, look: `${dark}; -webkit-text-fill-color: #e6e6e6` },
+    { name: "faded", ...menu, look: dark, around: "opacity: 0.3" },
+    {
+      name: "backed",
+      ...menu,
+      look: "color: #333333; background: none",
+      around: `background: ${gradient}`,
+    },
   ];
-  for (const { name, background, role, look } of fields) {
+  for (const { name, background, role, look, around = "" } of fields) {
     const box = document.createElement("div");
-    box.style.position = "relative";
+    box.style.cssText = `position: relative; ${around}`;
     const area = box.appendChild(document.createElement("textarea"));
     Object.assign(area, { id: `planted-${name}`, ariaLabel: name });
     area.style.cssText = look ?? "color: #e6e6e6";
@@ -218,3 +230,30 @@ export function plantFaintFields(): void {
     Object.assign(over.style, { position: "absolute", inset: "0", background });
   }
 }
+
+/** The fields of plantFaintFields that lie under a part planted over them. */
+export const layeredFields = [
+  "veiled",
+  "covered",
+  "pictured",
+  "dimmed",
+  "filtered",
+  "blended",
+  "filled",
+  "faded",
+  "backed",
+] as const;
+
+/** What the measured pass says of each field of plantFaintFields: axe's finding, or the pass's own reading. */
+export const faintFieldFaults = [
+  /^axe color-contrast \(could not decide: emptyValue\).*#planted-faint/,
+  /^axe color-contrast \(could not decide: emptyValue\).*#planted-veiled/,
+  /^Text under 4\.5 to 1: #planted-covered is rgb\(230, 230, 230\) on rgb\(/,
+  /^Text under 4\.5 to 1: #planted-pictured is rgb\(51, 51, 51\) on linear-gradient/,
+  /^Text under 4\.5 to 1: #planted-dimmed is rgb\(51, 51, 51\) on textarea with opacity 0\.3/,
+  /^Text under 4\.5 to 1: #planted-filtered is rgb\(51, 51, 51\) on textarea with opacity 1, filter opacity\(0\.3\)/,
+  /^Text under 4\.5 to 1: #planted-blended is rgb\(51, 51, 51\) on textarea with opacity 1, filter none, blend difference/,
+  /^Text under 4\.5 to 1: #planted-filled is rgb\(51, 51, 51\) on a text fill of rgb\(230, 230, 230\)/,
+  /^Text under 4\.5 to 1: #planted-faded is rgb\(51, 51, 51\) on div with opacity 0\.3/,
+  /^Text under 4\.5 to 1: #planted-backed is rgb\(51, 51, 51\) on linear-gradient/,
+] as const;
