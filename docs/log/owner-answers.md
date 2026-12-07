@@ -236,7 +236,7 @@ The line under the message box (Next 101) moves the box up 28 px. In Arabic at t
 
 Answer: Fix the check. In a commit of its own, the measured pass leaves out an empty field whose middle another part covers, and an empty field in the open with faint text still fails.
 
-The council of `message-box-note` found that the first fix took a menu's see-through layer over the whole page for a cover, so it could leave out a faint field anyone can see. The pass now enters a value in the empty field, runs axe again and leaves the field out only when axe itself says a part covers it.
+The council of `message-box-note` found that the first fix took any part on top of the field for a cover, also the see-through layer a menu lays over the whole page, so it could leave out a faint field anyone can see. A second fix asked axe again with a value in the field, and the council found that axe calls a field covered under a see-through layer too. The pass now leaves the field out only when the part on top at its middle belongs to an open menu, dialog or sidebar sheet, which is narrower than the answer above.
 
 ## Next 96
 

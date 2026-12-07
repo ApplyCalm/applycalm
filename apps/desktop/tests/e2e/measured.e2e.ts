@@ -294,11 +294,10 @@ function plantFaults(): void {
   // An empty field in the open whose text would be faint.
   Object.assign(add("textarea", ""), { id: "planted-faint", ariaLabel: "Faint" }).style.color =
     "#e6e6e6";
-  // The same on a gradient axe cannot weigh, under a see-through layer over the whole page,
-  // as an open menu lays one.
-  const veiled = Object.assign(add("textarea", ""), { id: "planted-veiled", ariaLabel: "Veiled" });
-  veiled.style.cssText = "color: #e6e6e6; background-image: linear-gradient(#fff, #fdfdfd)";
-  add("div", "").style.cssText = "position: fixed; inset: 0";
+  // The same under a see-through layer drawn over it, which hides nothing.
+  add("div", "").style.cssText = "position: relative; height: 60px; margin-top: -60px";
+  Object.assign(add("textarea", ""), { id: "planted-veiled", ariaLabel: "Veiled" }).style.color =
+    "#e6e6e6";
   pane.prepend(document.createElement("button"));
   const cut = add("p", "A line far too long for the narrow box it sits in");
   Object.assign(cut.style, { width: "40px", overflow: "hidden", whiteSpace: "nowrap" });

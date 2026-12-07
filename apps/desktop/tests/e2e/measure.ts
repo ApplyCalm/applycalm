@@ -181,7 +181,9 @@ interface AxeRule {
   readonly id: string;
   readonly nodes: readonly {
     readonly target: unknown[];
-    readonly any: readonly { readonly data?: { readonly messageKey?: string } | null }[];
+    readonly any: readonly {
+      readonly data?: { readonly messageKey?: string; readonly contrastRatio?: number } | null;
+    }[];
   }[];
 }
 
@@ -202,92 +204,55 @@ declare global {
   }
 }
 
-/** A part axe could not decide on, with axe's reason. */
-interface Undecided {
-  readonly rule: string;
-  readonly reason: string;
-  readonly target: string;
-}
-
-/** Runs in the page: axe-core's findings for WCAG 2.2 A and AA, and what it could not decide. */
-async function runAxe(): Promise<{ violations: AxeFinding[]; undecided: Undecided[] }> {
-  const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
-  // Base UI's focus guards are hidden from screen readers and pass the focus on at once.
-  const context = { exclude: [["[data-base-ui-focus-guard]"]] };
-  const result = await window.axe.run(context, { runOnly: { type: "tag", values: tags } });
-  return {
-    violations: result.violations.map((rule) => ({
-      id: rule.id,
-      targets: rule.nodes.map((node) => node.target.join(" ")),
-    })),
-    undecided: result.incomplete.flatMap((rule) =>
-      rule.nodes.map((node) => ({
-        rule: rule.id,
-        reason: node.any[0]?.data?.messageKey ?? "no reason",
-        target: node.target.join(" "),
-      })),
-    ),
-  };
-}
-
-/**
- * Runs in the page: which of the empty fields a part covers. axe asks for an empty field to be
- * weighed with a value entered, so each holds one for a second run, and bgOverlap is axe's answer.
- */
-async function coveredWhenFilled(selectors: readonly string[]): Promise<string[]> {
-  const SAMPLE = "Sample";
-  // A selector that names no single field stays a finding.
-  const fields = selectors.flatMap((selector) => {
-    const found = document.querySelectorAll(selector);
-    const [field] = found;
-    const isField = field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
-    return found.length === 1 && isField ? [{ selector, field, before: field.value }] : [];
-  });
-  for (const { field } of fields) field.value = SAMPLE;
-  // So does a field that takes no words, such as one for a number.
-  const filled = fields.filter(({ field }) => field.value === SAMPLE);
-  try {
-    const rule = { runOnly: { type: "rule", values: ["color-contrast"] } };
-    const result = await window.axe.run(document, rule);
-    const changed = filled.find(({ field }) => field.value !== SAMPLE);
-    if (changed !== undefined)
-      throw new Error(`The page changed ${changed.selector} while axe weighed it`);
-    const overlapped = new Set(
-      result.incomplete
-        .flatMap(({ nodes }) => nodes)
-        .filter((node) => node.any[0]?.data?.messageKey === "bgOverlap")
-        .map((node) => node.target.join(" ")),
-    );
-    return filled.map(({ selector }) => selector).filter((selector) => overlapped.has(selector));
-  } finally {
-    for (const { field, before } of fields) field.value = before;
-  }
-}
-
 /** Every finding of axe-core for WCAG 2.2 A and AA, including what it could not decide. */
 export async function axeFindings(page: Page): Promise<AxeResult> {
   if (!(await page.evaluate(() => "axe" in window)))
     await page.addScriptTag({ url: "./axe.min.js" });
-  const { violations, undecided } = await page.evaluate(runAxe);
-  const targetsFor = (reason: string) =>
-    undecided.filter((part) => part.reason === reason).map((part) => part.target);
-  // axe names an empty field emptyValue whatever stopped it from weighing the field.
-  const empty = targetsFor("emptyValue");
-  const covered = empty.length === 0 ? [] : await page.evaluate(coveredWhenFilled, empty);
-  // Text an open menu or the sidebar covers cannot be seen, so axe cannot weigh its colours
-  // (bgOverlap). The text on top is measured, and so is text that shows through. Short text
-  // is measured by shortTextFaults.
-  const kept = undecided.filter(
-    ({ reason, target }) =>
-      reason !== "bgOverlap" &&
-      reason !== "shortTextContent" &&
-      !(reason === "emptyValue" && covered.includes(target)),
-  );
-  const unsure = kept.map(({ rule, reason, target }) => ({
-    id: `${rule} (could not decide: ${reason})`,
-    targets: [target],
-  }));
-  return { findings: [...violations, ...unsure], shortText: targetsFor("shortTextContent") };
+  return page.evaluate(async () => {
+    const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+    // Base UI's focus guards are hidden from screen readers and pass the focus on at once.
+    const context = { exclude: [["[data-base-ui-focus-guard]"]] };
+    const result = await window.axe.run(context, { runOnly: { type: "tag", values: tags } });
+    // Text an open menu or the sidebar covers cannot be seen, so axe cannot weigh its colours
+    // (bgOverlap). The text on top is measured, and so is text that shows through. Short text
+    // is measured by shortTextFaults.
+    const shortText = result.incomplete
+      .flatMap((rule) => rule.nodes)
+      .filter((node) => node.any[0]?.data?.messageKey === "shortTextContent")
+      .map((node) => node.target.join(" "));
+    // axe names an empty field it could not weigh emptyValue, whatever stopped it. It is left out
+    // only when the part on top at its middle is in an open menu, dialog or sidebar sheet, the
+    // popups of popupsAndPage. Under any other part, such as a see-through layer, it is a finding.
+    const undecided = result.incomplete
+      .map((rule) => ({
+        ...rule,
+        nodes: rule.nodes.filter(({ target, any }) => {
+          const data = any[0]?.data;
+          if (data?.messageKey === "bgOverlap" || data?.messageKey === "shortTextContent")
+            return false;
+          if (data?.messageKey !== "emptyValue" || data.contrastRatio !== 0) return true;
+          const [selector] = target;
+          if (target.length !== 1 || typeof selector !== "string") return true;
+          const fields = document.querySelectorAll(selector);
+          const [field] = fields;
+          if (fields.length !== 1 || field === undefined) return true;
+          const box = field.getBoundingClientRect();
+          const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          const popup = top?.closest("[role=menu], [role=dialog], [data-overlay]") ?? null;
+          return popup === null || popup.contains(field);
+        }),
+      }))
+      .filter((rule) => rule.nodes.length > 0)
+      .map((rule) => ({
+        ...rule,
+        id: `${rule.id} (could not decide: ${rule.nodes[0]?.any[0]?.data?.messageKey ?? "no reason"})`,
+      }));
+    const findings = [...result.violations, ...undecided].map((rule) => ({
+      id: rule.id,
+      targets: rule.nodes.map((node) => node.target.join(" ")),
+    }));
+    return { findings, shortText };
+  });
 }
 
 /** Every fault of the measured pass on the page as it is now, plus its parts for mirror checks. */
@@ -295,7 +260,7 @@ export async function measureWithParts(
   page: Page,
 ): Promise<{ readonly faults: string[]; readonly parts: readonly Part[] }> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const [runs, rtl, open, found, clip, startCut, far, iconList] = await Promise.all([
+  const [runs, rtl, open, found, clip, startCut, far, iconList, axe] = await Promise.all([
     page.evaluate(textRuns),
     page.evaluate(() => document.documentElement.dir === "rtl"),
     page.evaluate(popupsAndPage),
@@ -304,9 +269,8 @@ export async function measureWithParts(
     page.evaluate(cutAtStart),
     page.evaluate(farFromStart),
     page.evaluate(icons),
+    axeFindings(page),
   ]);
-  // After the others, which must not read a field while it holds the value axe weighs it with.
-  const axe = await axeFindings(page);
   const shortColours =
     axe.shortText.length === 0 ? [] : await page.evaluate(textColours, axe.shortText);
   return {
