@@ -8,7 +8,7 @@ import { useLanguage } from "../i18n.ts";
 import type { Contact, Job, Profile as ProfileData } from "../../shared/profile.ts";
 import { Button, Dot, PageHeader } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
-import { ActionLink, Rows, Section, years } from "./parts.tsx";
+import { ActionLink, Rows, Section, someYears } from "./parts.tsx";
 import { EntryItem, MoreSections } from "./Sections.tsx";
 
 function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {
@@ -106,6 +106,7 @@ function JobEntries({ job }: { readonly job: Job }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { base } = useFrameData();
+  const shown = someYears(t, language, job.from, job.to);
   return (
     <div className="mt-4">
       <div className="flex items-center gap-4">
@@ -116,12 +117,10 @@ function JobEntries({ job }: { readonly job: Job }) {
           <bdi>{job.company}</bdi>
           <Dot />
           <bdi className="font-normal text-ink-muted">{job.role}</bdi>
-          {job.from === undefined ? null : (
+          {shown === undefined ? null : (
             <>
               <Dot />
-              <span className="font-normal text-ink-muted">
-                {years(t, language, job.from, job.to)}
-              </span>
+              <span className="font-normal text-ink-muted">{shown}</span>
             </>
           )}
         </h3>

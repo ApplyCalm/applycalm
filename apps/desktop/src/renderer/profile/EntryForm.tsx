@@ -5,7 +5,7 @@ import { CheckboxField, Dot, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { type EntryPlace, readEntry } from "./form-values.ts";
 import { FormPage } from "./FormPage.tsx";
-import { years } from "./parts.tsx";
+import { someYears } from "./parts.tsx";
 import { Removal, type Removing } from "./Removal.tsx";
 import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";
 
@@ -33,15 +33,16 @@ function OwnerLine({ owner }: { readonly owner: EntryOwner }) {
       </p>
     );
   const { job } = owner;
+  const shown = someYears(t, language, job.from, job.to);
   return (
     <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
       <bdi>{job.company}</bdi>
       <Dot />
       <bdi>{job.role}</bdi>
-      {job.from === undefined ? null : (
+      {shown === undefined ? null : (
         <>
           <Dot />
-          {years(t, language, job.from, job.to)}
+          {shown}
         </>
       )}
     </p>
