@@ -121,10 +121,13 @@ function processAlive(pid: number): boolean {
 export function clearOldRuns(root: string): readonly string[] {
   if (!existsSync(root)) return [];
   const ended = readdirSync(root).filter((name) => {
-    const pid = /^run-(\d+)$/.exec(name)?.[1];
-    return pid !== undefined && !processAlive(Number(pid));
+    const pid = Number(/^run-(\d+)$/.exec(name)?.[1]);
+    // A process number is from 1 to the largest signed 32-bit number. Any other names no run.
+    return Number.isInteger(pid) && pid >= 1 && pid <= 2 ** 31 - 1 && !processAlive(pid);
   });
-  for (const name of ended) rmSync(join(root, name), { recursive: true, force: true });
+  // A run that ends as this one starts may hold a file a moment longer, as tests/e2e/app.ts allows.
+  for (const name of ended)
+    rmSync(join(root, name), { recursive: true, force: true, maxRetries: 3 });
   return ended;
 }
 
@@ -334,12 +337,12 @@ async function main(): Promise<void> {
   const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
   const electron: unknown = createRequire(join(desktop, "package.json"))("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
-  clearOldRuns(join(desktop, "dist", "e2e"));
   const folder = join(desktop, "tests", "e2e");
   const all = readdirSync(folder)
     .filter((name) => name.endsWith(".e2e.ts"))
     .toSorted();
   const selected = orderSlowFirst(selectE2eFiles(all, process.argv.slice(2)));
+  clearOldRuns(join(desktop, "dist", "e2e"));
   const inherit = selected.length === 1;
   const started = Date.now();
   const entries = selected.map((name) => ({ name, file: join(folder, name) }));
