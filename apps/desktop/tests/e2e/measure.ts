@@ -181,7 +181,9 @@ interface AxeRule {
   readonly id: string;
   readonly nodes: readonly {
     readonly target: unknown[];
-    readonly any: readonly { readonly data?: { readonly messageKey?: string } | null }[];
+    readonly any: readonly {
+      readonly data?: { readonly messageKey?: string; readonly contrastRatio?: number } | null;
+    }[];
   }[];
 }
 
@@ -218,14 +220,21 @@ export async function axeFindings(page: Page): Promise<AxeResult> {
       .flatMap((rule) => rule.nodes)
       .filter((node) => node.any[0]?.data?.messageKey === "shortTextContent")
       .map((node) => node.target.join(" "));
+    // axe names an empty field it could not weigh emptyValue, whatever stopped it. With no
+    // contrast found and its middle under another part, it is text a menu covers, as bgOverlap.
     const undecided = result.incomplete
       .map((rule) => ({
         ...rule,
-        nodes: rule.nodes.filter(
-          (node) =>
-            node.any[0]?.data?.messageKey !== "bgOverlap" &&
-            node.any[0]?.data?.messageKey !== "shortTextContent",
-        ),
+        nodes: rule.nodes.filter(({ target, any }) => {
+          const data = any[0]?.data;
+          if (data?.messageKey === "bgOverlap" || data?.messageKey === "shortTextContent")
+            return false;
+          if (data?.messageKey !== "emptyValue" || data.contrastRatio !== 0) return true;
+          const box = document.querySelector(target.join(" "))?.getBoundingClientRect();
+          if (box === undefined) return true;
+          const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return top === null || top.matches(target.join(" "));
+        }),
       }))
       .filter((rule) => rule.nodes.length > 0)
       .map((rule) => ({
