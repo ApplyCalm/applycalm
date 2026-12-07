@@ -45,7 +45,7 @@ figcaption strong { color: var(--ink); font-weight: 600; }
 .alone > div { grid-column: span 2; }
 img { display: block; width: 100%; height: auto; }
 .panels a, .changed { display: block; border: 1px solid var(--line); }
-.changed { position: relative; isolation: isolate; filter: brightness(4); }
+.changed div { position: relative; isolation: isolate; overflow: hidden; filter: brightness(4); }
 .changed img + img { position: absolute; inset: 0; mix-blend-mode: difference; }
 `;
 
@@ -57,19 +57,32 @@ const safe = (text: string): string =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-interface Waiting {
-  readonly name: string;
-  readonly fault: string;
-  readonly approved: boolean;
+/**
+ * A link to a file beside the page. Each part of its path is encoded, so a name with a colon, a
+ * hash or a question mark still names that file and nothing else.
+ */
+const linkTo = (...parts: readonly string[]): string =>
+  parts
+    .flatMap((part) => part.split("/"))
+    .filter((part) => part !== "")
+    .map(encodeURIComponent)
+    .join("/");
+
+interface Parts {
   readonly screen: string;
   readonly language: keyof typeof LANGUAGES;
   readonly appearance: (typeof APPEARANCES)[number];
   readonly size: keyof typeof SIZES;
 }
 
-/** A picture that waits, with the parts of its name. */
-function waitingOf({ name, fault, approved }: Taken): Waiting[] {
-  if (fault === undefined) return [];
+interface Waiting extends Parts {
+  readonly name: string;
+  readonly fault: string;
+  readonly approved: boolean;
+}
+
+/** The parts of a picture's name. */
+function partsOf(name: string): Parts {
   const [, screen, language, appearance, size] = NAME.exec(name) ?? [];
   if (
     screen === undefined ||
@@ -78,8 +91,12 @@ function waitingOf({ name, fault, approved }: Taken): Waiting[] {
     (size !== "usual" && size !== "smallest")
   )
     throw new Error(`${name} is not the name of a picture of the measured pass`);
-  return [{ name, fault, approved, screen, language, appearance, size }];
+  return { screen, language, appearance, size };
 }
+
+/** A picture that waits, with the parts of its name. */
+const waitingOf = ({ name, fault, approved }: Taken): Waiting[] =>
+  fault === undefined ? [] : [{ name, fault, approved, ...partsOf(name) }];
 
 /** Where a picture comes in its screen: English first, then light, then the usual size. */
 const place = (picture: Waiting): number =>
@@ -96,15 +113,15 @@ function image(link: string, picture: Waiting, alt: string): string {
 function figure(picture: Waiting, approvedFolder: string): string {
   const { screen, language, appearance, size } = picture;
   const which = `${LANGUAGES[language]}, ${appearance}, ${size}`;
-  const now = encodeURI(`${picture.name}.png`);
+  const now = linkTo(`${picture.name}.png`);
   const panel = (label: string, link: string) =>
     `<div><span>${label}</span><a href="${safe(link)}">${image(link, picture, `${label}: ${screen}, ${which}`)}</a></div>`;
   const caption = `<figcaption><strong>${which}</strong> ${safe(picture.fault)}</figcaption>`;
   if (!picture.approved)
     return `<figure>${caption}<div class="panels alone">${panel("Now", now)}</div></figure>`;
-  const approved = encodeURI(`${approvedFolder}/${picture.name}.webp`);
+  const approved = linkTo(approvedFolder, `${picture.name}.webp`);
   // Where the two pictures are the same the difference is black, so a change shows as light.
-  const changed = `<div><span>What changed</span><div class="changed">${image(approved, picture, "")}${image(now, picture, "")}</div></div>`;
+  const changed = `<div><span>What changed</span><div class="changed"><div>${image(approved, picture, "")}${image(now, picture, "")}</div></div></div>`;
   return `<figure>${caption}<div class="panels">${panel("Approved", approved)}${panel("Now", now)}${changed}</div></figure>`;
 }
 
@@ -121,7 +138,12 @@ function summary(review: Review, waiting: readonly Waiting[]): string {
 export function reviewPage(review: Review): string {
   const waiting = review.taken.flatMap(waitingOf);
   const screens = Map.groupBy(waiting, (picture) => picture.screen);
-  const sections = [...screens].map(([screen, pictures], index) => {
+  // The pass takes the screens in one order in each of its apps, so the first picture of each
+  // screen, waiting or not, comes in that order whichever app is ahead.
+  const order = new Set(review.taken.map(({ name }) => partsOf(name).screen));
+  const shown = [...order].filter((screen) => screens.has(screen));
+  const sections = shown.map((screen, index) => {
+    const pictures = screens.get(screen) ?? [];
     const figures = pictures
       .toSorted((a, b) => place(a) - place(b))
       .map((picture) => figure(picture, review.approvedFolder));

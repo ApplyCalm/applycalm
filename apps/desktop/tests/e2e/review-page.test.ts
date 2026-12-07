@@ -63,7 +63,34 @@ void test("the words of a name or a fault cannot become markup", () => {
     expected: 1,
     approvedFolder: "approved",
   });
-  assert.doesNotMatch(odd, /<script>|<b>|"<b/);
+  for (const raw of ["<script>", "<b>", '"<b']) assert.equal(odd.includes(raw), false, raw);
+});
+
+void test("the screens stand in the order the pass took them, whichever picture came in first", () => {
+  const mixed: Taken[] = [
+    { name: "first-en-light-usual", fault: undefined, approved: true },
+    { name: "second-en-light-usual", fault: CHANGED, approved: true },
+    { name: "first-ar-dark-usual", fault: CHANGED, approved: true },
+  ];
+  const ordered = reviewPage({ taken: mixed, expected: 3, approvedFolder: "approved" });
+  const headings = [...ordered.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((match) => match[1]);
+  assert.deepEqual(headings, ["first", "second"]);
+});
+
+void test("a link names a file beside the page, whatever the picture's name holds", () => {
+  const name = "javascript:alert(1)//a#b?c-en-light-usual";
+  const odd = reviewPage({
+    taken: [{ name, fault: CHANGED, approved: true }],
+    expected: 1,
+    approvedFolder: "../approved",
+  });
+  const links = [...odd.matchAll(/ (?:src|href)="([^"]+)"/g)].flatMap(([, link]) =>
+    link === undefined || link.startsWith("#") ? [] : [link],
+  );
+  const now = "javascript%3Aalert(1)/a%23b%3Fc-en-light-usual.png";
+  const approved = "../approved/javascript%3Aalert(1)/a%23b%3Fc-en-light-usual.webp";
+  // Each picture once in its panel, once as that panel's link and once where the two are laid over each other.
+  assert.deepEqual(links.toSorted(), [approved, approved, approved, now, now, now]);
 });
 
 void test("a name that is not a picture's is refused", () => {
