@@ -64,8 +64,12 @@ export function serveBrowser(window: BrowserWindow, options: BrowserOptions): Se
   // from it before the page moves, as a click in the page does.
   const byPerson = async (move: () => void) => {
     const taken = latest === null || latest.shown === 0 ? options.personMoves() : undefined;
-    move();
-    await taken;
+    // A move that throws still waits for the turn's end, so a failed end is not left unheard.
+    try {
+      move();
+    } finally {
+      await taken;
+    }
   };
   handle(window, CHANNELS.openPage, AddressTextSchema, async (typed) => {
     const address = addressToOpen(typed);

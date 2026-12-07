@@ -145,7 +145,7 @@ export interface JobRuns {
   readonly skip: (application: number) => Promise<void>;
   /**
    * The person's Take control: the tab is theirs, and the turn that drives it ends. With no
-   * application, whichever turn drives the tab, as the browser bar cannot tell.
+   * application, whichever turn drives a tab not yet theirs, as the browser bar cannot tell.
    */
   readonly takeControl: (application?: number) => Promise<void>;
   /** Whether the turn of `application` at work drives the tab, as a fill turn does. */
@@ -380,9 +380,14 @@ async function leaveWork(
   return true;
 }
 
-/** The person's Take control on the turn of `application`, or of any, if it drives the tab. */
+/**
+ * The person's Take control on the turn of `application`, if it drives the tab. With none, the
+ * browser bar's: on each turn whose tab is not the person's yet, as a click in the tab would be.
+ */
 async function takeControl(runs: Runs, application?: number): Promise<void> {
-  const turns = [...runs.driven].filter(([id]) => application === undefined || id === application);
+  const turns = [...runs.driven].filter(([id, { owner }]) =>
+    application === undefined ? !owner.isPersons() : id === application,
+  );
   await Promise.all(turns.map(([id, driven]) => tookControl(runs, id, driven)));
 }
 
