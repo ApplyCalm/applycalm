@@ -6,9 +6,9 @@ Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 
 
 What `main` holds is in `docs/log/`.
 
-On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, and `cv/import/reading` of `import-stop` wait for the owner.
+On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 41. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, and `cv/import/reading` of `import-stop` wait for the owner.
 
-Now: `import-stop` (PR 160): CodeRabbit's fixes.
+Now: `import-cleanup` (Next 90).
 
 ## Next
 
@@ -17,72 +17,72 @@ Now: `import-stop` (PR 160): CodeRabbit's fixes.
 3. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 5. In the audit step in `.github/workflows/security.yml`, remove `--ignore=GHSA-g3hv-75wg-m249` once `electron-builder` depends on `minimatch` 11.0.1 or later, `--ignore=GHSA-c859-jr93-m5j4` once it depends on 11.0.8 or later, and `--ignore=GHSA-c6wh-w8c3-cv3g` once it depends on `glob` 15.0.0 or later.
-6. Done (`codex/lockdown.ts`).
+6. Done.
 7. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
 8. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
 9. Before the browser or the guard ships, look again at two settings of a person's build: it accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages, and the `enableCookieEncryption` fuse is off, so the browser's sign-ins would be stored as plain text.
 10. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them.
 11. Done.
 12. When the browser is built, keep only the open application's tabs alive, and add a check that fails when the app's idle memory footprint grows past a budget. Ask the owner for the number ([ARCHITECTURE §1](./docs/ARCHITECTURE.md)).
-13. Done (113).
-14. Done (143).
+13. Done.
+14. Done.
 15. Remove the `tar` override from `package.json` once `app-builder-lib` and `node-gyp` accept `tar` 8, in a commit of its own, so it does not hold them back.
 16. Handle `will-prevent-unload` in the browser tab with a Leave or Stay prompt, drawn first. Today a form whose `beforeunload` cancels keeps the tab on its page. CodeRabbit found it on pull request 30.
 17. Show a failed save of the language or appearance in the frame, not only on Settings. CodeRabbit found it on pull request 30.
 18. Keep a workspace folder the app cannot make within My profile: today `openProfileStore` makes it at start, and its failure stops the whole app. CodeRabbit found it on pull request 37.
-19. Done (109).
+19. Done.
 20. Approve the lower half of the import review, which runs past the window: the measured pass keeps a picture of the first screen only, so the new-job mark, the "Only in" source and the new skills have no approved picture.
 21. Make Next 49's path happen on cue in a test. A new turn stops the one at work, so the person's start must land after the first turn ended and before its fit turn is queued, which the fake's cue cannot time.
 22. Draw what Try again does when Codex stopped the tailoring turn after its call, as Next 47 asks for the fit card: today it starts nothing (`tailor.e2e.ts`).
 23. Add layer 3's network hold to the browser tools, in child tabs too, once a playbook records a submitting request. The hold changes the guard, so it is its own task (rule 28). With it, a Submit the hold sees moves the application to Applied (PRD, Journey B step 9).
-24. Done (98).
+24. Done.
 25. Draw Approve CV while the PDF is saved, and ask the owner: both buttons are off then, and no picture shows it. Two Approve CV calls at once could leave the loser's `resume.json` (review of pull request 95).
 26. Read career-ops (MIT, `career-ops-hq/career-ops`): its CV template, its PDF script and its 1-to-5 scoring of a job. Write what fits ApplyCalm into the specs, crediting it, and copy code only with its MIT notice, as the owner chose on 2026-12-02.
-27. Done (138).
+27. Done.
 28. Ask the owner whether the logical-layout check may let Word's page margins through in the DOCX writer: `w:pgMar` has only `w:left` and `w:right`, which the check refuses, so the DOCX uses Word's default margins and not the PDF's. Changing the check needs the owner's yes (rule 20).
 29. Find a check for a conflict a rebase settles wrongly, as rule 22 asks: it happened twice on 2026-12-02, once keeping both sides of PROGRESS.md (item 24) and once dropping dev mode's lines from `main.ts`.
 30. Record a probe on a person's own setup apart from the locked turn.
 31. Draw, and ask the owner about, what Claude built on 2026-12-02 with no approved picture: the import review's Save on an entry whose name was cleared, which opens it with the name's error, and the row with no name after Done; the CVs page's read failure and its sheet's failure line; My profile's line when a removal fails; the live Applications page's read failure, and its row "New application" for a job not read yet.
 32. Keep references to a Next item right when the formatter renumbers this list. Removing item 21 on 2026-12-02 left three references stale with every check green.
 33. Done.
-34. Done (107).
-35. Done (105).
-36. Done (100, 101).
-37. Done (103, 108).
+34. Done.
+35. Done.
+36. Done.
+37. Done.
 38. Done.
 39. Done.
 40. Let the person confirm the host of a form framed from another host, such as a Greenhouse form inside an employer's page. The site card confirms the route's host only, as the owner chose on 2026-12-02, so the guard hands such a form to the person when the agent tries to type.
 41. For a job link on LinkedIn or Indeed, ask for the company and role and start a run from them, as the owner chose on 2026-12-02 (ARCHITECTURE §5): turn on the harness's read-only web search for that run, a lockdown change, and count a host a search result names as named for layer 1, a guard change, each its own task (rule 28). First read in Codex's source and T3 Code's how the app server reports a search and its results.
-42. Done (143).
-43. Done (99).
+42. Done.
+43. Done.
 44. Test the path of `job-run.ts` no test runs: a turn whose start fails, which ends its run. A failing step needs a stand-in for the tab or the disk, which rule 19 does not allow.
 45. Show a failed call of the live Workspace, such as reading the run or sending an answer, drawn first: today it reaches no one.
 46. Done.
 47. Draw what Try again does while a fit card waits after its turn ended early: today it starts nothing.
-48. Done (147).
+48. Done.
 49. Draw what an application shows when ApplyCalm's own fit turn did not start, because the person started another application's turn as its first turn ended: today it offers nothing to start it (CodeRabbit, pull request 74). No test makes it happen (Next 21).
-50. Done (142).
+50. Done.
 51. Draw what a form ready to submit shows when its agent attached no CV, and ask the owner: the ready card says "CV attached", so today the feed shows only the agent's words (Questions 14).
 52. Make the browser bar's Back, Forward, Reload and address take the tab from a filling agent, as a click in the tab does, once the owner agrees (Questions 14).
 53. Make `navigateTab` answer `download` for a file opened from a loaded page, not `failed: ERR_FAILED`. Electron stops loading 1 to 8 ms before `will-download`, and nothing before the stop tells a file from a 204, so Claude left it (Questions 22). Its test waits on it.
 54. Find why `fit-card`'s "a yes while the first turn still works" once saw no site event in 30 s.
 55. Have the posting watch read a playbook's `posting_closed` once one records it from a real closed posting. Until then a site that answers a closed posting with a page or a redirect counts as open (Questions 24).
-56. Done (132).
-57. Done (104).
+56. Done.
+57. Done.
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
 59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
-61. Done (112).
+61. Done.
 62. Let an act change nothing when its turn ends during Playwright's own wait, up to `ACT_MS` (112).
-63. Done (146, 147).
+63. Done.
 64. Check the guard's lesser findings from councils on 113, 114 and 119 (§4.4).
 65. Draw the feed when the guard gives the tab and the agent never calls `ac_handoff`, where only the browser bar says so.
-66. Done (123, 130).
-67. Done (146).
+66. Done.
+67. Done.
 68. Done.
 69. Mend, drawn first, what the measured pass's own measures found at the e2e waits on 2026-12-04: the feed's address cut at its beginning, a host and port read as a number in the machine's form, and axe on the CV import's switch and My profile's list.
 70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep (council on 123).
-71. Done (130).
+71. Done.
 72. If the owner wants checks across Codex versions (council on 149): verify the `sandbox` and `approvalPolicy` that `thread/start` returns, or make `lockedCatalog` an allow-list.
 73. Run Claude Code, OpenCode and Pi, each with its client, lockdown and sign-in check in its own pull request (rule 28), from T3 Code's driver. Antigravity, Grok Build and Kiro run nothing until their vendor can switch built-in tools off (ARCHITECTURE §3.2). On 2026-12-06 each CLI and desktop app answered ACP's `initialize`, and Claude Code its Agent SDK's.
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
@@ -90,18 +90,18 @@ Now: `import-stop` (PR 160): CodeRabbit's fixes.
 76. Find why `probeCodexOverview`'s test (`codex-settings.test.ts`) twice passed 20 s under `bun run check` on 2026-12-06, though it takes 300 ms alone.
 77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it (council on `t3-provider-parity`).
 78. Keep in `agentUsed` the effort and speed Codex says a turn used, not what the pick asked, so a config's Fast and a picked Standard differ (council and CodeRabbit on 151).
-79. Done (152, 153).
+79. Done.
 80. Map a Codex reply to `client.request` or an event `runTurn` cannot read to a reason, as #152 does for the catalog (council on 152).
 81. Show the agent's words when a CV import ends with no proposal, as 2 of 21 did on 2026-12-07 (151).
-82. Done (156).
+82. Done.
 83. Fix the eight findings #153's council made outside it (Dismissed in its text). The tool's words among them are rule 28.
-84. Done (160).
-85. Done (157).
-86. Done (159).
+84. Done.
+85. Done.
+86. Done.
 87. Let Settings' `codex --version` (`readVersionLine`) stop with its probe; it has only Node's timer (157).
 88. Mirror the Arabic breadcrumb's chevron (`Icon pointing`). Show an entry's lines one to a line on My profile. Let the entry form keep a skill with a comma and take an import's longest text, as the job's form does (159).
 89. Tie a kept tailoring change to its line's text, not only its place, so a line added above moves nothing (159).
-90. Remove the CV import's run folder when its tools fail to start or stop. Wait for Codex to exit after a kill (160).
+90. Remove the CV import's run folder when its tools fail to start or stop; a test needs a stand-in (rule 19).
 
 ## Questions
 
@@ -147,7 +147,8 @@ Each one waits for the owner.
 38. Answered on 2026-12-06, in ARCHITECTURE §3.2 and §3.4.
 39. Answered on 2026-12-06, in ARCHITECTURE §3.2.
 40. Keep or change Claude's choices of 2026-12-07 for the agent picker (T3_FEATURES row 68). Another account takes its own model and keeps the reasoning and speed. A run drops what its model lacks. With no model picked, the rows are those of Codex's own model. The picker starts the box's foot, which leaves the field three lines. The feed compares each run with the last run that kept its agent.
+41. Keep or change Claude's choice of 2026-12-07 (160): opening the CV import again ends a run an earlier visit left at work (ARCHITECTURE §7 step 1).
 
 ## Log
 
-- 2026-12-07 A Stop beside the CV import's sorting line ends the run and stops Codex, keeping nothing.
+- 2026-12-07 Stopping Codex waits for it to exit, and sends SIGKILL after 2 s, as T3 Code does.
