@@ -1,15 +1,16 @@
 // The measured pass of DESIGN.md step 5 on the preview pages, at the usual and the smallest
 // window size, in light and dark, in English and Arabic. It keeps a picture of each in
-// apps/desktop/dist/e2e/shots for the owner.
+// apps/desktop/dist/e2e/shots for the owner, with review.html, a page of those that wait.
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { describe, test } from "node:test";
-import type { Page } from "playwright-core";
+import { after, describe, test } from "node:test";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
 import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
-import { measure, measureWithParts, mirrorFaults } from "./measure.ts";
-import { approvalFault, approvedPicture, pictureChange } from "./pictures.ts";
+import { measure, measureWithParts, mirrorFaults, watchProblems } from "./measure.ts";
+import { approvalFault, approvedPicture, pictureChange, stillPage } from "./pictures.ts";
+import { type Kept, takePicture, writeReview } from "./pictures.ts";
 import { liesOver, type Part } from "./page-facts.ts";
 import { faintFieldFaults, layeredFields, plantFaintFields } from "./plants.ts";
 
@@ -131,41 +132,7 @@ const SCREENS = [
   "error-lost/answers",
 ] as const;
 const LANGUAGES = ["en", "ar"] as const;
-const shots = freshFolder("shots");
-
-/** Collects every console error and failed request of the page from now on. */
-function watchProblems(page: Page): string[] {
-  const problems: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") problems.push(`Console error: ${message.text()}`);
-  });
-  page.on("requestfailed", (request) => problems.push(`Request failed: ${request.url()}`));
-  page.on("response", (response) => {
-    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
-  });
-  return problems;
-}
-
-/**
- * Holds the page still for its picture: every animation at its first frame, and no scrollbar,
- * which macOS shows for a moment after a scroll in some runs and not others.
- */
-function stillPage(): void {
-  for (const animation of document.getAnimations()) {
-    animation.pause();
-    animation.currentTime = 0;
-  }
-  for (const element of document.querySelectorAll<HTMLElement>("*"))
-    element.style.scrollbarWidth = "none";
-}
-
-/** Keeps a picture of the page for the owner, and names how it differs from the approved one. */
-async function takePicture(page: Page, name: string): Promise<readonly string[]> {
-  await page.evaluate(stillPage);
-  const picture = await page.screenshot({ path: join(shots, `${name}.png`) });
-  const fault = await approvalFault(page, picture, name);
-  return fault === undefined ? [] : [fault];
-}
+const kept: Kept = { folder: freshFolder("shots"), taken: [] };
 
 interface Measured {
   readonly faults: readonly string[];
@@ -214,7 +181,8 @@ async function measureLanguage(
         faults.push(...checked.faults.map((fault) => `${where}: ${fault}`));
         places.set(`${screen} ${size.name}`, checked.parts);
         const name = `${screen}-${language}-${appearance}-${size.name}`;
-        faults.push(...(await takePicture(app.page, name)).map((fault) => `${where}: ${fault}`));
+        const waits = await takePicture(app.page, kept, name);
+        faults.push(...waits.map((fault) => `${where}: ${fault}`));
       }
     }
     faults.push(...problems);
@@ -227,6 +195,8 @@ async function measureLanguage(
 
 // Keep peak apps at 2 on <6-core machines and 4 on 6+ cores, matching scripts/e2e.ts.
 void describe("measured appearances", { concurrency: availableParallelism() >= 6 }, () => {
+  // Also after a pass that failed: the page is how the owner reads what it found.
+  after(() => void writeReview(kept, SCREENS.length * SIZES.length * LANGUAGES.length * 2));
   for (const appearance of ["light", "dark"] as const) {
     void test(`every preview page passes the measured pass in ${appearance}`, LIMIT, async (t) => {
       const stop = new AbortController();
@@ -438,5 +408,28 @@ void test(
     }
   },
 );
+
+void test("the pass keeps a page of the pictures that wait", LIMIT, async () => {
+  const app = await startApp(freshFolder("measured-review"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    await setPageSize(app.page, SIZES[0]);
+    await openScreen(app.page, "workspace/kestrel");
+    const own: Kept = { folder: freshFolder("measured-review-shots"), taken: [] };
+    // Another screen's approved picture, so this one differs from it on every machine.
+    for (const name of ["workspace/nowhere-en-light-usual", "workspace/saffron-en-light-usual"])
+      assert.equal((await takePicture(app.page, own, name)).length, 1);
+    const page = readFileSync(writeReview(own, 3), "utf8");
+    assert.match(page, /took 2 of its 3 pictures.*2 wait.*1 differ.*1 have none/s);
+    const links = [...page.matchAll(/ src="([^"]+)"/g)].map(([, link]) => decodeURI(link ?? ""));
+    // The new picture once; the changed one beside its approved picture, and both laid over each other.
+    assert.equal(links.length, 5);
+    for (const link of links) assert.ok(existsSync(join(own.folder, link)), link);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

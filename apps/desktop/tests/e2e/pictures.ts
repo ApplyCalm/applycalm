@@ -1,16 +1,19 @@
-// Compares a picture the measured pass takes with the one the owner approved in
-// docs/design/approved/. The app's own page decodes both, so no image package is needed.
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+// Keeps the pictures the measured pass takes, and compares each with the one the owner approved
+// in docs/design/approved/. The app's own page decodes both, so no image package is needed.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { reviewPage, type Taken } from "./review-page.ts";
 
 const docs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "docs");
 const folder = join(docs, "design", "approved");
 
+const approvedFile = (name: string): string => join(folder, `${name}.webp`);
+
 /** The approved picture of a name such as `workspace/kestrel-en-light-usual`. */
 export function approvedPicture(name: string): Buffer {
-  const file = join(folder, `${name}.webp`);
+  const file = approvedFile(name);
   if (!existsSync(file)) throw new Error(`No approved picture ${file}`);
   return readFileSync(file);
 }
@@ -94,7 +97,46 @@ export async function approvalFault(
   taken: Buffer,
   name: string,
 ): Promise<string | undefined> {
-  if (!existsSync(join(folder, `${name}.webp`))) return "no approved picture yet";
+  if (!existsSync(approvedFile(name))) return "no approved picture yet";
   const change = await pictureChange(page, taken, approvedPicture(name));
   return change === undefined ? undefined : `not the approved picture: ${change}`;
+}
+
+/**
+ * Holds the page still for its picture: every animation at its first frame, and no scrollbar,
+ * which macOS shows for a moment after a scroll in some runs and not others.
+ */
+export function stillPage(): void {
+  for (const animation of document.getAnimations()) {
+    animation.pause();
+    animation.currentTime = 0;
+  }
+  for (const element of document.querySelectorAll<HTMLElement>("*"))
+    element.style.scrollbarWidth = "none";
+}
+
+/** The folder a pass keeps its pictures in, and what it found of each. */
+export interface Kept {
+  readonly folder: string;
+  readonly taken: Taken[];
+}
+
+/** Keeps a picture of the page for the owner, and names how it differs from the approved one. */
+export async function takePicture(page: Page, kept: Kept, name: string): Promise<string[]> {
+  await page.evaluate(stillPage);
+  const picture = await page.screenshot({ path: join(kept.folder, `${name}.png`) });
+  const fault = await approvalFault(page, picture, name);
+  kept.taken.push({ name, fault, approved: existsSync(approvedFile(name)) });
+  return fault === undefined ? [] : [fault];
+}
+
+/**
+ * Writes review.html beside the pictures a pass of `expected` pictures kept: the page of those
+ * that wait for the owner. It links each approved picture from where the page lies. Returns the file.
+ */
+export function writeReview(kept: Kept, expected: number): string {
+  const file = join(kept.folder, "review.html");
+  const approvedFolder = relative(kept.folder, folder).split(sep).join("/");
+  writeFileSync(file, reviewPage({ taken: kept.taken, expected, approvedFolder }));
+  return file;
 }

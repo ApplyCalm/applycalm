@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, and every Workspace picture of `message-box-note` wait for the owner.
 
-Now: `message-box-note` (Next 101) waits for its pull request. `review-page` (Next 102) has the builder of the page; the measured pass does not write the page yet.
+Now: `review-page` (Next 102) waits for its pull request. Then 96, 97 and 98.
 
 ## Next
 
@@ -113,7 +113,7 @@ Now: `message-box-note` (Next 101) waits for its pull request. `review-page` (Ne
 99. Done.
 100. Done.
 101. Done.
-102. Build one local page of every picture that waits, by screen, for the owner to review (owner, 2026-12-07).
+102. Done.
 103. Close what the council of `bar-takes-tab` found where the tab changes hands, each older than the browser bar and each in a file the owner reads (rule 28). A take between a fill turn's first drive and its start leaves the turn at work with every tool refused, and a move before the drive is taken back by the agent. A read or a page load of the agent's still under way when the person moves the tab follows the person's page: the read adds its link hosts to the turn's named hosts and can answer the agent before the tools close, and the load holds the person's first press and stops their page at its time limit. An act let in before the take still runs after it.
 104. Look at the box of a failed start in Arabic on each system, which no test shows since a box takes the focus. If a folder's line reads from the wrong end, mark each path as left to right (council of `data-folder-says-why`).
 105. Start the message box's empty hint at the start edge in Arabic. The field reads its direction from what is typed, so while it is empty the Arabic hint sits at the left, the far edge (seen in the pictures of `message-box-note`; older than it).
@@ -169,6 +169,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-07 The measured pass writes `apps/desktop/dist/e2e/shots/review.html`, one page of every picture that waits, by screen (owner).
 - 2026-12-07 The measured pass weighs an empty field under a menu itself, at 4.5 to 1, and leaves no field out (owner, council of `message-box-note`).
 - 2026-12-07 A line under the message box says that what is written goes to the AI provider, in English and Arabic.
 - 2026-12-07 The measured pass leaves out an empty field whose middle a menu covers, as it leaves out other covered text (owner, 2026-12-07).
