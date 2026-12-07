@@ -166,6 +166,54 @@ void test("a run stopped as its Codex is spawned, a spawn that fails, leaves no 
   }
 });
 
+/** Writes a made-up Codex in `bin` that closes its input, marks it, and runs on until `bin` goes. */
+function codexClosingInput(bin: string): string {
+  const program = join(bin, "codex");
+  writeFileSync(
+    program,
+    [
+      "#!/bin/sh",
+      'here=$(dirname "$0")',
+      "exec 0<&-",
+      'touch "$here/closed"',
+      'while [ -d "$here" ]; do /bin/sleep 0.1; done',
+      "",
+    ].join("\n"),
+  );
+  chmodSync(program, 0o755);
+  return program;
+}
+
+void test("a send to a Codex that closed its input fails, says why, and leaves no uncaught error", async () => {
+  const uncaught: unknown[] = [];
+  const keep = (error: unknown) => uncaught.push(error);
+  process.on("uncaughtException", keep);
+  try {
+    const failed = await inFolder((bin) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const program = codexClosingInput(bin);
+          const codex = yield* startCodex({ program, args: ["app-server"], cwd: bin, env: ENV });
+          yield* Effect.promise(() => until(() => existsSync(join(bin, "closed"))));
+          const said = Effect.match(codex.send("{}\n"), {
+            onSuccess: () => "sent",
+            onFailure: (gone) => gone.message,
+          });
+          const first = yield* said;
+          // The stream tells of the failed write after its callback, once the loop has turned.
+          yield* Effect.promise(() => new Promise((resolve) => setImmediate(resolve)));
+          return { first, second: yield* said };
+        }),
+      ),
+    );
+    assert.match(failed.first, /^Codex stopped: it closed its input: write EPIPE/);
+    assert.match(failed.second, /^Codex stopped: it closed its input: write EPIPE/);
+    assert.deepEqual(uncaught, []);
+  } finally {
+    process.off("uncaughtException", keep);
+  }
+});
+
 void test("a scope whose Codex never started closes with no wait", async () => {
   const closed = await inFolder((bin) =>
     Effect.gen(function* () {

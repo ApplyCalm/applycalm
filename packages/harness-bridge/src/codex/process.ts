@@ -44,10 +44,18 @@ const stop = (child: ChildProcess) =>
     yield* exited(child).pipe(Effect.timeoutOption(KILLED_GRACE));
   });
 
+// What `heard` says of a Codex until it exits or closes its input.
+const RUNNING = "it is still running";
+
 /** What Codex said on its error output, and how it ended. */
 interface Heard {
   said: string;
   ended: string;
+}
+
+/** Keeps in `heard` that Codex closed its input, unless it has already ended another way. */
+function closedInput(heard: Heard, error: Error) {
+  if (heard.ended === RUNNING) heard.ended = `it closed its input: ${error.message}`;
 }
 
 /** Keeps in `heard` what `child` says on its error output and how it ends, and gives `child`. */
@@ -59,6 +67,11 @@ function listenedTo(child: ChildProcessWithoutNullStreams, heard: Heard) {
   child.on("error", (error) => {
     heard.ended = `it could not start: ${error.message}`;
   });
+  // A failed write ends its send in the write's callback, then the stream emits the same error,
+  // which with no listener is uncaught.
+  child.stdin.on("error", (error) => {
+    closedInput(heard, error);
+  });
   child.on("exit", (code, signal) => {
     heard.ended =
       signal === null ? `it exited with code ${String(code)}` : `it was stopped by ${signal}`;
@@ -69,7 +82,7 @@ function listenedTo(child: ChildProcessWithoutNullStreams, heard: Heard) {
 /** Starts Codex's app server, and stops it when the scope closes, once it has exited. */
 export const startCodex = (command: CodexCommand): Effect.Effect<Transport, never, Scope.Scope> =>
   Effect.gen(function* () {
-    const heard: Heard = { said: "", ended: "it is still running" };
+    const heard: Heard = { said: "", ended: RUNNING };
     // A stop during the spawn ends the run before the next line, so the listeners go on with it:
     // a failed spawn tells so on the next tick, and with no listener that is an uncaught error.
     const child = yield* Effect.acquireRelease(
@@ -93,7 +106,12 @@ export const startCodex = (command: CodexCommand): Effect.Effect<Transport, neve
     const send = (line: string) =>
       Effect.callback<void, CodexGone>((resume) => {
         child.stdin.write(line, (error) => {
-          resume(error === null || error === undefined ? Effect.void : Effect.fail(why()));
+          if (error === null || error === undefined) {
+            resume(Effect.void);
+            return;
+          }
+          closedInput(heard, error);
+          resume(Effect.fail(why()));
         });
       });
     const transport: Transport = { send, lines };
