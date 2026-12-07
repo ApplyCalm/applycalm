@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, and every Workspace picture of `message-box-note` wait for the owner.
 
-Now: `review-page` (Next 102) waits for its pull request, with the council's findings answered. Then 96, 97 and 98.
+Now: `review-page` (Next 102) waits for its pull request, with the council's two rounds answered and a third on the last fix. Then 96, 97 and 98.
 
 ## Next
 

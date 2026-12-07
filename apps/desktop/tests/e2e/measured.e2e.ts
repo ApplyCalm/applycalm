@@ -430,10 +430,10 @@ void test("the pass keeps a page of the pictures that wait", LIMIT, async () => 
     );
     const files = [...now, approvedFile("workspace/saffron-en-light-usual")];
     assert.deepEqual(new Set(links), new Set(files));
-    // The pass above wrote its own page, of every picture it took.
-    const whole = kept.taken.length === PICTURES ? "" : ` of its ${PICTURES}`;
+    // The pass above wrote its own page, of every picture it had taken by then.
+    const whole = kept.written === PICTURES ? "" : ` of its ${PICTURES}`;
     const passed = readFileSync(join(kept.folder, "review.html"), "utf8");
-    assert.ok(passed.includes(`The measured pass took ${kept.taken.length}${whole} pictures`));
+    assert.ok(passed.includes(`The measured pass took ${kept.written}${whole} pictures`));
   } finally {
     await app.close();
   }
