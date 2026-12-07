@@ -6,7 +6,7 @@ import { FrameDataContext, useFrameData } from "../frame/frame-data.ts";
 import { FIRST_OPEN, SETTLED, WORKING_ON } from "../preview/data/index.ts";
 import { ACCOUNTS, CODEX } from "../preview/data/providers.ts";
 import { kestrelFill } from "../preview/data/kestrel-fill.ts";
-import { KESTREL_REFUSED, kestrelRun, type RunState } from "../preview/data/kestrel-run.ts";
+import { kestrelRun, type RunState } from "../preview/data/kestrel-run.ts";
 import type { Agent } from "../../shared/job.ts";
 import type { Application } from "../preview/model.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -15,7 +15,6 @@ import { AgentPicker } from "./AgentPicker.tsx";
 import { BrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
 import { Feed } from "./Feed.tsx";
-import { NewWorkspace } from "./NewWorkspace.tsx";
 
 interface WorkspaceProps {
   readonly route: string;
@@ -56,9 +55,6 @@ function PreviewPicker() {
 export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
   const { t } = useTranslation();
   const frame = useFrameData();
-  // A link on a restricted site starts no application, as the live page shows it.
-  if (openId === "kestrel" && variant === "restricted")
-    return <NewWorkspace route={route} state={state} refusedAt={KESTREL_REFUSED} />;
   // A settled application left Working on, and still opens from its row of the list.
   const opened =
     [...WORKING_ON, ...SETTLED].find((candidate) => candidate.id === openId) ?? FIRST_OPEN;

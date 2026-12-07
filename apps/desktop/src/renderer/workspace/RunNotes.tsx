@@ -1,17 +1,7 @@
-import {
-  Ban,
-  CircleAlert,
-  CirclePause,
-  Globe,
-  Hand,
-  RotateCcw,
-  Search,
-  Send,
-  Square,
-} from "lucide-react";
+import { Ban, CircleAlert, CirclePause, Globe, Hand, RotateCcw, Send, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem, RunEnd } from "../preview/model.ts";
-import { Button, Icon, TextField } from "@applycalm/ui";
+import { Button, Icon } from "@applycalm/ui";
 import { CARD, HEADING } from "./Cards.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
@@ -77,40 +67,6 @@ export function ProviderCard({ item }: { readonly item: Item<"provider"> }) {
       <div className="mt-4">
         <Button kind="main" onClick={actions?.sendToProvider}>
           {t("import.providerYes")}
-        </Button>
-      </div>
-    </article>
-  );
-}
-
-/**
- * The job link is on a restricted site, which the agent never opens (PRD §6.2). No run starts, and
- * the card asks for the company and role to look for, as the owner chose on 2026-12-02.
- */
-export function RestrictedCard({
-  item,
-  live = false,
-}: {
-  readonly item: Item<"restricted">;
-  /** The live page, where Find the job waits for web search. */
-  readonly live?: boolean;
-}) {
-  const { t } = useTranslation();
-  return (
-    <article className={CARD}>
-      <h2 className={`flex items-center gap-2 ${HEADING}`}>
-        <Icon icon={Ban} className="text-ink-muted" />
-        {t("run.restricted.title", { site: item.site })}
-      </h2>
-      <p className="mt-2 text-body">{t("run.restricted.body", { site: item.site })}</p>
-      <div className="mt-4 flex flex-col gap-3">
-        <TextField label={t("job.company")} name="company" defaultValue="" />
-        <TextField label={t("job.role")} name="role" defaultValue="" />
-      </div>
-      <div className="mt-4">
-        {/* Off until a run can start from a company and role (PROGRESS, Next 41). */}
-        <Button kind="main" icon={Search} disabled={live}>
-          {t("run.restricted.find")}
         </Button>
       </div>
     </article>

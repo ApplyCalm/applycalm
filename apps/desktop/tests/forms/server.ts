@@ -111,13 +111,8 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   if (path === "/silent") return true;
   // Leaves the page as it is, and while that page still loads, the tab sends no event.
   if (path === "/no-content") response.writeHead(204).end();
-  // A link of the links page that leads on to a restricted site, which tests map to this server.
+  // A link of the links page that leads on to LinkedIn, which tests map to this server.
   else if (path === "/to-linkedin")
-    response
-      .writeHead(302, { location: `http://www.linkedin.com:${port}/company/orchard-lane` })
-      .end();
-  // A link the person follows that leads on to the restricted site's account page.
-  else if (path === "/to-account")
     response.writeHead(302, { location: `http://www.linkedin.com:${port}/account` }).end();
   // A form's site that moves it on, which Chromium sends again, body and all, to the new address.
   else if (path === "/moves") response.writeHead(307, { location: "/moved-unanswered" }).end();

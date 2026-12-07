@@ -1,7 +1,6 @@
 // Layers 1, 2, 5 and 6 of the action guard for acting on a page (ARCHITECTURE §4.4). It is
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
 import { isAbsolute, join, relative, sep } from "node:path";
-import { isRestricted } from "./restricted.ts";
 
 /** What the page says about the element an act names, from the snapshot and the page itself. */
 export interface Element {
@@ -43,7 +42,6 @@ export type Act =
   | { readonly kind: "press"; readonly ref: string; readonly key: string };
 
 export type ActRefusal =
-  | "restricted_site"
   | "unknown_element"
   | "not_a_field"
   | "not_a_choice"
@@ -207,7 +205,6 @@ export function decideAct(
   element: Element | undefined,
   context: ActContext,
 ): ActDecision {
-  if (isRestricted(context.host)) return refuse("restricted_site");
   if (act.kind === "scroll") return ALLOW;
   if (element === undefined) return refuse("unknown_element");
   return decideOnElement(act, element, context);

@@ -1,9 +1,9 @@
 // Moves the application's tab to a target the agent names (ARCHITECTURE §4.4): the guard decides
 // from the reader's last read, and ApplyCalm loads the address it allows. A link is never clicked.
-import type { Event, WebContents, WebContentsWillRedirectEventParams } from "electron";
+import type { WebContents } from "electron";
 import { decideNavigate, type NavigateRefusal, type Target } from "./guard/navigate.ts";
 import { agentMoves } from "./presses.ts";
-import { type PageReader, refusalAt } from "./snapshot.ts";
+import type { PageReader } from "./snapshot.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
 
 export type NavigateResult =
@@ -26,7 +26,7 @@ export const LOAD_LIMIT_MS = 30_000;
 type Ended =
   | { readonly parsed: true }
   | { readonly failed: string }
-  | { readonly refused: "restricted_site" | "download" | "page_asks_to_stay" };
+  | { readonly refused: "download" | "page_asks_to_stay" };
 
 /**
  * Follows the tab from the load that starts next until the document it commits is parsed, or the
@@ -52,13 +52,6 @@ function followLoad(page: WebContents) {
     const [, code, description, , isMainFrame] = failure;
     if (started && isMainFrame && code !== ABORTED) end({ failed: description });
   };
-  // A redirect to a restricted site is stopped before any request reaches it, and the tab stays
-  // where it was, as the owner chose on 2026-12-02 (layer 5).
-  const redirected = (details: Event<WebContentsWillRedirectEventParams>) => {
-    if (!started || !details.isMainFrame || refusalAt(details.url) !== "restricted_site") return;
-    details.preventDefault();
-    end({ refused: "restricted_site" });
-  };
   const stopped = () => {
     if (started) end(committed ? { parsed: true } : { failed: "ERR_FAILED" });
   };
@@ -75,14 +68,12 @@ function followLoad(page: WebContents) {
   page.on("dom-ready", parsed);
   page.on("did-fail-load", failed);
   page.on("did-stop-loading", stopped);
-  page.on("will-redirect", redirected);
   const stop = () => {
     page.off("did-start-navigation", start);
     page.off("did-navigate", commit);
     page.off("dom-ready", parsed);
     page.off("did-fail-load", failed);
     page.off("did-stop-loading", stopped);
-    page.off("will-redirect", redirected);
     unfollow();
   };
   return { ended, end, committed: () => committed, stop };
@@ -131,8 +122,6 @@ export function navigateWithin(limit: number) {
       // A page the agent opens may send the form of a tab its site opened, which needs a new press.
       const ended = await agentMoves(() => load(page, decision.address, limit));
       if (!("parsed" in ended)) return ended;
-      // A page's own script can still move the tab to a restricted site, which layer 5 refuses.
-      if (refusalAt(page.getURL()) === "restricted_site") return { refused: "restricted_site" };
       return { opened: { address: page.getURL(), title: page.getTitle() } };
     });
 }

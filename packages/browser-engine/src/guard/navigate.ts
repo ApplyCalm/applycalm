@@ -1,6 +1,5 @@
 // Layer 1 of the action guard for moving between pages (ARCHITECTURE §4.4). The agent names a
 // target, never an address it wrote, so it cannot send profile data out inside a link.
-import { isRestricted } from "./restricted.ts";
 
 export type Target =
   /** The job link the person gave for this application. */
@@ -18,12 +17,7 @@ export interface PageLinks {
   readonly namedHosts: readonly string[];
 }
 
-export type NavigateRefusal =
-  | "unknown_link"
-  | "not_web"
-  | "not_a_home_address"
-  | "restricted_site"
-  | "unnamed_host";
+export type NavigateRefusal = "unknown_link" | "not_web" | "not_a_home_address" | "unnamed_host";
 
 export type NavigateDecision =
   | { readonly verdict: "allow"; readonly address: string }
@@ -77,7 +71,6 @@ export function decideNavigate(target: Target, page: PageLinks): NavigateDecisio
   if (found.verdict === "refuse") return found;
   const url = parsed(found.address);
   if (url === undefined || !isWeb(url)) return refuse("not_web");
-  if (isRestricted(url.hostname)) return refuse("restricted_site");
   if (target.kind === "site-home" && !isNamed(url.hostname.replace(/\.$/, ""), page))
     return refuse("unnamed_host");
   return { verdict: "allow", address: url.href };

@@ -184,14 +184,6 @@ export type FeedItem =
     }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
   | { readonly kind: "provider"; readonly at: Date; readonly provider: string }
-  /** The job link is on a restricted site, so no run starts, and ApplyCalm asks for the job. */
-  | {
-      readonly kind: "restricted";
-      readonly at: Date;
-      readonly site: string;
-      /** The live page, where Find the job waits for web search. */
-      readonly live?: true;
-    }
   /** The prepared pack for a job-board-only application (PRD, Journey C1). */
   | {
       readonly kind: "pack";

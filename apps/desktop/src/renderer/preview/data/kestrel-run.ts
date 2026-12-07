@@ -1,6 +1,6 @@
 // Made-up: Kestrel Maps' application at the states of the run a job link starts that no approved
 // picture showed, drawn for the owner on 2026-12-02: the run at work before it read the job, Codex
-// not signed in, the person's Stop, the site the person turned down, a link on a restricted site,
+// not signed in, the person's Stop, the site the person turned down,
 // and the question about another provider before the first run. Drawn on 2026-12-03, after the
 // person's yes: no CV to propose, and the fit card the person skipped. Drawn the same day, after
 // Tailor and fill: the CV changes with the skills in a new order, a CV the agent left as it was,
@@ -190,13 +190,6 @@ export const KESTREL_APPROVED: Application = {
     },
     cvCard(changed(true), { approvedAt: at(11, 19) }),
   ],
-};
-
-/** A link on LinkedIn, which starts no run, so the page stays on the new application. */
-export const KESTREL_REFUSED = {
-  link: "https://www.linkedin.com/jobs/view/4012345678",
-  site: "linkedin.com",
-  at: at(11, 9),
 };
 
 const KESTREL_RUN: Readonly<Record<string, RunState>> = {

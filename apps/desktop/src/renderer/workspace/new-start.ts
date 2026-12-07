@@ -2,20 +2,11 @@
 // arrives after the person left the page (Next 45).
 import type { StartJobResult } from "../../shared/job.ts";
 
-/** A link on a restricted site starts no run: the feed says so and asks for the job. */
-export interface Refused {
-  readonly link: string;
-  readonly site: string;
-  readonly at: Date;
-}
-
 export interface LinkStarterOptions {
   readonly start: (sent: string) => Promise<StartJobResult>;
   readonly open: (application: string) => void;
-  readonly refuse: (refused: Refused) => void;
   /** Checks whether the location is still on the new-application screen before applying a reply. */
   readonly stillHere?: () => boolean;
-  readonly now?: () => Date;
 }
 
 export interface LinkStarter {
@@ -34,7 +25,6 @@ export function isNewWorkspaceHash(hash: string): boolean {
 export function linkStarter(options: LinkStarterOptions): LinkStarter {
   let left = false;
   let inFlight = false;
-  const now = options.now ?? (() => new Date());
   return {
     send: async (sent) => {
       if (left || inFlight) return;
@@ -43,8 +33,6 @@ export function linkStarter(options: LinkStarterOptions): LinkStarter {
         const result = await options.start(sent);
         if (left || options.stillHere?.() === false) return;
         if (result.kind === "started") options.open(result.application);
-        if (result.kind === "restricted")
-          options.refuse({ link: sent, site: result.site, at: now() });
       } finally {
         inFlight = false;
       }

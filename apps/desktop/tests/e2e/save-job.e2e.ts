@@ -1,4 +1,4 @@
-// Saving a job page from the browser toolbar's Save this job button (PRD, Journey B step 1; §6.2).
+// Saving a job page from the browser toolbar's Save this job button (PRD, Journey B step 1).
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";

@@ -99,7 +99,7 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
 7. **Questions.** When the form asks something the profile and saved answers do not cover, the agent pauses and shows a question card with a suggested draft. The user answers once and can save the answer for future applications.
 8. **Handoff.** The agent stops and hands the tab to the user when it meets a login, a verification code, a CAPTCHA, a sensitive field, or the end of the form. At the end it saves a summary and screenshot, marks the application **Ready to submit**, and the user reviews and presses Submit.
 9. **Tracking.** After submission the application moves to **Applied**, with the CV that was sent and the CV it came from, the answers given and an archived copy of the job description. On a site whose playbook records the request that submits an application ([ARCHITECTURE §4](./ARCHITECTURE.md), layer 3), ApplyCalm sees the user's Submit and moves the application itself. Everywhere else the user presses **Mark as applied**. A **Move to** menu moves an application to any other status, such as Interview, Offer or Archived, or back to an earlier one. The owner chose every status on 2026-12-01, after seeing the design. The owner chose this on 2026-12-01.
-10. **The posting.** ApplyCalm follows each job's posting, as T3 Code follows a pull request. It checks without the AI, when the user opens the application and once a day while ApplyCalm runs. When the posting is removed or closes before the user applied, the application is marked **Posting closed**, its thread settles and the agent stops. After the user applied, the record notes the day the posting closed, and the status stays. ApplyCalm never checks a posting on a restricted site. The owner chose this on 2026-12-01.
+10. **The posting.** ApplyCalm follows each job's posting, as T3 Code follows a pull request. It checks without the AI, when the user opens the application and once a day while ApplyCalm runs. When the posting is removed or closes before the user applied, the application is marked **Posting closed**, its thread settles and the agent stops. After the user applied, the record notes the day the posting closed, and the status stays. The owner chose this on 2026-12-01.
 
 ### Journey C: Other ways to apply
 
@@ -135,14 +135,13 @@ Developers in the first releases see steps 2 to 5 only, with the detected harnes
 - The agent cannot submit. See [ARCHITECTURE §4](./ARCHITECTURE.md) for the layered guard.
 - There is no setting that turns this off.
 
-### 6.2 Sites where the agent does not act
+### 6.2 Job boards
 
-Some sites prohibit automated tools. LinkedIn's help centre says automated activity violates its User Agreement, and Indeed's job seeker guidelines say not to use third-party bots or automated tools to apply.
+ApplyCalm keeps no list of sites the agent stays off. The owner removed the list, which held LinkedIn and Indeed, on 2026-12-08. A later managed policy builds its own list.
 
-- ApplyCalm keeps a built-in list of such sites, starting with LinkedIn and Indeed.
-- In tabs on those sites the browser is an ordinary browser. The agent's tools refuse to read or act there.
-- **Save this job** on those sites records only the address and tab title, which the browser already has. It does not read the page. The user can paste the description if they want it stored.
-- Playbooks and settings cannot remove a site from this list.
+- A link on LinkedIn or Indeed is as a link on any job board. The agent opens and reads the posting, then looks for the employer's own page.
+- The agent fills forms only on the site the user confirmed as the employer's (§6.4).
+- A job found only on a board gets a tailored CV and drafted answers, and the user applies by hand (Journey C1).
 
 ### 6.3 Honesty with sites
 

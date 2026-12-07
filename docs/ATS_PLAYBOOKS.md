@@ -79,7 +79,7 @@ What the agent checks before calling `ac_handoff(reason: "ready_to_submit")`.
 | **`primary`**   | Tested by the maintainers on real forms and covered by the guard test suite | Greenhouse first, then Lever and Ashby    |
 | **`community`** | Contributed and maintained by users, tested as far as contributors can      | Workday, iCIMS, SmartRecruiters, BambooHR |
 
-There are no playbooks for sites on the restricted list. The agent does not act on LinkedIn or Indeed, and a playbook cannot change that.
+There are no playbooks for job boards such as LinkedIn or Indeed. A job found only on a board gets a pack, and the user applies by hand ([PRD](./PRD.md), Journey C1).
 
 ---
 
@@ -88,7 +88,6 @@ There are no playbooks for sites on the restricted list. The agent does not act 
 These are enforced in the app's code (see [ARCHITECTURE §4.4](./ARCHITECTURE.md)).
 
 - The agent cannot submit an application.
-- The agent cannot act on restricted sites.
 - CAPTCHAs, verification codes and logins go to the user.
 - Sensitive fields go to the user and are never saved.
 - Personal data is typed only into a site the user confirmed.

@@ -49,32 +49,16 @@ void test("a site's home address opens, and an address with a path, a query or a
     assert.equal(home(address), "not_a_home_address", address);
 });
 
-void test("a restricted site is refused, however the agent reaches it", () => {
+void test("LinkedIn and Indeed open as any other site, by the same three ways", () => {
   assert.equal(
     opens(decideNavigate({ kind: "snapshot-link", ref: "e5" }, PAGE)),
-    "restricted_site",
+    "https://www.linkedin.com/company/orchard-lane",
   );
-  for (const address of [
-    "https://linkedin.com",
-    "https://uk.indeed.com/",
-    "https://WWW.LinkedIn.com/",
-    "https://www.linkedin.com.:443/",
-  ])
-    assert.equal(
-      opens(decideNavigate({ kind: "site-home", address }, PAGE)),
-      "restricted_site",
-      address,
-    );
   const onIndeed = { ...PAGE, jobLink: "https://www.indeed.com/viewjob?jk=1" };
-  assert.equal(opens(decideNavigate({ kind: "job-link" }, onIndeed)), "restricted_site");
-});
-
-void test("a site whose name only ends like a restricted one is not restricted", () => {
-  const named = { ...PAGE, namedHosts: ["notlinkedin.com"] };
-  assert.equal(
-    opens(decideNavigate({ kind: "site-home", address: "https://notlinkedin.com/" }, named)),
-    "https://notlinkedin.com/",
-  );
+  assert.equal(opens(decideNavigate({ kind: "job-link" }, onIndeed)), onIndeed.jobLink);
+  // A link of the read names LinkedIn's host, and nothing names Indeed's.
+  assert.equal(home("https://linkedin.com"), "https://linkedin.com/");
+  assert.equal(home("https://uk.indeed.com/"), "unnamed_host");
 });
 
 void test("a home address opens only on a host the application has already named", () => {

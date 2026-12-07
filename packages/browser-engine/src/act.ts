@@ -222,7 +222,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     const resolved = await resolve(asked, scope.folder);
     if ("refused" in resolved) return resolved;
     const { act, folder } = resolved;
-    // The tab may have moved to a restricted site since its latest read.
+    // The tab may have left its page since its latest read.
     const away = refusalAt(tab.url());
     if (away !== undefined) return { refused: away } satisfies ActResult;
     // Input while the act runs is the agent's, so no form the page then sends counts as pressed.

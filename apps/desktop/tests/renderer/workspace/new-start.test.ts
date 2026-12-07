@@ -19,22 +19,18 @@ function deferred<A>() {
   };
 }
 
-void test("an answer after the person left opens no workspace and shows no refusal", async () => {
+void test("an answer after the person left opens no workspace", async () => {
   const first = deferred<StartJobResult>();
   const opened: string[] = [];
-  const refused: string[] = [];
   const starter = linkStarter({
     start: () => first.promise,
     open: (id) => opened.push(id),
-    refuse: ({ site }) => refused.push(site),
-    now: () => new Date("2026-12-05T00:00:00Z"),
   });
   const pending = starter.send("https://orchard-lane.example/jobs/1");
   starter.leave();
   first.resolve({ kind: "started", application: "7" });
   await pending;
   assert.deepEqual(opened, []);
-  assert.deepEqual(refused, []);
 });
 
 void test("an answer after the route already moved opens no workspace even before leave runs", async () => {
@@ -44,9 +40,7 @@ void test("an answer after the route already moved opens no workspace even befor
   const starter = linkStarter({
     start: () => first.promise,
     open: (id) => opened.push(id),
-    refuse: () => undefined,
     stillHere: () => onPage,
-    now: () => new Date("2026-12-05T00:00:00Z"),
   });
   const pending = starter.send("https://orchard-lane.example/jobs/1");
   onPage = false;
@@ -59,24 +53,20 @@ void test("a second send while the first start is still in flight starts nothing
   const first = deferred<StartJobResult>();
   const sent: string[] = [];
   const opened: string[] = [];
-  const refused: string[] = [];
   const starter = linkStarter({
     start: (link) => {
       sent.push(link);
       return first.promise;
     },
     open: (id) => opened.push(id),
-    refuse: ({ site }) => refused.push(site),
-    now: () => new Date("2026-12-05T00:00:00Z"),
   });
   const p1 = starter.send("https://orchard-lane.example/jobs/1");
-  const p2 = starter.send("https://www.linkedin.com/jobs/view/1");
+  const p2 = starter.send("https://orchard-lane.example/jobs/2");
   await p2;
   first.resolve({ kind: "started", application: "7" });
   await p1;
   assert.deepEqual(sent, ["https://orchard-lane.example/jobs/1"]);
   assert.deepEqual(opened, ["7"]);
-  assert.deepEqual(refused, []);
 });
 
 void test("a rejected start clears the in-flight lock so a retry can still send", async () => {
@@ -89,33 +79,23 @@ void test("a rejected start clears the in-flight lock so a retry can still send"
       return { kind: "started", application: "9" };
     },
     open: (id) => opened.push(id),
-    refuse: () => undefined,
-    now: () => new Date("2026-12-05T00:00:00Z"),
   });
   await assert.rejects(starter.send("https://orchard-lane.example/jobs/1"), /IPC failed/);
   await starter.send("https://orchard-lane.example/jobs/2");
   assert.deepEqual(opened, ["9"]);
 });
 
-void test("a live answer opens the workspace or notes a restricted site", async () => {
+void test("a live answer opens the workspace, and text that is no link opens none", async () => {
   const opened: string[] = [];
-  const refused: { readonly link: string; readonly site: string; readonly at: Date }[] = [];
-  const at = new Date("2026-12-05T01:02:03Z");
   const starter = linkStarter({
     start: async (sent) =>
-      sent.includes("linkedin")
-        ? { kind: "restricted", site: "linkedin.com" }
-        : { kind: "started", application: "42" },
+      sent.startsWith("https://") ? { kind: "started", application: "42" } : { kind: "notLink" },
     open: (id) => opened.push(id),
-    refuse: (item) => refused.push(item),
-    now: () => at,
   });
-  await starter.send("https://orchard-lane.example/jobs/1");
-  assert.deepEqual(opened, ["42"]);
   await starter.send("https://www.linkedin.com/jobs/view/9");
-  assert.deepEqual(refused, [
-    { link: "https://www.linkedin.com/jobs/view/9", site: "linkedin.com", at },
-  ]);
+  assert.deepEqual(opened, ["42"]);
+  await starter.send("Orchard Lane, support engineer");
+  assert.deepEqual(opened, ["42"]);
 });
 
 void test("isNewWorkspaceHash matches only the new-application hashes", () => {

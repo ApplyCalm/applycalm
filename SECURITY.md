@@ -13,7 +13,6 @@ Include the steps that reproduce it, what you expected and what happened. You ge
 - Any way the agent can submit an application. The user alone presses Submit ([ARCHITECTURE §4](./docs/ARCHITECTURE.md)).
 - Any way page content or a tool result gives the agent a capability it should not have.
 - Personal data typed into, or sent to, a site the user did not confirm, or sent anywhere other than the AI provider the user chose.
-- A way around the restricted-site list.
 - File access outside the application's folder.
 - A harness that keeps its own shell, file or network tools while ApplyCalm's lockdown is on ([ARCHITECTURE §3.3](./docs/ARCHITECTURE.md)).
 - Any handling of AI credentials. ApplyCalm should never see them, except the token from OpenAI's Sign in with ChatGPT that it keeps for Codex, which must stay on the user's machine and go only to Codex.

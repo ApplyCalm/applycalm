@@ -34,7 +34,7 @@ export function postingWatch(options: PostingWatchOptions): PostingWatch {
   // A posting asked about now is not asked about again until its answer is kept.
   const asking = new Set<number>();
   const ask = async ({ application, address }: Posting) => {
-    // A posting on a restricted site is never asked about, so it stays unchecked.
+    // A posting whose address is off the web is never asked about, so it stays unchecked.
     const request = requestable(address);
     if (request === undefined) return;
     const change = await workspace(keepPostingAnswer(application, await answerOf(request)));

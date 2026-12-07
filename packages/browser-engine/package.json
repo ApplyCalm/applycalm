@@ -17,8 +17,7 @@
     "./tab": "./src/tab.ts",
     "./tab-owners": "./src/tab-owners.ts",
     "./guard/act": "./src/guard/act.ts",
-    "./guard/navigate": "./src/guard/navigate.ts",
-    "./guard/restricted": "./src/guard/restricted.ts"
+    "./guard/navigate": "./src/guard/navigate.ts"
   },
   "dependencies": {
     "effect": "4.1.7",

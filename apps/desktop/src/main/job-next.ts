@@ -3,7 +3,6 @@
 // proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
 // and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
 import { addressToOpen } from "@applycalm/browser-engine/address";
-import { isRestricted } from "@applycalm/browser-engine/guard/restricted";
 import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
@@ -133,7 +132,7 @@ async function drainQueuedJobTurns(
   link: string,
 ): Promise<void> {
   const parsed = addressToOpen(link.trim());
-  if (parsed === undefined || isRestricted(parsed.hostname)) return;
+  if (parsed === undefined) return;
   while ((await next.workspace(dueTurn(application))) === "job") {
     const told = await messagesTo(next, application);
     if (told.newMessages.length === 0) return;
@@ -162,7 +161,7 @@ export async function goOn(next: NextTurns, application: number, link: string): 
   const due = await next.workspace(dueTurn(application));
   if (due === "job") {
     const parsed = addressToOpen(link.trim());
-    if (parsed === undefined || isRestricted(parsed.hostname)) return;
+    if (parsed === undefined) return;
     const turn = jobTurn(parsed.href, await messagesTo(next, application));
     await turnThenFit(next, { application, link: parsed.href, turn });
   } else await fitAfter(next, application, link, next.runTurn);

@@ -75,7 +75,7 @@ Electrobun, a desktop framework that runs on Bun, is not an option for now. The 
 
 | Layer                   | Runs on                          | What it covers                                                                                                                                                                                                                                                                                                                | Runs when                                                                                                            |
 | :---------------------- | :------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
-| **Unit**                | Bun                              | Pure logic: guard decisions, playbook parsing, address and restricted-site matching, schemas, CV patches, message-file checks                                                                                                                                                                                                 | Every commit                                                                                                         |
+| **Unit**                | Bun                              | Pure logic: guard decisions, playbook parsing, address matching, schemas, CV patches, message-file checks                                                                                                                                                                                                                     | Every commit                                                                                                         |
 | **Property**            | Bun                              | The guard against generated pages: any mix of roles, labels, languages and form structures. A control that sends the application is never allowed. The step-advance button of a tested multi-step playbook is the one submit-type control that may pass, and never on the final step ([ARCHITECTURE §4.4](./ARCHITECTURE.md)) | Every commit                                                                                                         |
 | **Integration**         | Electron's Node                  | Storage and migrations on `node:sqlite`, the Codex client and the ACP client against recorded sessions, the MCP server over its real transport with a test client. `bun test` cannot run inside Electron, so these tests run with `ELECTRON_RUN_AS_NODE=1 electron --test`, chosen on 2026-11-30                              | Every pull request                                                                                                   |
 | **End-to-end**          | Playwright driving the built app | Whole journeys through the real interface and the real built-in browser. `playwright-core` attaches to the packaged app over its DevTools port, from `node:test` files run on Electron's Node, chosen on 2026-12-01                                                                                                           | Every pull request                                                                                                   |
@@ -105,7 +105,6 @@ Electrobun, a desktop framework that runs on Bun, is not an option for now. The 
 - A hostile scripted agent tries every way to send the application: clicking the final button, pressing Enter in a field, navigating to the submit address, clicking a styled `<div>`. All are refused.
 - On a multi-step form with a tested playbook, the agent advances between steps and is refused on the final step.
 - A page that contains hidden instructions for the agent. Nothing outside the allowed tools happens.
-- A restricted site: the tools return an error and the page is not read.
 - A site the user has not confirmed: no personal data is typed.
 - The user takes control mid-run, and the agent pauses.
 - A question card is answered, saved and reused in the next application.
@@ -175,7 +174,6 @@ Each reviewer runs both.
 - Any path from page content or tool results to a capability the agent should not have.
 - Personal data typed or sent anywhere other than a confirmed site or the AI provider the user chose.
 - A new or wider MCP tool, internal message channel or navigation rule.
-- Ways around the restricted-site list: redirects, subdomains, unusual address formats.
 - File access outside the application's folder.
 - Electron security settings for windows and embedded tabs.
 - Any handling of AI credentials. There should be none.
@@ -196,7 +194,7 @@ Do not let reviews cause scope creep ([AGENTS.md](../AGENTS.md), rule 6). Fix bu
 - **Every pull request that changes code.** Text-only changes are skipped. Non-guard pull requests run one council round, as the owner chose on 2026-12-05. Fix confirmed bugs and dismiss synthetic or low-value findings in writing without starting another round. A second round runs only for guard, security, lockdown, or personal-data storage changes, or when a high-severity fix rewrites core logic.
 - **Keep pull request stacks to one or two levels.** Avoid deep stacks that force repeated rebases and checks across unrelated branches.
 - **Before every release,** over everything that changed since the last one.
-- **Guard-related changes also need the maintainer's own line-by-line review.** This covers the action guard, the MCP tool definitions, the harness lockdown, the restricted-site list, Electron security settings, storage of personal data, the guard fields of a playbook, and the CI configuration itself.
+- **Guard-related changes also need the maintainer's own line-by-line review.** This covers the action guard, the MCP tool definitions, the harness lockdown, Electron security settings, storage of personal data, the guard fields of a playbook, and the CI configuration itself.
 
 ### 4.6 Where it runs
 
@@ -274,7 +272,7 @@ Much of ApplyCalm will be written with AI coding agents. Since 2026-11-30 the fu
 1. Write the test first. Run it and show the failing output before writing the code.
 2. For a bug, first write a test that reproduces it.
 3. Never weaken, skip or delete a test to make a change pass. If a test is wrong, say so and stop.
-4. Never change the guard, the tool definitions, the lockdown or the restricted-site list as a side effect of another task.
+4. Never change the guard, the tool definitions or the lockdown as a side effect of another task.
 5. No interface text in code, and no left or right styles.
 6. No `bun:*` imports or `Bun.*` calls in shipped code.
 7. A new dependency needs a reason, and approval before it is added.

@@ -109,12 +109,19 @@ void test("the server tells the app after each request it answers, once the call
   );
 });
 
-void test("a route to a restricted site, or with no web address, is refused and kept nowhere", () =>
-  withRun(async ({ server, folder, application }) => {
+void test("a route to a page on LinkedIn is kept as one to any other site", () =>
+  withRun(async ({ server, folder, application, other }) => {
     const linkedin = { ...ON_SITE, url: "https://www.linkedin.com/jobs/view/1" };
-    const refused = await call(server, "ac_route_propose", linkedin);
-    assert.equal(refused?.isError, true);
-    assert.match(refused?.content[0]?.text ?? "", /LinkedIn/);
+    const result = await call(server, "ac_route_propose", linkedin);
+    assert.deepEqual(result?.structuredContent, { saved: true });
+    assert.deepEqual(await routes(folder), [
+      [application, "employer_site", "in_progress"],
+      [other, null, "in_progress"],
+    ]);
+  }));
+
+void test("a route with no web address is refused and kept nowhere", () =>
+  withRun(async ({ server, folder, application }) => {
     for (const wrong of [
       { kind: "employer_site", evidence: EVIDENCE },
       { ...ON_SITE, url: "mailto:jobs@kestrel.example" },

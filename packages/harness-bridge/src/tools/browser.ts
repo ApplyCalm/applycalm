@@ -13,7 +13,7 @@ const ToolFailure = Schema.Struct({ message: Schema.String });
 
 const BrowserSnapshot = Tool.make("ac_browser_snapshot", {
   description:
-    "Read the page the application's tab shows, as an accessibility tree: one line per element, with its role, its name and a ref, such as e12, or f1e3 for an element in a frame. A frame from a restricted site shows as one line and is not read. Read again after the page changes. Fails on a restricted site (LinkedIn, Indeed), when the tab shows no page, when the page keeps changing while it is read, and when the page gives no read within 10 seconds.",
+    "Read the page the application's tab shows, as an accessibility tree: one line per element, with its role, its name and a ref, such as e12, or f1e3 for an element in a frame. Read again after the page changes. Fails when the tab shows no page, when the page keeps changing while it is read, and when the page gives no read within 10 seconds.",
   parameters: Tool.EmptyParams,
   success: Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String }),
   failure: ToolFailure,
@@ -32,7 +32,7 @@ const NavigateTarget = Schema.Union([
 // The tab changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserNavigate = Tool.make("ac_browser_navigate", {
   description:
-    "Open a page in the application's tab. The target is one of three kinds: job-link, the job link the person gave; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a restricted site (LinkedIn, Indeed), on a ref the latest read does not show as a link, on a home address with a path or on a host no page of this application named, on an address that answers with a file, and when the page in the tab asks to stay.",
+    "Open a page in the application's tab. The target is one of three kinds: job-link, the job link the person gave; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a ref the latest read does not show as a link, on a home address with a path or on a host no page of this application named, on an address that answers with a file, and when the page in the tab asks to stay.",
   parameters: Schema.Struct({ target: NavigateTarget }),
   success: Schema.Struct({ address: Schema.String, title: Schema.String }),
   failure: ToolFailure,
@@ -55,7 +55,7 @@ const BrowserAction = Schema.Union([
 // The page changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserAct = Tool.make("ac_browser_act", {
   description:
-    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a list by its value or label; check, a box or a choice, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button; press, a key that moves between fields or options on an element: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: a click, and a key that can press a button, such as Enter or Space, go to the person. ApplyCalm does not choose in a list the page draws itself: fill the other fields, and name that list when you hand over. Acts on a field happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a restricted site (LinkedIn, Indeed), on a ref the latest read does not show, and on an element that does not take that act.",
+    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a list by its value or label; check, a box or a choice, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button; press, a key that moves between fields or options on an element: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: a click, and a key that can press a button, such as Enter or Space, go to the person. ApplyCalm does not choose in a list the page draws itself: fill the other fields, and name that list when you hand over. Acts on a field happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a ref the latest read does not show, and on an element that does not take that act.",
   parameters: Schema.Struct({ action: BrowserAction }),
   success: Schema.Struct({ acted: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -75,15 +75,11 @@ export interface BrowserRun {
   readonly handsOver: boolean;
 }
 
-const RESTRICTED =
-  "The tab shows a restricted site, LinkedIn or Indeed, which ApplyCalm does not read or act on. Look for the employer's own page.";
-
 // The person took the tab, or it went to them with a button or a form only they may send.
 const PERSONS_TAB =
   "The tab is the person's now, and ApplyCalm reads and acts on it no more. If you have not handed over yet, call ac_handoff, telling the person what is still to do there. Then end your turn.";
 
 const REFUSALS = {
-  restricted_site: RESTRICTED,
   no_page: "The tab shows no page yet.",
   page_changed: "The page kept changing while it was read. Read it again.",
   read_timed_out:
@@ -92,7 +88,6 @@ const REFUSALS = {
 } as const;
 
 const NAVIGATE_REFUSALS = {
-  restricted_site: `${RESTRICTED} The tab stays on the page it was on.`,
   unknown_link:
     "The latest read shows no link with that ref. Read the page again and name a link from it.",
   not_web: "That link does not lead to a web page.",
@@ -108,7 +103,6 @@ const NAVIGATE_REFUSALS = {
 } as const;
 
 const ACT_REFUSALS = {
-  restricted_site: RESTRICTED,
   no_page: "The tab shows no page yet.",
   not_read:
     "The page has not been read since it opened. Read it, then name an element from that read.",

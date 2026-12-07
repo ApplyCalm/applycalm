@@ -292,7 +292,7 @@ function adopt(
   tabs: Tabs,
   opener: WebContents,
   options: BrowserWindowConstructorOptions,
-  opening: { readonly carries: boolean; readonly url: string },
+  carries: boolean,
 ): WebContents {
   // Electron puts the new page in `options`, and the view must take that page (window-open.md).
   const view = new WebContentsView(options);
@@ -302,11 +302,10 @@ function adopt(
   const page = view.webContents;
   tabOwners.inheritChild(opener.id, page.id);
   const first = tabs.views[0]?.webContents;
-  const unregisterChild =
-    first === undefined ? undefined : registerChildTab(first, page, opening.url);
+  const unregisterChild = first === undefined ? undefined : registerChildTab(first, page);
   lockPage(tabs, page);
   // The form the person sent to a new window is posted by the new page, on the press that opened it.
-  if (opening.carries) carryPress(opener, page);
+  if (carries) carryPress(opener, page);
   page.once("destroyed", () => {
     unregisterChild?.();
     tabOwners.forget(page.id);
@@ -336,7 +335,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
     action: "allow",
     outlivesOpener: true,
     createWindow: (options) => {
-      const made = adopt(tabs, page, options, { carries: !refused, url: details.url });
+      const made = adopt(tabs, page, options, !refused);
       if (refused) refusedOpenings.set(made, unhashed(details.url));
       return made;
     },

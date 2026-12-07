@@ -1,27 +1,21 @@
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { BookmarkPlus, Building2, Link } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
-import { Feed } from "./Feed.tsx";
-import { restrictedApplication } from "./live-job.ts";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
-import { isNewWorkspaceHash, linkStarter, type LinkStarter, type Refused } from "./new-start.ts";
-
-export type { Refused };
+import { isNewWorkspaceHash, linkStarter, type LinkStarter } from "./new-start.ts";
 
 interface NewWorkspaceProps {
   readonly route: string;
   readonly state: SettingsState;
   /** Drives the real tab, where a preview page draws the browser from the design. */
   readonly live?: boolean;
-  /** The link on a restricted site the page opens on, as the preview draws it. */
-  readonly refusedAt?: Refused;
 }
 
 /** One of the three ways to add a job (PRD, Journey B step 1). */
@@ -56,9 +50,8 @@ function AddJob() {
 }
 
 /** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
-export function NewWorkspace({ route, state, live = false, refusedAt }: NewWorkspaceProps) {
+export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) {
   const { t } = useTranslation();
-  const [refused, setRefused] = useState<Refused | undefined>(refusedAt);
   const starter = useRef<LinkStarter | undefined>(undefined);
   useEffect(() => {
     const current = linkStarter({
@@ -66,7 +59,6 @@ export function NewWorkspace({ route, state, live = false, refusedAt }: NewWorks
       open: (application) => {
         location.hash = `workspace/${application}`;
       },
-      refuse: setRefused,
       stillHere: () => isNewWorkspaceHash(location.hash),
     });
     starter.current = current;
@@ -84,13 +76,7 @@ export function NewWorkspace({ route, state, live = false, refusedAt }: NewWorks
           <SidebarButton />
           <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
         </header>
-        {refused === undefined ? (
-          <AddJob />
-        ) : (
-          <Feed
-            application={restrictedApplication(refused, t("start.newApplication"), refused.at)}
-          />
-        )}
+        <AddJob />
         <Composer
           working={false}
           placeholder={t("start.ask")}
