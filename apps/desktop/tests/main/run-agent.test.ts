@@ -59,6 +59,20 @@ void test("an application with no pick runs with Settings' account, model, effor
   });
 });
 
+void test("Settings that name an account no longer listed run the person's own Codex on Settings' model", () => {
+  // Settings' model holds for every account, as the owner chose "once for all" on 2026-12-06.
+  const dangling: Settings = { ...SETTINGS, codexAccounts: [SIDE] };
+  assert.deepEqual(runAgent(data, dangling, undefined), {
+    account: null,
+    name: null,
+    home: undefined,
+    providerFile: ownFile,
+    model: "gpt-settings",
+    effort: "medium",
+    serviceTier: "fast",
+  });
+});
+
 void test("a pick runs with its own account and traits, the person's own Codex though Settings names Work", () => {
   assert.deepEqual(runAgent(data, SETTINGS, OWN), {
     account: null,

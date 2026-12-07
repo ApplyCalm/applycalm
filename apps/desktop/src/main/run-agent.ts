@@ -36,14 +36,14 @@ const settingsPick = (settings: Settings): AgentChoice => ({
 });
 
 /**
- * The agent a turn runs with: `picked`, or Settings' while there is no pick. An account the person
- * has removed since runs as their own Codex with its own model, as picking it would (owner,
- * 2026-12-07), and the pick's effort and speed.
+ * The agent a turn runs with: `picked`, or Settings' while there is no pick. A picked account the
+ * person has removed since runs as their own Codex with its own model, as picking it would (owner,
+ * 2026-12-07), and the pick's effort and speed. Settings' model holds for every account.
  */
 export function runAgent(data: string, settings: Settings, picked: AgentChoice | undefined) {
   const pick = picked ?? settingsPick(settings);
   const account = (settings.codexAccounts ?? []).find(({ id }) => id === pick.account);
-  const gone = pick.account !== null && account === undefined;
+  const gone = picked !== undefined && pick.account !== null && account === undefined;
   const use = accountUse(data, settings, account?.id ?? null);
   const agent: RunAgent = {
     account: use.id,
