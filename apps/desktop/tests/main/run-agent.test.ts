@@ -81,14 +81,15 @@ void test("a pick runs with its own account and traits, the person's own Codex t
   });
 });
 
-void test("a pick of an account the person removed runs with their own Codex, keeping the pick's traits", () => {
+// The owner chose on 2026-12-07 that the person's own Codex takes its own model, as a pick of it does.
+void test("a pick of an account the person removed runs with their own Codex and its model, keeping effort and speed", () => {
   const gone = { account: "codex-gone", model: "gpt-side", effort: "low", serviceTier: null };
   assert.deepEqual(runAgent(data, SETTINGS, gone), {
     account: null,
     name: null,
     home: undefined,
     providerFile: ownFile,
-    model: "gpt-side",
+    model: null,
     effort: "low",
     serviceTier: null,
   });
