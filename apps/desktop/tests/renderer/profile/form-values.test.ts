@@ -123,16 +123,34 @@ void test("an entry's text may run to 4,000 characters, and no further", () => {
   });
 });
 
-void test("a job's work form trims its text and reads its skills, up to the entry's limit", () => {
+/** A job as My profile shows it, with the lines and skills an import kept on it. */
+const CAFE = {
+  id: "4",
+  company: "Lantern Cafe",
+  role: "Barista",
+  work: { text: "Answered the tickets.", skills: ["Sales, B2B", "SQL"] },
+  entries: [],
+};
+
+void test("a job's work form trims its text and reads its skills, up to what an import keeps", () => {
   assert.deepEqual(
-    readWork(fields({ text: " Answered the tickets. ", skills: "SQL، Zendesk" }), "4"),
+    readWork(fields({ text: " Answered the tickets. ", skills: "SQL، Zendesk" }), CAFE),
     {
       input: { jobId: "4", text: "Answered the tickets.", skills: ["SQL", "Zendesk"] },
     },
   );
-  assert.deepEqual(readWork(fields({}), "4"), { input: { jobId: "4", text: "", skills: [] } });
-  assert.deepEqual(readWork(fields({ text: "a".repeat(4001) }), "4"), {
+  assert.deepEqual(readWork(fields({}), CAFE), { input: { jobId: "4", text: "", skills: [] } });
+  // An import keeps up to 30 lines of 1,000 characters on a job, each on a line of its own.
+  const most = Array.from({ length: 30 }, () => "a".repeat(1000)).join("\n");
+  assert.ok("input" in readWork(fields({ text: most }), CAFE), "an import's most was refused");
+  assert.deepEqual(readWork(fields({ text: `${most}a` }), CAFE), {
     problems: { text: "tooLong" },
+  });
+});
+
+void test("a job's skills left as shown stay as the job holds them, a comma inside one included", () => {
+  assert.deepEqual(readWork(fields({ skills: "Sales, B2B, SQL" }), CAFE), {
+    input: { jobId: "4", text: "", skills: ["Sales, B2B", "SQL"] },
   });
 });
 

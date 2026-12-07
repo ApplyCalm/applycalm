@@ -4,8 +4,10 @@ import {
   type ContactInput,
   ENTRY_TEXT_MAX,
   type EntryInput,
+  type Job,
   type JobInput,
   type JobWorkInput,
+  WORK_TEXT_MAX,
   type StudyInput,
 } from "../../shared/profile.ts";
 
@@ -119,10 +121,19 @@ export function readEntry(get: Fields, place: EntryPlace): Read<EntryInput, "nam
   return done(input, problems);
 }
 
-/** Reads the form of the lines and skills kept on the job with `jobId`. */
-export function readWork(get: Fields, jobId: string): Read<JobWorkInput, "text"> {
-  const input = { jobId, text: get("text").trim(), skills: skillsOf(get("skills")) };
-  return done(input, input.text.length > ENTRY_TEXT_MAX ? { text: "tooLong" } : {});
+/** A list of skills as a form shows it, with commas in every language. */
+export const skillsText = (skills: readonly string[]): string => skills.join(", ");
+
+/**
+ * Reads the form of the lines and skills kept on `job`. Skills left as shown stay as the job
+ * holds them, so a skill with a comma in it stays one.
+ */
+export function readWork(get: Fields, job: Job): Read<JobWorkInput, "text"> {
+  const shown = job.work?.skills ?? [];
+  const typed = get("skills");
+  const skills = typed === skillsText(shown) ? [...shown] : skillsOf(typed);
+  const input = { jobId: job.id, text: get("text").trim(), skills };
+  return done(input, input.text.length > WORK_TEXT_MAX ? { text: "tooLong" } : {});
 }
 
 /** A year the person may leave out: null when empty, or the problem when it is not a year. */

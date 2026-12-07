@@ -57,7 +57,7 @@ const entryOf = (row: StoredEntry): Entry => ({
 function jobOf(role: StoredEntry, entries: readonly Entry[]): Job {
   const years = { from: yearOf(role.startDate), to: yearOf(role.endDate) };
   // An import keeps on the job the lines a CV gives under it (ARCHITECTURE §7).
-  const own = role.bullets.length > 0 || role.skills.length > 0;
+  const own = role.bullets.some((line) => line.trim() !== "") || role.skills.length > 0;
   return {
     id: String(role.id),
     company: role.org,
@@ -149,7 +149,8 @@ export const roleEntry = (input: Omit<JobInput, "jobId">): Row => ({
 });
 
 // My profile shows an entry's bullets one to a line, so each line the form sends is a bullet.
-const bulletsOf = (text: string): string[] => text.split("\n").filter((line) => line.trim() !== "");
+const bulletsOf = (text: string): string[] =>
+  text.split(/\r\n?|\n/).filter((line) => line.trim() !== "");
 
 /** An entry is a project row under its job, with each line of its text a bullet. */
 export const workEntry = (input: EntryInput, job: StoredEntry): Row => ({
@@ -165,8 +166,11 @@ export const workEntry = (input: EntryInput, job: StoredEntry): Row => ({
 });
 
 // Text sent back as shown keeps the bullets, even one an older version saved with a line break.
+// A text box gives every line break as "\n", so one written "\r\n" is compared as that.
 const editedBullets = (text: string, before: StoredEntry): Row["bullets"] =>
-  text === before.bullets.join("\n").trim() ? before.bullets : bulletsOf(text);
+  text === before.bullets.join("\n").replaceAll(/\r\n?/g, "\n").trim()
+    ? before.bullets
+    : bulletsOf(text);
 
 /** An entry changed in the form. It keeps its kind, company and dates, which the form does not show. */
 export function editedEntry(input: EntryInput, before: StoredEntry): Row {

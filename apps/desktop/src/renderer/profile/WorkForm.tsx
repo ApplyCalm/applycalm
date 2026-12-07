@@ -3,7 +3,7 @@ import type { Job, JobWorkInput } from "../../shared/profile.ts";
 import { TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { OwnerLine } from "./EntryForm.tsx";
-import { readWork } from "./form-values.ts";
+import { readWork, skillsText } from "./form-values.ts";
 import { FormPage } from "./FormPage.tsx";
 import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";
 
@@ -20,7 +20,7 @@ interface WorkFormProps {
  */
 export function WorkForm({ route, job, state, save }: WorkFormProps) {
   const { t } = useTranslation();
-  const { problems, failed, onSubmit } = useSubmit((get) => readWork(get, job.id), save);
+  const { problems, failed, onSubmit } = useSubmit((get) => readWork(get, job), save);
   const problem = useProblemText();
   return (
     <FormPage
@@ -42,8 +42,7 @@ export function WorkForm({ route, job, state, save }: WorkFormProps) {
       <TextField
         name="skills"
         label={t("entry.skills")}
-        // Commas in every language, as the entry form writes them.
-        defaultValue={job.work?.skills.join(", ") ?? ""}
+        defaultValue={skillsText(job.work?.skills ?? [])}
         description={t("entry.skillsHint")}
       />
       <SaveRow label={t("work.save")} failed={failed} remove={null} />

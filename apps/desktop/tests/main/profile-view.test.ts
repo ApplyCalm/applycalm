@@ -260,7 +260,7 @@ void test("an entry saved before, with a line break or a blank bullet, keeps the
     const before = { ...PAGES, bullets };
     const shown = profileView(SAVED, [ORCHARD, before], []).jobs[0]?.entries[0];
     assert.ok(shown !== undefined);
-    // The form sends its text trimmed, as readWork reads it.
+    // The form sends its text trimmed, as readEntry reads it.
     const input = { jobId: "1", entryId: "3", ...shown, text: shown.text.trim() };
     assert.deepEqual(editedEntry(input, before).bullets, bullets);
   }
@@ -350,14 +350,16 @@ void test("My profile knows which rows each CV shows, so a removal can name the 
   ]);
 });
 
-void test("a job shows as its work the lines and skills an import kept on it, and a job with neither none", () => {
+void test("a job shows as its work the lines and skills an import kept on it, and one with neither none", () => {
   const own = {
     ...ORCHARD,
     bullets: ["Answered the billing tickets.", "Wrote the replies."],
     skills: ["Zendesk", "SQL", "Zendesk"],
   };
   const skillsOnly = { ...KESTREL, skills: ["Maps"] };
-  const [first, second, third] = profileView(SAVED, [own, skillsOnly, SENIOR], []).jobs;
+  // Lines that are all blank show nothing, so a job with only those has no work to show.
+  const blankLines = { ...SENIOR, bullets: ["", "  "] };
+  const [first, second, third] = profileView(SAVED, [own, skillsOnly, blankLines], []).jobs;
   assert.deepEqual(first?.work, {
     text: "Answered the billing tickets.\nWrote the replies.",
     skills: ["Zendesk", "SQL"],
@@ -369,10 +371,11 @@ void test("a job shows as its work the lines and skills an import kept on it, an
 void test("a job's work changed in its form keeps the job's company, role, years and use in CVs", () => {
   const before = { ...KESTREL, bullets: ["Drew the bus maps."], skills: ["Maps"], useInCvs: false };
   const { id: _id, ...kept } = before;
-  const input = { jobId: "2", text: "Drew the bus maps.\n\nFixed the legend.", skills: ["QGIS"] };
-  assert.deepEqual(editedWork(input, before), {
+  // A line break may come as "\r\n", as Windows writes it.
+  const text = "Drew the bus maps.\r\n\r\nFixed the legend.\nPrinted it.";
+  assert.deepEqual(editedWork({ jobId: "2", text, skills: ["QGIS"] }, before), {
     ...kept,
-    bullets: ["Drew the bus maps.", "Fixed the legend."],
+    bullets: ["Drew the bus maps.", "Fixed the legend.", "Printed it."],
     skills: ["QGIS"],
   });
 });
@@ -381,12 +384,13 @@ void test("a job's work saved unchanged keeps its lines as the import wrote them
   for (const bullets of [
     ["Drew the bus maps\nfor the city."],
     ["Drew them.", "", "Printed them."],
+    ["Drew the bus maps\r\nfor the city.", "Printed them."],
   ]) {
     const before = { ...KESTREL, bullets };
     const shown = profileView(SAVED, [before], []).jobs[0]?.work;
     assert.ok(shown !== undefined);
-    // The form sends its text trimmed, as readWork reads it.
-    const input = { jobId: "2", text: shown.text.trim(), skills: [] };
+    // A text box gives each line break as "\n", and the form sends its text trimmed.
+    const input = { jobId: "2", text: shown.text.replaceAll("\r\n", "\n").trim(), skills: [] };
     assert.deepEqual(editedWork(input, before).bullets, bullets);
   }
 });
