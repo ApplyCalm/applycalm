@@ -166,6 +166,8 @@ export interface JobRuns {
   readonly heldFor: (tabId?: number) => number | undefined;
   /** Gives the person the tab `application`'s turn drives (or all when omitted). */
   readonly givePersonTab: (application?: number) => void;
+  /** Ends every turn, waits until each one's end is kept, Codex gone, and starts none after. */
+  readonly quit: () => Promise<void>;
 }
 
 /** What every turn of the runs shares. */
@@ -182,6 +184,8 @@ interface Runs {
   /** Who drives the tab, for each application whose turn at work drives it. */
   readonly driven: Map<number, Driven>;
   readonly readerFor: (application: number) => Promise<PageReader>;
+  /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
+  readonly quitting: { now: boolean; readonly turns: Set<Promise<boolean>> };
 }
 
 /**
@@ -414,11 +418,28 @@ const personDrives = (runs: Runs): boolean =>
  * Starts the turn of `scope` once every step queued before it has run, so a second press cannot
  * start a turn the first one misses, and answers whether it ended with its work done. `when` is
  * asked just before. A posting closed before the person applied starts none (ARCHITECTURE §6.3),
- * nor an application not at work.
+ * nor an application not at work, nor any once the app quits, which waits until the turn is over.
  */
 async function queuedTurn(runs: Runs, starting: OneAtATime, scope: TurnScope, when: () => boolean) {
+  const turn = startedTurn(runs, starting, scope, when);
+  runs.quitting.turns.add(turn);
+  try {
+    return await turn;
+  } finally {
+    runs.quitting.turns.delete(turn);
+  }
+}
+
+/** The steps of `queuedTurn`. */
+async function startedTurn(
+  runs: Runs,
+  starting: OneAtATime,
+  scope: TurnScope,
+  when: () => boolean,
+) {
   const { workspace } = runs.options;
   const started = await starting.inTurn(async () => {
+    if (runs.quitting.now) return undefined;
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
     return when() ? begin(runs, scope) : undefined;
@@ -427,21 +448,29 @@ async function queuedTurn(runs: Runs, starting: OneAtATime, scope: TurnScope, wh
   return finish(runs, scope, started);
 }
 
+/** Ends every turn as the app quits, as `JobRuns.quit` says. */
+async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> {
+  runs.quitting.now = true;
+  // A turn that was starting is at work once the queue is idle, and is stopped with the rest.
+  await starting.idle();
+  await Promise.all([...runs.working.values()].map((fiber) => runs.ends.stop(fiber)));
+  await Promise.allSettled(runs.quitting.turns);
+}
+
 /** The runs of every application, one turn at a time, since the app has one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
   const working = new Map<number, Fiber.Fiber<string, unknown>>();
-  const asked = new Map<number, ProviderAsk>();
   const readers = readerManager(options.tab);
-  const owners = new Map<number, Driven>();
   const runs: Runs = {
     options,
     working,
-    asked,
+    asked: new Map(),
     stoppedBy: new WeakMap(),
     ends: turnEnds(),
-    driven: owners,
+    driven: new Map(),
     readerFor: readers.readerFor,
+    quitting: { now: false, turns: new Set() },
   };
   const starting = oneAtATime();
   const queued = (scope: TurnScope, when: () => boolean) => queuedTurn(runs, starting, scope, when);
@@ -472,7 +501,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     },
     working: (application) => working.has(application),
     anyWorking: () => working.size > 0,
-    asked: (application) => asked.get(application),
+    asked: (application) => runs.asked.get(application),
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
     chooseCv: (application, cv) => kept(application, chooseCv(application, cv)),
     skip: (application) => kept(application, skipFit(application)),
@@ -486,6 +515,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     personDrives: () => personDrives(runs),
     heldFor: (tabId) => heldFor(runs, readers.currentApplication(), tabId),
     givePersonTab: (application) => givePersonTab(runs, application),
+    quit: () => quitRuns(runs, starting),
   };
 }
 

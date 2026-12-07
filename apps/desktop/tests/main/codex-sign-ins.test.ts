@@ -117,3 +117,39 @@ void test("no sign-in to the account starts until every Remove of it has ended, 
   assert.equal(await again, "cancelled");
   assert.equal(started, true);
 });
+
+void test("a quit ends every sign-in, waits until each has ended, and starts none after", async () => {
+  const signIns = codexSignIns();
+  const steps: string[] = [];
+  // Codex keeps the work home a while after the cancel, until the test lets it go.
+  const letGo = Promise.withResolvers<void>();
+  const work = signIns.run(WORK, async (signal) => {
+    await new Promise<unknown>((aborted) => signal.addEventListener("abort", aborted));
+    await letGo.promise;
+    steps.push("work ended");
+    return "cancelled";
+  });
+  // The newer sign-in cancels the work one, which is still ending as the app quits.
+  const own = signIns.run(null, waiting(steps, "own ended"));
+  const quitting = signIns.quit().then(() => steps.push("quit"));
+  await settled();
+  assert.deepEqual(steps, ["own ended"]);
+  letGo.resolve();
+  await quitting;
+  assert.deepEqual(steps, ["own ended", "work ended", "quit"]);
+  assert.equal(await work, "cancelled");
+  assert.equal(await own, "cancelled");
+  let started = false;
+  const late = signIns.run(SIDE, (signal) => {
+    started = true;
+    return waiting([], "late")(signal);
+  });
+  await assert.rejects(late, { message: /quitting/ });
+  assert.equal(started, false);
+});
+
+void test("a quit with no sign-in running ends at once, and starts none after", async () => {
+  const signIns = codexSignIns();
+  await signIns.quit();
+  await assert.rejects(signIns.run(WORK, waiting([], "late")), { message: /quitting/ });
+});

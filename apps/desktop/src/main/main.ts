@@ -47,6 +47,7 @@ import { keepPrivate } from "./private-folder.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, pathOf, searchRoots } from "./provider-find.ts";
+import { quitAfter } from "./quit.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
@@ -94,6 +95,10 @@ if (devPage !== undefined) {
 // An error nothing catches goes to a log file in the app's data folder (ARCHITECTURE §9).
 const errors = errorLog(join(app.getPath("userData"), "logs", "errors.log"));
 const caught = catchUncaught(errors);
+// The one Codex sign-in at a time, and what a quit waits for: it, the CV import and the runs.
+const signIns = codexSignIns();
+const stops: (() => Promise<void>)[] = [signIns.quit];
+const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
 let startLanguage: Language | undefined;
 
@@ -300,7 +305,6 @@ async function start(): Promise<void> {
   caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
   serveSettings(window, loaded, settings, text);
-  const signIns = codexSignIns();
   serveCodexAccounts(window, app.getPath("userData"), settings, signIns);
   const folder = join(app.getPath("userData"), "workspace");
   const workspace = openWorkspace(folder);
@@ -326,8 +330,8 @@ async function start(): Promise<void> {
     ...browser,
     held,
   };
-  serveCvImport(window, text, importFlow({ ...setup, workspace }));
-  const faces = facesIn(join(here, "fonts"));
+  const imports = importFlow({ ...setup, workspace });
+  serveCvImport(window, text, imports);
   serveCvs(window, { workspace, messages: text, faces });
   serveApplications(window, workspace, folder);
   serveAnswers(window, workspace);
@@ -346,6 +350,7 @@ async function start(): Promise<void> {
     signIns,
   });
   runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
+  stops.push(imports.quit, runs.quit);
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }
 
@@ -363,6 +368,7 @@ async function failedToStart(cause: unknown): Promise<void> {
   dialog.showErrorBox(text.t("errors.startTitle"), `${where}\n${file}`);
 }
 
+quitAfter(stops);
 app.on("window-all-closed", () => app.quit());
 // A second copy on the same data folder would write over this copy's settings, so it quits
 // before it starts, as T3 Code's does. The first copy comes to the front instead.

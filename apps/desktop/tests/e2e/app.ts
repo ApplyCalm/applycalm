@@ -63,7 +63,10 @@ export function freshFolder(name: string): string {
 
 export interface RunningApp {
   readonly page: Page;
+  /** Quits the app as the system does, with SIGTERM, and fails when it had to be killed. */
   readonly close: () => Promise<void>;
+  /** Waits until the app has quit by itself, as after its window closed, and fails if it does not. */
+  readonly quits: () => Promise<void>;
 }
 
 function appExecutable(): string {
@@ -258,17 +261,35 @@ function windowPage(browser: Browser): Page {
   return page;
 }
 
-async function stop(child: ChildProcess, browser: Browser | undefined): Promise<void> {
-  await browser?.close();
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  const exited = new Promise((resolve) => child.once("exit", resolve));
-  child.kill("SIGTERM");
-  const stopped = await Promise.race([
-    exited.then(() => true),
-    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 10_000).unref()),
+/** Answers whether `child` has exited, waiting up to `ms` for it. */
+function exitedWithin(child: ChildProcess, ms: number): Promise<boolean> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  return Promise.race([
+    new Promise<boolean>((resolve) => child.once("exit", () => resolve(true))),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms).unref()),
   ]);
-  if (!stopped) child.kill("SIGKILL");
 }
+
+/** Stops the app, and answers whether it quit by itself after SIGTERM, not killed after 10 s. */
+async function stop(child: ChildProcess, browser: Browser | undefined): Promise<boolean> {
+  await browser?.close();
+  if (child.exitCode !== null || child.signalCode !== null) return true;
+  child.kill("SIGTERM");
+  const quit = await exitedWithin(child, 10_000);
+  if (!quit) child.kill("SIGKILL");
+  return quit;
+}
+
+/** Fails unless the app quit by itself. A quit that hangs fails a test, as it would fail a person. */
+function quitOrFail(quit: boolean): void {
+  if (!quit) throw new Error("The app was still running 10 s after SIGTERM, and was killed");
+}
+
+/** Waits up to STEP_MS for `child` to quit by itself. */
+const quitsBy = (child: ChildProcess) => async () => {
+  if (!(await exitedWithin(child, STEP_MS)))
+    throw new Error(`The app was still running ${String(STEP_MS)} ms after it was to quit`);
+};
 
 /**
  * The calls the fake harness makes in the app on `userData` (ENGINEERING §2.2). Every app a test
@@ -367,11 +388,12 @@ export async function startApp(
     await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
     const opened = browser;
     const close = async () => {
-      await stop(child, opened);
+      const quit = await stop(child, opened);
       // A test that cues a failure reads the log itself.
       if (cues.APPLYCALM_FAIL === undefined) assertNoErrorsLogged(userData);
+      quitOrFail(quit);
     };
-    return { page, close };
+    return { page, close, quits: quitsBy(child) };
   } catch (error) {
     await stop(child, browser);
     throw error;
@@ -401,12 +423,13 @@ export async function startDevApp(
     const page = windowPage(browser);
     const opened = browser;
     const close = async () => {
-      await stop(child, opened);
+      const quit = await stop(child, opened);
       // A dev build keeps its data in a folder of its own (main.ts). A test that cues a failure
       // reads the log itself.
       if (cues.APPLYCALM_FAIL === undefined) assertNoErrorsLogged(`${userData} Dev`);
+      quitOrFail(quit);
     };
-    return { page, close };
+    return { page, close, quits: quitsBy(child) };
   } catch (error) {
     await stop(child, browser);
     throw error;
