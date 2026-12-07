@@ -79,6 +79,7 @@ const bridge: ApplyCalmBridge = {
   findCvEntries: async () => parseFindResult(await ipcRenderer.invoke(CHANNELS.findCvEntries)),
   confirmCodexProvider: async () =>
     parseFindResult(await ipcRenderer.invoke(CHANNELS.confirmCodexProvider)),
+  stopCvImport: () => done(CHANNELS.stopCvImport),
   saveCvImport: async (input) =>
     parseSaveResult(await ipcRenderer.invoke(CHANNELS.saveCvImport, input)),
   listCvs: async () => parseCvRows(await ipcRenderer.invoke(CHANNELS.listCvs)),

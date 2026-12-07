@@ -34,6 +34,7 @@ export function serveCvImport(window: BrowserWindow, text: i18n, flow: ImportFlo
   handle(window, CHANNELS.confirmCodexProvider, Schema.Undefined, () =>
     flow.confirmProvider(run.texts()),
   );
+  handle(window, CHANNELS.stopCvImport, Schema.Undefined, flow.stop);
   handle(window, CHANNELS.saveCvImport, ImportSaveSchema, flow.save);
   handle(window, CHANNELS.addCvFiles, DroppedFilesSchema, (files) => addDropped(run, files));
   handle(window, CHANNELS.removeCvFile, RowIdSchema, (id) => run.remove(id));

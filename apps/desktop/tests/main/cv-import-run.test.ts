@@ -27,22 +27,24 @@ const PROPOSAL: ImportProposal = {
   entries: [],
 };
 const runs = () => mkdtempSync(join(tmpdir(), "applycalm-import-runs-"));
+/** A run no one stops. */
+const going = () => new AbortController().signal;
 
 void test("the agent's proposal comes back, and the run's folder is gone after it", async () => {
   const folder = runs();
   const harness = fakeHarness([{ name: "ac_profile_import_propose", arguments: PROPOSAL }]);
-  const outcome = await findEntries(FILES, harness, folder);
+  const outcome = await findEntries(FILES, harness, folder, going());
   assert.deepEqual(outcome, { kind: "found", proposal: PROPOSAL });
   assert.deepEqual(readdirSync(folder), []);
 });
 
 void test("a turn that hands nothing back says so", async () => {
-  const outcome = await findEntries(FILES, fakeHarness([]), runs());
+  const outcome = await findEntries(FILES, fakeHarness([]), runs(), going());
   assert.deepEqual(outcome, { kind: "nothing" });
 });
 
 void test("a turn that fails before it hands anything back is not called empty", async () => {
-  const outcome = await findEntries(FILES, fakeHarness([], { ended: "failed" }), runs());
+  const outcome = await findEntries(FILES, fakeHarness([], { ended: "failed" }), runs(), going());
   assert.deepEqual(outcome, { kind: "refused", reason: "stopped" });
 });
 
@@ -51,7 +53,7 @@ void test("a proposal handed back before Codex stopped is kept, as the owner cho
   const harness = fakeHarness([{ name: "ac_profile_import_propose", arguments: PROPOSAL }], {
     stops: stopped,
   });
-  assert.deepEqual(await findEntries(FILES, harness, runs()), {
+  assert.deepEqual(await findEntries(FILES, harness, runs(), going()), {
     kind: "found",
     proposal: PROPOSAL,
   });
@@ -59,7 +61,7 @@ void test("a proposal handed back before Codex stopped is kept, as the owner cho
 
 void test("Codex stopping before a proposal refuses the run, as stopped", async () => {
   const harness = fakeHarness([], { stops: new CodexGone({ message: "Codex stopped" }) });
-  assert.deepEqual(await findEntries(FILES, harness, runs()), {
+  assert.deepEqual(await findEntries(FILES, harness, runs(), going()), {
     kind: "refused",
     reason: "stopped",
   });
@@ -68,7 +70,43 @@ void test("Codex stopping before a proposal refuses the run, as stopped", async 
 void test("a run Codex refuses over the person's provider names that provider", async () => {
   const provider = { name: "corp", address: "https://llm.example.com/v1" };
   const harness = fakeHarness([], { fails: new ProviderNotConfirmed(provider) });
-  assert.deepEqual(await findEntries(FILES, harness, runs()), { kind: "provider", provider });
+  assert.deepEqual(await findEntries(FILES, harness, runs(), going()), {
+    kind: "provider",
+    provider,
+  });
+});
+
+void test("a Stop ends a turn still at work, which stops, and keeps nothing it found", async () => {
+  const folder = runs();
+  const stop = new AbortController();
+  let interrupted = false;
+  // The tool has taken the proposal when the person presses Stop, and the turn goes on.
+  const released = (signal: AbortSignal) =>
+    new Promise<void>((resolve) => {
+      signal.addEventListener("abort", () => {
+        interrupted = true;
+        resolve();
+      });
+      stop.abort();
+    });
+  const harness = fakeHarness([{ name: "ac_profile_import_propose", arguments: PROPOSAL }], {
+    released,
+  });
+  assert.deepEqual(await findEntries(FILES, harness, folder, stop.signal), { kind: "cancelled" });
+  assert.ok(interrupted, "the turn went on after the Stop");
+  assert.deepEqual(readdirSync(folder), []);
+});
+
+void test("a Stop before the turn starts runs no turn", async () => {
+  const stop = new AbortController();
+  stop.abort();
+  let told = false;
+  const harness = fakeHarness([], {}, () => {
+    told = true;
+    return Promise.resolve();
+  });
+  assert.deepEqual(await findEntries(FILES, harness, runs(), stop.signal), { kind: "cancelled" });
+  assert.equal(told, false);
 });
 
 void test("each way Codex can refuse a run has a reason the page can show", () => {

@@ -6,9 +6,9 @@ Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 
 
 What `main` holds is in `docs/log/`.
 
-On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
+On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, and `cv/import/reading` of `import-stop` wait for the owner.
 
-Now: `job-own-lines` (Next 86): the work form names its limit.
+Now: `import-stop`: a Stop while the CV import sorts the files (Next 84).
 
 ## Next
 
@@ -95,9 +95,9 @@ Now: `job-own-lines` (Next 86): the work form names its limit.
 81. Show the agent's words when a CV import ends with no proposal (live run on 151): two of 21 imports on 2026-12-07 did, one with no tool call.
 82. Done (156).
 83. Fix the eight findings the council on #153 made outside it, listed under Dismissed in its text. The tool's words among them are rule 28.
-84. A Stop beside "Sorting into entries" ends the import's run, saving nothing (owner, 2026-12-07).
+84. Done (`import-stop`).
 85. Done (157).
-86. Done (`job-own-lines`).
+86. Done (159).
 87. Let Settings' `codex --version` (`readVersionLine`) stop with its probe; it has only Node's timer (157).
 88. Mirror the Arabic breadcrumb's chevron (`Icon pointing`). Show an entry's lines one to a line on My profile. Let the entry form keep a skill with a comma and take an import's longest text, as the job's form does (159).
 89. Tie a kept tailoring change to its line's text, not only its place, so a line added above moves nothing (159).
@@ -149,4 +149,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 My profile shows a job's own lines as its first row, with a form of its own.
+- 2026-12-07 A Stop beside the CV import's sorting line ends the run and stops Codex, keeping nothing.

@@ -15,7 +15,7 @@ import type { Harness } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { type ImportFileText, importTurn } from "@applycalm/harness-bridge/tools/import-task";
 import { startImportTools } from "@applycalm/harness-bridge/tools/server";
-import { Effect, Result } from "effect";
+import { Effect, type Exit, Fiber, Result } from "effect";
 import type { RefusedReason } from "../shared/import.ts";
 
 export type FindOutcome =
@@ -23,7 +23,9 @@ export type FindOutcome =
   | { readonly kind: "nothing" }
   | { readonly kind: "refused"; readonly reason: RefusedReason }
   /** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
-  | { readonly kind: "provider"; readonly provider: ConfirmedProvider };
+  | { readonly kind: "provider"; readonly provider: ConfirmedProvider }
+  /** The person pressed Stop. */
+  | { readonly kind: "cancelled" };
 
 /** Where a person's Codex sends its runs, as the lockdown reads it from their settings. */
 export type ConfirmedProvider = UserSetup["provider"];
@@ -50,12 +52,36 @@ export function reasonOf(error: unknown): RefusedReason {
 // How long the harness waits for the import tool. A proposal is checked and passed on at once.
 const TOOL_TIMEOUT_SEC = 60;
 
-/** Runs the agent's one turn on `files`, in a new folder under `runs` that is gone after it. */
+/** Runs `turn`, interrupted once `stop` aborts, and gives how it ended. */
+async function stoppable<A, E>(
+  turn: Effect.Effect<A, E>,
+  stop: AbortSignal,
+): Promise<Exit.Exit<A, E>> {
+  const fiber = Effect.runFork(turn);
+  const interrupt = () => {
+    void Effect.runPromise(Fiber.interrupt(fiber));
+  };
+  stop.addEventListener("abort", interrupt, { once: true });
+  // A Stop while the folder and the tools started came before anything listened for it.
+  if (stop.aborted) interrupt();
+  try {
+    return await Effect.runPromise(Fiber.await(fiber));
+  } finally {
+    stop.removeEventListener("abort", interrupt);
+  }
+}
+
+/**
+ * Runs the agent's one turn on `files`, in a new folder under `runs` that is gone after it.
+ * A Stop through `stop` ends the turn.
+ */
 export async function findEntries<E>(
   files: readonly ImportFileText[],
   harness: Harness<E>,
   runs: string,
+  stop: AbortSignal,
 ): Promise<FindOutcome> {
+  if (stop.aborted) return { kind: "cancelled" };
   const cwd = await mkdtemp(join(runs, "import-"));
   let found: ImportProposal | undefined;
   const tools = await startImportTools({
@@ -66,9 +92,13 @@ export async function findEntries<E>(
   });
   try {
     const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
-    const ended = await Effect.runPromise(
+    const exit = await stoppable(
       Effect.result(harness.runTurn({ ...importTurn(files), cwd, server })),
+      stop,
     );
+    // A Stop keeps nothing, even a proposal the tool took before it (owner, 2026-12-07).
+    if (stop.aborted) return { kind: "cancelled" };
+    const ended = await Effect.runPromise(exit);
     // A proposal the tool took is whole and checked, so it is kept however the turn ended after
     // it, Codex stopping included, as the owner chose on 2026-12-02.
     if (found !== undefined) return { kind: "found", proposal: found };

@@ -27,6 +27,7 @@ export function filesOf(rows: readonly CvFileRow[], running: boolean): ImportFil
 export function viewOf(result: FindResult, files: readonly ImportFile[]): ImportView {
   if (result.kind === "found") return { step: "review", review: result.review };
   if (result.kind === "nothing") return { step: "nothing", files };
+  if (result.kind === "cancelled") return { step: "ready", files };
   if (result.kind === "provider") return { step: "provider", files, provider: result.provider };
   const { reason } = result;
   // The main process asks its question about a provider; it never refuses a run over one.
