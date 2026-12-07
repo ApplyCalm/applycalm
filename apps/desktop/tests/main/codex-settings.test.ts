@@ -137,12 +137,14 @@ void test(
     const codex = join(folder, "made-up-codex");
     writeFileSync(
       codex,
-      '#!/bin/sh\necho $$ > "$PID_FILE.part" && mv "$PID_FILE.part" "$PID_FILE"\nexec sleep 30\n',
+      '#!/bin/sh\necho $$ > "$PID_FILE.part" && mv "$PID_FILE.part" "$PID_FILE"\nexec /bin/sleep 30\n',
     );
     chmodSync(codex, 0o755);
     const env = { PATH: process.env["PATH"] ?? "", PID_FILE: pidFile };
     const reading = Effect.runFork(bundledCatalog(codex, folder, env));
-    await until(() => existsSync(pidFile));
+    // A read that ends by itself, such as a made-up Codex that cannot start, fails here at once.
+    await until(() => existsSync(pidFile) || reading.pollUnsafe() !== undefined);
+    assert.equal(reading.pollUnsafe(), undefined);
     await Effect.runPromise(Fiber.interrupt(reading));
     const pid = Number(readFileSync(pidFile, "utf8").trim());
     await until(() => isGone(pid));
