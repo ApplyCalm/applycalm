@@ -97,9 +97,9 @@ const EntryDates = Schema.Struct({
   ),
 });
 
-// A start with no end prints as "to now" on a CV, and a certification keeps its one year as its
-// end (ARCHITECTURE §6.2), so an entry's one date goes in endDate (council on 153).
-void test("the import tool tells the agent how to write a date, that one date is an end, and that only a role still held ends in null", () =>
+// A start with no end prints as "to now" on a CV, so a finished entry's one date is its end, as the
+// owner chose on 2026-12-07 (ARCHITECTURE §6.2, council on 153).
+void test("the import tool tells the agent how to write a date, that a finished entry's one date is its end, and when an end is null", () =>
   withRun([ENGLISH], async (server) => {
     const reply = await (await connect(server)).call("tools/list", {});
     const [tool] = Schema.decodeUnknownSync(EntryDates)(reply.result).tools;
@@ -109,9 +109,14 @@ void test("the import tool tells the agent how to write a date, that one date is
       assert.match(date?.description ?? "", /in the digits 0 to 9, as 2021 or 2021-03/);
       assert.match(date?.description ?? "", /٢٠٢١/);
     }
-    assert.match(dates?.startDate.description ?? "", /one date, which goes in endDate/);
-    assert.match(dates?.endDate.description ?? "", /An entry with one date\b.* gives it here/);
-    assert.match(dates?.endDate.description ?? "", /null only when the person still holds/);
+    const [start, end] = [dates?.startDate.description ?? "", dates?.endDate.description ?? ""];
+    assert.match(start, /a finished entry with one date, which goes in endDate/);
+    assert.match(end, /A finished entry with one date\b.* gives it here/);
+    assert.match(
+      end,
+      /null when the person still holds it, as when the file says now, present, since or حتى الآن/,
+    );
+    assert.match(end, /and when the file gives no date at all/);
   }));
 
 void test("a proposal on the run's files reaches the run as the agent sent it", () =>

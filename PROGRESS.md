@@ -92,8 +92,8 @@ Now: #153 (`import-current-role`): the CV import tool says how to write a date. 
 78. Keep in `agentUsed` the effort and speed Codex says a turn used, not what the pick asked, so a config's Fast and a picked Standard differ (council and CodeRabbit on 151).
 79. Done (152, 153).
 80. Map a Codex reply to `client.request` or an event `runTurn` cannot read to a reason, as #152 does for the catalog, and give `codex debug models --bundled` a time limit (council on 152).
-81. Show the agent's words when a CV import ends with no proposal (live run on 151): one of nine imports on 2026-12-07 did, with no log of why.
-82. Make core's `Entry.endDate` comment say null means a role still held, as the printed CV, My profile and ARCHITECTURE §6.2 read it, and show the years in `JobYears` of a job with no start.
+81. Show the agent's words when a CV import ends with no proposal (live run on 151): two of 20 imports on 2026-12-07 did, one with no tool call.
+82. Show the year of a job dated by its end alone in `JobYears`, `JobEntries` and `OwnerLine`, and order `listEntries` by it (council on 153).
 
 ## Questions
 
@@ -142,4 +142,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 The CV import tool's dates now say how to write one in the digits 0 to 9, that an entry's one date is its end, and that only a role still held ends in null, so a role "to now" imports.
+- 2026-12-07 The CV import tool says how to write a date, and that a finished entry's one date is its end, so a role "to now" imports. The import places and matches an entry by that date, a year as the whole year.

@@ -16,9 +16,13 @@ const endOf = (month: string | null) => {
   return month.length === 4 ? `${month}-12` : month;
 };
 
+// An entry with one date keeps it as its end (ARCHITECTURE §6.2), so it starts there too.
+const firstOf = (dates: Dated) => dates.startDate ?? dates.endDate;
+
 function overlap(a: Dated, b: Dated): boolean {
-  if (a.startDate === null || b.startDate === null) return true;
-  return startOf(a.startDate) <= endOf(b.endDate) && startOf(b.startDate) <= endOf(a.endDate);
+  const [aFrom, bFrom] = [firstOf(a), firstOf(b)];
+  if (aFrom === null || bFrom === null) return true;
+  return startOf(aFrom) <= endOf(b.endDate) && startOf(bFrom) <= endOf(a.endDate);
 }
 
 /** The entry of My profile `found` is: one type, organisation and title, at dates that overlap. */
@@ -57,15 +61,18 @@ interface Placing {
 const UNDER_A_JOB: ReadonlySet<string> = new Set(["project", "achievement"]);
 
 function holds(job: Dated, entry: Dated): boolean {
-  if (job.startDate === null || entry.startDate === null) return false;
-  const month = startOf(entry.startDate);
-  return startOf(job.startDate) <= month && month <= endOf(job.endDate);
+  const [jobFrom, entryFrom] = [firstOf(job), firstOf(entry)];
+  if (jobFrom === null || entryFrom === null) return false;
+  const month = startOf(entryFrom);
+  return startOf(jobFrom) <= month && month <= endOf(job.endDate);
 }
 
-// The job that started last, one with no start date after all others, as My profile's migration
+// The job that started last, one with no date after all others, as My profile's migration
 // chooses the job an older entry joins.
-const startKey = (job: Placing) =>
-  job.dates.startDate === null ? "" : startOf(job.dates.startDate);
+const startKey = (job: Placing) => {
+  const from = firstOf(job.dates);
+  return from === null ? "" : startOf(from);
+};
 const latest = (jobs: readonly Placing[]) =>
   jobs.toSorted((a, b) => startKey(b).localeCompare(startKey(a)))[0];
 

@@ -20,11 +20,11 @@ export const ProposedEntry = Schema.Struct({
   title: named(200),
   startDate: Entry.fields.startDate.annotate({
     description:
-      "The year, or the year and month, the entry began, in the digits 0 to 9, as 2021 or 2021-03, even when the file writes ٢٠٢١. null when the file gives no start, as for an entry with one date, which goes in endDate.",
+      "The year, or the year and month, the entry began, in the digits 0 to 9, as 2021 or 2021-03, even when the file writes ٢٠٢١. null when the file gives no start, as for a finished entry with one date, which goes in endDate.",
   }),
   endDate: Entry.fields.endDate.annotate({
     description:
-      "The year, or the year and month, the entry ended, in the digits 0 to 9, as 2021 or 2021-03, even when the file writes ٢٠٢١. An entry with one date, such as a degree or a certificate, gives it here. null only when the person still holds it, as when the file says now, present or حتى الآن.",
+      "The year, or the year and month, the entry ended, in the digits 0 to 9, as 2021 or 2021-03, even when the file writes ٢٠٢١. A finished entry with one date, such as a degree, a certificate, an award or a project, gives it here. null when the person still holds it, as when the file says now, present, since or حتى الآن, and when the file gives no date at all.",
   }),
   bullets: atMost(text(1000), 30),
   skills: atMost(text(100), 50),
