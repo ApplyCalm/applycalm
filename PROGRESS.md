@@ -70,7 +70,7 @@ Now: `bar-takes-tab` (Next 52) waits for its pull request. Then the other small 
 56. Done.
 57. Done.
 58. Move `effect`, `@effect/sql-sqlite-node` and `@effect/platform-node` to 4.2.0 on or after 2026-12-05, when the three-day rule of `bunfig.toml` lets it in, as the owner chose on 2026-12-02.
-59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner. It happened again on 2026-12-07, on `main` too, with a second display attached and the comparison test reporting 49453 pixels.
+59. Find why one measured pass on 2026-12-03 saw every picture differ over its whole frame, its own comparison test too, when the two runs after it found only the pictures that wait for the owner. On 2026-12-07, with a second display attached, the comparison's own test reported 49453 pixels on `main` and on a branch alike; every picture differed on the branch, and on `main` the two passes ran out of time.
 60. Let the frame watch hear a frame's load that ends uncommitted while the frame stays, such as a 204 answer or a download. Electron tells of none, so on a page that never ends loading it holds a read to its limit.
 61. Done.
 62. Let an act change nothing when its turn ends during Playwright's own wait, up to `ACT_MS` (112).
