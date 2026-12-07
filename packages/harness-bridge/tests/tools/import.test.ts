@@ -80,6 +80,34 @@ void test("an import's server offers the one import tool, and nothing else", () 
     assert.deepEqual(names, ["ac_profile_import_propose"]);
   }));
 
+const Described = Schema.Struct({ description: Schema.optionalKey(Schema.String) });
+const EntryDates = Schema.Struct({
+  tools: Schema.Array(
+    Schema.Struct({
+      inputSchema: Schema.Struct({
+        properties: Schema.Struct({
+          entries: Schema.Struct({
+            items: Schema.Struct({
+              properties: Schema.Struct({ startDate: Described, endDate: Described }),
+            }),
+          }),
+        }),
+      }),
+    }),
+  ),
+});
+
+void test("the import tool tells the agent how to write a date, and that a role still held ends in null", () =>
+  withRun([ENGLISH], async (server) => {
+    const reply = await (await connect(server)).call("tools/list", {});
+    const [tool] = Schema.decodeUnknownSync(EntryDates)(reply.result).tools;
+    const dates = tool?.inputSchema.properties.entries.items.properties;
+    for (const date of [dates?.startDate, dates?.endDate]) {
+      assert.match(date?.description ?? "", /2021-03/);
+    }
+    assert.match(dates?.endDate.description ?? "", /null when the person still holds/);
+  }));
+
 void test("a proposal on the run's files reaches the run as the agent sent it", () =>
   withRun([ENGLISH, ARABIC], async (server, received) => {
     const answer = await propose(server, PROPOSAL);

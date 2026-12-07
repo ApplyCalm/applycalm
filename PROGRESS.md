@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: #152 (`catalog-unreadable`): a catalog ApplyCalm cannot read ends the run as Codex's. It waits on the owner.
+Now: #153 (`import-current-role`): the CV import tool says how to write a date. A tool definition (rule 28), so it waits on the owner.
 
 ## Next
 
@@ -17,7 +17,7 @@ Now: #152 (`catalog-unreadable`): a catalog ApplyCalm cannot read ends the run a
 3. Phase 1 step 1 starts with the design ([DESIGN.md](./docs/DESIGN.md)), then the checks marked "with the first app code" in [CHECKS.md](./docs/CHECKS.md). The design also chooses the logo's colours, with the app's light and dark palette, as the owner chose on 2026-11-30.
 4. Add the OpenSSF Scorecard workflow once the repository has a release to score.
 5. In the audit step in `.github/workflows/security.yml`, remove `--ignore=GHSA-g3hv-75wg-m249` once `electron-builder` depends on `minimatch` 11.0.1 or later, `--ignore=GHSA-c859-jr93-m5j4` once it depends on 11.0.8 or later, and `--ignore=GHSA-c6wh-w8c3-cv3g` once it depends on `glob` 15.0.0 or later.
-6. When Phase 1 builds the Codex profile, apply the findings in [spikes/codex-lockdown](./spikes/codex-lockdown/README.md). The owner chose on 2026-12-02 that ApplyCalm writes its own Codex client, which ARCHITECTURE §3.1 says.
+6. Done (`codex/lockdown.ts`).
 7. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
 8. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
 9. Before the browser or the guard ships, look again at two settings of a person's build: it accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages, and the `enableCookieEncryption` fuse is off, so the browser's sign-ins would be stored as plain text.
@@ -83,15 +83,16 @@ Now: #152 (`catalog-unreadable`): a catalog ApplyCalm cannot read ends the run a
 69. Mend, drawn first, what the measured pass's own measures found at the e2e waits on 2026-12-04: the feed's address cut at its beginning, a host and port read as a number in the machine's form, and axe on the CV import's switch and My profile's list.
 70. Give the tests of folder modes a Windows form before CI runs on Windows: they assert Unix modes, which Windows does not keep (council on 123).
 71. Done (130).
-72. Optional lockdown hardening without version pinning (council on 149): verify `thread/start`'s returned `sandbox` and `approvalPolicy`, or move `lockedCatalog` to an allow-list, if the owner wants extra runtime checks across Codex versions.
-73. Run Claude Code, OpenCode and Pi, each with its client, lockdown and sign-in check in a pull request of its own (rule 28), starting from T3 Code's driver for it. Antigravity, Grok Build and Kiro run nothing until their vendor can switch built-in tools off (ARCHITECTURE §3.2). Each CLI answered ACP's `initialize` on 2026-12-06, the desktop apps' copies too, and Claude Code answered its Agent SDK's.
+72. If the owner wants checks across Codex versions (council on 149): verify the `sandbox` and `approvalPolicy` that `thread/start` returns, or make `lockedCatalog` an allow-list.
+73. Run Claude Code, OpenCode and Pi, each with its client, lockdown and sign-in check in its own pull request (rule 28), from T3 Code's driver. Antigravity, Grok Build and Kiro run nothing until their vendor can switch built-in tools off (ARCHITECTURE §3.2). On 2026-12-06 each CLI and desktop app answered ACP's `initialize`, and Claude Code its Agent SDK's.
 74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
 75. For Windows builds (council on 150): a `.cmd` through `cmd.exe /d /s /c`, PowerShell by full path, Codex's own install folder, a saved Codex path as `.exe` only, and the Install test off `%LOCALAPPDATA%`.
 76. Find why `probeCodexOverview`'s test (`codex-settings.test.ts`) twice passed 20 s under `bun run check` on 2026-12-06, though it takes 300 ms alone.
 77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it (council on `t3-provider-parity`).
 78. Keep in `agentUsed` the effort and speed Codex says a turn used, not what the pick asked, so a config's Fast and a picked Standard differ (council and CodeRabbit on 151).
-79. Fix the three bugs a run on the owner's Codex found on 2026-12-07, listed on 151: the catalog's decode (#152), a CV's current role (rule 28) and the snapshot answers no in-app test reads.
-80. Map each Codex answer ApplyCalm cannot read to a reason, as #152 does for the catalog. A reply to `client.request` or an event `runTurn` reads still rises as the app's own error. Give `codex debug models --bundled` a time limit too (council on 152).
+79. Done (152, 153).
+80. Map a Codex reply to `client.request` or an event `runTurn` cannot read to a reason, as #152 does for the catalog, and give `codex debug models --bundled` a time limit (council on 152).
+81. Show the agent's words when a CV import ends with no proposal (live run on 151): one of nine imports on 2026-12-07 did, with no log of why.
 
 ## Questions
 
@@ -140,4 +141,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-07 A catalog Codex prints that ApplyCalm cannot read now ends the run as stopped, not as an error that escapes.
+- 2026-12-07 The CV import tool's dates now say how to write one, and that a role the person still holds ends in null, so a CV with a role "to now" imports.

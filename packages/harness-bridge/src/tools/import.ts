@@ -18,8 +18,14 @@ export const ProposedEntry = Schema.Struct({
   type: Entry.fields.type,
   org: text(200),
   title: named(200),
-  startDate: Entry.fields.startDate,
-  endDate: Entry.fields.endDate,
+  startDate: Entry.fields.startDate.annotate({
+    description:
+      "The year, or the year and month, the entry began, as 2021 or 2021-03. null when the file gives no date.",
+  }),
+  endDate: Entry.fields.endDate.annotate({
+    description:
+      "The year, or the year and month, the entry ended, as 2021 or 2021-03. null when the person still holds it, as when the file says now or present, and when the file gives one date only.",
+  }),
   bullets: atMost(text(1000), 30),
   skills: atMost(text(100), 50),
   /** Two or more names when the agent merged one entry that several files share. */
