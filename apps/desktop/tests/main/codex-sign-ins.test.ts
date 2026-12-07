@@ -92,3 +92,28 @@ void test("no sign-in to the account starts while Remove runs, and one may start
   assert.equal(await again, "cancelled");
   assert.deepEqual(ended, ["again"]);
 });
+
+void test("no sign-in to the account starts until every Remove of it has ended, though the first one failed", async () => {
+  const signIns = codexSignIns();
+  const second = Promise.withResolvers<void>();
+  let started = false;
+  const late = (signal: AbortSignal) => {
+    started = true;
+    return waiting([], "late")(signal);
+  };
+  const removingStill = signIns.removing(WORK, () => second.promise);
+  await assert.rejects(
+    signIns.removing(WORK, async () => {
+      throw new Error("The home could not be deleted.");
+    }),
+  );
+  const refused = signIns.run(WORK, late);
+  assert.equal(started, false);
+  await assert.rejects(refused, { message: /is being removed/ });
+  second.resolve();
+  await removingStill;
+  const again = signIns.run(WORK, late);
+  signIns.cancel();
+  assert.equal(await again, "cancelled");
+  assert.equal(started, true);
+});

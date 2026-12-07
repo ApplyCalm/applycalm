@@ -18,7 +18,8 @@ export interface CodexSignIns {
   readonly cancel: () => void;
   /**
    * Ends every sign-in to `account`, and waits until each has ended, a cancelled one still ending
-   * included. Then runs `remove`, and refuses a sign-in to `account` until `remove` has ended.
+   * included. Then runs `remove`, and refuses a sign-in to `account` until every Remove of it has
+   * ended.
    */
   readonly removing: <T>(account: string, remove: () => Promise<T>) => Promise<T>;
 }
@@ -27,10 +28,11 @@ export function codexSignIns(): CodexSignIns {
   let running: Running | undefined;
   // A cancelled sign-in may still hold its home after a newer one has started.
   const unfinished = new Set<Running>();
-  const removed = new Set<string>();
+  // How many Removes of each account are running. A sign-in is refused until the last has ended.
+  const removals = new Map<string, number>();
   return {
     run: async (account, signIn) => {
-      if (account !== null && removed.has(account))
+      if (account !== null && removals.has(account))
         throw new Error(`Codex account ${account} is being removed.`);
       running?.controller.abort();
       const controller = new AbortController();
@@ -47,7 +49,7 @@ export function codexSignIns(): CodexSignIns {
     },
     cancel: () => running?.controller.abort(),
     removing: async (account, remove) => {
-      removed.add(account);
+      removals.set(account, (removals.get(account) ?? 0) + 1);
       try {
         const ending = [...unfinished].filter((signIn) => signIn.account === account);
         for (const signIn of ending) signIn.controller.abort();
@@ -55,7 +57,9 @@ export function codexSignIns(): CodexSignIns {
         await Promise.allSettled(ending.map((signIn) => signIn.finished));
         return await remove();
       } finally {
-        removed.delete(account);
+        const left = (removals.get(account) ?? 1) - 1;
+        if (left === 0) removals.delete(account);
+        else removals.set(account, left);
       }
     },
   };

@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: 151 (`t3-provider-parity`, on 150): reasoning effort, several Codex accounts and handing an application to another agent (owner, 2026-12-06). Both wait on the owner. CI passes. CodeRabbit's 14 threads are fixed or answered. A run on the owner's Codex on 2026-12-07 found Next 79.
+Now: 151 (`t3-provider-parity`, on 150): reasoning effort, several Codex accounts and handing an application to another agent (owner, 2026-12-06). Both wait on the owner. CI passes. CodeRabbit's 15 threads are fixed or answered. A run on the owner's Codex on 2026-12-07 found Next 79.
 
 ## Next
 
@@ -90,7 +90,7 @@ Now: 151 (`t3-provider-parity`, on 150): reasoning effort, several Codex account
 76. Find why `probeCodexOverview`'s test (`codex-settings.test.ts`) twice passed 20 s under `bun run check` on 2026-12-06, though it takes 300 ms alone.
 77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it (council on `t3-provider-parity`).
 78. Keep in `agentUsed` the effort and speed Codex says a turn used, not what the pick asked, so a config's Fast and a picked Standard differ (council and CodeRabbit on 151).
-79. Fix the three bugs a run on the owner's Codex found on 2026-12-07, listed on 151: the catalog's decode, a CV's current role (rule 28) and the snapshot answers no in-app test reads.
+79. Fix the three bugs a run on the owner's Codex found on 2026-12-07, listed on 151: the catalog's decode (#152), a CV's current role (rule 28) and the snapshot answers no in-app test reads.
 
 ## Questions
 
