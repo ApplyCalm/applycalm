@@ -21,12 +21,24 @@ export class NoModel extends Data.TaggedError("NoModel")<{}> {}
 export const parseCodexVersion = (printed: string): string =>
   printed.trim().replace(/^codex-cli(?:\s+|$)/i, "");
 
+// How long `codex --version` may take, on the run's clock. A stopped run stops the command too.
+const VERSION_MS = 5000;
+
 /** Runs `codex --version` and accepts any installed version. Fails only if Codex cannot run. */
 export const codexInstalled = (program: string, env: Readonly<Record<string, string>>) =>
   Effect.tryPromise({
-    try: () => promisify(execFile)(program, ["--version"], { env, timeout: 5000 }),
+    try: (signal) => promisify(execFile)(program, ["--version"], { env, signal }),
     catch: (error) => new CodexNotFound({ message: String(error) }),
-  }).pipe(Effect.map((printed) => parseCodexVersion(printed.stdout)));
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: VERSION_MS,
+      orElse: () =>
+        Effect.fail(
+          new CodexNotFound({ message: `No answer to --version in ${String(VERSION_MS)} ms` }),
+        ),
+    }),
+    Effect.map((printed) => parseCodexVersion(printed.stdout)),
+  );
 
 const AccountAnswer = Schema.Struct({
   account: Schema.NullOr(Schema.Struct({ type: Schema.String })),

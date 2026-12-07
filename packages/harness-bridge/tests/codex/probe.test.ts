@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { Effect } from "effect";
+import { Cause, Effect, Exit, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 import { makeCodexClient } from "../../src/codex/client.ts";
 import {
   codexInstalled,
@@ -13,6 +16,7 @@ import {
   probeCodex,
   startCodexChatGptLogin,
 } from "../../src/codex/probe.ts";
+import { isGone, until } from "./processes.ts";
 import { onSession, readSession, replaySession } from "./replay.ts";
 
 // The sessions were recorded from Codex in stand-in homes, with the network shut.
@@ -219,6 +223,64 @@ void test("codexInstalled accepts any installed version and fails only when miss
     Effect.flip(codexInstalled(join(here, "no-such-codex-binary"), env)),
   );
   assert.ok(missing instanceof CodexNotFound, String(missing));
+});
+
+/**
+ * Checks a made-up Codex whose `--version` hangs, and once it runs, moves the clock past the time
+ * limit or stops the check. The command marks a SIGTERM, and ends by itself in under 5 s, so one
+ * left running cannot pass. It waits in short sleeps: macOS's sh can hold a trap until a long
+ * `wait` ends. Answers how the check ended, once the command is gone.
+ */
+async function hangOnVersion(then: "time limit" | "stop") {
+  const bin = mkdtempSync(join(tmpdir(), "applycalm-version-"));
+  try {
+    const program = join(bin, "codex");
+    writeFileSync(
+      program,
+      [
+        "#!/bin/sh",
+        'here=$(dirname "$0")',
+        "trap 'touch \"$here/stopped\"; exit 143' TERM",
+        'echo $$ > "$here/pid.part" && mv "$here/pid.part" "$here/pid"',
+        "i=0",
+        'while [ "$i" -lt 35 ]; do /bin/sleep 0.1; i=$((i + 1)); done',
+        "echo codex-cli 0.1.0",
+        "",
+      ].join("\n"),
+    );
+    chmodSync(program, 0o755);
+    const pidFile = join(bin, "pid");
+    const ended = await Effect.runPromise(
+      Effect.gen(function* () {
+        const checking = yield* Effect.forkChild(
+          codexInstalled(program, { PATH: "/usr/bin:/bin" }),
+        );
+        yield* Effect.promise(() =>
+          until(() => existsSync(pidFile) || checking.pollUnsafe() !== undefined),
+        );
+        yield* then === "time limit" ? TestClock.adjust("5 seconds") : Fiber.interrupt(checking);
+        return yield* Fiber.await(checking);
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+    await until(() => isGone(Number(readFileSync(pidFile, "utf8").trim())));
+    return { ended, stopped: existsSync(join(bin, "stopped")) };
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+}
+
+void test("a `codex --version` that does not answer in 5 s fails as no Codex, and stops", async () => {
+  const { ended, stopped } = await hangOnVersion("time limit");
+  const failure = Exit.isFailure(ended) ? Cause.squash(ended.cause) : undefined;
+  assert.ok(failure instanceof CodexNotFound, String(ended));
+  assert.match(failure.message, /^No answer to --version in 5000 ms$/);
+  assert.equal(stopped, true);
+});
+
+void test("a run stopped while `codex --version` runs stops that command", async () => {
+  const { ended, stopped } = await hangOnVersion("stop");
+  assert.ok(Exit.isFailure(ended) && Cause.hasInterruptsOnly(ended.cause), String(ended));
+  assert.equal(stopped, true);
 });
 
 /** The default-model recording, with the person's config naming `config` instead of nothing. */

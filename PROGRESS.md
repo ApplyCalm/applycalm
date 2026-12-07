@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: `end-date-years`: answer the council on #156 (Next 82), then Next 85 on `version-stop`.
+Now: `version-stop`: a stopped run stops `codex --version` (Next 85).
 
 ## Next
 
@@ -96,7 +96,7 @@ Now: `end-date-years`: answer the council on #156 (Next 82), then Next 85 on `ve
 82. Done (156).
 83. Fix what the council on #153 found outside it, listed under Dismissed in its text: a certificate renewal, `roleId` in matching, two jobs joining one undated job, an end past the stored end, a start after the end, a title-only edit's month, an undated job opening as current, and منذ and حاليًا in the tool's words (rule 28).
 84. Let a CV import stop during its catalog read: `findEntries` (`cv-import-run.ts`) cannot be interrupted (council on 155).
-85. Give `codexInstalled`'s `codex --version` (`probe.ts`) the run's signal (council on 155).
+85. Done (157).
 86. Show on My profile the bullets an import kept on a job itself, not "No entries yet" (156).
 
 ## Questions
@@ -146,4 +146,5 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-07 A stopped run stops Codex's `--version` check, and its 5 s limit runs on the run's clock.
 - 2026-12-07 A job dated by its end alone shows that year on the import's review, My profile and its entry forms, and sorts by it.
