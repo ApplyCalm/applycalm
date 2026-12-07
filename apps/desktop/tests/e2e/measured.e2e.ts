@@ -2,15 +2,15 @@
 // window size, in light and dark, in English and Arabic. It keeps a picture of each in
 // apps/desktop/dist/e2e/shots for the owner, with review.html, a page of those that wait.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { after, describe, test } from "node:test";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
 import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
 import { measure, measureWithParts, mirrorFaults, watchProblems } from "./measure.ts";
-import { approvalFault, approvedPicture, pictureChange, stillPage } from "./pictures.ts";
-import { type Kept, takePicture, writeReview } from "./pictures.ts";
+import { approvalFault, approvedFile, approvedPicture, pictureChange } from "./pictures.ts";
+import { type Kept, stillPage, takePicture, writeReview } from "./pictures.ts";
 import { liesOver, type Part } from "./page-facts.ts";
 import { faintFieldFaults, layeredFields, plantFaintFields } from "./plants.ts";
 
@@ -132,7 +132,10 @@ const SCREENS = [
   "error-lost/answers",
 ] as const;
 const LANGUAGES = ["en", "ar"] as const;
+const ENGLISH = { language: "en", appearance: "light" } as const;
 const kept: Kept = { folder: freshFolder("shots"), taken: [] };
+/** How many pictures a whole pass takes: each screen at each size, in two languages, light and dark. */
+const PICTURES = SCREENS.length * SIZES.length * LANGUAGES.length * 2;
 
 interface Measured {
   readonly faults: readonly string[];
@@ -196,7 +199,7 @@ async function measureLanguage(
 // Keep peak apps at 2 on <6-core machines and 4 on 6+ cores, matching scripts/e2e.ts.
 void describe("measured appearances", { concurrency: availableParallelism() >= 6 }, () => {
   // Also after a pass that failed: the page is how the owner reads what it found.
-  after(() => void writeReview(kept, SCREENS.length * SIZES.length * LANGUAGES.length * 2));
+  after(() => void writeReview(kept, PICTURES));
   for (const appearance of ["light", "dark"] as const) {
     void test(`every preview page passes the measured pass in ${appearance}`, LIMIT, async (t) => {
       const stop = new AbortController();
@@ -308,10 +311,7 @@ function plantFaults(): void {
 }
 
 void test("the measured pass reports each fault planted in a page", LIMIT, async () => {
-  const app = await startApp(freshFolder("measured-planted"), {
-    language: "en",
-    appearance: "light",
-  });
+  const app = await startApp(freshFolder("measured-planted"), ENGLISH);
   try {
     const problems = watchProblems(app.page);
     await setPageSize(app.page, SIZES[0]);
@@ -380,10 +380,7 @@ void test(
   "the picture comparison reports a picture that differs from its approved one",
   LIMIT,
   async () => {
-    const app = await startApp(freshFolder("measured-compare"), {
-      language: "en",
-      appearance: "light",
-    });
+    const app = await startApp(freshFolder("measured-compare"), ENGLISH);
     try {
       await setPageSize(app.page, SIZES[0]);
       await openScreen(app.page, "workspace/kestrel");
@@ -410,10 +407,7 @@ void test(
 );
 
 void test("the pass keeps a page of the pictures that wait", LIMIT, async () => {
-  const app = await startApp(freshFolder("measured-review"), {
-    language: "en",
-    appearance: "light",
-  });
+  const app = await startApp(freshFolder("measured-review"), ENGLISH);
   try {
     await setPageSize(app.page, SIZES[0]);
     await openScreen(app.page, "workspace/kestrel");
@@ -421,12 +415,25 @@ void test("the pass keeps a page of the pictures that wait", LIMIT, async () => 
     // Another screen's approved picture, so this one differs from it on every machine.
     for (const name of ["workspace/nowhere-en-light-usual", "workspace/saffron-en-light-usual"])
       assert.equal((await takePicture(app.page, own, name)).length, 1);
-    const page = readFileSync(writeReview(own, 3), "utf8");
+    const file = writeReview(own, 3);
+    assert.equal(file, join(own.folder, "review.html"));
+    const page = readFileSync(file, "utf8");
     assert.match(page, /took 2 of its 3 pictures.*2 wait.*1 differ.*1 have none/s);
-    const links = [...page.matchAll(/ src="([^"]+)"/g)].map(([, link]) => decodeURI(link ?? ""));
-    // The new picture once; the changed one beside its approved picture, and both laid over each other.
-    assert.equal(links.length, 5);
-    for (const link of links) assert.ok(existsSync(join(own.folder, link)), link);
+    const links = [...page.matchAll(/ (?:src|href)="([^"#]+)"/g)].map(([, link]) =>
+      resolve(own.folder, decodeURIComponent(link ?? "")),
+    );
+    // The new picture and its link; the changed one and its approved picture, each also linked
+    // and laid over the other.
+    assert.equal(links.length, 8);
+    const now = ["nowhere", "saffron"].map((screen) =>
+      join(own.folder, "workspace", `${screen}-en-light-usual.png`),
+    );
+    const files = [...now, approvedFile("workspace/saffron-en-light-usual")];
+    assert.deepEqual(new Set(links), new Set(files));
+    // The pass above wrote its own page, of every picture it took.
+    const whole = kept.taken.length === PICTURES ? "" : ` of its ${PICTURES}`;
+    const passed = readFileSync(join(kept.folder, "review.html"), "utf8");
+    assert.ok(passed.includes(`The measured pass took ${kept.taken.length}${whole} pictures`));
   } finally {
     await app.close();
   }

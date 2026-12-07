@@ -9,7 +9,8 @@ import { reviewPage, type Taken } from "./review-page.ts";
 const docs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "docs");
 const folder = join(docs, "design", "approved");
 
-const approvedFile = (name: string): string => join(folder, `${name}.webp`);
+/** Where the approved picture of a name lies, if there is one. */
+export const approvedFile = (name: string): string => join(folder, `${name}.webp`);
 
 /** The approved picture of a name such as `workspace/kestrel-en-light-usual`. */
 export function approvedPicture(name: string): Buffer {
