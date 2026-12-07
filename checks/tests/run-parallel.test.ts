@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-import { existsSync, rmSync } from "node:fs";
-import { resolve } from "node:path";
+import { chmodSync, existsSync, rmSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { runAll, runInOwnTemp, type Task } from "../run-parallel.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "fixtures", "echo-exit.ts");
 const LEAVES = resolve(import.meta.dirname, "fixtures", "leave-temp.ts");
+const LOCKS = resolve(import.meta.dirname, "fixtures", "lock-temp.ts");
+// One folder the fixture made under the temporary folder, as it printed it, and nothing else.
+const ONE_FOLDER = /^\/\S*\/applycalm-(left|locked)-[^/\s]+$/;
 
 const childTask = (name: string, out: string, err: string, code: number): Task => ({
   name,
@@ -41,9 +44,45 @@ void test("runInOwnTemp removes the temporary folders its tasks leave", async ()
     { name: "leaves", command: process.execPath, args: [LEAVES] },
   ]);
   const left = result?.output.trim() ?? "";
-  const stayed = existsSync(left);
-  rmSync(left, { recursive: true, force: true });
   assert.equal(result?.code, 0);
-  assert.match(left, /applycalm-left-/);
-  assert.equal(stayed, false);
+  assert.match(left, ONE_FOLDER);
+  const stayed = { folder: existsSync(left), temp: existsSync(dirname(left)) };
+  rmSync(left, { recursive: true, force: true });
+  assert.deepEqual(stayed, { folder: false, temp: false });
+});
+
+void test("runAll reports a command that cannot start as a failed task, after the others end", async () => {
+  const results = await runAll([
+    { name: "missing", command: "/nonexistent/no-such-program", args: [] },
+    childTask("ok", "fine", "", 0),
+  ]);
+  assert.equal(results[0]?.name, "missing");
+  assert.notEqual(results[0]?.code, 0);
+  assert.match(results[0]?.output ?? "", /no-such-program/);
+  assert.equal(results[1]?.code, 0);
+});
+
+void test("runInOwnTemp keeps every task's result when it cannot remove its folder, and fails", async () => {
+  const results = await runInOwnTemp([
+    { name: "locks", command: process.execPath, args: [LOCKS] },
+    childTask("broken", "", "broken", 2),
+  ]);
+  const locked = results[0]?.output.trim() ?? "";
+  assert.match(locked, ONE_FOLDER);
+  chmodSync(locked, 0o700);
+  rmSync(locked, { recursive: true, force: true });
+  const temp = dirname(locked);
+  assert.match(temp, /\/applycalm-tests-[^/]+$/);
+  rmSync(temp, { recursive: true, force: true });
+  assert.deepEqual(
+    results.map(({ name, code }) => ({ name, code })),
+    [
+      { name: "locks", code: 0 },
+      { name: "broken", code: 2 },
+      { name: "temporary folder", code: 1 },
+    ],
+  );
+  assert.match(results[1]?.output ?? "", /broken/);
+  assert.match(results[2]?.output ?? "", /applycalm-tests-/);
+  assert.match(results[2]?.output ?? "", /\bE[A-Z]+\b/);
 });
