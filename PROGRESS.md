@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, so Claude's own choices are under Questions 9 to 39. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity` wait for the owner.
 
-Now: 151 (`t3-provider-parity`, on 150): reasoning effort, several Codex accounts and handing an application to another agent (owner, 2026-12-06). Both wait on the owner. CI passes. CodeRabbit's 15 threads are fixed or answered. A run on the owner's Codex on 2026-12-07 found Next 79.
+Now: `catalog-unreadable`: a catalog Codex prints that ApplyCalm cannot read ends the run as Codex's (2026-12-07).
 
 ## Next
 
@@ -139,4 +139,5 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-07 A catalog Codex prints that ApplyCalm cannot read now ends the run as stopped, not as an error that escapes.
 - 2026-12-07 The Workspace's message box picks the agent for each application, as T3 Code's model picker does: the Codex account, model, reasoning and speed, from the account's own catalog. A pick applies from the next turn, and the feed says when another agent took the application over. The three-reviewer council's findings are fixed, or answered on the pull request.
