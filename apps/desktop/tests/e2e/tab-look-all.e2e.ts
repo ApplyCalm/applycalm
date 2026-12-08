@@ -23,7 +23,12 @@ const readSeen = Schema.decodeUnknownSync(
     followed: Marked,
     ownAgain: Marked,
     over: Marked,
-    closing: Schema.Struct({ closedHeld: Tabs, closedFree: Tabs, kept: Schema.Boolean }),
+    closing: Schema.Struct({
+      closedHeld: Tabs,
+      closedFree: Tabs,
+      closedAsTold: Tabs,
+      atEnd: Schema.Struct({ kept: Schema.Boolean, pictured: Schema.Boolean }),
+    }),
   }),
 );
 // The run, started once for the tests below.
@@ -85,9 +90,12 @@ void test(
   LIMIT,
   async () => {
     const told = { looks: ["light", "light"], dark: [false, false], held: [true, true] };
-    // The tab that closed was one the look held, and then one on System. A look asked for the
-    // first as its session ended went to no other tab.
-    assert.deepEqual((await seen()).closing, { closedHeld: told, closedFree: told, kept: true });
+    // The tab that closed was one the look held, then one on System, then one the look held
+    // where the look for every tab was asked first as its session ended. A look asked for the
+    // first as its session ended went to no other tab, and no other tab's picture came for it.
+    const atEnd = { kept: true, pictured: false };
+    const closed = { closedHeld: told, closedFree: told, closedAsTold: told };
+    assert.deepEqual((await seen()).closing, { ...closed, atEnd });
   },
 );
 

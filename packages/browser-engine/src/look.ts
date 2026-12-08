@@ -170,12 +170,18 @@ const readShot = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.String })
 /**
  * The picture through `debuggee`, or none when the page's renderer goes first. A capture left on
  * its way then would answer only when a page next draws, long after it was asked for.
+ *
+ * A tab that is closing lets a debugger attach until it is gone, and a picture asked of it ends
+ * the whole app. It refuses any other command, so each picture asks one first, also through a
+ * debugger that another picture or a look attached a moment ago.
  */
 async function shotThrough(page: WebContents, debuggee: Debugger): Promise<string | undefined> {
   const stop = new AbortController();
   try {
     const gone = once(page, "render-process-gone", { signal: stop.signal });
-    const capture = debuggee.sendCommand("Page.captureScreenshot", { format: "png" });
+    const capture = debuggee
+      .sendCommand(ANSWERS)
+      .then(() => debuggee.sendCommand("Page.captureScreenshot", { format: "png" }));
     const shot: unknown = await Promise.race([capture, gone.then(() => undefined)]);
     return shot === undefined ? undefined : readShot(shot).data;
   } finally {
@@ -195,13 +201,9 @@ export async function pictureOf(page: WebContents): Promise<string | undefined> 
   // A chosen look that nothing holds is in the turn after Chromium ended the tab's session. The
   // tab may be closing, so nothing attaches for a picture, and the look takes it back a turn on.
   if (looks.has(page) && !holdings.has(page)) return undefined;
-  const held = holdings.get(page);
-  const holding = held ?? take(page, false);
+  const holding = holdings.get(page) ?? take(page, false);
   shots.set(holding, (shots.get(holding) ?? 0) + 1);
   try {
-    // A tab that is closing lets a debugger attach until it is gone, and a picture asked of it
-    // ends the whole app. It refuses any other command, so one attached just now asks that first.
-    if (held === undefined) await holding.debuggee.sendCommand(ANSWERS);
     return await shotThrough(page, holding.debuggee);
   } catch (cause) {
     if (holdings.get(page) === holding) throw cause;

@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- A made-up page that follows the colour scheme its browser tells it, and says in its title
      which one that is, at load and at each change. A test reads the title in the app's tab strip,
-     so it learns what the tab told the page without asking the page anything. -->
+     so it learns what the tab told the page without asking the page anything. Its last line
+     lists every scheme it was told, in order, for a test that reads the page as the agent does. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -18,10 +19,15 @@
   <body>
     <h1>Opening hours at Orchard Lane</h1>
     <p>The garden office is open on weekdays from nine to five.</p>
+    <p id="told"></p>
     <script>
       const dark = matchMedia("(prefers-color-scheme: dark)");
+      const all = [];
       const say = () => {
-        document.title = dark.matches ? "Told dark" : "Told light";
+        const now = dark.matches ? "dark" : "light";
+        all.push(now);
+        document.title = "Told " + now;
+        document.getElementById("told").textContent = "Schemes told: " + all.join(", ") + ".";
       };
       dark.addEventListener("change", say);
       say();

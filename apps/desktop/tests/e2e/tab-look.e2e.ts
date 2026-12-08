@@ -170,9 +170,9 @@ void test(
     assert.deepEqual(closing, { byRelay: [true], reached: true, held: [true] });
     // After a tab closed with a telling on its way, and five closed as soon as they opened.
     assert.deepEqual(whileTold, [true]);
-    // A tab that closed with a picture of its page on its way gave none, and none again when
-    // asked between the end of its session and its own end: a light tab, then one on System.
-    assert.deepEqual(whilePictured, ["none", "none", "none", "none"]);
+    // A tab that closed with a picture of its page on its way gave none, and none to each of two
+    // asked at once between the end of its session and its own end: a light tab, then one on System.
+    assert.deepEqual(whilePictured, ["none", "none", "none", "none", "none", "none"]);
   },
 );
 

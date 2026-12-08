@@ -176,8 +176,40 @@ void test(
       await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
       // The app is light, and the reader's own scheme is light, so only the look says dark.
       await shown(page.getByRole("button", { name: "Told dark", exact: true }));
+      // The page lists each scheme it was told, and the agent read it with the reader connected.
       const [read] = heard(userData, "ac_browser_snapshot");
       assert.match(JSON.stringify(read), /Opening hours at Orchard Lane/);
+      assert.match(JSON.stringify(read), /Schemes told: dark\./);
+      await page.getByRole("button", { name: say("composer.stop") }).click();
+      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// A tab is made for the agent's first read, before any page opened. The look it starts in tells
+// the page area of no page, so the pane goes on saying that none is open.
+void test(
+  "with Dark for the browser's pages, a read before any page opened leaves the pane on no page",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("job-run-dark-no-page");
+    const link = forms.pageUrl("told-scheme");
+    const turns = [{ calls: firstTurnCalls(link).slice(1, 3), waits: true }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const settings = { language: "en", appearance: "light", browserLook: "dark" } as const;
+    const app = await startApp(userData, settings);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, link);
+      // The job is kept after the read, so the tab has been made by now.
+      await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+      assert.equal(heard(userData, "ac_browser_snapshot").length, 1);
+      await shown(page.getByText(say("browser.noPage")));
+      const more = page.getByRole("button", { name: say("browser.more"), exact: true });
+      assert.equal(await more.isDisabled(), true);
       await page.getByRole("button", { name: say("composer.stop") }).click();
       await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
     } finally {
