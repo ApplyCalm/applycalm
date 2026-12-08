@@ -174,7 +174,7 @@ const CHROME =
   /^Mozilla\/5\.0 \([^)]+\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/\d+\.0\.0\.0 Safari\/537\.36$/;
 
 void test(
-  "the tab says it is Chrome in each request, in its page and in a shared worker, and the app's own page does not",
+  "the tab says it is Chrome in each request, in its page, a frame and a shared worker, and the app's own page does not",
   LIMIT,
   async () => {
     const app = await startApp(freshFolder("browser-agent"), {
@@ -186,7 +186,7 @@ void test(
       const address = app.page.getByRole("textbox", { name: "Address" });
       await address.fill(forms.pageUrl("who-asks"));
       await address.press("Enter");
-      await shown(app.page.getByRole("button", { name: "Page and worker asked" }));
+      await shown(app.page.getByRole("button", { name: "Page, frame and worker asked" }));
       const seen = forms.requests.slice(before);
       const load = seen.find((request) => request.path === "/who-asks");
       const asked = (start: string) => seen.find((request) => request.path.startsWith(start));
@@ -201,6 +201,7 @@ void test(
           pageAsked: asked("/said/page/")?.agent,
           workerAsked: asked("/said/worker/")?.agent,
           workerFile: asked("/who-asks-worker.js")?.agent,
+          frame: asked("/account")?.agent,
         },
         {
           page: load?.agent,
@@ -208,11 +209,16 @@ void test(
           pageAsked: load?.agent,
           workerAsked: load?.agent,
           workerFile: load?.agent,
+          frame: load?.agent,
         },
       );
-      // The page's load names the brands that Chromium itself names on the page's own requests.
-      assert.match(load?.brands ?? "", /"Chromium";v="\d+"/);
-      assert.equal(load?.brands, asked("/said/page/")?.brands);
+      // The page's load and its frame's carry the three hints that Chromium itself puts on the
+      // page's own requests.
+      const own = asked("/said/page/")?.hints;
+      assert.match(own?.[0] ?? "", /"Chromium";v="\d+"/);
+      assert.match(own?.slice(1).join(" ") ?? "", /^\?0 "(macOS|Windows|Linux)"$/);
+      assert.deepEqual(load?.hints, own);
+      assert.deepEqual(asked("/account")?.hints, own);
       assert.match(await app.page.evaluate(() => navigator.userAgent), /Electron\//);
     } finally {
       await app.close();

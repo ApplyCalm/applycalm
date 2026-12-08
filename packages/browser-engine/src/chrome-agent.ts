@@ -31,7 +31,8 @@ export function clientHints(chromeVersion: string, platform: string): Record<str
   };
 }
 
-const LOCAL = /^(localhost|.+\.localhost|\[::1\]|127\.\d+\.\d+\.\d+)$/;
+// A name may end in a dot, which Chromium takes as the same name.
+const LOCAL = /^((localhost|.+\.localhost)\.?|\[::1\]|127\.\d+\.\d+\.\d+)$/;
 
 /** Whether Chromium sends client hints to `address`: https, or http on this computer. */
 function trusted(address: string): boolean {
@@ -61,20 +62,29 @@ export function hintsFor(
   return has || !trusted(request.url) ? undefined : hints;
 }
 
+const CHROME = /\(KHTML, like Gecko\) Chrome\/\d+\.0\.0\.0 Safari\/537\.36$/;
+
 /**
  * Makes the sessions made from now on say they are Chrome. A shared worker or a service worker
  * takes only the app-wide user agent, and a site refuses a page whose worker names another
- * browser, so the app-wide one changes. The app's own window keeps Electron's.
+ * browser, so the app-wide one changes. The app's own window keeps Electron's. It fails on a user
+ * agent it cannot turn into Chrome's, since the hints would then go out beside Electron's.
  */
-export function presentAsChrome(app: App, own: Session): void {
+export function presentAsChrome(
+  app: Pick<App, "userAgentFallback">,
+  own: Pick<Session, "setUserAgent">,
+  chromeVersion: string,
+): void {
   const native = app.userAgentFallback;
-  const chrome = chromeUserAgent(native, process.versions.chrome);
+  const chrome = chromeUserAgent(native, chromeVersion);
+  if (!CHROME.test(chrome))
+    throw new Error(`Chrome's user agent cannot be made from "${native}" and "${chromeVersion}".`);
   if (chrome === native) return;
   own.setUserAgent(native);
   app.userAgentFallback = chrome;
 }
 
-/** Adds the hints to each page and frame that `profile` loads. */
+/** Adds the hints to each page and frame that `profile` loads from a secure address. */
 export function sendHints(profile: Session): void {
   const hints = clientHints(process.versions.chrome, process.platform);
   profile.webRequest.onBeforeSendHeaders(

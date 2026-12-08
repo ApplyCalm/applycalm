@@ -14,8 +14,11 @@ export interface FormRequest {
   readonly agent: string;
   /** Whether a cookie came with the request, as a signed-in tab sends one. */
   readonly cookie: boolean;
-  /** The browser's brands as the request named them, in its `sec-ch-ua` header, or "". */
-  readonly brands: string;
+  /**
+   * The request's `sec-ch-ua`, `sec-ch-ua-mobile` and `sec-ch-ua-platform` headers, in that
+   * order, each "" when it had none.
+   */
+  readonly hints: readonly string[];
 }
 
 export interface FormServer {
@@ -96,7 +99,9 @@ function noted(request: IncomingMessage, path: string): FormRequest {
     submit: method === "POST" && actions.has(path),
     agent: request.headers["user-agent"] ?? "",
     cookie: request.headers.cookie !== undefined,
-    brands: [request.headers["sec-ch-ua"]].flat().join(", "),
+    hints: ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"].map((name) =>
+      [request.headers[name]].flat().join(", "),
+    ),
   };
 }
 
