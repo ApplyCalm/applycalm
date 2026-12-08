@@ -30,19 +30,19 @@ A feature that shows on two screens has a row in two files, so the sum is larger
 | Decision        | Meaning                                                                                             | Rows | Not built as T3 Code has it |
 | :-------------- | :-------------------------------------------------------------------------------------------------- | ---: | --------------------------: |
 | `P0 (§N)`       | Section N of the map gave it Phase 0                                                                |    7 |                           5 |
-| `P1 (§N)`       | Section N of the map gave it Phase 1, the phase in hand                                             |  200 |                         176 |
+| `P1 (§N)`       | Section N of the map gave it Phase 1, the phase in hand                                             |  195 |                         171 |
 | `P2 (§N)`       | Phase 2                                                                                             |  278 |                         273 |
 | `P3 (§N)`       | Phase 3                                                                                             |  297 |                         297 |
 | `P4 (§N)`       | Phase 4                                                                                             |  125 |                         125 |
 | `P5 (§N)`       | Phase 5                                                                                             |   89 |                          89 |
 | `No (§N)`       | Section N says ApplyCalm does not build it, for the reason the cell gives                           |  118 |                             |
 | `No: code only` | It makes sense only for writing code. Each file also keeps a list of such features under its tables |    6 |                             |
-| `Ask`           | No section covers it, and the owner decides first, because building it touches what the cell names  |  203 |                         203 |
-| `Build`         | No section covers it. Rule 29 applies, and the owner has not given it a phase                       |  634 |                         601 |
+| `Ask`           | No section covers it, and the owner decides first, because building it touches what the cell names  |  211 |                         211 |
+| `Build`         | No section covers it. Rule 29 applies, and the owner has not given it a phase                       |  631 |                         598 |
 
 ## What the scan found
 
-The map of 2026-11-30 listed headline features, and 837 of these rows had no section of it to stand on. Of the 200 rows in Phase 1, 176 are missing or differ from T3 Code.
+The map of 2026-11-30 listed headline features, and 842 of these rows had no section of it to stand on. Of the 195 rows in Phase 1, 171 are missing or differ from T3 Code, and 95 of those are work owed. The part "Phase 1, sorted" below gives the rest their reasons.
 
 The gaps a person meets first follow, by area.
 
@@ -52,7 +52,7 @@ A reply shows as plain text once it is whole: no Markdown, no word-by-word writi
 
 ### The message box
 
-No attachments, no drafts kept for each application, a 4,000 character limit with no word to the person, no steering of a running turn, no controls on a queued message, no `/` commands, `@` mentions or skills, no recall of earlier messages, no dictation. The agent picker sits at the foot's end, and T3 Code has it at the start. Stop shows the whole time the agent works, and T3 Code shows it only while the box is empty. A question is a card with one text field, and T3 Code joins a panel to the box with choices, number keys and steps.
+No attachments, no drafts kept for each application, a 4,000 character limit with no word to the person, no steering of a running turn, no controls on a queued message, no `/` commands, `@` mentions or skills, no recall of earlier messages, no dictation. Stop shows the whole time the agent works, and T3 Code shows it only while the box is empty. A question is a card with one text field, and T3 Code joins a panel to the box with choices, number keys and steps.
 
 ### Thread actions
 
@@ -73,6 +73,36 @@ One long page, where T3 Code has sections, a search field and a key to open it. 
 ### The agent and the server
 
 No scheduled tasks beyond the daily posting watch, no usage tracking, no speech, no MCP servers or skills the person adds, no phone app and no remote access. Most of these carry a later phase in the map.
+
+## Phase 1, sorted
+
+A Phase 1 row that differs from T3 Code is not always work owed. Claude sorted the 171 rows by reading each against the map's own words. The owner can move any of them.
+
+| Group                                  | Rows | What it means                                                                                                                                                                                                                   |
+| :------------------------------------- | ---: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Owed                                   |   95 | The map says "Same", or names a part ApplyCalm lacks                                                                                                                                                                            |
+| Met as the map words it                |   44 | The map gives ApplyCalm a form of its own, and the code has that form. A title made of the company and the role, with no model to write it, is one                                                                              |
+| Built for Codex                        |   11 | The rest of the row comes with each other provider in Phase 2, or with the first-run page of Phase 3                                                                                                                            |
+| The thread's look, for the owner       |   11 | The map says question cards, a fit card, a CV changes card and steps as plain sentences. T3 Code joins a question to the message box and draws a plan as one card. The owner said on 2026-12-08 that the thread follows T3 Code |
+| Held by the guard or a tool definition |   10 | T3 Code's agent goes to any address, clicks anything and attaches any file. ApplyCalm's guard refuses that. A change there is a task of its own that the owner reads (AGENTS.md, rule 28)                                       |
+
+The 95 owed rows make these pieces of work. "Next" is the item of PROGRESS.md that holds each.
+
+| Piece of work                                                                                                                                                     | Rows | Next |
+| :---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---: | ---: |
+| Attachments: the button, paste and drop, the row above the text, the limits, and files shown in a sent message                                                    |   28 |  134 |
+| Find in thread                                                                                                                                                    |   17 |  132 |
+| Settings, Providers: the sign-in that opens when an account is added, a link to copy when the sign-in page did not open, cancelling an install, and smaller parts |   14 |  138 |
+| The turn rail                                                                                                                                                     |   10 |  133 |
+| The message box's buttons: Stop only while the box is empty, "Stopping…", a spinner while a message goes, and the reason Send is off                              |    5 |  138 |
+| A step that opens to show what the tool gave                                                                                                                      |    4 |  135 |
+| The feed's small parts: a smooth move to the end, the title on one line, the line for a change of agent                                                           |    4 |  135 |
+| The New application button and the shortcuts for it, for the picker and for the effort                                                                            |    4 |  138 |
+| The tab's appearance                                                                                                                                              |    3 |  137 |
+| The picker: the provider's icon, the effort in a column, Fast as a switch                                                                                         |    3 |  138 |
+| The CV's PDF: the application's saved PDF shown in the app, zoom and find                                                                                         |    3 |  138 |
+
+Attachments wait for the owner's choice of which turns receive a file. Seven rows of the question panel left Phase 1 for `Ask` in this sorting, because choices, number keys, several questions in one call and a question left unanswered each need a change to the `ac_ask_user` tool definition.
 
 ## The browser in dark mode
 
