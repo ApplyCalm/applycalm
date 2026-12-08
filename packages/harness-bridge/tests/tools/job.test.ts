@@ -30,7 +30,6 @@ const JOB = {
   company: "Orchard Lane",
   role: "Support Engineer",
   description: "# Support Engineer\n\nAnswer questions from community gardeners.",
-  fit: { strengths: ["Two years of support by email and chat"], gaps: ["No SQL at work yet"] },
 };
 
 /** A workspace with two applications, and the tool server of a run of the second one. */
@@ -105,13 +104,11 @@ void test("a record that arrives after its run ended is refused and kept nowhere
     );
   }));
 
-void test("a record with no company, or with a thirteenth strength, is refused and kept nowhere", () =>
+void test("a record with no company, or with no text, is refused and kept nowhere", () =>
   withServer(async (server, folder) => {
-    const strengths = Array.from({ length: 13 }, (_, index) => `Strength ${index + 1}`);
     for (const wrong of [
       { ...JOB, company: "" },
-      { ...JOB, fit: { strengths, gaps: [] } },
-      { ...JOB, fit: { strengths: [] } },
+      { ...JOB, description: "" },
     ]) {
       const result = await record(server, wrong);
       assert.ok(result === undefined || result.isError, JSON.stringify(wrong).slice(0, 60));

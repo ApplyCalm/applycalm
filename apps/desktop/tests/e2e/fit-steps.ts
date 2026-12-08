@@ -70,11 +70,14 @@ export const importTurn = (language: "en" | "ar", more: readonly string[] = []) 
   calls: [{ name: "ac_profile_import_propose", arguments: imported(language, more) }],
 });
 export const IMPORT_TURN = importTurn("en");
+/** What the fit turn says of the person's fit for the job. */
+export const STRENGTH = "Five years of front-end work";
+export const FIT = { strengths: [STRENGTH], gaps: [] };
 /** The fit turn, which proposes Support, the second CV. */
 export const FIT_TURN = {
   calls: [
     { name: "ac_resume_list", arguments: {} },
-    { name: "ac_resume_propose", arguments: { cv: 2, reasons: REASONS } },
+    { name: "ac_resume_propose", arguments: { cv: 2, reasons: REASONS, fit: FIT } },
   ],
 };
 

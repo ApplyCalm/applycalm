@@ -97,15 +97,11 @@ void test("the table refuses a status, a route or a posting state outside §6.2'
     await run(storageLayer(folder), insert("inbox", "employer_site", "open"));
   }));
 
-// The job as the agent read it, with the fit in the person's language (ac_job_record).
+// The job as the agent read it (ac_job_record). Its fit comes later, with the CV proposal.
 const JOB: JobRecord = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "# Frontend Engineer, Maps\n\nYou will build the map views of our planning app.",
-  fit: {
-    strengths: ["Three years of React on map-heavy pages"],
-    gaps: ["No WebGL work yet"],
-  },
 };
 const UNREAD = { ...KESTREL, company: null, roleTitle: null, location: null };
 
@@ -121,7 +117,7 @@ const keptJob = (folder: string) =>
     }),
   );
 
-void test("a recorded job keeps its company, role and fit, and its description in job.md", () =>
+void test("a recorded job keeps its company and role, no fit, and its description in job.md", () =>
   inFolder(async (folder) => {
     const id = await run(withClock(folder), atTime(NOW, addApplication(UNREAD)));
     const dir = await run(withClock(folder), atTime(NOW + HOUR, recordJob(folder, id, JOB)));
@@ -129,9 +125,9 @@ void test("a recorded job keeps its company, role and fit, and its description i
     const [saved] = await run(storageLayer(folder), listApplications);
     assert.deepEqual([saved?.company, saved?.roleTitle], [JOB.company, JOB.role]);
     assert.equal(saved?.updatedAt, new Date(NOW + HOUR).toISOString());
-    assert.deepEqual(await keptJob(folder), [{ fit: JSON.stringify(JOB.fit), dir }]);
-    // The job and its fit lead the file as data, so the file holds no words of the interface.
-    const head = JSON.stringify({ company: JOB.company, role: JOB.role, fit: JOB.fit });
+    assert.deepEqual(await keptJob(folder), [{ fit: null, dir }]);
+    // The job leads the file as data, so the file holds no words of the interface.
+    const head = JSON.stringify({ company: JOB.company, role: JOB.role });
     const jobPath = join(folder, dir, "job.md");
     assert.equal(readFileSync(jobPath, "utf8"), `---\n${head}\n---\n\n${JOB.description}\n`);
     assert.equal(statSync(jobPath).mode & 0o777, 0o600);
@@ -141,11 +137,15 @@ void test("a second record of the job replaces the first and keeps its folder", 
   inFolder(async (folder) => {
     const id = await run(storageLayer(folder), addApplication(UNREAD));
     const first = await run(storageLayer(folder), recordJob(folder, id, JOB));
-    const again = { ...JOB, role: "Senior Frontend Engineer", fit: { strengths: [], gaps: [] } };
+    const again = { ...JOB, role: "Senior Frontend Engineer", description: "Lead the map views." };
     assert.equal(await run(storageLayer(folder), recordJob(folder, id, again)), first);
     const [saved] = await run(storageLayer(folder), listApplications);
     assert.equal(saved?.roleTitle, "Senior Frontend Engineer");
-    assert.match(readFileSync(join(folder, first, "job.md"), "utf8"), /"strengths":\[\]/);
+    const kept = readFileSync(join(folder, first, "job.md"), "utf8");
+    assert.equal(
+      kept,
+      `---\n{"company":"Kestrel Maps","role":"Senior Frontend Engineer"}\n---\n\nLead the map views.\n`,
+    );
   }));
 
 void test("two applications for one job on one day each get a folder of their own", () =>

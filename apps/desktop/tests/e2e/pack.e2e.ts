@@ -22,7 +22,6 @@ const JOB = {
   company: "Cedar Loom",
   role: "Frontend Engineer",
   description: "Apply on the regional board or email careers@cedarloom.example.",
-  fit: { strengths: ["TypeScript"], gaps: [] },
 };
 
 function applicationFolder(userData: string): string {

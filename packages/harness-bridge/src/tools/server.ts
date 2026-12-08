@@ -9,7 +9,7 @@ import { HttpRouter } from "effect/http";
 import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
 import { emailHandlers, EmailToolkit } from "./email.ts";
 import { handoffHandlers, HandoffToolkit } from "./handoff.ts";
-import { helperRegistration, type HelperRunner } from "./helpers.ts";
+import { delegateRegistration, type HelperRunner, noteRegistration } from "./helpers.ts";
 import type { Playbook } from "../playbooks.ts";
 import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { jobHandlers, JobToolkit } from "./job.ts";
@@ -125,13 +125,20 @@ export interface RunScope {
   readonly run: number;
 }
 
-/** The run's tools that work on the workspace: the profile, the job, the route, the site and the CVs. */
-export const workspaceTools = ({ folder, application, run }: RunScope) =>
+/**
+ * The first turn's tools that work on the workspace: the job, the route, the site and a note to
+ * the person, which calls `notified`. The turn opens pages the person has not confirmed, so no
+ * tool of it reads the profile or a CV or starts a helper, which reads the profile, as the owner
+ * chose on 2026-12-08.
+ */
+export const workspaceTools = (
+  { folder, application, run }: RunScope,
+  notified: () => void = () => undefined,
+) =>
   Layer.mergeAll(
-    McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
     McpServer.toolkit(JobToolkit).pipe(Layer.provide(jobHandlers(folder, application, run))),
     McpServer.toolkit(RouteToolkit).pipe(Layer.provide(routeHandlers(run))),
-    McpServer.toolkit(ResumeToolkit).pipe(Layer.provide(resumeHandlers(run))),
+    noteRegistration(run, notified),
   ).pipe(
     // A workspace file that will not open is a defect, not an answer a tool gives.
     Layer.provide(Layer.orDie(storageLayer(folder))),
@@ -141,40 +148,35 @@ export const workspaceTools = ({ folder, application, run }: RunScope) =>
 export const browserTools = (run: BrowserRun) =>
   McpServer.toolkit(BrowserToolkit).pipe(Layer.provide(browserHandlers(run)));
 
-/** The fit turn's tools, profile and CV only, with no browser, job or route tools (Next 46). */
-export const fitTools = ({ folder, run }: Pick<RunScope, "folder" | "run">) =>
-  Layer.mergeAll(
+/**
+ * The fit turn's tools, profile and CV only, with no browser, job or route tools (Next 46). It is
+ * the first turn of a run that reads the profile, and it writes the job's fit. With `helpers` it
+ * may start a helper too: it opens no page, so what a helper reads of the profile reaches none.
+ */
+export const fitTools = (
+  { folder, run }: Pick<RunScope, "folder" | "run">,
+  helpers?: HelperRunner,
+) => {
+  const core = Layer.mergeAll(
     McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
     McpServer.toolkit(ResumeToolkit).pipe(Layer.provide(resumeHandlers(run))),
-  ).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+  );
+  const merged =
+    helpers === undefined ? core : Layer.mergeAll(core, delegateRegistration(run, helpers));
+  return merged.pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+};
 
 /** Every tool of one fit turn, on one server, with no browser, job or route tools. */
 export function startFitTools(
   scope: Pick<RunScope, "folder" | "run">,
   answered?: () => void,
+  helpers?: HelperRunner,
 ): Promise<ToolServer> {
-  return serveTools(fitTools(scope), answered);
+  return serveTools(fitTools(scope, helpers), answered);
 }
 
-/** The run's workspace tools plus optional helper tools, sharing one SQLite connection. */
-const runWorkspaceTools = (scope: RunScope, answered: () => void, helpers?: HelperRunner) => {
-  const core = Layer.mergeAll(
-    McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
-    McpServer.toolkit(JobToolkit).pipe(
-      Layer.provide(jobHandlers(scope.folder, scope.application, scope.run)),
-    ),
-    McpServer.toolkit(RouteToolkit).pipe(Layer.provide(routeHandlers(scope.run))),
-    McpServer.toolkit(ResumeToolkit).pipe(Layer.provide(resumeHandlers(scope.run))),
-  );
-  const merged =
-    helpers === undefined
-      ? core
-      : Layer.mergeAll(core, helperRegistration(scope.run, helpers, answered));
-  return merged.pipe(Layer.provide(Layer.orDie(storageLayer(scope.folder))));
-};
-
 /**
- * Every tool of one application's run, on one server. Each call works on that application only
+ * Every tool of a run's first turn, on one server. Each call works on that application only
  * (ARCHITECTURE §3.6), and `answered` follows each answer, so the page shows a kept job or route
  * while the turn still works.
  */
@@ -182,10 +184,9 @@ export function startRunTools(
   scope: RunScope,
   browser: BrowserRun,
   answered: () => void,
-  helpers?: HelperRunner,
 ): Promise<ToolServer> {
   return serveTools(
-    Layer.mergeAll(runWorkspaceTools(scope, answered, helpers), browserTools(browser)),
+    Layer.mergeAll(workspaceTools(scope, answered), browserTools(browser)),
     answered,
   );
 }

@@ -20,7 +20,6 @@ const JOB = {
   company: "Cedar Loom",
   role: "Frontend Engineer",
   description: "Email careers@cedarloom.example with your CV.",
-  fit: { strengths: ["TypeScript"], gaps: [] },
 };
 const ENTRY = {
   type: "role" as const,
@@ -58,7 +57,9 @@ async function setupEmailApp(folder: string, workspace: Workspace): Promise<numb
   );
   const first = await workspace(startRun(application, "codex"));
   await workspace(proposeRoute(first, { kind: "email", evidence: "Posting gives email." }));
-  await workspace(proposeCv(first, { cv, reasons: ["Fits"] }));
+  await workspace(
+    proposeCv(first, { cv, reasons: ["Fits"], fit: { strengths: ["TypeScript"], gaps: [] } }),
+  );
   await workspace(chooseCv(application, cv));
   await workspace(keepTailoring(first, []));
   await workspace(approveTailoring(application, [], "resume.pdf"));

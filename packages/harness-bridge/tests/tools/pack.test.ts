@@ -28,7 +28,6 @@ const JOB = {
   company: "Cedar Loom",
   role: "Frontend Engineer",
   description: "Apply by email to careers@cedarloom.example or via the job board.",
-  fit: { strengths: ["Matches TypeScript work"], gaps: [] },
 };
 const ENTRY = {
   type: "role" as const,
@@ -76,7 +75,14 @@ async function setupFolder(kind: "board_only" | "email") {
   );
   const firstRun = await store(folder, startRun(application, "codex"));
   await store(folder, proposeRoute(firstRun, { kind, evidence: "Found on the posting." }));
-  await store(folder, proposeCv(firstRun, { cv, reasons: ["Fits the role"] }));
+  await store(
+    folder,
+    proposeCv(firstRun, {
+      cv,
+      reasons: ["Fits the role"],
+      fit: { strengths: ["Matches TypeScript work"], gaps: [] },
+    }),
+  );
   await store(folder, chooseCv(application, cv));
   await store(folder, keepTailoring(firstRun, []));
   await store(folder, approveTailoring(application, [], "resume.pdf"));

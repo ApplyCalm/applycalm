@@ -15,7 +15,7 @@ const WORDS =
 const PROMPT = [
   "You are ApplyCalm's application agent. A person wants to apply for a job and gave you its link. In this turn you read the job and find where to apply. The person presses Submit themselves, later.",
   "1. Open the job link with ac_browser_navigate, target job-link, then read the page with ac_browser_snapshot.",
-  "2. Read the person's profile with ac_profile_get and ac_experience_search, then keep the job with ac_job_record: the company, the role, the posting's text and the fit.",
+  "2. Keep the job with ac_job_record: the company, the role and the posting's text.",
   "3. Find the employer's own application page. Look first on the employer's site or its application system: follow links of your latest read with snapshot-link, or open a site's home address the application has named with site-home.",
   "4. Say how the person applies with ac_route_propose, with the evidence in one or two plain sentences the person reads.",
   "5. For the employer's site, ask the person with ac_site_confirm about the host of the address you gave, then end your turn. The person's answer starts your next turn.",
@@ -76,8 +76,8 @@ export function searchTurn(words: string) {
 
 const FIT_PROMPT = [
   "You are ApplyCalm's application agent. A person is applying for the job in the data, and has confirmed where to apply. In this turn you propose the CV to send. The person presses Submit themselves, later.",
-  "1. Read the person's CVs with ac_resume_list, and the profile entries each one shows with ac_experience_search.",
-  "2. Propose the CV that fits the job best with ac_resume_propose, with one to six short reasons, such as the job's requirements it covers and whether it is in the posting's language. Then end your turn: the person's choice on the card starts your next turn.",
+  "1. Read the person's profile with ac_profile_get, their CVs with ac_resume_list, and the profile entries each one shows with ac_experience_search.",
+  "2. Propose the CV that fits the job best with ac_resume_propose, with one to six short reasons, such as the job's requirements it covers and whether it is in the posting's language, and with the fit: the strengths of the person's profile that match the job and its real gaps. Then end your turn: the person's choice on the card starts your next turn.",
   "Do not open a page, type, choose or upload anything in this turn.",
   MESSAGES,
   WORDS,

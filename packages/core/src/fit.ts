@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { applicationFolder, AT_WORK, JobRecord, statusOf } from "./applications.ts";
+import { applicationFolder, AT_WORK, JobFit, JobRecord, statusOf } from "./applications.ts";
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { listEntries } from "./profile.ts";
@@ -27,10 +27,14 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 
 const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
 
-/** The CV the agent proposes for the job, and why, each reason one line in the person's language. */
+/**
+ * The CV the agent proposes for the job, and why, each reason one line in the person's language,
+ * with how the person's profile fits the job.
+ */
 export const CvProposal = Schema.Struct({
   cv: Schema.Int,
   reasons: Schema.Array(line(300)).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
+  fit: JobFit,
 });
 export type CvProposal = typeof CvProposal.Type;
 
@@ -80,9 +84,9 @@ const cvExists = (cv: number) =>
     if (rows.length === 0) yield* new CvNotFound({ id: cv });
   });
 
-const Recorded = Schema.Struct({ application: Schema.Int, fit: Schema.NullOr(Schema.String) });
+const Recorded = Schema.Struct({ application: Schema.Int, dir: Schema.NullOr(Schema.String) });
 
-/** The application of run `id`, once its job is recorded. */
+/** The application of run `id`, once its job is recorded, which is when its folder is made. */
 const recordedApplication = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -90,14 +94,14 @@ const recordedApplication = (id: number) =>
       Request: Schema.Int,
       Result: Recorded,
       execute: (key) => sql`
-        SELECT a.id AS application, a.fit_summary_json AS fit
+        SELECT a.id AS application, a.workspace_dir AS dir
         FROM agent_runs r JOIN applications a ON a.id = r.application_id WHERE r.id = ${key}
       `,
     });
     const found = yield* find(id);
     if (Option.isNone(found)) return yield* new RunNotFound({ id });
-    const { application, fit } = found.value;
-    if (fit === null) return yield* new JobNotRecorded({ id: application });
+    const { application, dir } = found.value;
+    if (dir === null) return yield* new JobNotRecorded({ id: application });
     return application;
   });
 
@@ -177,10 +181,10 @@ const cardShown = (application: number) =>
   });
 
 /**
- * Keeps the CV run `id` proposes for its application's job, which the fit card shows with the
- * job's fit. The card waits on the person, and once they answer it no other CV is proposed.
+ * Keeps the CV run `id` proposes for its application's job, and the job's fit, which the fit
+ * card shows with it. The card waits on the person, and once they answer it no other CV is proposed.
  */
-export const proposeCv = (id: number, { cv, reasons }: CvProposal) =>
+export const proposeCv = (id: number, { cv, reasons, fit }: CvProposal) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
@@ -192,6 +196,8 @@ export const proposeCv = (id: number, { cv, reasons }: CvProposal) =>
       yield* routeReady(application);
       yield* noCardYet(application);
       yield* append(id, [{ kind: "fit", cv, reasons, at: happened }]);
+      const kept = { fit_summary_json: JSON.stringify(fit) };
+      yield* sql`UPDATE applications SET ${sql.update(kept)} WHERE id = ${application}`;
       yield* changeStatus(application, "needs_you");
     });
     yield* sql.withTransaction(proposing);
@@ -316,11 +322,11 @@ const postApproveDue = (route: string | null, events: readonly RunEvent[]): DueT
 /** Whether the job of `application` is recorded and its route ready for a CV. */
 const readyForCv = (application: number) =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const [row] = yield* sql<{ fit: string | null }>`
-      SELECT fit_summary_json AS fit FROM applications WHERE id = ${application}
-    `;
-    if (row?.fit == null) return false;
+    // The folder is made when the job is first kept. An application that is gone has none.
+    const folder = yield* applicationFolder(application).pipe(
+      Effect.catchTag("ApplicationNotFound", () => Effect.succeed(null)),
+    );
+    if (folder === null) return false;
     return yield* routeReady(application).pipe(
       Effect.as(true),
       Effect.catchTags({
@@ -365,7 +371,7 @@ export const dueTurn = (application: number) =>
     return due((yield* listCvs).length === 0 ? "noCv" : "fit");
   });
 
-/** job.md's first lines: the job and its fit as data (applications.ts). */
+/** job.md's first lines: the job as data (applications.ts). */
 const JobHead = Schema.fromJsonString(
   JobRecord.mapFields(({ description: _description, ...fields }) => fields),
 );
@@ -382,9 +388,9 @@ export const recordedJob = (workspace: string, application: number) =>
     return { ...(yield* decodeHead(head)), description };
   });
 
-const FitJson = Schema.NullOr(Schema.fromJsonString(JobRecord.fields.fit));
+const FitJson = Schema.NullOr(Schema.fromJsonString(JobFit));
 
-/** How the person fits the job of `application`, as the agent recorded it, or null before. */
+/** How the person fits the job of `application`, as the agent's proposal gave it, or null before. */
 export const jobFit = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

@@ -41,7 +41,6 @@ void test("showCvFile reveals resume.pdf inside the application folder and refus
         company: "Orchard Lane",
         role: "Designer",
         description: "Design workflows.",
-        fit: { strengths: ["Good fit"], gaps: [] },
       }),
     );
     await assert.rejects(() =>

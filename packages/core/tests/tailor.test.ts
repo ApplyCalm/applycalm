@@ -38,7 +38,6 @@ const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
-  fit: { strengths: ["Five years of map front ends"], gaps: [] },
 };
 const ROLE: Entry = {
   type: "role",
@@ -98,7 +97,15 @@ const proposed = async (folder: string) => {
   // No CV may be saved with an entry kept out of CVs, so the entry is kept out after its CV is
   // saved, as `updateEntry` alone still lets a caller do. The readers leave such an entry out.
   await atTime(folder, NOW, updateEntry(keptOut, KEPT_OUT));
-  await atTime(folder, NOW, proposeCv(runId, { cv, reasons: ["It shows the map work"] }));
+  await atTime(
+    folder,
+    NOW,
+    proposeCv(runId, {
+      cv,
+      reasons: ["It shows the map work"],
+      fit: { strengths: ["Five years of map front ends"], gaps: [] },
+    }),
+  );
   return { application, runId, cv, role, other, keptOut };
 };
 

@@ -15,6 +15,7 @@ import { addRunEvent, answerSite, endRun, startRun } from "@applycalm/core/runs"
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
+import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { Effect, Fiber } from "effect";
@@ -67,6 +68,11 @@ export interface TurnTools {
    * it, or their Take control, then gives it back to them and ends the turn.
    */
   readonly drive: () => TabOwner;
+  /**
+   * Makes the turn's runner of helper sessions, which the turn's end stops. A helper reads the
+   * profile, so only a turn with no browser takes it: the fit turn (Questions 61).
+   */
+  readonly helpers: () => HelperRunner;
 }
 
 /**
