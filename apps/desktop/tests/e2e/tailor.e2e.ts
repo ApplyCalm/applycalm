@@ -158,8 +158,12 @@ for (const language of ["en", "ar"] as const) {
         // The skills' switch, which its line describes: the order before, then the new one.
         await card.getByRole("switch", { description: /WebGL · TypeScript$/ }).click();
         // Its new line is struck through then, as the card draws a change the person dropped.
-        const dropped = card.locator("ins", { hasText: "WebGL · TypeScript" });
-        const struck = await dropped.evaluate((ins) => getComputedStyle(ins).textDecorationLine);
+        // It is no insertion to a screen reader any more, and its line says that it is dropped.
+        await shown(card.locator("ins", { hasText: "WebGL · TypeScript" }), { state: "detached" });
+        const dropped = card.getByText(`${say("cv.droppedLine")} WebGL · TypeScript`, {
+          exact: true,
+        });
+        const struck = await dropped.evaluate((line) => getComputedStyle(line).textDecorationLine);
         assert.equal(struck, "line-through");
         // The old order stays in the CV, so it reads plain: no deleted text, and no strike.
         await shown(card.locator("del", { hasText: "TypeScript · WebGL" }), { state: "detached" });

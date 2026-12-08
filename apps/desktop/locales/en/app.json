@@ -383,6 +383,7 @@
     "keep": "Keep this change",
     "kept": "Kept",
     "dropped": "Dropped",
+    "droppedLine": "Dropped:",
     "from": "From {{entry}}",
     "approvedAt": "Approved at {{time}}",
     "unchanged": "The agent found nothing to change in this CV for this job.",
