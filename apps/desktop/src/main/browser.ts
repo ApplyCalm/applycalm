@@ -1,6 +1,7 @@
 // The main process's side of the built-in browser: one tab for the open application.
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import type { FormWatch } from "@applycalm/browser-engine/held";
+import { setLook } from "@applycalm/browser-engine/look";
 import {
   type BrowserTab,
   openTab,
@@ -67,8 +68,9 @@ export function serveBrowser(window: BrowserWindow, served: BrowserOptions): Ser
     if (tab !== undefined) return tab;
     const opened = openTab(window, { onState: send, ...options });
     opened.place(placed());
-    // The tab starts in the look Settings gives, as a tab of T3 Code's starts in its default.
-    if (ofSettings() !== "system") void opened.lookAll(ofSettings());
+    // The tab starts in the look Settings gives, as a tab of T3 Code's starts in its default. The
+    // tabs report nothing for it: no page has opened, and the pane says so until one does.
+    void setLook(opened.page, ofSettings());
     tab = opened;
     return opened;
   };

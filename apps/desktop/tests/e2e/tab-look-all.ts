@@ -38,42 +38,51 @@ async function read(pages: readonly WebContents[], dark: readonly boolean[]) {
 
 /**
  * What may be asked of the tabs as Chromium ends the session of the closing tab on show, the
- * third: its close again, a look for it, and a look for every tab. Says whether the look for it
- * left the first tab's look alone.
+ * third: its close again, a picture of it, a look for it, and a look for every tab. Says whether
+ * the look for it left the first tab's look alone, and whether a picture came.
  */
-async function askedAtEnd(tab: BrowserTab, last: Look): Promise<boolean> {
+async function askedAtEnd(tab: BrowserTab, last: Look) {
   tab.close(2);
+  const picture = tab.picture();
   const before = lookOf(tab.page);
   const own = tab.look(before === "dark" ? "light" : "dark");
   const kept = lookOf(tab.page) === before;
   await Promise.all([own, tab.lookAll(last)]);
-  return kept;
+  return { kept, pictured: (await picture) !== undefined };
 }
+
+/** What is asked as Chromium ends the session of a closing tab the look holds. */
+type AtEnd<T> = (tab: BrowserTab, last: Look) => Promise<T>;
 
 /**
  * The third tab, `child`, closes on show, and every tab is given each of `looks` in turn: as it
  * closes, while its page is still there, and in the two turns after, when it is gone. A tab the
- * look holds is asked more as Chromium ends its session: its view has lost its page then, and
+ * look holds is asked `ask` as Chromium ends its session: its view has lost its page then, and
  * the page has not yet said it is gone. The host fails on a promise nobody handles, so a call
  * that reached for the closing tab ends the run.
  */
-async function closedWhileAllTold(tab: BrowserTab, child: WebContents, looks: readonly Look[]) {
+async function closedWhileAllTold<T>(
+  tab: BrowserTab,
+  child: WebContents,
+  looks: readonly Look[],
+  ask: AtEnd<T>,
+) {
   tab.show(2);
   const gone = once(child, "destroyed");
   const tellings: Promise<void>[] = [];
   const last = looks.at(-1) ?? "system";
   const atEnd = child.debugger.isAttached()
-    ? once(child.debugger, "detach").then(() => askedAtEnd(tab, last))
+    ? once(child.debugger, "detach").then(() => ask(tab, last))
     : undefined;
   child.close();
   for (const look of looks) {
     tellings.push(tab.lookAll(look));
     await turn();
   }
-  const [kept] = await Promise.all([atEnd, gone, ...tellings]);
+  const [asked] = await Promise.all([atEnd, gone, ...tellings]);
   await turn();
   await turn();
-  return kept;
+  return asked;
 }
 
 export async function lookOfEveryTab({ page, result }: Run): Promise<void> {
@@ -113,13 +122,19 @@ export async function lookOfEveryTab({ page, result }: Run): Promise<void> {
   await tab.lookAll("dark");
   const over = await seen([true, true, true]);
   // A tab the look holds closes as every tab is told, and then a tab on System does.
-  const kept = await closedWhileAllTold(tab, third, ["light", "dark", "light"]);
+  const atEnd = await closedWhileAllTold(tab, third, ["light", "dark", "light"], askedAtEnd);
   const closedHeld = await read([tab.page, second], [false, false]);
   await tab.lookAll("system");
   const fourth = await another(tab.page, [window.webContents, tab.page, second]);
-  await closedWhileAllTold(tab, fourth, ["light", "dark", "light"]);
+  await closedWhileAllTold(tab, fourth, ["light", "dark", "light"], askedAtEnd);
   const closedFree = await read([tab.page, second], [false, false]);
-  const closing = { closedHeld, closedFree, kept };
+  // A tab the look holds closes again, and the look for every tab is the first thing asked as
+  // its session ends, while its view is still among the tabs with no page.
+  await tab.lookAll("dark");
+  const fifth = await another(tab.page, [window.webContents, tab.page, second]);
+  await closedWhileAllTold(tab, fifth, ["light"], (tabs, last) => tabs.lookAll(last));
+  const closedAsTold = await read([tab.page, second], [false, false]);
+  const closing = { closedHeld, closedFree, closedAsTold, atEnd };
   writeFileSync(
     result,
     `${JSON.stringify({ unplaced, own, followed, ownAgain, over, closing })}\n`,

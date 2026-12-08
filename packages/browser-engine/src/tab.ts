@@ -259,7 +259,7 @@ const pageOf = (view: WebContentsView): WebContents | undefined => view.webConte
 
 function report(tabs: Tabs): void {
   // A view that lost its page is no tab any more. It is dropped, and the drop reports the rest.
-  // The first loses its page only as the window goes, and nothing is reported then.
+  // The first is never dropped, so nothing is reported once it has lost its page.
   const closing = tabs.views.find((view) => pageOf(view) === undefined);
   if (closing !== undefined) {
     drop(tabs, closing);
@@ -349,10 +349,7 @@ function adopt(
  * The tabs' calls for a look and for a picture. Each look reports the choice at once, as its
  * telling may wait for a renderer or fail.
  */
-function lookCalls(
-  tabs: Tabs,
-  first: WebContents,
-): Pick<BrowserTab, "look" | "lookAll" | "picture"> {
+function lookCalls(tabs: Tabs): Pick<BrowserTab, "look" | "lookAll" | "picture"> {
   return {
     look: async (look) => {
       // A closing tab on show has no page to tell, and its look goes to no other tab.
@@ -368,7 +365,11 @@ function lookCalls(
       report(tabs);
       await Promise.all(told);
     },
-    picture: () => pictureOf(shownPage(tabs) ?? first),
+    picture: async () => {
+      // A closing tab on show has no page to draw, and no other tab's picture stands for it.
+      const shown = shownPage(tabs);
+      return shown === undefined ? undefined : pictureOf(shown);
+    },
   };
 }
 
@@ -472,6 +473,6 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       const view = index > 0 ? tabs.views[index] : undefined;
       if (view !== undefined) pageOf(view)?.close();
     },
-    ...lookCalls(tabs, page),
+    ...lookCalls(tabs),
   };
 }

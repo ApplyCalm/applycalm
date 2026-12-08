@@ -191,23 +191,28 @@ async function closedWhileTold(window: BrowserWindow, tab: BrowserTab) {
 }
 
 /**
- * A tab closes with a picture of its page on its way, and is asked for another as Chromium ends
- * its session, before the tab is gone, as a click on More that lands then asks. First a tab the
- * look holds, then one on System, which a picture attaches to itself. Each picture comes as none.
+ * A tab closes with a picture of its page on its way, and is asked for two more at once as
+ * Chromium ends its session, before the tab is gone, as two clicks on More that land then ask.
+ * First a tab the look holds, then one on System, which a picture attaches to itself. Each
+ * picture comes as none.
  */
 async function closedWhilePictured(window: BrowserWindow, tab: BrowserTab) {
-  const pictures: Promise<string | undefined>[] = [];
+  const pictures: Promise<readonly (string | undefined)[]>[] = [];
   for (const look of ["light", "system"] as const) {
     const child = await openChild(window, tab.page);
     await setLook(child, look);
     const coming = pictureOf(child);
+    const atEnd = once(child.debugger, "detach").then(() =>
+      Promise.all([pictureOf(child), pictureOf(child)]),
+    );
     pictures.push(
-      coming,
-      once(child.debugger, "detach").then(() => pictureOf(child)),
+      coming.then((one) => [one]),
+      atEnd,
     );
     await closed(child);
   }
-  return (await Promise.all(pictures)).map((one) => (one === undefined ? "none" : "picture"));
+  const all = (await Promise.all(pictures)).flat();
+  return all.map((one) => (one === undefined ? "none" : "picture"));
 }
 
 /**
