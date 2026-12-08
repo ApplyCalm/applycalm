@@ -14,7 +14,7 @@ import {
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { textOf } from "@applycalm/resume-engine/extract";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, importCvs, importTurn, LUMEN, toFitCard } from "./fit-steps.ts";
@@ -113,6 +113,10 @@ void test(
   },
 );
 
+/** How the text of `line` is struck or underlined, as the page draws it. */
+const decorationOf = (line: Locator) =>
+  line.evaluate((found) => getComputedStyle(found).textDecorationLine);
+
 /** Opens `file` once, asserts mode 0600 on its descriptor, and returns its bytes. */
 function readPrivateBytes(file: string): Uint8Array {
   const fd = openSync(file, "r");
@@ -149,6 +153,12 @@ for (const language of ["en", "ar"] as const) {
         const dropped = card.locator("ins", { hasText: "WebGL · TypeScript" });
         const struck = await dropped.evaluate((ins) => getComputedStyle(ins).textDecorationLine);
         assert.equal(struck, "line-through");
+        // The old order stays in the CV, so it reads plain: no deleted text, and no strike.
+        await shown(card.locator("del", { hasText: "TypeScript · WebGL" }), { state: "detached" });
+        assert.equal(
+          await decorationOf(card.getByText("TypeScript · WebGL", { exact: true })),
+          "none",
+        );
         await page
           .locator("header")
           .getByRole("button", { name: say("workspace.approveCv") })
@@ -196,6 +206,16 @@ for (const language of ["en", "ar"] as const) {
         await shown(card.locator("del", { hasText: LUMEN[language].line }));
         await shown(card.locator("ins", { hasText: added }));
         assertInOrder(await card.innerText(), [LUMEN[language].line, added]);
+        // Dropped, the removal leaves its line in the CV, and the line reads plain until it is kept again.
+        const removal = card.getByRole("switch").first();
+        await removal.click();
+        await shown(card.locator("del"), { state: "detached" });
+        assert.equal(
+          await decorationOf(card.getByText(LUMEN[language].line, { exact: true })),
+          "none",
+        );
+        await removal.click();
+        await shown(card.locator("del", { hasText: LUMEN[language].line }));
         await page
           .locator("header")
           .getByRole("button", { name: say("workspace.approveCv") })

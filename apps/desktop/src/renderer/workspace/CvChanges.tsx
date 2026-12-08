@@ -14,18 +14,20 @@ type Change = NonNullable<CvLine["change"]>;
 
 const ADDED = "underline decoration-success decoration-2 underline-offset-4";
 const REMOVED = "text-danger line-through decoration-danger";
-// A change the person dropped keeps its marks, quieter, so the page still shows what was offered.
+// A line the person dropped is quieter, and still struck, so the page shows what was offered.
 const DROPPED = "text-ink-muted line-through decoration-line-strong";
 
 function Marked({ line, change }: { readonly line: CvLine; readonly change: Change }) {
   // no-underline would take a dropped line's strike away too, so only a kept line has it.
   const added = change.kept ? `no-underline ${ADDED}` : DROPPED;
-  const removed = change.kept ? REMOVED : "";
   if (change.kind === "added") return <ins className={added}>{line.text}</ins>;
-  if (change.kind === "removed") return <del className={removed}>{line.text}</del>;
+  // A line that stays in the CV reads plain: the one a dropped removal or a dropped rewrite leaves.
+  const Old = change.kept ? "del" : "span";
+  const removed = change.kept ? REMOVED : "";
+  if (change.kind === "removed") return <Old className={removed}>{line.text}</Old>;
   return (
     <>
-      <del className={`block ${removed}`}>{line.was}</del>
+      <Old className={`block ${removed}`}>{line.was}</Old>
       <ins className={`block ${added}`}>{line.text}</ins>
     </>
   );
