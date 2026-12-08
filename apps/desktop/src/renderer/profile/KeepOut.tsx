@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CvUse, EntryInput } from "../../shared/profile.ts";
 import { ConfirmDialog } from "@applycalm/ui";
+import { isolated } from "../format.ts";
 import { cvsLosing } from "./keep-out.ts";
 import { Names } from "./Removal.tsx";
 
@@ -49,7 +50,7 @@ export function KeepOut({ keeping, send }: KeepOutProps) {
     <ConfirmDialog
       open={open}
       onOpenChange={setOpen}
-      title={t("keepOut.title", { name: asking.name })}
+      title={t("keepOut.title", { name: isolated(asking.name) })}
       confirm={t("keepOut.confirm")}
       cancel={t("keepOut.cancel")}
       onConfirm={() => {

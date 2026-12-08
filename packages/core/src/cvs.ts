@@ -58,7 +58,8 @@ const useOf = (ids: readonly number[]) =>
 
 /**
  * Fails with the first of `ids` a CV may not show: one named twice, one the profile does not
- * hold, or one the person keeps out of CVs, as the owner chose on 2026-12-07.
+ * hold, or one the person keeps out of CVs, as the owner chose on 2026-12-07. The caller's
+ * transaction holds this check and the write together.
  */
 const entriesFit = (ids: readonly number[]) =>
   Effect.gen(function* () {

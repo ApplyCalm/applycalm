@@ -42,6 +42,7 @@ const ENTRY = {
 };
 
 const takes = <T>(schema: Schema.Codec<T>, value: unknown) => Schema.is(schema)(value);
+const ids = (length: number) => Array.from({ length }, (_, at) => String(at + 1));
 
 void test("the page's three profile messages pass their checks as the forms send them", () => {
   assert.equal(takes(ContactInputSchema, CONTACT), true);
@@ -68,6 +69,12 @@ void test("a job already saved may keep an unknown start year, and a new one may
 void test("an entry under no job may be changed, and never added", () => {
   assert.equal(takes(EntryInputSchema, { ...ENTRY, jobId: null, entryId: "7" }), true);
   assert.equal(takes(EntryInputSchema, { ...ENTRY, jobId: null, entryId: null }), false);
+});
+
+void test("an entry's save names up to 500 CVs that lose it, and no more", () => {
+  const kept = { ...ENTRY, entryId: "7", useInCvs: false };
+  assert.equal(takes(EntryInputSchema, { ...kept, losing: ids(500) }), true);
+  assert.equal(takes(EntryInputSchema, { ...kept, losing: ids(501) }), false);
 });
 
 void test("a name, a company, a role or an entry name that is empty is refused", () => {

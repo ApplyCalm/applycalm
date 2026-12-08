@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { isolated } from "../../src/renderer/format.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -97,7 +98,8 @@ async function askToKeepOut(page: Page, say: Say) {
   await page.getByRole("link", { name: say("profile.editEntry", { entry: ENTRY }) }).click();
   await page.getByRole("checkbox", { name: say("entry.useInCvs") }).click();
   await page.getByRole("button", { name: say("entry.save") }).click();
-  const dialog = page.getByRole("alertdialog", { name: say("keepOut.title", { name: ENTRY }) });
+  const title = say("keepOut.title", { name: isolated(ENTRY) });
+  const dialog = page.getByRole("alertdialog", { name: title });
   await shown(dialog);
   assert.deepEqual(await dialog.locator("li").allInnerTexts(), ["Maps"]);
   await shown(dialog.getByText(say("keepOut.final")));

@@ -141,7 +141,7 @@ const entryFields = {
    * The CVs the person was told will stop showing the entry, when the form keeps it out of CVs.
    * Left out, they were told of none.
    */
-  losing: Schema.optionalKey(Schema.Array(Id)),
+  losing: Schema.optionalKey(Schema.Array(Id).check(Schema.isMaxLength(500))),
 };
 
 /**

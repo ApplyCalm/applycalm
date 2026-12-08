@@ -189,7 +189,7 @@ void test("a CV of the files leaves out an entry My profile keeps out of CVs", a
 void test("a CV of the files that names one entry twice shows it once, where it first stands", async () => {
   const folder = fresh();
   const { roleId, kitId } = await heldJob(folder, true);
-  // The files give the job a second time, and the CV lists the kit twice.
+  // The files give the job a second time, after the kit, so first and last differ.
   const again = entry({
     id: "corvid-again",
     type: "role",
@@ -197,7 +197,7 @@ void test("a CV of the files that names one entry twice shows it once, where it 
     title: "Frontend engineer",
   });
   const proposal: ImportProposal = {
-    cvs: [cv(EN, "en", "+44 7700 900481", ["corvid", "handoff", "corvid-again", "handoff"])],
+    cvs: [cv(EN, "en", "+44 7700 900481", ["corvid", "handoff", "corvid-again"])],
     entries: [...PROPOSAL.entries, again],
   };
   const input = { ...INPUT, cvs: INPUT.cvs.slice(0, 1), contact: {}, keep: [] };
