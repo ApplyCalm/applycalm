@@ -349,3 +349,7 @@ Answer, on 2026-12-08: It is held by its place alone, as before. No release has 
 What a waiting change does on a line that has a twin, a second line of its entry with the same words, when the person deletes one of the two (council of `tailor-bound`).
 
 Answer, on 2026-12-08: Drop it. Each change also records how many lines of its entry had the same words, and it leaves the card when that number differs. The form cannot tell which twin the person deleted, so the change is dropped whichever it was.
+
+What to build next while GitHub Actions starts no run and seven branches wait unpushed.
+
+Answer, on 2026-12-08: The small fixes: Next 115, 113 and 88. Each is a small pull request the owner need not read line by line.

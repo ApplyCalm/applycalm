@@ -60,7 +60,7 @@ export function KeepOut({ keeping, send }: KeepOutProps) {
     >
       <div>
         <p>{t("keepOut.cvs")}</p>
-        <Names names={losing.map((cv) => cv.name)} />
+        <Names named={losing} />
       </div>
       <p className="text-ink-muted">{t("keepOut.final")}</p>
     </ConfirmDialog>
