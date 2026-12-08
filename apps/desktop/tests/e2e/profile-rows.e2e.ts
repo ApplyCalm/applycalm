@@ -56,6 +56,31 @@ async function renameJob(page: Page, say: Say): Promise<void> {
   await shown(profile(page).locator('[data-entry="Orchard Lane Ltd · Help pages"]'));
 }
 
+/**
+ * An entry's and a certification's removal each ask with the name between Unicode's isolate marks,
+ * written out here so that the check does not lean on the app's own helper.
+ */
+async function removalsNameTheirRow(page: Page, say: Say): Promise<void> {
+  const rows = [
+    ["Help pages", "entry.remove"],
+    ["Web accessibility", "certification.remove"],
+  ] as const;
+  for (const [name, remove] of rows) {
+    await page.getByRole("link", { name: say("profile.editEntry", { entry: name }) }).click();
+    await page.getByRole("button", { name: say(remove) }).click();
+    const title = say("remove.title", { name: `\u2068${name}\u2069` });
+    const dialog = page.getByRole("alertdialog", { name: title, exact: true });
+    await shown(dialog);
+    await dialog.getByRole("button", { name: say("remove.cancel") }).click();
+    await shown(dialog, { state: "hidden" });
+    await page
+      .locator("[data-part=sidebar]")
+      .getByRole("link", { name: say("frame.profile") })
+      .click();
+    await shown(profile(page), { timeout: STEP_MS });
+  }
+}
+
 /** Asks first, keeps the job on Keep, and removes it with its entry on Remove. */
 async function removeJob(page: Page, say: Say): Promise<void> {
   const role = { role: "Support engineer", company: "Orchard Lane Ltd" };
@@ -96,6 +121,7 @@ for (const language of ["en", "ar"] as const) {
         await addJobWithEntry(app.page, say);
         await addStudyAndCertification(app.page, say);
         await renameJob(app.page, say);
+        await removalsNameTheirRow(app.page, say);
         await removeJob(app.page, say);
         const saved = await app.page.evaluate(() => window.applycalm.getProfile());
         assert.deepEqual(
