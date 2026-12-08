@@ -8,7 +8,7 @@ import { listEntries } from "@applycalm/core/profile";
 import { keepTailoring, tailoringOf } from "@applycalm/core/tailor";
 import { tailorTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startTailorTools } from "@applycalm/harness-bridge/tools/server";
-import type { Patch } from "@applycalm/resume-engine/patches";
+import { bound, type Patch } from "@applycalm/resume-engine/patches";
 import { Effect } from "effect";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import type { NextTurns } from "./job-next.ts";
@@ -62,7 +62,9 @@ export async function tailoringTurn(
   const keep = async (endedWell: boolean) => {
     const patches = turn.proposed ?? (endedWell ? [] : undefined);
     if (turn.run === undefined || patches === undefined) return;
-    await next.workspace(keepTailoring(turn.run, patches));
+    // Each change keeps the words of its line as the agent read the CV, so one whose line the
+    // person edits or moves later is dropped (the owner, 2026-12-08).
+    await next.workspace(keepTailoring(turn.run, bound(tailoring.tailorable, patches)));
     next.changed(application);
   };
   return {

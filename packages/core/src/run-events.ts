@@ -62,6 +62,7 @@ const Cites = Schema.Array(Schema.Int);
 /**
  * A change to the chosen CV that a tailoring turn kept, as the CV engine's `Patch` holds it
  * (resume-engine/patches.ts), which checked it first. Each cites the profile entries it draws on.
+ * A change to a bullet holds in `line` the words of the line it names, as its `BoundPatch` does.
  */
 export const KeptPatch = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("replace_summary"), text: Schema.String, cites: Cites }),
@@ -76,6 +77,7 @@ export const KeptPatch = Schema.Union([
     bullet: Schema.Int,
     text: Schema.String,
     cites: Cites,
+    line: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({
     kind: Schema.Literal("add_bullet"),
@@ -83,12 +85,14 @@ export const KeptPatch = Schema.Union([
     before: Schema.Int,
     text: Schema.String,
     cites: Cites,
+    line: Schema.optionalKey(Schema.NullOr(Schema.String)),
   }),
   Schema.Struct({
     kind: Schema.Literal("remove_bullet"),
     entry: Schema.Int,
     bullet: Schema.Int,
     cites: Cites,
+    line: Schema.optionalKey(Schema.String),
   }),
 ]);
 export type KeptPatch = typeof KeptPatch.Type;

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StoredCv } from "@applycalm/core/cvs";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
-import type { Patch } from "@applycalm/resume-engine/patches";
+import type { BoundPatch, Patch } from "@applycalm/resume-engine/patches";
 import type { CvWords } from "../../src/main/cv-printable.ts";
 import { type CvSource, tailoredCard, tailoredPrint } from "../../src/main/cv-tailored.ts";
 
@@ -239,4 +239,50 @@ void test("the printed CV takes the changes the person kept, and no other", () =
 void test("a kept change that no longer fits the CV is refused, and nothing prints", () => {
   const gone = { ...SOURCE, cv: cv([1]), entries: [LUMEN] };
   assert.throws(() => tailoredPrint(gone, PATCHES, [0, 1]), /change 1/);
+});
+
+// Each change holds the words of its line, as the tailoring turn keeps it (job-tailor.ts).
+const TEAM = ["Leads the web team.", "Hired four engineers.", "Runs the weekly release."];
+const BOUND: readonly BoundPatch[] = [
+  {
+    kind: "rewrite_bullet",
+    entry: 1,
+    bullet: 0,
+    text: "Leads the web team of six.",
+    cites: [1],
+    line: "Leads the web team.",
+  },
+  { kind: "remove_bullet", entry: 1, bullet: 1, cites: [1], line: "Hired four engineers." },
+  { kind: "add_bullet", entry: 1, before: 3, text: "Speaks at meetups.", cites: [1], line: null },
+];
+const team = (lines: readonly string[]): CvSource => ({
+  ...SOURCE,
+  cv: cv([1]),
+  entries: [{ ...LUMEN, bullets: [...lines] }],
+});
+const changedOn = (source: CvSource) =>
+  tailoredCard(source, BOUND).sections.flatMap((section) =>
+    section.lines.flatMap((line) => (line.change === undefined ? [] : [line.change.index])),
+  );
+/** The CV after the person rewrote the second line in My profile, which a change removes. */
+const EDITED = team(["Leads the web team.", "Hired five engineers.", "Runs the weekly release."]);
+
+void test("a change whose line the person edited leaves the card, and the rest keep their places", () => {
+  assert.deepEqual(changedOn(team(TEAM)), [0, 1, 2]);
+  assert.deepEqual(changedOn(EDITED), [0, 2]);
+});
+
+void test("the CV prints with the changes that stay, and a kept one whose line was edited is refused", () => {
+  const printed = tailoredPrint(EDITED, BOUND, [0, 2]);
+  assert.deepEqual(printed.sections[0]?.entries[0]?.bullets, [
+    "Leads the web team of six.",
+    "Hired five engineers.",
+    "Runs the weekly release.",
+    "Speaks at meetups.",
+  ]);
+  assert.throws(() => tailoredPrint(EDITED, BOUND, [0, 1, 2]), /change 1/);
+});
+
+void test("a line the person added above moves every change of the entry off its line, and none stays", () => {
+  assert.deepEqual(changedOn(team(["Joined in 2022.", ...TEAM])), []);
 });

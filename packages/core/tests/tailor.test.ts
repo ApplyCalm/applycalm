@@ -118,6 +118,7 @@ const PATCHES = (role: number): readonly KeptPatch[] => [
     bullet: 1,
     text: "Cut the map's load time from 4 s to 2 s",
     cites: [role],
+    line: "Cut the map's load time by half",
   },
   {
     kind: "add_bullet",
@@ -125,8 +126,19 @@ const PATCHES = (role: number): readonly KeptPatch[] => [
     before: 0,
     text: "Drew the delivery map 30 drivers use",
     cites: [role],
+    line: "Built the map renderer couriers use in 12 cities",
   },
-  { kind: "remove_bullet", entry: role, bullet: 0, cites: [role] },
+  // Each change holds the words of its line, and a line added last holds none (tailor.ts).
+  {
+    kind: "remove_bullet",
+    entry: role,
+    bullet: 0,
+    cites: [role],
+    line: "Built the map renderer couriers use in 12 cities",
+  },
+  { kind: "add_bullet", entry: role, before: 2, text: "Hired two", cites: [role], line: null },
+  // One kept before changes held their words has none.
+  { kind: "remove_bullet", entry: role, bullet: 1, cites: [role] },
 ];
 
 const status = (folder: string) =>

@@ -239,6 +239,74 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+/** The job's second line, and what the person makes of it in My profile, in each CV language. */
+const SECOND = {
+  en: { line: "Cut the map's load time by half.", edited: "Cut the map's load time by 60%." },
+  ar: {
+    line: "اختصرت زمن تحميل الخريطة إلى النصف.",
+    edited: "اختصرت زمن تحميل الخريطة بنسبة 60%.",
+  },
+};
+
+/** Rewrites the job's second line in My profile, and opens the application again. */
+async function editSecondLine(page: Page, say: Say, language: "en" | "ar") {
+  const sidebar = page.locator("[data-part=sidebar]");
+  await sidebar.getByRole("link", { name: say("frame.profile") }).click();
+  const { org, title, line } = LUMEN[language];
+  await page
+    .getByRole("link", { name: say("profile.editWork", { role: title, company: org }) })
+    .click();
+  await page.getByLabel(say("entry.text")).fill(`${line}\n${SECOND[language].edited}`);
+  await page.getByRole("button", { name: say("work.save") }).click();
+  await shown(page.locator('[data-screen="profile"]').getByText(SECOND[language].edited), {
+    timeout: STEP_MS,
+  });
+  // The one application, in the sidebar's Working on.
+  await sidebar.locator("nav[aria-labelledby]").getByRole("link").click();
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a line the person edits in My profile drops its change from the card, and Approve CV saves the CV with the rest`,
+    LIMIT,
+    async () => {
+      const { summary, line: rewritten } = WRITTEN[language];
+      const { line, edited } = SECOND[language];
+      const patches = [
+        { kind: "replace_summary", text: summary, cites: [1] },
+        { kind: "rewrite_bullet", entry: 1, bullet: 0, text: rewritten, cites: [1] },
+        { kind: "remove_bullet", entry: 1, bullet: 1, cites: [1] },
+      ];
+      const tailoring = { calls: [{ name: "ac_resume_propose_diff", arguments: { patches } }] };
+      const turns = [importTurn(language, [line]), { calls: firstTurnCalls(FORM) }, FIT_TURN];
+      const name = `tailor-bound-${language}`;
+      const app = await appWith(name, language, [...turns, tailoring, { calls: [] }]);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        const card = await toCvCard(page, say, summary);
+        await shown(card.locator("del", { hasText: line }));
+        assert.equal(await card.getByRole("switch").count(), 3);
+        await editSecondLine(page, say, language);
+        // The removal named a line that no longer has its words, so it is gone, and the rest stay.
+        await shown(card.getByText(edited, { exact: true }), { timeout: STEP_MS });
+        assert.equal(await card.getByRole("switch").count(), 2);
+        assert.equal(await decorationOf(card.getByText(edited, { exact: true })), "none");
+        await page
+          .locator("header")
+          .getByRole("button", { name: say("workspace.approveCv") })
+          .click();
+        await shown(card.getByText(say("cv.kept"), { exact: true }).first(), { timeout: STEP_MS });
+        const text = await readBack(applicationFolder(app.userData), language);
+        assertInOrder(text, ["Rana Example", summary, rewritten, edited]);
+        assert.equal(text.includes(LUMEN[language].line), false);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
 void test("Approve CV that saves no PDF says so, and the next press saves it", LIMIT, async () => {
   const app = await appWith("tailor-not-saved", "en", turnsIn("en"));
   const say = messagesOf("en");

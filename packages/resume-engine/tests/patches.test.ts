@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   applyPatches,
+  bound,
   changedLines,
   checkPatches,
+  fitting,
   type Patch,
   type TailorableCv,
 } from "../src/patches.ts";
@@ -289,4 +291,60 @@ void test("applying a patch whose bullet is missing fails, and skips nothing", (
   assert.throws(() => applyPatches(CV, [{ ...BULLET, bullet: 5 }]), /bullet 5 of entry 11/);
   assert.throws(() => applyPatches(CV, [{ ...REMOVED, bullet: 5 }]), /bullet 5 of entry 11/);
   assert.throws(() => applyPatches(CV, [{ ...ADDED, before: 5 }]), /place 5 of entry 11/);
+});
+
+const fits = (cv: TailorableCv, patches: readonly Patch[]) =>
+  fitting(cv, CITABLE, bound(CV, patches)).map((found) => found.index);
+const withLines = (bullets: readonly string[]): TailorableCv => ({
+  ...CV,
+  entries: [{ id: 11, bullets }, ...CV.entries.slice(1)],
+});
+
+void test("a kept change holds the words of the line it names, and an added line those of the line it goes before", () => {
+  const last: Patch = { ...ADDED, before: 2 };
+  assert.deepEqual(bound(CV, [SUMMARY, SKILLS, BULLET, ADDED, REMOVED, last]), [
+    SUMMARY,
+    SKILLS,
+    { ...BULLET, line: "Cut load time by half." },
+    { ...ADDED, line: "Built the booking page." },
+    { ...REMOVED, line: "Built the booking page." },
+    { ...last, line: null },
+  ]);
+});
+
+void test("a change whose line the person edited is dropped, and the rest keep their places", () => {
+  const edited = withLines(["Built the booking page.", "Cut the load time by 60%."]);
+  assert.deepEqual(fits(CV, [REMOVED, BULLET, SUMMARY]), [0, 1, 2]);
+  assert.deepEqual(fits(edited, [REMOVED, BULLET, SUMMARY]), [0, 2]);
+});
+
+void test("a change whose line moved to another place is dropped", () => {
+  const moved = withLines(["Joined in 2021.", "Built the booking page.", "Cut load time by half."]);
+  assert.deepEqual(fits(moved, [REMOVED, BULLET, ADDED]), []);
+});
+
+void test("a line added last is dropped once the entry has another last line", () => {
+  const last: Patch = { ...ADDED, before: 2 };
+  assert.deepEqual(fits(CV, [last]), [0]);
+  assert.deepEqual(fits(withLines([...(CV.entries[0]?.bullets ?? []), "Hired two."]), [last]), []);
+  assert.deepEqual(fits(withLines(["Built the booking page."]), [last]), []);
+});
+
+void test("space around a line is not its words, so a line saved again without it keeps its change", () => {
+  const spaced = withLines(["Built the booking page.", "  Cut load time by half. "]);
+  assert.deepEqual(fitting(spaced, CITABLE, bound(CV, [BULLET])).length, 1);
+  assert.deepEqual(fitting(CV, CITABLE, bound(spaced, [BULLET])).length, 1);
+});
+
+void test("a change kept with no words is held by its place alone, and one the checks reject still goes", () => {
+  const edited = withLines(["Built the booking page.", "Cut the load time by 60%."]);
+  assert.deepEqual(
+    fitting(edited, CITABLE, [BULLET]).map((found) => found.index),
+    [0],
+  );
+  assert.deepEqual(fitting(withLines(["Built the booking page."]), CITABLE, [BULLET]), []);
+});
+
+void test("binding a change the CV has no line for fails", () => {
+  assert.throws(() => bound(CV, [{ ...BULLET, bullet: 4 }]), /bullet 4 of entry 11/);
 });

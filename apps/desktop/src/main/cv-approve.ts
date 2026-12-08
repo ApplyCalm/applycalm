@@ -9,7 +9,7 @@ import { listEntries, loadProfile } from "@applycalm/core/profile";
 import type { RunEvent } from "@applycalm/core/run-events";
 import { approveTailoring, NoTailoringWaiting, waitingTailoring } from "@applycalm/core/tailor";
 import { cvDocx } from "@applycalm/resume-engine/docx";
-import type { Patch } from "@applycalm/resume-engine/patches";
+import type { BoundPatch } from "@applycalm/resume-engine/patches";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { Effect } from "effect";
 import type { i18n } from "i18next";
@@ -66,7 +66,7 @@ export async function approveCv(
 type Tailored = Extract<RunEvent, { kind: "tailor" | "tailorApproved" }>;
 
 /** The card of the CV `cv` that `patches` change, from the profile as it is now. */
-const waitingCard = (files: TailoredFiles, cv: number, patches: readonly Patch[]) =>
+const waitingCard = (files: TailoredFiles, cv: number, patches: readonly BoundPatch[]) =>
   Effect.map(sourceOf(cv, files.messages), (source) => tailoredCard(source, patches));
 
 /**
