@@ -272,6 +272,10 @@ What keeps the agent from a form on a job board, since `ac_route_propose` now ke
 
 Answer, on 2026-12-08: The site card is the gate. The person confirms or refuses a board as any other site, and no code tells a board from an employer.
 
+What PRD §3's principle 6, "Respect each site's rules. No agent activity on sites that prohibit it, no CAPTCHA solving, no disguise", says now.
+
+Answer, on 2026-12-08: It mirrors the README: "Go easy on the sites it visits. No CAPTCHA solving, no disguise, one application at a time, no background crawling." The words on disguise change with Next 97.
+
 ## Next 98
 
 What happens to a saved CV that shows an entry when the person keeps that entry out of CVs.
