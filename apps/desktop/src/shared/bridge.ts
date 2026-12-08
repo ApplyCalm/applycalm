@@ -156,8 +156,8 @@ export interface ApplyCalmBridge {
   readonly setTabLook: (look: Look) => Promise<void>;
   /**
    * A picture of the page on show as it is drawn now, a PNG in base64, or undefined when the tab
-   * has none. It may show what the person typed, so it stays in the page's memory and no longer
-   * than the menu it lies under.
+   * has none, or showed another page as it was taken. It may show what the person typed, so it
+   * stays in the page's memory, and only until the live page is back over it.
    */
   readonly pictureTab: () => Promise<string | undefined>;
   /** Calls `listener` with each change of the tab, and returns the way to stop. */

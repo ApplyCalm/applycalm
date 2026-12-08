@@ -430,8 +430,10 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       if (index > 0) tabs.views[index]?.webContents.close();
     },
     look: async (look) => {
-      await setLook(shownPage(tabs) ?? page, look);
+      // The state says the choice at once, as its telling may wait for a renderer or fail.
+      const told = setLook(shownPage(tabs) ?? page, look);
       report(tabs);
+      await told;
     },
     picture: () => pictureOf(shownPage(tabs) ?? page),
   };

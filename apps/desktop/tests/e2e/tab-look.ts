@@ -190,22 +190,38 @@ async function closedWhileTold(window: BrowserWindow, tab: BrowserTab) {
   return held([tab.page]);
 }
 
-/** A tab closes with a picture of its page on its way, and the picture comes as none. */
+/**
+ * A tab closes with a picture of its page on its way, and is asked for another as Chromium ends
+ * its session, before the tab is gone, as a click on More that lands then asks. First a tab the
+ * look holds, then one on System, which a picture attaches to itself. Each picture comes as none.
+ */
 async function closedWhilePictured(window: BrowserWindow, tab: BrowserTab) {
-  const fourth = await openChild(window, tab.page);
-  const coming = pictureOf(fourth);
-  await closed(fourth);
-  return [(await coming) === undefined ? "none" : "picture"];
+  const pictures: Promise<string | undefined>[] = [];
+  for (const look of ["light", "system"] as const) {
+    const child = await openChild(window, tab.page);
+    await setLook(child, look);
+    const coming = pictureOf(child);
+    pictures.push(
+      coming,
+      once(child.debugger, "detach").then(() => pictureOf(child)),
+    );
+    await closed(child);
+  }
+  return (await Promise.all(pictures)).map((one) => (one === undefined ? "none" : "picture"));
 }
 
 /**
- * A picture asked for in the turn after the light tab's debugger was taken from outside, before
- * the look took it back. Reads whether the page is told dark, and whether the look holds it.
+ * A picture asked for in the turn after the light tab's debugger was taken from outside, as
+ * Chromium takes a closing tab's. None comes and nothing attaches for it, and the look holds
+ * the tab again a turn later.
  */
 async function picturedInGap(tab: BrowserTab) {
   tab.page.debugger.detach();
-  await pictureOf(tab.page);
-  return [await prefersDark(tab.page), ...held([tab.page])];
+  const picture = (await pictureOf(tab.page)) ?? "none";
+  const atOnce = held([tab.page]);
+  await turn();
+  await lightIn(tab.page);
+  return [picture, ...atOnce, ...held([tab.page])];
 }
 
 /** Counts the pictures the page's debugger is asked for from here on. */
@@ -326,7 +342,7 @@ async function crash(page: WebContents): Promise<void> {
  * The light tab's renderer crashes under a reader, and again with Dark chosen while it is gone. A
  * renderer that is gone answers nothing, so each telling is owed to the one that takes its place.
  */
-async function crashedAndBack(tab: BrowserTab, page: string) {
+async function crashedAndBack(tab: BrowserTab, page: string, marked: () => string) {
   const reader = pageReaderFor(tab.page);
   await reader.snapshot();
   await crash(tab.page);
@@ -335,21 +351,32 @@ async function crashedAndBack(tab: BrowserTab, page: string) {
   await tab.page.loadURL(page);
   await lightIn(tab.page);
   const afterReader = [await prefersDark(tab.page), ...held([tab.page])];
+  // One picture is on its way as the renderer goes, and what it gives is noted with the load.
+  const onItsWay: string[] = [];
+  void pictureOf(tab.page).then((shot) => onItsWay.push(shot === undefined ? "none" : "picture"));
   await crash(tab.page);
   // A page with no renderer draws nothing, so there is no picture of it to wait for.
   const picture = (await pictureOf(tab.page)) ?? "none";
-  const telling = setLook(tab.page, "dark");
+  // The tab's own call, as the More menu makes it, with no renderer there to be told.
+  const telling = tab.look("dark");
+  const said = marked();
   await tab.page.loadURL(page);
+  onItsWay.push("loaded");
   await telling;
-  return { afterReader, picture, afterLook: [await prefersDark(tab.page), ...held([tab.page])] };
+  const afterLook = [await prefersDark(tab.page), ...held([tab.page])];
+  return { afterReader, onItsWay, picture, said, afterLook };
 }
 
 export async function lookOfTab({ page, result }: Run): Promise<void> {
   // The app gives Electron its own appearance as the theme (main.ts).
   nativeTheme.themeSource = "dark";
   const window = new BrowserWindow(HIDDEN);
+  // The look the tab last reported, which the More menu marks.
+  let marked = "";
   const tab = openTab(window, {
-    onState: () => undefined,
+    onState: (state) => {
+      marked = state.look;
+    },
     downloads: () => undefined,
     personDrives: () => false,
     forms: NO_LINE,
@@ -379,7 +406,7 @@ export async function lookOfTab({ page, result }: Run): Promise<void> {
   const pictures = await pictured(tab);
   const handed = await handedOver(tab, toFirst);
   const media = await mediaKept(tab);
-  const crashed = await crashedAndBack(tab, page);
+  const crashed = await crashedAndBack(tab, page, () => marked);
   const first = { system, inherited, ...read, ...moves, ...changed, outside, released, sent };
   const closes = { closing, whileTold, whilePictured };
   const seen = { ...first, ...closes, inGap, pictures, handed, media, crashed };

@@ -26,16 +26,16 @@ function useTabState(onTrouble: () => void): TabState | undefined {
 
 /**
  * Keeps the native view over `area`, and hides it when the area leaves the page, and while the
- * More menu lies over a still picture of the page.
+ * More menu keeps it away: under the open menu, and for the hold after a press closed it.
  */
 function usePlacement(
   area: RefObject<HTMLDivElement | null>,
   more: More,
   onTrouble: () => void,
 ): void {
-  const { open, onPlaced } = more;
+  const { away, onPlaced } = more;
   useEffect(() => {
-    if (open) return undefined;
+    if (away) return undefined;
     const element = area.current;
     if (element === null) throw new Error("The page area is not on the page");
     const place = () => {
@@ -58,7 +58,7 @@ function usePlacement(
       removeEventListener("resize", place);
       window.applycalm.placeBrowser(null).catch(onTrouble);
     };
-  }, [area, open, onPlaced, onTrouble]);
+  }, [area, away, onPlaced, onTrouble]);
 }
 
 interface AddressProps {
@@ -154,7 +154,7 @@ interface PlacedProps {
 
 /**
  * The place the native view covers. The view hides when this leaves the page. Under the view lies
- * the still picture of the page, which shows while the More menu is open.
+ * the still picture of the page, which shows from the More menu's opening until the view is back.
  */
 function Placed({ more, onTrouble }: PlacedProps) {
   const area = useRef<HTMLDivElement>(null);

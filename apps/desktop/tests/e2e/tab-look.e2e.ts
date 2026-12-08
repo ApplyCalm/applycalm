@@ -53,7 +53,13 @@ const readSeen = Schema.decodeUnknownSync(
       lightened: List,
       after: List,
     }),
-    crashed: Schema.Struct({ afterReader: List, picture: Schema.String, afterLook: List }),
+    crashed: Schema.Struct({
+      afterReader: List,
+      onItsWay: List,
+      picture: Schema.String,
+      said: Schema.String,
+      afterLook: List,
+    }),
     pictures: Schema.Struct({
       pictures: Schema.Array(Picture),
       kept: List,
@@ -164,8 +170,9 @@ void test(
     assert.deepEqual(closing, { byRelay: [true], reached: true, held: [true] });
     // After a tab closed with a telling on its way, and five closed as soon as they opened.
     assert.deepEqual(whileTold, [true]);
-    // A tab that closed with a picture of its page on its way gave none.
-    assert.deepEqual(whilePictured, ["none"]);
+    // A tab that closed with a picture of its page on its way gave none, and none again when
+    // asked between the end of its session and its own end: a light tab, then one on System.
+    assert.deepEqual(whilePictured, ["none", "none", "none", "none"]);
   },
 );
 
@@ -209,8 +216,12 @@ void test("a look holds through a crash of the tab's renderer", LIMIT, async () 
   assert.deepEqual((await seen()).crashed, {
     // The reader of a light tab closed while the renderer was gone, and the page loaded again.
     afterReader: [false, true],
+    // A picture on its way as the renderer went gave none at once, before a page drew again.
+    onItsWay: ["none", "loaded"],
     // Asked of the page while its renderer was gone again.
     picture: "none",
+    // The tab reported Dark as soon as it was chosen, with no renderer yet to tell.
+    said: "dark",
     // Dark was chosen while the renderer was gone, and the page loaded again.
     afterLook: [true, true],
   });
@@ -240,9 +251,9 @@ void test(
       twoAsked: 2,
       left: [false],
     });
-    // One asked for before the look took back a debugger taken from outside: the page is told
-    // light again, in a dark app, and the look holds the debugger.
-    assert.deepEqual((await seen()).inGap, [false, true]);
+    // One asked for before the look took back a debugger taken from outside: none comes and
+    // nothing attaches for it, and a turn later the look holds the debugger again.
+    assert.deepEqual((await seen()).inGap, ["none", false, true]);
   },
 );
 
