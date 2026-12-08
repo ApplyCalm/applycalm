@@ -231,4 +231,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-08 The council's findings on the tab's look are answered. The reader takes the look's debugger as it is, a look chosen during a read is told with the rest of what Playwright asked of the page, a choice ends once the page is told, and a look holds through a crash of the tab's renderer. A page's picture comes through whoever holds its debugger (Next 137 and 143).
+- 2026-12-09 The council's second round on the tab's look is answered. A picture asked of a tab as it closes comes as none, where it ended the whole app before. Two asked for at once are two captures, and one asked for after an outside detach tells the look first (Next 137).

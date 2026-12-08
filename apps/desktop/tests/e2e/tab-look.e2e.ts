@@ -37,6 +37,8 @@ const readSeen = Schema.decodeUnknownSync(
     sent: List,
     closing: Schema.Struct({ byRelay: List, reached: Schema.Boolean, held: List }),
     whileTold: List,
+    whilePictured: List,
+    inGap: List,
     handed: Schema.Struct({
       taken: List,
       twice: Schema.Boolean,
@@ -57,6 +59,7 @@ const readSeen = Schema.decodeUnknownSync(
       kept: List,
       reached: Schema.Boolean,
       freed: List,
+      twoAsked: Schema.Number,
       left: List,
     }),
   }),
@@ -135,7 +138,8 @@ void test("a look chosen while the agent reads reaches the page and its frame", 
 void test("the look holds after the debugger is taken away from the reader", LIMIT, async () => {
   assert.deepEqual((await seen()).outside, {
     // One turn of the loop after the detach.
-    again: [true],
+    // Nothing holds it inside the detach, and the look holds it one turn later.
+    again: [false, true],
     told: ALL_LIGHT,
     kept: [true, true],
     // The reader closed after that, and took neither debugger from the look.
@@ -156,10 +160,12 @@ void test(
   "a tab that closes while its look or the reader holds it leaves the first tab read and held",
   LIMIT,
   async () => {
-    const { closing, whileTold } = await seen();
+    const { closing, whileTold, whilePictured } = await seen();
     assert.deepEqual(closing, { byRelay: [true], reached: true, held: [true] });
     // After a tab closed with a telling on its way, and five closed as soon as they opened.
     assert.deepEqual(whileTold, [true]);
+    // A tab that closed with a picture of its page on its way gave none.
+    assert.deepEqual(whilePictured, ["none"]);
   },
 );
 
@@ -226,7 +232,17 @@ void test(
       // The page sets no background, so its corner is the tab's white base.
       assert.deepEqual(picture.corner, [255, 255, 255, 255]);
     }
-    assert.deepEqual(holders, { kept: [true], reached: true, freed: [false], left: [false] });
+    // Two asked for at once are two captures: neither let the debugger go under the other.
+    assert.deepEqual(holders, {
+      kept: [true],
+      reached: true,
+      freed: [false],
+      twoAsked: 2,
+      left: [false],
+    });
+    // One asked for before the look took back a debugger taken from outside: the page is told
+    // light again, in a dark app, and the look holds the debugger.
+    assert.deepEqual((await seen()).inGap, [false, true]);
   },
 );
 

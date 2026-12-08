@@ -27,6 +27,8 @@ const watched = new WeakSet<WebContents>();
 // The media command Playwright last sent the page through the relay of a holding. Chromium keeps
 // only the features of the last command, so a look told later goes with the rest of this one.
 const asked = new WeakMap<Holding, unknown>();
+// How many pictures are on their way through a holding, so none lets it go under another.
+const shots = new WeakMap<Holding, number>();
 
 /** The look the person chose for the tab, System when none. */
 export const lookOf = (page: WebContents): Look => looks.get(page) ?? "system";
@@ -115,7 +117,8 @@ async function keep(page: WebContents): Promise<void> {
 
 /**
  * Sets the look of the tab's pages, and ends once the page is told. With System the page is told
- * the app's own appearance again, and the look holds no debugger.
+ * the app's own appearance again, and the look holds no debugger. A debugger taken from outside
+ * while the telling is on its way ends the call, and the page is told one turn later.
  */
 export async function setLook(page: WebContents, look: Look): Promise<void> {
   if (look === "system") looks.delete(page);
@@ -157,24 +160,43 @@ export function relayLeaves(page: WebContents): void {
 
 const readShot = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.String }));
 
+/** One turn of the loop, by when a tab whose session Chromium ended as it closed is destroyed. */
+const turn = (): Promise<void> =>
+  new Promise((next) => {
+    setImmediate(next);
+  });
+
 /**
  * A picture of the tab's page as it is drawn now, a PNG in base64, for the app to show in the
  * page's place under a menu (DESIGN.md). It comes through whoever holds the debugger, and
  * through the look for the length of the call when nothing does. A page whose renderer crashed
- * draws nothing and would answer only once it loads again, so it has no picture.
+ * draws nothing, and a tab that closed has no page, so neither has a picture. One asked for as
+ * the renderer crashes comes when the page draws again.
  */
 export async function pictureOf(page: WebContents): Promise<string | undefined> {
-  if (page.isCrashed()) return undefined;
+  if (page.isDestroyed() || page.isCrashed()) return undefined;
+  if (looks.has(page) && !holdings.has(page)) {
+    // A chosen look whose debugger was taken from outside is told again before the picture.
+    await keep(page);
+    return pictureOf(page);
+  }
   const holding = holdings.get(page) ?? take(page, false);
+  shots.set(holding, (shots.get(holding) ?? 0) + 1);
   try {
     const shot = await holding.debuggee.sendCommand("Page.captureScreenshot", { format: "png" });
     return readShot(shot).data;
   } catch (cause) {
-    // The debugger went to another holder before the picture came, so that holder is asked.
     if (holdings.get(page) === holding) throw cause;
+    // The debugger left this holder: it went to another, who is asked, or the tab is closing,
+    // and a picture asked of a closing tab ends the whole app. Electron names no difference
+    // between the two until the tab is destroyed, one turn later.
+    await turn();
     return pictureOf(page);
   } finally {
-    // Only the debugger this call asked is let go, never one a later call took for itself.
-    if (!looks.has(page) && holdings.get(page) === holding) letGo(page);
+    const left = (shots.get(holding) ?? 1) - 1;
+    shots.set(holding, left);
+    // Only the debugger this call asked is let go, never one a later call took for itself, and
+    // not while another picture is on its way through it.
+    if (left === 0 && !looks.has(page) && holdings.get(page) === holding) letGo(page);
   }
 }
