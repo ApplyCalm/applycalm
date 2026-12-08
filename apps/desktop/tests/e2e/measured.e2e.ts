@@ -27,7 +27,8 @@ const SIZES = [
 // the fit card the person skipped, then moved back to In progress (drawn while the owner was
 // away). The CVs page opens
 // on the CV used last, "unused" opens a CV no application has used, and "empty" has none. A row
-// of My profile opens its form, and "remove" after it opens the dialog that asks first. Saved answers
+// of My profile opens its form, and "remove" after it opens the dialog that asks first, as "keep-out"
+// opens the one that names the CVs an entry leaves, drawn on 2026-12-08. Saved answers
 // shows a search some answers hold, one none holds, answers not read, and a long and an Arabic answer's
 // form, drawn on 2026-12-03 while the owner was away, as is Saltmarsh's record with its CV shown.
 // Under error/, errors/ and error-lost/ a page shows an error nothing caught: once, again and again,
@@ -100,6 +101,7 @@ const SCREENS = [
   "profile/lumen-atlas/new",
   "profile/lumen-atlas",
   "profile/lumen-atlas/remove",
+  "profile/charting-library/keep-out",
   "profile/code-club",
   "profile/code-club/remove",
   "profile/new-study",
