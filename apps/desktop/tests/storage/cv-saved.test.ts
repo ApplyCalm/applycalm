@@ -27,7 +27,6 @@ const JOB = {
   company: "Orchard Lane",
   role: "Support Engineer",
   description: "Orchard Lane plans the volunteers of community gardens.",
-  fit: { strengths: [], gaps: [] },
 };
 const PRINTED = {
   language: "en",

@@ -12,7 +12,13 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
-import { startFitTools, type ToolServer } from "../../src/tools/server.ts";
+import type { HelperRunner } from "../../src/tools/helpers.ts";
+import {
+  serveTools,
+  startFitTools,
+  type ToolServer,
+  workspaceTools,
+} from "../../src/tools/server.ts";
 import { statusWithout } from "./mcp.ts";
 
 const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
@@ -32,8 +38,8 @@ const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
-  fit: { strengths: ["Five years of map front ends"], gaps: ["No Vue 3"] },
 };
+const FIT = { strengths: ["Five years of map front ends"], gaps: ["No Vue 3"] };
 const ROLE: Entry = {
   type: "role",
   org: "Lumen Atlas",
@@ -87,6 +93,31 @@ async function withFitRun(body: (run: FitRun) => Promise<void>) {
   }
 }
 
+// The first turn opens pages the person has not confirmed, so it holds nothing of theirs.
+// A helper reads the profile and answers the turn that started it, so this turn starts none.
+void test("the first turn's workspace tools keep the job, its route and its site and show a note, and read no profile, no CV and start no helper", async () => {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, "run-server-"));
+  const application = await store(folder, addApplication(UNREAD));
+  const run = await store(folder, startRun(application, "codex"));
+  const server = await serveTools(workspaceTools({ folder, application, run }));
+  try {
+    const reply = await (await connect(server)).call("tools/list", {});
+    const names = Schema.decodeUnknownSync(ToolList)(reply.result)
+      .tools.map((tool) => tool.name)
+      .toSorted();
+    assert.deepEqual(names, [
+      "ac_job_record",
+      "ac_route_propose",
+      "ac_send_to_user",
+      "ac_site_confirm",
+    ]);
+  } finally {
+    await server.stop();
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 void test("startFitTools exposes only the profile and CV tools, and refuses unauthenticated requests", () =>
   withFitRun(async ({ server }) => {
     assert.equal(await statusWithout(server, ""), 401);
@@ -102,6 +133,44 @@ void test("startFitTools exposes only the profile and CV tools, and refuses unau
       "ac_resume_propose",
     ]);
   }));
+
+// The host's runner of helper sessions, which starts none here and knows no task.
+const NO_HELPER: HelperRunner = {
+  delegate: async () => ({ ok: false, message: "No helper starts in this test." }),
+  status: async () => ({ ok: false, message: "No helper task with that id belongs to this run." }),
+};
+
+// The fit turn opens no page, so what a helper reads of the profile stays off every page.
+void test("startFitTools with a helper runner adds the helper tools, and no note, browser, job or route tool", async () => {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, "fit-helpers-"));
+  const application = await store(folder, addApplication(UNREAD));
+  const run = await store(folder, startRun(application, "codex"));
+  const server = await startFitTools({ folder, run }, () => undefined, NO_HELPER);
+  try {
+    const client = await connect(server);
+    const reply = await client.call("tools/list", {});
+    const names = Schema.decodeUnknownSync(ToolList)(reply.result)
+      .tools.map((tool) => tool.name)
+      .toSorted();
+    assert.deepEqual(names, [
+      "ac_delegate",
+      "ac_experience_search",
+      "ac_profile_get",
+      "ac_resume_list",
+      "ac_resume_propose",
+      "ac_task_status",
+    ]);
+    const status = await client.call("tools/call", {
+      name: "ac_task_status",
+      arguments: { taskId: 7 },
+    });
+    assert.equal(Schema.decodeUnknownSync(CallResult)(status.result).isError, true);
+  } finally {
+    await server.stop();
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
 
 void test("startFitTools rejects browser, job and route calls while answering CV calls and notifying", () =>
   withFitRun(async ({ server, folder, application, cv, answered }) => {
@@ -119,7 +188,7 @@ void test("startFitTools rejects browser, job and route calls while answering CV
     const before = answered.length;
     const reply = await client.call("tools/call", {
       name: "ac_resume_propose",
-      arguments: { cv, reasons: ["Leads with map rendering."] },
+      arguments: { cv, reasons: ["Leads with map rendering."], fit: FIT },
     });
     assert.equal(reply.error, undefined);
     assert.equal(Schema.decodeUnknownSync(CallResult)(reply.result).isError, false);

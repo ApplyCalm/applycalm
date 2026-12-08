@@ -28,7 +28,6 @@ const JOB = {
   company: "Orchard Lane",
   role: "Support Engineer",
   description: "Orchard Lane plans the volunteers of community gardens.\n\nEmail us your CV.",
-  fit: { strengths: [], gaps: [] },
 };
 
 void test("a record carries its row, when the job was saved, and each move in the page's words", async () => {

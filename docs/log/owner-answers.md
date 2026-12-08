@@ -441,3 +441,11 @@ Answer, on 2026-12-08: A small gap. Each line is a paragraph of its own, 4 px fr
 On 2026-12-08 the owner gave Claude the findings of a security scan of the repository. Claude read each against the code and showed the owner which still hold. The repository is public. Where are the findings tracked, when are they fixed, in what order, and which of the owner's earlier choices that the scan questions are open again? (Question 59)
 
 Answer, on 2026-12-08: In private. The list stays out of this repository, the owner opens private security advisories, and `PROGRESS.md` holds one pointer with no detail. All of them are fixed before Next 121. Those that touch a promise of the README come first, then the one in the lockdown, then the rest. All six of the earlier choices are open again, and Claude asks each one again when its task starts. A spec that states one changes in the task that settles it.
+
+The first turn of a run reads the person's profile, to write the job's strengths and gaps, and it also opens pages the person has not confirmed. The fill turn holds the profile and opens any link a page shows. Which turn reads the profile, where may the tab go while the agent fills, and does the first turn still read the person's messages? (Question 60)
+
+Answer, on 2026-12-08: The fit comes after the site. The first turn has no profile tool and no CV tool: it reads the posting, keeps the company, the role and the text, finds the route and asks about the site. The turn that proposes the CV, which has no browser, writes the strengths and gaps, where step 4 of the journey shows them. While it fills, the agent opens the job link, the form the person confirmed and links on the host they confirmed. A link to another host is refused, and the agent hands the tab to the person. The first turn keeps reading the person's messages, which steer it.
+
+The run's first turn also has `ac_delegate` and `ac_task_status`. A helper it starts reads the profile and answers that turn, so the first turn would still reach the profile after it loses the profile and CV tools. No other turn has helpers. Where do helper agents live? (Question 61)
+
+Answer, on 2026-12-08: In the CV turn. The first turn keeps `ac_send_to_user` alone. `ac_delegate` and `ac_task_status` go to the turn that proposes the CV, which has no browser.

@@ -52,7 +52,6 @@ void test("listConfirmedSites lists in-work confirmed domains and protects appli
           company: "Orchard Lane",
           role: "Product Designer",
           description: "Design product workflows.",
-          fit: { strengths: ["Strong match"], gaps: [] },
         });
         const appliedId = yield* confirmApplicationSite(
           "https://cedar.example/jobs/2",

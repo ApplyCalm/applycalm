@@ -37,7 +37,7 @@ const ResumeList = Tool.make("ac_resume_list", {
 // It asks the person, so it is not read-only. The person's choice, not this call, sets the CV.
 const ResumePropose = Tool.make("ac_resume_propose", {
   description:
-    "Propose the CV from ac_resume_list that fits this job best, by its id, once the job is recorded with ac_job_record and its route with ac_route_propose, and on the employer's site once the person confirmed it. Give one to six reasons, each one short line in the person's language, such as the job's requirements it covers and that it is in the posting's language. ApplyCalm shows the person a card with your reasons and the job's fit, and answers at once: end your turn then. The person keeps your CV or picks another, and their choice starts your next turn. Fails on an id that is none of the person's CVs, before the job or its route is kept, before the person confirmed the employer's site, while the person has a site question or a CV choice to answer, and once the person answered the CV card.",
+    "Propose the CV from ac_resume_list that fits this job best, by its id. Give one to six reasons, each one short line in the person's language, such as the job's requirements it covers and that it is in the posting's language. Give the fit too: the strengths of the person's profile that match the job and its real gaps, each one short line in the person's language, at most 12 of each. Leave the CV out of the fit. ApplyCalm shows the person a card with your reasons and the fit, and answers at once: end your turn then. The person keeps your CV or picks another, and their choice starts your next turn. Fails on an id that is none of the person's CVs, before the job or its route is kept, before the person confirmed the employer's site, while the person has a site question or a CV choice to answer, and once the person answered the CV card.",
   parameters: CvProposal,
   success: Schema.Struct({ asked: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -50,12 +50,11 @@ export const ResumeToolkit = Toolkit.make(ResumeList, ResumePropose);
 
 const ASKED: { readonly asked: true } = { asked: true };
 
-const NO_JOB = "Record the job with ac_job_record first: the card shows its fit beside the CV.";
+const NO_JOB = "The job is not kept yet, so no CV is proposed. End your turn.";
 const NO_CV = "That id is none of the person's CVs. Read them with ac_resume_list.";
-const NO_ROUTE =
-  "Propose how the person applies with ac_route_propose first: the CV comes after it.";
+const NO_ROUTE = "How the person applies is not kept yet, so no CV is proposed. End your turn.";
 const NO_SITE =
-  "The person has not confirmed the employer's site. Ask with ac_site_confirm and end your turn: their yes starts the next one.";
+  "The person has not confirmed the employer's site, so no CV is proposed. End your turn.";
 const ANSWERED = "The person already answered the CV card for this job. End your turn.";
 const WAITING =
   "The person has a question to answer first. End your turn: their answer starts the next one.";

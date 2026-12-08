@@ -25,7 +25,6 @@ const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
   description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
-  fit: { strengths: ["Five years of map front ends"], gaps: [] },
 };
 const ROLE: Entry = {
   type: "role",
@@ -94,7 +93,15 @@ export const approved = async (folder: string, route: typeof ON_SITE | typeof BO
       template: "clean-classic",
     }),
   );
-  await atTime(folder, NOW, proposeCv(first, { cv, reasons: ["It shows the map work"] }));
+  await atTime(
+    folder,
+    NOW,
+    proposeCv(first, {
+      cv,
+      reasons: ["It shows the map work"],
+      fit: { strengths: ["Five years of map front ends"], gaps: [] },
+    }),
+  );
   await atTime(folder, NOW, chooseCv(application, cv));
   const tailoring = await atTime(folder, NOW, startRun(application, "codex"));
   await atTime(folder, NOW, keepTailoring(tailoring, []));

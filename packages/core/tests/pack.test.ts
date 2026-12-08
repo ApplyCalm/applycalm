@@ -34,7 +34,6 @@ const JOB = {
   company: "Cedar Loom",
   role: "Frontend Engineer",
   description: "Apply via email to careers@cedarloom.example or through the regional board.",
-  fit: { strengths: ["Matches TypeScript work"], gaps: [] },
 };
 const ENTRY = {
   type: "role" as const,
@@ -87,7 +86,15 @@ async function setup(folder: string, kind: "board_only" | "email", approved = tr
     NOW + 1000,
     proposeRoute(firstRun, { kind, evidence: "Found on the posting." }),
   );
-  await atTime(folder, NOW + 2000, proposeCv(firstRun, { cv, reasons: ["Fits the role"] }));
+  await atTime(
+    folder,
+    NOW + 2000,
+    proposeCv(firstRun, {
+      cv,
+      reasons: ["Fits the role"],
+      fit: { strengths: ["Matches TypeScript work"], gaps: [] },
+    }),
+  );
   await atTime(folder, NOW + 3000, chooseCv(application, cv));
   await atTime(folder, NOW + 4000, keepTailoring(firstRun, []));
   if (approved) await atTime(folder, NOW + 5000, approveTailoring(application, [], "resume.pdf"));

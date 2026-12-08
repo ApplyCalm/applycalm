@@ -120,7 +120,11 @@ async function fitAfter(
   const job = await next.workspace(recordedJob(next.folder, application));
   const turn = fitTurn(job, await messagesTo(next, application));
   const tools = (made: TurnTools) =>
-    startFitTools({ folder: next.folder, run: made.run }, () => next.changed(application));
+    startFitTools(
+      { folder: next.folder, run: made.run },
+      () => next.changed(application),
+      made.helpers(),
+    );
   if (!(await run({ application, link, turn, tools }))) return;
   if ((await next.workspace(dueTurn(application))) === "tailor")
     await tailor(next, application, link, next.runIfIdle);

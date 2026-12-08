@@ -7,7 +7,7 @@ import { addEntry, type Entry, type Profile, saveProfile } from "@applycalm/core
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
-import { serveTools, type ToolServer, workspaceTools } from "../../src/tools/server.ts";
+import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
 import { connect } from "../../src/mcp-client.ts";
 import { statusWithout } from "./mcp.ts";
 
@@ -18,7 +18,7 @@ async function withServer(body: (server: ToolServer, folder: string) => Promise<
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, "tools-"));
   // The profile tools read no application, so the run names one the workspace does not hold.
-  const server = await serveTools(workspaceTools({ folder, application: 1, run: 1 }));
+  const server = await serveTools(fitTools({ folder, run: 1 }));
   try {
     await body(server, folder);
   } finally {
@@ -100,18 +100,17 @@ void test("a request without the run's token, or with another, is refused", () =
     assert.equal(await statusWithout(server, "Bearer not-the-token"), 401);
   }));
 
-void test("the server offers the profile, job, route, site and CV tools, and nothing else", () =>
+// The fit turn's server, the first of a run that reads the profile: it has no browser, job, route
+// or site tool. server.test.ts lists the first turn's tools, which read no profile.
+void test("the server offers the profile and CV tools, and nothing else", () =>
   withServer(async (server) => {
     const reply = await (await connect(server)).call("tools/list", {});
     const names = Schema.decodeUnknownSync(ToolList)(reply.result).tools.map((tool) => tool.name);
     assert.deepEqual(names.toSorted(), [
       "ac_experience_search",
-      "ac_job_record",
       "ac_profile_get",
       "ac_resume_list",
       "ac_resume_propose",
-      "ac_route_propose",
-      "ac_site_confirm",
     ]);
   }));
 

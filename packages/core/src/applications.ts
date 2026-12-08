@@ -117,19 +117,27 @@ const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.
 const atMost = <S extends Schema.Top>(item: S, max: number) =>
   Schema.Array(item).check(Schema.isMaxLength(max));
 
-/** The job as the agent read it, and how the person's profile fits it (ac_job_record). */
+/**
+ * The job as the agent read it (ac_job_record). The turn that reads it opens pages the person has
+ * not confirmed, so it holds no profile and writes no fit, as the owner chose on 2026-12-08.
+ */
 export const JobRecord = Schema.Struct({
   company: line(200),
   role: line(200),
   /** The posting's text, as the agent read it. */
   description: line(100_000),
-  /**
-   * Each line in the person's language. The CV the fit card proposes comes from the CV tool, as
-   * the owner chose on 2026-12-02.
-   */
-  fit: Schema.Struct({ strengths: atMost(line(300), 12), gaps: atMost(line(300), 12) }),
 });
 export type JobRecord = typeof JobRecord.Type;
+
+/**
+ * How the person's profile fits the job, each line in the person's language. The turn that
+ * proposes the CV writes it (ac_resume_propose).
+ */
+export const JobFit = Schema.Struct({
+  strengths: atMost(line(300), 12),
+  gaps: atMost(line(300), 12),
+});
+export type JobFit = typeof JobFit.Type;
 
 export class ApplicationNotFound extends Data.TaggedError("ApplicationNotFound")<{
   readonly id: number;
@@ -169,9 +177,9 @@ async function makeFolder(workspace: string, name: string, id: number): Promise<
   });
 }
 
-/** job.md: the job and its fit as data first, so the file holds no words of the interface. */
-const jobFile = ({ company, role, fit, description }: JobRecord) =>
-  `---\n${JSON.stringify({ company, role, fit })}\n---\n\n${description}\n`;
+/** job.md: the job as data first, so the file holds no words of the interface. */
+const jobFile = ({ company, role, description }: JobRecord) =>
+  `---\n${JSON.stringify({ company, role })}\n---\n\n${description}\n`;
 
 const Kept = Schema.Struct({
   workspaceDir: Schema.NullOr(Schema.String),
@@ -180,9 +188,9 @@ const Kept = Schema.Struct({
 
 /**
  * Keeps the job of application `id`, in place of any record before, and of a company and role
- * the person typed, as the owner chose on 2026-12-02: its company, role and fit
+ * the person typed, as the owner chose on 2026-12-02: its company and role
  * in the table, and its description in job.md in the application's folder in `workspace`, made
- * at the first record. Answers with that folder's path in the workspace.
+ * at the first record. A fit kept before stays. Answers with that folder's path in the workspace.
  */
 export const recordJob = (workspace: string, id: number, job: JobRecord) =>
   Effect.gen(function* () {
@@ -205,7 +213,6 @@ export const recordJob = (workspace: string, id: number, job: JobRecord) =>
     const columns = {
       company: job.company,
       role_title: job.role,
-      fit_summary_json: JSON.stringify(job.fit),
       workspace_dir: dir,
       updated_at: yield* now,
     };

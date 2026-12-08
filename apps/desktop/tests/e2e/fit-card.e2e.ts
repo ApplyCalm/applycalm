@@ -9,7 +9,15 @@ import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront, shownAt } from "./app.ts";
-import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
+import {
+  appWith,
+  FIT_TURN,
+  fitCard,
+  IMPORT_TURN,
+  importCvs,
+  STRENGTH,
+  toFitCard,
+} from "./fit-steps.ts";
 import {
   endings,
   firstTurnCalls,
@@ -33,6 +41,25 @@ const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
 const PAGES = { link: LINK, form: FORM };
 const CALLS = firstTurnCalls(FORM);
+/** What a first turn asks for that it is not given: the profile, the CVs and a helper. */
+const ASKS = [
+  { name: "ac_profile_get", arguments: {} },
+  { name: "ac_experience_search", arguments: { query: "maps" } },
+  { name: "ac_resume_list", arguments: {} },
+  { name: "ac_delegate", arguments: { task: "Read the profile and say what it holds." } },
+  { name: "ac_task_status", arguments: { taskId: 1 } },
+];
+/** The fit turn, which reads the profile and asks after a helper it never started. */
+const FIT_ASKS = {
+  calls: [
+    { name: "ac_profile_get", arguments: {} },
+    { name: "ac_task_status", arguments: { taskId: 1 } },
+    ...FIT_TURN.calls,
+  ],
+};
+/** Whether each call of `tool` the fake harness made was answered, the first first. */
+const answered = (userData: string, tool: string) =>
+  heard(userData, tool).map((answer) => answer !== undefined);
 /** The tailoring turn Tailor and fill starts, which finds nothing to change. */
 const TAILOR_TURN = { calls: [{ name: "ac_resume_propose_diff", arguments: { patches: [] } }] };
 
@@ -41,7 +68,7 @@ for (const language of ["en", "ar"] as const) {
     `in ${language}, the fit card proposes a CV after the person's yes, and the header's Tailor and fill keeps the one picked`,
     LIMIT,
     async () => {
-      const turns = [IMPORT_TURN, { calls: CALLS }, FIT_TURN, TAILOR_TURN];
+      const turns = [IMPORT_TURN, { calls: [...ASKS, ...CALLS] }, FIT_ASKS, TAILOR_TURN];
       const app = await appWith(`fit-tailor-${language}`, language, turns);
       const say = messagesOf(language);
       try {
@@ -51,6 +78,15 @@ for (const language of ["en", "ar"] as const) {
         const support = card.getByRole("radio", { name: /Support/ });
         assert.equal(await support.getAttribute("aria-checked"), "true");
         await shown(card.getByText(say("fit.proposed"), { exact: true }));
+        // The fit is the fit turn's own: the first turn kept none.
+        await shown(card.getByText(STRENGTH, { exact: true }));
+        // The first turn opens pages before the person's yes, so the server answers none of its
+        // calls for the profile, a CV or a helper. The fit turn opens no page, and has them.
+        assert.deepEqual(answered(app.userData, "ac_profile_get"), [false, true]);
+        assert.deepEqual(answered(app.userData, "ac_experience_search"), [false]);
+        assert.deepEqual(answered(app.userData, "ac_resume_list"), [false, true]);
+        assert.deepEqual(answered(app.userData, "ac_delegate"), [false]);
+        assert.deepEqual(answered(app.userData, "ac_task_status"), [false, true]);
         // The person picks Maps on the card, and the header's main action sends that one.
         await card.getByRole("radio", { name: /Maps/ }).click();
         await page

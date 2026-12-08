@@ -60,7 +60,13 @@ const TaskStatus = Tool.make("ac_task_status", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
-export const HelperToolkit = Toolkit.make(SendToUser, Delegate, TaskStatus);
+/** The note a turn shows the person, which a first turn has. */
+export const NoteToolkit = Toolkit.make(SendToUser);
+/**
+ * The tools that start a helper and read its answer. A helper reads the profile, so only a turn
+ * with no browser has them: the fit turn, as the owner chose on 2026-12-08.
+ */
+export const DelegateToolkit = Toolkit.make(Delegate, TaskStatus);
 
 export interface DelegateInput {
   readonly task: string;
@@ -99,16 +105,12 @@ const runEndedFailure = (error: unknown) => {
   return Effect.die(error);
 };
 
-/** Handlers for ac_send_to_user, ac_delegate, and ac_task_status on one parent run. */
-export const helperHandlers = (run: number, runner: HelperRunner, notified: () => void) =>
-  HelperToolkit.toLayer(
+/** The handler of ac_send_to_user on one run. */
+const noteHandlers = (run: number, notified: () => void) =>
+  NoteToolkit.toLayer(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       let sentNotes = 0;
-      const checkOpen = atWork(run).pipe(
-        Effect.provideService(SqlClient.SqlClient, sql),
-        Effect.catch(runEndedFailure),
-      );
       return {
         ac_send_to_user: ({ message }) => {
           if (sentNotes >= MAX_USER_NOTES_PER_RUN) {
@@ -124,6 +126,20 @@ export const helperHandlers = (run: number, runner: HelperRunner, notified: () =
             Effect.catch(runEndedFailure),
           );
         },
+      };
+    }),
+  );
+
+/** Handlers for ac_delegate and ac_task_status on one parent run. */
+const delegateHandlers = (run: number, runner: HelperRunner) =>
+  DelegateToolkit.toLayer(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const checkOpen = atWork(run).pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+        Effect.catch(runEndedFailure),
+      );
+      return {
         ac_delegate: (input) =>
           checkOpen.pipe(
             Effect.andThen(() => Effect.promise(() => runner.delegate(input))),
@@ -150,9 +166,13 @@ export const helperHandlers = (run: number, runner: HelperRunner, notified: () =
     }),
   );
 
-/** MCP registration layer for helper tools reusing an existing `SqlClient` layer. */
-export const helperRegistration = (run: number, runner: HelperRunner, notified: () => void) =>
-  McpServer.toolkit(HelperToolkit).pipe(Layer.provide(helperHandlers(run, runner, notified)));
+/** MCP registration layer for ac_send_to_user, reusing an existing `SqlClient` layer. */
+export const noteRegistration = (run: number, notified: () => void) =>
+  McpServer.toolkit(NoteToolkit).pipe(Layer.provide(noteHandlers(run, notified)));
+
+/** MCP registration layer for ac_delegate and ac_task_status, reusing a `SqlClient` layer. */
+export const delegateRegistration = (run: number, runner: HelperRunner) =>
+  McpServer.toolkit(DelegateToolkit).pipe(Layer.provide(delegateHandlers(run, runner)));
 
 /** Standalone MCP registration layer for helper tools with its own `storageLayer`. */
 export const helperTools = (
@@ -160,7 +180,9 @@ export const helperTools = (
   runner: HelperRunner,
   notified: () => void,
 ) =>
-  helperRegistration(run, runner, notified).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+  Layer.mergeAll(noteRegistration(run, notified), delegateRegistration(run, runner)).pipe(
+    Layer.provide(Layer.orDie(storageLayer(folder))),
+  );
 
 /**
  * Read-only MCP tool server for a helper session (ARCHITECTURE §3.7): exposes only profile read
