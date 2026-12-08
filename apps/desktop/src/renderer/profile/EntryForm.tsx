@@ -1,9 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "../i18n.ts";
 import type { Entry, EntryInput, Job } from "../../shared/profile.ts";
+import { askedAbout } from "./keep-out.ts";
 import { CheckboxField, Dot, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
-import { type EntryPlace, type Fields, readEntry } from "./form-values.ts";
+import { type EntryPlace, type Fields, readEntry, skillsText } from "./form-values.ts";
 import { FormPage } from "./FormPage.tsx";
 import { KeepOut, useKeepOut } from "./KeepOut.tsx";
 import { someYears } from "./parts.tsx";
@@ -58,18 +59,14 @@ function placeOf(owner: EntryOwner, entry: Entry | undefined): EntryPlace {
   return { jobId: null, entryId: entry.id };
 }
 
-/** The entry as its form would save it once kept out of CVs, which the address asks about. */
-function keptOut(place: EntryPlace, entry: Entry | undefined): EntryInput | undefined {
-  if (entry === undefined) return undefined;
-  return { ...place, name: entry.name, text: entry.text, skills: entry.skills, useInCvs: false };
-}
-
 /** One entry of the profile, open to edit, or a new one under its job. */
 export function EntryForm(props: EntryFormProps) {
   const { route, owner, entry, state, save, removing, keepOutAsked = false } = props;
   const { t } = useTranslation();
   const place = placeOf(owner, entry);
-  const keeping = useKeepOut(keepOutAsked ? keptOut(place, entry) : undefined, removing?.cvs ?? []);
+  const cvs = removing?.cvs ?? [];
+  const asked = keepOutAsked ? askedAbout(place, entry, cvs) : undefined;
+  const keeping = useKeepOut(asked, cvs);
   const read = (get: Fields) => readEntry(get, place);
   const { problems, failed, onSubmit, send } = useSubmit(read, save, keeping.ask);
   const problem = useProblemText();
@@ -110,13 +107,13 @@ export function EntryForm(props: EntryFormProps) {
         label={t("entry.skills")}
         // The person edits this text, so it takes the commas its hint asks for in every
         // language. Arabic's list form joins with "و", which reads as part of a skill.
-        defaultValue={entry?.skills.join(", ") ?? ""}
+        defaultValue={skillsText(entry?.skills ?? [])}
         description={t("entry.skillsHint")}
       />
       <CheckboxField
         name="use"
         label={t("entry.useInCvs")}
-        defaultChecked={keepOutAsked ? false : (entry?.useInCvs ?? true)}
+        defaultChecked={asked === undefined ? (entry?.useInCvs ?? true) : false}
       />
       <KeepOut keeping={keeping} send={send} />
       <SaveRow label={t("entry.save")} failed={failed} remove={remove} />

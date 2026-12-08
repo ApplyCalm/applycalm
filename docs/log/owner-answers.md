@@ -333,3 +333,11 @@ A correction to the question, on 2026-12-08: no approved picture shows a dropped
 Whether the old line of a rewrite the person dropped reads plain too, since it also stays in the CV.
 
 Answer, on 2026-12-08: Yes, plain too. The offered line below it stays grey and struck through, so a line that stays in the CV is never struck.
+
+Question 47: whether an entry goes back into the CVs that lost it when the person lets the agent use it again.
+
+Answer, on 2026-12-08: No, it stays out. Nothing records where it stood, and the dialog says so before the person confirms.
+
+What a waiting tailoring does when the profile changes (Next 112).
+
+Answer, on 2026-12-08: Drop the moved changes. Each change is bound to the words of its line. One whose line was edited or moved away is dropped from the card, and the rest stay. It is a pull request of its own.
