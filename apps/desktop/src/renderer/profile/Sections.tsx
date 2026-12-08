@@ -5,8 +5,8 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { isolated, year } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { Entry, Job, Profile as ProfileData } from "../../shared/profile.ts";
-import { ContentText, Dot } from "@applycalm/ui";
-import { ActionLink, Chips, Rows, Section, someYears } from "./parts.tsx";
+import { Dot } from "@applycalm/ui";
+import { ActionLink, Chips, Lines, Rows, Section, someYears } from "./parts.tsx";
 
 interface EntryItemProps {
   readonly company: string;
@@ -31,7 +31,7 @@ export function EntryItem({ company, entry, showCompany = false }: EntryItemProp
             </>
           ) : null}
         </p>
-        <ContentText className="text-small text-ink-muted">{entry.text}</ContentText>
+        <Lines text={entry.text} />
         <Chips names={entry.skills} />
       </div>
       <ActionLink
@@ -55,9 +55,7 @@ export function WorkItem({ job }: { readonly job: Job }) {
     <li className="flex items-start gap-4 px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-body font-medium">{t("profile.workAs", { role: isolated(job.role) })}</p>
-        {text === "" ? null : (
-          <ContentText className="text-small text-ink-muted">{text}</ContentText>
-        )}
+        {text === "" ? null : <Lines text={text} />}
         <Chips names={skills} />
       </div>
       <ActionLink

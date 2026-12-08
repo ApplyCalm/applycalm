@@ -107,12 +107,24 @@ export type EntryPlace =
   | { readonly jobId: string; readonly entryId: string | null }
   | { readonly jobId: null; readonly entryId: string };
 
-export function readEntry(get: Fields, place: EntryPlace): Read<EntryInput, "name" | "text"> {
+/** A list of skills as a form shows it, with commas in every language. */
+export const skillsText = (skills: readonly string[]): string => skills.join(", ");
+
+/** The skills a form sends. Left as shown, they stay as held, so one with a comma stays one. */
+const skillsKept = (typed: string, held: readonly string[]): string[] =>
+  typed === skillsText(held) ? [...held] : skillsOf(typed);
+
+/** Reads the entry form. `held` is the skills of the entry it edits, and none for a new one. */
+export function readEntry(
+  get: Fields,
+  place: EntryPlace,
+  held: readonly string[] = [],
+): Read<EntryInput, "name" | "text"> {
   const input = {
     ...place,
     name: get("name").trim(),
     text: get("text").trim(),
-    skills: skillsOf(get("skills")),
+    skills: skillsKept(get("skills"), held),
     useInCvs: get("use") === "on",
   };
   const problems: Partial<Record<"name" | "text", Problem>> = {};
@@ -121,17 +133,9 @@ export function readEntry(get: Fields, place: EntryPlace): Read<EntryInput, "nam
   return done(input, problems);
 }
 
-/** A list of skills as a form shows it, with commas in every language. */
-export const skillsText = (skills: readonly string[]): string => skills.join(", ");
-
-/**
- * Reads the form of the lines and skills kept on `job`. Skills left as shown stay as the job
- * holds them, so a skill with a comma in it stays one.
- */
+/** Reads the form of the lines and skills kept on `job`. */
 export function readWork(get: Fields, job: Job): Read<JobWorkInput, "text"> {
-  const shown = job.work?.skills ?? [];
-  const typed = get("skills");
-  const skills = typed === skillsText(shown) ? [...shown] : skillsOf(typed);
+  const skills = skillsKept(get("skills"), job.work?.skills ?? []);
   const input = { jobId: job.id, text: get("text").trim(), skills };
   return done(input, input.text.length > WORK_TEXT_MAX ? { text: "tooLong" } : {});
 }

@@ -28,7 +28,7 @@ export function askedAbout(
     ["text", text],
     ["skills", skillsText(entry.skills)],
   ]);
-  const read = readEntry((name) => shown.get(name) ?? "", place);
+  const read = readEntry((name) => shown.get(name) ?? "", place, entry.skills);
   if (!("input" in read) || cvsLosing(read.input, cvs).length === 0) return undefined;
   return read.input;
 }

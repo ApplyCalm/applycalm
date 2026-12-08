@@ -4,7 +4,8 @@ import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { year } from "../format.ts";
 import type { Language } from "../../shared/settings.ts";
-import { FOCUS, Icon } from "@applycalm/ui";
+import { ContentText, FOCUS, Icon } from "@applycalm/ui";
+import { linesOf } from "./form-values.ts";
 
 /** When a job ran, such as "2019 to 2022", or "2022 to now" for the job the person holds. */
 export function years(t: TFunction, language: Language, from: number, to?: number): string {
@@ -67,6 +68,23 @@ export function Section({ title, action, children }: SectionProps) {
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * An entry's or a job's lines, each a paragraph of its own with a small gap before the next, so
+ * a line that wraps stays together. The owner chose the gap on 2026-12-08.
+ */
+export function Lines({ text }: { readonly text: string }) {
+  const lines = linesOf(text);
+  if (lines.length === 0) return null;
+  return (
+    <div data-part="lines" className="flex flex-col gap-1 text-small text-ink-muted">
+      {lines.map((line, at) => (
+        // A person may write one line twice, so its place keeps each key apart.
+        <ContentText key={`${at} ${line}`}>{line}</ContentText>
+      ))}
+    </div>
   );
 }
 
