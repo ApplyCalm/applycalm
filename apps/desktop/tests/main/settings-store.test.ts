@@ -165,3 +165,21 @@ void test("settings the schema refuses, such as a 21st Codex account, are neithe
     appearance: "dark",
   });
 });
+
+void test("the look of the browser's pages is saved, and stays through a change of something else", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
+  assert.deepEqual(await keeper.change({ browserLook: "dark" }), {
+    language: "en",
+    appearance: "system",
+    browserLook: "dark",
+  });
+  const expected = { language: "ar", appearance: "system", browserLook: "dark" };
+  assert.deepEqual(await keeper.change({ language: "ar" }), expected);
+  assert.deepEqual(await readSettings(file, ["en"]), { settings: expected });
+  // The app's own look is a choice as the others are, and is saved as one.
+  assert.deepEqual(await keeper.change({ browserLook: "system" }), {
+    ...expected,
+    browserLook: "system",
+  });
+});

@@ -66,6 +66,17 @@ void test(
   },
 );
 
+void test("the browser's pages start on the app's own look, of three", LIMIT, async () => {
+  const app = await startOnSettings(freshFolder("browser-look-names"), ENGLISH);
+  try {
+    const names = await radios(app.page, "Pages in the browser").allInnerTexts();
+    assert.deepEqual(names, ["Light", "Dark", "Same as the app"]);
+    assert.deepEqual(await checkedNames(app.page, "Pages in the browser"), ["Same as the app"]);
+  } finally {
+    await app.close();
+  }
+});
+
 void test("a chosen appearance applies at once and survives a restart", LIMIT, async () => {
   const folder = freshFolder("appearance-restart");
   const first = await startOnSettings(folder, ENGLISH_LIGHT);
@@ -119,8 +130,11 @@ void test("two choices made before the first is saved are both kept", LIMIT, asy
   try {
     // Both clicks land in one task, so the second comes before the first save returns.
     await app.page.evaluate(() => {
+      // The Dark of the second group, the app's appearance: the browser's pages have one too.
+      const appearance = document.querySelectorAll("[role=radiogroup]")[1];
       for (const radio of document.querySelectorAll<HTMLElement>("[role=radio]")) {
-        if (radio.textContent === "العربية" || radio.textContent === "Dark") radio.click();
+        const dark = radio.textContent === "Dark" && appearance?.contains(radio) === true;
+        if (radio.textContent === "العربية" || dark) radio.click();
       }
     });
     // The second group's second choice is Dark in either language. It shows as current only

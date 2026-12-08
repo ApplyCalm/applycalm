@@ -1,5 +1,6 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { Look } from "../../shared/browser.ts";
 import type { Appearance, Language } from "../../shared/settings.ts";
 import { ChoiceGroup } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
@@ -21,7 +22,10 @@ function SetAsideNotice({ file }: { readonly file: string }) {
   );
 }
 
-/** The settings themselves: the language and the appearance, and any trouble saving them. */
+/**
+ * The settings themselves: the language, the appearance and the look of the browser's pages, and
+ * any trouble saving them.
+ */
 export function SettingsBody({ state, setAside }: SettingsBodyProps) {
   const { t } = useTranslation();
   const { settings, choose, saveFailed } = state;
@@ -46,6 +50,16 @@ export function SettingsBody({ state, setAside }: SettingsBodyProps) {
           { value: "system", label: t("settings.appearance.system"), icon: Monitor },
         ]}
         onChange={(appearance) => choose({ appearance })}
+      />
+      <ChoiceGroup<Look>
+        label={t("settings.browserLook.label")}
+        value={settings.browserLook ?? "system"}
+        choices={[
+          { value: "light", label: t("browser.lookLight") },
+          { value: "dark", label: t("browser.lookDark") },
+          { value: "system", label: t("browser.lookSystem") },
+        ]}
+        onChange={(browserLook) => choose({ browserLook })}
       />
       {saveFailed ? (
         <p role="alert" className="text-small text-danger">

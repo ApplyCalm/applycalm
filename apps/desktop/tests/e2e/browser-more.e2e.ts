@@ -1,5 +1,6 @@
 // The browser's More menu as a person uses it: it opens over a still picture of the page, and its
-// Appearance changes the look of the tab's pages. Against the local form server, with no agent.
+// Appearance changes the look of the tab's pages, after the look Settings gives every tab. Against
+// the local form server, with no agent.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
@@ -8,6 +9,7 @@ import { startFormServer } from "../forms/server.ts";
 import {
   freshFolder,
   LIMIT,
+  openSettings,
   type RunningApp,
   setPageSize,
   shown,
@@ -52,12 +54,16 @@ const AR: Words = {
 const told = (app: RunningApp, scheme: "light" | "dark"): Locator =>
   app.page.getByRole("button", { name: `Told ${scheme}`, exact: true });
 
-/** Opens the page that names the scheme it is told, and waits until it says light. */
-async function openTold(app: RunningApp, words: Words): Promise<void> {
+/** Opens the page that names the scheme it is told, and waits until it says `scheme`. */
+async function openTold(
+  app: RunningApp,
+  words: Words,
+  scheme: "light" | "dark" = "light",
+): Promise<void> {
   const address = app.page.getByRole("textbox", { name: words.address });
   await address.fill(forms.pageUrl("told-scheme"));
   await address.press("Enter");
-  await shown(told(app, "light"));
+  await shown(told(app, scheme));
 }
 
 /** The tab's own page, as the DevTools connection sees it. */
@@ -281,5 +287,68 @@ void test("with no page drawn, More opens with no picture under it", LIMIT, asyn
     await app.close();
   }
 });
+
+/** Chooses `look` for the pages of the browser in Settings, and comes back to the Workspace. */
+async function chooseInSettings(app: RunningApp, look: string): Promise<void> {
+  await openSettings(app.page);
+  const choice = app.page
+    .getByRole("radiogroup", { name: "Pages in the browser" })
+    .getByRole("radio", { name: look, exact: true });
+  await choice.click();
+  // The choice shows as current only once the main process has saved it.
+  await shown(choice.and(app.page.locator("[aria-checked=true]")));
+  await app.page.goto("applycalm://app/index.html#");
+  await shown(app.page.getByRole("textbox", { name: EN.address }));
+}
+
+void test(
+  "the look chosen in Settings is the one a page opens in, and it stays through a restart",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("look-default");
+    const first = await startApp(folder, { language: "en", appearance: "light" });
+    try {
+      // The app is light, so a page told dark was told so by the look Settings gave its tab.
+      await chooseInSettings(first, EN.dark);
+      await openTold(first, EN, "dark");
+      assert.deepEqual(await marked(await openLooks(first, EN)), [EN.dark]);
+    } finally {
+      await first.close();
+    }
+    // The second start writes no settings, so it reads the ones the first saved.
+    const second = await startApp(folder);
+    try {
+      await openTold(second, EN, "dark");
+    } finally {
+      await second.close();
+    }
+  },
+);
+
+void test(
+  "a look chosen in Settings reaches a page that is open, over the look its tab was given",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("look-open"), { language: "en", appearance: "light" });
+    try {
+      // The app is light, so the page is told light until its tab is given Dark.
+      await openTold(app, EN);
+      await (await openLooks(app, EN)).filter({ hasText: EN.dark }).click();
+      await shown(told(app, "dark"));
+      // Light for every tab takes the place of the tab's own Dark.
+      await chooseInSettings(app, EN.light);
+      await shown(told(app, "light"));
+      assert.deepEqual(await marked(await openLooks(app, EN)), [EN.light]);
+      await app.page.keyboard.press("Escape");
+      await app.page.keyboard.press("Escape");
+      await shown(still(app), { state: "detached" });
+      // Dark for every tab, chosen while Settings shows and the browser is placed nowhere.
+      await chooseInSettings(app, EN.dark);
+      await shown(told(app, "dark"));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

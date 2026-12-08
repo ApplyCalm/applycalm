@@ -13,6 +13,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import {
   AddressTextSchema,
   type Bounds,
+  type Look,
   LookSchema,
   PlaceSchema,
   TabIndexSchema,
@@ -31,19 +32,24 @@ export interface BrowserOptions {
    */
   readonly personMoves: () => Promise<void>;
   readonly forms: FormWatch;
+  /** The look Settings gives every tab now, which the first tab starts in. */
+  readonly look: () => Look;
 }
 
 export interface ServedBrowser {
   readonly tab: () => WebContents;
   /** The shown tab's latest state, or null before any page opened. */
   readonly currentTab: () => TabState | null;
+  /** Gives every open tab the look Settings changed to. Before a page opened there is none. */
+  readonly lookAll: (look: Look) => void;
 }
 
 /**
  * Answers the page's browser calls, and gives the first tab's page to a run. The tabs are made
  * when the first page opens, by the person or by a run.
  */
-export function serveBrowser(window: BrowserWindow, options: BrowserOptions): ServedBrowser {
+export function serveBrowser(window: BrowserWindow, served: BrowserOptions): ServedBrowser {
+  const { look: ofSettings, ...options } = served;
   let tab: BrowserTab | undefined;
   let bounds: Bounds | undefined;
   let latest: TabState | null = null;
@@ -61,6 +67,8 @@ export function serveBrowser(window: BrowserWindow, options: BrowserOptions): Se
     if (tab !== undefined) return tab;
     const opened = openTab(window, { onState: send, ...options });
     opened.place(placed());
+    // The tab starts in the look Settings gives, as a tab of T3 Code's starts in its default.
+    if (ofSettings() !== "system") void opened.lookAll(ofSettings());
     tab = opened;
     return opened;
   };
@@ -95,5 +103,7 @@ export function serveBrowser(window: BrowserWindow, options: BrowserOptions): Se
     return picture === undefined || moves !== before ? null : picture;
   });
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
-  return { tab: () => made().page, currentTab: () => latest };
+  // Nothing waits for the tellings: a tab whose renderer crashed is told when its next one comes.
+  const lookAll = (chosen: Look) => void tab?.lookAll(chosen);
+  return { tab: () => made().page, currentTab: () => latest, lookAll };
 }

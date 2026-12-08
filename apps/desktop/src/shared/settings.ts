@@ -1,5 +1,6 @@
 // The person's interface settings, shared by the main process and the page.
 import { Schema } from "effect";
+import { LookSchema } from "./browser.ts";
 
 export const LanguageSchema = Schema.Literals(["en", "ar"]);
 export const AppearanceSchema = Schema.Literals(["light", "dark", "system"]);
@@ -41,6 +42,8 @@ export const CodexAccountRefSchema = Schema.NullOr(CodexAccountIdSchema);
 export const SettingsSchema = Schema.Struct({
   language: LanguageSchema,
   appearance: AppearanceSchema,
+  /** The look every tab of the browser starts with. Omitted, its pages look as the app does. */
+  browserLook: Schema.optionalKey(LookSchema),
   /** Explicit user opt-out from Codex lockdown (ARCHITECTURE §3.3). Off by default. */
   ownSetup: Schema.optionalKey(Schema.Boolean),
   /** Optional custom path to the Codex CLI executable. Empty/omitted uses `codex` on PATH. */
@@ -80,6 +83,7 @@ export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAdded
 export const SettingsChangeSchema = Schema.Struct({
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
+  browserLook: Schema.optionalKey(LookSchema),
   ownSetup: Schema.optionalKey(Schema.Boolean),
   codexPath: Schema.optionalKey(SafeSingleLine(1024)),
   codexModel: Schema.optionalKey(SafeSingleLine(200)),

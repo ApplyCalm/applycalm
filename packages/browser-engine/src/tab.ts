@@ -76,6 +76,8 @@ export interface BrowserTab {
   readonly close: (index: number) => void;
   /** Sets the look of the tab on show, and ends once its page is told (look.ts). */
   readonly look: (look: Look) => Promise<void>;
+  /** Sets the look of every tab, as a change of the look Settings gives them does. */
+  readonly lookAll: (look: Look) => Promise<void>;
   /** A picture of the page on show, a PNG in base64, or none when it has no page to draw. */
   readonly picture: () => Promise<string | undefined>;
 }
@@ -331,6 +333,30 @@ function adopt(
 }
 
 /**
+ * The tabs' calls for a look and for a picture. Each look reports the choice at once, as its
+ * telling may wait for a renderer or fail.
+ */
+function lookCalls(
+  tabs: Tabs,
+  first: WebContents,
+): Pick<BrowserTab, "look" | "lookAll" | "picture"> {
+  const shown = () => shownPage(tabs) ?? first;
+  return {
+    look: async (look) => {
+      const told = setLook(shown(), look);
+      report(tabs);
+      await told;
+    },
+    lookAll: async (look) => {
+      const told = tabs.views.map((view) => setLook(view.webContents, look));
+      report(tabs);
+      await Promise.all(told);
+    },
+    picture: () => pictureOf(shown()),
+  };
+}
+
+/**
  * A page of the web opens as a tab of its own, never as a window of the app. A form posted to a
  * new window can carry an application, so with no press of the person's its tab opens with the
  * form held, as the owner chose on 2026-12-04, and the act in hand learns of the refusal (§4.4).
@@ -429,12 +455,6 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     close: (index) => {
       if (index > 0) tabs.views[index]?.webContents.close();
     },
-    look: async (look) => {
-      // The state says the choice at once, as its telling may wait for a renderer or fail.
-      const told = setLook(shownPage(tabs) ?? page, look);
-      report(tabs);
-      await told;
-    },
-    picture: () => pictureOf(shownPage(tabs) ?? page),
+    ...lookCalls(tabs, page),
   };
 }
