@@ -421,3 +421,11 @@ Answer, on 2026-12-08: As the application's first message. The feed opens with t
 In the new-application box, text over 2000 characters and one word with a scheme the tab does not open, such as `mailto:`, start nothing, and Send stays off. A failed search's two notes are in `run.ended.noPage` and `run.ended.noResults`. Keep both? (Question 52)
 
 Answer, on 2026-12-08: Keep both, the limits and the notes as built.
+
+If ApplyCalm quits after the person sends a company and role and before the search begins, the application shows the words with no note and no Try again. Claude made the person's next message start the search in that one case, though a later message starts no search (the answer above on what a search reads). Keep that exception? (Question 55)
+
+Answer, on 2026-12-08: Keep the exception. Only a search that never began starts on a message. A search that ran and failed starts from Try again alone.
+
+If ApplyCalm quits after a search found the job's page and before the turn that reads the posting starts, the application shows the words and the search's line, with no note and no Try again, and only a message starts the reading turn. What should it do? (Question 56)
+
+Answer, on 2026-12-08: A note with Try again, later. An application that a quit cut off shows a note that says so, with Try again, as a task of its own (Next 124). `job-from-words` stays as it is.
