@@ -353,3 +353,21 @@ Answer, on 2026-12-08: Drop it. Each change also records how many lines of its e
 What to build next while GitHub Actions starts no run and seven branches wait unpushed.
 
 Answer, on 2026-12-08: The small fixes: Next 115, 113 and 88. Each is a small pull request the owner need not read line by line.
+
+The owner ran `bun run desktop:dev` on 2026-12-08, typed a job in the message box, and nothing happened. The box sends a link only, with its arrow button, and the screen offers "Or write the company and the role", which is not built (Next 41). Three questions followed.
+
+Should Enter send the message, with Shift+Enter for a new line, as T3 Code's box does?
+
+Answer, on 2026-12-08: Leave it. Only the arrow button sends, and Enter adds a line.
+
+What should the new-application screen do with "Or write the company and the role" until Next 41 is built?
+
+Answer, on 2026-12-08: Build Next 41 now, ahead of the small fixes.
+
+Where does the web search of such a run happen? Web search lets the model write the address it opens. In the turn that reads job pages the agent also reads the profile, and a page could tell it to put profile text into a search or an address, which is the leak layer 1 of the guard stops.
+
+Answer, on 2026-12-08: In a turn of its own. The first turn only searches. It is given the words the person typed and none of ApplyCalm's tools, so it reads no profile and no page in the browser. The hosts of the pages it opened become named, and the reading turn after it has search off.
+
+Which of Codex's web search modes does the search turn use: cached, where OpenAI answers from its index and fetches nothing live, indexed or live?
+
+Answer, on 2026-12-08: Live.
