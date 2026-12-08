@@ -19,6 +19,7 @@ import {
 } from "electron";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { registerChildTab } from "./child-tabs.ts";
+import { lookOf, setLook } from "./look.ts";
 import { frameWatchOf } from "./frames.ts";
 import { type Answer, cancelForm, type FormWatch, followForms, holdForm, passes } from "./held.ts";
 import { refusePost } from "./posts.ts";
@@ -306,6 +307,8 @@ function adopt(
   tabOwners.inheritChild(opener.id, page.id);
   const first = tabs.views[0]?.webContents;
   const unregisterChild = first === undefined ? undefined : registerChildTab(first, page);
+  // A tab a page opens looks as the tab that opened it does.
+  if (lookOf(opener) !== "system") void setLook(page, lookOf(opener));
   lockPage(tabs, page);
   // The form the person sent to a new window is posted by the new page, on the press that opened it.
   if (carries) carryPress(opener, page);

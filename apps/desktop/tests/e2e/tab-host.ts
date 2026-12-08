@@ -1,7 +1,7 @@
 // An Electron main of its own for snapshot.e2e.ts, for held.e2e.ts when APPLYCALM_TAB_RUN is
-// "held" and for tab-scheme.e2e.ts when it is "scheme". It imports Electron alone and loads the run's
-// file itself, because a main file that fails to load makes Electron's default app take the focus and
-// wait behind an error box. Any failure here exits with 1 and shows nothing (AGENTS.md, rule 1).
+// "held", for tab-scheme.e2e.ts when it is "scheme" and for tab-look.e2e.ts when it is "look". It
+// imports Electron alone and loads the run's file itself, because a main file that fails to load
+// makes Electron's default app take the focus and wait behind an error box. Any failure here exits with 1 and shows nothing (AGENTS.md, rule 1).
 import { app } from "electron";
 
 const fail = (cause: unknown): void => {
@@ -36,6 +36,7 @@ if (userData === undefined || page === undefined || result === undefined) {
     .then(async () => {
       if (run === "held") return (await import("./tab-held.ts")).holdTab({ page, result });
       if (run === "scheme") return (await import("./tab-scheme.ts")).schemeOfTab({ page, result });
+      if (run === "look") return (await import("./tab-look.ts")).lookOfTab({ page, result });
       return (await import("./tab-run.ts")).readTab({ page, result, linkedIn: LINKEDIN });
     })
     .then(() => app.exit(0), fail);
