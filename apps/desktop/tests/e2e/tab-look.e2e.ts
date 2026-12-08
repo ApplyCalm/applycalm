@@ -1,0 +1,126 @@
+// The look the person chooses for a tab's pages (docs/t3/browser-panels.md, part 3), in a tab of
+// tab-host.ts. The app is dark, so a page told light was told so by the tab's look.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { Schema } from "effect";
+import { startFormServer } from "../forms/server.ts";
+import { freshFolder, LIMIT, watchFront } from "./app.ts";
+import { lookInHost } from "./tab-host-run.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+
+const List = Schema.Array(Schema.Unknown);
+const readSeen = Schema.decodeUnknownSync(
+  Schema.Struct({
+    system: Schema.Struct({ look: Schema.String, held: List }),
+    inherited: Schema.String,
+    before: List,
+    reached: Schema.Boolean,
+    whileRead: List,
+    changes: List,
+    after: List,
+    kept: List,
+    moved: List,
+    back: List,
+    form: Schema.Unknown,
+    atStart: List,
+    followed: List,
+    lightened: List,
+    outside: Schema.Struct({ told: List, kept: List }),
+    released: Schema.Struct({ told: List, held: List }),
+    sent: List,
+    closing: Schema.Struct({ byRelay: List, reached: Schema.Boolean, held: List }),
+  }),
+);
+// The run, started once for the tests below.
+let ran: Promise<unknown> | undefined;
+const run = () => (ran ??= lookInHost(freshFolder("tab-look"), forms.pageUrl("employer")));
+const seen = async () => readSeen(await run());
+
+// Each reading is of the first tab's page, of its frame from another site, then of the tab it
+// opened, and says whether that page is told to prefer dark.
+const ALL_LIGHT = [false, false, false];
+// The first tab is told dark and the tab it opened keeps its own light look.
+const FIRST_DARK = [true, true, false];
+
+void test("a tab on the System look has no debugger of the app's on it", LIMIT, async () => {
+  // Before a read, and after one.
+  assert.deepEqual((await seen()).system, { look: "system", held: [false, false] });
+});
+
+void test(
+  "a light tab in a dark app tells its page, its frame and the tab it opens light",
+  LIMIT,
+  async () => {
+    const { inherited, before, reached, whileRead, changes, after: afterRead, kept } = await seen();
+    assert.deepEqual(
+      { inherited, before, reached, whileRead, changes, after: afterRead, kept },
+      {
+        inherited: "light",
+        before: ALL_LIGHT,
+        // The agent's read reached the form in the frame.
+        reached: true,
+        whileRead: ALL_LIGHT,
+        // Neither tab's page heard another scheme as the agent's reader took its debugger.
+        changes: [[], []],
+        after: ALL_LIGHT,
+        // The app holds both tabs' debuggers again once the reader let go.
+        kept: [true, true],
+      },
+    );
+  },
+);
+
+void test("the look stays when the tab moves to another site and comes back", LIMIT, async () => {
+  const { moved, back, form } = await seen();
+  // On the other site the frame is of the page's own site. Back, it is a new frame of another
+  // site, and its form loaded.
+  assert.deepEqual(
+    { moved, back, form },
+    { moved: [false, false], back: [false, false], form: true },
+  );
+});
+
+void test("a look chosen while the agent reads reaches the page and its frame", LIMIT, async () => {
+  const { atStart, followed, lightened, sent } = await seen();
+  assert.deepEqual(
+    { atStart, followed, lightened, sent },
+    {
+      // Dark was chosen as the read started.
+      atStart: FIRST_DARK,
+      // System in a dark app.
+      followed: FIRST_DARK,
+      lightened: ALL_LIGHT,
+      // Each scheme that reached the page, a frame's own session and the opened tab, in the
+      // order they first came. A frame is told none, and follows the page that frames it.
+      sent: [["light", "dark", ""], [""], ["light"]],
+    },
+  );
+});
+
+void test("the look holds after the debugger is taken away from the reader", LIMIT, async () => {
+  assert.deepEqual((await seen()).outside, { told: ALL_LIGHT, kept: [true, true] });
+});
+
+void test(
+  "back on System the first tab lets its debugger go, and the opened tab keeps its look",
+  LIMIT,
+  async () => {
+    assert.deepEqual((await seen()).released, { told: FIRST_DARK, held: [false, true] });
+  },
+);
+
+// The run itself fails when the look reaches for a tab that is gone, so this reads what is left.
+void test(
+  "a tab that closes while its look or the reader holds it leaves the first tab read and held",
+  LIMIT,
+  async () => {
+    assert.deepEqual((await seen()).closing, { byRelay: [true], reached: true, held: [true] });
+  },
+);
+
+void test("the app never came to the front while the tests ran", neverInFront);

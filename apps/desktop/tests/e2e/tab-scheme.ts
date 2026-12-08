@@ -1,5 +1,5 @@
-// What tab-host.ts runs for tab-scheme.e2e.ts: the app's tab in a dark app, in a window that never
-// shows. It asks each page itself which colour scheme it was told to prefer, before the agent reads
+// What tab-host.ts runs for tab-scheme.e2e.ts, and what tab-look.ts shares: the app's tab in a
+// dark app, in a window that never shows. It asks each page itself which colour scheme it was told to prefer, before the agent reads
 // the page, while it reads and after. No debugger of the test's is on a tab, since the scheme
 // is the debugger's to set. The run keeps what each tab's own debugger is sent, and changes none.
 import { once } from "node:events";
@@ -16,33 +16,33 @@ import {
   type WebFrameMain,
 } from "electron";
 
-const SIZE = { width: 1000, height: 800 };
+export const SIZE = { width: 1000, height: 800 };
 // Near black under the tab, as a dark app's window is.
-const HIDDEN = {
+export const HIDDEN = {
   show: false,
   ...SIZE,
   backgroundColor: "#101010",
   webPreferences: { backgroundThrottling: false },
 };
-const NO_LINE = { takes: () => false, held: () => undefined, ended: () => undefined };
+export const NO_LINE = { takes: () => false, held: () => undefined, ended: () => undefined };
 
-interface Run {
+export interface Run {
   /** The page the tab opens. */
   readonly page: string;
   /** The file the run writes what it saw to. */
   readonly result: string;
 }
 
-const DARK = 'matchMedia("(prefers-color-scheme: dark)")';
+export const DARK = 'matchMedia("(prefers-color-scheme: dark)")';
 // A field of the form in the frame from another site.
-const FRAME_FIELD = "First name";
+export const FRAME_FIELD = "First name";
 
 /** Whether the page is told to prefer the dark scheme, as its own style sheet would read it. */
-const prefersDark = (page: WebContents | WebFrameMain): Promise<unknown> =>
+export const prefersDark = (page: WebContents | WebFrameMain): Promise<unknown> =>
   page.executeJavaScript(`${DARK}.matches`);
 
 /** Makes the page keep each change of the scheme it is told, so a short one is not missed. */
-const keepChanges = (page: WebContents | WebFrameMain): Promise<unknown> =>
+export const keepChanges = (page: WebContents | WebFrameMain): Promise<unknown> =>
   page.executeJavaScript(
     `globalThis.told = []; ${DARK}.addEventListener("change", (event) => told.push(event.matches)); true`,
   );
@@ -67,14 +67,14 @@ async function cornerPixel(page: WebContents): Promise<number[]> {
 }
 
 /** The page's frame from another site, where the employer's page shows the form. */
-function formFrame(page: WebContents): WebFrameMain {
+export function formFrame(page: WebContents): WebFrameMain {
   const frame = page.mainFrame.frames.find((inner) => inner.url.includes("/greenhouse"));
   if (frame === undefined) throw new Error("The page has no frame of the form's site");
   return frame;
 }
 
 /** The tab a page of `first` opens for itself, once its page has loaded. */
-async function openChild(window: BrowserWindow, first: WebContents): Promise<WebContents> {
+export async function openChild(window: BrowserWindow, first: WebContents): Promise<WebContents> {
   await first.executeJavaScript("window.open(location.href) !== null", true);
   const child = webContents
     .getAllWebContents()
@@ -97,7 +97,7 @@ interface Sent {
 }
 
 /** Keeps each media command the tab's debugger is sent from here on, and passes each one on. */
-function keepMedia(page: WebContents): Sent[] {
+export function keepMedia(page: WebContents): Sent[] {
   const sent: Sent[] = [];
   const send = page.debugger.sendCommand.bind(page.debugger);
   page.debugger.sendCommand = (method: string, params?: unknown, session?: string) => {
@@ -115,7 +115,7 @@ const readMedia = Schema.decodeUnknownSync(
 );
 
 /** Each different colour scheme among the commands `sent` to a tab's own session or under it. */
-function schemesIn(sent: readonly Sent[], inner: boolean): unknown[] {
+export function schemesIn(sent: readonly Sent[], inner: boolean): unknown[] {
   const values = sent
     .filter((one) => one.inner === inner)
     .flatMap((one) => readMedia(one.params).features)

@@ -9,6 +9,7 @@
     "./address": "./src/address.ts",
     "./elements": "./src/elements.ts",
     "./held": "./src/held.ts",
+    "./look": "./src/look.ts",
     "./navigate": "./src/navigate.ts",
     "./owner": "./src/owner.ts",
     "./presses": "./src/presses.ts",

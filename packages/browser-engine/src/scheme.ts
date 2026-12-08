@@ -12,14 +12,15 @@ const decodeMedia = Schema.decodeUnknownOption(
 /**
  * What the tab is sent as the parameters of Playwright's command `method`. Playwright tells each
  * page and frame it attaches to that the colour scheme is light, whatever the app's is, so that
- * one feature goes on empty and the page keeps the scheme the app gave it.
+ * one feature goes on as `scheme`: the look the person chose for the tab, or empty, and with
+ * empty the page keeps the scheme the app gave it.
  */
-export function paramsToTab(method: string, params: unknown): unknown {
+export function paramsToTab(method: string, params: unknown, scheme = ""): unknown {
   if (method !== "Emulation.setEmulatedMedia") return params ?? {};
   const media = decodeMedia(params);
   if (Option.isNone(media)) return params ?? {};
   const features = media.value.features.map((feature) =>
-    feature["name"] === "prefers-color-scheme" ? { ...feature, value: "" } : feature,
+    feature["name"] === "prefers-color-scheme" ? { ...feature, value: scheme } : feature,
   );
   return { ...media.value, features };
 }

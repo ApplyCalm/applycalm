@@ -473,3 +473,14 @@ Answer, on 2026-12-08: Mark end parts. The measure compares start edges, as it d
 T3 Code's More button sits at the end of the browser toolbar and its menu opens over the page, which is part of T3 Code's web page. ApplyCalm's page is a native view that covers what the app draws over it, and DESIGN.md kept a toolbar's menu off the page. Where does the browser's More menu open? (Question 67)
 
 Answer, on 2026-12-08: Over a still picture. The button sits where T3 Code has it. While the menu is open the app shows a still picture of the page in place of the live page, and the live page returns when the menu closes. DESIGN.md's rule changes to say so. Claude had also offered to hide the page meanwhile, and to move the button to the toolbar's start with its menu over the agent pane.
+
+The owner went to sleep on 2026-12-08 while the tab's appearance was being built, with attachments (Next 134) due to start with a question to them. How does Claude decide what it would have asked? (Question 68)
+
+Answer, on 2026-12-08, in the owner's words: "I will sleep continue with out me make the decisions based on the recommendations and what T3 is and what will work with our app". Claude decides each open question by the option it would have recommended, by what T3 Code does and by what works with the app, and lists each choice here for the owner to keep or change. No other limit is lifted: nothing is pushed until the owner says CI runs, and the owner still reads each change to the guard, a tool definition, the lockdown or a check.
+
+Claude's choices under Question 68:
+
+- A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.
+- A tab a page opens takes the look of the tab that opened it. T3 Code has no such tabs. An employer's sign-in window that turned light beside a dark form would read as a fault.
+- A tab on System has no debugger of the app's on it between the agent's reads, as before. T3 Code keeps its debugger attached to every tab. ApplyCalm attaches only for a look of Light or Dark, so a page on System sees what it saw before this work.
+- The More menu starts with Appearance alone. T3 Code's other items, such as find on page, zoom and clearing cookies, are rows of their own in docs/t3 and come with Next 138.

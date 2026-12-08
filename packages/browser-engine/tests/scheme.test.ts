@@ -98,3 +98,11 @@ void test("a field named as an object's prototype passes as any other field does
   );
   assert.deepEqual(paramsToTab("Emulation.setEmulatedMedia", sent), expected);
 });
+
+void test("a tab with a look of its own is told that look in place of Playwright's scheme", () => {
+  assert.deepEqual(paramsToTab("Emulation.setEmulatedMedia", FROM_PLAYWRIGHT, "dark"), {
+    media: "",
+    features: [scheme("dark"), ...OTHERS],
+  });
+  assert.deepEqual(paramsToTab("Runtime.evaluate", FROM_PLAYWRIGHT, "dark"), FROM_PLAYWRIGHT);
+});
