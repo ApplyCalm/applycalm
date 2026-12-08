@@ -5,14 +5,17 @@ import type { StoredCv } from "@applycalm/core/cvs";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import { tailorableOf } from "@applycalm/core/tailor";
 import {
+  type Accepted,
   applyPatches,
+  type ChangedLine,
+  changedLines,
   checkPatches,
   type Patch,
   type TailorableCv,
 } from "@applycalm/resume-engine/patches";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { TailoredCv } from "../shared/job.ts";
-import { type CvWords, printableCv } from "./cv-printable.ts";
+import { type CvWords, nameLine, printableCv } from "./cv-printable.ts";
 
 /** A CV of the person's, with the profile it is built on and its language's words. */
 export interface CvSource {
@@ -31,68 +34,97 @@ function tailoringOf(source: CvSource) {
   return { tailorable: tailorableOf(source.cv.summary, shown), citable: new Set(citable) };
 }
 
-/** The CV of `source` with `tailored`'s summary, skills and bullets, as it prints. */
-function printedAs(source: CvSource, tailored: TailorableCv): PrintableCv {
-  const entries = source.entries.map((entry) => {
-    const changed = tailored.entries.find((found) => found.id === entry.id);
-    return changed === undefined ? entry : { ...entry, bullets: changed.bullets };
-  });
-  const cv = { ...source.cv, summary: tailored.summary };
-  return { ...printableCv(cv, source.profile, entries, source.words), skills: tailored.skills };
-}
-
 /** The changes of `patches` that fit the CV as it is now, each with its place in the list. */
 function fitting(source: CvSource, patches: readonly Patch[]) {
   const { tailorable, citable } = tailoringOf(source);
   return { tailorable, accepted: checkPatches(tailorable, citable, patches).accepted };
 }
 
-/** The card's places, in its order: the summary, the skills, then each entry's lines. */
-function placesOf(cv: PrintableCv, summary: string) {
-  const entries = cv.sections.flatMap((section) =>
-    section.entries.map((entry) => ({
-      heading: [entry.org, entry.title, entry.dates].filter((part) => part !== "").join(" · "),
-      texts: entry.bullets,
-    })),
-  );
-  return [
-    { heading: summary, texts: [cv.summary] },
-    { heading: cv.skillsHeading, texts: [cv.skills.join(" · ")] },
-    ...entries,
-  ];
+/**
+ * The CV of `source` as it prints, with each shown entry's lines under `changes`. The print puts a
+ * job's lines and its projects' under one heading, so each line prints as a key, and `lineOf`
+ * leads from a key back to its line. A project that had no line prints its name, which is no key,
+ * whatever the changes add, so no change adds or removes a name.
+ */
+function laidOut(source: CvSource, tailorable: TailorableCv, changes: readonly Accepted[]) {
+  const lines = new Map<string, ChangedLine>();
+  const entries = source.entries.map((entry) => {
+    const shown = tailorable.entries.find((found) => found.id === entry.id);
+    if (shown === undefined) return entry;
+    const keys = changedLines(shown, changes).map((line, at) => {
+      const key = `\u0000${entry.id}:${at}`;
+      lines.set(key, line);
+      return key;
+    });
+    return { ...entry, bullets: [...nameLine(entry), ...keys] };
+  });
+  const printed = printableCv(source.cv, source.profile, entries, source.words);
+  return { printed, lineOf: (text: string): ChangedLine => lines.get(text) ?? { text } };
+}
+
+const SEPARATOR = " · ";
+
+/** The summary's line and the skills' line under `changes`, which hold one change of each at most. */
+function headOf(cv: TailorableCv, changes: readonly Accepted[]) {
+  let summary: ChangedLine = { text: cv.summary };
+  let skills: ChangedLine = { text: cv.skills.join(SEPARATOR) };
+  for (const { index, patch } of changes) {
+    if (patch.kind === "replace_summary") {
+      const { text } = patch;
+      summary =
+        cv.summary === ""
+          ? { text, change: { index, patch, kind: "added" } }
+          : { text, was: cv.summary, change: { index, patch, kind: "rewritten" } };
+    } else if (patch.kind === "reorder_skills") {
+      const text = patch.skills.join(SEPARATOR);
+      skills = { text, was: skills.text, change: { index, patch, kind: "rewritten" } };
+    }
+  }
+  return { summary, skills };
 }
 
 const nameOf = (entry: StoredEntry) =>
   entry.org === "" ? entry.title : `${entry.org} · ${entry.title}`;
 
+type CardLine = TailoredCv["sections"][number]["lines"][number];
+
+/** A line as the card shows it. A change that leaves its line as it was shows as no change. */
+function cardLine(source: CvSource, line: ChangedLine): CardLine {
+  const { text, was, change } = line;
+  if (change === undefined || text === was) return { text };
+  const sources = change.patch.cites.flatMap((id) =>
+    source.entries.filter((entry) => entry.id === id).map(nameOf),
+  );
+  const marked = { index: change.index, kind: change.kind, sources };
+  return was === undefined ? { text, change: marked } : { text, was, change: marked };
+}
+
 /** The card of the CV `source` holds, with each change of `patches` that fits it on its line. */
 export function tailoredCard(source: CvSource, patches: readonly Patch[]): TailoredCv {
   const { tailorable, accepted } = fitting(source, patches);
-  const before = printedAs(source, tailorable);
-  const places = placesOf(before, source.words.summary);
-  // Two changes never write one place (checkPatches), so each line shows at most one.
-  const changes = accepted.map(({ index, patch }) => ({
-    index,
-    sources: patch.cites.flatMap((id) =>
-      source.entries.filter((entry) => entry.id === id).map(nameOf),
-    ),
-    places: placesOf(printedAs(source, applyPatches(tailorable, [patch])), source.words.summary),
-  }));
-  const lineOf = (place: number, line: number, was: string) => {
-    const change = changes.find((found) => found.places[place]?.texts[line] !== was);
-    if (change === undefined) return was === "" ? [] : [{ text: was }];
-    const text = change.places[place]?.texts[line] ?? "";
-    const marked = { index: change.index, sources: change.sources };
-    return [was === "" ? { text, change: marked } : { text, was, change: marked }];
-  };
-  const sections = places.map(({ heading, texts }, place) => ({
+  const { printed, lineOf } = laidOut(source, tailorable, accepted);
+  const { summary, skills } = headOf(tailorable, accepted);
+  const entries = printed.sections.flatMap((section) =>
+    section.entries.map((entry) => ({
+      heading: [entry.org, entry.title, entry.dates].filter((part) => part !== "").join(SEPARATOR),
+      lines: entry.bullets.map(lineOf),
+    })),
+  );
+  const places = [
+    { heading: source.words.summary, lines: [summary] },
+    { heading: printed.skillsHeading, lines: [skills] },
+    ...entries,
+  ];
+  const sections = places.map(({ heading, lines }) => ({
     heading,
-    lines: texts.flatMap((was, line) => lineOf(place, line, was)),
+    lines: lines
+      .map((line) => cardLine(source, line))
+      .filter((line) => line.change !== undefined || line.text !== ""),
   }));
   return {
-    language: before.language,
-    name: before.name,
-    headline: before.title,
+    language: printed.language,
+    name: printed.name,
+    headline: printed.title,
     sections: sections.filter((section) => section.lines.length > 0),
   };
 }
@@ -110,11 +142,19 @@ export function tailoredPrint(
   const gone = kept.find((index) => !accepted.some((found) => found.index === index));
   if (gone !== undefined) throw new Error(`The tailoring's change ${gone} no longer fits the CV.`);
   const keeping = accepted.filter((found) => kept.includes(found.index));
-  return printedAs(
-    source,
-    applyPatches(
-      tailorable,
-      keeping.map((found) => found.patch),
-    ),
+  const { printed, lineOf } = laidOut(source, tailorable, keeping);
+  const { summary, skills } = applyPatches(
+    tailorable,
+    keeping.map((found) => found.patch),
   );
+  // A removed line prints nothing, and neither does a project whose every line was removed.
+  const left = (key: string): string[] => {
+    const line = lineOf(key);
+    return line.change?.kind === "removed" ? [] : [line.text];
+  };
+  const sections = printed.sections.map((section) => ({
+    ...section,
+    entries: section.entries.map((entry) => ({ ...entry, bullets: entry.bullets.flatMap(left) })),
+  }));
+  return { ...printed, summary, skills, sections };
 }

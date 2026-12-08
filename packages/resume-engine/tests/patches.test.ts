@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyPatches, checkPatches, type Patch, type TailorableCv } from "../src/patches.ts";
+import {
+  applyPatches,
+  changedLines,
+  checkPatches,
+  type Patch,
+  type TailorableCv,
+} from "../src/patches.ts";
 
 // Made-up person and jobs only (AGENTS.md, rule 8).
 const CV: TailorableCv = {
@@ -31,6 +37,15 @@ const BULLET: Patch = {
   text: "Halved the booking page's load time.",
   cites: [11],
 };
+
+const ADDED: Patch = {
+  kind: "add_bullet",
+  entry: 11,
+  before: 0,
+  text: "Led the booking team of four.",
+  cites: [11, 13],
+};
+const REMOVED: Patch = { kind: "remove_bullet", entry: 11, bullet: 0, cites: [11] };
 
 const reasons = (patches: readonly Patch[]) =>
   checkPatches(CV, CITABLE, patches).rejected.map((found) => [found.index, found.reason]);
@@ -78,6 +93,123 @@ void test("a rewritten bullet names a bullet the CV has", () => {
       [3, "no_such_bullet"],
     ],
   );
+});
+
+void test("a line is added before any line of its entry or after the last, and cites that entry", () => {
+  const last: Patch = { ...ADDED, before: 2 };
+  assert.deepEqual(checkPatches(CV, CITABLE, [ADDED, last]).rejected, []);
+  assert.deepEqual(
+    reasons([
+      { ...ADDED, before: 3 },
+      { ...ADDED, before: -1 },
+      { ...ADDED, before: 0.5 },
+      { ...ADDED, entry: 13, cites: [13] },
+      { ...ADDED, cites: [12] },
+      { ...ADDED, text: " " },
+      { ...ADDED, cites: [] },
+    ]),
+    [
+      [0, "no_such_place"],
+      [1, "no_such_place"],
+      [2, "no_such_place"],
+      [3, "no_such_place"],
+      [4, "cites_other_entry"],
+      [5, "empty_text"],
+      [6, "no_citation"],
+    ],
+  );
+});
+
+void test("a removed line is one the CV has, and its change cites its entry", () => {
+  assert.deepEqual(checkPatches(CV, CITABLE, [REMOVED]).rejected, []);
+  assert.deepEqual(
+    reasons([
+      { ...REMOVED, bullet: 2 },
+      { ...REMOVED, entry: 13, cites: [13] },
+      { ...REMOVED, cites: [12] },
+      { ...REMOVED, cites: [99] },
+    ]),
+    [
+      [0, "no_such_bullet"],
+      [1, "no_such_bullet"],
+      [2, "cites_other_entry"],
+      [3, "unknown_entry"],
+    ],
+  );
+});
+
+void test("one line is rewritten or removed once, and any number of lines are added at one place", () => {
+  assert.deepEqual(
+    reasons([
+      REMOVED,
+      { ...BULLET, bullet: 0 },
+      REMOVED,
+      ADDED,
+      { ...ADDED, text: "Hired two of its engineers." },
+      BULLET,
+      { ...REMOVED, bullet: 1 },
+    ]),
+    [
+      [1, "conflicts"],
+      [2, "conflicts"],
+      [6, "conflicts"],
+    ],
+  );
+});
+
+void test("each change names its line as the CV had it, so the person may keep any of them", () => {
+  const second: Patch = { ...ADDED, text: "Hired two of its engineers." };
+  const last: Patch = { ...ADDED, before: 2, text: "Wrote its tests." };
+  const all = [ADDED, second, REMOVED, BULLET, last];
+  assert.deepEqual(applyPatches(CV, all).entries[0]?.bullets, [
+    "Led the booking team of four.",
+    "Hired two of its engineers.",
+    "Halved the booking page's load time.",
+    "Wrote its tests.",
+  ]);
+  // A line removed before it, or added before it, moves no other change.
+  assert.deepEqual(applyPatches(CV, [BULLET, last]).entries[0]?.bullets, [
+    "Built the booking page.",
+    "Halved the booking page's load time.",
+    "Wrote its tests.",
+  ]);
+  assert.deepEqual(applyPatches(CV, [REMOVED, last]).entries[0]?.bullets, [
+    "Cut load time by half.",
+    "Wrote its tests.",
+  ]);
+  assert.deepEqual(
+    applyPatches(CV, [last, BULLET, REMOVED]),
+    applyPatches(CV, [REMOVED, BULLET, last]),
+  );
+  assert.deepEqual(applyPatches(CV, all).entries[1], CV.entries[1]);
+});
+
+void test("an entry may lose every line", () => {
+  const both = [REMOVED, { ...REMOVED, bullet: 1 }];
+  assert.deepEqual(checkPatches(CV, CITABLE, both).rejected, []);
+  assert.deepEqual(applyPatches(CV, both).entries[0], { id: 11, bullets: [] });
+});
+
+void test("an entry's lines show each change where it lands, a removed line still in its place", () => {
+  const changes = checkPatches(CV, CITABLE, [ADDED, REMOVED, BULLET]).accepted;
+  const [first] = CV.entries;
+  assert.ok(first);
+  assert.deepEqual(
+    changedLines(first, changes).map(({ text, was, change }) => [
+      change?.kind ?? "same",
+      change?.index ?? null,
+      text,
+      was ?? null,
+    ]),
+    [
+      ["added", 0, "Led the booking team of four.", null],
+      ["removed", 1, "Built the booking page.", null],
+      ["rewritten", 2, "Halved the booking page's load time.", "Cut load time by half."],
+    ],
+  );
+  const [, second] = CV.entries;
+  assert.ok(second);
+  assert.deepEqual(changedLines(second, changes), [{ text: "Ran the design system." }]);
 });
 
 void test("a new order of skills holds exactly the CV's skills", () => {
@@ -155,4 +287,6 @@ void test("a CV keeps the fields the patches do not know", () => {
 
 void test("applying a patch whose bullet is missing fails, and skips nothing", () => {
   assert.throws(() => applyPatches(CV, [{ ...BULLET, bullet: 5 }]), /bullet 5 of entry 11/);
+  assert.throws(() => applyPatches(CV, [{ ...REMOVED, bullet: 5 }]), /bullet 5 of entry 11/);
+  assert.throws(() => applyPatches(CV, [{ ...ADDED, before: 5 }]), /place 5 of entry 11/);
 });

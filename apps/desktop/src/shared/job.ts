@@ -115,6 +115,19 @@ export const PatchSchema = Schema.Union([
     text: Schema.String,
     ...cites,
   }),
+  Schema.Struct({
+    kind: Schema.Literal("add_bullet"),
+    entry: Schema.Int,
+    before: Schema.Int,
+    text: Schema.String,
+    ...cites,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("remove_bullet"),
+    entry: Schema.Int,
+    bullet: Schema.Int,
+    ...cites,
+  }),
 ]);
 
 const at = { at: Schema.String };
@@ -277,13 +290,16 @@ export const JobRunSchema = Schema.Struct({
 });
 export type JobRun = typeof JobRunSchema.Type;
 
-/** A line of the tailored CV's card, with the change that wrote it, if one did. */
+/** A line of the tailored CV's card, with the change that wrote or removed it, if one did. */
 const CardLineSchema = Schema.Struct({
+  /** The line as the change leaves it, or the line that goes when the change removes it. */
   text: Schema.String,
-  /** The line the change replaced; none for a line it added. */
+  /** The line a rewriting change replaced. */
   was: Schema.optionalKey(Schema.String),
   change: Schema.optionalKey(
     Schema.Struct({
+      /** None in a card an approval saved before 2026-12-08, whose changes removed no line. */
+      kind: Schema.optionalKey(Schema.Literals(["added", "removed", "rewritten"])),
       /** The change's place in the tailoring's list, by which the person keeps it. */
       index: Schema.Int,
       /** The names of the profile entries the change draws on. */

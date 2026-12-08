@@ -129,7 +129,8 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
             <h3 className="border-b border-line pb-1 font-medium">{section.heading}</h3>
             <ul className="mt-2 flex flex-col gap-2">
               {section.lines.map((line) => (
-                <Line key={line.text} line={line} approved={approved} />
+                // A line moved is one removed and one added with the same words, so the change counts.
+                <Line key={`${line.change?.index} ${line.text}`} line={line} approved={approved} />
               ))}
             </ul>
           </section>

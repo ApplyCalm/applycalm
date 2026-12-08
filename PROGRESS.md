@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, and every Workspace picture of `message-box-note` wait for the owner.
 
-Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub Actions has started no run since 2026-12-07 19:15 UTC, on its last two commits included, and the owner looks at the organisation's settings. Nothing is pushed until the owner says CI runs. `no-site-block` (Next 96) has removed the guard's restricted-site layer, as the owner chose on 2026-12-08, and its council has answered. It waits for `review-page` to merge before its pull request, which the owner reads and merges (rule 28). `chrome-user-agent` (Next 97), on top of it, gives the tab Chrome's user agent and client hints as T3 Code's browser does. Its council has answered, and it waits for the two pull requests before it. Then 98.
+Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub Actions has started no run since 2026-12-07 19:15 UTC, on its last two commits included, and the owner looks at the organisation's settings. Nothing is pushed until the owner says CI runs. `no-site-block` (Next 96) has removed the guard's restricted-site layer, as the owner chose on 2026-12-08, and its council has answered. It waits for `review-page` to merge before its pull request, which the owner reads and merges (rule 28). `chrome-user-agent` (Next 97), on top of it, gives the tab Chrome's user agent and client hints as T3 Code's browser does. Its council has answered, and it waits for the two pull requests before it. `tailor-bullets` (Next 98), on top of it, adds `add_bullet` and `remove_bullet` to `ac_resume_propose_diff`, a tool change the owner reads and merges (rule 28). It is built, and its council comes next.
 
 ## Next
 
@@ -109,7 +109,7 @@ Now: `review-page` (Next 102) waits for its merge, with the council's three roun
 95. Write the made-up programs that tests now write as shell scripts in TypeScript, as `closes-input.ts` (168).
 96. Done.
 97. Done.
-98. Add `add_bullet` and `remove_bullet` to §7 and `ac_resume_propose_diff`, each citing its entry, a tool change (rule 28). No CV holds an entry kept out of CVs: `addCv` refuses one, and a CV saved before the entry was kept out loses it, after the app names the CVs that will change and the person confirms (owner, 2026-12-07). Add `skills_json` to `cvs` with the CV screen (owner, 2026-12-07).
+98. No CV holds an entry kept out of CVs: `addCv` refuses one, and a CV saved before the entry was kept out loses it, after the app names the CVs that will change and the person confirms (owner, 2026-12-07). `add_bullet` and `remove_bullet` are on `tailor-bullets`, and `skills_json` is Next 110.
 99. Done.
 100. Done.
 101. Done.
@@ -121,6 +121,7 @@ Now: `review-page` (Next 102) waits for its merge, with the council's three roun
 107. On the review page, show a picture whose size is not its approved one's. The page lays both at one width, so `What changed` can be black while the line above it names the two sizes (council of `review-page`).
 108. When a tested playbook reaches an act's context, judge a click in a frame by the frame's own site. `decideClick` judges a button in another site's frame by the page's playbook, which is harmless while every playbook is a draft (council of `no-site-block`).
 109. Decide whether typing waits for the fill step. An act reads the confirmed sites each time, so a turn still at work when the person confirms the site can type there before the CV is chosen (council of `no-site-block`; older than it).
+110. Add `skills_json` to `cvs` with the screen that lets a person order a CV's skills (owner, 2026-12-08).
 
 ## Questions
 
@@ -171,9 +172,11 @@ Each one waits for the owner.
 43. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
 44. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
 45. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
+46. Keep or change: a tailoring changes no name. Untailored, a project or an achievement under a job prints its name among the job's lines when it has no line of its own. One whose every line a tailoring removed prints nothing, and one that had no line keeps its name above a line added to it. Claude chose this on 2026-12-08 (`tailor-bullets`).
 
 ## Log
 
+- 2026-12-08 A tailoring can add a line to an entry of the CV and remove one, each citing its entry, and the card shows a removed line struck through in its place (owner).
 - 2026-12-08 The tab gives Chrome's user agent and Chromium's client hints on page and frame loads, as T3 Code's browser does (owner).
 - 2026-12-08 The guard's restricted-site list is gone: the agent opens and reads LinkedIn and Indeed as any job board, and a link or Save this job there starts a run (owner).
 - 2026-12-07 The measured pass writes `apps/desktop/dist/e2e/shots/review.html`, one page of every picture that waits, by screen (owner).

@@ -295,3 +295,15 @@ Answer, on 2026-12-08: Say both plainly. The rules are "rules about how ApplyCal
 What happens to a saved CV that shows an entry when the person keeps that entry out of CVs.
 
 Answer: The CV drops it. The switch goes through, and every saved CV that showed the entry stops showing it. Before it does, the app names the CVs that will change and asks the person to confirm.
+
+Where a bullet that `add_bullet` adds goes in its entry.
+
+Answer, on 2026-12-08: The agent names the place. The change names which of the entry's present lines the new one goes before, or the end.
+
+Whether a tailoring may remove every line of an entry.
+
+Answer, on 2026-12-08: Yes. The job then shows with its title, organisation and dates only.
+
+When `cvs` gets the `skills_json` column.
+
+Answer, on 2026-12-08: With a screen. It stays out of Next 98 and waits for the screen that lets a person order a CV's skills.

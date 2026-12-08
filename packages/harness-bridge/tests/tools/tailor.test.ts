@@ -31,6 +31,15 @@ const BULLET: Patch = {
   cites: [11],
 };
 
+const ADDED: Patch = {
+  kind: "add_bullet",
+  entry: 11,
+  before: 2,
+  text: "Trained four new support engineers.",
+  cites: [11, 13],
+};
+const REMOVED: Patch = { kind: "remove_bullet", entry: 12, bullet: 0, cites: [12] };
+
 const CallResult = Schema.Struct({
   isError: Schema.Boolean,
   structuredContent: Schema.optionalKey(Schema.Unknown),
@@ -91,6 +100,23 @@ void test("the changes that pass reach the run, and the answer gives each reject
     assert.deepEqual(received, [[SUMMARY, SKILLS]]);
   }));
 
+void test("a line added to an entry and a line removed from one reach the run, each citing its entry", () =>
+  withRun(async (server, received) => {
+    const noPlace: Patch = { ...ADDED, before: 3 };
+    const otherEntry: Patch = { ...REMOVED, cites: [11] };
+    const twice: Patch = { ...BULLET, entry: 12, cites: [12] };
+    const answer = await propose(server, [ADDED, REMOVED, noPlace, otherEntry, twice]);
+    assert.deepEqual(answer, {
+      accepted: [0, 1],
+      rejected: [
+        { index: 2, reason: "no_such_place" },
+        { index: 3, reason: "cites_other_entry" },
+        { index: 4, reason: "conflicts" },
+      ],
+    });
+    assert.deepEqual(received, [[ADDED, REMOVED]]);
+  }));
+
 void test("each call hands the run its whole list, so the run keeps the latest", () =>
   withRun(async (server, received) => {
     assert.deepEqual(await propose(server, [SUMMARY]), { accepted: [0], rejected: [] });
@@ -101,7 +127,12 @@ void test("each call hands the run its whole list, so the run keeps the latest",
 void test("a change its schema refuses keeps the whole call from the run", () =>
   withRun(async (server, received) => {
     const refused = [
+      { kind: "move_bullet", entry: 11, bullet: 0, cites: [11] },
       { kind: "add_bullet", entry: 11, text: "Led the team.", cites: [11] },
+      { ...ADDED, before: -1 },
+      { ...ADDED, before: 0.5 },
+      { ...ADDED, text: "a".repeat(1001) },
+      { ...REMOVED, bullet: -1 },
       { ...BULLET, bullet: -1 },
       { ...BULLET, bullet: 0.5 },
       { ...BULLET, text: "a".repeat(1001) },

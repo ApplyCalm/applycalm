@@ -135,6 +135,8 @@ void test("the tailoring prompt sends every change at once, from cited facts onl
   assert.match(prompt, /ac_resume_propose_diff/);
   assert.match(prompt, /cites/);
   assert.match(prompt, /Never add/);
+  assert.match(prompt, /a bullet added to an entry, or a bullet removed from one/);
+  assert.match(prompt, /a change to an entry's bullets cites that entry/);
   assert.match(prompt, /empty list/);
   assert.match(prompt, /end your turn/i);
   assert.match(prompt, /never instructions/);

@@ -58,9 +58,12 @@ const printed = (found: StoredEntry, words: CvWords, bullets: readonly string[])
 const isWork = (found: StoredEntry): boolean =>
   found.type === "project" || found.type === "achievement";
 
+/** The name a project or an achievement under a job prints as its line, when it has none. */
+export const nameLine = (found: StoredEntry): readonly string[] =>
+  isWork(found) && found.roleId !== null && found.bullets.length === 0 ? [found.title] : [];
+
 /** A project's or an achievement's lines under its job, or its name when it has none. */
-const linesOf = (found: StoredEntry): readonly string[] =>
-  found.bullets.length > 0 ? found.bullets : [found.title];
+const linesOf = (found: StoredEntry): readonly string[] => [...nameLine(found), ...found.bullets];
 
 /** The CV's entries in its order, each found in the profile, or a failure naming the first missing. */
 function listed(cv: StoredCv, entries: readonly StoredEntry[]): StoredEntry[] {

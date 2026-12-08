@@ -23,7 +23,28 @@ export type Patch =
       readonly bullet: number;
       readonly text: string;
       readonly cites: readonly EntryId[];
+    }
+  | {
+      readonly kind: "add_bullet";
+      readonly entry: EntryId;
+      /**
+       * Which bullet of the entry, from 0, the new one goes before, as the CV had them before any
+       * change. The number of its bullets puts the new one last.
+       */
+      readonly before: number;
+      readonly text: string;
+      readonly cites: readonly EntryId[];
+    }
+  | {
+      readonly kind: "remove_bullet";
+      readonly entry: EntryId;
+      /** Which bullet of the entry, from 0, as the CV had it before any change. */
+      readonly bullet: number;
+      readonly cites: readonly EntryId[];
     };
+
+/** A patch to the bullets of one entry. */
+type BulletPatch = Extract<Patch, { readonly entry: EntryId }>;
 
 /** An entry the CV shows, and its lines. */
 export interface CvEntry {
@@ -43,13 +64,19 @@ export type Rejection =
   | "unknown_entry"
   | "cites_other_entry"
   | "no_such_bullet"
+  | "no_such_place"
   | "skills_changed"
   | "empty_text"
   | "conflicts";
 
+/** A patch that passed the checks, with its place in the list the agent proposed. */
+export interface Accepted {
+  readonly index: number;
+  readonly patch: Patch;
+}
+
 export interface Checked {
-  /** By their place in the list the agent proposed. */
-  readonly accepted: readonly { readonly index: number; readonly patch: Patch }[];
+  readonly accepted: readonly Accepted[];
   readonly rejected: readonly {
     readonly index: number;
     readonly patch: Patch;
@@ -71,6 +98,15 @@ function sameSkills(cv: TailorableCv, skills: readonly string[]): boolean {
   return before.length === after.length && before.every((name, at) => name === after[at]);
 }
 
+/** Why the CV has no place for a bullet's patch, or nothing when it has. */
+function misplaced(cv: TailorableCv, patch: BulletPatch): Rejection | undefined {
+  if (patch.kind !== "add_bullet")
+    return bulletOf(cv, patch.entry, patch.bullet) === undefined ? "no_such_bullet" : undefined;
+  const count = cv.entries.find((shown) => shown.id === patch.entry)?.bullets.length ?? -1;
+  const { before } = patch;
+  return Number.isInteger(before) && before >= 0 && before <= count ? undefined : "no_such_place";
+}
+
 /** Why the patch is rejected on its own, or nothing when it may go to the person. */
 function rejection(
   cv: TailorableCv,
@@ -81,16 +117,20 @@ function rejection(
   if (!patch.cites.every((id) => citable.has(id))) return "unknown_entry";
   if (patch.kind === "reorder_skills")
     return sameSkills(cv, patch.skills) ? undefined : "skills_changed";
-  if (patch.text.trim() === "") return "empty_text";
+  if (patch.kind !== "remove_bullet" && patch.text.trim() === "") return "empty_text";
   if (patch.kind === "replace_summary") return undefined;
   // A bullet draws on its own entry, so one job's facts never land under another.
   if (!patch.cites.includes(patch.entry)) return "cites_other_entry";
-  return bulletOf(cv, patch.entry, patch.bullet) === undefined ? "no_such_bullet" : undefined;
+  return misplaced(cv, patch);
 }
 
-/** The one place in the CV a patch changes. Two patches to one place cannot both be kept. */
-function placeOf(patch: Patch): string {
-  if (patch.kind === "rewrite_bullet") return `bullet ${patch.bullet} of entry ${patch.entry}`;
+/**
+ * The one place in the CV a patch changes. Two patches to one place cannot both be kept. Added
+ * bullets take no place from each other, so `index` tells them apart.
+ */
+function placeOf(patch: Patch, index: number): string {
+  if (patch.kind === "add_bullet") return `place ${patch.before} of entry ${patch.entry}, ${index}`;
+  if ("entry" in patch) return `bullet ${patch.bullet} of entry ${patch.entry}`;
   return patch.kind;
 }
 
@@ -107,38 +147,71 @@ export function checkPatches(
   const accepted: Checked["accepted"][number][] = [];
   const rejected: Checked["rejected"][number][] = [];
   for (const [index, patch] of patches.entries()) {
-    const reason =
-      rejection(cv, citable, patch) ?? (taken.has(placeOf(patch)) ? "conflicts" : undefined);
+    const place = placeOf(patch, index);
+    const reason = rejection(cv, citable, patch) ?? (taken.has(place) ? "conflicts" : undefined);
     if (reason === undefined) {
-      taken.add(placeOf(patch));
+      taken.add(place);
       accepted.push({ index, patch });
     } else rejected.push({ index, patch, reason });
   }
   return { accepted, rejected };
 }
 
-function rewriteBullet(cv: TailorableCv, entry: EntryId, bullet: number, text: string): CvEntry[] {
-  if (bulletOf(cv, entry, bullet) === undefined)
-    throw new Error(`The CV has no bullet ${bullet} of entry ${entry}.`);
-  return cv.entries.map((shown) =>
-    shown.id === entry ? { ...shown, bullets: shown.bullets.with(bullet, text) } : shown,
-  );
+/** A line of an entry under a tailoring's changes, with the change that wrote, added or removed it. */
+export interface ChangedLine {
+  /** The line as it stands, or the line that goes for a removed one. */
+  readonly text: string;
+  /** The line a rewritten one replaces. */
+  readonly was?: string;
+  readonly change?: Accepted & { readonly kind: "added" | "removed" | "rewritten" };
 }
 
 /**
- * The CV with the patches the person kept, each checked by `checkPatches`. They change different
- * places, so any of them apply in any order.
+ * The lines of `entry` under `changes`, each of which names its line as the CV had it before any
+ * change. A removed line stays in its place, marked. Lines added at one place stand in the order
+ * of `changes`.
+ */
+export function changedLines(entry: CvEntry, changes: readonly Accepted[]): ChangedLine[] {
+  const added = (before: number): ChangedLine[] =>
+    changes.flatMap(({ index, patch }) =>
+      patch.kind === "add_bullet" && patch.entry === entry.id && patch.before === before
+        ? [{ text: patch.text, change: { index, patch, kind: "added" } }]
+        : [],
+    );
+  const kept = (was: string, at: number): ChangedLine => {
+    for (const { index, patch } of changes) {
+      if (!("entry" in patch) || patch.entry !== entry.id || patch.kind === "add_bullet") continue;
+      if (patch.bullet !== at) continue;
+      return patch.kind === "remove_bullet"
+        ? { text: was, change: { index, patch, kind: "removed" } }
+        : { text: patch.text, was, change: { index, patch, kind: "rewritten" } };
+    }
+    return { text: was };
+  };
+  return [
+    ...entry.bullets.flatMap((was, at) => [...added(at), kept(was, at)]),
+    ...added(entry.bullets.length),
+  ];
+}
+
+/**
+ * The CV with the patches the person kept, each checked by `checkPatches`. Each names its place as
+ * the CV had it before any change, so any of them apply together.
  */
 export function applyPatches<Cv extends TailorableCv>(cv: Cv, kept: readonly Patch[]): Cv {
   let tailored: Cv = cv;
-  for (const patch of kept) {
+  const changes: Accepted[] = [];
+  for (const [index, patch] of kept.entries()) {
     if (patch.kind === "replace_summary") tailored = { ...tailored, summary: patch.text };
     else if (patch.kind === "reorder_skills") tailored = { ...tailored, skills: patch.skills };
-    else
-      tailored = {
-        ...tailored,
-        entries: rewriteBullet(tailored, patch.entry, patch.bullet, patch.text),
-      };
+    else if (misplaced(cv, patch) === undefined) changes.push({ index, patch });
+    else throw new Error(`The CV has no ${placeOf(patch, index).replace(/, \d+$/, "")}.`);
   }
-  return tailored;
+  const entries = cv.entries.map((entry) => ({
+    ...entry,
+    bullets: changedLines(entry, changes).flatMap((line) =>
+      line.change?.kind === "removed" ? [] : [line.text],
+    ),
+  }));
+  return { ...tailored, entries };
 }
