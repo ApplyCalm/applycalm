@@ -1,7 +1,9 @@
 // The colour scheme the person chose for a tab's pages: Light or Dark over the app's own, as T3
 // Code's preview has it (ARCHITECTURE §4.5). A scheme is the debugger's to set, and one debugger
 // serves a tab, so the look takes it when no agent reads the tab and hands it to the relay when
-// one does. Tested on a real tab in apps/desktop/tests/e2e/tab-look.e2e.ts.
+// one does. A picture of the page comes through whoever holds it. Tested on a real tab in
+// apps/desktop/tests/e2e/tab-look.e2e.ts.
+import { Schema } from "effect";
 import type { Debugger, WebContents } from "electron";
 
 export type Look = "system" | "light" | "dark";
@@ -70,15 +72,20 @@ function watch(page: WebContents, debuggee: Debugger): void {
   });
 }
 
-/** Holds the tab's look when the person chose one and nothing holds the tab's debugger. */
-async function keep(page: WebContents): Promise<void> {
-  if (!looks.has(page) || holdings.has(page) || page.isDestroyed()) return;
+/** Attaches the tab's debugger for the relay, or for the look. */
+function take(page: WebContents, relay: boolean): Holding {
   const debuggee = page.debugger;
   debuggee.attach("1.3");
   watch(page, debuggee);
-  const holding = { relay: false, debuggee };
+  const holding = { relay, debuggee };
   holdings.set(page, holding);
-  await tell(page, holding);
+  return holding;
+}
+
+/** Holds the tab's look when the person chose one and nothing holds the tab's debugger. */
+async function keep(page: WebContents): Promise<void> {
+  if (!looks.has(page) || holdings.has(page) || page.isDestroyed()) return;
+  await tell(page, take(page, false));
 }
 
 /**
@@ -97,11 +104,7 @@ export async function setLook(page: WebContents, look: Look): Promise<void> {
 /** The relay takes the tab's debugger. The page hears its look again at once, with no gap. */
 export function relayTakes(page: WebContents): void {
   letGo(page);
-  const debuggee = page.debugger;
-  debuggee.attach("1.3");
-  watch(page, debuggee);
-  const holding = { relay: true, debuggee };
-  holdings.set(page, holding);
+  const holding = take(page, true);
   if (looks.has(page)) void tell(page, holding);
 }
 
@@ -118,4 +121,26 @@ export function relayLeaves(page: WebContents): void {
   holdings.delete(page);
   detachQuietly(page, holding.debuggee);
   void keep(page);
+}
+
+const readShot = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.String }));
+
+/**
+ * A picture of the tab's page as it is drawn now, a PNG in base64, for the app to show in the
+ * page's place under a menu (DESIGN.md). It comes through whoever holds the debugger, and
+ * through the look for the length of the call when nothing does.
+ */
+export async function pictureOf(page: WebContents): Promise<string> {
+  const holding = holdings.get(page) ?? take(page, false);
+  try {
+    const shot = await holding.debuggee.sendCommand("Page.captureScreenshot", { format: "png" });
+    return readShot(shot).data;
+  } catch (cause) {
+    // The debugger went to another holder before the picture came, so that holder is asked.
+    if (holdings.get(page) === holding) throw cause;
+    return pictureOf(page);
+  } finally {
+    // Only the debugger this call asked is let go, never one a later call took for itself.
+    if (!looks.has(page) && holdings.get(page) === holding) letGo(page);
+  }
 }
