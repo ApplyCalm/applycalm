@@ -15,7 +15,18 @@ export interface HarnessTurn {
   readonly said?: (words: string) => Promise<void>;
 }
 
+/**
+ * A turn that only searches the web (ARCHITECTURE §3.3): the harness's own web search is its one
+ * tool, so it has no tool server of ApplyCalm's.
+ */
+export interface SearchTurn extends Omit<HarnessTurn, "server"> {
+  /** Hears the addresses each web search of the turn lists, as the search lists them. */
+  readonly found: (addresses: readonly string[]) => Promise<void>;
+}
+
 export interface Harness<E = never> {
   /** Runs one turn to its end, and answers how it ended, such as `completed`. */
   readonly runTurn: (turn: HarnessTurn) => Effect.Effect<string, E>;
+  /** Runs one search turn to its end, locked down whatever the person's own setup says. */
+  readonly runSearch: (turn: SearchTurn) => Effect.Effect<string, E>;
 }

@@ -75,6 +75,20 @@ export const addApplication = (application: NewApplication) =>
     return (yield* add(application)).id;
   });
 
+/**
+ * Keeps `link`, the page a search turn found, as the link of application `id`, which had none
+ * (ARCHITECTURE §5). A link the application already has stays.
+ */
+export const keepFoundLink = (id: number, link: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* statusOf(id);
+    const columns = { source_url: link, updated_at: yield* now };
+    yield* sql`
+      UPDATE applications SET ${sql.update(columns)} WHERE id = ${id} AND source_url IS NULL
+    `;
+  });
+
 /** Every application, the one changed last first. */
 export const listApplications = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;

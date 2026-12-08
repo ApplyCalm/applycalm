@@ -23,6 +23,7 @@ export type Route = "site" | "board" | "email";
 export type Waiting = "site" | "fit" | "question" | "cvChanges" | "form" | "ready";
 
 export type Step =
+  | "foundJob"
   | "openedJob"
   | "readJob"
   | "foundApplyPage"
@@ -205,7 +206,8 @@ export type FeedItem =
 /**
  * Why a run ended early: Codex would not run or stopped, or the person pressed Stop. "noCv": the
  * person has no CV, so no turn could propose one. "tookControl": the person took the browser from
- * the agent while it filled the form.
+ * the agent while it filled the form. "noPage": the search for a job named in words ended with no
+ * page a result listed. "noResults": its searches listed no page at all.
  */
 export type RunEnd =
   | "codexMissing"
@@ -215,7 +217,9 @@ export type RunEnd =
   | "stopped"
   | "byPerson"
   | "noCv"
-  | "tookControl";
+  | "tookControl"
+  | "noPage"
+  | "noResults";
 
 /** The CV an application uses: the person's CV it came from and the version made for the job. */
 export interface UsedCv {

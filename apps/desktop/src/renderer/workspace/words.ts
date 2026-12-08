@@ -79,6 +79,7 @@ export function routeWord(t: TFunction, route: Route): string {
 
 export function stepWords(t: TFunction, step: Step): string {
   const words: Record<Step, string> = {
+    foundJob: t("feed.foundJob"),
     openedJob: t("feed.openedJob"),
     readJob: t("feed.readJob"),
     foundApplyPage: t("feed.foundApplyPage"),

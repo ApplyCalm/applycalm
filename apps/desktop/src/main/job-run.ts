@@ -1,15 +1,13 @@
-// The run a job link starts, in the main process (ARCHITECTURE §5, steps 1 to 5): the application
-// and its runs in the workspace, the run's tools on the app's one tab, and each turn on the
-// person's Codex, which the person can stop.
+// The run a job link or a company and role starts, in the main process (ARCHITECTURE §5, steps 1
+// to 5): the application and its runs in the workspace, and each turn on the person's Codex, which
+// the person can stop. job-tools.ts holds what a turn works with.
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { dropForms } from "@applycalm/browser-engine/held";
-import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
-import { type PageReader } from "@applycalm/browser-engine/snapshot";
+import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { type AgentChoice, agentChoiceOf } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
-import { handedOver } from "@applycalm/core/fill";
 import { chooseCv, skipFit } from "@applycalm/core/fit";
 import { stopChildRuns } from "@applycalm/core/helpers";
 import { closedBeforeApplying } from "@applycalm/core/postings";
@@ -17,20 +15,21 @@ import { addRunEvent, answerSite, endRun, startRun } from "@applycalm/core/runs"
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
-import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
+import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { Effect, Fiber } from "effect";
 import { providerStore } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
-import { browserRun, type TurnRun } from "./job-browser.ts";
-import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
+import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { goOn, type NextTurns, turnThenFit } from "./job-next.ts";
-import { type StartResult, startJob } from "./job-start.ts";
+import { type StartResult, startJob, startSent } from "./job-start.ts";
 import { readerManager } from "./job-readers.ts";
+import { searchEnd, type SearchScope } from "./job-search.ts";
+import { type Driven, type Made, type Runs, tookControl, turnWork } from "./job-tools.ts";
 import { type StoppedBy, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
-import { type TurnEnds, turnEnds } from "./turn-ends.ts";
+import { turnEnds } from "./turn-ends.ts";
 import { agentUsed, type ProviderAsk, type RunAgent, setupOf } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -81,14 +80,14 @@ export interface TurnScope {
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
 }
 
-// How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
-const TOOL_TIMEOUT_SEC = 120;
+/** A turn of an application's run: one on the job's link, or the search for that link. */
+export type AnyScope = TurnScope | SearchScope;
 
-/** A turn that started: its run, its folder, its tool server and the fiber of the harness. */
+/** A turn that started: its run, its folder, its tool server if it has one, and its fiber. */
 interface Begun {
   readonly run: number;
   readonly cwd: string;
-  readonly tools: ToolServer;
+  readonly tools: ToolServer | undefined;
   readonly fiber: Fiber.Fiber<string, unknown>;
   /** Ends the turn for its tools, before its end is kept. */
   readonly turnOver: AbortController;
@@ -99,16 +98,12 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
-/** The tab's owner for the run `run` of a turn that drives it. */
-interface Driven {
-  readonly run: number;
-  readonly owner: TabOwner;
-}
-
 export interface JobRuns {
   readonly start: (sent: string, roleTitle?: string | null) => Promise<StartResult>;
+  /** Starts what the message box of a new application sent: a link's run, or a search for words. */
+  readonly send: (sent: string) => Promise<StartResult>;
   /** Runs the turn the application is due, as Try again does (job-next.ts). */
-  readonly goOn: (application: number, link: string) => Promise<void>;
+  readonly goOn: (application: number, link: string | null) => Promise<void>;
   /** Runs a first or look-again turn, then the fit turn when it is due. */
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /** The person's Stop: the turn at work ends, and the run keeps that the person stopped it. */
@@ -173,41 +168,6 @@ export interface JobRuns {
   readonly quit: () => Promise<void>;
 }
 
-/** What every turn of the runs shares. */
-interface Runs {
-  readonly options: JobRunOptions;
-  /** The fiber of each application's turn at work. */
-  readonly working: Map<number, Fiber.Fiber<string, unknown>>;
-  /** The provider each application's last turn asked about, and where its account keeps one. */
-  readonly asked: Map<number, ProviderAsk>;
-  /** How the person stopped each turn they stopped. Any other turn stopped was for a newer one. */
-  readonly stoppedBy: WeakMap<Fiber.Fiber<string, unknown>, StoppedBy>;
-  /** Each turn's end for its tools, which every stop of a turn goes through. */
-  readonly ends: TurnEnds;
-  /** Who drives the tab, for each application whose turn at work drives it. */
-  readonly driven: Map<number, Driven>;
-  readonly readerFor: (application: number) => Promise<PageReader>;
-  /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
-  readonly quitting: { now: boolean; readonly turns: Set<Promise<boolean>> };
-}
-
-/**
- * The person took the tab the turn of `application` drives, by a click or key in it, by the
- * browser bar or by Take control, so the turn ends. A turn that handed the tab over ends by itself.
- */
-async function tookControl(runs: Runs, application: number, driven: Driven): Promise<void> {
-  // Before the turn has ended, the tab is already the person's: a form they send opens.
-  driven.owner.toPerson();
-  if (runs.driven.get(application) !== driven) return;
-  // The turn that drives the tab now is the one to stop, not one that starts while this waits.
-  const fiber = runs.working.get(application);
-  if (fiber === undefined) return;
-  if (await runs.options.workspace(handedOver(driven.run))) return;
-  if (runs.working.get(application) !== fiber) return;
-  runs.stoppedBy.set(fiber, "tookControl");
-  await runs.ends.stop(fiber);
-}
-
 /** Stops watching the tab for a turn that drove it, once the turn has ended. */
 function stopDriving(runs: Runs, application: number, driven: Driven | undefined): void {
   driven?.owner.stop();
@@ -215,55 +175,8 @@ function stopDriving(runs: Runs, application: number, driven: Driven | undefined
     runs.driven.delete(application);
 }
 
-/** The turn's own tools, or every tool of the run, on the application's tab. */
-async function toolsOf(
-  runs: Runs,
-  scope: TurnRun,
-  made: { owner?: Driven; helpers?: ManagedHelperRunner },
-): Promise<ToolServer> {
-  const { options } = runs;
-  const { application, run } = scope;
-  // A turn that uses the tab drops every form still held, as each keeps the tab loading and holds
-  // its reads (§4.4).
-  const browser = async () => {
-    dropForms();
-    return browserRun(options, await runs.readerFor(application), scope);
-  };
-  if (scope.tools === undefined) {
-    const helpers = createHelperRunner({
-      workspace: options.workspace,
-      folder: options.folder,
-      runs: options.runs,
-      // A helper sends the application's text through the account its turn runs with.
-      harness: (confirmed) => options.harness(confirmed, false, setupOf(scope.agent)),
-      providers: providerStore(scope.agent.providerFile),
-      application,
-      parentRun: run,
-      ended: scope.ended,
-      onChanged: () => options.changed(application),
-    });
-    made.helpers = helpers;
-    return startRunTools(
-      { folder: options.folder, application, run },
-      await browser(),
-      () => options.changed(application),
-      helpers,
-    );
-  }
-  const drive = () => {
-    const owner = agentDrives(options.tab(), () => {
-      void tookControl(runs, application, driven);
-    });
-    const driven: Driven = { run, owner };
-    runs.driven.set(application, driven);
-    made.owner = driven;
-    return owner;
-  };
-  return scope.tools({ run, browser, drive });
-}
-
 /** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
-async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
+async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
   const { options, working } = runs;
   const { workspace, changed } = options;
   await Promise.all([...working.values()].map((fiber) => runs.ends.stop(fiber)));
@@ -271,37 +184,27 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
   const agent = options.agentOf(await workspace(agentChoiceOf(scope.application)));
   const run = await workspace(startRun(scope.application, "codex"));
   changed(scope.application);
-  const made: {
-    cwd?: string;
-    tools?: ToolServer;
-    owner?: Driven;
-    helpers?: ManagedHelperRunner;
-  } = {};
+  const made: Made = {};
   const turnOver = new AbortController();
   try {
     await workspace(addRunEvent(run, agentUsed(agent)));
     // Snapshot ownSetup once per run so the recorded badge and launched Codex mode always match.
-    const useOwnSetup = options.ownSetup?.() === true;
+    // A search turn is locked for everyone, so it never carries the mark (owner, 2026-12-08).
+    const useOwnSetup = !("search" in scope) && options.ownSetup?.() === true;
     if (useOwnSetup) await workspace(addRunEvent(run, { kind: "ownSetup" }));
     const cwd = await mkdtemp(join(options.runs, "job-"));
     made.cwd = cwd;
     const turnRun = { ...scope, run, cwd, ended: turnOver.signal, agent };
-    const tools = await toolsOf(runs, turnRun, made);
-    made.tools = tools;
+    const work = await turnWork(runs, turnRun, made);
     const confirmed = await providerStore(agent.providerFile).read();
     const harness = options.harness(confirmed, useOwnSetup, setupOf(agent));
-    const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
-    // Each answer the agent gives shows in the feed as it comes (PROGRESS, Questions 21).
-    const said = async (words: string) => {
-      await workspace(addRunEvent(run, { kind: "agent", text: words }));
-      changed(scope.application);
-    };
-    const fiber = Effect.runFork(harness.runTurn({ ...scope.turn, cwd, server, said }));
+    const fiber = Effect.runFork(work(harness));
+    const { tools, owner, helpers } = made;
     runs.ends.keep(fiber, { over: turnOver, tools });
     working.set(scope.application, fiber);
     // The page learns the turn is at work, so it shows Stop.
     changed(scope.application);
-    return { run, cwd, tools, fiber, turnOver, owner: made.owner, helpers: made.helpers, agent };
+    return { run, cwd, tools, fiber, turnOver, owner, helpers, agent };
   } catch (error) {
     turnOver.abort();
     stopDriving(runs, scope.application, made.owner);
@@ -319,15 +222,19 @@ async function begin(runs: Runs, scope: TurnScope): Promise<Begun> {
  * Waits for the turn's end and keeps it, and answers whether it ended with its work done. An error
  * of the app's own ends the run, then rises.
  */
-async function finish(runs: Runs, scope: TurnScope, begun: Begun): Promise<boolean> {
+async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolean> {
   const { run, cwd, tools, fiber, helpers } = begun;
   const { workspace, changed } = runs.options;
   try {
     const exit = await Effect.runPromise(Fiber.await(fiber));
     begun.turnOver.abort();
     stopDriving(runs, scope.application, begun.owner);
+    // A search that ended well ends its run by the page it named, or by why it named none.
     const ended = await ending(
-      () => turnEnd(exit, runs.stoppedBy.get(fiber)),
+      async () => {
+        const end = turnEnd(exit, runs.stoppedBy.get(fiber));
+        return "search" in scope ? searchEnd(scope, run, end) : end;
+      },
       () => workspace(endRun(run, "failed")),
     );
     if (ended.state === "failed" && ended.provider !== undefined) {
@@ -343,7 +250,7 @@ async function finish(runs: Runs, scope: TurnScope, begun: Begun): Promise<boole
     stopDriving(runs, scope.application, begun.owner);
     // A newer turn of the application may have started since, and it stays at work.
     if (runs.working.get(scope.application) === fiber) runs.working.delete(scope.application);
-    await tools.stop();
+    await tools?.stop();
     await helpers?.stop();
     await workspace(stopChildRuns(run)).catch(() => undefined);
     await rm(cwd, { recursive: true, force: true });
@@ -357,6 +264,14 @@ async function stopTurn(runs: Runs, application: number, by: StoppedBy): Promise
   if (fiber === undefined) return;
   runs.stoppedBy.set(fiber, by);
   await runs.ends.stop(fiber);
+}
+
+/** Ends the turn of `application`, whose posting closed, as `JobRuns.settle` says. */
+async function settleClosed(runs: Runs, starting: OneAtATime, application: number): Promise<void> {
+  await starting.idle();
+  await stopTurn(runs, application, "postingClosed");
+  dropForms(tabOwners.tabsOfOwner(application));
+  tabOwners.forgetOwner(application);
 }
 
 /** The person's move of `application` out of work, as `JobRuns.leaveWork` says. */
@@ -428,7 +343,7 @@ const personDrives = (runs: Runs): boolean =>
  * asked just before. A posting closed before the person applied starts none (ARCHITECTURE §6.3),
  * nor an application not at work, nor any once the app quits, which waits until the turn is over.
  */
-async function queuedTurn(runs: Runs, starting: OneAtATime, scope: TurnScope, when: () => boolean) {
+async function queuedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, when: () => boolean) {
   const turn = startedTurn(runs, starting, scope, when);
   runs.quitting.turns.add(turn);
   try {
@@ -439,12 +354,7 @@ async function queuedTurn(runs: Runs, starting: OneAtATime, scope: TurnScope, wh
 }
 
 /** The steps of `queuedTurn`. */
-async function startedTurn(
-  runs: Runs,
-  starting: OneAtATime,
-  scope: TurnScope,
-  when: () => boolean,
-) {
+async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, when: () => boolean) {
   const { workspace } = runs.options;
   const started = await starting.inTurn(async () => {
     if (runs.quitting.now) return undefined;
@@ -481,7 +391,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     quitting: { now: false, turns: new Set() },
   };
   const starting = oneAtATime();
-  const queued = (scope: TurnScope, when: () => boolean) => queuedTurn(runs, starting, scope, when);
+  const queued = (scope: AnyScope, when: () => boolean) => queuedTurn(runs, starting, scope, when);
   const next: NextTurns = {
     workspace,
     folder: options.folder,
@@ -496,17 +406,13 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   };
   return {
     start: (sent, roleTitle) => startJob(next, sent, roleTitle),
+    send: (sent) => startSent(next, sent),
     goOn: (application, link) => goOn(next, application, link),
     turnThenFit: (scope) => turnThenFit(next, scope),
     stop: (application) => stopTurn(runs, application, "byPerson"),
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
-    settle: async (application) => {
-      await starting.idle();
-      await stopTurn(runs, application, "postingClosed");
-      dropForms(tabOwners.tabsOfOwner(application));
-      tabOwners.forgetOwner(application);
-    },
+    settle: (application) => settleClosed(runs, starting, application),
     working: (application) => working.has(application),
     anyWorking: () => working.size > 0,
     asked: (application) => runs.asked.get(application),
@@ -528,9 +434,9 @@ export function jobRuns(options: JobRunOptions): JobRuns {
 }
 
 /** `read`'s answer, or, when it throws, `fail` run before the error rises. */
-async function ending<A>(read: () => A, fail: () => Promise<void>): Promise<A> {
+async function ending<A>(read: () => Promise<A>, fail: () => Promise<void>): Promise<A> {
   try {
-    return read();
+    return await read();
   } catch (error) {
     await fail();
     throw error;

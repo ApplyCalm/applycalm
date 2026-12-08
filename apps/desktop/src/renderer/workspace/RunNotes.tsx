@@ -24,6 +24,8 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     byPerson: t("run.ended.byPerson"),
     noCv: t("run.ended.noCv"),
     tookControl: t("run.ended.tookControl"),
+    noPage: t("run.ended.noPage"),
+    noResults: t("run.ended.noResults"),
   };
   // The person's own Stop or Take control is no fault, so its mark is quiet.
   const byPerson = item.reason === "byPerson" || item.reason === "tookControl";

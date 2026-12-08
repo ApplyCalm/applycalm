@@ -2,8 +2,8 @@
 // that wait on the person and their answers, and why a run ended early (ARCHITECTURE §6.2).
 import { Schema } from "effect";
 
-/** A step of the agent's that the feed names. */
-export const RunStep = Schema.Literals(["openedJob", "readJob", "foundApplyPage"]);
+/** A step of the agent's that the feed names. A search turn's is the posting it found (§5). */
+export const RunStep = Schema.Literals(["foundJob", "openedJob", "readJob", "foundApplyPage"]);
 
 const Step = Schema.Struct({
   kind: Schema.Literal("step"),
@@ -35,7 +35,8 @@ export type RunEventInput = typeof RunEventInput.Type;
 /**
  * Why a run ended before its work was done: Codex would not run or stopped, the person's Stop, the
  * person's Take control of the tab while the agent filled (ARCHITECTURE §4.3), or the job's
- * posting closed before the person applied (§6.3).
+ * posting closed before the person applied (§6.3). A search turn ends so when it named no page
+ * one of its searches listed, or when its searches listed no page at all (§5).
  */
 export const RunEndReason = Schema.Literals([
   "codexMissing",
@@ -46,6 +47,8 @@ export const RunEndReason = Schema.Literals([
   "byPerson",
   "tookControl",
   "postingClosed",
+  "noPage",
+  "noResults",
 ]);
 export type RunEndReason = typeof RunEndReason.Type;
 

@@ -135,6 +135,7 @@ void test("a turn asked for after a Stop ends as it begins", async () => {
       stop.abort();
       return waiting.runTurn(turn);
     },
+    runSearch: waiting.runSearch,
   };
   assert.deepEqual(await findEntries(FILES, harness, runs(), stop.signal), { kind: "cancelled" });
 });

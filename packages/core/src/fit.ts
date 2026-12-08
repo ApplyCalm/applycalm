@@ -243,8 +243,25 @@ export const noteNoCv = (application: number) =>
   });
 
 /** The turn an application goes on with, or "noCv" when that is the fit turn and no CV exists. */
-export type DueTurn = "job" | "fit" | "noCv" | "tailor" | "fill" | "pack" | "email" | "none";
+export type DueTurn =
+  | "search"
+  | "job"
+  | "fit"
+  | "noCv"
+  | "tailor"
+  | "fill"
+  | "pack"
+  | "email"
+  | "none";
 const due = (turn: DueTurn) => turn;
+
+/**
+ * Whether a message the person sends while no turn works starts the turn `turn`, which then
+ * reads it. A fill starts nothing, since the tab is the person's until their Hand back, and a
+ * search starts nothing, since it reads the starting words alone (owner, 2026-12-08).
+ */
+export const messageStarts = (turn: DueTurn): boolean =>
+  turn !== "none" && turn !== "fill" && turn !== "search";
 
 /**
  * After Approve CV: filling, while no question waits on the person, until the agent hands over a
@@ -313,8 +330,20 @@ const readyForCv = (application: number) =>
     );
   });
 
+/** Whether `application` has no link yet and the words the person started it with, its first message. */
+const startedFromWords = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ words: number }>`
+      SELECT (SELECT COUNT(*) FROM messages WHERE application_id = applications.id) AS words
+      FROM applications WHERE id = ${application} AND source_url IS NULL
+    `;
+    return (rows[0]?.words ?? 0) > 0;
+  });
+
 /**
  * The turn `application` is due, as Try again and the person's yes go on (PROGRESS, Questions 12):
+ * the search turn while an application started from words has no link (ARCHITECTURE §5), then
  * the first turn until the job and its route are kept, and on the employer's site its host
  * confirmed, then the fit turn, and after the person's Tailor and fill the tailoring turn, until
  * its changes are kept. After Approve CV, on the employer's site only, the fill turn (Questions 14).
@@ -325,6 +354,7 @@ export const dueTurn = (application: number) =>
   Effect.gen(function* () {
     if (!AT_WORK.includes(yield* statusOf(application))) return due("none");
     if (yield* closedBeforeApplying(application)) return due("none");
+    if (yield* startedFromWords(application)) return due("search");
     const events = (yield* runsOf(application)).flatMap((run) => run.events);
     if (events.some((event) => event.kind === "fit")) {
       const turn = tailorDue(events);

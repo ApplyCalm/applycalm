@@ -389,3 +389,11 @@ Answer, on 2026-12-08: Yes, and record it. ARCHITECTURE's table of accepted gaps
 The search thread sets `features.standalone_web_search`, which Codex 0.174.0 marks as under development. With it every model gets Codex's own search tool, the one that tells ApplyCalm each result's address. Without it every model in Codex's bundled list but `gpt-5.5` still gets that tool, and `gpt-5.5` gets OpenAI's hosted search, which tells no address, so its search turn always ends with no page found. Codex sends a warning on each such thread, which ApplyCalm does not show. Keep the setting in the lockdown?
 
 Answer, on 2026-12-08: Keep it. Every model can then find a page. `gpt-5.5` could not be run live on the owner's account, so that model is shown only against the scripted stand-in.
+
+A person can switch on "Run this AI with my own setup", which runs their harness with its own tools and skills. Does the search turn of such a person still run locked?
+
+Answer, on 2026-12-08: Always locked. The search turn has the same lockdown for everyone, and its run carries no own-setup mark. The turns after it run as the setting says.
+
+A person may send a message while the search turn works, or after it found no page. Does the next search read that message too?
+
+Answer, on 2026-12-08: The starting words only. A search reads the words the application started from. A later message is kept for the turn that reads the posting and starts no new search. Try again repeats the search with the starting words.

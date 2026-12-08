@@ -2,7 +2,7 @@
 // server, over HTTP as Codex does, so end-to-end tests give the same result every run.
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import { Effect, Option, Schema } from "effect";
-import type { Harness } from "./harness.ts";
+import type { Harness, HarnessTurn } from "./harness.ts";
 import { connect, type McpReply } from "./mcp-client.ts";
 
 const OneCall = Schema.Struct({ name: Schema.String, arguments: Schema.Unknown });
@@ -22,10 +22,12 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * How a fake turn ends: as Codex says a turn ended, failing as Codex fails before a turn, failing
  * after its calls, as Codex fails when it stops mid-turn, not at all until it is stopped, as a turn
  * at work, or once `released` resolves, as a turn that ends when the test says. After its calls it
- * says `says` to the turn, as Codex hands on the agent's answer.
+ * says `says` to the turn, as Codex hands on the agent's answer. A search turn makes no call: it
+ * hands on the addresses of `finds`, one list for each web search, then says `says`.
  */
 export interface FakeEnd {
   readonly says?: string;
+  readonly finds?: readonly (readonly string[])[];
   readonly ended?: string;
   readonly fails?: Error;
   readonly stops?: Error;
@@ -110,36 +112,45 @@ export function fakeHarness(
   told?: (task: string) => Promise<void>,
   heard?: (reply: FakeReply) => Promise<void>,
 ): Harness<Error> {
-  const { says, ended = "completed", fails, stops, waits = false, released } = end;
+  const { says, finds = [], ended = "completed", fails, stops, waits = false, released } = end;
+  // A turn of either kind: its `work`, then its words and its end.
+  const scripted = (turn: Pick<HarnessTurn, "task" | "said">, work: () => Promise<void>) => {
+    if (fails !== undefined) return Effect.fail(fails);
+    const made = Effect.tryPromise({
+      try: async (signal) => {
+        await told?.(turn.task);
+        await work();
+        if (says !== undefined) await turn.said?.(says);
+        if (stops !== undefined) throw stops;
+        await released?.(signal);
+        return ended;
+      },
+      catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+    });
+    return waits ? Effect.andThen(made, Effect.never) : made;
+  };
   return {
-    runTurn: (turn) => {
-      if (fails !== undefined) return Effect.fail(fails);
-      const made = Effect.tryPromise({
-        try: async (signal) => {
-          await told?.(turn.task);
-          const connection = await connect(turn.server);
-          let tree = "";
-          // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
-          // Calls sent together are each heard as their answer comes.
-          const send = async ({ name, arguments: given }: OneCall) => {
-            const asked = withRefs(withAnswers({ name, arguments: given }, turn.task), tree);
-            const reply = await connection.call("tools/call", asked);
-            await heard?.({ tool: name, reply });
-            tree = Option.match(treeOf(reply), {
-              onNone: () => tree,
-              onSome: (read) => read.result.structuredContent.tree,
-            });
-          };
-          for (const call of calls)
-            await Promise.all([send(call), ...(call.alongside ? [send(call.alongside)] : [])]);
-          if (says !== undefined) await turn.said?.(says);
-          if (stops !== undefined) throw stops;
-          await released?.(signal);
-          return ended;
-        },
-        catch: (error) => (error instanceof Error ? error : new Error(String(error))),
-      });
-      return waits ? Effect.andThen(made, Effect.never) : made;
-    },
+    runTurn: (turn) =>
+      scripted(turn, async () => {
+        const connection = await connect(turn.server);
+        let tree = "";
+        // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
+        // Calls sent together are each heard as their answer comes.
+        const send = async ({ name, arguments: given }: OneCall) => {
+          const asked = withRefs(withAnswers({ name, arguments: given }, turn.task), tree);
+          const reply = await connection.call("tools/call", asked);
+          await heard?.({ tool: name, reply });
+          tree = Option.match(treeOf(reply), {
+            onNone: () => tree,
+            onSome: (read) => read.result.structuredContent.tree,
+          });
+        };
+        for (const call of calls)
+          await Promise.all([send(call), ...(call.alongside ? [send(call.alongside)] : [])]);
+      }),
+    runSearch: (turn) =>
+      scripted(turn, async () => {
+        for (const addresses of finds) await turn.found(addresses);
+      }),
   };
 }

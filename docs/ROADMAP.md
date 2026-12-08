@@ -67,7 +67,7 @@ Built in three steps, each usable on its own.
 
 ### Step 3: Routes and tracking
 
-- [ ] Find the employer's page from a company and role.
+- [x] Find the employer's page from a company and role.
 - [ ] Site confirmation before personal data is typed (guard layer 6).
 - [ ] Applications list with statuses, and the archived job description.
 - [ ] Network hold (guard layer 3) for Greenhouse.

@@ -11,6 +11,7 @@ import {
   applicationFolder,
   ApplicationNotFound,
   type JobRecord,
+  keepFoundLink,
   listApplications,
   type NewApplication,
   recordJob,
@@ -188,5 +189,20 @@ void test("an application has no folder until its job is recorded, then the reco
     const dir = await run(storageLayer(folder), recordJob(folder, id, JOB));
     assert.equal(await run(storageLayer(folder), applicationFolder(id)), dir);
     const missing = run(storageLayer(folder), Effect.flip(applicationFolder(id + 1)));
+    assert.ok((await missing) instanceof ApplicationNotFound);
+  }));
+
+void test("a link a search found becomes the link of an application that had none, and replaces no link", () =>
+  inFolder(async (folder) => {
+    const layer = storageLayer(folder);
+    const found = "https://kestrelmaps.example/careers/frontend-maps";
+    const named = await run(layer, addApplication({ ...KESTREL, sourceUrl: null }));
+    const pasted = await run(layer, addApplication(KESTREL));
+    await run(layer, keepFoundLink(named, found));
+    await run(layer, keepFoundLink(pasted, found));
+    const kept = await run(layer, listApplications);
+    const links = new Map(kept.map((row) => [row.id, row.sourceUrl]));
+    assert.deepEqual([links.get(named), links.get(pasted)], [found, KESTREL.sourceUrl]);
+    const missing = run(layer, Effect.flip(keepFoundLink(pasted + 1, found)));
     assert.ok((await missing) instanceof ApplicationNotFound);
   }));

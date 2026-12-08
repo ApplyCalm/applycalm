@@ -329,6 +329,7 @@
     "yourMessage": "Your message",
     "worked": "Worked for {{duration}}",
     "working": "Working for {{duration}}",
+    "foundJob": "Found the job's page",
     "openedJob": "Opened the job page",
     "readJob": "Read the job description",
     "foundApplyPage": "Found the employer's application page",
@@ -652,7 +653,9 @@
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
       "byPerson": "You stopped the agent. What it saved is kept. Press Try again to go on.",
       "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again.",
-      "tookControl": "You took control, so the agent stopped. Press Hand back when you want it to go on filling."
+      "tookControl": "You took control, so the agent stopped. Press Hand back when you want it to go on filling.",
+      "noPage": "The search found no posting for this job. Press Try again to search once more, or start a new application with the job's link.",
+      "noResults": "Codex's web search gave ApplyCalm no results. An older Codex gives none. Update Codex, then press Try again, or start a new application with the job's link."
     },
     "tryAgain": "Try again",
     "providerAsk": "Your Codex settings send its runs, with the job and your profile, to {{provider}}, not to OpenAI. Send this run there?"

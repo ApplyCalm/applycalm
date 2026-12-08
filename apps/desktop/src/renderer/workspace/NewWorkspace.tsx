@@ -1,9 +1,9 @@
-import { addressToOpen } from "@applycalm/browser-engine/address";
 import { BookmarkPlus, Building2, Link } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
+import { sentJob } from "../../shared/sent-job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
@@ -82,7 +82,7 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
           placeholder={t("start.ask")}
           {...(live
             ? {
-                canSend: (text: string) => addressToOpen(text.trim()) !== undefined,
+                canSend: (text: string) => sentJob(text).kind !== "none",
                 onSend: (text: string) => {
                   void starter.current?.send(text);
                 },

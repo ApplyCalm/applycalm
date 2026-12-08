@@ -4,10 +4,13 @@ import { Effect, Fiber } from "effect";
 
 export type TurnFiber = Fiber.Fiber<string, unknown>;
 
-/** What a turn's tools work with: the signal that ends the turn for them, and their server. */
+/**
+ * What a turn's tools work with: the signal that ends the turn for them, and their server. A
+ * search turn has no server.
+ */
 export interface TurnTools {
   readonly over: AbortController;
-  readonly tools: ToolServer;
+  readonly tools?: ToolServer | undefined;
 }
 
 export interface TurnEnds {
@@ -28,7 +31,7 @@ export function turnEnds(): TurnEnds {
       // The interrupt goes first, so a harness that calls the tools itself ends stopped, not failed.
       const turn = turns.get(fiber);
       turn?.over.abort();
-      await Promise.all([Effect.runPromise(Fiber.interrupt(fiber)), turn?.tools.stop()]);
+      await Promise.all([Effect.runPromise(Fiber.interrupt(fiber)), turn?.tools?.stop()]);
     },
   };
 }
