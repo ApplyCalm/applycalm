@@ -165,6 +165,17 @@ for (const language of ["en", "ar"] as const) {
         });
         const struck = await dropped.evaluate((line) => getComputedStyle(line).textDecorationLine);
         assert.equal(struck, "line-through");
+        // Nothing is deleted either: the line was only offered.
+        assert.equal(await dropped.evaluate((line) => line.tagName), "SPAN");
+        // The word is the app's own, so it reads in the app's language over any CV. It is heard
+        // and not seen, and a copy of the line leaves it out.
+        const word = await dropped.locator("span").evaluate((span) => ({
+          lang: span.getAttribute("lang"),
+          unheard: span.getAttribute("aria-hidden"),
+          width: span.getBoundingClientRect().width,
+          copied: getComputedStyle(span).userSelect,
+        }));
+        assert.deepEqual(word, { lang: language, unheard: null, width: 1, copied: "none" });
         // The old order stays in the CV, so it reads plain: no deleted text, and no strike.
         await shown(card.locator("del", { hasText: "TypeScript · WebGL" }), { state: "detached" });
         assert.equal(
