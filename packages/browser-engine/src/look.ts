@@ -3,6 +3,7 @@
 // serves a tab, so the look takes it when no agent reads the tab and hands it to the relay when
 // one does. A picture of the page comes through whoever holds it. Tested on a real tab in
 // apps/desktop/tests/e2e/tab-look.e2e.ts.
+import { once } from "node:events";
 import { Schema } from "effect";
 import type { Debugger, WebContents } from "electron";
 import { paramsToTab } from "./scheme.ts";
@@ -29,6 +30,10 @@ const watched = new WeakSet<WebContents>();
 const asked = new WeakMap<Holding, unknown>();
 // How many pictures are on their way through a holding, so none lets it go under another.
 const shots = new WeakMap<Holding, number>();
+// Holdings whose session Chromium ended itself, as it does when the tab closes.
+const ended = new WeakSet<Holding>();
+// A command with no effect, which a page that lives answers and one that is closing refuses.
+const ANSWERS = "Page.getLayoutMetrics";
 
 /** The look the person chose for the tab, System when none. */
 export const lookOf = (page: WebContents): Look => looks.get(page) ?? "system";
@@ -94,6 +99,8 @@ function watch(page: WebContents, debuggee: Debugger): void {
   watched.add(page);
   debuggee.on("detach", () => {
     if (quiet.has(page)) return;
+    const holding = holdings.get(page);
+    if (holding !== undefined) ended.add(holding);
     holdings.delete(page);
     setImmediate(() => void keep(page));
   });
@@ -160,37 +167,46 @@ export function relayLeaves(page: WebContents): void {
 
 const readShot = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.String }));
 
-/** One turn of the loop, by when a tab whose session Chromium ended as it closed is destroyed. */
-const turn = (): Promise<void> =>
-  new Promise((next) => {
-    setImmediate(next);
-  });
+/**
+ * The picture through `debuggee`, or none when the page's renderer goes first. A capture left on
+ * its way then would answer only when a page next draws, long after it was asked for.
+ */
+async function shotThrough(page: WebContents, debuggee: Debugger): Promise<string | undefined> {
+  const stop = new AbortController();
+  try {
+    const gone = once(page, "render-process-gone", { signal: stop.signal });
+    const capture = debuggee.sendCommand("Page.captureScreenshot", { format: "png" });
+    const shot: unknown = await Promise.race([capture, gone.then(() => undefined)]);
+    return shot === undefined ? undefined : readShot(shot).data;
+  } finally {
+    stop.abort();
+  }
+}
 
 /**
  * A picture of the tab's page as it is drawn now, a PNG in base64, for the app to show in the
  * page's place under a menu (DESIGN.md). It comes through whoever holds the debugger, and
  * through the look for the length of the call when nothing does. A page whose renderer crashed
- * draws nothing, and a tab that closed has no page, so neither has a picture. One asked for as
- * the renderer crashes comes when the page draws again.
+ * draws nothing, and a tab that is closing or closed has no page, so none of them has a picture,
+ * and one on its way as the renderer goes gives none.
  */
 export async function pictureOf(page: WebContents): Promise<string | undefined> {
   if (page.isDestroyed() || page.isCrashed()) return undefined;
-  if (looks.has(page) && !holdings.has(page)) {
-    // A chosen look whose debugger was taken from outside is told again before the picture.
-    await keep(page);
-    return pictureOf(page);
-  }
-  const holding = holdings.get(page) ?? take(page, false);
+  // A chosen look that nothing holds is in the turn after Chromium ended the tab's session. The
+  // tab may be closing, so nothing attaches for a picture, and the look takes it back a turn on.
+  if (looks.has(page) && !holdings.has(page)) return undefined;
+  const held = holdings.get(page);
+  const holding = held ?? take(page, false);
   shots.set(holding, (shots.get(holding) ?? 0) + 1);
   try {
-    const shot = await holding.debuggee.sendCommand("Page.captureScreenshot", { format: "png" });
-    return readShot(shot).data;
+    // A tab that is closing lets a debugger attach until it is gone, and a picture asked of it
+    // ends the whole app. It refuses any other command, so one attached just now asks that first.
+    if (held === undefined) await holding.debuggee.sendCommand(ANSWERS);
+    return await shotThrough(page, holding.debuggee);
   } catch (cause) {
     if (holdings.get(page) === holding) throw cause;
-    // The debugger left this holder: it went to another, who is asked, or the tab is closing,
-    // and a picture asked of a closing tab ends the whole app. Electron names no difference
-    // between the two until the tab is destroyed, one turn later.
-    await turn();
+    if (ended.has(holding)) return undefined;
+    // The app's own move took the debugger from this holder, so the next one is asked.
     return pictureOf(page);
   } finally {
     const left = (shots.get(holding) ?? 1) - 1;

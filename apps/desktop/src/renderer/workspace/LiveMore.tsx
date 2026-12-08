@@ -3,29 +3,39 @@
 // still picture of the page while the view stands down (DESIGN.md, the browser pane).
 import { Menu } from "@base-ui/react/menu";
 import { ChevronRight, EllipsisVertical } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, IconButton } from "@applycalm/ui";
 import { Schema } from "effect";
 import { type Look, LookSchema } from "../../shared/browser.ts";
+import { latestMoves } from "../latest.ts";
 import { type Choice, ChoiceItems, ITEM_CLASS } from "../settings/providers/CodexControls.tsx";
+import {
+  CLOSED,
+  closed,
+  covers,
+  HOLD_MS,
+  opened,
+  placedBack,
+  pressed,
+  released,
+  stillFor,
+} from "./more-menu.ts";
 
 const POPUP =
   "min-w-48 rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none";
 
-interface MoreState {
-  readonly open: boolean;
-  /** The page as it was drawn when the menu opened, as an image's address, or none. */
-  readonly still: string | undefined;
-}
-
 // The menu's padding and border, so the first look lies on the line of the row that opened it.
 const ROW_LINE = -5;
 
-const CLOSED: MoreState = { open: false, still: undefined };
-
-export interface More extends MoreState {
-  readonly setOpen: (open: boolean) => void;
+export interface More {
+  readonly open: boolean;
+  /** The page as it was drawn when the menu opened, as an image's address, or none. */
+  readonly still: string | undefined;
+  /** The native view stands down: under the open menu, and for the hold after a press closed it. */
+  readonly away: boolean;
+  /** Opens the menu, or closes it by `details`' event. */
+  readonly setOpen: (open: boolean, details?: { readonly event: Event }) => void;
   /** The native view lies over the page again, so the picture under it is dropped. */
   readonly onPlaced: () => void;
 }
@@ -50,48 +60,35 @@ async function pictured(): Promise<string | undefined> {
  */
 export function useMore(placed: boolean, tab: string, onTrouble: () => void): More {
   const [more, setMore] = useState(CLOSED);
-  // The newest asking, so the answer to an older one is dropped.
-  const asking = useRef(0);
-  const tabNow = useRef(tab);
+  // Only the newest press on More opens the menu, and none after the pane left.
+  const [asks] = useState(latestMoves);
+  useEffect(() => asks.shown, [asks]);
+  if (more.still !== undefined && more.still.tab !== tab) setMore({ ...more, still: undefined });
+  // With no view to come back over it, nothing is held once the menu closes.
+  if (!placed && !more.open && more !== CLOSED) setMore(CLOSED);
   useEffect(() => {
-    tabNow.current = tab;
-  }, [tab]);
-  useEffect(
-    () => () => {
-      asking.current += 1;
-    },
-    [],
-  );
-  const [lastTab, setLastTab] = useState(tab);
-  if (tab !== lastTab) {
-    setLastTab(tab);
-    if (more.still !== undefined) setMore({ ...more, still: undefined });
-  }
-  // With no view to come back over it, a picture is dropped as soon as the menu closes.
-  if (!placed && !more.open && more.still !== undefined) setMore(CLOSED);
+    if (!more.held) return undefined;
+    const hold = setTimeout(() => setMore(released), HOLD_MS);
+    return () => clearTimeout(hold);
+  }, [more.held]);
   const setOpen = useCallback(
-    (open: boolean) => {
-      asking.current += 1;
+    (open: boolean, details?: { readonly event: Event }) => {
+      const leads = asks.begin();
       if (!open) {
-        setMore((now) => ({ ...now, open: false }));
+        setMore((now) => closed(now, pressed(details?.event)));
         return;
       }
-      const mine = asking.current;
-      const from = tabNow.current;
       const ask = async () => {
-        const still = placed ? await pictured() : undefined;
-        if (asking.current !== mine) return;
-        setMore({ open: true, still: tabNow.current === from ? still : undefined });
+        const src = placed ? await pictured() : undefined;
+        if (leads()) setMore(opened(src === undefined ? undefined : { src, tab }));
       };
       // A picture that failed shows as the browser's trouble, as a failed Back does, and no menu opens.
       ask().catch(onTrouble);
     },
-    [placed, onTrouble],
+    [asks, placed, tab, onTrouble],
   );
-  const onPlaced = useCallback(() => {
-    setMore((now) => (now.open ? now : CLOSED));
-  }, []);
-  return { ...more, setOpen, onPlaced };
+  const onPlaced = useCallback(() => setMore(placedBack), []);
+  return { open: more.open, still: stillFor(more, tab), away: covers(more), setOpen, onPlaced };
 }
 
 interface MoreMenuProps {

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
+import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   freshFolder,
@@ -137,7 +138,7 @@ for (const [language, words] of [
 }
 
 void test(
-  "Appearance marks the tab's look, and Dark, Light and the app's own each reach the page",
+  "Appearance marks the tab's look, and Dark, the app's own and Light each reach the page",
   LIMIT,
   async () => {
     const app = await startApp(freshFolder("more-look"), { language: "en", appearance: "light" });
@@ -152,18 +153,86 @@ void test(
       assert.equal(await app.page.getByRole("menu").count(), 0);
       const again = await openLooks(app, EN);
       assert.deepEqual(await marked(again), [EN.dark]);
-      await again.filter({ hasText: EN.light }).click();
+      // The app is light, so its own look takes Dark off the page.
+      await again.filter({ hasText: EN.system }).click();
       await shown(told(app, "light"));
+      // More is pressed again while the picture still holds the page's place.
       const third = await openLooks(app, EN);
-      assert.deepEqual(await marked(third), [EN.light]);
-      await third.filter({ hasText: EN.system }).click();
+      assert.deepEqual(await marked(third), [EN.system]);
+      await third.filter({ hasText: EN.light }).click();
       await shown(still(app), { state: "detached" });
-      assert.deepEqual(await marked(await openLooks(app, EN)), [EN.system]);
+      assert.deepEqual(await marked(await openLooks(app, EN)), [EN.light]);
     } finally {
       await app.close();
     }
   },
 );
+
+/**
+ * How long the picture stayed on the app's page after the next press of the pointer, in
+ * milliseconds, read by the page itself once the picture has left.
+ */
+const stayed = (app: RunningApp): Promise<number> =>
+  app.page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let pressed = 0;
+        const note = (event: PointerEvent): void => {
+          pressed = event.timeStamp;
+        };
+        addEventListener("pointerdown", note, { capture: true, once: true });
+        const watch = new MutationObserver(() => {
+          if (pressed === 0 || document.querySelector("[data-part=still]") !== null) return;
+          watch.disconnect();
+          resolve(performance.now() - pressed);
+        });
+        watch.observe(document.body, { childList: true, subtree: true });
+      }),
+  );
+
+// The second press of a double click would land on the live page, and a press on the page lets a
+// form leave (ARCHITECTURE §4.4).
+void test(
+  "after a press closed More, the picture holds the page's place for a double click's length",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("more-hold"), { language: "en", appearance: "light" });
+    try {
+      await openTold(app, EN);
+      const looks = await openLooks(app, EN);
+      const choose = async (): Promise<void> => {
+        await looks.filter({ hasText: EN.dark }).click();
+        await shown(still(app), { state: "detached" });
+      };
+      const [held] = await Promise.all([stayed(app), choose()]);
+      // A timer may run a fraction of a millisecond early by the page's own clock.
+      assert.ok(held > HOLD_MS - 1, `the picture left ${held} ms after the press`);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("a picture asked for as another tab comes on show is not given", LIMIT, async () => {
+  const app = await startApp(freshFolder("more-moved"), { language: "en", appearance: "light" });
+  try {
+    await openTold(app, EN);
+    await toldPage(app).evaluate(() => window.open("/account") !== null);
+    await shown(app.page.locator("[aria-current=true]", { hasText: "Orchard Lane account" }));
+    // The kinds only: a picture may show what a person typed, and stays in the app's page.
+    const kinds = await app.page.evaluate(async () => {
+      const alone = typeof (await window.applycalm.pictureTab());
+      const asked = window.applycalm.pictureTab();
+      const moved = window.applycalm.showTab(0);
+      const across = typeof (await asked);
+      await moved;
+      return [alone, across];
+    });
+    assert.deepEqual(kinds, ["string", "undefined"]);
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "the picture of a page the tab has left is dropped, and the menu stays",

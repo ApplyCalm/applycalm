@@ -47,10 +47,13 @@ export function serveBrowser(window: BrowserWindow, options: BrowserOptions): Se
   let tab: BrowserTab | undefined;
   let bounds: Bounds | undefined;
   let latest: TabState | null = null;
+  // How often the tab on show or its address changed, by every report of the tabs.
+  let moves = 0;
   // The page sends its own pixels. The window's zoom is read each time, as the person may change it.
   const placed = () =>
     bounds === undefined ? undefined : toWindowPixels(bounds, window.webContents.getZoomFactor());
   const send = (state: TabState) => {
+    if (latest?.shown !== state.shown || latest.address !== state.address) moves += 1;
     latest = state;
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.tabState, state);
   };
@@ -84,8 +87,13 @@ export function serveBrowser(window: BrowserWindow, options: BrowserOptions): Se
   handle(window, CHANNELS.showTab, TabIndexSchema, (index) => tab?.show(index));
   handle(window, CHANNELS.closeTab, TabIndexSchema, (index) => tab?.close(index));
   handle(window, CHANNELS.setTabLook, LookSchema, (look) => tab?.look(look));
-  // The picture goes to the app's own page alone, and is written nowhere.
-  handle(window, CHANNELS.pictureTab, Schema.Undefined, async () => (await tab?.picture()) ?? null);
+  // The picture goes to the app's own page alone, and is written nowhere. One taken as the tab
+  // showed another page is of a page the person may not see now, so it is not given.
+  handle(window, CHANNELS.pictureTab, Schema.Undefined, async () => {
+    const before = moves;
+    const picture = await tab?.picture();
+    return picture === undefined || moves !== before ? null : picture;
+  });
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   return { tab: () => made().page, currentTab: () => latest };
 }
