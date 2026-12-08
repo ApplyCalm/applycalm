@@ -119,7 +119,7 @@ function rejection(
     return sameSkills(cv, patch.skills) ? undefined : "skills_changed";
   if (patch.kind !== "remove_bullet" && patch.text.trim() === "") return "empty_text";
   if (patch.kind === "replace_summary") return undefined;
-  // A bullet draws on its own entry, so one job's facts never land under another.
+  // A bullet cites its own entry, so the card names the entry it stands under among its sources.
   if (!patch.cites.includes(patch.entry)) return "cites_other_entry";
   return misplaced(cv, patch);
 }

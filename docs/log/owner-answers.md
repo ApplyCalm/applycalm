@@ -307,3 +307,11 @@ Answer, on 2026-12-08: Yes. The job then shows with its title, organisation and 
 When `cvs` gets the `skills_json` column.
 
 Answer, on 2026-12-08: With a screen. It stays out of Next 98 and waits for the screen that lets a person order a CV's skills.
+
+Question 46: what a tailoring does to the name a project or an achievement under a job prints as, when it has no line of its own.
+
+Answer, on 2026-12-08: Tailoring changes no name. One whose every line is removed prints nothing under its job, and one that had no line keeps its name, with an added line below it.
+
+How the card draws a removal the person dropped, which the approved picture strikes through in ink though the line stays in the CV.
+
+Answer, on 2026-12-08: Show the line plain. The margin mark and the switch still show that a change was offered. It is a pull request of its own (Next 111).
