@@ -461,3 +461,7 @@ Answer, on 2026-12-08: Work on the thread stops until the latest T3 Code is clon
 The scan of T3 Code found 96 Phase 1 rows that ApplyCalm owes, in 11 pieces of work (docs/t3, "Phase 1, sorted"). In which order are they built, and where do the remaining security findings sit? (Question 64)
 
 Answer, on 2026-12-08: All 96 rows, then security. The council's findings on the message box are answered first, then the tab's appearance is built, then the rest of the 96 rows. The security findings wait behind them. Claude had offered the parts the owner named first, 71 rows, with the security findings before the other 25, and the owner chose all 96.
+
+Since the message box was built as T3 Code's composer, the measured pass says the agent picker starts at 34 px in Arabic and 39 px in English. The picker sits at the end of the box's foot, as T3 Code's does, so its end edge mirrors and its start edge follows the width of its words. The measure compares start edges only. How is it settled? (Question 65)
+
+Answer, on 2026-12-08: Measure either edge. A marked part passes when its start edge or its end edge sits at the same distance in Arabic and English, and a part pinned to the wrong side still fails both. The change is a commit of its own on the check, with a test of the check first, and the owner reads it. Claude had also offered to mark the picker's slot in place of the picker, and to put the picker back at the foot's start.
