@@ -380,6 +380,12 @@ What does the reading turn open first after the search turn?
 
 Answer, on 2026-12-08: The answered address. It becomes the application's link, as a pasted link is, under the same condition: one of the search's results lists that exact address, so the search service gave it and the model did not compose it.
 
+The answer's last words claimed too much, which the council found afterwards. The rule keeps out an address the model made up. It does not show that the model had no part in it: the model writes its queries, so the text of a page it read can lead it to search for an address and to end with it, and Codex reports a call that searches and opens a page at once as a search (ARCHITECTURE §5). In both cases `ac_site_confirm` still asks the person about the site.
+
 A live search turn gives the text of the person's own `~/.codex/AGENTS.md`, and the words the person typed, a way to a site: the model writes its queries and may open an address it wrote. The owner accepted that file on 2026-11-30, when a turn had no way to the web. May the search turn run so?
 
 Answer, on 2026-12-08: Yes, and record it. ARCHITECTURE's table of accepted gaps says that the person's global Codex instructions and the typed words can reach a site the search opens. The turn holds no profile and none of ApplyCalm's tools.
+
+The search thread sets `features.standalone_web_search`, which Codex 0.174.0 marks as under development. With it every model gets Codex's own search tool, the one that tells ApplyCalm each result's address. Without it every model in Codex's bundled list but `gpt-5.5` still gets that tool, and `gpt-5.5` gets OpenAI's hosted search, which tells no address, so its search turn always ends with no page found. Codex sends a warning on each such thread, which ApplyCalm does not show. Keep the setting in the lockdown?
+
+Answer, on 2026-12-08: Keep it. Every model can then find a page. `gpt-5.5` could not be run live on the owner's account, so that model is shown only against the scripted stand-in.

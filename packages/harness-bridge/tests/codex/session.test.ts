@@ -11,17 +11,18 @@ import {
   CatalogUnread,
   lockThread,
   runTurn,
+  type SearchRequest,
+  searchThread,
   startLockedCodex,
+  startSearchCodex,
   type ThreadRequest,
   turnStartParams,
 } from "../../src/codex/session.ts";
 import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
+import { SEARCH_ANSWER, SEARCH_REQUEST } from "../../scripts/codex/search-run.ts";
+import { message, search } from "./items.ts";
 import { isGone, until } from "./processes.ts";
 import { onSession, readSession, replaySession } from "./replay.ts";
-
-// The turn and thread of the recording.
-const TURN = "01a23500-a6fc-7701-a5fd-cc605bace09f";
-const THREAD_ID = "01a23500-a6e8-72e0-883b-6d8e8461ea5d";
 
 // The thread the record script started, with the stand-in values the recording holds.
 const ADDRESS = `http://${STAND_INS.modelHost}/v1`;
@@ -50,6 +51,34 @@ void test("a locked thread starts as recorded, and its turn runs ApplyCalm's too
   assert.equal(status, "completed");
 });
 
+// The search thread the record script started: the locked thread without ApplyCalm's server.
+const SEARCH: SearchRequest = {
+  ...SEARCH_REQUEST,
+  cwd: THREAD.cwd,
+  confirmedProvider: { name: null, address: ADDRESS },
+};
+
+// scripts/record-search.ts wrote the recording only after Codex offered its own search and none of
+// ApplyCalm's tools, and after no canary but the global AGENTS.md reached the model or the search.
+void test("a search thread starts as recorded, and its turn gives the address of each result", async () => {
+  const found: (readonly string[])[] = [];
+  const status = await onSession(
+    "search-turn",
+    (client) =>
+      searchThread(client, SEARCH).pipe(
+        Effect.flatMap((threadId) =>
+          runTurn(client, turnStartParams(threadId, STAND_INS.task), undefined, (addresses) => {
+            found.push(addresses);
+            return Promise.resolve();
+          }),
+        ),
+      ),
+    lockedAnswer,
+  );
+  assert.equal(status, "completed");
+  assert.deepEqual(found, [SEARCH_ANSWER.results.map((result) => result.url)]);
+});
+
 void test("no thread starts when the person's Codex sends runs to an address they did not confirm", async () => {
   const refused = await Effect.runPromise(
     Effect.scoped(
@@ -69,11 +98,11 @@ void test("no thread starts when the person's Codex sends runs to an address the
 function cutAfterTurnStart() {
   const session = readSession("locked-turn");
   const asked = session.findIndex(
-    ({ from, message }) =>
-      from === "applycalm" && JSON.stringify(message).includes('"method":"turn/start"'),
+    (line) =>
+      line.from === "applycalm" && JSON.stringify(line.message).includes('"method":"turn/start"'),
   );
-  const { message } = session[asked] ?? {};
-  const id = typeof message === "object" && message !== null && "id" in message ? message.id : -1;
+  const sent = session[asked]?.message;
+  const id = typeof sent === "object" && sent !== null && "id" in sent ? sent.id : -1;
   const answered = session.findIndex(
     (line, at) =>
       at > asked &&
@@ -101,37 +130,8 @@ void test("a turn fails, and does not wait for ever, when Codex stops before it 
   assert.ok(stopped instanceof CodexGone, String(stopped));
 });
 
-/**
- * An agent's message as Codex 0.173.0 sends it once the item completes, in the shape the lockdown
- * spike's wire log holds (spikes/codex-lockdown/runs/cancel/logs/app-server-wire.jsonl).
- */
-const message = (id: string, text: string, phase: string | null, turnId = TURN) => ({
-  from: "codex" as const,
-  message: {
-    method: "item/completed",
-    params: {
-      item: {
-        type: "agentMessage",
-        moderation: null,
-        id,
-        text,
-        phase,
-        memoryCitation: null,
-        delivery: null,
-        questions: null,
-        startedAtMs: 1796185570000,
-        completedAtMs: 1796185570000,
-      },
-      threadId: THREAD_ID,
-      turnId,
-      contentTokenCount: null,
-      completedAtMs: 1796185570000,
-    },
-  },
-});
-
 /** The recording, with Codex's `messages` just before the turn ends. */
-function withMessages(messages: readonly ReturnType<typeof message>[]) {
+function withMessages(messages: readonly { from: "codex"; message: unknown }[]) {
   const session = readSession("locked-turn");
   const ended = session.findIndex(({ message: sent }) =>
     JSON.stringify(sent).includes('"method":"turn/completed"'),
@@ -173,6 +173,55 @@ void test("the person gets the agent's answers in the turn, and not its commenta
   ]);
 });
 
+// Codex passes a search's results on as the search service sent them, of kinds it does not name.
+// A call that opens a page gets its address from the model, so what it lists is not counted.
+void test("the run gets each address a search of the turn lists, and nothing from any other item", async () => {
+  const found: (readonly string[])[] = [];
+  const posting = "https://jobs.made-up.example/postings/1";
+  const careers = "https://made-up.example/careers";
+  const opened = "https://opened.made-up.example/";
+  const status = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession(
+          withMessages([
+            search([
+              { type: "text_result", ref_id: "turn0search0", url: posting },
+              { type: "made_up_result", ref_id: "turn0image0" },
+              { type: "text_result", ref_id: "turn0search1", url: 7 },
+              "made-up",
+              { type: "made_up_result", ref_id: "turn0view0", url: careers },
+            ]),
+            search(null),
+            search([]),
+            search(
+              [{ type: "text_result", url: "https://other.made-up.example/" }],
+              "another-turn",
+            ),
+            message("msg_1", "https://said.made-up.example/", "final_answer"),
+            ...[{ type: "openPage", url: opened }, { type: "findInPage", url: opened }, null].map(
+              (action) => search([{ type: "text_result", url: opened }], undefined, action),
+            ),
+            search([{ type: "text_result", url: opened }], undefined, { type: "other" }),
+            search([{ type: "text_result", url: careers }]),
+          ]),
+        );
+        const client = yield* makeCodexClient(replay.transport, lockedAnswer);
+        const threadId = yield* lockThread(client, THREAD);
+        const params = turnStartParams(threadId, STAND_INS.task);
+        const ended = yield* runTurn(client, params, undefined, (addresses) => {
+          found.push(addresses);
+          return Promise.resolve();
+        });
+        yield* replay.finished;
+        return ended;
+      }),
+    ),
+  );
+  assert.equal(status, "completed");
+  assert.deepEqual(found, [[posting, careers], [careers]]);
+});
+
 void test("turn/start carries the person's text alone when they chose no effort or speed", () => {
   assert.deepEqual(turnStartParams("thread-1", "Fill the form."), {
     threadId: "thread-1",
@@ -194,7 +243,7 @@ void test("turn/start carries the effort and speed the person chose", () => {
  * Starts a locked Codex whose catalog prints `catalog`, and notes whether it printed it and whether
  * its app server ran. The made-up program finds its files beside itself, so no path enters the shell.
  */
-async function startWithCatalog(catalog: string) {
+async function startWithCatalog(catalog: string, start: typeof startLockedCodex) {
   const bin = mkdtempSync(join(tmpdir(), "applycalm-catalog-"));
   try {
     writeFileSync(join(bin, "catalog.txt"), catalog);
@@ -211,7 +260,7 @@ async function startWithCatalog(catalog: string) {
     );
     chmodSync(program, 0o755);
     const locked = { ...THREAD, cwd: bin, program, env: { PATH: "/usr/bin:/bin" } };
-    const ended = await Effect.runPromise(Effect.result(Effect.scoped(startLockedCodex(locked))));
+    const ended = await Effect.runPromise(Effect.result(Effect.scoped(start(locked))));
     return {
       ended,
       printed: existsSync(join(bin, "printed")),
@@ -223,11 +272,13 @@ async function startWithCatalog(catalog: string) {
 }
 
 void test("a catalog Codex prints that ApplyCalm cannot read fails as unread, and no app server starts", async () => {
-  for (const catalog of ["not a catalog", '{"models": 7}']) {
-    const { ended, printed, served } = await startWithCatalog(catalog);
-    assert.equal(printed, true);
-    assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
-    assert.equal(served, false);
+  for (const start of [startLockedCodex, startSearchCodex]) {
+    for (const catalog of ["not a catalog", '{"models": 7}']) {
+      const { ended, printed, served } = await startWithCatalog(catalog, start);
+      assert.equal(printed, true);
+      assert.ok(Result.isFailure(ended) && ended.failure instanceof CatalogUnread, String(ended));
+      assert.equal(served, false);
+    }
   }
 });
 
