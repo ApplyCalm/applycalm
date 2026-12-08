@@ -251,7 +251,20 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
   };
 }
 
+/**
+ * The view's page. A closing tab's view loses it as Chromium ends the tab's session, a turn or
+ * more before the page says it is gone (probed on Electron 45.4.1), whatever Electron's types say.
+ */
+const pageOf = (view: WebContentsView): WebContents | undefined => view.webContents;
+
 function report(tabs: Tabs): void {
+  // A view that lost its page is no tab any more. It is dropped, and the drop reports the rest.
+  // The first loses its page only as the window goes, and nothing is reported then.
+  const closing = tabs.views.find((view) => pageOf(view) === undefined);
+  if (closing !== undefined) {
+    drop(tabs, closing);
+    return;
+  }
   const page = shownPage(tabs);
   if (page !== undefined) tabs.options.onState(stateOf(tabs, page));
 }
@@ -340,19 +353,22 @@ function lookCalls(
   tabs: Tabs,
   first: WebContents,
 ): Pick<BrowserTab, "look" | "lookAll" | "picture"> {
-  const shown = () => shownPage(tabs) ?? first;
   return {
     look: async (look) => {
-      const told = setLook(shown(), look);
+      // A closing tab on show has no page to tell, and its look goes to no other tab.
+      const shown = shownPage(tabs);
+      const told = shown === undefined ? undefined : setLook(shown, look);
       report(tabs);
       await told;
     },
     lookAll: async (look) => {
-      const told = tabs.views.map((view) => setLook(view.webContents, look));
+      // A closing tab's view has no page to tell, and the report drops it.
+      const pages = tabs.views.flatMap((view) => pageOf(view) ?? []);
+      const told = pages.map((one) => setLook(one, look));
       report(tabs);
       await Promise.all(told);
     },
-    picture: () => pictureOf(shown()),
+    picture: () => pictureOf(shownPage(tabs) ?? first),
   };
 }
 
@@ -453,7 +469,8 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       report(tabs);
     },
     close: (index) => {
-      if (index > 0) tabs.views[index]?.webContents.close();
+      const view = index > 0 ? tabs.views[index] : undefined;
+      if (view !== undefined) pageOf(view)?.close();
     },
     ...lookCalls(tabs, page),
   };

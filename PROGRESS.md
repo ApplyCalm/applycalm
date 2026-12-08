@@ -231,4 +231,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-09 Settings has "Pages in the browser": Light, Dark or the app's own for every tab, kept through a restart (Next 137).
+- 2026-12-09 A closing tab's view is dropped once it has lost its page, so a look or a close asked then fails nothing (Next 137).
