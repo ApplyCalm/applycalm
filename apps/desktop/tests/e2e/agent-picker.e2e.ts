@@ -63,6 +63,26 @@ async function closePicker(page: Page): Promise<void> {
   await shown(menuOf(page), { state: "hidden" });
 }
 
+/** The left and right edges of the one part a selector finds. */
+const edgesOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((found) => {
+    const { left, right } = found.getBoundingClientRect();
+    return { left, right };
+  });
+
+/** Whether the picker's open menu lies inside the agent pane, and whether it reaches the browser. */
+async function menuPlace(page: Page): Promise<{ inPane: boolean; overBrowser: boolean }> {
+  const [menu, pane, browser] = await Promise.all([
+    edgesOf(page, "[role=menu]"),
+    edgesOf(page, "[data-part=agent]"),
+    edgesOf(page, "[data-part=browser]"),
+  ]);
+  return {
+    inPane: menu.left >= pane.left && menu.right <= pane.right,
+    overBrowser: menu.left < browser.right && browser.left < menu.right,
+  };
+}
+
 /** Kestrel's turn on the agent Maya picked: the line, the picker's menu, and two picks in it. */
 async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await openScreen(page, "workspace/kestrel/agent");
@@ -72,6 +92,8 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await page.screenshot({ path: join(shots, `${name}-line.png`) });
   await openPicker(page, say("composer.reasoning"));
   await shown(menuOf(page).getByText(say("composer.speed"), { exact: true }));
+  // A menu taller than the room over the picker scrolls there, and never moves beside it.
+  assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
   await page.screenshot({ path: join(shots, `${name}-menu.png`) });
   // The person's own Codex takes its own model, and keeps the reasoning and speed picked.
   await menuOf(page)
@@ -158,6 +180,17 @@ for (const language of ["en", "ar"] as const) {
         await shown(lineOf(page).getByText(WORK.name, { exact: true }), { timeout: STEP_MS });
         await page.screenshot({ path: join(shots, `live-${language}-line.png`) });
         assert.deepEqual(await accountsUsed(page), [null, WORK.id]);
+        // At the smallest window, with Queue beside Stop, the picker has the least room. Its menu
+        // stays in the pane, clear of the browser, whose view covers what lies under it. The page
+        // is sized last, because a picture of this window taken after it shows a frame from before.
+        const box = page.getByRole("textbox", { name: say("composer.label") });
+        await setPageSize(page, SIZES[1]);
+        await box.fill(say("composer.ownCodex"));
+        await shown(page.getByRole("button", { name: say("composer.queue") }));
+        await openPicker(page, say("composer.account"));
+        assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
+        await closePicker(page);
+        await box.fill("");
         await stop.click();
         await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
       } finally {

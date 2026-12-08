@@ -21,6 +21,7 @@ import { CvChanges } from "./CvChanges.tsx";
 import { EmailDraftCard, PackCard } from "./PackCards.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { When } from "./When.tsx";
+import { COMPOSER_FIELD } from "./composer-send.ts";
 import { stepWords } from "./words.ts";
 
 function Step({ row, live }: { readonly row: StepRow; readonly live: boolean }) {
@@ -199,7 +200,9 @@ function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void)
     if (following && feed.scrollTop === placed) return;
     follow(feed.scrollHeight - feed.scrollTop - feed.clientHeight <= FOLLOW_PX);
   };
-  const sizes = new ResizeObserver(toEnd);
+  // A taller window or a folded run can bring the end into view with no scroll, so a feed that
+  // does not follow reads its place again.
+  const sizes = new ResizeObserver(() => (following ? toEnd() : read()));
   sizes.observe(feed);
   for (const child of feed.children) sizes.observe(child);
   feed.addEventListener("scroll", read);
@@ -215,14 +218,18 @@ function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void)
   };
 }
 
-/** T3 Code's "Scroll to end", over the foot of a feed the person has read back from its end. */
-function ToEnd({ onPress }: { readonly onPress: () => void }) {
+/**
+ * T3 Code's "Scroll to end", over the foot of a feed the person has read back from its end. A
+ * press with the pointer leaves the focus where it was, as T3 Code's does.
+ */
+function ToEnd({ onPress }: { readonly onPress: (byKeys: boolean) => void }) {
   const { t } = useTranslation();
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
       <button
         type="button"
-        onClick={onPress}
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={(event) => onPress(event.currentTarget === document.activeElement)}
         className={`pointer-events-auto inline-flex h-7 items-center gap-1 rounded-full border border-line-strong bg-raised ps-2 pe-3 text-small hover:bg-sunken ${FOCUS}`}
       >
         <Icon icon={ChevronDown} />
@@ -245,6 +252,11 @@ export function Feed({ application }: { readonly application: Application }) {
     followed.current = now;
     return now.stop;
   }, []);
+  // A press with the keyboard removes the button that had the focus, so the message box takes it.
+  const toEnd = (byKeys: boolean) => {
+    followed.current?.toEnd();
+    if (byKeys) document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
+  };
   // Chromium's scroll anchoring followed text a late font moved inside its lines, and pulled the
   // feed 1 to 1.5 px back from its end in some runs. While it follows, the feed keeps its own place.
   return (
@@ -253,7 +265,8 @@ export function Feed({ application }: { readonly application: Application }) {
         ref={scroller}
         data-part="feed"
         aria-label={t("workspace.activity")}
-        className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+        // The padding keeps a control the keyboard reaches clear of Scroll to end.
+        className="min-h-0 flex-1 scroll-pb-10 overflow-y-auto [overflow-anchor:none]"
       >
         <ol className="flex flex-col gap-4 px-4 py-4">
           {application.feed.map((item, index) => (
@@ -263,7 +276,7 @@ export function Feed({ application }: { readonly application: Application }) {
           ))}
         </ol>
       </section>
-      {atEnd ? null : <ToEnd onPress={() => followed.current?.toEnd()} />}
+      {atEnd ? null : <ToEnd onPress={toEnd} />}
     </div>
   );
 }

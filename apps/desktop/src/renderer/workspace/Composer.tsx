@@ -2,7 +2,7 @@ import { ArrowUp, ListPlus, Square } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@applycalm/ui";
-import { sendStateOf } from "./composer-send.ts";
+import { COMPOSER_FIELD, enterDoes, sendStateOf } from "./composer-send.ts";
 
 /**
  * Where the person writes to the agent, built as T3 Code's composer is: a card whose field grows
@@ -67,12 +67,15 @@ function SendButtons({ working, ready, sendOff, onStop }: SendButtonsProps) {
   );
 }
 
-// Enter sends, and with Shift it starts a new line, as in T3 Code. An Enter that ends a word
-// typed through an input method only ends the word.
+// Enter sends, and with Shift it starts a new line, as in T3 Code. A held Enter writes no line
+// into the box the first press emptied.
 function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
-  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+  const { key, shiftKey, altKey, repeat, keyCode } = event;
+  const { isComposing } = event.nativeEvent;
+  const does = enterDoes({ key, shiftKey, altKey, repeat, isComposing, keyCode });
+  if (does === "leave") return;
   event.preventDefault();
-  event.currentTarget.form?.requestSubmit();
+  if (does === "send") event.currentTarget.form?.requestSubmit();
 }
 
 const BOX =
@@ -97,11 +100,11 @@ export function Composer(props: ComposerProps) {
         }}
         className={BOX}
       >
-        <label htmlFor="composer" className="sr-only">
+        <label htmlFor={COMPOSER_FIELD} className="sr-only">
           {t("composer.label")}
         </label>
         <textarea
-          id="composer"
+          id={COMPOSER_FIELD}
           dir="auto"
           aria-describedby="composer-note"
           placeholder={placeholder ?? t("composer.placeholder")}

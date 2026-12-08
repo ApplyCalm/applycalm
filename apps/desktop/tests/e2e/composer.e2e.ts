@@ -49,12 +49,12 @@ const boxFacts = (page: Page) =>
     const field = document.querySelector("#composer");
     const form = field?.closest("form");
     const picker = form?.querySelector("[data-part=agent-picker]");
-    const go = [...(form?.querySelectorAll("button") ?? [])].at(-1);
+    const go = form?.querySelector("button[type=submit]");
     if (
       !(field instanceof HTMLTextAreaElement) ||
       !(form instanceof HTMLElement) ||
       !(picker instanceof HTMLElement) ||
-      go === undefined
+      !(go instanceof HTMLElement)
     )
       throw new Error("The page has no message box with an agent picker");
     const [box, button, pick] = [form, go, picker].map((part) => part.getBoundingClientRect());
@@ -62,6 +62,9 @@ const boxFacts = (page: Page) =>
       throw new Error("A part of the message box has no place");
     const rtl = getComputedStyle(form).direction === "rtl";
     return {
+      // The button measured is the one that sends, by its name, and the last control of the foot.
+      name: go.getAttribute("aria-label"),
+      last: go === [...form.querySelectorAll("button")].at(-1),
       height: field.getBoundingClientRect().height,
       scrolls: field.scrollHeight > field.clientHeight,
       round:
@@ -95,6 +98,8 @@ for (const language of ["en", "ar"] as const) {
         const empty = await boxFacts(page);
         assert.deepEqual(
           {
+            name: empty.name,
+            last: empty.last,
             round: empty.round,
             toEnd: empty.toEnd,
             toFoot: empty.toFoot,
@@ -103,6 +108,8 @@ for (const language of ["en", "ar"] as const) {
             scrolls: empty.scrolls,
           },
           {
+            name: say("composer.send"),
+            last: true,
             round: true,
             toEnd: 9,
             toFoot: 9,
@@ -127,7 +134,7 @@ for (const language of ["en", "ar"] as const) {
   );
 
   void test(
-    `in ${language}, Shift and Enter start a new line in the message box, and Enter alone sends it`,
+    `in ${language}, Shift and Enter start a new line in the message box, and Enter alone sends it, once`,
     LIMIT,
     async () => {
       const userData = freshFolder(`composer-enter-${language}`);
@@ -141,10 +148,24 @@ for (const language of ["en", "ar"] as const) {
         await box.fill(LINE);
         await box.press("Shift+Enter");
         assert.equal(await box.inputValue(), `${LINE}\n`);
+        // Nothing written sends nothing, and the box keeps what it holds.
+        await box.fill("  ");
+        await box.press("Enter");
+        assert.equal(await box.inputValue(), "  ");
         await box.fill(LINK);
+        // An Enter that picks an input method's candidate, a held Enter and Alt with Enter send
+        // nothing (the council on 10784683).
+        for (const key of [{ keyCode: 229 }, { repeat: true }, { altKey: true }]) {
+          await box.dispatchEvent("keydown", { key: "Enter", ...key });
+          assert.equal(await box.inputValue(), LINK, JSON.stringify(key));
+        }
         await box.press("Enter");
         await siteCard(page, say, FORM);
         assert.equal(await boxOf(page, say).inputValue(), "");
+        // One message of the person's is in the feed, and it is the link.
+        const sent = page.locator('[data-from="person"]');
+        assert.equal(await sent.count(), 1);
+        assert.equal(await sent.getByText(LINK, { exact: true }).count(), 1);
       } finally {
         await app.close();
       }
