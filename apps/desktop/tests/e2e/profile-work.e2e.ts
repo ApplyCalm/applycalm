@@ -96,8 +96,8 @@ async function checkRow(page: Page, say: Say, work: Work): Promise<void> {
   // The role is set apart from the sentence around it, so its direction keeps to itself.
   const title = await row.locator("p").first().textContent();
   assert.equal(title, say("profile.workAs", { role: isolated(CAFE.role) }));
-  const text = await row.innerText();
-  for (const line of work.lines) assert.ok(text.includes(line), text);
+  // Each of the job's lines is a paragraph of its own, as an entry's are.
+  assert.deepEqual(await row.locator("[data-part=lines] p").allInnerTexts(), work.lines);
   assert.deepEqual(await row.locator("ul > li").allTextContents(), work.skills);
   assert.equal(await page.getByText(say("profile.noEntries")).count(), 0);
 }

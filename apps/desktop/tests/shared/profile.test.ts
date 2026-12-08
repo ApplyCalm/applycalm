@@ -104,9 +104,11 @@ void test("an id that is not a row's number is refused", () => {
 
 void test("text past its bound is refused, so the page cannot fill the disk", () => {
   assert.equal(takes(ContactInputSchema, { ...CONTACT, name: "a".repeat(201) }), false);
-  assert.equal(takes(EntryInputSchema, { ...ENTRY, text: "a".repeat(4001) }), false);
-  // A job's own lines may run to what an import keeps on it: 30 lines of 1,000 characters.
+  // An entry's text and a job's own lines may run to what an import keeps: 30 lines of 1,000
+  // characters.
   const most = Array.from({ length: 30 }, () => "a".repeat(1000)).join("\n");
+  assert.equal(takes(EntryInputSchema, { ...ENTRY, text: most }), true);
+  assert.equal(takes(EntryInputSchema, { ...ENTRY, text: `${most}a` }), false);
   assert.equal(takes(JobWorkInputSchema, { jobId: "4", text: most, skills: [] }), true);
   assert.equal(takes(JobWorkInputSchema, { jobId: "4", text: `${most}a`, skills: [] }), false);
   assert.equal(takes(ContactInputSchema, { ...CONTACT, links: Array(51).fill("x") }), false);

@@ -114,13 +114,31 @@ void test("an entry with no name is refused, and an unticked box keeps it out of
   assert.equal(read.input.useInCvs, false);
 });
 
-void test("an entry's text may run to 4,000 characters, and no further", () => {
+void test("an entry's text may run to what an import keeps on an entry, and no further", () => {
   const place = { jobId: "3", entryId: null };
-  const longest = readEntry(fields({ name: "Help pages", text: "a".repeat(4000) }), place);
-  assert.ok("input" in longest, "4,000 characters were refused");
-  assert.deepEqual(readEntry(fields({ name: "Help pages", text: "a".repeat(4001) }), place), {
+  // An import keeps up to 30 lines of 1,000 characters on an entry, each on a line of its own.
+  const most = Array.from({ length: 30 }, () => "a".repeat(1000)).join("\n");
+  const longest = readEntry(fields({ name: "Help pages", text: most }), place);
+  assert.ok("input" in longest, "an import's most was refused");
+  assert.deepEqual(readEntry(fields({ name: "Help pages", text: `${most}a` }), place), {
     problems: { text: "tooLong" },
   });
+});
+
+void test("an entry's skills left as shown stay as the entry holds them, a comma inside one included", () => {
+  const place = { jobId: "3", entryId: "9" };
+  const held = ["Sales, B2B", "SQL"];
+  const untouched = readEntry(
+    fields({ name: "Help pages", skills: "Sales, B2B, SQL" }),
+    place,
+    held,
+  );
+  assert.ok("input" in untouched, "a valid entry was refused");
+  assert.deepEqual(untouched.input.skills, held);
+  // Skills the person typed over are read as typed.
+  const typed = readEntry(fields({ name: "Help pages", skills: "Sales, B2B, CSS" }), place, held);
+  assert.ok("input" in typed, "a valid entry was refused");
+  assert.deepEqual(typed.input.skills, ["Sales", "B2B", "CSS"]);
 });
 
 /** A job as My profile shows it, with the lines and skills an import kept on it. */

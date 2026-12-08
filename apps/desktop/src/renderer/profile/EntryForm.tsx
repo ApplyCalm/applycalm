@@ -68,7 +68,7 @@ export function EntryForm(props: EntryFormProps) {
   const cvs = removing?.cvs ?? [];
   const asked = keepOutAsked ? askedAbout(place, entry, cvs) : undefined;
   const keeping = useKeepOut(asked, cvs);
-  const read = (get: Fields) => readEntry(get, place);
+  const read = (get: Fields) => readEntry(get, place, entry?.skills);
   const { problems, failed, onSubmit, send } = useSubmit(read, save, keeping.ask);
   const problem = useProblemText();
   const remove =

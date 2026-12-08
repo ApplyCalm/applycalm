@@ -42,6 +42,11 @@ void test("the address asks about the entry as its untouched form would send it,
   });
 });
 
+void test("the address asks about a skill with a comma as the entry holds it", () => {
+  const held = { ...SAVED, skills: ["Sales, B2B", "SQL"] };
+  assert.deepEqual(askedAbout(PLACE, held, CVS)?.skills, ["Sales, B2B", "SQL"]);
+});
+
 void test("the address asks about nothing when no CV shows the entry, or there is no entry", () => {
   assert.equal(askedAbout({ jobId: "10", entryId: "13" }, { ...SAVED, id: "13" }, CVS), undefined);
   assert.equal(askedAbout({ jobId: "10", entryId: null }, undefined, CVS), undefined);

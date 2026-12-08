@@ -433,3 +433,7 @@ Answer, on 2026-12-08: A note with Try again, later. An application that a quit 
 On the CV changes card, a line the person dropped was an insertion to a screen reader. Claude made it a plain struck line that begins with a word only a screen reader reads, "Dropped:" and "أُلغي:", and nothing a person sees changed. Is that how a dropped line is said? (Question 57)
 
 Answer, on 2026-12-08: The hidden word, as built: a plain line with the word before it, in the app's language. Not a deletion, and not the switch alone.
+
+On My profile, an entry's lines showed as one run of text. Claude put each on a line of its own by a plain line break, and in the picture a long line that wraps looked the same as two lines. How are an entry's lines set apart? (Question 58)
+
+Answer, on 2026-12-08: A small gap. Each line is a paragraph of its own, 4 px from the next, with no marker, and takes its own direction. Not bullets, and not a plain line break.

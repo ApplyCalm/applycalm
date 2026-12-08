@@ -7,10 +7,10 @@ const Named = Line.check(Schema.isNonEmpty());
 const Lines = Schema.Array(Line).check(Schema.isMaxLength(50));
 /** A year in Latin digits. The form turns Arabic digits into these before it sends. */
 const Year = Schema.String.check(Schema.isPattern(/^\d{4}$/));
-/** The most an entry's text may hold, which the form checks before it sends. */
-export const ENTRY_TEXT_MAX = 4000;
 /** A job's own lines: an import keeps up to 30 of 1,000 characters on it (tools/import.ts). */
 export const WORK_TEXT_MAX = 30 * 1000 + 29;
+/** An import keeps as many lines on an entry, so its form saves an entry an import wrote. */
+export const ENTRY_TEXT_MAX = WORK_TEXT_MAX;
 /** A row's id, as the page holds it. */
 const Id = Schema.String.check(Schema.isPattern(/^\d{1,15}$/));
 
