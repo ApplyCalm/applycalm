@@ -78,7 +78,7 @@ async function named(folder: string, listed: readonly string[]) {
     playbooks: [],
     runTurn: async (scope) => {
       if (!("search" in scope)) {
-        ran.push(`${scope.link} ${scope.turn.task.slice(scope.turn.task.lastIndexOf("\n") + 1)}`);
+        ran.push("a turn that stops the one at work");
         return false;
       }
       ran.push(`a search for ${scope.turn.task.slice(scope.turn.task.lastIndexOf("\n") + 1)}`);
@@ -89,7 +89,12 @@ async function named(folder: string, listed: readonly string[]) {
       await workspace(endRun(run, note === undefined ? "ended" : "failed", note));
       return note === undefined;
     },
-    runIfIdle: async () => false,
+    // The turn after a search is the app's own, so it starts only when no turn is at work.
+    runIfIdle: (scope) => {
+      if ("search" in scope) return Promise.resolve(false);
+      ran.push(`${scope.link} ${scope.turn.task.slice(scope.turn.task.lastIndexOf("\n") + 1)}`);
+      return Promise.resolve(false);
+    },
   };
   return { application, next, ran };
 }
@@ -129,6 +134,22 @@ void test("a message sent before the page was found is new to the job's first tu
     await next.workspace(keepMessage(application, LATER));
     await searchThenJob(next, application);
     const data = JSON.stringify({ link: POSTING, messages: [WORDS, LATER], newMessages: [LATER] });
+    assert.deepEqual(ran, [SEARCH, `${POSTING} ${data}`]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("a press while the application's search is at work, or once its page is kept, searches nothing", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
+  try {
+    const { application, next, ran } = await named(folder, [POSTING]);
+    // Two presses of Try again: both read the application before either search kept a page.
+    await Promise.all([searchThenJob(next, application), goOn(next, application, null)]);
+    const data = JSON.stringify({ link: POSTING, messages: [WORDS], newMessages: [] });
+    assert.deepEqual(ran, [SEARCH, `${POSTING} ${data}`]);
+    // A press that read the application before the page was kept, and came after.
+    await searchThenJob(next, application);
     assert.deepEqual(ran, [SEARCH, `${POSTING} ${data}`]);
   } finally {
     rmSync(folder, { recursive: true, force: true });

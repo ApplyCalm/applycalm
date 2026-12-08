@@ -4,8 +4,8 @@ import { type AgentChoice, agentChoiceOf, changeAgent } from "@applycalm/core/ag
 import { ApplicationNotFound, AT_WORK, listApplications } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
 import { listCvs } from "@applycalm/core/cvs";
-import { dueTurn, jobFit, messageStarts } from "@applycalm/core/fit";
-import { keepMessage, messagesOf } from "@applycalm/core/messages";
+import { dueTurn, jobFit } from "@applycalm/core/fit";
+import { keepMessage, messagesOf, startsOnMessage } from "@applycalm/core/messages";
 import { answerQuestion } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
@@ -184,14 +184,15 @@ async function handedBack(services: JobServices, id: number): Promise<void> {
  * starts and reads it, as Try again does. A fill starts nothing, since the tab is the person's
  * until their Hand back (ARCHITECTURE §4.3), and while a card waits on the person no turn is due:
  * the next turn reads the message then (Questions 19). A search starts nothing either: it reads
- * the starting words alone, and the person's Try again repeats it (owner, 2026-12-08).
+ * the starting words alone, and the person's Try again repeats it (owner, 2026-12-08). Only a
+ * search that never began starts, as after a quit before it, since no Try again shows then.
  */
 async function messaged(services: JobServices, { application, text }: AgentMessage) {
   const id = Number(application);
   await services.workspace(keepMessage(id, text));
   services.changed(id);
   if (services.runs.working(id)) return;
-  if (messageStarts(await services.workspace(dueTurn(id)))) await again(services, id);
+  if (await services.workspace(startsOnMessage(id))) await again(services, id);
 }
 
 /**

@@ -3,7 +3,9 @@
 // this while the owner was away (PROGRESS, Questions 19).
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { statusOf } from "./applications.ts";
+import { addApplication, statusOf } from "./applications.ts";
+import { dueTurn, messageStarts } from "./fit.ts";
+import { runsOf } from "./runs.ts";
 
 export const Message = Schema.Struct({ text: Schema.String, sentAt: Schema.String });
 export type Message = typeof Message.Type;
@@ -17,6 +19,22 @@ export const keepMessage = (application: number, text: string) =>
     yield* sql`
       INSERT INTO messages ${sql.insert({ application_id: application, text, sent_at: at })}
     `;
+  });
+
+/**
+ * Adds an application the person named in `words`, with no link yet, and keeps the words as its
+ * first message, both or neither (ARCHITECTURE §5, step 1).
+ */
+export const startFromWords = (words: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const named = { company: null, roleTitle: null, location: null, sourceUrl: null };
+    const adding = Effect.gen(function* () {
+      const id = yield* addApplication({ ...named, status: "in_progress" });
+      yield* keepMessage(id, words);
+      return id;
+    });
+    return yield* sql.withTransaction(adding);
   });
 
 /** The messages the person sent about `application`, the first first. */
@@ -36,20 +54,35 @@ export const messagesOf = (application: number) =>
 
 /**
  * What the next turn of `application` reads: every message, the first first, and the new ones,
- * sent since its latest turn started, which no turn has read yet (PROGRESS, Questions 21).
+ * sent since its latest turn started, which no turn has read yet (PROGRESS, Questions 21). A
+ * search reads the starting words alone (ARCHITECTURE §5), so the runs up to the one that found
+ * the page count as no turn, and after them every message but the starting words is new.
  */
 export const toldMessages = (application: number) =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
     const sent = yield* messagesOf(application);
-    const latest = yield* sql<{ startedAt: string | null }>`
-      SELECT MAX(started_at) AS startedAt FROM agent_runs
-      WHERE application_id = ${application} AND parent_run_id IS NULL
-    `;
-    const since = latest[0]?.startedAt ?? null;
-    const isNew = ({ sentAt }: Message) => since === null || sentAt > since;
+    const runs = yield* runsOf(application);
+    const found = runs.findLastIndex((run) =>
+      run.events.some((event) => event.kind === "step" && event.step === "foundJob"),
+    );
+    const since = runs.slice(found + 1).at(-1)?.startedAt ?? null;
+    const words = found < 0 ? 0 : 1;
+    const isNew = ({ sentAt }: Message, index: number) =>
+      since === null ? index >= words : sentAt > since;
     return {
       messages: sent.map(({ text }) => text),
       newMessages: sent.filter(isNew).map(({ text }) => text),
     };
+  });
+
+/**
+ * Whether a message the person sends starts the turn `application` is due. A search starts only
+ * when the application never began one, as after a quit before its first: nothing else could
+ * start it, since Try again shows on a run that ended.
+ */
+export const startsOnMessage = (application: number) =>
+  Effect.gen(function* () {
+    const turn = yield* dueTurn(application);
+    if (turn !== "search") return messageStarts(turn);
+    return (yield* runsOf(application)).length === 0;
   });

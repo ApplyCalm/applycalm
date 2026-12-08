@@ -143,14 +143,42 @@ async function drainQueuedJobTurns(
   await fitAfter(next, application, parsed.href, next.runIfIdle);
 }
 
-/** Runs a first or look-again turn, then queued follow-ups or the fit turn when due. */
-export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<void> {
-  if (!(await next.runTurn(scope))) return;
+/**
+ * Runs a first or look-again turn with `run`, then queued follow-ups or the fit turn when due.
+ */
+export async function turnThenFit(
+  next: NextTurns,
+  scope: TurnScope,
+  run: NextTurns["runTurn"] = next.runTurn,
+): Promise<void> {
+  if (!(await run(scope))) return;
   if ((await next.workspace(dueTurn(scope.application))) === "job") {
     await drainQueuedJobTurns(next, scope.application, scope.link);
     return;
   }
   await fitAfter(next, scope.application, scope.link, next.runIfIdle);
+}
+
+/** The applications whose search is queued or at work. */
+const searching = new Set<number>();
+
+/**
+ * Runs the search `application` is due and answers the link it kept. A second press of Try again
+ * read the application before the first one's search kept a link, so a call while a search is
+ * queued or at work, or once a link is kept, searches nothing.
+ */
+async function searched(next: NextTurns, application: number): Promise<string | undefined> {
+  if (searching.has(application)) return undefined;
+  searching.add(application);
+  try {
+    if ((await next.workspace(dueTurn(application))) !== "search") return undefined;
+    const [words] = await next.workspace(messagesOf(application));
+    if (words === undefined) return undefined;
+    const scope = searchScope(next, application, words.text);
+    return (await next.runTurn(scope)) ? scope.search.link() : undefined;
+  } finally {
+    searching.delete(application);
+  }
 }
 
 /**
@@ -159,16 +187,11 @@ export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<vo
  * which the first turn reads (owner, 2026-12-08).
  */
 export async function searchThenJob(next: NextTurns, application: number): Promise<void> {
-  const [words] = await next.workspace(messagesOf(application));
-  if (words === undefined) return;
-  const scope = searchScope(next, application, words.text);
-  if (!(await next.runTurn(scope))) return;
-  const link = scope.search.link();
+  const link = await searched(next, application);
   if (link === undefined) return;
-  // No turn has read what the person wrote after the starting words, so it is all new to this one.
-  const { messages } = await messagesTo(next, application);
-  const turn = jobTurn(link, { messages, newMessages: messages.slice(1) });
-  await turnThenFit(next, { application, link, turn });
+  const turn = jobTurn(link, await messagesTo(next, application));
+  // The app starts this turn itself, so it never stops one the person started since.
+  await turnThenFit(next, { application, link, turn }, next.runIfIdle);
 }
 
 /**

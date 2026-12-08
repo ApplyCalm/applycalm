@@ -123,6 +123,7 @@ for (const language of ["en", "ar"] as const) {
         await send(page, say, LATER);
         await shown(page.getByText(LATER, { exact: true }), { timeout: STEP_MS });
         assert.deepEqual(await endings(page), ["failed: noPage"]);
+        assert.equal(toldData(userData).length, 1);
         await page.getByRole("button", { name: say("run.tryAgain") }).click();
         await siteCard(page, say, FORM);
         const search = JSON.stringify({ words: WORDS[language] });
