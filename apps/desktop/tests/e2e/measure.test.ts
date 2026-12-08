@@ -128,18 +128,19 @@ void test("icons in more than one size are a fault", () => {
 
 const pane = (start: number, end: number) => [{ part: "browser", start, end, atEnd: false }];
 const picker = (start: number, end: number) => [{ part: "picker", start, end, atEnd: true }];
+const UNMARKED = { part: "picker", start: 39, end: 293, atEnd: false };
 
 void test("a part is compared by its start edge in Arabic and English, whatever its width", () => {
   const english = pane(360, 960);
   assert.deepEqual(mirrorFaults(english, pane(361, 960)), []);
-  // Its words are wider in Arabic, so its end moves and its start stays.
-  assert.deepEqual(mirrorFaults(english, pane(360, 990)), []);
+  // Its words are narrower in Arabic, so its end moves and its start stays.
+  assert.deepEqual(mirrorFaults(english, pane(360, 930)), []);
   // The pane before it grew, so it starts later and still ends at the page's end.
   assert.deepEqual(mirrorFaults(english, pane(420, 960)), [
     "browser starts at 420 in Arabic and 360 in English",
   ]);
   assert.equal(mirrorFaults(english, pane(362, 960)).length, 1);
-  // Pinned to the left of a 960 px page in both languages.
+  // At the right of a 960 px page in both languages, so not mirrored.
   assert.equal(mirrorFaults(english, pane(0, 600)).length, 1);
   assert.deepEqual(mirrorFaults(english, []), ["The Arabic page has no browser"]);
 });
@@ -159,6 +160,12 @@ void test("a part marked as at its row's end is compared by its end edge", () =>
   assert.equal(mirrorFaults(english, picker(667, 921)).length, 1);
   // The same width, 5 px nearer the page's start.
   assert.equal(mirrorFaults(english, picker(34, 288)).length, 1);
+});
+
+void test("a part marked as at its row's end in one language only is a fault", () => {
+  const fault = ["picker is marked as at its row's end in one language only"];
+  assert.deepEqual(mirrorFaults(picker(39, 293), [{ ...UNMARKED, start: 34 }]), fault);
+  assert.deepEqual(mirrorFaults([UNMARKED], picker(39, 293)), fault);
 });
 
 void test("a popup over the browser's page is a fault", () => {

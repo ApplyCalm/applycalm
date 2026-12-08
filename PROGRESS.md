@@ -152,7 +152,7 @@ Now: GitHub Actions has started no run since 2026-12-07 19:15 UTC, and the owner
 138. Build the rows of [docs/t3](./docs/t3/README.md) that carry Phase 1 and are owed, 96 of them (its README, "Phase 1, sorted"), in the order the owner chooses. The message box's buttons come first among its own: T3 Code shows Stop only while the box is empty.
 139. Ask the owner for a phase for the 598 rows of docs/t3 marked `Build` that are not built, and a yes or no for the 211 marked `Ask`, an area at a time as its turn comes.
 140. Done.
-141. Pair the parts of one name by their order in the mirror measure (`measure.ts`, a judge path), so the second part of a name is compared with the second in Arabic, not the first (council of `mirror-edge`).
+141. Pair the parts of one name by their order in the mirror measure (`measure.ts`, a judge path), so the second part of a name is compared with the second in Arabic, not the first, and read a part's edges in the page's direction, not the part's own (council of `mirror-edge`).
 
 ## Questions
 
@@ -228,5 +228,5 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-08 The measured pass names a part that is marked as at its row's end in one language only. What the mark leaves unread is under Known gaps in CHECKS.md (council of `mirror-edge`, second round).
 - 2026-12-08 The measured pass compares a marked part's start edge again, and the end edge of a part that says it sits at its row's end, as the agent picker does, so a pane that starts later in Arabic is named again (council of `mirror-edge`; owner; Questions 66).
-- 2026-12-08 The measured pass calls a marked part mirrored when its start edge or its end edge sits as far from the page's start in Arabic as in English, so the agent picker at the foot's end passes and a part pinned to one side still fails (owner; Questions 65).
