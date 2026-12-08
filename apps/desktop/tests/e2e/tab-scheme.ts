@@ -90,20 +90,30 @@ export async function openChild(window: BrowserWindow, first: WebContents): Prom
   return child;
 }
 
-interface Sent {
+export interface Sent {
   /** Whether the command went to a session under the tab's own, as a frame from another site has. */
   readonly inner: boolean;
   readonly params: unknown;
+  /** Whether the tab has answered the command, or failed it. */
+  answered: boolean;
 }
+
+export const MEDIA = "Emulation.setEmulatedMedia";
 
 /** Keeps each media command the tab's debugger is sent from here on, and passes each one on. */
 export function keepMedia(page: WebContents): Sent[] {
   const sent: Sent[] = [];
   const send = page.debugger.sendCommand.bind(page.debugger);
   page.debugger.sendCommand = (method: string, params?: unknown, session?: string) => {
-    if (method === "Emulation.setEmulatedMedia")
-      sent.push({ inner: session !== undefined, params });
-    return send(method, params, session);
+    const answer = send(method, params, session);
+    if (method !== MEDIA) return answer;
+    const one = { inner: session !== undefined, params, answered: false };
+    sent.push(one);
+    const mark = (): void => {
+      one.answered = true;
+    };
+    void answer.then(mark, mark);
+    return answer;
   };
   return sent;
 }
@@ -114,14 +124,29 @@ const readMedia = Schema.decodeUnknownSync(
   }),
 );
 
-/** Each different colour scheme among the commands `sent` to a tab's own session or under it. */
+/** Each different list of feature names among the commands `sent` to a tab's own session. */
+export function namesIn(sent: readonly Sent[]): string[] {
+  const lists = sent
+    .filter((one) => !one.inner)
+    .map((one) =>
+      readMedia(one.params)
+        .features.map((feature) => feature.name)
+        .join(" "),
+    );
+  return [...new Set(lists)];
+}
+
+/**
+ * The colour schemes among the commands `sent` to a tab's own session or under it, in the order
+ * sent, each repeat of the one before it left out.
+ */
 export function schemesIn(sent: readonly Sent[], inner: boolean): unknown[] {
   const values = sent
     .filter((one) => one.inner === inner)
     .flatMap((one) => readMedia(one.params).features)
     .filter((feature) => feature.name === "prefers-color-scheme")
     .map((feature) => feature.value);
-  return [...new Set(values)];
+  return values.filter((value, at) => at === 0 || value !== values[at - 1]);
 }
 
 export async function schemeOfTab({ page, result }: Run): Promise<void> {

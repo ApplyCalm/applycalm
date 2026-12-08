@@ -5,6 +5,11 @@
 // apps/desktop/tests/e2e/tab-look.e2e.ts.
 import { Schema } from "effect";
 import type { Debugger, WebContents } from "electron";
+import { paramsToTab } from "./scheme.ts";
+
+const MEDIA = "Emulation.setEmulatedMedia";
+// In place of a process number, for a page whose renderer has crashed.
+const NONE = -1;
 
 export type Look = "system" | "light" | "dark";
 
@@ -19,25 +24,45 @@ const holdings = new WeakMap<WebContents, Holding>();
 // Tabs whose debugger this file is detaching itself, so the detach is not taken for Chromium's.
 const quiet = new WeakSet<WebContents>();
 const watched = new WeakSet<WebContents>();
+// The media command Playwright last sent the page through the relay of a holding. Chromium keeps
+// only the features of the last command, so a look told later goes with the rest of this one.
+const asked = new WeakMap<Holding, unknown>();
 
 /** The look the person chose for the tab, System when none. */
 export const lookOf = (page: WebContents): Look => looks.get(page) ?? "system";
 
 /** The scheme the tab's page is told: empty for System, which is no scheme of the tab's own. */
-export const schemeOf = (page: WebContents): string => looks.get(page) ?? "";
+const schemeOf = (page: WebContents): string => looks.get(page) ?? "";
+
+/**
+ * What the relay sends the page's own session as the parameters of Playwright's command: its
+ * media with the tab's scheme in place of Playwright's, and any other command as it came.
+ */
+export function toPage(page: WebContents, method: string, params: unknown): unknown {
+  const holding = holdings.get(page);
+  if (method === MEDIA && holding?.relay === true) asked.set(holding, params);
+  return paramsToTab(method, params, schemeOf(page));
+}
 
 /**
  * Tells the tab's page its scheme as it is now. A frame is told nothing: one from another site
  * follows the page that frames it, by Chromium's own rule. A send fails when the debugger went
- * to another holder before its answer came, and nothing is then left to tell. Any other failure
- * rises.
+ * to another holder before its answer came, and that holder is then told. It fails too when the
+ * page's renderer crashed, as the next one takes its place, and that one is then told. Any other
+ * failure rises.
  */
 async function tell(page: WebContents, holding: Holding): Promise<void> {
-  const media = { features: [{ name: "prefers-color-scheme", value: schemeOf(page) }] };
+  const alone = { features: [{ name: "prefers-color-scheme", value: "" }] };
+  const media = paramsToTab(MEDIA, asked.get(holding) ?? alone, schemeOf(page));
+  // The renderer the telling goes to, and none when the page has crashed.
+  const renderer = page.isCrashed() ? NONE : page.getOSProcessId();
   try {
-    await holding.debuggee.sendCommand("Emulation.setEmulatedMedia", media);
+    await holding.debuggee.sendCommand(MEDIA, media);
   } catch (cause) {
-    if (holdings.get(page) === holding) throw cause;
+    const now = holdings.get(page);
+    if (now === undefined) return;
+    if (now === holding && page.getOSProcessId() === renderer) throw cause;
+    await tell(page, now);
   }
 }
 
@@ -101,9 +126,16 @@ export async function setLook(page: WebContents, look: Look): Promise<void> {
   await tell(page, holding);
 }
 
-/** The relay takes the tab's debugger. The page hears its look again at once, with no gap. */
+/**
+ * The relay takes the tab's debugger. One the look holds goes to the relay as it is, still
+ * attached, so the page keeps its scheme with no gap and no attach can fail half-way.
+ */
 export function relayTakes(page: WebContents): void {
-  letGo(page);
+  const held = holdings.get(page);
+  if (held !== undefined && !held.relay) {
+    holdings.set(page, { relay: true, debuggee: held.debuggee });
+    return;
+  }
   const holding = take(page, true);
   if (looks.has(page)) void tell(page, holding);
 }
@@ -128,9 +160,11 @@ const readShot = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.String })
 /**
  * A picture of the tab's page as it is drawn now, a PNG in base64, for the app to show in the
  * page's place under a menu (DESIGN.md). It comes through whoever holds the debugger, and
- * through the look for the length of the call when nothing does.
+ * through the look for the length of the call when nothing does. A page whose renderer crashed
+ * draws nothing and would answer only once it loads again, so it has no picture.
  */
-export async function pictureOf(page: WebContents): Promise<string> {
+export async function pictureOf(page: WebContents): Promise<string | undefined> {
+  if (page.isCrashed()) return undefined;
   const holding = holdings.get(page) ?? take(page, false);
   try {
     const shot = await holding.debuggee.sendCommand("Page.captureScreenshot", { format: "png" });

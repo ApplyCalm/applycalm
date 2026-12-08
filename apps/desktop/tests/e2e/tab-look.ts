@@ -6,11 +6,13 @@ import { writeFileSync } from "node:fs";
 import {
   lookOf,
   pictureOf,
+  relayHolds,
   relayLeaves,
   relayTakes,
   setLook,
 } from "@applycalm/browser-engine/look";
-import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
+import { relayTabOf } from "@applycalm/browser-engine/relay";
+import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
 import {
   BrowserWindow,
@@ -26,11 +28,14 @@ import {
   HIDDEN,
   keepChanges,
   keepMedia,
+  MEDIA,
+  namesIn,
   NO_LINE,
   openChild,
   prefersDark,
   type Run,
   schemesIn,
+  type Sent,
   SIZE,
 } from "./tab-scheme.ts";
 
@@ -59,11 +64,13 @@ const turn = () =>
     setImmediate(next);
   });
 
-/** Ends once the page's debugger is held again, however many turns of the loop that takes. */
-async function heldAgain(page: WebContents): Promise<void> {
-  if (page.debugger.isAttached()) return;
-  await turn();
-  return heldAgain(page);
+function throws(act: () => void): boolean {
+  try {
+    act();
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 /** What each of the page, its frame from another site and the opened tab is told, dark as true. */
@@ -80,7 +87,7 @@ async function systemLook(tab: BrowserTab) {
 }
 
 /** A read of the light tab, with what its pages were told before it, during it and after. */
-async function readLight(tab: BrowserTab, child: WebContents) {
+async function readLight(tab: BrowserTab, child: WebContents, sent: readonly Sent[]) {
   const before = await toldOf(tab, child);
   await Promise.all([tab.page, child].map(keepChanges));
   const reader = pageReaderFor(tab.page);
@@ -90,10 +97,12 @@ async function readLight(tab: BrowserTab, child: WebContents) {
   const whileRead = await toldOf(tab, child);
   // The reader's pages draw frames, so a scheme that changed as the reader came was heard by now.
   const changes = await Promise.all([tab.page, child].map((one) => one.executeJavaScript("told")));
+  // The names of the features in each media command the page was sent while the reader held it.
+  const asked = namesIn(sent);
   await reader.close();
   await frameTold(tab, lightIn);
   const after = await toldOf(tab, child);
-  return { before, reached, whileRead, changes, after, kept: held([tab.page, child]) };
+  return { before, reached, whileRead, changes, asked, after, kept: held([tab.page, child]) };
 }
 
 /** The tab moves to a page of another site, then back to the page with the frame of another. */
@@ -116,20 +125,29 @@ async function changeWhileRead(tab: BrowserTab, child: WebContents) {
   await Promise.all([reader.snapshot(), setLook(tab.page, "dark")]);
   await frameTold(tab, darkIn);
   const atStart = await toldOf(tab, child);
+  await setLook(tab.page, "light");
+  await frameTold(tab, lightIn);
+  const lightened = await toldOf(tab, child);
+  // System after Light, so a page that is dark again was told the app's own scheme.
   await setLook(tab.page, "system");
   await frameTold(tab, darkIn);
   const followed = await toldOf(tab, child);
   await setLook(tab.page, "light");
   await frameTold(tab, lightIn);
-  return { reader, atStart, followed, lightened: await toldOf(tab, child) };
+  return { reader, atStart, lightened, followed };
 }
 
 /** The debugger is taken from the reader from outside, as Chromium does when it ends a session. */
-async function detachedOutside(tab: BrowserTab, child: WebContents) {
+async function detachedOutside(tab: BrowserTab, child: WebContents, reader: PageReader) {
   tab.page.debugger.detach();
-  await heldAgain(tab.page);
+  // The look takes the debugger back one turn later.
+  await turn();
+  const again = held([tab.page]);
   await frameTold(tab, lightIn);
-  return { told: await toldOf(tab, child), kept: held([tab.page, child]) };
+  const [told, kept] = [await toldOf(tab, child), held([tab.page, child])];
+  // The reader's relay closed with the detach, and its close takes nothing from the look.
+  await reader.close();
+  return { again, told, kept, afterClose: held([tab.page, child]) };
 }
 
 /** Closes the tab, and ends two turns after it is gone, when a debugger taken back would show. */
@@ -151,7 +169,7 @@ async function closedWhileHeld(window: BrowserWindow, tab: BrowserTab, child: We
   const second = await openChild(window, tab.page);
   const reader = pageReaderFor(tab.page);
   await reader.snapshot();
-  const byRelay = held([second]);
+  const byRelay = [relayHolds(second)];
   await closed(second);
   const read = await reader.snapshot();
   await reader.close();
@@ -159,9 +177,24 @@ async function closedWhileHeld(window: BrowserWindow, tab: BrowserTab, child: We
   return { byRelay, reached, held: held([tab.page]) };
 }
 
-/** How many of a picture's pixels lie across and down one of the tab's, and its corner's colour. */
-function sizeOf(data: string) {
-  const picture = nativeImage.createFromBuffer(Buffer.from(data, "base64"));
+const OPEN_AND_CLOSE = "for (let n = 0; n < 5; n += 1) window.open(location.href).close(); true";
+
+/** A tab closes with the telling of its look on its way, and five as soon as their page opened them. */
+async function closedWhileTold(window: BrowserWindow, tab: BrowserTab) {
+  const third = await openChild(window, tab.page);
+  const telling = setLook(third, "dark");
+  await Promise.all([closed(third), telling]);
+  await tab.page.executeJavaScript(OPEN_AND_CLOSE, true);
+  await turn();
+  return held([tab.page]);
+}
+
+/**
+ * How many of a picture's pixels lie across and down one of the tab's, and its corner's colour.
+ * No picture measures as none across and none down.
+ */
+function sizeOf(data: string | undefined) {
+  const picture = nativeImage.createFromBuffer(Buffer.from(data ?? "", "base64"));
   const { width, height } = picture.getSize();
   const scale = [width / SIZE.width, height / SIZE.height];
   const near = { x: 2 * (scale[0] ?? 0), y: 2 * (scale[1] ?? 0), width: 1, height: 1 };
@@ -194,6 +227,91 @@ async function pictured(tab: BrowserTab) {
   return { pictures, kept, reached, freed, left: held([tab.page]) };
 }
 
+/** The relay takes the debugger and lets it go, each time with a telling of the look on its way. */
+async function handedOver(tab: BrowserTab, sent: readonly Sent[]) {
+  const waiting = () => sent.filter((one) => !one.answered).length;
+  const first = setLook(tab.page, "light");
+  relayTakes(tab.page);
+  await first;
+  // Whether the relay holds the debugger, and how many tellings the page has yet to answer.
+  const taken = [relayHolds(tab.page), waiting()];
+  const twice = throws(() => relayTakes(tab.page));
+  const light = await prefersDark(tab.page);
+  await setLook(tab.page, "dark");
+  const next = setLook(tab.page, "light");
+  relayLeaves(tab.page);
+  await next;
+  const left = [relayHolds(tab.page), waiting()];
+  const told = [light, await prefersDark(tab.page)];
+  return { taken, twice, left, told, held: held([tab.page]) };
+}
+
+const FORCED = 'matchMedia("(forced-colors: active)").matches';
+/** Whether the page is told dark, and whether it is told forced colours, which only Playwright asks. */
+const mediaOf = async (page: WebContents) => [
+  await prefersDark(page),
+  await page.executeJavaScript(FORCED),
+];
+/** A media command of Playwright's shape, with forced colours and a scheme of its own. */
+const asks = (scheme: string) => ({
+  media: "",
+  features: [
+    { name: "prefers-color-scheme", value: scheme },
+    { name: "forced-colors", value: "active" },
+  ],
+});
+
+/** What Playwright asked of the page's media stays as the look changes, and its scheme never comes. */
+async function mediaKept(tab: BrowserTab) {
+  const reader = pageReaderFor(tab.page);
+  await reader.snapshot();
+  const relay = relayTabOf(tab.page);
+  await relay.send(MEDIA, asks("dark"), undefined);
+  const asked = await mediaOf(tab.page);
+  await setLook(tab.page, "dark");
+  const darkened = await mediaOf(tab.page);
+  await setLook(tab.page, "light");
+  // Electron sends no command to a session with an empty name, so none reaches the page that way.
+  const unnamed = await Promise.resolve()
+    .then(() => relay.send(MEDIA, asks("dark"), ""))
+    .then(
+      () => "sent",
+      () => "refused",
+    );
+  const lightened = await mediaOf(tab.page);
+  await reader.close();
+  await lightIn(tab.page);
+  return { asked, darkened, unnamed, lightened, after: await mediaOf(tab.page) };
+}
+
+async function crash(page: WebContents): Promise<void> {
+  const gone = once(page, "render-process-gone");
+  page.forcefullyCrashRenderer();
+  await gone;
+}
+
+/**
+ * The light tab's renderer crashes under a reader, and again with Dark chosen while it is gone. A
+ * renderer that is gone answers nothing, so each telling is owed to the one that takes its place.
+ */
+async function crashedAndBack(tab: BrowserTab, page: string) {
+  const reader = pageReaderFor(tab.page);
+  await reader.snapshot();
+  await crash(tab.page);
+  // The reader lets go, and the look takes the debugger of a page with no renderer.
+  await reader.close();
+  await tab.page.loadURL(page);
+  await lightIn(tab.page);
+  const afterReader = [await prefersDark(tab.page), ...held([tab.page])];
+  await crash(tab.page);
+  // A page with no renderer draws nothing, so there is no picture of it to wait for.
+  const picture = (await pictureOf(tab.page)) ?? "none";
+  const telling = setLook(tab.page, "dark");
+  await tab.page.loadURL(page);
+  await telling;
+  return { afterReader, picture, afterLook: [await prefersDark(tab.page), ...held([tab.page])] };
+}
+
 export async function lookOfTab({ page, result }: Run): Promise<void> {
   // The app gives Electron its own appearance as the theme (main.ts).
   nativeTheme.themeSource = "dark";
@@ -213,29 +331,22 @@ export async function lookOfTab({ page, result }: Run): Promise<void> {
   await lightIn(child);
   const inherited = lookOf(child);
   const [toFirst, toChild] = [keepMedia(tab.page), keepMedia(child)];
-  const read = await readLight(tab, child);
+  const read = await readLight(tab, child, toFirst);
   const moves = await moveAndBack(tab, page);
   const { reader, ...changed } = await changeWhileRead(tab, child);
-  const outside = await detachedOutside(tab, child);
-  await reader.close();
+  const outside = await detachedOutside(tab, child, reader);
   await setLook(tab.page, "system");
   await frameTold(tab, darkIn);
   const released = { told: await toldOf(tab, child), held: held([tab.page, child]) };
   // Each scheme that reached the page, a session of a frame of its own, and the opened tab.
   const sent = [schemesIn(toFirst, false), schemesIn(toFirst, true), schemesIn(toChild, false)];
   const closing = await closedWhileHeld(window, tab, child);
+  const whileTold = await closedWhileTold(window, tab);
   const pictures = await pictured(tab);
-  const seen = {
-    system,
-    inherited,
-    ...read,
-    ...moves,
-    ...changed,
-    outside,
-    released,
-    sent,
-    closing,
-    pictures,
-  };
+  const handed = await handedOver(tab, toFirst);
+  const media = await mediaKept(tab);
+  const crashed = await crashedAndBack(tab, page);
+  const first = { system, inherited, ...read, ...moves, ...changed, outside, released, sent };
+  const seen = { ...first, closing, whileTold, pictures, handed, media, crashed };
   writeFileSync(result, `${JSON.stringify(seen)}\n`);
 }

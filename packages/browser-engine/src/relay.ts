@@ -5,7 +5,7 @@
 import { Option, Schema } from "effect";
 import type { WebContents } from "electron";
 import type { ConnectOverCDPTransport } from "playwright-core";
-import { relayHolds, relayLeaves, relayTakes, schemeOf } from "./look.ts";
+import { relayHolds, relayLeaves, relayTakes, toPage } from "./look.ts";
 import { paramsToTab } from "./scheme.ts";
 
 /** What the relay needs of a tab: its debugger, and the facts a browser gives of its page. */
@@ -49,8 +49,9 @@ export function relayTabOf(page: WebContents): RelayTab {
     isAttached: () => relayHolds(page),
     // The page hears the look the person chose for the tab, and a frame none of its own (§4.5).
     send: (method, params, sessionId) => {
-      const scheme = sessionId === undefined ? schemeOf(page) : "";
-      return debuggee.sendCommand(method, paramsToTab(method, params, scheme), sessionId);
+      const sent =
+        sessionId === undefined ? toPage(page, method, params) : paramsToTab(method, params);
+      return debuggee.sendCommand(method, sent, sessionId);
     },
     onMessage: (listener) => {
       const heard = (_event: unknown, method: string, params: unknown, sessionId: string) =>
