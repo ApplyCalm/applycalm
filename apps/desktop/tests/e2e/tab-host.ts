@@ -1,5 +1,6 @@
-// An Electron main of its own for snapshot.e2e.ts, and for held.e2e.ts when APPLYCALM_TAB_RUN is
-// "held". It imports Electron alone and loads tab-run.ts or tab-held.ts itself, because a main file that fails to load makes Electron's default app take the focus and
+// An Electron main of its own for snapshot.e2e.ts, for held.e2e.ts when APPLYCALM_TAB_RUN is
+// "held" and for tab-scheme.e2e.ts when it is "scheme". It imports Electron alone and loads the run's
+// file itself, because a main file that fails to load makes Electron's default app take the focus and
 // wait behind an error box. Any failure here exits with 1 and shows nothing (AGENTS.md, rule 1).
 import { app } from "electron";
 
@@ -16,7 +17,7 @@ const LINKEDIN = "www.linkedin.com";
 const userData = process.env["APPLYCALM_USER_DATA"];
 const page = process.env["APPLYCALM_TAB_URL"];
 const result = process.env["APPLYCALM_RESULT"];
-const held = process.env["APPLYCALM_TAB_RUN"] === "held";
+const run = process.env["APPLYCALM_TAB_RUN"];
 if (process.platform === "darwin") app.setActivationPolicy("accessory");
 if (userData === undefined || page === undefined || result === undefined) {
   fail(new Error("tab-host needs APPLYCALM_USER_DATA, APPLYCALM_TAB_URL and APPLYCALM_RESULT"));
@@ -32,10 +33,10 @@ if (userData === undefined || page === undefined || result === undefined) {
   // A top-level await of whenReady() hangs an ES module main file, so it is chained.
   void app
     .whenReady()
-    .then(async () =>
-      held
-        ? (await import("./tab-held.ts")).holdTab({ page, result })
-        : (await import("./tab-run.ts")).readTab({ page, result, linkedIn: LINKEDIN }),
-    )
+    .then(async () => {
+      if (run === "held") return (await import("./tab-held.ts")).holdTab({ page, result });
+      if (run === "scheme") return (await import("./tab-scheme.ts")).schemeOfTab({ page, result });
+      return (await import("./tab-run.ts")).readTab({ page, result, linkedIn: LINKEDIN });
+    })
     .then(() => app.exit(0), fail);
 }

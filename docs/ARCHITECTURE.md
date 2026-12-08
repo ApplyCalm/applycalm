@@ -469,6 +469,7 @@ The council reviewed the [Electron snapshot spike](../spikes/electron-snapshot/R
 - _Child frames start after Playwright's setup._ The pause stays on, so Playwright enables `Network` and `Fetch` in a child's session before the child can commit or send a request. A worker gets the same pause. Before a playbook is marked `tested`, a recorded-form test shows that layer 3 holds the submitting request when a worker sends it.
 - _The relay's life cycle._ The relay has one closed state. When its start fails after the debugger attached, it detaches and removes its listeners. When something else detaches the debugger, such as DevTools opening, it closes. It sends `Target.attachedToTarget` before it answers `Target.setAutoAttach`, as Playwright's own relay for its browser extension does.
 - _Connect after the first load._ The engine connects Playwright to a tab only after the tab's first load has ended, as T3 Code's notes advise.
+- _The page's colour scheme._ Playwright tells each page and frame it attaches to that the colour scheme is light. The relay sends that one media feature on empty, so a page keeps the scheme the app's appearance gives it while the agent reads it. The other features of that command pass as Playwright sent them.
 
 **Downloads, permissions and new windows.**
 
