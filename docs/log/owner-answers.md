@@ -465,3 +465,11 @@ Answer, on 2026-12-08: All 96 rows, then security. The council's findings on the
 Since the message box was built as T3 Code's composer, the measured pass says the agent picker starts at 34 px in Arabic and 39 px in English. The picker sits at the end of the box's foot, as T3 Code's does, so its end edge mirrors and its start edge follows the width of its words. The measure compares start edges only. How is it settled? (Question 65)
 
 Answer, on 2026-12-08: Measure either edge. A marked part passes when its start edge or its end edge sits at the same distance in Arabic and English, and a part pinned to the wrong side still fails both. The change is a commit of its own on the check, with a test of the check first, and the owner reads it. Claude had also offered to mark the picker's slot in place of the picker, and to put the picker back at the foot's start.
+
+The council on the either-edge measure found that it passes a pane that starts later in Arabic while it still ends at the page's end, which the measure before it named. Claude's note that a part pinned to the wrong side still fails both was wrong for a part that fills its row or sits centred. How does the mirror measure work? (Question 66)
+
+Answer, on 2026-12-08: Mark end parts. The measure compares start edges, as it did before Question 65. A part at its row's end, today the agent picker alone, carries `data-part-edge="end"` and is compared by its end edge. The change is a commit of its own on the check, and the owner reads it. Claude had also offered to keep either edge and list what it misses under Known gaps.
+
+T3 Code's More button sits at the end of the browser toolbar and its menu opens over the page, which is part of T3 Code's web page. ApplyCalm's page is a native view that covers what the app draws over it, and DESIGN.md kept a toolbar's menu off the page. Where does the browser's More menu open? (Question 67)
+
+Answer, on 2026-12-08: Over a still picture. The button sits where T3 Code has it. While the menu is open the app shows a still picture of the page in place of the live page, and the live page returns when the menu closes. DESIGN.md's rule changes to say so. Claude had also offered to hide the page meanwhile, and to move the button to the toolbar's start with its menu over the agent pane.

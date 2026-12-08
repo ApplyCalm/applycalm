@@ -143,19 +143,19 @@ export function iconFaults(found: readonly IconFacts[], rtl: boolean): string[] 
 const moved = (arabic: number, english: number) => Math.abs(arabic - english) > 1;
 
 /**
- * Each marked part must keep one of its edges as far from the page's start in Arabic as in English.
- * A part at a row's start keeps its start edge, and one at a row's end keeps its end edge, while
- * the other edge follows the width of its words. A part pinned to one side of the screen keeps
- * neither. The owner chose either edge on 2026-12-08.
+ * Each marked part must sit as far from the page's start in Arabic as in English. Its start edge
+ * is compared, and its end edge when the part says it sits at its row's end, since the other edge
+ * follows the width of its words. The owner chose the mark on 2026-12-08.
  */
 export function mirrorFaults(english: readonly Part[], arabic: readonly Part[]): string[] {
   const faults: string[] = [];
   for (const part of english) {
+    const edge = (of: Part) => (part.atEnd ? of.end : of.start);
     const other = arabic.find((candidate) => candidate.part === part.part);
     if (other === undefined) faults.push(`The Arabic page has no ${part.part}`);
-    else if (moved(other.start, part.start) && moved(other.end, part.end))
+    else if (moved(edge(other), edge(part)))
       faults.push(
-        `${part.part} lies from ${other.start} to ${other.end} in Arabic and from ${part.start} to ${part.end} in English`,
+        `${part.part} ${part.atEnd ? "ends" : "starts"} at ${edge(other)} in Arabic and ${edge(part)} in English`,
       );
   }
   return faults;

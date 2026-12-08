@@ -126,23 +126,39 @@ void test("icons in more than one size are a fault", () => {
   assert.equal(iconFaults([ink, { ...ink, size: 14 }], false).length, 1);
 });
 
-void test("a part that starts elsewhere in Arabic than in English is a fault", () => {
-  const english = [{ part: "sidebar", start: 0, end: 248 }];
-  assert.deepEqual(mirrorFaults(english, [{ part: "sidebar", start: 0.5, end: 248 }]), []);
-  assert.equal(mirrorFaults(english, [{ part: "sidebar", start: 1032, end: 1280 }]).length, 1);
-  assert.equal(mirrorFaults(english, []).length, 1);
+const pane = (start: number, end: number) => [{ part: "browser", start, end, atEnd: false }];
+const picker = (start: number, end: number) => [{ part: "picker", start, end, atEnd: true }];
+
+void test("a part is compared by its start edge in Arabic and English, whatever its width", () => {
+  const english = pane(360, 960);
+  assert.deepEqual(mirrorFaults(english, pane(361, 960)), []);
+  // Its words are wider in Arabic, so its end moves and its start stays.
+  assert.deepEqual(mirrorFaults(english, pane(360, 990)), []);
+  // The pane before it grew, so it starts later and still ends at the page's end.
+  assert.deepEqual(mirrorFaults(english, pane(420, 960)), [
+    "browser starts at 420 in Arabic and 360 in English",
+  ]);
+  assert.equal(mirrorFaults(english, pane(362, 960)).length, 1);
+  // Pinned to the left of a 960 px page in both languages.
+  assert.equal(mirrorFaults(english, pane(0, 600)).length, 1);
+  assert.deepEqual(mirrorFaults(english, []), ["The Arabic page has no browser"]);
 });
 
-// The owner chose either edge on 2026-12-08: a part at a row's end keeps its end edge, and its
+// The owner chose the mark on 2026-12-08: a part at its row's end keeps its end edge, and its
 // start edge follows the width of its words.
-void test("a part that keeps its end edge in Arabic is mirrored, whatever its width", () => {
-  const english = [{ part: "agent-picker", start: 39, end: 293 }];
-  assert.deepEqual(mirrorFaults(english, [{ part: "agent-picker", start: 34, end: 293 }]), []);
-  assert.deepEqual(mirrorFaults(english, [{ part: "agent-picker", start: 34, end: 294 }]), []);
-  // Pinned to the left of a 960 px page in both languages, it keeps neither edge.
-  assert.equal(mirrorFaults(english, [{ part: "agent-picker", start: 667, end: 921 }]).length, 1);
-  // Moved by its width alone, it keeps neither edge either.
-  assert.equal(mirrorFaults(english, [{ part: "agent-picker", start: 34, end: 288 }]).length, 1);
+void test("a part marked as at its row's end is compared by its end edge", () => {
+  const english = picker(39, 293);
+  assert.deepEqual(mirrorFaults(english, picker(34, 293)), []);
+  assert.deepEqual(mirrorFaults(english, picker(34, 294)), []);
+  // Its start stays and its end moves, which only a part at a row's start may do.
+  assert.deepEqual(mirrorFaults(english, picker(39, 298)), [
+    "picker ends at 298 in Arabic and 293 in English",
+  ]);
+  assert.equal(mirrorFaults(english, picker(34, 295)).length, 1);
+  // Pinned to the left of a 960 px page in both languages.
+  assert.equal(mirrorFaults(english, picker(667, 921)).length, 1);
+  // The same width, 5 px nearer the page's start.
+  assert.equal(mirrorFaults(english, picker(34, 288)).length, 1);
 });
 
 void test("a popup over the browser's page is a fault", () => {
