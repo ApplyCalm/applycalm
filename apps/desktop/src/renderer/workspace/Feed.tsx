@@ -18,6 +18,7 @@ import { ContentText, FOCUS, Icon } from "@applycalm/ui";
 import { AgentName } from "./AgentName.tsx";
 import { FitCard, QuestionCard, ReadyCard, SiteCard } from "./Cards.tsx";
 import { CvChanges } from "./CvChanges.tsx";
+import { FindBar, useFindKeys } from "./FindBar.tsx";
 import { EmailDraftCard, PackCard } from "./PackCards.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { When } from "./When.tsx";
@@ -169,6 +170,8 @@ const FOLLOW_PX = 40;
 interface Followed {
   /** Goes to the newest entry and follows it again, as the person asks with Scroll to end. */
   readonly toEnd: () => void;
+  /** While held the feed stays where it is as it grows, as T3 Code's timeline does under find. */
+  readonly hold: (on: boolean) => void;
   readonly stop: () => void;
 }
 
@@ -185,6 +188,7 @@ function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void)
     feed.style.overflowAnchor = now ? "" : "auto";
   };
   let placed: number | undefined;
+  let held = false;
   // The true end can fall between two pixels. scrollHeight rounds it, and a feed placed past it
   // was pulled back a pixel in some runs, so the feed takes the whole pixel at or before it.
   const toEnd = () => {
@@ -197,12 +201,12 @@ function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void)
   // The scroll event of toEnd can arrive after the feed grew again. The feed is still where
   // toEnd put it, so the person did not scroll back. A person who comes back there follows again.
   const read = () => {
-    if (following && feed.scrollTop === placed) return;
+    if (!held && following && feed.scrollTop === placed) return;
     follow(feed.scrollHeight - feed.scrollTop - feed.clientHeight <= FOLLOW_PX);
   };
   // A taller window or a folded run can bring the end into view with no scroll, so a feed that
   // does not follow reads its place again.
-  const sizes = new ResizeObserver(() => (following ? toEnd() : read()));
+  const sizes = new ResizeObserver(() => (following && !held ? toEnd() : read()));
   sizes.observe(feed);
   for (const child of feed.children) sizes.observe(child);
   feed.addEventListener("scroll", read);
@@ -210,6 +214,12 @@ function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void)
     toEnd: () => {
       follow(true);
       toEnd();
+    },
+    hold: (on) => {
+      held = on;
+      // A held feed keeps its place by Chromium's anchoring, as one read back from its end does.
+      feed.style.overflowAnchor = on || !following ? "auto" : "";
+      if (!on) read();
     },
     stop: () => {
       sizes.disconnect();
@@ -245,6 +255,7 @@ export function Feed({ application }: { readonly application: Application }) {
   const scroller = useRef<HTMLElement>(null);
   const followed = useRef<Followed>(undefined);
   const [atEnd, setAtEnd] = useState(true);
+  const [finding, setFinding] = useState(false);
   useEffect(() => {
     const feed = scroller.current;
     if (feed === null) return undefined;
@@ -257,6 +268,19 @@ export function Feed({ application }: { readonly application: Application }) {
     followed.current?.toEnd();
     if (byKeys) document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
   };
+  const closeFind = () => {
+    setFinding(false);
+    followed.current?.hold(false);
+    document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
+  };
+  useFindKeys(scroller, {
+    open: finding,
+    onAsk: () => {
+      followed.current?.hold(true);
+      setFinding(true);
+    },
+    onClose: closeFind,
+  });
   // Chromium's scroll anchoring followed text a late font moved inside its lines, and pulled the
   // feed 1 to 1.5 px back from its end in some runs. While it follows, the feed keeps its own place.
   return (
@@ -270,13 +294,16 @@ export function Feed({ application }: { readonly application: Application }) {
       >
         <ol className="flex flex-col gap-4 px-4 py-4">
           {application.feed.map((item, index) => (
-            <li key={`${item.kind}-${index}`}>
+            // Find looks through every entry but a run, whose steps T3 Code leaves out too.
+            <li key={`${item.kind}-${index}`} data-find-text={item.kind === "run" ? undefined : ""}>
               <Item item={item} />
             </li>
           ))}
         </ol>
       </section>
-      {atEnd ? null : <ToEnd onPress={toEnd} />}
+      {/* Find has the feed's place while its bar is open, so Scroll to end waits, as T3 Code's. */}
+      {atEnd || finding ? null : <ToEnd onPress={toEnd} />}
+      {finding ? <FindBar feed={scroller} onClose={closeFind} /> : null}
     </div>
   );
 }

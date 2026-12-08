@@ -428,6 +428,15 @@
     "bodyCopied": "The message text was copied to your clipboard. Paste it into the email before sending.",
     "openFailed": "Could not open your mail app for this draft."
   },
+  "find": {
+    "label": "Find in activity",
+    "count": "{{at}}/{{of}}",
+    "said": "Match {{at}} of {{of}}",
+    "saidNone": "No matches",
+    "previous": "Previous match",
+    "next": "Next match",
+    "close": "Close find"
+  },
   "composer": {
     "label": "Message to the agent",
     "placeholder": "Write to the agent",

@@ -56,6 +56,18 @@
   --shadow-menu: 0 4px 16px var(--shade);
 }
 
+/* Find marks its matches without changing the feed's words (find-marks.ts). A bare ::highlight
+   rule makes every element work out a highlight style at each restyle, so both rules sit under a
+   mark the feed carries only while matches are painted, as in T3 Code. */
+[data-find-marks] ::highlight(applycalm-find) {
+  background-color: color-mix(in oklab, var(--attention) 30%, transparent);
+}
+
+[data-find-marks] ::highlight(applycalm-find-in-hand) {
+  color: var(--surface);
+  background-color: var(--attention);
+}
+
 /* The values of the design brief (DESIGN.md), which the owner approved in step 6 on 2026-12-01. */
 /* A site draws its page in its own colours, and most forms are light, so the stand-in stays light. */
 /* A CV's sheet is a printed page, which stays light in dark mode too. */
