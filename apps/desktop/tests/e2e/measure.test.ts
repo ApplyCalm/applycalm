@@ -166,6 +166,9 @@ void test("a part marked as at its row's end in one language only is a fault", (
   const fault = ["picker is marked as at its row's end in one language only"];
   assert.deepEqual(mirrorFaults(picker(39, 293), [{ ...UNMARKED, start: 34 }]), fault);
   assert.deepEqual(mirrorFaults([UNMARKED], picker(39, 293)), fault);
+  // The edge the English mark chooses differs too, and the part is named once, for its mark.
+  assert.deepEqual(mirrorFaults(picker(39, 293), [{ ...UNMARKED, end: 298 }]), fault);
+  assert.deepEqual(mirrorFaults([UNMARKED], picker(34, 293)), fault);
 });
 
 void test("a popup over the browser's page is a fault", () => {
