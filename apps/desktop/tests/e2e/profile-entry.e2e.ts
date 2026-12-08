@@ -28,6 +28,12 @@ const LINES = Array.from(
   (_, at) =>
     `Shipped chart ${String(at + 1)} of the library, with its axes, legends and tooltips, tested on the slow phones couriers carry, and wrote its page in the handbook.`,
 );
+/**
+ * The lines the form saves: the most an import keeps, 30 of 1,000 characters, and none of them
+ * the import's own, so a save that changed nothing shows.
+ */
+const LONGEST = Array.from({ length: 30 }, (_, at) => `Line ${String(at + 1)} `.padEnd(1000, "a"));
+const SAVED = LONGEST.join("\n");
 /** The first skill holds a comma, which the form's field also puts between two skills. */
 const SKILLS = ["Maps, charts and tiles", "D3"];
 /** The job's own line, which stays the job's and is no entry under it. */
@@ -93,8 +99,8 @@ const kept = (page: Page) =>
   });
 
 /**
- * Opens the entry's form, filled as the import kept the entry. Text past the form's limit names
- * that limit, and then the form saves the entry's own text with its skills left as shown.
+ * Opens the entry's form, filled as the import kept the entry. One character past the form's
+ * limit names that limit, and then the form saves the longest text, with its skills left as shown.
  */
 async function saveAsShown(page: Page, say: Say, language: "en" | "ar"): Promise<void> {
   await page.getByRole("link", { name: say("profile.editEntry", { entry: ENTRY }) }).click();
@@ -102,11 +108,12 @@ async function saveAsShown(page: Page, say: Say, language: "en" | "ar"): Promise
   await shown(text, { timeout: STEP_MS });
   assert.equal(await text.inputValue(), LINES.join("\n"));
   assert.equal(await page.getByLabel(say("entry.skills")).inputValue(), SKILLS.join(", "));
-  await text.fill("a".repeat(ENTRY_TEXT_MAX + 1));
+  assert.equal(SAVED.length, ENTRY_TEXT_MAX);
+  await text.fill(`${SAVED}a`);
   await page.getByRole("button", { name: say("entry.save") }).click();
   const tooLong = say("form.tooLong", { max: count(ENTRY_TEXT_MAX, language) });
   await shown(page.getByText(tooLong, { exact: true }), { timeout: STEP_MS });
-  await text.fill(LINES.join("\n"));
+  await text.fill(SAVED);
   await page.getByRole("button", { name: say("entry.save") }).click();
   await shown(page.locator(ROW), { timeout: STEP_MS });
 }
@@ -136,7 +143,12 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(await row.locator("ul > li").allTextContents(), SKILLS);
         await page.screenshot({ path: join(shots, `${language}-profile.png`) });
         await saveAsShown(page, say, language);
-        assert.deepEqual(await kept(page), [{ text: LINES.join("\n"), skills: SKILLS }]);
+        await shown(lines.getByText(LINES[0] ?? "", { exact: true }), {
+          state: "detached",
+          timeout: STEP_MS,
+        });
+        assert.deepEqual(await kept(page), [{ text: SAVED, skills: SKILLS }]);
+        assert.deepEqual(await lines.locator("p").allInnerTexts(), LONGEST);
         assert.deepEqual(await row.locator("ul > li").allTextContents(), SKILLS);
       } finally {
         await app.close();

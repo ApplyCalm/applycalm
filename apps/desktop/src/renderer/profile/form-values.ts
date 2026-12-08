@@ -30,9 +30,10 @@ export function fieldsOf(form: HTMLFormElement): Fields {
   };
 }
 
+// A line ends where the main process ends a bullet, at a carriage return alone too.
 export const linesOf = (text: string): string[] =>
   text
-    .split(/\r?\n/)
+    .split(/\r\n?|\n/)
     .map((line) => line.trim())
     .filter((line) => line !== "");
 
@@ -110,9 +111,17 @@ export type EntryPlace =
 /** A list of skills as a form shows it, with commas in every language. */
 export const skillsText = (skills: readonly string[]): string => skills.join(", ");
 
-/** The skills a form sends. Left as shown, they stay as held, so one with a comma stays one. */
-const skillsKept = (typed: string, held: readonly string[]): string[] =>
-  typed === skillsText(held) ? [...held] : skillsOf(typed);
+const whole = (skills: readonly string[]): string[] =>
+  skills.map((skill) => skill.trim()).filter((skill) => skill !== "");
+
+/**
+ * The skills a form sends. Left as shown, they stay as held, so one with a comma stays one. A
+ * one-line field shows a skill without its line breaks, and a space at either end is no change.
+ */
+function skillsKept(typed: string, held: readonly string[]): string[] {
+  const shown = skillsText(held).replaceAll(/[\r\n]/g, "");
+  return typed.trim() === shown.trim() ? whole(held) : skillsOf(typed);
+}
 
 /** Reads the entry form. `held` is the skills of the entry it edits, and none for a new one. */
 export function readEntry(

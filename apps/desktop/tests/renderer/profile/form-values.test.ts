@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  linesOf,
   readCertification,
   readContact,
   readEntry,
@@ -139,6 +140,42 @@ void test("an entry's skills left as shown stay as the entry holds them, a comma
   const typed = readEntry(fields({ name: "Help pages", skills: "Sales, B2B, CSS" }), place, held);
   assert.ok("input" in typed, "a valid entry was refused");
   assert.deepEqual(typed.input.skills, ["Sales", "B2B", "CSS"]);
+});
+
+void test("an entry's skills an import wrote with a line break or spaces stay whole when left as shown", () => {
+  const place = { jobId: "3", entryId: "9" };
+  // A one-line field shows a skill without its line break, so what it gives back has none.
+  const broken = ["Data,\n analysis", "SQL"];
+  const shown = readEntry(
+    fields({ name: "Help pages", skills: "Data, analysis, SQL" }),
+    place,
+    broken,
+  );
+  assert.ok("input" in shown, "a valid entry was refused");
+  assert.deepEqual(shown.input.skills, broken);
+  // A skill of spaces alone is no skill, and one with spaces around it loses them, as typed ones do.
+  const padded = ["", " D3 "];
+  const kept = readEntry(fields({ name: "Help pages", skills: ",  D3 " }), place, padded);
+  assert.ok("input" in kept, "a valid entry was refused");
+  assert.deepEqual(kept.input.skills, ["D3"]);
+  // A space left at either end of the field changes no skill.
+  const held = ["Sales, B2B", "SQL"];
+  const spaced = readEntry(
+    fields({ name: "Help pages", skills: " Sales, B2B, SQL " }),
+    place,
+    held,
+  );
+  assert.ok("input" in spaced, "a valid entry was refused");
+  assert.deepEqual(spaced.input.skills, held);
+});
+
+void test("a line ends at a line feed, a carriage return or both, as the main process reads it", () => {
+  assert.deepEqual(linesOf("Built charts.\rAdded tests.\r\nWrote docs.\n\n  Shipped.  "), [
+    "Built charts.",
+    "Added tests.",
+    "Wrote docs.",
+    "Shipped.",
+  ]);
 });
 
 /** A job as My profile shows it, with the lines and skills an import kept on it. */
