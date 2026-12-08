@@ -119,6 +119,7 @@ const PATCHES = (role: number): readonly KeptPatch[] => [
     text: "Cut the map's load time from 4 s to 2 s",
     cites: [role],
     line: "Cut the map's load time by half",
+    copies: 1,
   },
   {
     kind: "add_bullet",
@@ -127,6 +128,7 @@ const PATCHES = (role: number): readonly KeptPatch[] => [
     text: "Drew the delivery map 30 drivers use",
     cites: [role],
     line: "Built the map renderer couriers use in 12 cities",
+    copies: 1,
   },
   // Each change holds the words of its line, and a line added last holds none (tailor.ts).
   {

@@ -300,6 +300,7 @@ for (const language of ["en", "ar"] as const) {
         const text = await readBack(applicationFolder(app.userData), language);
         assertInOrder(text, ["Rana Example", summary, rewritten, edited]);
         assert.equal(text.includes(LUMEN[language].line), false);
+        assert.equal(text.includes(line), false);
       } finally {
         await app.close();
       }

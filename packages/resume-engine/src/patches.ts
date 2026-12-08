@@ -157,14 +157,26 @@ export function checkPatches(
   return { accepted, rejected };
 }
 
+/** How many lines of the entry had a line's words. Two lines with the same words are twins. */
+interface Copies {
+  readonly copies?: number;
+}
+
 /**
  * A kept patch with the words of the line it names, as the CV had it when proposed. An added line
  * holds those of the line it goes before, or null for the entry's end. An older one holds none.
  */
 export type BoundPatch =
   | Exclude<Patch, BulletPatch>
-  | (Exclude<BulletPatch, { readonly kind: "add_bullet" }> & { readonly line?: string })
-  | (Extract<Patch, { readonly kind: "add_bullet" }> & { readonly line?: string | null });
+  | (Exclude<BulletPatch, { readonly kind: "add_bullet" }> & { readonly line?: string } & Copies)
+  | (Extract<Patch, { readonly kind: "add_bullet" }> & { readonly line?: string | null } & Copies);
+
+const sameWords = (one: string, other: string): boolean => one.trim() === other.trim();
+
+const copiesOf = (cv: TailorableCv, entry: EntryId, line: string): number =>
+  (cv.entries.find((shown) => shown.id === entry)?.bullets ?? []).filter((bullet) =>
+    sameWords(bullet, line),
+  ).length;
 
 const placeIn = (patch: BulletPatch): number =>
   patch.kind === "add_bullet" ? patch.before : patch.bullet;
@@ -174,23 +186,28 @@ export function bound(cv: TailorableCv, patches: readonly Patch[]): BoundPatch[]
   return patches.map((patch, index): BoundPatch => {
     if (!("entry" in patch)) return patch;
     const line = bulletOf(cv, patch.entry, placeIn(patch));
-    if (patch.kind === "add_bullet") return { ...patch, line: line ?? null };
-    if (line === undefined) throw new Error(`The CV has no ${placeOf(patch, index)}.`);
-    return { ...patch, line };
+    if (line !== undefined) return { ...patch, line, copies: copiesOf(cv, patch.entry, line) };
+    if (patch.kind === "add_bullet") return { ...patch, line: null };
+    throw new Error(`The CV has no ${placeOf(patch, index)}.`);
   });
 }
 
-/** Whether the line `patch` names still has its words. Space around a line is not its words. */
+/**
+ * Whether the line `patch` names still has its words, and the entry as many lines with them: the
+ * form cannot tell which twin the person deleted. Space around a line is not its words.
+ */
 function unmoved(cv: TailorableCv, patch: BoundPatch): boolean {
   if (!("entry" in patch) || patch.line === undefined) return true;
   const now = bulletOf(cv, patch.entry, placeIn(patch));
-  return patch.line === null ? now === undefined : now?.trim() === patch.line.trim();
+  if (patch.line === null || now === undefined) return patch.line === null && now === undefined;
+  if (!sameWords(now, patch.line)) return false;
+  return patch.copies === undefined || patch.copies === copiesOf(cv, patch.entry, patch.line);
 }
 
 /**
  * The kept patches that still fit `cv`, which the person may have changed since: each passes the
  * checks and names a line with the words it had. The owner chose on 2026-12-08 that a change
- * whose line was edited or moved is dropped, and the rest stay, each with its place in the list.
+ * whose line was edited or moved, or gained or lost a twin, is dropped. The rest keep their places.
  */
 export function fitting(
   cv: TailorableCv,
