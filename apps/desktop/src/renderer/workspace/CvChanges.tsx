@@ -20,12 +20,18 @@ const DROPPED = "text-ink-muted line-through decoration-line-strong";
 /** The line a change offers: an insertion while it is kept, and a struck line once dropped. */
 function Offered({ text, kept, lay }: { text: string; kept: boolean; lay: string }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   // no-underline would take a dropped line's strike away too, so only a kept line has it.
   if (kept) return <ins className={`${lay} no-underline ${ADDED}`}>{text}</ins>;
   // Nothing is inserted, and a strike says nothing aloud, so the line says that it is dropped.
+  // The word is the app's own, as the note below is, and no part of the line to copy.
+  const after = ` ${text}`;
   return (
     <span className={`${lay} ${DROPPED}`}>
-      <span className="sr-only">{t("cv.droppedLine")}</span> {text}
+      <span lang={language} dir={directionOf(language)} className="sr-only select-none">
+        {t("cv.droppedLine")}
+      </span>
+      {after}
     </span>
   );
 }
