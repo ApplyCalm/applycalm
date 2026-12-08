@@ -228,5 +228,5 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-08 The measured pass names a part that is marked as at its row's end in one language only. What the mark leaves unread is under Known gaps in CHECKS.md (council of `mirror-edge`, second round).
+- 2026-12-08 The measured pass names a part that is marked as at its row's end in one language only. What the mark leaves unread is under Known gaps in CHECKS.md, and its test fails when the mark is read after the edge (council of `mirror-edge`, second and third rounds).
 - 2026-12-08 The measured pass compares a marked part's start edge again, and the end edge of a part that says it sits at its row's end, as the agent picker does, so a pane that starts later in Arabic is named again (council of `mirror-edge`; owner; Questions 66).
