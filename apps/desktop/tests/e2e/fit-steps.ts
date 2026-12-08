@@ -33,8 +33,11 @@ export const LUMEN = {
   },
 };
 
-/** What the import's agent hands back: a CV in `language` for each file, both showing one job. */
-const imported = (language: "en" | "ar") => ({
+/**
+ * What the import's agent hands back: a CV in `language` for each file, both showing one job,
+ * whose lines are its one line and then `more`.
+ */
+const imported = (language: "en" | "ar", more: readonly string[]) => ({
   cvs: [
     ["maps.pdf", "Maps", "Map front-end engineer"],
     ["support.pdf", "Support", "Support engineer"],
@@ -55,7 +58,7 @@ const imported = (language: "en" | "ar") => ({
       title: LUMEN[language].title,
       startDate: "2021-03",
       endDate: null,
-      bullets: [LUMEN[language].line],
+      bullets: [LUMEN[language].line, ...more],
       skills: ["TypeScript", "WebGL"],
       files: FILES,
     },
@@ -63,8 +66,8 @@ const imported = (language: "en" | "ar") => ({
 });
 export const REASONS = ["It leads with the support work this job asks for"];
 /** The import, whose CVs are in `language`. */
-export const importTurn = (language: "en" | "ar") => ({
-  calls: [{ name: "ac_profile_import_propose", arguments: imported(language) }],
+export const importTurn = (language: "en" | "ar", more: readonly string[] = []) => ({
+  calls: [{ name: "ac_profile_import_propose", arguments: imported(language, more) }],
 });
 export const IMPORT_TURN = importTurn("en");
 /** The fit turn, which proposes Support, the second CV. */

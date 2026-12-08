@@ -1,16 +1,17 @@
 // The tailored CV (ARCHITECTURE §7, step 3), from the CV as the profile holds it now and the kept
 // changes of a tailoring turn: its card, each change on its line, and its printed form. A change
-// that no longer fits the CV shows nowhere. Claude chose these while the owner was away (Q. 13).
+// that no longer fits the CV, or whose line no longer has its words, shows nowhere (the owner,
+// 2026-12-08).
 import type { StoredCv } from "@applycalm/core/cvs";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import { tailorableOf } from "@applycalm/core/tailor";
 import {
   type Accepted,
   applyPatches,
+  type BoundPatch,
   type ChangedLine,
   changedLines,
-  checkPatches,
-  type Patch,
+  fitting as stillFitting,
   type TailorableCv,
 } from "@applycalm/resume-engine/patches";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
@@ -35,9 +36,9 @@ function tailoringOf(source: CvSource) {
 }
 
 /** The changes of `patches` that fit the CV as it is now, each with its place in the list. */
-function fitting(source: CvSource, patches: readonly Patch[]) {
+function fitting(source: CvSource, patches: readonly BoundPatch[]) {
   const { tailorable, citable } = tailoringOf(source);
-  return { tailorable, accepted: checkPatches(tailorable, citable, patches).accepted };
+  return { tailorable, accepted: stillFitting(tailorable, citable, patches) };
 }
 
 /**
@@ -107,7 +108,7 @@ function cardLine(source: CvSource, line: ChangedLine): CardLine {
 }
 
 /** The card of the CV `source` holds, with each change of `patches` that fits it on its line. */
-export function tailoredCard(source: CvSource, patches: readonly Patch[]): TailoredCv {
+export function tailoredCard(source: CvSource, patches: readonly BoundPatch[]): TailoredCv {
   const { tailorable, accepted } = fitting(source, patches);
   const { printed, lineOf } = laidOut(source, tailorable, accepted);
   const { summary, skills } = headOf(tailorable, accepted);
@@ -142,7 +143,7 @@ export function tailoredCard(source: CvSource, patches: readonly Patch[]): Tailo
  */
 export function tailoredPrint(
   source: CvSource,
-  patches: readonly Patch[],
+  patches: readonly BoundPatch[],
   kept: readonly number[],
 ): PrintableCv {
   const { tailorable, accepted } = fitting(source, patches);
