@@ -3,10 +3,22 @@
 // no agent, while the agent reads and after, and as the look changes.
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
-import { lookOf, setLook } from "@applycalm/browser-engine/look";
+import {
+  lookOf,
+  pictureOf,
+  relayLeaves,
+  relayTakes,
+  setLook,
+} from "@applycalm/browser-engine/look";
 import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
-import { BrowserWindow, nativeTheme, type WebContents, type WebFrameMain } from "electron";
+import {
+  BrowserWindow,
+  nativeImage,
+  nativeTheme,
+  type WebContents,
+  type WebFrameMain,
+} from "electron";
 import {
   DARK,
   FRAME_FIELD,
@@ -147,6 +159,41 @@ async function closedWhileHeld(window: BrowserWindow, tab: BrowserTab, child: We
   return { byRelay, reached, held: held([tab.page]) };
 }
 
+/** How many of a picture's pixels lie across and down one of the tab's, and its corner's colour. */
+function sizeOf(data: string) {
+  const picture = nativeImage.createFromBuffer(Buffer.from(data, "base64"));
+  const { width, height } = picture.getSize();
+  const scale = [width / SIZE.width, height / SIZE.height];
+  const near = { x: 2 * (scale[0] ?? 0), y: 2 * (scale[1] ?? 0), width: 1, height: 1 };
+  return { scale, corner: [...picture.crop(near).toBitmap().subarray(0, 4)] };
+}
+
+/** A picture of the page with each holder of its debugger, with none, and as the holder changes. */
+async function pictured(tab: BrowserTab) {
+  const byLook = sizeOf(await pictureOf(tab.page));
+  const kept = held([tab.page]);
+  const reader = pageReaderFor(tab.page);
+  await reader.snapshot();
+  const byRelay = sizeOf(await pictureOf(tab.page));
+  const read = await reader.snapshot();
+  await reader.close();
+  await setLook(tab.page, "system");
+  const alone = sizeOf(await pictureOf(tab.page));
+  const freed = held([tab.page]);
+  // The relay takes the debugger while a picture is on its way, as a read that starts then does.
+  const coming = pictureOf(tab.page);
+  relayTakes(tab.page);
+  const taken = sizeOf(await coming);
+  // The relay lets it go while the next is on its way, as a read that ends then does.
+  const next = pictureOf(tab.page);
+  relayLeaves(tab.page);
+  const freedMidway = sizeOf(await next);
+  const both = await Promise.all([pictureOf(tab.page), pictureOf(tab.page)]);
+  const reached = "read" in read && read.read.tree.includes(FRAME_FIELD);
+  const pictures = [byLook, byRelay, alone, taken, freedMidway, ...both.map(sizeOf)];
+  return { pictures, kept, reached, freed, left: held([tab.page]) };
+}
+
 export async function lookOfTab({ page, result }: Run): Promise<void> {
   // The app gives Electron its own appearance as the theme (main.ts).
   nativeTheme.themeSource = "dark";
@@ -177,6 +224,7 @@ export async function lookOfTab({ page, result }: Run): Promise<void> {
   // Each scheme that reached the page, a session of a frame of its own, and the opened tab.
   const sent = [schemesIn(toFirst, false), schemesIn(toFirst, true), schemesIn(toChild, false)];
   const closing = await closedWhileHeld(window, tab, child);
+  const pictures = await pictured(tab);
   const seen = {
     system,
     inherited,
@@ -187,6 +235,7 @@ export async function lookOfTab({ page, result }: Run): Promise<void> {
     released,
     sent,
     closing,
+    pictures,
   };
   writeFileSync(result, `${JSON.stringify(seen)}\n`);
 }

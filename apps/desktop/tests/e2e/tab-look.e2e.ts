@@ -14,6 +14,7 @@ after(async () => {
 });
 
 const List = Schema.Array(Schema.Unknown);
+const Picture = Schema.Struct({ scale: Schema.Array(Schema.Number), corner: List });
 const readSeen = Schema.decodeUnknownSync(
   Schema.Struct({
     system: Schema.Struct({ look: Schema.String, held: List }),
@@ -34,6 +35,13 @@ const readSeen = Schema.decodeUnknownSync(
     released: Schema.Struct({ told: List, held: List }),
     sent: List,
     closing: Schema.Struct({ byRelay: List, reached: Schema.Boolean, held: List }),
+    pictures: Schema.Struct({
+      pictures: Schema.Array(Picture),
+      kept: List,
+      reached: Schema.Boolean,
+      freed: List,
+      left: List,
+    }),
   }),
 );
 // The run, started once for the tests below.
@@ -120,6 +128,26 @@ void test(
   LIMIT,
   async () => {
     assert.deepEqual((await seen()).closing, { byRelay: [true], reached: true, held: [true] });
+  },
+);
+
+// The More menu opens over a still picture of the page (DESIGN.md, the browser pane).
+void test(
+  "a picture of the page comes whoever holds the tab's debugger, and leaves the holder as it was",
+  LIMIT,
+  async () => {
+    // One with the look holding the debugger, one with the relay, one with nothing, one as the
+    // relay takes it, one as the relay lets it go, and two asked for at once.
+    const { pictures, ...holders } = (await seen()).pictures;
+    assert.equal(pictures.length, 7);
+    for (const picture of pictures) {
+      const [across, down] = picture.scale;
+      // The whole page and no more: as many pixels to one of the tab's across as down.
+      assert.ok(across !== undefined && across >= 1 && across === down, String(picture.scale));
+      // The page sets no background, so its corner is the tab's white base.
+      assert.deepEqual(picture.corner, [255, 255, 255, 255]);
+    }
+    assert.deepEqual(holders, { kept: [true], reached: true, freed: [false], left: [false] });
   },
 );
 
