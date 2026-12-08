@@ -23,6 +23,7 @@ const readSeen = Schema.decodeUnknownSync(
     reached: Schema.Boolean,
     whileRead: List,
     changes: List,
+    asked: List,
     after: List,
     kept: List,
     moved: List,
@@ -31,10 +32,26 @@ const readSeen = Schema.decodeUnknownSync(
     atStart: List,
     followed: List,
     lightened: List,
-    outside: Schema.Struct({ told: List, kept: List }),
+    outside: Schema.Struct({ again: List, told: List, kept: List, afterClose: List }),
     released: Schema.Struct({ told: List, held: List }),
     sent: List,
     closing: Schema.Struct({ byRelay: List, reached: Schema.Boolean, held: List }),
+    whileTold: List,
+    handed: Schema.Struct({
+      taken: List,
+      twice: Schema.Boolean,
+      left: List,
+      told: List,
+      held: List,
+    }),
+    media: Schema.Struct({
+      asked: List,
+      darkened: List,
+      unnamed: Schema.String,
+      lightened: List,
+      after: List,
+    }),
+    crashed: Schema.Struct({ afterReader: List, picture: Schema.String, afterLook: List }),
     pictures: Schema.Struct({
       pictures: Schema.Array(Picture),
       kept: List,
@@ -54,6 +71,8 @@ const seen = async () => readSeen(await run());
 const ALL_LIGHT = [false, false, false];
 // The first tab is told dark and the tab it opened keeps its own light look.
 const FIRST_DARK = [true, true, false];
+// The features of Playwright's media command, in its order (playwright-core, _updateEmulateMedia).
+const PLAYWRIGHTS = "prefers-color-scheme prefers-reduced-motion forced-colors prefers-contrast";
 
 void test("a tab on the System look has no debugger of the app's on it", LIMIT, async () => {
   // Before a read, and after one.
@@ -65,6 +84,9 @@ void test(
   LIMIT,
   async () => {
     const { inherited, before, reached, whileRead, changes, after: afterRead, kept } = await seen();
+    // The reader took the look's debugger as it was, so the page was sent no command but
+    // Playwright's own, and each of those named its scheme, which the relay changes for the look's.
+    assert.deepEqual((await seen()).asked, [PLAYWRIGHTS]);
     assert.deepEqual(
       { inherited, before, reached, whileRead, changes, after: afterRead, kept },
       {
@@ -100,18 +122,25 @@ void test("a look chosen while the agent reads reaches the page and its frame", 
     {
       // Dark was chosen as the read started.
       atStart: FIRST_DARK,
-      // System in a dark app.
-      followed: FIRST_DARK,
       lightened: ALL_LIGHT,
-      // Each scheme that reached the page, a frame's own session and the opened tab, in the
-      // order they first came. A frame is told none, and follows the page that frames it.
-      sent: [["light", "dark", ""], [""], ["light"]],
+      // System chosen after Light, in a dark app.
+      followed: FIRST_DARK,
+      // The schemes that reached the page, a frame's own session and the opened tab, in the order
+      // sent. A frame is told none, and follows the page that frames it.
+      sent: [["light", "dark", "light", "", "light"], [""], ["light"]],
     },
   );
 });
 
 void test("the look holds after the debugger is taken away from the reader", LIMIT, async () => {
-  assert.deepEqual((await seen()).outside, { told: ALL_LIGHT, kept: [true, true] });
+  assert.deepEqual((await seen()).outside, {
+    // One turn of the loop after the detach.
+    again: [true],
+    told: ALL_LIGHT,
+    kept: [true, true],
+    // The reader closed after that, and took neither debugger from the look.
+    afterClose: [true, true],
+  });
 });
 
 void test(
@@ -127,9 +156,59 @@ void test(
   "a tab that closes while its look or the reader holds it leaves the first tab read and held",
   LIMIT,
   async () => {
-    assert.deepEqual((await seen()).closing, { byRelay: [true], reached: true, held: [true] });
+    const { closing, whileTold } = await seen();
+    assert.deepEqual(closing, { byRelay: [true], reached: true, held: [true] });
+    // After a tab closed with a telling on its way, and five closed as soon as they opened.
+    assert.deepEqual(whileTold, [true]);
   },
 );
+
+void test(
+  "a look chosen as the reader takes the debugger or lets it go is told before the choice ends",
+  LIMIT,
+  async () => {
+    assert.deepEqual((await seen()).handed, {
+      // The reader holds the debugger, and no telling is on its way once Light was chosen.
+      taken: [true, 0],
+      // The reader cannot take a debugger it holds.
+      twice: true,
+      left: [false, 0],
+      // The page is light after each choice, in a dark app.
+      told: [false, false],
+      held: [true],
+    });
+  },
+);
+
+void test(
+  "what Playwright asked of the page's media stays as the look changes, and its scheme never comes",
+  LIMIT,
+  async () => {
+    // Each reading is whether the page is told dark, then whether it is told forced colours.
+    assert.deepEqual((await seen()).media, {
+      // Playwright asked for dark and forced colours of a light tab.
+      asked: [false, true],
+      darkened: [true, true],
+      // A command for a session with an empty name, which Electron refuses to send.
+      unnamed: "refused",
+      lightened: [false, true],
+      // The reader closed, and its forced colours went with it.
+      after: [false, false],
+    });
+  },
+);
+
+void test("a look holds through a crash of the tab's renderer", LIMIT, async () => {
+  // Each reading is whether the page is told dark, then whether the look holds its debugger.
+  assert.deepEqual((await seen()).crashed, {
+    // The reader of a light tab closed while the renderer was gone, and the page loaded again.
+    afterReader: [false, true],
+    // Asked of the page while its renderer was gone again.
+    picture: "none",
+    // Dark was chosen while the renderer was gone, and the page loaded again.
+    afterLook: [true, true],
+  });
+});
 
 // The More menu opens over a still picture of the page (DESIGN.md, the browser pane).
 void test(
