@@ -33,6 +33,8 @@ interface Run {
 }
 
 const DARK = 'matchMedia("(prefers-color-scheme: dark)")';
+// A field of the form in the frame from another site.
+const FRAME_FIELD = "First name";
 
 /** Whether the page is told to prefer the dark scheme, as its own style sheet would read it. */
 const prefersDark = (page: WebContents | WebFrameMain): Promise<unknown> =>
@@ -77,7 +79,8 @@ async function openChild(window: BrowserWindow, first: WebContents): Promise<Web
     .getAllWebContents()
     .find((page) => page !== first && page !== window.webContents);
   if (child === undefined) throw new Error("The page opened no tab");
-  if (child.isLoading())
+  // The new tab may not have started on its page yet, and a page that comes later wipes a watch.
+  if (child.isLoading() || child.getURL() !== first.getURL())
     await new Promise<void>((loaded) => {
       child.once("did-stop-loading", () => loaded());
     });
@@ -103,10 +106,14 @@ export async function schemeOfTab({ page, result }: Run): Promise<void> {
   const before = await told();
   await Promise.all(pages.map(keepChanges));
   const reader = pageReaderFor(tab.page);
-  await reader.snapshot();
+  const read = await reader.snapshot();
+  // The read reached the frame's form, and the relay holds both tabs, so Playwright told all three.
+  const reached = "read" in read && read.read.tree.includes(FRAME_FIELD);
+  const held = [tab.page, child].map((one) => one.debugger.isAttached());
   const whileRead = await told();
   await reader.close();
   const after = await told();
   const changes = await Promise.all(pages.map((one) => one.executeJavaScript("told")));
-  writeFileSync(result, `${JSON.stringify({ before, whileRead, after, changes, base })}\n`);
+  const seen = { before, whileRead, after, changes, base, reached, held };
+  writeFileSync(result, `${JSON.stringify(seen)}\n`);
 }

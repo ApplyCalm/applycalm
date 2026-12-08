@@ -2,11 +2,11 @@
 // relay (ARCHITECTURE §4.5). Electron gives every page the app's appearance by itself.
 import { Option, Schema } from "effect";
 
+// Only the list of features is asked for. Every other field passes as it came, whatever it
+// holds, so the rule drops nothing and no odd field lets a scheme by.
+const Fields = Schema.Record(Schema.String, Schema.Unknown);
 const decodeMedia = Schema.decodeUnknownOption(
-  Schema.Struct({
-    media: Schema.optionalKey(Schema.String),
-    features: Schema.Array(Schema.Struct({ name: Schema.String, value: Schema.String })),
-  }),
+  Schema.StructWithRest(Schema.Struct({ features: Schema.Array(Fields) }), [Fields]),
 );
 
 /**
@@ -19,7 +19,7 @@ export function paramsToTab(method: string, params: unknown): unknown {
   const media = decodeMedia(params);
   if (Option.isNone(media)) return params ?? {};
   const features = media.value.features.map((feature) =>
-    feature.name === "prefers-color-scheme" ? { ...feature, value: "" } : feature,
+    feature["name"] === "prefers-color-scheme" ? { ...feature, value: "" } : feature,
   );
   return { ...media.value, features };
 }
