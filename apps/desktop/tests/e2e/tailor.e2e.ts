@@ -113,9 +113,17 @@ void test(
   },
 );
 
-/** How the text of `line` is struck or underlined, as the page draws it. */
+/**
+ * How the text of `line` is struck or underlined, as the page draws it. A parent's line is drawn
+ * through its children's text, so this reads every element from the line up to the page.
+ */
 const decorationOf = (line: Locator) =>
-  line.evaluate((found) => getComputedStyle(found).textDecorationLine);
+  line.evaluate((found) => {
+    const drawn = new Set<string>();
+    for (let at: Element | null = found; at !== null; at = at.parentElement)
+      drawn.add(getComputedStyle(at).textDecorationLine);
+    return [...drawn].join(" ");
+  });
 
 /** Opens `file` once, asserts mode 0600 on its descriptor, and returns its bytes. */
 function readPrivateBytes(file: string): Uint8Array {

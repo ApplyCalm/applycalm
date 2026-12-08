@@ -316,6 +316,8 @@ How the card draws a removal the person dropped, which the approved picture stri
 
 Answer, on 2026-12-08: Show the line plain. The margin mark and the switch still show that a change was offered. It is a pull request of its own (Next 111).
 
+A correction to the question, on 2026-12-08: no approved picture shows a dropped removal. The pictures of Fernbrook's Workspace are taken with the feed at its end, past the card. `workspace/kestrel/notSaved` shows a dropped rewrite and has no approved picture yet.
+
 Whether the old line of a rewrite the person dropped reads plain too, since it also stays in the CV.
 
 Answer, on 2026-12-08: Yes, plain too. The offered line below it stays grey and struck through, so a line that stays in the CV is never struck.
