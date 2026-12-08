@@ -341,3 +341,11 @@ Answer, on 2026-12-08: No, it stays out. Nothing records where it stood, and the
 What a waiting tailoring does when the profile changes (Next 112).
 
 Answer, on 2026-12-08: Drop the moved changes. Each change is bound to the words of its line. One whose line was edited or moved away is dropped from the card, and the rest stay. It is a pull request of its own.
+
+Question 48: what a change of a tailoring kept before 2026-12-08 does, which holds no words of its line.
+
+Answer, on 2026-12-08: It is held by its place alone, as before. No release has shipped, so only a development workspace holds one.
+
+What a waiting change does on a line that has a twin, a second line of its entry with the same words, when the person deletes one of the two (council of `tailor-bound`).
+
+Answer, on 2026-12-08: Drop it. Each change also records how many lines of its entry had the same words, and it leaves the card when that number differs. The form cannot tell which twin the person deleted, so the change is dropped whichever it was.

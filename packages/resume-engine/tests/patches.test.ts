@@ -300,16 +300,41 @@ const withLines = (bullets: readonly string[]): TailorableCv => ({
   entries: [{ id: 11, bullets }, ...CV.entries.slice(1)],
 });
 
-void test("a kept change holds the words of the line it names, and an added line those of the line it goes before", () => {
+void test("a kept change holds the words of its line and how many lines have them, and an added line those of the line it goes before", () => {
   const last: Patch = { ...ADDED, before: 2 };
   assert.deepEqual(bound(CV, [SUMMARY, SKILLS, BULLET, ADDED, REMOVED, last]), [
     SUMMARY,
     SKILLS,
-    { ...BULLET, line: "Cut load time by half." },
-    { ...ADDED, line: "Built the booking page." },
-    { ...REMOVED, line: "Built the booking page." },
+    { ...BULLET, line: "Cut load time by half.", copies: 1 },
+    { ...ADDED, line: "Built the booking page.", copies: 1 },
+    { ...REMOVED, line: "Built the booking page.", copies: 1 },
     { ...last, line: null },
   ]);
+});
+
+void test("a change on a line that has a twin is dropped once the entry holds more or fewer of them", () => {
+  const twins = withLines([
+    "Built the booking page.",
+    " Built the booking page.",
+    "Cut load time by half.",
+  ]);
+  const kept = bound(twins, [REMOVED, ADDED, { ...BULLET, bullet: 2 }]);
+  const stay = (cv: TailorableCv) => fitting(cv, CITABLE, kept).map((found) => found.index);
+  assert.deepEqual(kept[0], { ...REMOVED, line: "Built the booking page.", copies: 2 });
+  assert.deepEqual(stay(twins), [0, 1, 2]);
+  // The person deleted one twin: the other stands at the same place with the same words.
+  assert.deepEqual(stay(CV), []);
+  const third = withLines([...(twins.entries[0]?.bullets ?? []), "Built the booking page."]);
+  assert.deepEqual(stay(third), [2]);
+});
+
+void test("a change kept with its words and no number of lines is held by its words and place", () => {
+  const twins = withLines(["Built the booking page.", "Built the booking page."]);
+  const kept = [{ ...REMOVED, line: "Built the booking page." }];
+  assert.deepEqual(
+    fitting(twins, CITABLE, kept).map((found) => found.index),
+    [0],
+  );
 });
 
 void test("a change whose line the person edited is dropped, and the rest keep their places", () => {

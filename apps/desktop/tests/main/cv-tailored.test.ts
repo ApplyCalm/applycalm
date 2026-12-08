@@ -251,8 +251,16 @@ const BOUND: readonly BoundPatch[] = [
     text: "Leads the web team of six.",
     cites: [1],
     line: "Leads the web team.",
+    copies: 1,
   },
-  { kind: "remove_bullet", entry: 1, bullet: 1, cites: [1], line: "Hired four engineers." },
+  {
+    kind: "remove_bullet",
+    entry: 1,
+    bullet: 1,
+    cites: [1],
+    line: "Hired four engineers.",
+    copies: 1,
+  },
   { kind: "add_bullet", entry: 1, before: 3, text: "Speaks at meetups.", cites: [1], line: null },
 ];
 const team = (lines: readonly string[]): CvSource => ({
@@ -281,6 +289,10 @@ void test("the CV prints with the changes that stay, and a kept one whose line w
     "Speaks at meetups.",
   ]);
   assert.throws(() => tailoredPrint(EDITED, BOUND, [0, 1, 2]), /change 1/);
+});
+
+void test("a change stays off the card once its entry holds a second line with its words", () => {
+  assert.deepEqual(changedOn(team([...TEAM, "Hired four engineers."])), [0]);
 });
 
 void test("a line the person added above moves every change of the entry off its line, and none stays", () => {
