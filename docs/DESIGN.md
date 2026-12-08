@@ -214,7 +214,7 @@ Before the person has an application or a profile, the app opens on the Workspac
 
 - "Working on" keeps its heading with no count, and one muted line under it: "Nothing in progress".
 - The person menu shows a person icon in place of the initial and "You" in place of the name. It still holds the language and the appearance.
-- Settings is a page of the frame, with the page header and three choices: the language, the appearance and "Pages in the browser". The third offers Light, Dark and "Same as the app", in the order of the appearance above it. A choice there goes to every tab at once and is the look a tab starts in, and More's Appearance then changes one tab. The owner has not seen this third choice; Claude added it on 2026-12-09 (Questions 68).
+- Settings is a page of the frame, with the page header and three choices: the language, the appearance and "Pages in the browser". The third offers Light, Dark and "Same as the app", in the order of the appearance above it. A choice there goes to every tab at once and is the look a tab starts in, and More's Appearance then changes one tab. A press on the choice already made changes nothing, so a tab keeps a look of its own until the choice changes. The owner has not seen this third choice; Claude added it on 2026-12-09 (Questions 68).
 - A destination whose real screen is not built yet stays in the navigation and opens a page in the frame that says "This page is not built yet."
 
 ### The record of an application

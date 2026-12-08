@@ -37,22 +37,43 @@ async function read(pages: readonly WebContents[], dark: readonly boolean[]) {
 }
 
 /**
- * The tab `child` closes, and every tab is given each of `looks` in turn: as it closes, a turn
- * later and a turn after that, when Chromium has ended a held tab's session and the tab is not
- * yet gone. The host fails on a promise nobody handles, so a telling a closing tab refused ends
- * the run.
+ * What may be asked of the tabs as Chromium ends the session of the closing tab on show, the
+ * third: its close again, a look for it, and a look for every tab. Says whether the look for it
+ * left the first tab's look alone.
+ */
+async function askedAtEnd(tab: BrowserTab, last: Look): Promise<boolean> {
+  tab.close(2);
+  const before = lookOf(tab.page);
+  const own = tab.look(before === "dark" ? "light" : "dark");
+  const kept = lookOf(tab.page) === before;
+  await Promise.all([own, tab.lookAll(last)]);
+  return kept;
+}
+
+/**
+ * The third tab, `child`, closes on show, and every tab is given each of `looks` in turn: as it
+ * closes, while its page is still there, and in the two turns after, when it is gone. A tab the
+ * look holds is asked more as Chromium ends its session: its view has lost its page then, and
+ * the page has not yet said it is gone. The host fails on a promise nobody handles, so a call
+ * that reached for the closing tab ends the run.
  */
 async function closedWhileAllTold(tab: BrowserTab, child: WebContents, looks: readonly Look[]) {
+  tab.show(2);
   const gone = once(child, "destroyed");
-  child.close();
   const tellings: Promise<void>[] = [];
+  const last = looks.at(-1) ?? "system";
+  const atEnd = child.debugger.isAttached()
+    ? once(child.debugger, "detach").then(() => askedAtEnd(tab, last))
+    : undefined;
+  child.close();
   for (const look of looks) {
     tellings.push(tab.lookAll(look));
     await turn();
   }
-  await Promise.all([...tellings, gone]);
+  const [kept] = await Promise.all([atEnd, gone, ...tellings]);
   await turn();
   await turn();
+  return kept;
 }
 
 export async function lookOfEveryTab({ page, result }: Run): Promise<void> {
@@ -92,13 +113,13 @@ export async function lookOfEveryTab({ page, result }: Run): Promise<void> {
   await tab.lookAll("dark");
   const over = await seen([true, true, true]);
   // A tab the look holds closes as every tab is told, and then a tab on System does.
-  await closedWhileAllTold(tab, third, ["light", "dark", "light"]);
+  const kept = await closedWhileAllTold(tab, third, ["light", "dark", "light"]);
   const closedHeld = await read([tab.page, second], [false, false]);
   await tab.lookAll("system");
   const fourth = await another(tab.page, [window.webContents, tab.page, second]);
   await closedWhileAllTold(tab, fourth, ["light", "dark", "light"]);
   const closedFree = await read([tab.page, second], [false, false]);
-  const closing = { closedHeld, closedFree };
+  const closing = { closedHeld, closedFree, kept };
   writeFileSync(
     result,
     `${JSON.stringify({ unplaced, own, followed, ownAgain, over, closing })}\n`,
