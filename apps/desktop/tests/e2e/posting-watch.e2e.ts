@@ -73,7 +73,7 @@ const employerAsked = (since: number, by: "tab" | "watch") =>
     .slice(since)
     .filter(
       (request) =>
-        request.path === "/employer" && request.agent.includes("Electron/") === (by === "tab"),
+        request.path === "/employer" && request.agent.includes("Chrome/") === (by === "tab"),
     );
 
 void test(

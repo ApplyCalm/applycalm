@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Who asks</title>
+  </head>
+  <body>
+    <p>Who asks</p>
+    <script>
+      // The page and a shared worker each tell the server what they say they are.
+      const worker = new Promise((asked) => {
+        new SharedWorker("/who-asks-worker.js").port.onmessage = asked;
+      });
+      const page = fetch(`/said/page/${encodeURIComponent(navigator.userAgent)}`);
+      Promise.all([page, worker]).then(() => {
+        document.title = "Page and worker asked";
+      });
+    </script>
+  </body>
+</html>

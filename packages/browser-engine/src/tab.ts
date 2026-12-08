@@ -2,6 +2,7 @@
 // session. The first is the tab the agent uses. A popup or new window of a page opens as a tab
 // after it (ARCHITECTURE §4.5).
 import {
+  app,
   type BrowserWindow,
   type BrowserWindowConstructorOptions,
   type DownloadItem,
@@ -16,6 +17,7 @@ import {
   type WindowOpenHandlerResponse,
   webContents as contents,
 } from "electron";
+import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { registerChildTab } from "./child-tabs.ts";
 import { frameWatchOf } from "./frames.ts";
 import { type Answer, cancelForm, type FormWatch, followForms, holdForm, passes } from "./held.ts";
@@ -197,6 +199,7 @@ function lockSession(profile: Session): void {
   profile.setPermissionCheckHandler(() => false);
   profile.on("will-download", place);
   profile.webRequest.onBeforeRequest(weigh);
+  sendHints(profile);
   followForms(profile);
 }
 
@@ -363,6 +366,8 @@ function lockPage(tabs: Tabs, page: WebContents): void {
  * `onState`, and saves each file their pages download where `downloads` places it.
  */
 export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab {
+  // A session takes the app-wide user agent when it is made, so that one is set first.
+  presentAsChrome(app, session.defaultSession);
   lockSession(session.fromPartition(PROFILE_PARTITION));
   const first = new WebContentsView({
     webPreferences: {

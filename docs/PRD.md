@@ -58,7 +58,7 @@ Sending more applications does not get more interviews. The published data we fo
 3. **Grounded and checked.** Tailored CV lines and answers must cite the user's profile. Citation shows where a line came from; it does not prove the rewrite is faithful, so the user's review of the diff is the real check. Unknown facts cause a pause and a question.
 4. **Stored locally, and honest about what leaves.** All data lives in a folder on the user's machine. Text needed for a task is sent to the AI provider the user chose, and the app says this plainly before the first run. For Codex it also says that a personal ChatGPT plan (Free, Plus or Pro) may train on what is sent unless the person turns that off, and links to ChatGPT's data controls (owner, 2026-12-01). ApplyCalm operates no server in the desktop phases.
 5. **ApplyCalm holds one AI credential at most.** Sign-in happens in the harness vendor's own flow. ApplyCalm does not pay for usage or resell it. The one token it keeps is from OpenAI's Sign in with ChatGPT, for a person who does not already use Codex. It stays on the machine and goes only to Codex (owner, 2026-12-01).
-6. **Go easy on the sites it visits.** No CAPTCHA solving, no disguise, one application at a time, no background crawling.
+6. **Go easy on the sites it visits.** No CAPTCHA solving, no stealth plugin, no fingerprint spoofing, one application at a time, no background crawling.
 7. **No developer concepts on screen.** No terminal panes, config files or harness jargon in the main interface.
 8. **Arabic and English from the first version.** The interface is fully translated and works right to left as well as left to right. More languages are added as plain files. The interface language is separate from the language an application is written in: a user can run ApplyCalm in Arabic and apply in English, or the reverse (see [ARCHITECTURE §12](./ARCHITECTURE.md)).
 
@@ -146,6 +146,7 @@ ApplyCalm keeps no list of sites the agent stays off. The owner removed the list
 ### 6.3 Honesty with sites
 
 - No CAPTCHA solving, no stealth plugins, no fingerprint spoofing.
+- The built-in browser gives Chrome's user agent, as T3 Code's does (owner, 2026-12-07).
 - One application at a time. No background crawling.
 - When a site shows an anti-bot challenge, the agent stops and hands over.
 

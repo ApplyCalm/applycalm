@@ -149,6 +149,7 @@ T3 Code's docs describe `delegate_task`, which lets an agent hand a task to a su
 | Built-in browser in the right panel                            | Same. It is the centre of the workspace                                                                    | **P1**              |
 | Agent browser tools (`preview_*`) with accessibility snapshots | `ac_browser_navigate`, `ac_browser_snapshot`, `ac_browser_act`, limited by the action guard                | **P1**              |
 | Take control of a tab the agent is using                       | Same                                                                                                       | **P1**              |
+| Chrome's user agent and client hints on the browser's pages    | Same, since sites refuse a browser that says Electron ([ARCHITECTURE §4.6](./ARCHITECTURE.md))             | **P1**              |
 | Browser profiles                                               | One profile at first                                                                                       | **P1**, more **P3** |
 | Cookie import from Chrome, Safari, Firefox                     | Would save signing in again to employer sites, and moves sensitive data. Decided with the owner in Phase 3 | **P3**              |
 | Viewport presets, zoom, appearance                             | Phone and desktop sizes matter for the phone companion                                                     | **P4**              |
