@@ -256,6 +256,22 @@ What the README's promise says with the block gone.
 
 Answer, on 2026-12-08: Drop "respects each site's rules", since LinkedIn and Indeed both forbid automated tools. The promise reads: "ApplyCalm goes easy on the sites it visits. The agent never solves CAPTCHAs and never disguises the browser. It prepares one application at a time and runs no background crawling." The words about disguising the browser change with Next 97.
 
+Whether the short PRD §6.2 "Job boards", which Claude wrote in place of the removed section, stays.
+
+Answer, on 2026-12-08: Keep it.
+
+What PRD §7's line "Not an automation tool for LinkedIn or Indeed" says now.
+
+Answer, on 2026-12-08: Reword it: "Not an auto-applier for job boards. The agent reads a posting on LinkedIn or Indeed and fills no form there."
+
+Whether the posting check, which skipped LinkedIn and Indeed, asks them now.
+
+Answer, on 2026-12-08: As any site. One request with no cookies goes to the job's address when the person opens the application and once a day. A 404 or a 410 counts as closed, and any other answer changes nothing.
+
+What keeps the agent from a form on a job board, since `ac_route_propose` now keeps a page on LinkedIn or Indeed as the employer's site (the council of `no-site-block`).
+
+Answer, on 2026-12-08: The site card is the gate. The person confirms or refuses a board as any other site, and no code tells a board from an employer.
+
 ## Next 98
 
 What happens to a saved CV that shows an entry when the person keeps that entry out of CVs.

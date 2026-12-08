@@ -1,4 +1,4 @@
-// Layers 1, 2, 5 and 6 of the action guard for acting on a page (ARCHITECTURE §4.4). It is
+// Layers 1, 2 and 6 of the action guard for acting on a page (ARCHITECTURE §4.4). It is
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
 import { isAbsolute, join, relative, sep } from "node:path";
 

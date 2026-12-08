@@ -15,6 +15,9 @@ const ANSWERS: Readonly<Record<string, number>> = {
   "/moved": 302,
   "/broken": 500,
   "/refused": 403,
+  "/limited": 429,
+  // LinkedIn's answer to a request it takes for a program's.
+  "/denied": 999,
 };
 
 function listen(server: Server): Promise<number> {
@@ -66,6 +69,8 @@ void test("any other answer counts as no answer, and a redirect is not followed"
   assert.deepEqual(asked.slice(before), ["/moved"]);
   assert.equal(await answerOf(at("/broken")), "other");
   assert.equal(await answerOf(at("/refused")), "other");
+  assert.equal(await answerOf(at("/limited")), "other");
+  assert.equal(await answerOf(at("/denied")), "other");
 });
 
 void test("a site that cannot be reached counts as no answer", async () => {

@@ -272,7 +272,7 @@ void test("on LinkedIn or Indeed an act asks what it asks on any other site", ()
   assert.equal(verdictOf({ kind: "scroll", direction: "down" }, undefined, confirmed), "allow");
   assert.equal(
     verdictOf({ kind: "click", ref: "e5" }, SUBMIT, confirmed),
-    verdictOf({ kind: "click", ref: "e5" }, SUBMIT),
+    "handoff:button_needs_human",
   );
   const unconfirmed = { ...CONTEXT, host: "www.indeed.com" };
   assert.equal(verdictOf(type, FIELD, unconfirmed), "handoff:site_not_confirmed");
