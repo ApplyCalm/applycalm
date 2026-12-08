@@ -1,11 +1,14 @@
-import { ArrowUp, Square } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { ArrowUp, ListPlus, Square } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, IconButton } from "@applycalm/ui";
+import { IconButton } from "@applycalm/ui";
+import { sendStateOf } from "./composer-send.ts";
 
 /**
- * Where the person writes to the agent. While the agent works, its send button reads Stop. A line
- * under the box says that what is written goes to the AI provider (owner, 2026-12-07).
+ * Where the person writes to the agent, built as T3 Code's composer is: a card whose field grows
+ * with its lines, over a foot that ends with the agent picker and a round send button. While the
+ * agent works, the button reads Stop. A line under the box says that what is written goes to the
+ * AI provider (owner, 2026-12-07).
  */
 interface ComposerProps {
   readonly working: boolean;
@@ -18,19 +21,18 @@ interface ComposerProps {
   readonly canSend?: (text: string) => boolean;
   /** The person's Stop, while the agent works. */
   readonly onStop?: () => void;
-  /** Controls at the start of the box's foot, such as the agent picker, as T3 Code's box has. */
+  /** Controls of the box's foot before its button, such as the agent picker. */
   readonly tools?: ReactNode;
 }
 
 interface SendButtonsProps {
   readonly working: boolean;
   readonly ready: boolean;
-  readonly off: boolean;
   readonly sendOff: boolean;
   readonly onStop: (() => void) | undefined;
 }
 
-function SendButtons({ working, ready, off, sendOff, onStop }: SendButtonsProps) {
+function SendButtons({ working, ready, sendOff, onStop }: SendButtonsProps) {
   const { t } = useTranslation();
   if (!working)
     return (
@@ -39,49 +41,61 @@ function SendButtons({ working, ready, off, sendOff, onStop }: SendButtonsProps)
         icon={ArrowUp}
         name={t("composer.send")}
         kind="main"
+        shape="round"
         disabled={sendOff}
       />
     );
   return (
     <>
-      {ready && !off ? (
-        <IconButton type="submit" icon={ArrowUp} name={t("composer.queue")} kind="main" />
+      {ready ? (
+        <IconButton
+          type="submit"
+          icon={ListPlus}
+          name={t("composer.queue")}
+          kind="main"
+          shape="round"
+        />
       ) : null}
-      <Button icon={Square} className="h-8" onClick={onStop}>
-        {t("composer.stop")}
-      </Button>
+      <IconButton
+        icon={Square}
+        name={t("composer.stop")}
+        kind="danger"
+        shape="round"
+        onClick={onStop}
+      />
     </>
   );
 }
 
-const BOX = "rounded-sheet border border-line-strong bg-raised p-2 focus-within:border-accent";
+// Enter sends, and with Shift it starts a new line, as in T3 Code. An Enter that ends a word
+// typed through an input method only ends the word.
+function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
+  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+  event.preventDefault();
+  event.currentTarget.form?.requestSubmit();
+}
+
+const BOX =
+  "flex flex-col rounded-sheet border border-line-strong bg-raised focus-within:border-accent";
+// Two lines when empty, then a line for each line written, up to the height T3 Code's field takes.
+const FIELD =
+  "field-sizing-content max-h-52 min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
 
 export function Composer(props: ComposerProps) {
   const { working, placeholder, off = false, onSend, canSend, onStop, tools } = props;
   const { t } = useTranslation();
   const [text, setText] = useState("");
-  const ready = onSend !== undefined && (canSend === undefined || canSend(text));
-  const buttons = (
-    <SendButtons
-      working={working}
-      ready={ready}
-      off={off}
-      sendOff={off || (onSend !== undefined && !ready)}
-      onStop={onStop}
-    />
-  );
+  const { ready, sendOff } = sendStateOf({ off, sends: onSend !== undefined, canSend }, text);
   return (
     <div className="mx-4 mb-3 flex flex-col gap-2">
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!ready) return;
+          if (!ready || onSend === undefined) return;
           onSend(text.trim());
           setText("");
         }}
-        className={
-          tools === undefined ? `${BOX} flex items-end gap-2` : `${BOX} flex flex-col gap-1`
-        }
+        className={BOX}
       >
         <label htmlFor="composer" className="sr-only">
           {t("composer.label")}
@@ -90,21 +104,16 @@ export function Composer(props: ComposerProps) {
           id="composer"
           dir="auto"
           aria-describedby="composer-note"
-          // Over the box's foot, the field takes three lines, so the box still reads as its edge.
-          rows={tools === undefined ? 2 : 3}
           placeholder={placeholder ?? t("composer.placeholder")}
           value={text}
           onChange={(event) => setText(event.target.value)}
-          className="min-w-0 flex-1 resize-none bg-transparent px-2 py-1 text-body outline-none placeholder:text-ink-muted"
+          onKeyDown={sendOnEnter}
+          className={FIELD}
         />
-        {tools === undefined ? (
-          buttons
-        ) : (
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0">{tools}</div>
-            <div className="flex shrink-0 items-center gap-2">{buttons}</div>
-          </div>
-        )}
+        <div className="flex items-center justify-end gap-2 px-2 pb-2">
+          <div className="flex min-w-0 justify-end">{tools}</div>
+          <SendButtons working={working} ready={ready} sendOff={sendOff} onStop={onStop} />
+        </div>
       </form>
       {/* The box keeps whatever the person types, and every later turn sends it to the provider. */}
       <p id="composer-note" className="text-small text-ink-muted">

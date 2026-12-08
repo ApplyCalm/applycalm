@@ -327,6 +327,7 @@
   },
   "feed": {
     "yourMessage": "رسالتك",
+    "toEnd": "انتقل إلى النهاية",
     "worked": "عمل لمدة {{duration}}",
     "working": "يعمل منذ {{duration}}",
     "foundJob": "وجد صفحة الوظيفة",

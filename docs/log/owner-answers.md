@@ -449,3 +449,7 @@ Answer, on 2026-12-08: The fit comes after the site. The first turn has no profi
 The run's first turn also has `ac_delegate` and `ac_task_status`. A helper it starts reads the profile and answers that turn, so the first turn would still reach the profile after it loses the profile and CV tools. No other turn has helpers. Where do helper agents live? (Question 61)
 
 Answer, on 2026-12-08: In the CV turn. The first turn keeps `ac_send_to_user` alone. `ac_delegate` and `ac_task_status` go to the turn that proposes the CV, which has no browser.
+
+On 2026-12-08 the owner put the Workspace's thread beside T3 Code's and found ours poor: the message box, no attachments, no find in thread and no turn rail. What does the thread follow? (Question 62)
+
+Answer, on 2026-12-08: T3 Code's UI, from its source. The owner had said so many times. Each part of the thread, the message box and the panes is built with T3 Code's source file open, and a part T3 Code has gets a row in `docs/T3_FEATURES.md` and is built. Claude put this work ahead of the rest of the security scan's findings, and the owner can change that order.

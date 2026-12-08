@@ -2,13 +2,14 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import {
   ArrowRight,
   ArrowRightLeft,
+  ChevronDown,
   ChevronRight,
   CircleSlash,
   FileDown,
   FileX,
   LoaderCircle,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -164,11 +165,21 @@ function Item({ item }: { readonly item: FeedItem }) {
 // Within this distance of the end the feed follows its newest entry, as T3 Code's timeline does.
 const FOLLOW_PX = 40;
 
-/** Keeps the feed on its newest entry as it grows, until the person scrolls back from it. */
-function followNewest(feed: HTMLElement): () => void {
+interface Followed {
+  /** Goes to the newest entry and follows it again, as the person asks with Scroll to end. */
+  readonly toEnd: () => void;
+  readonly stop: () => void;
+}
+
+/**
+ * Keeps the feed on its newest entry as it grows, until the person scrolls back from it, and
+ * tells `onFollow` each time that changes.
+ */
+function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void): Followed {
   let following = true;
   // A person who reads back keeps their place when an entry above them changes.
   const follow = (now: boolean) => {
+    if (now !== following) onFollow(now);
     following = now;
     feed.style.overflowAnchor = now ? "" : "auto";
   };
@@ -192,36 +203,67 @@ function followNewest(feed: HTMLElement): () => void {
   sizes.observe(feed);
   for (const child of feed.children) sizes.observe(child);
   feed.addEventListener("scroll", read);
-  return () => {
-    sizes.disconnect();
-    feed.removeEventListener("scroll", read);
+  return {
+    toEnd: () => {
+      follow(true);
+      toEnd();
+    },
+    stop: () => {
+      sizes.disconnect();
+      feed.removeEventListener("scroll", read);
+    },
   };
+}
+
+/** T3 Code's "Scroll to end", over the foot of a feed the person has read back from its end. */
+function ToEnd({ onPress }: { readonly onPress: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+      <button
+        type="button"
+        onClick={onPress}
+        className={`pointer-events-auto inline-flex h-7 items-center gap-1 rounded-full border border-line-strong bg-raised ps-2 pe-3 text-small hover:bg-sunken ${FOCUS}`}
+      >
+        <Icon icon={ChevronDown} />
+        {t("feed.toEnd")}
+      </button>
+    </div>
+  );
 }
 
 /** The activity feed, newest at the bottom. It opens on its newest entry and follows it. */
 export function Feed({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
   const scroller = useRef<HTMLElement>(null);
+  const followed = useRef<Followed>(undefined);
+  const [atEnd, setAtEnd] = useState(true);
   useEffect(() => {
     const feed = scroller.current;
-    return feed === null ? undefined : followNewest(feed);
+    if (feed === null) return undefined;
+    const now = followNewest(feed, setAtEnd);
+    followed.current = now;
+    return now.stop;
   }, []);
   // Chromium's scroll anchoring followed text a late font moved inside its lines, and pulled the
   // feed 1 to 1.5 px back from its end in some runs. While it follows, the feed keeps its own place.
   return (
-    <section
-      ref={scroller}
-      data-part="feed"
-      aria-label={t("workspace.activity")}
-      className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
-    >
-      <ol className="flex flex-col gap-4 px-4 py-4">
-        {application.feed.map((item, index) => (
-          <li key={`${item.kind}-${index}`}>
-            <Item item={item} />
-          </li>
-        ))}
-      </ol>
-    </section>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <section
+        ref={scroller}
+        data-part="feed"
+        aria-label={t("workspace.activity")}
+        className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+      >
+        <ol className="flex flex-col gap-4 px-4 py-4">
+          {application.feed.map((item, index) => (
+            <li key={`${item.kind}-${index}`}>
+              <Item item={item} />
+            </li>
+          ))}
+        </ol>
+      </section>
+      {atEnd ? null : <ToEnd onPress={() => followed.current?.toEnd()} />}
+    </div>
   );
 }

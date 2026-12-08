@@ -58,15 +58,20 @@ interface IconButtonProps extends ComponentProps<"button"> {
   /** The button's name, read aloud and shown on hover. */
   readonly name: string;
   readonly pointing?: boolean;
-  /** "main" fills it with the accent, as the message box's send button. */
-  readonly kind?: "main" | "plain";
+  /** "main" fills it with the accent, as the message box's send button, and "danger" as its Stop. */
+  readonly kind?: "main" | "plain" | "danger";
+  /** "round" is the message box's send and Stop, as T3 Code's composer has them. */
+  readonly shape?: "square" | "round";
 }
 
 const ICON_KINDS = {
   main: "bg-accent text-on-accent hover:bg-accent-ink disabled:bg-sunken disabled:text-line-strong",
   plain:
     "text-ink-muted hover:bg-sunken hover:text-ink disabled:text-line-strong disabled:hover:bg-transparent",
+  danger: KINDS.danger,
 } as const;
+
+const ICON_SHAPES = { square: "rounded-control", round: "rounded-full" } as const;
 
 /** A button that shows only its icon. Its name is read aloud and shown on hover. */
 export function IconButton({
@@ -74,6 +79,7 @@ export function IconButton({
   name,
   pointing = false,
   kind = "plain",
+  shape = "square",
   className = "",
   ...rest
 }: IconButtonProps) {
@@ -83,7 +89,7 @@ export function IconButton({
       aria-label={name}
       title={name}
       {...rest}
-      className={`inline-grid size-8 shrink-0 place-items-center rounded-control ${ICON_KINDS[kind]} ${FOCUS} ${className}`}
+      className={`inline-grid size-8 shrink-0 place-items-center ${ICON_SHAPES[shape]} ${ICON_KINDS[kind]} ${FOCUS} ${className}`}
     >
       <Icon icon={icon} pointing={pointing} />
     </button>

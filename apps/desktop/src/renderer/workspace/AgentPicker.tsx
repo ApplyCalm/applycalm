@@ -199,7 +199,7 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
         <Icon icon={ChevronUp} className="shrink-0" />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner side="top" align="start" className="z-30">
+        <Menu.Positioner side="top" align="end" className="z-30">
           <Menu.Popup className="mb-1 flex max-h-(--available-height) w-72 flex-col rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none">
             {/* In a short window the parts scroll, and the note under them stays in sight. */}
             <div className="min-h-0 overflow-y-auto">

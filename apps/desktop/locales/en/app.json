@@ -327,6 +327,7 @@
   },
   "feed": {
     "yourMessage": "Your message",
+    "toEnd": "Scroll to end",
     "worked": "Worked for {{duration}}",
     "working": "Working for {{duration}}",
     "foundJob": "Found the job's page",
