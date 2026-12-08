@@ -140,9 +140,10 @@ async function changeWhileRead(tab: BrowserTab, child: WebContents) {
 /** The debugger is taken from the reader from outside, as Chromium does when it ends a session. */
 async function detachedOutside(tab: BrowserTab, child: WebContents, reader: PageReader) {
   tab.page.debugger.detach();
-  // The look takes the debugger back one turn later.
+  const atOnce = held([tab.page]);
+  // The look takes the debugger back one turn later, and not from inside the detach.
   await turn();
-  const again = held([tab.page]);
+  const again = [...atOnce, ...held([tab.page])];
   await frameTold(tab, lightIn);
   const [told, kept] = [await toldOf(tab, child), held([tab.page, child])];
   // The reader's relay closed with the detach, and its close takes nothing from the look.
@@ -189,6 +190,35 @@ async function closedWhileTold(window: BrowserWindow, tab: BrowserTab) {
   return held([tab.page]);
 }
 
+/** A tab closes with a picture of its page on its way, and the picture comes as none. */
+async function closedWhilePictured(window: BrowserWindow, tab: BrowserTab) {
+  const fourth = await openChild(window, tab.page);
+  const coming = pictureOf(fourth);
+  await closed(fourth);
+  return [(await coming) === undefined ? "none" : "picture"];
+}
+
+/**
+ * A picture asked for in the turn after the light tab's debugger was taken from outside, before
+ * the look took it back. Reads whether the page is told dark, and whether the look holds it.
+ */
+async function picturedInGap(tab: BrowserTab) {
+  tab.page.debugger.detach();
+  await pictureOf(tab.page);
+  return [await prefersDark(tab.page), ...held([tab.page])];
+}
+
+/** Counts the pictures the page's debugger is asked for from here on. */
+function countShots(page: WebContents): () => number {
+  let shots = 0;
+  const send = page.debugger.sendCommand.bind(page.debugger);
+  page.debugger.sendCommand = (method: string, params?: unknown, session?: string) => {
+    if (method === "Page.captureScreenshot") shots += 1;
+    return send(method, params, session);
+  };
+  return () => shots;
+}
+
 /**
  * How many of a picture's pixels lie across and down one of the tab's, and its corner's colour.
  * No picture measures as none across and none down.
@@ -221,10 +251,12 @@ async function pictured(tab: BrowserTab) {
   const next = pictureOf(tab.page);
   relayLeaves(tab.page);
   const freedMidway = sizeOf(await next);
+  const shots = countShots(tab.page);
   const both = await Promise.all([pictureOf(tab.page), pictureOf(tab.page)]);
+  const twoAsked = shots();
   const reached = "read" in read && read.read.tree.includes(FRAME_FIELD);
   const pictures = [byLook, byRelay, alone, taken, freedMidway, ...both.map(sizeOf)];
-  return { pictures, kept, reached, freed, left: held([tab.page]) };
+  return { pictures, kept, reached, freed, twoAsked, left: held([tab.page]) };
 }
 
 /** The relay takes the debugger and lets it go, each time with a telling of the look on its way. */
@@ -342,11 +374,14 @@ export async function lookOfTab({ page, result }: Run): Promise<void> {
   const sent = [schemesIn(toFirst, false), schemesIn(toFirst, true), schemesIn(toChild, false)];
   const closing = await closedWhileHeld(window, tab, child);
   const whileTold = await closedWhileTold(window, tab);
+  const whilePictured = await closedWhilePictured(window, tab);
+  const inGap = await picturedInGap(tab);
   const pictures = await pictured(tab);
   const handed = await handedOver(tab, toFirst);
   const media = await mediaKept(tab);
   const crashed = await crashedAndBack(tab, page);
   const first = { system, inherited, ...read, ...moves, ...changed, outside, released, sent };
-  const seen = { ...first, closing, whileTold, pictures, handed, media, crashed };
+  const closes = { closing, whileTold, whilePictured };
+  const seen = { ...first, ...closes, inGap, pictures, handed, media, crashed };
   writeFileSync(result, `${JSON.stringify(seen)}\n`);
 }
