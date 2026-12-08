@@ -155,6 +155,37 @@ void test(
   },
 );
 
+// The look Settings gives every tab holds the first tab's debugger from the tab's start, and the
+// agent's reader takes it from the look (ARCHITECTURE §4.5).
+void test(
+  "with Dark for the browser's pages, the agent reads the tab and its page stays told dark",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("job-run-dark-pages");
+    const link = forms.pageUrl("told-scheme");
+    // The turn opens the page, reads it and keeps the job, then works on.
+    const turns = [{ calls: firstTurnCalls(link).slice(0, 3), waits: true }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const settings = { language: "en", appearance: "light", browserLook: "dark" } as const;
+    const app = await startApp(userData, settings);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, link);
+      // The job is kept after the read, so the reader has held the tab by now.
+      await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+      // The app is light, and the reader's own scheme is light, so only the look says dark.
+      await shown(page.getByRole("button", { name: "Told dark", exact: true }));
+      const [read] = heard(userData, "ac_browser_snapshot");
+      assert.match(JSON.stringify(read), /Opening hours at Orchard Lane/);
+      await page.getByRole("button", { name: say("composer.stop") }).click();
+      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 // The run a job link starts has no ac_handoff and never gives the tab to the person, so a refused
 // button's answer tells its agent to go on (§4.4).
 void test(

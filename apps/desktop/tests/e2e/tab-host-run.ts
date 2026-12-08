@@ -19,7 +19,7 @@ after(() => {
 async function runHost(
   folder: string,
   address: string,
-  run: "read" | "held" | "scheme" | "look",
+  run: "read" | "held" | "scheme" | "look" | "look-all",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
@@ -60,3 +60,7 @@ export const schemeInHost = (folder: string, address: string) => runHost(folder,
 
 /** Runs tab-host.ts's look run on `address`, and gives what each page was told. */
 export const lookInHost = (folder: string, address: string) => runHost(folder, address, "look");
+
+/** Runs tab-host.ts's run of a look for every tab on `address`, and gives what each was told. */
+export const lookAllInHost = (folder: string, address: string) =>
+  runHost(folder, address, "look-all");

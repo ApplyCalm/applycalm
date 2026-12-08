@@ -12,6 +12,9 @@
       "dark": "Dark",
       "system": "Follow the system"
     },
+    "browserLook": {
+      "label": "Pages in the browser"
+    },
     "saveFailed": "Your choice was not saved. Try again.",
     "setAside": "Your settings could not be read, so they were reset. The old file is kept here:",
     "providers": {

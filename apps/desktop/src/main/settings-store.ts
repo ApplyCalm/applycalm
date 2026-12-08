@@ -79,10 +79,12 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexEffort = trimmedOptional(change.codexEffort, current.codexEffort);
   const codexServiceTier = trimmedOptional(change.codexServiceTier, current.codexServiceTier);
   const ownSetup = change.ownSetup ?? current.ownSetup;
+  const browserLook = change.browserLook ?? current.browserLook;
   const { codexAccounts, codexAccount } = current;
   return {
     language: change.language ?? current.language,
     appearance: change.appearance ?? current.appearance,
+    ...(browserLook === undefined ? {} : { browserLook }),
     ...(codexAccounts === undefined ? {} : { codexAccounts }),
     ...(codexAccount === undefined ? {} : { codexAccount }),
     ...(ownSetup === undefined ? {} : { ownSetup }),

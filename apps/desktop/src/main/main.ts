@@ -270,7 +270,7 @@ function serveSettings(
   window: BrowserWindow,
   loaded: Awaited<ReturnType<typeof readSettings>>,
   settings: ReturnType<typeof settingsKeeper>,
-  text: i18n,
+  { text, browser }: { readonly text: i18n; readonly browser: ServedBrowser },
 ): void {
   handle(window, CHANNELS.getSettings, Schema.Undefined, () => ({
     ...loaded,
@@ -279,6 +279,7 @@ function serveSettings(
   handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
     const saved = await settings.change(change);
     nativeTheme.themeSource = saved.appearance;
+    if (change.browserLook !== undefined) browser.lookAll(change.browserLook);
     if (saved.language !== text.language) {
       await text.changeLanguage(saved.language);
       showMenu(text);
@@ -287,8 +288,15 @@ function serveSettings(
   });
 }
 
-/** What the browser asks of the runs, which are served after it: until then no turn drives the tab. */
-const askedOfRuns = (runs: () => JobRuns | undefined) => ({
+/**
+ * What the browser asks of the settings, and of the runs, which are served after it: until then
+ * no turn drives the tab.
+ */
+const askedByBrowser = (
+  settings: ReturnType<typeof settingsKeeper>,
+  runs: () => JobRuns | undefined,
+) => ({
+  look: () => settings.current().browserLook ?? "system",
   personDrives: () => runs()?.personDrives() ?? true,
   personMoves: async () => runs()?.takeControl(),
 });
@@ -311,7 +319,6 @@ async function start(): Promise<void> {
   const window = openWindow();
   caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
-  serveSettings(window, loaded, settings, text);
   serveCodexAccounts(window, app.getPath("userData"), settings, signIns);
   const folder = join(app.getPath("userData"), "workspace");
   const workspace = openWorkspace(folder);
@@ -329,8 +336,9 @@ async function start(): Promise<void> {
   const browser = serveBrowser(window, {
     downloads,
     forms: held.watch,
-    ...askedOfRuns(() => runs),
+    ...askedByBrowser(settings, () => runs),
   });
+  serveSettings(window, loaded, settings, { text, browser });
   serveProfile(window, workspace);
   const setup = {
     ...(await runSetup(playbooks, () => settings.current())),

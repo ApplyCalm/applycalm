@@ -1,0 +1,93 @@
+// The look Settings gives every tab of the browser (docs/t3/browser-panels.md, part 3), in tabs of
+// tab-host.ts. The app is dark, so a page told light was told so by its tab's look.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { Schema } from "effect";
+import { startFormServer } from "../forms/server.ts";
+import { freshFolder, LIMIT, watchFront } from "./app.ts";
+import { lookAllInHost } from "./tab-host-run.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+
+const List = Schema.Array(Schema.Unknown);
+const Tabs = Schema.Struct({ looks: List, dark: List, held: List });
+const Marked = Schema.Struct({ ...Tabs.fields, marked: Schema.String });
+const readSeen = Schema.decodeUnknownSync(
+  Schema.Struct({
+    unplaced: Marked,
+    own: Marked,
+    followed: Marked,
+    ownAgain: Marked,
+    over: Marked,
+    closing: Schema.Struct({ closedHeld: Tabs, closedFree: Tabs }),
+  }),
+);
+// The run, started once for the tests below.
+let ran: Promise<unknown> | undefined;
+const run = () =>
+  (ran ??= lookAllInHost(freshFolder("tab-look-all"), forms.pageUrl("told-scheme")));
+const seen = async () => readSeen(await run());
+
+// Each reading is of the first tab, then of the two tabs its page opened. `dark` says whether the
+// page is told to prefer dark, `held` whether the look holds its debugger, and `marked` is the
+// look the tabs reported last, which the More menu marks.
+void test(
+  "a look for every tab reaches each one while the browser is placed nowhere",
+  LIMIT,
+  async () => {
+    assert.deepEqual((await seen()).unplaced, {
+      looks: ["light", "light", "light"],
+      dark: [false, false, false],
+      held: [true, true, true],
+      marked: "light",
+    });
+  },
+);
+
+void test("a look for every tab takes the place of a look one tab was given", LIMIT, async () => {
+  const { own, followed, ownAgain, over } = await seen();
+  // The second tab, on show, was given Dark, and the others kept the Light all were given.
+  assert.deepEqual(own, {
+    looks: ["light", "dark", "light"],
+    dark: [false, true, false],
+    held: [true, true, true],
+    marked: "dark",
+  });
+  // All were given System: each follows the dark app, and the look holds no debugger.
+  assert.deepEqual(followed, {
+    looks: ["system", "system", "system"],
+    dark: [true, true, true],
+    held: [false, false, false],
+    marked: "system",
+  });
+  // The second was given Light, and then all were given Dark.
+  assert.deepEqual(ownAgain, {
+    looks: ["system", "light", "system"],
+    dark: [true, false, true],
+    held: [false, true, false],
+    marked: "light",
+  });
+  assert.deepEqual(over, {
+    looks: ["dark", "dark", "dark"],
+    dark: [true, true, true],
+    held: [true, true, true],
+    marked: "dark",
+  });
+});
+
+// The run itself fails when a telling reaches for a tab that is gone, so this reads what is left.
+void test(
+  "a tab that closes as every tab is given a look leaves the others told",
+  LIMIT,
+  async () => {
+    const told = { looks: ["light", "light"], dark: [false, false], held: [true, true] };
+    // The tab that closed was one the look held, and then one on System.
+    assert.deepEqual((await seen()).closing, { closedHeld: told, closedFree: told });
+  },
+);
+
+void test("the app never came to the front while the tests ran", neverInFront);

@@ -44,8 +44,8 @@ type Told = WebContents | WebFrameMain;
 // Each ends once the page is told that scheme, at once when it is told it already.
 const UNTIL_DARK = `new Promise((told) => { const dark = ${DARK}; if (dark.matches) told(true); else dark.addEventListener("change", () => told(true), { once: true }); })`;
 const UNTIL_LIGHT = `new Promise((told) => { const dark = ${DARK}; if (dark.matches) dark.addEventListener("change", () => told(true), { once: true }); else told(true); })`;
-const darkIn = (page: Told): Promise<unknown> => page.executeJavaScript(UNTIL_DARK);
-const lightIn = (page: Told): Promise<unknown> => page.executeJavaScript(UNTIL_LIGHT);
+export const darkIn = (page: Told): Promise<unknown> => page.executeJavaScript(UNTIL_DARK);
+export const lightIn = (page: Told): Promise<unknown> => page.executeJavaScript(UNTIL_LIGHT);
 
 /**
  * Ends once the page's frame from another site is told what `until` ends on. A page passes its
@@ -59,7 +59,7 @@ async function frameTold(tab: BrowserTab, until: (page: Told) => Promise<unknown
 
 const held = (pages: readonly WebContents[]) => pages.map((one) => one.debugger.isAttached());
 
-const turn = () =>
+export const turn = () =>
   new Promise<void>((next) => {
     setImmediate(next);
   });
