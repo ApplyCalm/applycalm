@@ -249,6 +249,11 @@ function sizeOf(data: string | undefined) {
 
 /** A picture of the page with each holder of its debugger, with none, and as the holder changes. */
 async function pictured(tab: BrowserTab) {
+  // Asked for while the tab's view is hidden, as More pressed again in the hold asks it.
+  tab.place(undefined);
+  const hidden = pictureOf(tab.page);
+  tab.place({ x: 0, y: 0, ...SIZE });
+  const whileHidden = sizeOf(await hidden);
   const byLook = sizeOf(await pictureOf(tab.page));
   const kept = held([tab.page]);
   const reader = pageReaderFor(tab.page);
@@ -271,7 +276,8 @@ async function pictured(tab: BrowserTab) {
   const both = await Promise.all([pictureOf(tab.page), pictureOf(tab.page)]);
   const twoAsked = shots();
   const reached = "read" in read && read.read.tree.includes(FRAME_FIELD);
-  const pictures = [byLook, byRelay, alone, taken, freedMidway, ...both.map(sizeOf)];
+  const all = [whileHidden, byLook, byRelay, alone, taken, freedMidway];
+  const pictures = [...all, ...both.map(sizeOf)];
   return { pictures, kept, reached, freed, twoAsked, left: held([tab.page]) };
 }
 

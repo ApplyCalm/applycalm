@@ -37,6 +37,15 @@ void test("a press of the pointer closes the menu and holds the picture over the
   assert.equal(placedBack(over), CLOSED);
 });
 
+void test("a second word that the menu closed changes nothing, whatever closed it first", () => {
+  const held = closed(open, true);
+  // The menu's library may say a close twice, as by the press and then by the focus that left.
+  assert.equal(closed(held, false), held);
+  const shut = closed(open, false);
+  assert.equal(closed(shut, true), shut);
+  assert.equal(closed(CLOSED, true), CLOSED);
+});
+
 void test("a key closes the menu with no hold, and the picture goes once the view is back", () => {
   const shut = closed(open, false);
   assert.equal(covers(shut), false);

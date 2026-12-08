@@ -3,7 +3,7 @@
 
 /**
  * How long the picture stays over the page after a press of the pointer closed the menu. It is the
- * longest gap of a double click, whose second press would else land on the live page.
+ * usual longest gap of a double click, whose second press would else land on the live page.
  */
 export const HOLD_MS = 500;
 
@@ -34,12 +34,12 @@ export const opened = (still: Still | undefined): MoreState => ({
   held: false,
 });
 
-/** The menu closed, by a press of the pointer or by a key. */
-export const closed = (now: MoreState, byPress: boolean): MoreState => ({
-  ...now,
-  open: false,
-  held: byPress,
-});
+/**
+ * The menu closed, by a press of the pointer or by a key. Only the first word of a close counts,
+ * so one said again for another reason ends no hold.
+ */
+export const closed = (now: MoreState, byPress: boolean): MoreState =>
+  now.open ? { ...now, open: false, held: byPress } : now;
 
 /** The hold is over, so the native view comes back. */
 export const released = (now: MoreState): MoreState => (now.held ? { ...now, held: false } : now);

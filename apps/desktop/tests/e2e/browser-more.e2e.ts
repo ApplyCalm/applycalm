@@ -204,9 +204,21 @@ void test(
         await looks.filter({ hasText: EN.dark }).click();
         await shown(still(app), { state: "detached" });
       };
-      const [held] = await Promise.all([stayed(app), choose()]);
+      const [byLook] = await Promise.all([stayed(app), choose()]);
       // A timer may run a fraction of a millisecond early by the page's own clock.
-      assert.ok(held > HOLD_MS - 1, `the picture left ${held} ms after the press`);
+      assert.ok(byLook > HOLD_MS - 1, `the picture left ${byLook} ms after the press on a look`);
+      // A press on the picture closes the menu too, as a press on the page would.
+      await app.page.getByRole("button", { name: EN.more, exact: true }).click();
+      await shown(app.page.getByRole("menuitem", { name: EN.appearance }));
+      const box = await still(app).boundingBox();
+      if (box === null) throw new Error("No picture lies under the menu");
+      const onPicture = async (): Promise<void> => {
+        await app.page.mouse.click(box.x + box.width / 2, box.y + (box.height * 3) / 4);
+        await shown(still(app), { state: "detached" });
+      };
+      const [byPicture] = await Promise.all([stayed(app), onPicture()]);
+      assert.ok(byPicture > HOLD_MS - 1, `the picture left ${byPicture} ms after the press on it`);
+      assert.equal(await app.page.getByRole("menu").count(), 0);
     } finally {
       await app.close();
     }
