@@ -192,6 +192,7 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
     <Menu.Root open={open} onOpenChange={setOpen}>
       <Menu.Trigger
         data-part="agent-picker"
+        data-part-edge="end"
         className={`inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-sunken hover:text-ink data-popup-open:bg-sunken ${FOCUS}`}
       >
         <span className="sr-only">{t("composer.agent")}</span>
