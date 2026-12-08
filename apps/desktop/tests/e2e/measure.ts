@@ -153,6 +153,8 @@ export function mirrorFaults(english: readonly Part[], arabic: readonly Part[]):
     const edge = (of: Part) => (part.atEnd ? of.end : of.start);
     const other = arabic.find((candidate) => candidate.part === part.part);
     if (other === undefined) faults.push(`The Arabic page has no ${part.part}`);
+    else if (other.atEnd !== part.atEnd)
+      faults.push(`${part.part} is marked as at its row's end in one language only`);
     else if (moved(edge(other), edge(part)))
       faults.push(
         `${part.part} ${part.atEnd ? "ends" : "starts"} at ${edge(other)} in Arabic and ${edge(part)} in English`,
