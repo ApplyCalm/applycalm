@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, and every Workspace picture of `message-box-note` wait for the owner.
 
-Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub's CI has not started on its last two commits. `no-site-block` (Next 96) has removed the guard's restricted-site layer, as the owner chose on 2026-12-08. It waits for its council, for Questions 44 and 45, and for `review-page` to merge before its pull request, which the owner reads and merges (rule 28). Then 97 and 98.
+Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub Actions has started no run since 2026-12-07 19:15 UTC, on its last two commits included, and the owner looks at the organisation's settings. Nothing is pushed until the owner says CI runs. `no-site-block` (Next 96) has removed the guard's restricted-site layer, as the owner chose on 2026-12-08, and its council has answered. It waits for `review-page` to merge before its pull request, which the owner reads and merges (rule 28). Then 97 and 98.
 
 ## Next
 
@@ -119,6 +119,8 @@ Now: `review-page` (Next 102) waits for its merge, with the council's three roun
 105. Start the message box's empty hint at the start edge in Arabic. The field reads its direction from what is typed, so while it is empty the Arabic hint sits at the left, the far edge (seen in the pictures of `message-box-note`; older than it).
 106. Measure text under a see-through layer. axe answers `bgOverlap` for text with any part above it in its stack, also one that hides nothing (but `emptyValue` for an empty field and `shortTextContent` for one-letter text, which the pass does not leave out), and the measured pass leaves every `bgOverlap` out. A probe on 2026-12-07 showed it for a field with a value; older than `message-box-note`. The council of `message-box-note` named three layouts the app does not have, where the pass would weigh an empty field itself though it shows: a field cut by a scrolling parent whose whole box has its middle under a menu, a field that takes no clicks drawn above a menu, and a see-through menu. The pass's own reading also does not see a mask, nor a painted part behind a field that is not the field's ancestor.
 107. On the review page, show a picture whose size is not its approved one's. The page lays both at one width, so `What changed` can be black while the line above it names the two sizes (council of `review-page`).
+108. When a tested playbook reaches an act's context, judge a click in a frame by the frame's own site. `decideClick` judges a button in another site's frame by the page's playbook, which is harmless while every playbook is a draft (council of `no-site-block`).
+109. Decide whether typing waits for the fill step. An act reads the confirmed sites each time, so a turn still at work when the person confirms the site can type there before the CV is chosen (council of `no-site-block`; older than it).
 
 ## Questions
 
@@ -167,8 +169,8 @@ Each one waits for the owner.
 41. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
 42. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
 43. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-44. PRD §6.2 after the list went (Next 96). The owner said §6.2 goes. Claude wrote a short §6.2 "Job boards" in its place, from the owner's answer of 2026-12-07, so §6.3 to §6.6 keep the numbers the code and ARCHITECTURE cite. Keep it, or leave only a line that says the section was removed?
-45. PRD §7 still says "Not an automation tool for LinkedIn or Indeed" (Next 96). The agent now opens and reads those sites, and only the job turn's words and the person's site card keep it from a form there. Keep the line, reword it, or remove it?
+44. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
+45. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
 
 ## Log
 

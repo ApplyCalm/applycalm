@@ -168,7 +168,7 @@ ApplyCalm installs only official, unmodified harnesses and opens only the vendor
 ## 7. Non-goals
 
 - **Not a mass-apply tool.** No queue that applies unattended.
-- **Not an automation tool for LinkedIn or Indeed.**
+- **Not an auto-applier for job boards.** The agent reads a posting on LinkedIn or Indeed and fills no form there.
 - **Not a cloud service.** No ApplyCalm account, no telemetry of personal data, no paywall on the core app.
 - **Not an AI provider.** ApplyCalm bundles no model, sells no usage and holds no API keys.
 - **Not a CAPTCHA bypass.**
