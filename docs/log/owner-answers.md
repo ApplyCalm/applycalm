@@ -296,6 +296,18 @@ What happens to a saved CV that shows an entry when the person keeps that entry 
 
 Answer: The CV drops it. The switch goes through, and every saved CV that showed the entry stops showing it. Before it does, the app names the CVs that will change and asks the person to confirm.
 
+What an import does with an entry My profile keeps out of CVs, when a CV in the files lists it.
+
+Answer, on 2026-12-08: Leave it out. The new CV is saved without the entry, the entry stays kept out, and the import's review says nothing more than before.
+
+What an import does when its files list one entry twice in a CV.
+
+Answer, on 2026-12-08: Keep the first. The CV shows the entry once, where it first stands.
+
+What happens to a CV saved before this change that shows a kept-out entry, or one entry twice.
+
+Answer, on 2026-12-08: A migration cleans it at the first start, without asking, because no release has shipped.
+
 Where a bullet that `add_bullet` adds goes in its entry.
 
 Answer, on 2026-12-08: The agent names the place. The change names which of the entry's present lines the new one goes before, or the end.

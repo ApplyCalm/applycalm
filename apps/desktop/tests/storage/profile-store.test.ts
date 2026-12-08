@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addCv } from "@applycalm/core/cvs";
+import { CvsNotNamed } from "@applycalm/core/keep-out";
 import { addEntry, type Entry, listEntries } from "@applycalm/core/profile";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
@@ -217,6 +218,64 @@ void test("removing a job takes its entries off My profile and out of the CVs", 
   );
   const profile = await run(folder, removeRow(String(role)));
   assert.deepEqual(profile.jobs, []);
-  assert.deepEqual(profile.cvs, [{ name: "Support", rows: [] }]);
+  assert.deepEqual(
+    profile.cvs.map(({ name, rows }) => ({ name, rows })),
+    [{ name: "Support", rows: [] }],
+  );
   assert.deepEqual(await run(folder, readProfile), profile);
+});
+
+/** A job with one entry, and two CVs that show both. Answers with the ids, as My profile has them. */
+const shownTwice = (folder: string) =>
+  run(
+    folder,
+    Effect.gen(function* () {
+      const role = yield* addEntry(ROLE);
+      const pages = yield* addEntry(under(role, "Help pages"));
+      const cv = {
+        language: "en",
+        title: "Support engineer",
+        summary: "",
+        template: "clean-classic",
+      };
+      const support = yield* addCv({ ...cv, name: "Support", entryIds: [role, pages] });
+      const writing = yield* addCv({ ...cv, name: "Writing", entryIds: [pages] });
+      return {
+        jobId: String(role),
+        entryId: String(pages),
+        cvs: [String(support), String(writing)],
+      };
+    }),
+  );
+const KEPT_OUT = {
+  name: "Help centre",
+  text: "Wrote the help pages.",
+  skills: [],
+  useInCvs: false,
+};
+const rowsOf = (profile: { cvs: readonly { name: string; rows: readonly string[] }[] }) =>
+  Object.fromEntries(profile.cvs.map((cv) => [cv.name, cv.rows]));
+
+void test("an entry kept out of CVs leaves the CVs the person was told of", async () => {
+  const folder = fresh();
+  const { jobId, entryId, cvs } = await shownTwice(folder);
+  assert.deepEqual((await run(folder, readProfile)).cvs.map((cv) => cv.id).toSorted(), cvs);
+  const profile = await run(folder, saveEntry({ jobId, entryId, ...KEPT_OUT, losing: cvs }));
+  assert.deepEqual(rowsOf(profile), { Support: [jobId], Writing: [] });
+  assert.deepEqual(
+    profile.jobs[0]?.entries.map((entry) => [entry.name, entry.useInCvs]),
+    [["Help centre", false]],
+  );
+});
+
+void test("an entry is not kept out, or changed, while a CV the person was not told of shows it", async () => {
+  const folder = fresh();
+  const { jobId, entryId, cvs } = await shownTwice(folder);
+  const before = await run(folder, readProfile);
+  for (const losing of [undefined, [], cvs.slice(0, 1)]) {
+    const input = { jobId, entryId, ...KEPT_OUT, ...(losing === undefined ? {} : { losing }) };
+    const failed = await run(folder, Effect.flip(saveEntry(input)));
+    assert.ok(failed instanceof CvsNotNamed);
+  }
+  assert.deepEqual(await run(folder, readProfile), before);
 });

@@ -3,7 +3,15 @@ import { test } from "node:test";
 import { Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { addCv, type Cv, CvNotFound, listCvs, updateCv } from "../src/cvs.ts";
+import {
+  addCv,
+  type Cv,
+  CvNotFound,
+  EntryKeptOut,
+  EntryTwice,
+  listCvs,
+  updateCv,
+} from "../src/cvs.ts";
 import { addEntry, type Entry, EntryNotFound } from "../src/profile.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
@@ -56,6 +64,46 @@ void test("a CV that names an entry the profile does not have is refused, and no
     const refused = await run(storageLayer(folder), Effect.flip(addCv(cvOf([role, role + 100]))));
     assert.deepEqual(refused, new EntryNotFound({ id: role + 100 }));
     assert.deepEqual(await run(storageLayer(folder), listCvs), []);
+  }));
+
+void test("a CV that shows an entry kept out of CVs, or one entry twice, is refused", () =>
+  inFolder(async (folder) => {
+    const [role, study] = await twoEntries(folder);
+    const night = await run(
+      storageLayer(folder),
+      addEntry({ ...ROLE, title: "Night courier", useInCvs: false }),
+    );
+    const [keptOut, twice] = await run(
+      storageLayer(folder),
+      Effect.all([
+        Effect.flip(addCv(cvOf([role, night]))),
+        Effect.flip(addCv(cvOf([role, study, role]))),
+      ]),
+    );
+    assert.deepEqual(keptOut, new EntryKeptOut({ id: night }));
+    assert.deepEqual(twice, new EntryTwice({ id: role }));
+    assert.deepEqual(await run(storageLayer(folder), listCvs), []);
+  }));
+
+void test("editing a CV to show an entry kept out of CVs, or one entry twice, fails", () =>
+  inFolder(async (folder) => {
+    const [role] = await twoEntries(folder);
+    const night = await run(
+      storageLayer(folder),
+      addEntry({ ...ROLE, title: "Night courier", useInCvs: false }),
+    );
+    const id = await run(storageLayer(folder), addCv(cvOf([role])));
+    const [keptOut, twice] = await run(
+      storageLayer(folder),
+      Effect.all([
+        Effect.flip(updateCv(id, cvOf([night, role]))),
+        Effect.flip(updateCv(id, cvOf([role, role]))),
+      ]),
+    );
+    assert.deepEqual(keptOut, new EntryKeptOut({ id: night }));
+    assert.deepEqual(twice, new EntryTwice({ id: role }));
+    const [kept] = await run(storageLayer(folder), listCvs);
+    assert.deepEqual(kept?.entryIds, [role]);
   }));
 
 void test("editing a CV changes it in place, with its time", () =>

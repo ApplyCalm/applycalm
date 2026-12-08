@@ -34,17 +34,41 @@ const SavedRow = CvRow.mapFields(({ id: _id, lastUsedAt: _used, ...fields }) => 
 
 export class CvNotFound extends Data.TaggedError("CvNotFound")<{ readonly id: number }> {}
 
-/** Fails with the first of `ids` that names no entry of the profile. */
-const entriesExist = (ids: readonly number[]) =>
+/** A CV named an entry the person keeps out of CVs. */
+export class EntryKeptOut extends Data.TaggedError("EntryKeptOut")<{ readonly id: number }> {}
+
+/** A CV named one entry twice. */
+export class EntryTwice extends Data.TaggedError("EntryTwice")<{ readonly id: number }> {}
+
+const UseRow = Schema.Struct({ id: Schema.Int, useInCvs: Schema.BooleanFromBit });
+
+/** Which of the entries with these ids, of which there is at least one, CVs may use. */
+const useOf = (ids: readonly number[]) =>
   Effect.gen(function* () {
-    if (ids.length === 0) return;
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql<{ id: number }>`
-      SELECT id FROM experience_items WHERE ${sql.in("id", ids)}
-    `;
-    const found = new Set(rows.map((row) => row.id));
-    const missing = ids.find((id) => !found.has(id));
+    const find = SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: UseRow,
+      execute: () => sql`
+        SELECT id, use_in_cvs AS useInCvs FROM experience_items WHERE ${sql.in("id", ids)}
+      `,
+    });
+    return yield* find(undefined);
+  });
+
+/**
+ * Fails with the first of `ids` a CV may not show: one named twice, one the profile does not
+ * hold, or one the person keeps out of CVs, as the owner chose on 2026-12-07.
+ */
+const entriesFit = (ids: readonly number[]) =>
+  Effect.gen(function* () {
+    const twice = ids.find((id, at) => ids.indexOf(id) < at);
+    if (twice !== undefined) yield* new EntryTwice({ id: twice });
+    const rows = ids.length === 0 ? [] : yield* useOf(ids);
+    const missing = ids.find((id) => !rows.some((row) => row.id === id));
     if (missing !== undefined) yield* new EntryNotFound({ id: missing });
+    const keptOut = ids.find((id) => rows.some((row) => row.id === id && !row.useInCvs));
+    if (keptOut !== undefined) yield* new EntryKeptOut({ id: keptOut });
   });
 
 const columns = (row: typeof SavedRow.Encoded) => ({
@@ -63,7 +87,7 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 export const addCv = (cv: Cv) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* entriesExist(cv.entryIds);
+    yield* entriesFit(cv.entryIds);
     const add = SqlSchema.findOne({
       Request: SavedRow,
       Result: Schema.Struct({ id: Schema.Int }),
@@ -76,7 +100,7 @@ export const addCv = (cv: Cv) =>
 export const updateCv = (id: number, cv: Cv) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* entriesExist(cv.entryIds);
+    yield* entriesFit(cv.entryIds);
     const update = SqlSchema.findOneOption({
       Request: SavedRow,
       Result: Schema.Struct({ id: Schema.Int }),
@@ -103,3 +127,15 @@ export const listCvs = Effect.gen(function* () {
   });
   return yield* findAll(undefined);
 });
+
+/** Takes the entries of `gone` out of each CV that shows one, and keeps the rest in their order. */
+export const dropFromCvs = (gone: ReadonlySet<number>) =>
+  Effect.gen(function* () {
+    for (const cv of yield* listCvs) {
+      const kept = cv.entryIds.filter((entry) => !gone.has(entry));
+      if (kept.length < cv.entryIds.length) {
+        const { id, lastUsedAt: _used, updatedAt: _updated, ...rest } = cv;
+        yield* updateCv(id, { ...rest, entryIds: kept });
+      }
+    }
+  });

@@ -9,6 +9,7 @@
     "./storage": "./src/storage.ts",
     "./profile": "./src/profile.ts",
     "./remove": "./src/remove.ts",
+    "./keep-out": "./src/keep-out.ts",
     "./applications": "./src/applications.ts",
     "./runs": "./src/runs.ts",
     "./run-events": "./src/run-events.ts",

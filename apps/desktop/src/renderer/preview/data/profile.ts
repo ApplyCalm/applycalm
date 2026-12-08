@@ -6,6 +6,7 @@ import { EMAIL, PHONE } from "./time.ts";
 
 /** Each CV of the preview and the entries its lines cite. */
 const CV_USES: readonly CvUse[] = CVS.map((cv) => ({
+  id: cv.id,
   name: cv.name,
   rows: [...new Set(cv.sections.flatMap((section) => section.lines.map((line) => line.entry)))],
 }));

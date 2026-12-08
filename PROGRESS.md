@@ -6,9 +6,9 @@ Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 
 
 What `main` holds is in `docs/log/`.
 
-On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, and every Workspace picture of `message-box-note` wait for the owner.
+On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, every Workspace picture of `message-box-note`, and `profile/charting-library/keep-out` of `cv-kept-out` wait for the owner.
 
-Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub Actions has started no run since 2026-12-07 19:15 UTC, on its last two commits included, and the owner looks at the organisation's settings. Nothing is pushed until the owner says CI runs. `no-site-block` (Next 96) has removed the guard's restricted-site layer, as the owner chose on 2026-12-08, and its council has answered. It waits for `review-page` to merge before its pull request, which the owner reads and merges (rule 28). `chrome-user-agent` (Next 97), on top of it, gives the tab Chrome's user agent and client hints as T3 Code's browser does. Its council has answered, and it waits for the two pull requests before it. `tailor-bullets` (Next 98), on top of it, adds `add_bullet` and `remove_bullet` to `ac_resume_propose_diff`, a tool change the owner reads and merges (rule 28). It is built, and its council has answered. Its pull request waits for the three before it. `dropped-plain` (Next 111), on top of it, draws a line that stays in the CV plain on the CV changes card when the person dropped its removal or its rewrite, as the owner chose on 2026-12-08. It is built, and its council has answered. Its pull request waits for the four before it.
+Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub Actions has started no run since 2026-12-07 19:15 UTC, on its last two commits included, and the owner looks at the organisation's settings. Nothing is pushed until the owner says CI runs. `no-site-block` (Next 96) has removed the guard's restricted-site layer, as the owner chose on 2026-12-08, and its council has answered. It waits for `review-page` to merge before its pull request, which the owner reads and merges (rule 28). `chrome-user-agent` (Next 97), on top of it, gives the tab Chrome's user agent and client hints as T3 Code's browser does. Its council has answered, and it waits for the two pull requests before it. `tailor-bullets` (Next 98), on top of it, adds `add_bullet` and `remove_bullet` to `ac_resume_propose_diff`, a tool change the owner reads and merges (rule 28). It is built, and its council has answered. Its pull request waits for the three before it. `dropped-plain` (Next 111), on top of it, draws a line that stays in the CV plain on the CV changes card when the person dropped its removal or its rewrite, as the owner chose on 2026-12-08. It is built, and its council has answered. Its pull request waits for the four before it. `cv-kept-out` (Next 98), on top of it, lets no CV hold an entry kept out of CVs or one entry twice: storage refuses such a CV, an import leaves the entry out, migration `0013_cv_entries` cleans the CVs saved before, and My profile names the CVs an entry leaves and asks first. It is built, and its council is next.
 
 ## Next
 
@@ -109,7 +109,7 @@ Now: `review-page` (Next 102) waits for its merge, with the council's three roun
 95. Write the made-up programs that tests now write as shell scripts in TypeScript, as `closes-input.ts` (168).
 96. Done.
 97. Done.
-98. No CV holds an entry kept out of CVs, or one entry twice: `addCv` refuses both (an import can list one entry twice, and the card then shows its change twice and Approve CV refuses it, as the council of `tailor-bullets` found), and a CV saved before the entry was kept out loses it, after the app names the CVs that will change and the person confirms (owner, 2026-12-07). `add_bullet` and `remove_bullet` are on `tailor-bullets`, and `skills_json` is Next 110.
+98. Done.
 99. Done.
 100. Done.
 101. Done.
@@ -176,9 +176,11 @@ Each one waits for the owner.
 44. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
 45. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
 46. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
+47. Does an entry go back into the CVs that lost it when the person lets the agent use it again? Claude built on 2026-12-08 that it does not, since nothing records where it stood, and the dialog says so.
 
 ## Log
 
+- 2026-12-08 No CV holds an entry kept out of CVs or one entry twice: storage refuses it, an import leaves it out, a migration cleans the CVs saved before, and My profile names the CVs an entry leaves and asks first (owner).
 - 2026-12-08 On the CV changes card a line that stays in the CV reads plain when the person dropped its removal or its rewrite, and the offered line stays grey and struck (owner).
 - 2026-12-08 A tailoring can add a line to an entry of the CV and remove one, each citing its entry, and the card shows a removed line struck through in its place (owner).
 - 2026-12-08 The tab gives Chrome's user agent and Chromium's client hints on page and frame loads, as T3 Code's browser does (owner).

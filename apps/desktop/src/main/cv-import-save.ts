@@ -141,10 +141,14 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave) =>
         yield* check(input, proposal, reviewOf(proposal, before, held));
         yield* saveProfile(yield* mergedProfile(before, proposal, input.contact));
         const ids = yield* saveEntries(proposal, input, held);
+        // A CV shows no entry My profile keeps out of CVs, and shows one the files name twice
+        // once, where it first stands, as the owner chose on 2026-12-08.
+        const keptOut = new Set(held.filter((row) => !row.useInCvs).map((row) => row.id));
         for (const kept of input.cvs) {
           const read = proposal.cvs.find((cv) => cv.file === kept.file);
           if (read === undefined) continue;
-          const entryIds = read.entryIds.flatMap((id) => ids.get(id) ?? []);
+          const named = read.entryIds.flatMap((id) => ids.get(id) ?? []);
+          const entryIds = [...new Set(named)].filter((id) => !keptOut.has(id));
           const { language, summary } = read;
           yield* addCv({ ...kept, language, summary, entryIds, template: TEMPLATE });
         }

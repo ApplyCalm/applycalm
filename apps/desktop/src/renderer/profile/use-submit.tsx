@@ -12,19 +12,34 @@ import { saveGate } from "./save-gate.ts";
 /** Saves what the form read. Undefined on a preview page, which saves nothing. */
 export type Save<I> = ((input: I) => Promise<void>) | undefined;
 
-export interface Submit<K extends string> {
+export interface Submit<I, K extends string> {
   readonly problems: Partial<Record<K, Problem>>;
   readonly failed: boolean;
   readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /** Saves what a form held back to ask about. */
+  readonly send: (input: I) => void;
 }
 
+/** `holds` answers true for a save the form asks the person about first, and then sends itself. */
 export function useSubmit<I, K extends string>(
   read: (get: Fields) => Read<I, K>,
   save: Save<I>,
-): Submit<K> {
+  holds?: (input: I) => boolean,
+): Submit<I, K> {
   const [problems, setProblems] = useState<Partial<Record<K, Problem>>>({});
   const [failed, setFailed] = useState(false);
   const [gate] = useState(saveGate);
+  function send(input: I): void {
+    setFailed(false);
+    if (save === undefined) return;
+    gate
+      .run(() => save(input))
+      .catch((error: unknown) => {
+        // The person sees that nothing was saved. The cause goes to the developer console.
+        console.error(error);
+        setFailed(true);
+      });
+  }
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (!gate.open()) return;
@@ -34,17 +49,10 @@ export function useSubmit<I, K extends string>(
       return;
     }
     setProblems({});
-    setFailed(false);
-    if (save === undefined) return;
-    gate
-      .run(() => save(result.input))
-      .catch((error: unknown) => {
-        // The person sees that nothing was saved. The cause goes to the developer console.
-        console.error(error);
-        setFailed(true);
-      });
+    if (holds?.(result.input) === true) return;
+    send(result.input);
   }
-  return { problems, failed, onSubmit };
+  return { problems, failed, onSubmit, send };
 }
 
 /**

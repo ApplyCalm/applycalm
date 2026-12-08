@@ -636,6 +636,13 @@
     "confirm": "Remove",
     "cancel": "Keep"
   },
+  "keepOut": {
+    "title": "Take {{name}} out of your CVs?",
+    "cvs": "These CVs will no longer show it:",
+    "final": "If you let the agent use the entry again later, it does not come back to these CVs by itself.",
+    "confirm": "Take out and save",
+    "cancel": "Cancel"
+  },
   "run": {
     "ended": {
       "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex, then press Try again.",

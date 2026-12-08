@@ -8,7 +8,7 @@ import { TestClock } from "effect/testing";
 import { addApplication, recordJob, type NewApplication } from "../src/applications.ts";
 import { addCv, type Cv } from "../src/cvs.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
-import { addEntry, type Entry } from "../src/profile.ts";
+import { addEntry, type Entry, updateEntry } from "../src/profile.ts";
 import type { KeptPatch } from "../src/run-events.ts";
 import { endRun, proposeRoute, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
@@ -93,8 +93,11 @@ const proposed = async (folder: string) => {
   await atTime(folder, NOW, proposeRoute(runId, BOARD));
   const role = await atTime(folder, NOW, addEntry(ROLE));
   const other = await atTime(folder, NOW, addEntry(OTHER));
-  const keptOut = await atTime(folder, NOW, addEntry(KEPT_OUT));
+  const keptOut = await atTime(folder, NOW, addEntry({ ...KEPT_OUT, useInCvs: true }));
   const cv = await atTime(folder, NOW, addCv(cvOf([role, other, keptOut])));
+  // No CV may be saved with an entry kept out of CVs, so the entry is kept out after its CV is
+  // saved, as `updateEntry` alone still lets a caller do. The readers leave such an entry out.
+  await atTime(folder, NOW, updateEntry(keptOut, KEPT_OUT));
   await atTime(folder, NOW, proposeCv(runId, { cv, reasons: ["It shows the map work"] }));
   return { application, runId, cv, role, other, keptOut };
 };

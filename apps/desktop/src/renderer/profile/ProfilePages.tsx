@@ -53,17 +53,32 @@ interface ProfilePagesProps {
 function rowForm(id: string, props: ProfilePagesProps, removing: Removing): ReactNode {
   const { route, state, profile, saves } = props;
   const shared = { route, state, removing };
+  const keepOutAsked = props.path[1] === "keep-out";
   const job = profile.jobs.find((candidate) => candidate.id === id);
   if (job !== undefined) return <JobForm {...shared} job={job} save={saves.job} />;
   for (const owner of profile.jobs) {
     const entry = owner.entries.find((candidate) => candidate.id === id);
     if (entry !== undefined)
-      return <EntryForm {...shared} owner={{ job: owner }} entry={entry} save={saves.entry} />;
+      return (
+        <EntryForm
+          {...shared}
+          owner={{ job: owner }}
+          entry={entry}
+          save={saves.entry}
+          keepOutAsked={keepOutAsked}
+        />
+      );
   }
   const other = profile.others.find((candidate) => candidate.id === id);
   if (other !== undefined)
     return (
-      <EntryForm {...shared} owner={{ company: other.company }} entry={other} save={saves.entry} />
+      <EntryForm
+        {...shared}
+        owner={{ company: other.company }}
+        entry={other}
+        save={saves.entry}
+        keepOutAsked={keepOutAsked}
+      />
     );
   const study = profile.studies.find((candidate) => candidate.id === id);
   if (study !== undefined) return <StudyForm {...shared} study={study} save={saves.study} />;

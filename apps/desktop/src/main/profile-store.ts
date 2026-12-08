@@ -9,6 +9,7 @@ import {
   type StoredEntry,
   updateEntry,
 } from "@applycalm/core/profile";
+import { changeEntry } from "@applycalm/core/keep-out";
 import { removeEntry } from "@applycalm/core/remove";
 import { Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
@@ -69,7 +70,10 @@ export const saveEntry = (input: EntryInput) =>
       if ("missing" in found) return yield* new NotInProfile({ id: found.missing });
       // An entry under no job is always one the form changes, so a new one has its job.
       const { job, before } = found;
-      if (before !== undefined) return yield* updateEntry(before.id, editedEntry(input, before));
+      // One the form keeps out of CVs leaves the CVs the person was told of, or nothing is saved.
+      const losing = (input.losing ?? []).map(Number);
+      if (before !== undefined)
+        return yield* changeEntry(before.id, editedEntry(input, before), losing);
       if (job !== undefined) return yield* addEntry(workEntry(input, job));
       return undefined;
     }),
