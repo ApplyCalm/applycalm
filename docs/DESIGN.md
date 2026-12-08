@@ -333,7 +333,7 @@ Every page sits in the same frame:
 
 ### The two moments and the signature
 
-- **The CV changes:** a sheet in the `paper` colour, set like the printed CV, with a soft shadow, the one place where depth is drawn. An added line is underlined in `success`, and a removed line is struck through in `danger`. When the person drops a change, the line it offered turns `ink-muted` and is struck through, and the line that stays in the CV reads plain, as the owner chose on 2026-12-08. Each changed line has a margin mark in `accent` that names the profile entry it comes from, and the switch to keep or drop it.
+- **The CV changes:** a sheet in the `paper` colour, set like the printed CV, with a soft shadow, the one place where depth is drawn. An added line is underlined in `success`, and a removed line is struck through in `danger`. When the person drops a change, a line it would have added turns `ink-muted` and is struck through: the line of a dropped addition, and the new line of a dropped rewrite. A line that stays in the CV reads plain: the line of a dropped removal, and the old line of a dropped rewrite. The owner chose this on 2026-12-08. Each changed line has a margin mark in `accent` that names the profile entry it comes from, and the switch to keep or drop it.
 - **The Ready-to-submit card:** a card in `raised` with a folded corner, from the logo, holding what was filled, a picture of the form, and "Review the form".
 - **The driving mark:** a pill on the browser's toolbar. While the agent drives, it reads "Agent is filling" with the `PenLine` icon. While the person drives, it reads "You have control" with the `Hand` icon. It appears nowhere else.
 
