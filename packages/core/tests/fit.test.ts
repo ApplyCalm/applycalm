@@ -25,7 +25,7 @@ import {
   skipFit,
 } from "../src/fit.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
-import { addEntry, type Entry } from "../src/profile.ts";
+import { addEntry, type Entry, updateEntry } from "../src/profile.ts";
 import {
   answerSite,
   askSite,
@@ -117,8 +117,11 @@ const columns = (folder: string) =>
 void test("the agent reads each CV with the entries it shows, leaving out those kept out of CVs", () =>
   inFolder(async (folder) => {
     const role = await atTime(folder, NOW, addEntry(ROLE));
-    const night = await atTime(folder, NOW, addEntry(KEPT_OUT));
+    const night = await atTime(folder, NOW, addEntry({ ...KEPT_OUT, useInCvs: true }));
     const cv = await atTime(folder, NOW, addCv(cvOf("Maps", [night, role])));
+    // No CV may be saved with an entry kept out of CVs, so the entry is kept out after its CV is
+    // saved, as `updateEntry` alone still lets a caller do. The readers leave such an entry out.
+    await atTime(folder, NOW, updateEntry(night, KEPT_OUT));
     assert.deepEqual(await run(storageLayer(folder), cvsForAgent), [
       {
         id: cv,

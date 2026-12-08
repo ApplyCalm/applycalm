@@ -31,7 +31,8 @@ interface RemovalProps {
   readonly entries?: readonly { readonly id: string; readonly name: string }[];
 }
 
-function Names({ names }: { readonly names: readonly string[] }) {
+/** The names a dialog lists, such as the CVs that lose a row. */
+export function Names({ names }: { readonly names: readonly string[] }) {
   return (
     <ul className="flex list-disc flex-col gap-0.5 ps-5">
       {names.map((name) => (

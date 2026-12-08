@@ -112,7 +112,7 @@ export function profileView(
     studies: rows.filter((row) => row.type === "education").map(studyOf),
     certifications: rows.filter((row) => row.type === "certification").map(certificationOf),
     skills: [...new Set(rows.flatMap((row) => row.skills))],
-    cvs: cvs.map((cv) => ({ name: cv.name, rows: cv.entryIds.map(String) })),
+    cvs: cvs.map((cv) => ({ id: String(cv.id), name: cv.name, rows: cv.entryIds.map(String) })),
   };
   return saved === undefined ? view : { contact: contactOf(saved), ...view };
 }

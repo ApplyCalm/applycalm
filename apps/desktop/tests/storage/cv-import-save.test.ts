@@ -146,6 +146,66 @@ void test("an entry the person unticked is not saved, and no CV shows it", async
   assert.equal(cvs.find((kept) => kept.name === "Design")?.entryIds.length, 3);
 });
 
+/** My profile with the job at Corvid Studio, and its handoff kit as `useInCvs` has it. */
+const heldJob = (folder: string, useInCvs: boolean) =>
+  run(
+    folder,
+    Effect.gen(function* () {
+      const {
+        id: _id,
+        files: _files,
+        ...role
+      } = entry({
+        type: "role",
+        org: "Corvid Studio",
+        title: "Frontend engineer",
+      });
+      const roleId = yield* addEntry({ ...role, useInCvs: true, roleId: null });
+      const {
+        id: _kit,
+        files: _from,
+        ...kit
+      } = entry({
+        org: "Corvid Studio",
+        title: "Design handoff kit",
+      });
+      const kitId = yield* addEntry({ ...kit, useInCvs, roleId });
+      return { roleId, kitId };
+    }),
+  );
+const shownBy = (cvs: readonly { name: string; entryIds: readonly number[] }[], name: string) =>
+  cvs.find((kept) => kept.name === name)?.entryIds;
+
+void test("a CV of the files leaves out an entry My profile keeps out of CVs", async () => {
+  const folder = fresh();
+  const { roleId, kitId } = await heldJob(folder, false);
+  await run(folder, saveImport(PROPOSAL, { ...INPUT, keep: ["zines"] }));
+  const { entries, cvs } = await run(folder, saved);
+  assert.deepEqual(shownBy(cvs, "تصميم"), [roleId]);
+  assert.equal(shownBy(cvs, "Design")?.includes(kitId), false);
+  assert.equal(entries.find((found) => found.id === kitId)?.useInCvs, false);
+});
+
+void test("a CV of the files that names one entry twice shows it once, where it first stands", async () => {
+  const folder = fresh();
+  const { roleId, kitId } = await heldJob(folder, true);
+  // The files give the job a second time, and the CV lists the kit twice.
+  const again = entry({
+    id: "corvid-again",
+    type: "role",
+    org: "Corvid Studio",
+    title: "Frontend engineer",
+  });
+  const proposal: ImportProposal = {
+    cvs: [cv(EN, "en", "+44 7700 900481", ["corvid", "handoff", "corvid-again", "handoff"])],
+    entries: [...PROPOSAL.entries, again],
+  };
+  const input = { ...INPUT, cvs: INPUT.cvs.slice(0, 1), contact: {}, keep: [] };
+  await run(folder, saveImport(proposal, input));
+  const { cvs } = await run(folder, saved);
+  assert.deepEqual(shownBy(cvs, "Design"), [roleId, kitId]);
+});
+
 void test("a choice the files did not offer is refused, and nothing is saved", async () => {
   const folder = fresh();
   const before = { headline: null, notice: null, languages: [], workAuthorization: [] };

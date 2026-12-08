@@ -346,7 +346,7 @@ void test("My profile knows which rows each CV shows, so a removal can name the 
     updatedAt: "2026-12-02T09:30:00.000Z",
   };
   assert.deepEqual(profileView(SAVED, [ORCHARD, PAGES], [cv]).cvs, [
-    { name: "Support", rows: ["1", "3"] },
+    { id: "1", name: "Support", rows: ["1", "3"] },
   ]);
 });
 

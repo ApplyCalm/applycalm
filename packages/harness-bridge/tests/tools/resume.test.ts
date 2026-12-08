@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { addApplication, listApplications, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { skipFit } from "@applycalm/core/fit";
-import { addEntry, type Entry } from "@applycalm/core/profile";
+import { addEntry, type Entry, updateEntry } from "@applycalm/core/profile";
 import { answerSite, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
@@ -70,7 +70,7 @@ async function withRun(body: (run: Run) => Promise<void>) {
   const other = await store(folder, addApplication(UNREAD));
   const application = await store(folder, addApplication(UNREAD));
   const role = await store(folder, addEntry(ROLE));
-  const night = await store(folder, addEntry(KEPT_OUT));
+  const night = await store(folder, addEntry({ ...KEPT_OUT, useInCvs: true }));
   const cv = await store(
     folder,
     addCv({
@@ -82,6 +82,9 @@ async function withRun(body: (run: Run) => Promise<void>) {
       template: "clean-classic",
     }),
   );
+  // No CV may be saved with an entry kept out of CVs, so the entry is kept out after its CV is
+  // saved, as `updateEntry` alone still lets a caller do. The readers leave such an entry out.
+  await store(folder, updateEntry(night, KEPT_OUT));
   const run = await store(folder, startRun(application, "codex"));
   const server = await serveTools(workspaceTools({ folder, application, run }));
   try {

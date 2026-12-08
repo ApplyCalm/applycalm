@@ -65,8 +65,12 @@ export const CertificationSchema = Schema.Struct({
 });
 export type Certification = typeof CertificationSchema.Type;
 
-/** A CV and the rows of the profile it shows, so a removal can name the CVs that lose a row. */
+/**
+ * A CV and the rows of the profile it shows, so a removal, or an entry kept out of CVs, can name
+ * the CVs that lose a row.
+ */
 export const CvUseSchema = Schema.Struct({
+  id: Schema.String,
   name: Schema.String,
   rows: Schema.Array(Schema.String),
 });
@@ -133,6 +137,11 @@ const entryFields = {
   text: Schema.String.check(Schema.isMaxLength(ENTRY_TEXT_MAX)),
   skills: Lines,
   useInCvs: Schema.Boolean,
+  /**
+   * The CVs the person was told will stop showing the entry, when the form keeps it out of CVs.
+   * Left out, they were told of none.
+   */
+  losing: Schema.optionalKey(Schema.Array(Id)),
 };
 
 /**
