@@ -1,0 +1,199 @@
+// The Workspace's message box, built as T3 Code's composer is (docs/T3_FEATURES.md §3): a card
+// that grows with its lines, a foot that ends with the agent picker and a round send button, and
+// Enter that sends. Reviewed on made-up data and through the real app, in English and Arabic.
+// It keeps a picture of each in apps/desktop/dist/e2e/composer for the owner.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts composer
+import assert from "node:assert/strict";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { Page } from "playwright-core";
+import { startFormServer } from "../forms/server.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  openScreen,
+  setPageSize,
+  shown,
+  startApp,
+  watchFront,
+} from "./app.ts";
+import { firstTurnCalls, siteCard } from "./job-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+
+// Made-up data only (AGENTS.md, rule 8).
+const LINK = forms.pageUrl("employer");
+const FORM = forms.pageUrl("greenhouse");
+const LINE = "Lead with the map work.";
+const SIZES = [
+  { width: 1280, height: 800 },
+  { width: 960, height: 640 },
+] as const;
+const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e", "composer");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+
+const boxOf = (page: Page, say: Say) => page.getByRole("textbox", { name: say("composer.label") });
+
+/** What a designer measures on the message box: its field's height, and its foot's two controls. */
+const boxFacts = (page: Page) =>
+  page.evaluate(() => {
+    const field = document.querySelector("#composer");
+    const form = field?.closest("form");
+    const picker = form?.querySelector("[data-part=agent-picker]");
+    const go = [...(form?.querySelectorAll("button") ?? [])].at(-1);
+    if (
+      !(field instanceof HTMLTextAreaElement) ||
+      !(form instanceof HTMLElement) ||
+      !(picker instanceof HTMLElement) ||
+      go === undefined
+    )
+      throw new Error("The page has no message box with an agent picker");
+    const [box, button, pick] = [form, go, picker].map((part) => part.getBoundingClientRect());
+    if (box === undefined || button === undefined || pick === undefined)
+      throw new Error("A part of the message box has no place");
+    const rtl = getComputedStyle(form).direction === "rtl";
+    return {
+      height: field.getBoundingClientRect().height,
+      scrolls: field.scrollHeight > field.clientHeight,
+      round:
+        button.width === button.height &&
+        Number.parseFloat(getComputedStyle(go).borderTopLeftRadius) >= button.width / 2,
+      // The gap from the button to the box's end edge, and from the box's foot.
+      toEnd: Math.round(rtl ? button.left - box.left : box.right - button.right),
+      toFoot: Math.round(box.bottom - button.bottom),
+      // The picker ends the foot's controls, a gap before the button, as T3 Code's model picker.
+      pickerGap: Math.round(rtl ? pick.left - button.right : button.left - pick.right),
+      pickerInFoot: Math.abs(pick.top + pick.height / 2 - (button.top + button.height / 2)) <= 1,
+    };
+  });
+
+const lines = (count: number) => Array.from({ length: count }, () => LINE).join("\n");
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, the message box grows with its lines up to a limit, and its foot ends with the agent picker and a round button`,
+    LIMIT,
+    async () => {
+      const app = await startApp(freshFolder(`composer-box-${language}`), {
+        language,
+        appearance: "light",
+      });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await openScreen(page, "workspace/kestrel/agent");
+        await shown(boxOf(page, say));
+        const empty = await boxFacts(page);
+        assert.deepEqual(
+          {
+            round: empty.round,
+            toEnd: empty.toEnd,
+            toFoot: empty.toFoot,
+            pickerGap: empty.pickerGap,
+            pickerInFoot: empty.pickerInFoot,
+            scrolls: empty.scrolls,
+          },
+          {
+            round: true,
+            toEnd: 9,
+            toFoot: 9,
+            pickerGap: 8,
+            pickerInFoot: true,
+            scrolls: false,
+          },
+        );
+        await boxOf(page, say).fill(lines(5));
+        const five = await boxFacts(page);
+        assert.ok(five.height > empty.height, `${five.height} is not over ${empty.height}`);
+        assert.equal(five.scrolls, false);
+        await boxOf(page, say).fill(lines(40));
+        const forty = await boxFacts(page);
+        assert.ok(forty.height > five.height, `${forty.height} is not over ${five.height}`);
+        assert.ok(forty.height <= 208, `${forty.height} is over the limit of 208`);
+        assert.equal(forty.scrolls, true);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `in ${language}, Shift and Enter start a new line in the message box, and Enter alone sends it`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`composer-enter-${language}`);
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        const box = boxOf(page, say);
+        await shown(box);
+        await box.fill(LINE);
+        await box.press("Shift+Enter");
+        assert.equal(await box.inputValue(), `${LINE}\n`);
+        await box.fill(LINK);
+        await box.press("Enter");
+        await siteCard(page, say, FORM);
+        assert.equal(await boxOf(page, say).inputValue(), "");
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+/** Scrolls the feed back from its end, as a person who reads an earlier entry does. */
+async function readBack(): Promise<void> {
+  const feed = document.querySelector("[data-part=feed]");
+  if (!(feed instanceof HTMLElement)) throw new Error("The page has no feed");
+  await new Promise((resolve) => {
+    feed.addEventListener("scroll", resolve, { once: true });
+    feed.scrollTop = feed.scrollHeight - feed.clientHeight - 300;
+  });
+}
+
+for (const language of ["en", "ar"] as const)
+  for (const appearance of ["light", "dark"] as const)
+    void test(
+      `the message box and Scroll to end pass the design review in ${language}, ${appearance}`,
+      LIMIT,
+      async () => {
+        const app = await startApp(freshFolder(`composer-look-${language}-${appearance}`), {
+          language,
+          appearance,
+        });
+        const say = messagesOf(language);
+        try {
+          const { page } = app;
+          for (const size of SIZES) {
+            const name = `${language}-${appearance}-${size.width}`;
+            await setPageSize(page, size);
+            // An agent at work: Stop takes the send button's place.
+            await openScreen(page, "workspace/kestrel/reading");
+            await shown(page.getByRole("button", { name: say("composer.stop") }));
+            await page.screenshot({ path: join(shots, `${name}-working.png`) });
+            // An agent that waits: Send, three lines written, and the feed read back from its end.
+            await openScreen(page, "workspace/tallbird");
+            await shown(page.getByRole("button", { name: say("composer.send") }));
+            await boxOf(page, say).fill(lines(3));
+            await page.evaluate(readBack);
+            await shown(page.getByRole("button", { name: say("feed.toEnd") }));
+            await page.screenshot({ path: join(shots, `${name}-read-back.png`) });
+          }
+        } finally {
+          await app.close();
+        }
+      },
+    );
+
+void test("the app never came to the front while the tests ran", neverInFront);

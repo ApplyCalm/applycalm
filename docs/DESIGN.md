@@ -184,7 +184,7 @@ The agent pane, from the top:
    - the CV changes: a printed page, with each changed line marked in the margin, a switch for each change, and the profile entry the line comes from;
    - a question card: the question, a suggested draft to edit, "Send answer", and "Save for later applications";
    - the Ready-to-submit card: what was filled, a picture of the form, and "Review the form".
-4. **Message box:** the person writes to the agent. While the agent works, its send button becomes Stop. Under the box, one muted line at 13 px says that what is written goes to the AI provider, as the owner chose on 2026-12-07.
+4. **Message box:** the person writes to the agent, in a box built as T3 Code's composer is, which the owner asked for on 2026-12-08. Its field is two lines tall when empty and grows by a line for each line written, up to 208 px, and then scrolls. Enter sends, and Shift with Enter starts a new line. The box's foot ends with the agent picker and a round send button of 32 px. While the agent works, a round Stop button in the danger colour takes the send button's place, and a round button that queues what the person wrote stands before it. When the person reads back from the feed's end, "Scroll to end" shows over the feed's foot and goes there. Under the box, one muted line at 13 px says that what is written goes to the AI provider, as the owner chose on 2026-12-07.
 
 The CVs and the posting watch add three things to the agent pane:
 
@@ -261,8 +261,9 @@ Save on an entry's form asks in the same dialog when the person unticked its use
 | Answer a question                                | A text box holding the draft, "Send answer", and a "Save for later applications" check box                                                                                         | Question card                                 |
 | Take the browser from the agent, or give it back | "Take control" or "Hand back"                                                                                                                                                      | Browser toolbar, beside the driving mark      |
 | Send a form ApplyCalm held                       | "Send it", which sends that form once                                                                                                                                              | Held-form card                                |
-| Stop the agent                                   | The send button, which reads Stop while the agent works                                                                                                                            | Message box                                   |
-| Write to the agent                               | The message box and its send button                                                                                                                                                | Agent pane, at the bottom                     |
+| Stop the agent                                   | The round Stop button, which takes the send button's place while the agent works                                                                                                   | Message box                                   |
+| Write to the agent                               | The message box, then its send button or Enter                                                                                                                                     | Agent pane, at the bottom                     |
+| Go to the feed's newest entry                    | "Scroll to end", which shows once the feed is read back from its end                                                                                                               | Over the feed's foot                          |
 | Review the filled form                           | "Review the form", which moves the focus to the browser                                                                                                                            | Ready-to-submit card                          |
 | Record that it was sent                          | "Mark as applied", the main action once the form is ready. On a site whose playbook records the submitting request, the application moves by itself when the person presses Submit | Header                                        |
 | Change the status                                | "Move to", a menu of every status                                                                                                                                                  | Header                                        |
@@ -318,7 +319,7 @@ Every large dark area has its red, green and blue within 5 of each other. The ac
 
 ### Corners, spacing and density
 
-- Corners: 4 px on chips, 6 px on controls and rows, 10 px on cards and menus, 14 px on the message box and the printed page.
+- Corners: 4 px on chips, 6 px on controls and rows, 10 px on cards and menus, 14 px on the message box and the printed page. The message box's send, queue and Stop buttons and "Scroll to end" are fully round.
 - Spacing on a 4 px grid. Space inside a group is smaller than space between groups.
 - Heights: 32 px for a sidebar item, 36 px for a button, 40 px for the browser's toolbar, 52 px for a row in the sidebar, 56 px for a row in the Applications list.
 - Panes are divided by a `line` hairline, never by a shadow. Only menus and the sidebar shown over the panes cast a soft neutral shadow.
