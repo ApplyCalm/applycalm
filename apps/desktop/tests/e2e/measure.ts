@@ -140,14 +140,23 @@ export function iconFaults(found: readonly IconFacts[], rtl: boolean): string[] 
   return faults;
 }
 
-/** Each marked part must start as far from the start edge in Arabic as in English. */
+const moved = (arabic: number, english: number) => Math.abs(arabic - english) > 1;
+
+/**
+ * Each marked part must keep one of its edges as far from the page's start in Arabic as in English.
+ * A part at a row's start keeps its start edge, and one at a row's end keeps its end edge, while
+ * the other edge follows the width of its words. A part pinned to one side of the screen keeps
+ * neither. The owner chose either edge on 2026-12-08.
+ */
 export function mirrorFaults(english: readonly Part[], arabic: readonly Part[]): string[] {
   const faults: string[] = [];
   for (const part of english) {
     const other = arabic.find((candidate) => candidate.part === part.part);
     if (other === undefined) faults.push(`The Arabic page has no ${part.part}`);
-    else if (Math.abs(other.start - part.start) > 1)
-      faults.push(`${part.part} starts at ${other.start} in Arabic and ${part.start} in English`);
+    else if (moved(other.start, part.start) && moved(other.end, part.end))
+      faults.push(
+        `${part.part} lies from ${other.start} to ${other.end} in Arabic and from ${part.start} to ${part.end} in English`,
+      );
   }
   return faults;
 }

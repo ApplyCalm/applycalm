@@ -141,7 +141,7 @@ Each line is a fault that fails the pass:
 - More than one current entry in a menu or a tab row.
 - Any finding of the accessibility scanner.
 - A console error, or a request that fails.
-- On an Arabic page, an element that is not mirrored from its place on the English page, or a pointing icon that is not flipped.
+- On an Arabic page, an element that is not mirrored from its place on the English page, or a pointing icon that is not flipped. A marked part is mirrored when its start edge or its end edge sits as far from the page's start as in English, since the other edge follows the width of its words (owner, 2026-12-08).
 - A picture that differs from the one the owner approved in `docs/design/approved/`, or a page with no approved picture. A pixel counts as changed when a channel differs by more than 2 levels of 255, because the antialiased end of a border came out 1 or 2 levels apart in one run of four. Before each picture the pass stops every animation at its first frame and hides scrollbars, which macOS shows for a moment after a scroll. The owner chose this on 2026-12-01, and the pictures are replaced only with the owner's yes. After a pass, also one that failed, `apps/desktop/dist/e2e/shots/review.html` shows every picture that waits, by screen: a changed one beside its approved picture, with the two laid over each other, and a new one alone. The owner chose the page on 2026-12-07.
 
 ### What the design review finds

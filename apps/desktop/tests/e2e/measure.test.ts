@@ -133,6 +133,18 @@ void test("a part that starts elsewhere in Arabic than in English is a fault", (
   assert.equal(mirrorFaults(english, []).length, 1);
 });
 
+// The owner chose either edge on 2026-12-08: a part at a row's end keeps its end edge, and its
+// start edge follows the width of its words.
+void test("a part that keeps its end edge in Arabic is mirrored, whatever its width", () => {
+  const english = [{ part: "agent-picker", start: 39, end: 293 }];
+  assert.deepEqual(mirrorFaults(english, [{ part: "agent-picker", start: 34, end: 293 }]), []);
+  assert.deepEqual(mirrorFaults(english, [{ part: "agent-picker", start: 34, end: 294 }]), []);
+  // Pinned to the left of a 960 px page in both languages, it keeps neither edge.
+  assert.equal(mirrorFaults(english, [{ part: "agent-picker", start: 667, end: 921 }]).length, 1);
+  // Moved by its width alone, it keeps neither edge either.
+  assert.equal(mirrorFaults(english, [{ part: "agent-picker", start: 34, end: 288 }]).length, 1);
+});
+
 void test("a popup over the browser's page is a fault", () => {
   const page = { x: 600, y: 80, width: 680, height: 720 };
   assert.equal(popupFaults([{ x: 500, y: 100, width: 200, height: 100 }], page).length, 1);
