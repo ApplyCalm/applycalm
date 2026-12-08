@@ -19,6 +19,7 @@ const tab = (address: string, title: string, failed?: string, loading = false): 
   ...(failed === undefined ? {} : { failed }),
   tabs: [{ title, address }],
   shown: 0,
+  look: "system",
 });
 
 /** Presses Save this job on `current`, and notes what it started and whom it told. */

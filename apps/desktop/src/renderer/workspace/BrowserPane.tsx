@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BookmarkPlus,
   BookOpen,
+  EllipsisVertical,
   Globe,
   Hand,
   PenLine,
@@ -154,6 +155,7 @@ export function NewBrowserPane() {
         <AddressField />
         <DrivingMark agent={false} />
         <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} disabled />
+        <IconButton icon={EllipsisVertical} name={t("browser.more")} disabled />
       </div>
       <NoPage />
     </section>
@@ -200,6 +202,7 @@ export function BrowserPane({ application }: { readonly application: Application
           </Button>
         ) : null}
         <IconButton icon={BookmarkPlus} name={t("browser.saveJob")} />
+        <IconButton icon={EllipsisVertical} name={t("browser.more")} />
       </div>
       {application.page === undefined ? <NoPage /> : <WebPage page={application.page} />}
     </section>

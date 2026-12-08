@@ -13,6 +13,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import {
   AddressTextSchema,
   type Bounds,
+  LookSchema,
   PlaceSchema,
   TabIndexSchema,
   toWindowPixels,
@@ -82,6 +83,9 @@ export function serveBrowser(window: BrowserWindow, options: BrowserOptions): Se
   handle(window, CHANNELS.reload, Schema.Undefined, () => byPerson(() => tab?.reload()));
   handle(window, CHANNELS.showTab, TabIndexSchema, (index) => tab?.show(index));
   handle(window, CHANNELS.closeTab, TabIndexSchema, (index) => tab?.close(index));
+  handle(window, CHANNELS.setTabLook, LookSchema, (look) => tab?.look(look));
+  // The picture goes to the app's own page alone, and is written nowhere.
+  handle(window, CHANNELS.pictureTab, Schema.Undefined, async () => (await tab?.picture()) ?? null);
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   return { tab: () => made().page, currentTab: () => latest };
 }

@@ -21,6 +21,9 @@ export const AddressTextSchema = Schema.String.check(Schema.isMaxLength(2048));
 /** A tab's place in the strip. No person keeps a hundred tabs, so a larger one is a mistake. */
 export const TabIndexSchema = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 99 }));
 
+/** The look of a tab's pages: the app's own appearance, or Light or Dark for that tab alone. */
+export const LookSchema = Schema.Literals(["system", "light", "dark"]);
+
 /** What the page shows of the tabs: the tab on show, and the name of each. */
 export const TabStateSchema = Schema.Struct({
   address: Schema.String,
@@ -34,13 +37,19 @@ export const TabStateSchema = Schema.Struct({
   tabs: Schema.Array(Schema.Struct({ title: Schema.String, address: Schema.String })),
   /** The tab on show, by its place in `tabs`. */
   shown: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  /** The look of the tab on show. */
+  look: LookSchema,
 });
 
 export type Bounds = typeof BoundsSchema.Type;
 export type TabState = typeof TabStateSchema.Type;
+export type Look = typeof LookSchema.Type;
 
 /** Throws when the value is not a whole tab state. */
 export const parseTabState = Schema.decodeUnknownSync(TabStateSchema);
+
+/** A picture of the page on show, a PNG in base64, or null when the tab has none to give. */
+export const parsePicture = Schema.decodeUnknownSync(Schema.NullOr(Schema.String));
 
 /**
  * The page measures in its own pixels, which the window's zoom scales, and the tab is placed in

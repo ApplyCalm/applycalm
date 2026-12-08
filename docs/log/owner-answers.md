@@ -484,3 +484,11 @@ Claude's choices under Question 68:
 - A tab a page opens takes the look of the tab that opened it. T3 Code has no such tabs. An employer's sign-in window that turned light beside a dark form would read as a fault.
 - A tab on System has no debugger of the app's on it between the agent's reads, as before. T3 Code keeps its debugger attached to every tab. ApplyCalm attaches only for a look of Light or Dark, so a page on System sees what it saw before this work.
 - The More menu starts with Appearance alone. T3 Code's other items, such as find on page, zoom and clearing cookies, are rows of their own in docs/t3 and come with Next 138.
+- The menu and the Settings default look are two branches, the menu first.
+- A look chosen in the menu closes the menu, so the live page shows in its new look. T3 Code keeps its menu open, beside a page that is live. ApplyCalm's menu lies over a still picture, which would go on showing the old look.
+- The first look is named "Same as the app", where T3 Code says "System". A tab on that look follows ApplyCalm's own appearance from Settings, which may differ from the operating system's.
+- More is off until a page is open, as there is no tab to change before that.
+- When no page is drawn, as after "This page did not open", the menu opens with no picture under it. A tab whose renderer crashed has no picture to give either, and the menu then opens over an empty area. The first is tested in the app, and the second in the engine alone.
+- A picture that fails shows as "The browser did not answer", as a failed Back does, and no menu opens. That notice stays until the person next opens an address or comes back to the Workspace, which is how the pane treats every failed call today. No test makes a picture fail.
+- When the tab shows another page while the menu is open, the picture of the page before is dropped and the menu stays open.
+- The first look of a submenu lies on the line of the row that opened it, by an offset of 5 pixels, the menu's padding and border, as T3 Code's `MenuSubPopup` has it. It is a number in `LiveMore.tsx` and no token, because no token is 5 pixels.

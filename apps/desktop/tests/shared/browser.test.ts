@@ -47,6 +47,7 @@ void test("a tab's state is read whole, or not at all", () => {
     loading: false,
     tabs: [{ title: "Support Engineer", address: "https://jobs.example.test/" }],
     shown: 0,
+    look: "system",
   };
   assert.deepEqual(parseTabState(state), state);
   assert.deepEqual(parseTabState({ ...state, failed: "ERR_NAME_NOT_RESOLVED" }), {

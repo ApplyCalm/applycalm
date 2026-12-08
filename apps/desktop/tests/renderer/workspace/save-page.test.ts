@@ -13,6 +13,7 @@ const tab = (address: string, failed?: string, loading = false): TabState => ({
   ...(failed === undefined ? {} : { failed }),
   tabs: [{ title: "Job", address }],
   shown: 0,
+  look: "system",
 });
 
 void test("canSavePage enables Save this job only for loaded http and https pages while idle", () => {

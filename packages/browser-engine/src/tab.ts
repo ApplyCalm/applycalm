@@ -19,7 +19,7 @@ import {
 } from "electron";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { registerChildTab } from "./child-tabs.ts";
-import { lookOf, setLook } from "./look.ts";
+import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { frameWatchOf } from "./frames.ts";
 import { type Answer, cancelForm, type FormWatch, followForms, holdForm, passes } from "./held.ts";
 import { refusePost } from "./posts.ts";
@@ -48,6 +48,8 @@ export interface TabState {
   readonly tabs: readonly TabName[];
   /** The tab on show, by its place in `tabs`. */
   readonly shown: number;
+  /** The look of the tab on show: the app's own appearance, or Light or Dark for this tab. */
+  readonly look: Look;
 }
 
 /** Where the view sits in the window, in the window's own pixels. */
@@ -72,6 +74,10 @@ export interface BrowserTab {
   readonly show: (index: number) => void;
   /** Closes the tab at `index`, one a page opened. The first tab stays. */
   readonly close: (index: number) => void;
+  /** Sets the look of the tab on show, and ends once its page is told (look.ts). */
+  readonly look: (look: Look) => Promise<void>;
+  /** A picture of the page on show, a PNG in base64, or none when it has no page to draw. */
+  readonly picture: () => Promise<string | undefined>;
 }
 
 /** Where the tab saves a file a page downloads while it comes, and what follows once it ends. */
@@ -239,6 +245,7 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
       address: webContents.getURL(),
     })),
     shown: tabs.shown,
+    look: lookOf(page),
   };
 }
 
@@ -422,5 +429,10 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     close: (index) => {
       if (index > 0) tabs.views[index]?.webContents.close();
     },
+    look: async (look) => {
+      await setLook(shownPage(tabs) ?? page, look);
+      report(tabs);
+    },
+    picture: () => pictureOf(shownPage(tabs) ?? page),
   };
 }
