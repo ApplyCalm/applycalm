@@ -1,7 +1,7 @@
 // What the preload script gives the page, and the IPC channels behind it.
 import type { AnswerEdit, SavedAnswer } from "./answers.ts";
 import type { ListedApplication } from "./applications.ts";
-import type { Bounds, TabState } from "./browser.ts";
+import type { Bounds, Look, TabState } from "./browser.ts";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { CvRow } from "./cvs.ts";
 import type { ErrorsSeen } from "./errors.ts";
@@ -77,6 +77,8 @@ export const CHANNELS = {
   reload: "browser:reload",
   showTab: "browser:show-tab",
   closeTab: "browser:close-tab",
+  setTabLook: "browser:set-look",
+  pictureTab: "browser:picture",
   tabState: "browser:state",
   getTabState: "browser:get-state",
   getProfile: "profile:get",
@@ -150,6 +152,14 @@ export interface ApplyCalmBridge {
   readonly showTab: (index: number) => Promise<void>;
   /** Closes the tab at this place in the strip, one a page opened. */
   readonly closeTab: (index: number) => Promise<void>;
+  /** Sets the look of the tab on show: the app's own appearance, Light or Dark. */
+  readonly setTabLook: (look: Look) => Promise<void>;
+  /**
+   * A picture of the page on show as it is drawn now, a PNG in base64, or undefined when the tab
+   * has none. It may show what the person typed, so it stays in the page's memory and no longer
+   * than the menu it lies under.
+   */
+  readonly pictureTab: () => Promise<string | undefined>;
   /** Calls `listener` with each change of the tab, and returns the way to stop. */
   readonly onTabState: (listener: (state: TabState) => void) => () => void;
   /** The tab's state now, or undefined before its first page. */

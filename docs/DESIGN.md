@@ -195,8 +195,8 @@ The CVs and the posting watch add three things to the agent pane:
 The browser pane, from the top:
 
 1. **Tabs:** this application's tabs only, and a new-tab button.
-2. **Toolbar:** back, forward, reload, the address with the domain in full ink and the path muted, then the driving mark, "Take control" or "Hand back", and "Save this job".
-3. **The page.** It is a native view (ARCHITECTURE §4), so nothing the app draws can lie over it. A menu or a tooltip of the browser's toolbar opens downward only as far as the toolbar, or toward the agent pane, and the sidebar shown over the panes at the smallest size stays within the width of the sidebar and the agent pane.
+2. **Toolbar:** back, forward, reload, the address with the domain in full ink and the path muted, then the driving mark, "Take control" or "Hand back", "Save this job" and, last, More, where T3 Code has it. More opens a menu, and its Appearance gives the tab's pages the app's own look, Light or Dark.
+3. **The page.** It is a native view (ARCHITECTURE §4), so nothing the app draws can lie over it. The More menu is the one thing that opens over the page's place, and it opens over a still picture: the app takes a picture of the page, shows it where the page is and hides the native view until the menu closes. The picture may show what the person typed, so it stays in the app's own page for as long as the menu is open and is written nowhere. The owner chose this on 2026-12-08. Any other menu and every tooltip of the browser's toolbar opens downward only as far as the toolbar, or toward the agent pane, and the sidebar shown over the panes at the smallest size stays within the width of the sidebar and the agent pane.
 
 After the person marks it as applied, the application shows the CV that was sent, the answers given, the archived job description and the activity, and offers no action that would change them.
 
@@ -205,7 +205,7 @@ After the person marks it as applied, the application shows the CV that was sent
 "Add job" on Applications opens the Workspace with no application open, as T3 Code opens a new thread. The owner approved it on 2026-12-01.
 
 - **Agent pane:** the header says "New application". The feed is empty. Above the message box, "Add a job" lists the three ways of PRD Journey B with their icons, then says that the agent first looks for the employer's own page and shows its address before it types anything. The message box asks for a job link, or a company and role, and carries the same line under it as an open application's.
-- **Browser:** one new tab, driven by the person. Back, forward, reload and "Save this job" are off. The address is a field the person types into. With no page open, the app draws "No page open" where the page will be, because the native view comes only with a page.
+- **Browser:** one new tab, driven by the person. Back, forward, reload, "Save this job" and More are off. The address is a field the person types into. With no page open, the app draws "No page open" where the page will be, because the native view comes only with a page.
 - No row of "Working on" is open.
 
 ### A first run

@@ -6,6 +6,7 @@ import { Schema } from "effect";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
+import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
 import { canSavePage } from "./save-page.ts";
 
 /**
@@ -23,9 +24,18 @@ function useTabState(onTrouble: () => void): TabState | undefined {
   return state;
 }
 
-/** Keeps the native view over `area`, and hides it when the area leaves the page. */
-function usePlacement(area: RefObject<HTMLDivElement | null>, onTrouble: () => void): void {
+/**
+ * Keeps the native view over `area`, and hides it when the area leaves the page, and while the
+ * More menu lies over a still picture of the page.
+ */
+function usePlacement(
+  area: RefObject<HTMLDivElement | null>,
+  more: More,
+  onTrouble: () => void,
+): void {
+  const { open, onPlaced } = more;
   useEffect(() => {
+    if (open) return undefined;
     const element = area.current;
     if (element === null) throw new Error("The page area is not on the page");
     const place = () => {
@@ -37,7 +47,7 @@ function usePlacement(area: RefObject<HTMLDivElement | null>, onTrouble: () => v
           width: Math.round(box.width),
           height: Math.round(box.height),
         })
-        .catch(onTrouble);
+        .then(onPlaced, onTrouble);
     };
     const watch = new ResizeObserver(place);
     watch.observe(element);
@@ -48,7 +58,7 @@ function usePlacement(area: RefObject<HTMLDivElement | null>, onTrouble: () => v
       removeEventListener("resize", place);
       window.applycalm.placeBrowser(null).catch(onTrouble);
     };
-  }, [area, onTrouble]);
+  }, [area, open, onPlaced, onTrouble]);
 }
 
 interface AddressProps {
@@ -117,26 +127,45 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
   );
 }
 
+/** Whether the native view has a place on the page: a page is open, and nothing is said instead. */
+const hasPlace = (state: TabState | undefined, trouble: boolean): boolean =>
+  !trouble && state !== undefined && state.failed === undefined;
+
 interface PageAreaProps {
   readonly state: TabState | undefined;
   readonly trouble: boolean;
+  readonly more: More;
   readonly onTrouble: () => void;
 }
 
 /** The page area: the native view's place once a page is open, or what the app says instead. */
-function PageArea({ state, trouble, onTrouble }: PageAreaProps) {
+function PageArea({ state, trouble, more, onTrouble }: PageAreaProps) {
   const { t } = useTranslation();
   if (trouble) return <NoPage text={t("browser.trouble")} />;
   if (state === undefined) return <NoPage />;
   if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
-  return <Placed onTrouble={onTrouble} />;
+  return <Placed more={more} onTrouble={onTrouble} />;
 }
 
-/** The place the native view covers. The view hides when this leaves the page. */
-function Placed({ onTrouble }: { readonly onTrouble: () => void }) {
+interface PlacedProps {
+  readonly more: More;
+  readonly onTrouble: () => void;
+}
+
+/**
+ * The place the native view covers. The view hides when this leaves the page. Under the view lies
+ * the still picture of the page, which shows while the More menu is open.
+ */
+function Placed({ more, onTrouble }: PlacedProps) {
   const area = useRef<HTMLDivElement>(null);
-  usePlacement(area, onTrouble);
-  return <div ref={area} data-part="page" className="min-h-0 flex-1 bg-paper" />;
+  usePlacement(area, more, onTrouble);
+  return (
+    <div ref={area} data-part="page" className="relative min-h-0 flex-1 bg-paper">
+      {more.still === undefined ? null : (
+        <img alt="" data-part="still" src={more.still} className="absolute inset-0 size-full" />
+      )}
+    </div>
+  );
 }
 
 /** Take control while the agent fills, or Hand back once the person drives (ARCHITECTURE §4.3). */
@@ -262,6 +291,8 @@ export function LiveBrowserPane({
   const onAnswer = useCallback(() => setTrouble(false), []);
   const state = useTabState(onTrouble);
   const open = state !== undefined;
+  const tab = `${state?.shown ?? 0} ${state?.address ?? ""}`;
+  const more = useMore(hasPlace(state, trouble), tab, onTrouble);
   return (
     <section
       data-part="browser"
@@ -300,8 +331,9 @@ export function LiveBrowserPane({
         <DrivingMark agent={agent} reads={reads} />
         {control === undefined ? null : <ControlButton control={control} />}
         <SaveJobButton state={state} busy={agent || reads || busy} onTrouble={onTrouble} />
+        <MoreMenu look={state?.look} more={more} onTrouble={onTrouble} />
       </div>
-      <PageArea state={state} trouble={trouble} onTrouble={onTrouble} />
+      <PageArea state={state} trouble={trouble} more={more} onTrouble={onTrouble} />
     </section>
   );
 }

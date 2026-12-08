@@ -47,6 +47,7 @@ const PAGES = {
   openings: {},
   "mail-us": {},
   "who-asks": {},
+  "told-scheme": {},
   consent: {},
   "new-window": { action: "/applications" },
   "choice-posts": { action: "/applications" },
