@@ -17,10 +17,21 @@ const REMOVED = "text-danger line-through decoration-danger";
 // A line the person dropped is quieter, and still struck, so the page shows what was offered.
 const DROPPED = "text-ink-muted line-through decoration-line-strong";
 
-function Marked({ line, change }: { readonly line: CvLine; readonly change: Change }) {
+/** The line a change offers: an insertion while it is kept, and a struck line once dropped. */
+function Offered({ text, kept, lay }: { text: string; kept: boolean; lay: string }) {
+  const { t } = useTranslation();
   // no-underline would take a dropped line's strike away too, so only a kept line has it.
-  const added = change.kept ? `no-underline ${ADDED}` : DROPPED;
-  if (change.kind === "added") return <ins className={added}>{line.text}</ins>;
+  if (kept) return <ins className={`${lay} no-underline ${ADDED}`}>{text}</ins>;
+  // Nothing is inserted, and a strike says nothing aloud, so the line says that it is dropped.
+  return (
+    <span className={`${lay} ${DROPPED}`}>
+      <span className="sr-only">{t("cv.droppedLine")}</span> {text}
+    </span>
+  );
+}
+
+function Marked({ line, change }: { readonly line: CvLine; readonly change: Change }) {
+  if (change.kind === "added") return <Offered text={line.text} kept={change.kept} lay="" />;
   // A line that stays in the CV reads plain: the one a dropped removal or a dropped rewrite leaves.
   const Old = change.kept ? "del" : "span";
   const removed = change.kept ? REMOVED : "";
@@ -28,7 +39,7 @@ function Marked({ line, change }: { readonly line: CvLine; readonly change: Chan
   return (
     <>
       <Old className={`block ${removed}`}>{line.was}</Old>
-      <ins className={`block ${added}`}>{line.text}</ins>
+      <Offered text={line.text} kept={change.kept} lay="block" />
     </>
   );
 }
