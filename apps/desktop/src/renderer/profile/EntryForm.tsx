@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { isolated } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { Entry, EntryInput, Job } from "../../shared/profile.ts";
 import { askedAbout } from "./keep-out.ts";
@@ -76,7 +77,7 @@ export function EntryForm(props: EntryFormProps) {
         removing={removing}
         id={entry.id}
         label={t("entry.remove")}
-        title={t("remove.title", { name: entry.name })}
+        title={t("remove.title", { name: isolated(entry.name) })}
       />
     );
   return (

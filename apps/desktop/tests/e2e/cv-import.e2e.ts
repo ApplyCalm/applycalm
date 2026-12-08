@@ -16,6 +16,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { isolated } from "../../src/renderer/format.ts";
 import { dropFile } from "./cv-drop.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -215,7 +216,8 @@ async function removeStudy(page: Page, say: Say): Promise<void> {
     .click();
   await page.getByRole("link", { name: say("profile.editEntry", { entry: STUDY }) }).click();
   await page.getByRole("button", { name: say("study.remove") }).click();
-  const dialog = page.getByRole("alertdialog", { name: say("remove.title", { name: STUDY }) });
+  const title = say("remove.title", { name: isolated(STUDY) });
+  const dialog = page.getByRole("alertdialog", { name: title, exact: true });
   await shown(dialog.getByText(say("remove.cvs")), { timeout: STEP_MS });
   assert.deepEqual(await dialog.locator("li").allInnerTexts(), ["Support"]);
   await dialog.getByRole("button", { name: say("remove.confirm") }).click();

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
+import { isolated } from "../../src/renderer/format.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -60,7 +61,11 @@ async function removeJob(page: Page, say: Say): Promise<void> {
   const role = { role: "Support engineer", company: "Orchard Lane Ltd" };
   await page.getByRole("link", { name: say("profile.editJob", role) }).click();
   await page.getByRole("button", { name: say("job.remove") }).click();
-  const dialog = page.getByRole("alertdialog", { name: say("remove.jobTitle", role) });
+  const named = { role: isolated(role.role), company: isolated(role.company) };
+  const dialog = page.getByRole("alertdialog", {
+    name: say("remove.jobTitle", named),
+    exact: true,
+  });
   await shown(dialog);
   assert.deepEqual(await dialog.locator("li").allInnerTexts(), ["Help pages"]);
   await shown(dialog.getByText(say("remove.noCvs")));

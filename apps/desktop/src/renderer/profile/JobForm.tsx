@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { isolated } from "../format.ts";
 import type { Job, JobInput } from "../../shared/profile.ts";
 import { CheckboxField, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
@@ -28,7 +29,7 @@ export function JobForm({ route, state, job, save, removing }: JobFormProps) {
         removing={removing}
         id={job.id}
         label={t("job.remove")}
-        title={t("remove.jobTitle", { role: job.role, company: job.company })}
+        title={t("remove.jobTitle", { role: isolated(job.role), company: isolated(job.company) })}
         entries={job.entries}
       />
     );
