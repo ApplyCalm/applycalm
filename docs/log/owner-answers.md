@@ -453,3 +453,7 @@ Answer, on 2026-12-08: In the CV turn. The first turn keeps `ac_send_to_user` al
 On 2026-12-08 the owner put the Workspace's thread beside T3 Code's and found ours poor: the message box, no attachments, no find in thread and no turn rail. What does the thread follow? (Question 62)
 
 Answer, on 2026-12-08: T3 Code's UI, from its source. The owner had said so many times. Each part of the thread, the message box and the panes is built with T3 Code's source file open, and a part T3 Code has gets a row in `docs/T3_FEATURES.md` and is built. Claude put this work ahead of the rest of the security scan's findings, and the owner can change that order.
+
+On 2026-12-08 the owner asked why the built-in browser is not dark in a dark app, and found the list of T3 Code's features too thin. What does the feature map hold, and what does the tab's appearance follow? (Question 63)
+
+Answer, on 2026-12-08: Work on the thread stops until the latest T3 Code is cloned and scanned for every feature, the gaps against ApplyCalm's code are found and the map is brought up to date. The scan is in `docs/t3`, and the map keeps the decisions. The tab follows the app's appearance, and the person can change it for a tab as in T3 Code. Claude gave the tab's appearance Phase 1 in section 7 of the map from these words, and the owner can change that.
