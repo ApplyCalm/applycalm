@@ -2,7 +2,12 @@
 // found and the site it asks the person to confirm (ARCHITECTURE §5 and §6.2).
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { ApplicationRoute, type ApplicationStatus, AT_WORK } from "./applications.ts";
+import {
+  ApplicationRoute,
+  type ApplicationStatus,
+  AT_WORK,
+  keepFoundLink,
+} from "./applications.ts";
 import { RunEndNote, RunEvent, type RunEventInput } from "./run-events.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -139,6 +144,24 @@ export const addRunEvent = (id: number, event: RunEventInput) =>
     yield* sql.withTransaction(
       Effect.andThen(atWork(id), append(id, [{ ...event, at: happened }])),
     );
+  });
+
+/**
+ * Keeps `link`, the page the search turn of run `run` found, as the application's link and as a
+ * step of that run, both or neither. Answers the link the application has then: one an earlier
+ * search kept stays, and this run gets no step.
+ */
+export const keepFound = (application: number, run: number, link: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const { host, pathname } = new URL(link);
+    const keeping = Effect.gen(function* () {
+      const kept = yield* keepFoundLink(application, link);
+      if (!kept.fresh) return kept.link;
+      yield* addRunEvent(run, { kind: "step", step: "foundJob", detail: `${host}${pathname}` });
+      return kept.link;
+    });
+    return yield* sql.withTransaction(keeping);
   });
 
 /**

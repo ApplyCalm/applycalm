@@ -3,9 +3,8 @@
 // starts nothing.
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { addApplication } from "@applycalm/core/applications";
-import { keepMessage } from "@applycalm/core/messages";
+import { startFromWords } from "@applycalm/core/messages";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
-import { Effect } from "effect";
 import { sentJob } from "../shared/sent-job.ts";
 import { type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
 
@@ -56,14 +55,7 @@ export async function startSent(next: NextTurns, sent: string): Promise<StartRes
   const job = sentJob(sent);
   if (job.kind === "none") return { kind: "notLink" };
   if (job.kind === "link") return startJob(next, job.link);
-  const named = { company: null, roleTitle: null, location: null, sourceUrl: null };
-  const application = await next.workspace(
-    Effect.gen(function* () {
-      const id = yield* addApplication({ ...named, status: "in_progress" });
-      yield* keepMessage(id, job.words);
-      return id;
-    }),
-  );
+  const application = await next.workspace(startFromWords(job.words));
   void searchThenJob(next, application);
   return { kind: "started", application };
 }

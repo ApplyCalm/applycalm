@@ -11,6 +11,7 @@ import {
   confirmedHosts,
   endRun,
   endWorkingRuns,
+  keepFound,
   AskChanged,
   NoSiteAsked,
   RouteNeedsAddress,
@@ -392,4 +393,28 @@ void test("a route on the employer's site with no address is refused, and nothin
     assert.deepEqual(await applyUrl(folder), [{ route: null, applyUrl: null }]);
     const [kept] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(kept?.events, []);
+  }));
+
+void test("a found link is kept with its step or not at all, and an earlier search's link stays", () =>
+  inFolder(async (folder) => {
+    const layer = storageLayer(folder);
+    const application = await run(layer, addApplication({ ...KESTREL, sourceUrl: null }));
+    const first = await run(layer, startRun(application, "codex"));
+    const found = "https://kestrelmaps.example/careers/frontend-maps";
+    // A step that cannot be kept, here of a run that does not exist, keeps no link either.
+    const missing = await run(layer, Effect.flip(keepFound(application, first + 1, found)));
+    assert.ok(missing instanceof RunNotFound);
+    assert.equal((await run(layer, listApplications))[0]?.sourceUrl, null);
+    assert.equal(await run(layer, keepFound(application, first, found)), found);
+    await run(layer, endRun(first, "ended"));
+    // A later search of the same application answers the link kept first, and adds no step.
+    const second = await run(layer, startRun(application, "codex"));
+    assert.equal(await run(layer, keepFound(application, second, FORM)), found);
+    assert.equal((await run(layer, listApplications))[0]?.sourceUrl, found);
+    const steps = (await run(layer, runsOf(application))).map((each) =>
+      each.events.flatMap((event) =>
+        event.kind === "step" ? [`${event.step} ${event.detail}`] : [],
+      ),
+    );
+    assert.deepEqual(steps, [["foundJob kestrelmaps.example/careers/frontend-maps"], []]);
   }));

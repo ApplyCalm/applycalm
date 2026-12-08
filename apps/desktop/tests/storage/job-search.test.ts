@@ -36,7 +36,12 @@ async function searching(name: string) {
     const events = (await workspace(runsOf(application))).flatMap((each) => each.events);
     return { link: stored?.sourceUrl, steps: events.filter((event) => event.kind === "step") };
   };
-  return { scope, run, kept, changed };
+  // A later search of the same application, as a Try again pressed while the first one ends.
+  const again = async () => ({
+    scope: searchScope(next, application, WORDS),
+    run: await workspace(startRun(application, "codex")),
+  });
+  return { scope, run, kept, changed, again };
 }
 
 void test("the turn is told the person's words, and nothing else of theirs", async () => {
@@ -77,4 +82,20 @@ void test("a turn whose searches listed nothing ends saying that, with no link",
   await scope.search.said(POSTING);
   assert.deepEqual(await scope.search.settle(run), { kind: "ended", reason: "noResults" });
   assert.deepEqual(await kept(), { link: null, steps: [] });
+});
+
+void test("a search of an application that has a link by then answers that link, and adds no step", async () => {
+  const { scope, run, kept, again } = await searching("twice");
+  await scope.search.found([POSTING]);
+  await scope.search.said(POSTING);
+  assert.equal(await scope.search.settle(run), undefined);
+  const later = await again();
+  await later.scope.search.found([BOARD]);
+  await later.scope.search.said(BOARD);
+  assert.equal(await later.scope.search.settle(later.run), undefined);
+  const { link, steps } = await kept();
+  assert.equal(link, POSTING);
+  assert.equal(steps.length, 1);
+  // The turn that follows reads the application's link, not the page this search named.
+  assert.equal(later.scope.search.link(), POSTING);
 });

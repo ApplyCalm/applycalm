@@ -2,9 +2,15 @@
 // which every later turn of the application reads.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addApplication, ApplicationNotFound } from "../src/applications.ts";
-import { keepMessage, messagesOf, toldMessages } from "../src/messages.ts";
-import { startRun } from "../src/runs.ts";
+import { addApplication, ApplicationNotFound, listApplications } from "../src/applications.ts";
+import {
+  keepMessage,
+  messagesOf,
+  startFromWords,
+  startsOnMessage,
+  toldMessages,
+} from "../src/messages.ts";
+import { endRun, keepFound, startRun } from "../src/runs.ts";
 import { atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
@@ -67,4 +73,60 @@ void test("a message is new to the next turn only, the first that starts after i
       messages: [LEAD, ARABIC],
       newMessages: [],
     });
+  }));
+
+const WORDS = "Kestrel Maps, frontend engineer";
+
+void test("an application started from words has no link, and the words as its first message", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, startFromWords(WORDS));
+    assert.deepEqual(await inStore(folder, messagesOf(application)), [
+      { text: WORDS, sentAt: iso(NOW) },
+    ]);
+    const [kept] = await inStore(folder, listApplications);
+    assert.deepEqual([kept?.id, kept?.sourceUrl, kept?.status], [application, null, "in_progress"]);
+  }));
+
+void test("a search reads no message, so one sent before the page was found is new to the turn that reads it", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, startFromWords(WORDS));
+    const first = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    const noPage = { kind: "ended", reason: "noPage" } as const;
+    await atTime(folder, NOW + MINUTE, endRun(first, "failed", noPage));
+    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, LEAD));
+    const second = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
+    const found = "https://kestrelmaps.example/careers/frontend-maps";
+    await atTime(folder, NOW + 3 * MINUTE, keepFound(application, second, found));
+    await atTime(folder, NOW + 3 * MINUTE, endRun(second, "ended"));
+    // The search read the starting words. The later message is new: no turn has read it.
+    assert.deepEqual(await inStore(folder, toldMessages(application)), {
+      messages: [WORDS, LEAD],
+      newMessages: [LEAD],
+    });
+    await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    assert.deepEqual(await inStore(folder, toldMessages(application)), {
+      messages: [WORDS, LEAD],
+      newMessages: [],
+    });
+  }));
+
+void test("a message starts a search only when the application never began one", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, startFromWords(WORDS));
+    const starts = () => inStore(folder, startsOnMessage(application));
+    // The app owes the search, as after a quit before it began, and nothing else could start it.
+    assert.equal(await starts(), true);
+    const searched = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, endRun(searched, "failed", { kind: "ended", reason: "noPage" }));
+    // Try again repeats a search that ran, and a message does not.
+    assert.equal(await starts(), false);
+    const again = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW,
+      keepFound(application, again, "https://kestrelmaps.example/careers/frontend-maps"),
+    );
+    await atTime(folder, NOW, endRun(again, "ended"));
+    // With the link kept, the first turn is due, and a message starts it.
+    assert.equal(await starts(), true);
   }));

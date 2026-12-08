@@ -2,9 +2,8 @@
 // is told, what the run hears of it, and what its answer becomes. The address it ends with is the
 // job's link only when a search of the turn listed that exact address (owner, 2026-12-08).
 import { addressToOpen } from "@applycalm/browser-engine/address";
-import { keepFoundLink } from "@applycalm/core/applications";
 import type { RunEndNote } from "@applycalm/core/run-events";
-import { addRunEvent } from "@applycalm/core/runs";
+import { keepFound } from "@applycalm/core/runs";
 import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
 import { searchTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { SENT_MAX } from "../shared/sent-job.ts";
@@ -48,7 +47,7 @@ export interface SearchScope {
      * run `run`, or gives the note that run ends early with.
      */
     readonly settle: (run: number) => Promise<RunEndNote | undefined>;
-    /** The link the turn's page was kept as, if it named one. */
+    /** The application's link once the turn named a page: that page, or one kept before it. */
     readonly link: () => string | undefined;
   };
 }
@@ -76,11 +75,8 @@ export function searchScope(
       settle: async (run) => {
         const page = answeredPage(heard.answer, listed);
         if (page.kind !== "found") return { kind: "ended", reason: page.kind };
-        await next.workspace(keepFoundLink(application, page.link));
-        const { host, pathname } = new URL(page.link);
-        const found = { kind: "step", step: "foundJob", detail: `${host}${pathname}` } as const;
-        await next.workspace(addRunEvent(run, found));
-        heard.link = page.link;
+        // The link an earlier search of the application kept stays, and is the one read next.
+        heard.link = await next.workspace(keepFound(application, run, page.link));
         next.changed(application);
         return undefined;
       },
