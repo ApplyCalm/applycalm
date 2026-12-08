@@ -318,23 +318,33 @@ void test("a change on a line that has a twin is dropped once the entry holds mo
     " Built the booking page.",
     "Cut load time by half.",
   ]);
-  const kept = bound(twins, [REMOVED, ADDED, { ...BULLET, bullet: 2 }]);
+  // A removal, an added line and a rewrite each name a twin, and one rewrite names the third line.
+  const kept = bound(twins, [REMOVED, ADDED, BULLET, { ...BULLET, bullet: 2 }]);
   const stay = (cv: TailorableCv) => fitting(cv, CITABLE, kept).map((found) => found.index);
   assert.deepEqual(kept[0], { ...REMOVED, line: "Built the booking page.", copies: 2 });
-  assert.deepEqual(stay(twins), [0, 1, 2]);
+  assert.deepEqual(kept[2], { ...BULLET, line: " Built the booking page.", copies: 2 });
+  assert.deepEqual(stay(twins), [0, 1, 2, 3]);
   // The person deleted one twin: the other stands at the same place with the same words.
   assert.deepEqual(stay(CV), []);
   const third = withLines([...(twins.entries[0]?.bullets ?? []), "Built the booking page."]);
-  assert.deepEqual(stay(third), [2]);
+  assert.deepEqual(stay(third), [3]);
+  const fewer = withLines([
+    "Ran the booking page.",
+    "Built the booking page.",
+    "Cut load time by half.",
+  ]);
+  assert.deepEqual(stay(fewer), [3]);
 });
 
 void test("a change kept with its words and no number of lines is held by its words and place", () => {
   const twins = withLines(["Built the booking page.", "Built the booking page."]);
   const kept = [{ ...REMOVED, line: "Built the booking page." }];
-  assert.deepEqual(
-    fitting(twins, CITABLE, kept).map((found) => found.index),
-    [0],
-  );
+  const stay = (cv: TailorableCv) => fitting(cv, CITABLE, kept).map((found) => found.index);
+  assert.deepEqual(stay(twins), [0]);
+  assert.deepEqual(stay(CV), [0]);
+  // The person edited the line, or put another in its place.
+  assert.deepEqual(stay(withLines(["Built the booking pages.", "Built the booking page."])), []);
+  assert.deepEqual(stay(withLines([])), []);
 });
 
 void test("a change whose line the person edited is dropped, and the rest keep their places", () => {
