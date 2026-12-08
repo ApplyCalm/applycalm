@@ -429,3 +429,7 @@ Answer, on 2026-12-08: Keep the exception. Only a search that never began starts
 If ApplyCalm quits after a search found the job's page and before the turn that reads the posting starts, the application shows the words and the search's line, with no note and no Try again, and only a message starts the reading turn. What should it do? (Question 56)
 
 Answer, on 2026-12-08: A note with Try again, later. An application that a quit cut off shows a note that says so, with Try again, as a task of its own (Next 124). `job-from-words` stays as it is.
+
+On the CV changes card, a line the person dropped was an insertion to a screen reader. Claude made it a plain struck line that begins with a word only a screen reader reads, "Dropped:" and "أُلغي:", and nothing a person sees changed. Is that how a dropped line is said? (Question 57)
+
+Answer, on 2026-12-08: The hidden word, as built: a plain line with the word before it, in the app's language. Not a deletion, and not the switch alone.
