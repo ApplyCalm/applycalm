@@ -43,23 +43,30 @@ function fitting(source: CvSource, patches: readonly Patch[]) {
 /**
  * The CV of `source` as it prints, with each shown entry's lines under `changes`. The print puts a
  * job's lines and its projects' under one heading, so each line prints as a key, and `lineOf`
- * leads from a key back to its line. A project that had no line prints its name, which is no key,
- * whatever the changes add, so no change adds or removes a name.
+ * leads from a key back to its line. A project that had no line prints its name, whatever the
+ * changes add, so no change adds or removes a name. The name prints as a key too, so no text of
+ * the profile is ever read as one.
  */
 function laidOut(source: CvSource, tailorable: TailorableCv, changes: readonly Accepted[]) {
   const lines = new Map<string, ChangedLine>();
   const entries = source.entries.map((entry) => {
     const shown = tailorable.entries.find((found) => found.id === entry.id);
     if (shown === undefined) return entry;
-    const keys = changedLines(shown, changes).map((line, at) => {
-      const key = `\u0000${entry.id}:${at}`;
+    const name = nameLine(entry).map((text): ChangedLine => ({ text }));
+    const keys = [...name, ...changedLines(shown, changes)].map((line) => {
+      const key = `\u0000${lines.size}`;
       lines.set(key, line);
       return key;
     });
-    return { ...entry, bullets: [...nameLine(entry), ...keys] };
+    return { ...entry, bullets: keys };
   });
   const printed = printableCv(source.cv, source.profile, entries, source.words);
-  return { printed, lineOf: (text: string): ChangedLine => lines.get(text) ?? { text } };
+  const lineOf = (key: string): ChangedLine => {
+    const line = lines.get(key);
+    if (line === undefined) throw new Error("The printed CV holds a line that was not laid out.");
+    return line;
+  };
+  return { printed, lineOf };
 }
 
 const SEPARATOR = " · ";

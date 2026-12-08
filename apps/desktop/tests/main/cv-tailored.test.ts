@@ -200,6 +200,19 @@ void test("a project with no line of its own keeps its name above a line added t
   assert.deepEqual(printed([]), ["Leads the web team.", "Charting library"]);
 });
 
+void test("a project's name is never taken for a line of the CV, whatever the name is", () => {
+  // The names a line's stand-in has had while the CV is laid out (council of `tailor-bullets`).
+  for (const title of ["\u00001:0", "\u00000", "\u00001"]) {
+    const named = { ...SOURCE, entries: [LUMEN, { ...CHARTS, title, bullets: [] }] };
+    const removal: readonly Patch[] = [{ kind: "remove_bullet", entry: 1, bullet: 0, cites: [1] }];
+    assert.deepEqual(jobLines(tailoredCard(named, removal)), [
+      { text: "Leads the web team.", change: { index: 0, kind: "removed", sources: [LUMEN_NAME] } },
+      { text: title },
+    ]);
+    assert.deepEqual(tailoredPrint(named, removal, [0]).sections[0]?.entries[0]?.bullets, [title]);
+  }
+});
+
 void test("a job whose every line is removed prints with its title and dates only", () => {
   const alone = { ...SOURCE, cv: cv([1]), entries: [LUMEN] };
   const emptied: readonly Patch[] = [{ kind: "remove_bullet", entry: 1, bullet: 0, cites: [1] }];
