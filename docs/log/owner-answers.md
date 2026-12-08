@@ -513,3 +513,6 @@ Claude's choices under Question 68:
 - The bar is one bordered field, with the count and the buttons laid over its end, which looks as T3 Code's input group does. The design review asks every field for an edge of its own, and a frame around a field, a count and buttons did not pass as one.
 - While the bar is open the feed does not follow its end and "Scroll to end" waits, as in T3 Code.
 - Left out, each for the reason given in [docs/t3/timeline.md](../t3/timeline.md) §17: "Searching…", "1/…", "Search failed" and Retry, the loading of turns that are not in the page, the entries in a thread menu and a command palette, find opened from a search across threads, and Zen.
+- The find shortcut waits while a menu or a dialog is open, as those have the keys until they close. T3 Code tracks which chat owns each popup. ApplyCalm has one feed on show, so the rule is the popup's alone.
+- The field keeps 192 px at its end for the count and the buttons, the room of a count of four digits each way, such as "1600/2050" for one letter in a long feed. In a pane of 360 px that leaves the phrase 124 px before it scrolls.
+- The bar's sides are on the line of the cards and the message box, 16 px in. T3 Code's bar is 12 px in from its own thread's edge.
