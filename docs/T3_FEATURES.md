@@ -2,7 +2,7 @@
 
 ApplyCalm aims to be for job applications what T3 Code is for coding. This document lists T3 Code's features and decides, for each, whether ApplyCalm copies it, adapts it, or leaves it out.
 
-**Source:** all 60 pages of `docs/user` in `pingdotgg/t3code`, read on 2026-11-30, plus the tool names visible to an agent in a live T3 Code session. On 2026-12-06 T3 Code's source was read again, from its settings schema, its RPC methods, its thread commands and its menus, and the rows it lacked were added. The owner chose on 2026-12-01 to build every T3 Code feature that can serve job applications, so every row has a phase. A row says **No** only when the feature is specific to code or breaks a safety rule or a principle of the README, and it says which. Phase 1 still builds only the rows marked **P1**. The owner read the rows that gave a feature a new meaning and kept each one on 2026-12-01: the search goal, guest links, tailoring with two models, the managed policy file, linked environments in Phase 4 and the posting watch in Phase 2.
+**Source:** all 60 pages of `docs/user` in `pingdotgg/t3code`, read on 2026-11-30, plus the tool names visible to an agent in a live T3 Code session. On 2026-12-06 T3 Code's source was read again, from its settings schema, its RPC methods, its thread commands and its menus, and the rows it lacked were added. On 2026-12-08 the owner asked for a scan of the latest T3 Code against ApplyCalm's code. It is in [docs/t3](./t3/README.md): a row for every feature a person sees, in seven files, with what the code has today and the phase this map gives it. This map stays the place for decisions, by headline feature. The owner chose on 2026-12-01 to build every T3 Code feature that can serve job applications, so every row has a phase. A row says **No** only when the feature is specific to code or breaks a safety rule or a principle of the README, and it says which. Phase 1 still builds only the rows marked **P1**. The owner read the rows that gave a feature a new meaning and kept each one on 2026-12-01: the search goal, guest links, tailoring with two models, the managed policy file, linked environments in Phase 4 and the posting watch in Phase 2.
 
 **Decision key**
 
@@ -147,21 +147,22 @@ T3 Code's docs describe `delegate_task`, which lets an agent hand a task to a su
 
 ## 7. Built-in browser
 
-| T3 Code                                                        | ApplyCalm                                                                                                  | Decision            |
-| :------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- | :------------------ |
-| Built-in browser in the right panel                            | Same. It is the centre of the workspace                                                                    | **P1**              |
-| Agent browser tools (`preview_*`) with accessibility snapshots | `ac_browser_navigate`, `ac_browser_snapshot`, `ac_browser_act`, limited by the action guard                | **P1**              |
-| Take control of a tab the agent is using                       | Same                                                                                                       | **P1**              |
-| Chrome's user agent and client hints on the browser's pages    | Same, since sites refuse a browser that says Electron ([ARCHITECTURE §4.6](./ARCHITECTURE.md))             | **P1**              |
-| Browser profiles                                               | One profile at first                                                                                       | **P1**, more **P3** |
-| Cookie import from Chrome, Safari, Firefox                     | Would save signing in again to employer sites, and moves sensitive data. Decided with the owner in Phase 3 | **P3**              |
-| Viewport presets, zoom, appearance                             | Phone and desktop sizes matter for the phone companion                                                     | **P4**              |
-| Element picker and annotations as context                      | Point at a field and say "this is wrong"                                                                   | **P2**              |
-| Screen recordings                                              | Keep a recording of what the agent did, and make demo videos                                               | **P3**              |
-| Find on page                                                   | Same                                                                                                       | **P2**              |
-| Floating preview                                               | Convenience                                                                                                | **P3**              |
-| Remote tabs streamed from the host                             | The phone companion's live tab                                                                             | **P4**              |
-| Port forwarding, preview tunnels, default browser              | Specific to code                                                                                           | **No**              |
+| T3 Code                                                                                                       | ApplyCalm                                                                                                  | Decision            |
+| :------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------- | :------------------ |
+| Built-in browser in the right panel                                                                           | Same. It is the centre of the workspace                                                                    | **P1**              |
+| Agent browser tools (`preview_*`) with accessibility snapshots                                                | `ac_browser_navigate`, `ac_browser_snapshot`, `ac_browser_act`, limited by the action guard                | **P1**              |
+| Take control of a tab the agent is using                                                                      | Same                                                                                                       | **P1**              |
+| Chrome's user agent and client hints on the browser's pages                                                   | Same, since sites refuse a browser that says Electron ([ARCHITECTURE §4.6](./ARCHITECTURE.md))             | **P1**              |
+| Browser profiles                                                                                              | One profile at first                                                                                       | **P1**, more **P3** |
+| Cookie import from Chrome, Safari, Firefox                                                                    | Would save signing in again to employer sites, and moves sensitive data. Decided with the owner in Phase 3 | **P3**              |
+| A tab's appearance: System, Light or Dark in the browser's More menu, with a default for new tabs in Settings | Same. A tab follows the app's appearance until the person picks light or dark for it (owner, 2026-12-08)   | **P1**              |
+| Viewport presets, zoom                                                                                        | Phone and desktop sizes matter for the phone companion                                                     | **P4**              |
+| Element picker and annotations as context                                                                     | Point at a field and say "this is wrong"                                                                   | **P2**              |
+| Screen recordings                                                                                             | Keep a recording of what the agent did, and make demo videos                                               | **P3**              |
+| Find on page                                                                                                  | Same                                                                                                       | **P2**              |
+| Floating preview                                                                                              | Convenience                                                                                                | **P3**              |
+| Remote tabs streamed from the host                                                                            | The phone companion's live tab                                                                             | **P4**              |
+| Port forwarding, preview tunnels, default browser                                                             | Specific to code                                                                                           | **No**              |
 
 ---
 

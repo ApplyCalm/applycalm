@@ -1,0 +1,79 @@
+# T3 Code, feature by feature
+
+The owner asked on 2026-12-08 for a scan of the latest T3 Code against ApplyCalm's code. These seven files are that scan. Each lists every feature of one area of T3 Code that a person sees or uses, with what ApplyCalm's code has today and the decision the feature carries.
+
+T3 Code was read at commit 32cc2a8b of 2026-12-08, from its source and its 60 pages of user docs. ApplyCalm was read at commit 10784683. [T3_FEATURES.md](../T3_FEATURES.md) stays the place where the owner's decisions are written, by headline feature. A row here takes its phase from the section of that file that covers it.
+
+## The files
+
+| File                                                 | Area                                                                        | Rows | Built | Differs | Partly | Missing |
+| :--------------------------------------------------- | :-------------------------------------------------------------------------- | ---: | ----: | ------: | -----: | ------: |
+| [timeline.md](./timeline.md)                         | The thread's timeline and how messages are drawn                            |  226 |     4 |      28 |      6 |     188 |
+| [composer.md](./composer.md)                         | The message box and everything in it                                        |  217 |    10 |      22 |      1 |     184 |
+| [thread-actions.md](./thread-actions.md)             | What a person can do with a thread and its agent                            |  157 |     7 |      18 |      2 |     130 |
+| [sidebar-navigation.md](./sidebar-navigation.md)     | The frame, the sidebar, navigation, shortcuts and the window                |  428 |    19 |      38 |     15 |     356 |
+| [browser-panels.md](./browser-panels.md)             | The built-in browser and the side panels                                    |  201 |    13 |      16 |     10 |     162 |
+| [settings-providers.md](./settings-providers.md)     | Settings, appearance and providers                                          |  400 |    10 |      31 |     17 |     342 |
+| [agents-server-remote.md](./agents-server-remote.md) | The agent's tools, helpers, scheduling, and reaching the app from elsewhere |  328 |     1 |      19 |     10 |     298 |
+| All seven                                            |                                                                             | 1957 |    64 |     172 |     61 |    1660 |
+
+A feature that shows on two screens has a row in two files, so the sum is larger than the number of features. Find in thread, attachments, the queue and the question panel are counted this way.
+
+## How to read a row
+
+- "T3 Code feature" says what the person sees or does: the control, where it sits, its key and its states.
+- "T3 source" names the file in T3 Code's checkout to open before building the feature (AGENTS.md, rule 29).
+- "ApplyCalm today" is `built`, `built, differs`, `partly` or `missing`, with what a person would notice.
+- "Evidence" names the code that shows it, or the search that found nothing.
+- "Decision" is one of the values below.
+
+| Decision        | Meaning                                                                                             | Rows | Not built as T3 Code has it |
+| :-------------- | :-------------------------------------------------------------------------------------------------- | ---: | --------------------------: |
+| `P0 (§N)`       | Section N of the map gave it Phase 0                                                                |    7 |                           5 |
+| `P1 (§N)`       | Section N of the map gave it Phase 1, the phase in hand                                             |  200 |                         176 |
+| `P2 (§N)`       | Phase 2                                                                                             |  278 |                         273 |
+| `P3 (§N)`       | Phase 3                                                                                             |  297 |                         297 |
+| `P4 (§N)`       | Phase 4                                                                                             |  125 |                         125 |
+| `P5 (§N)`       | Phase 5                                                                                             |   89 |                          89 |
+| `No (§N)`       | Section N says ApplyCalm does not build it, for the reason the cell gives                           |  118 |                             |
+| `No: code only` | It makes sense only for writing code. Each file also keeps a list of such features under its tables |    6 |                             |
+| `Ask`           | No section covers it, and the owner decides first, because building it touches what the cell names  |  203 |                         203 |
+| `Build`         | No section covers it. Rule 29 applies, and the owner has not given it a phase                       |  634 |                         601 |
+
+## What the scan found
+
+The map of 2026-11-30 listed headline features, and 837 of these rows had no section of it to stand on. Of the 200 rows in Phase 1, 176 are missing or differ from T3 Code.
+
+The gaps a person meets first follow, by area.
+
+### The timeline
+
+A reply shows as plain text once it is whole: no Markdown, no word-by-word writing, no "Thinking" line. No find in thread, no turn rail, no copy button or time under a message, no attachments shown in a message. A step is one fixed sentence that does not open to show what the tool took and gave. A run the person watched stays open after it ends.
+
+### The message box
+
+No attachments, no drafts kept for each application, a 4,000 character limit with no word to the person, no steering of a running turn, no controls on a queued message, no `/` commands, `@` mentions or skills, no recall of earlier messages, no dictation. The agent picker sits at the foot's end, and T3 Code has it at the start. Stop shows the whole time the agent works, and T3 Code shows it only while the box is empty. A question is a card with one text field, and T3 Code joins a panel to the box with choices, number keys and steps.
+
+### Thread actions
+
+No menu on the title, no rename, no delete of an application, no undo. No "Edit from here", no fork, no side chat. A run at work when the app quits ends as failed, and nothing resumes it. A usage limit shows as "Codex stopped before it finished". Helper agents run and the feed shows nothing of them.
+
+### The frame
+
+No command palette, about 90 keyboard shortcuts missing, no right-click menu, no toasts, no desktop notifications. The sidebar holds links and "Working on", and T3 Code's sidebar is the list of threads with search, pins and sections. The sidebar and the agent pane cannot be resized or hidden. The window forgets its size and place, and the menu has no Settings item.
+
+### The browser
+
+No More menu, so no per-tab appearance, no find on page, no zoom, no hard reload, no clearing of cookies. The New tab button is off. The address field refuses typed words without a message. No Stop while a page loads, no loading bar, no right-click menu in a page, no screenshot or annotation tools. A failed page says only "This page did not open".
+
+### Settings
+
+One long page, where T3 Code has sections, a search field and a key to open it. No themes beyond light and dark, no font or text size, no notification settings, no keybindings page, no usage page, no update button, no licences page. Only Codex has sign-in, a model and a path.
+
+### The agent and the server
+
+No scheduled tasks beyond the daily posting watch, no usage tracking, no speech, no MCP servers or skills the person adds, no phone app and no remote access. Most of these carry a later phase in the map.
+
+## The browser in dark mode
+
+ApplyCalm tells every page the app's own appearance, so a site with a dark style shows dark in a dark app. A site with no dark style stays light, in T3 Code too. What ApplyCalm lacks is T3 Code's choice for one tab (System, Light, Dark in the browser's More menu) and its default in Settings. The owner asked for both on 2026-12-08, and section 7 of the map now gives them Phase 1. No end-to-end test opens the tab in a dark app today.
