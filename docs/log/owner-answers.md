@@ -437,3 +437,7 @@ Answer, on 2026-12-08: The hidden word, as built: a plain line with the word bef
 On My profile, an entry's lines showed as one run of text. Claude put each on a line of its own by a plain line break, and in the picture a long line that wraps looked the same as two lines. How are an entry's lines set apart? (Question 58)
 
 Answer, on 2026-12-08: A small gap. Each line is a paragraph of its own, 4 px from the next, with no marker, and takes its own direction. Not bullets, and not a plain line break.
+
+On 2026-12-08 the owner gave Claude the findings of a security scan of the repository. Claude read each against the code and showed the owner which still hold. The repository is public. Where are the findings tracked, when are they fixed, in what order, and which of the owner's earlier choices that the scan questions are open again? (Question 59)
+
+Answer, on 2026-12-08: In private. The list stays out of this repository, the owner opens private security advisories, and `PROGRESS.md` holds one pointer with no detail. All of them are fixed before Next 121. Those that touch a promise of the README come first, then the one in the lockdown, then the rest. All six of the earlier choices are open again, and Claude asks each one again when its task starts. A spec that states one changes in the task that settles it.
