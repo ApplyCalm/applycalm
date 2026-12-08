@@ -482,9 +482,9 @@ The council reviewed the [Electron snapshot spike](../spikes/electron-snapshot/R
 
 ### 4.6 Honesty with sites
 
-No stealth plugins, no fingerprint spoofing, no CAPTCHA solving, one application at a time. These are rules about how ApplyCalm behaves, not techniques for avoiding detection.
+No stealth plugins, no fingerprint spoofing, no CAPTCHA solving, one application at a time. These are rules about how ApplyCalm behaves.
 
-The tab gives Chrome's user agent, with no word of ApplyCalm or of Electron, as T3 Code's browser does. The owner chose it on 2026-12-07. It is set app-wide before the tab's session is made, because a shared worker or a service worker takes only the app-wide one, and a site refuses a page whose worker names another browser. The app's own window keeps Electron's. A page or a frame that loads from a secure address also carries Chromium's three client hints, `sec-ch-ua`, `sec-ch-ua-mobile` and `sec-ch-ua-platform`, which Electron sends with a page's other requests only. They name Chromium, its major version and the real system. The posting watch's request does not come from the tab and still says `node` (§6.3).
+The tab gives Chrome's user agent, as T3 Code's browser does. The owner chose it on 2026-12-07, and its words here on 2026-12-08. What the tab says is true of it: Chromium's engine, its real major version and the real system. The one thing it leaves out is the names ApplyCalm and Electron, because sites refuse a browser that gives them. The user agent is set app-wide before the tab's session is made, because a shared worker or a service worker takes only the app-wide one, and a page and its worker must name the same browser. The app's own window keeps Electron's. If Electron's user agent ever has a form the code cannot turn into Chrome's, the tab does not open. A page or a frame that loads from a secure address also carries Chromium's three client hints, `sec-ch-ua`, `sec-ch-ua-mobile` and `sec-ch-ua-platform`, which Electron sends with a page's other requests only. They name Chromium, its major version and the real system. A load that a redirect moves on to a plain http address carries none. The posting watch's request does not come from the tab and still says `node` (§6.3).
 
 ---
 

@@ -367,7 +367,7 @@ function lockPage(tabs: Tabs, page: WebContents): void {
  */
 export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab {
   // A session takes the app-wide user agent when it is made, so that one is set first.
-  presentAsChrome(app, session.defaultSession);
+  presentAsChrome(app, session.defaultSession, process.versions.chrome);
   lockSession(session.fromPartition(PROFILE_PARTITION));
   const first = new WebContentsView({
     webPreferences: {

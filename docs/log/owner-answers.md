@@ -286,6 +286,10 @@ Whether the tab also sends the three client-hint headers on page and frame loads
 
 Answer, on 2026-12-08: Both, as T3 Code: the user agent and the headers.
 
+How ARCHITECTURE §4.6 reads, where "not techniques for avoiding detection" stood above the reason the tab gives Chrome's user agent.
+
+Answer, on 2026-12-08: Say both plainly. The rules are "rules about how ApplyCalm behaves". What the tab says is true of it, and the one thing it leaves out is the names ApplyCalm and Electron, because sites refuse a browser that gives them.
+
 ## Next 98
 
 What happens to a saved CV that shows an entry when the person keeps that entry out of CVs.

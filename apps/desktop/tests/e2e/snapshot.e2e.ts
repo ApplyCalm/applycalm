@@ -197,7 +197,12 @@ void test(
     assert.deepEqual(navigated["notARef"], { refused: "unknown_link" });
     // The link redirects to LinkedIn, which opens as any other site (owner, 2026-12-07).
     assert.deepEqual(navigated["toLinkedIn"], { opened: linkedIn() });
-    assert.ok(forms.requests.some((request) => request.path === "/to-linkedin"));
+    // The link's own load, from this computer, carries the client hints, and the load it moves
+    // on to, at a plain http address, carries none, as Chromium sends none there (§4.6).
+    const moved = forms.requests.findIndex((request) => request.path === "/to-linkedin");
+    const landed = forms.requests.slice(moved + 1).find((request) => request.path === "/account");
+    assert.notEqual(forms.requests[moved]?.hints[0], "");
+    assert.deepEqual(landed?.hints, ["", "", ""]);
     assert.match(JSON.stringify(navigated["toDownload"]), /^\{"failed":".+"\}$/);
     assert.deepEqual(navigated["namedHome"], { failed: "ERR_NAME_NOT_RESOLVED" });
     assert.deepEqual(navigated["unnamedHome"], { refused: "unnamed_host" });

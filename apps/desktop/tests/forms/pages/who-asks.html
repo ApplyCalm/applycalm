@@ -7,13 +7,21 @@
   <body>
     <p>Who asks</p>
     <script>
-      // The page and a shared worker each tell the server what they say they are.
+      // The page and a shared worker each tell the server what they say they are, and a frame
+      // loads from it.
+      const frame = new Promise((loaded) => {
+        const inner = document.createElement("iframe");
+        inner.title = "Account";
+        inner.onload = loaded;
+        inner.src = "/account";
+        document.body.append(inner);
+      });
       const worker = new Promise((asked) => {
         new SharedWorker("/who-asks-worker.js").port.onmessage = asked;
       });
       const page = fetch(`/said/page/${encodeURIComponent(navigator.userAgent)}`);
-      Promise.all([page, worker]).then(() => {
-        document.title = "Page and worker asked";
+      Promise.all([page, worker, frame]).then(() => {
+        document.title = "Page, frame and worker asked";
       });
     </script>
   </body>
