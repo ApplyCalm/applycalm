@@ -10,7 +10,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, openScreen, shown, shownWhen, startApp, watchFront } from "./app.ts";
-import { messagesOf, type Say } from "./messages.ts";
+import { boxOf, counted, countOf, fieldOf, findFacts, openFind, roomOf } from "./find-steps.ts";
+import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
 const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e", "find");
@@ -19,58 +20,6 @@ mkdirSync(shots, { recursive: true });
 
 // Made-up words of Tallbird's feed (AGENTS.md, rule 8), which more than one of its entries hold.
 const PHRASE = { en: "booking", ar: "السيرة" } as const;
-
-const fieldOf = (page: Page, say: Say) => page.getByRole("searchbox", { name: say("find.label") });
-const boxOf = (page: Page, say: Say) => page.getByRole("textbox", { name: say("composer.label") });
-
-/** Opens the find bar with the shortcut, as a person does. */
-async function openFind(page: Page, say: Say): Promise<void> {
-  await page.keyboard.press("ControlOrMeta+f");
-  await shown(fieldOf(page, say));
-}
-
-/** What the page shows of find: its count, its marks and where the feed stands. */
-const findFacts = (page: Page) =>
-  page.evaluate(() => {
-    const feed = document.querySelector("[data-part=feed]");
-    const count = document.querySelector("[data-part=find-count]");
-    if (!(feed instanceof HTMLElement)) throw new Error("The page has no feed");
-    const inHand = [...(CSS.highlights.get("applycalm-find-in-hand") ?? [])];
-    const view = feed.getBoundingClientRect();
-    return {
-      count: count?.textContent ?? null,
-      none: count?.classList.contains("text-danger") ?? false,
-      others: CSS.highlights.get("applycalm-find")?.size ?? 0,
-      inHand: inHand.map((range) => (range instanceof Range ? range.toString() : "")),
-      // The match in hand lies in the feed's view, clear of its edges.
-      inView: inHand.every((range) => {
-        if (!(range instanceof Range)) return false;
-        const rect = range.getBoundingClientRect();
-        return rect.top >= view.top && rect.bottom <= view.bottom;
-      }),
-      top: feed.scrollTop,
-      focus: document.activeElement?.id ?? "",
-    };
-  });
-
-/** Waits until the count reads `at` of `of`, and `of` alone when `at` is not given. */
-const counted = (page: Page, of: number | "some", at?: number) =>
-  shownWhen(
-    page,
-    ({ wantOf, wantAt, ANY }) => {
-      const text = document.querySelector("[data-part=find-count]")?.textContent ?? "";
-      const [nowAt, nowOf] = text.split("/").map(Number);
-      if (nowAt === undefined || nowOf === undefined || Number.isNaN(nowOf)) return false;
-      if (wantOf === "some" ? nowOf < 2 : nowOf !== wantOf) return false;
-      return wantAt === ANY || nowAt === wantAt;
-    },
-    { wantOf: of, wantAt: at ?? -1, ANY: -1 },
-  );
-
-const countOf = async (page: Page): Promise<{ at: number; of: number }> => {
-  const [at = 0, of = 0] = ((await findFacts(page)).count ?? "").split("/").map(Number);
-  return { at, of };
-};
 
 for (const [language, appearance] of [
   ["en", "light"],
@@ -107,18 +56,11 @@ for (const [language, appearance] of [
         assert.equal(facts.inView, true);
         assert.equal(facts.none, false);
         await shown(page.getByRole("button", { name: say("find.next") }));
-        // A phrase written against the page's direction still keeps clear of the count and the
-        // buttons: the field keeps the page's direction and the room at its end.
-        const room = await fieldOf(page, say).evaluate((field) => {
-          const style = getComputedStyle(field);
-          const beside = field.nextElementSibling?.getBoundingClientRect().width ?? Infinity;
-          return {
-            asPage: style.direction === getComputedStyle(document.documentElement).direction,
-            words: style.unicodeBidi,
-            clear: Number.parseFloat(style.paddingInlineEnd) >= beside,
-          };
+        assert.deepEqual(await roomOf(page, say), {
+          asPage: true,
+          words: "plaintext",
+          clear: true,
         });
-        assert.deepEqual(room, { asPage: true, words: "plaintext", clear: true });
         await page.screenshot({ path: join(shots, `find-${language}-${appearance}.png`) });
       } finally {
         await app.close();
@@ -154,6 +96,22 @@ void test("Enter and the buttons step through the matches, around both ends", LI
     await page.getByRole("button", { name: say("find.previous") }).click();
     await counted(page, of, of);
     assert.equal((await findFacts(page)).inView, true);
+    // One letter in a long feed gives the widest count, which still leaves the phrase its room.
+    await page.locator("[data-part=feed]").evaluate((feed) => {
+      const entry = document.createElement("li");
+      entry.setAttribute("data-find-text", "");
+      entry.textContent = "e ".repeat(2000);
+      feed.querySelector("ol")?.append(entry);
+      feed.scrollTop = feed.scrollHeight;
+    });
+    await fieldOf(page, say).fill("e");
+    await counted(page, "some");
+    const wide = await countOf(page);
+    assert.ok(
+      wide.at >= 1000 && wide.of >= 2000,
+      `a count of four digits each, not ${wide.at}/${wide.of}`,
+    );
+    assert.equal((await roomOf(page, say)).clear, true);
   } finally {
     await app.close();
   }
@@ -309,6 +267,26 @@ void test(
     }
   },
 );
+
+void test("the shortcut opens no bar while a menu has the keys", LIMIT, async () => {
+  const app = await startApp(freshFolder("find-menu"), { language: "en", appearance: "light" });
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await openScreen(page, "workspace/tallbird");
+    await page.locator("[data-part=agent] [data-part=status]").click();
+    const choice = page.getByRole("menuitemradio").first();
+    await shown(choice);
+    await page.keyboard.press("ControlOrMeta+f");
+    assert.equal(await fieldOf(page, say).count(), 0);
+    assert.equal(await choice.isVisible(), true);
+    // With the menu closed, the same press opens the bar.
+    await page.keyboard.press("Escape");
+    await openFind(page, say);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("another application's feed opens with no find bar", LIMIT, async () => {
   const app = await startApp(freshFolder("find-other"), { language: "en", appearance: "light" });

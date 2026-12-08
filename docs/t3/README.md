@@ -108,6 +108,12 @@ The 96 owed rows make these pieces of work. "Next" is the item of PROGRESS.md th
 
 Attachments wait for the owner's choice of which turns receive a file. Seven rows of the question panel left Phase 1 for `Ask` in this sorting, because choices, number keys, several questions in one call and a question left unanswered each need a change to the `ac_ask_user` tool definition.
 
+## Built since the scan
+
+The counts in this file are the scan's, at commit 10784683. They are not moved as rows are built, and each row says in its own file what ApplyCalm has now.
+
+Find in thread (Next 132) is built on `t3-find`. Of its 17 rows, 5 are built and 8 are met as the map words them: find words in one application's feed. The other 4 are its entries in a thread menu and in the command palette, in `timeline.md` §17, `thread-actions.md` and `sidebar-navigation.md`. They come with the menu and the palette (Next 138).
+
 ## The browser in dark mode
 
 ApplyCalm gives Electron the app's appearance as its theme. One probe on the test build read `prefers-color-scheme: dark` as true inside the tab of a dark app. The made-up form it opened has no dark style, so the form stayed white. Not run in a dark app: a page with a dark style, the blank tab, a page's first paint and the page for an address that did not open. What ApplyCalm lacks is T3 Code's choice for one tab (System, Light, Dark in the browser's More menu) and its default in Settings. The owner asked for both on 2026-12-08, and section 7 of the map now gives them Phase 1. When the scan was written no end-to-end test opened the tab in a dark app.

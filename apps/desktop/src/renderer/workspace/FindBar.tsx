@@ -9,7 +9,14 @@ const NONE: Found = { at: 0, of: 0, asked: false };
 // The longest phrase the field takes, as T3 Code's.
 const LONGEST = 200;
 
-const onMac = (): boolean => navigator.platform.startsWith("Mac");
+// A menu or a dialog has the keys while it is open, so the shortcut waits until it closes.
+const POPUP = "[role=menu], [role=listbox], [role=dialog], [role=alertdialog]";
+
+/** Whether a key press asks for find: the shortcut, pressed outside a menu and a dialog. */
+function asks(event: globalThis.KeyboardEvent): boolean {
+  if (!asksFind(event, navigator.platform.startsWith("Mac"))) return false;
+  return !(event.target instanceof Element && event.target.closest(POPUP) !== null);
+}
 
 interface FindKeys {
   readonly open: boolean;
@@ -26,7 +33,7 @@ export function useFindKeys(feed: RefObject<HTMLElement | null>, keys: FindKeys)
   const { open, onAsk, onClose } = keys;
   useEffect(() => {
     const press = (event: globalThis.KeyboardEvent): void => {
-      if (asksFind(event, onMac())) {
+      if (asks(event)) {
         event.preventDefault();
         onAsk();
         return;
@@ -55,7 +62,7 @@ function useAsked(field: RefObject<HTMLInputElement | null>): void {
     };
     take();
     const press = (event: globalThis.KeyboardEvent): void => {
-      if (asksFind(event, onMac())) take();
+      if (asks(event)) take();
     };
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
@@ -143,7 +150,7 @@ export function FindBar({ feed, onClose }: FindBarProps) {
       role="search"
       aria-label={t("find.label")}
       data-part="find"
-      className="absolute inset-x-3 top-3 flex items-center"
+      className="absolute inset-x-4 top-3 flex items-center"
     >
       {/* The phrase takes its direction from its own words, and the room kept for the count and
           the buttons stays at the page's end. */}
@@ -162,7 +169,7 @@ export function FindBar({ feed, onClose }: FindBarProps) {
           finder.current?.search(event.currentTarget.value);
         }}
         onKeyDown={step}
-        className={`h-10 w-full rounded-control border border-line-strong bg-raised ps-3 pe-40 text-body shadow-menu [unicode-bidi:plaintext] placeholder:text-ink-muted ${FOCUS}`}
+        className={`h-10 w-full rounded-control border border-line-strong bg-raised ps-3 pe-48 text-body shadow-menu [unicode-bidi:plaintext] placeholder:text-ink-muted ${FOCUS}`}
       />
       <Steps
         has={query.trim() !== ""}
