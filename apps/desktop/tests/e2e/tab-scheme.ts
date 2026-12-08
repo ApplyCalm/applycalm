@@ -1,7 +1,8 @@
 // What tab-host.ts runs for tab-scheme.e2e.ts: the app's tab in a dark app, in a window that never
 // shows. It asks each page itself which colour scheme it was told to prefer, before the agent reads
 // the page, while it reads and after. No debugger of the test's is on a tab, since the scheme
-// is the debugger's to set.
+// is the debugger's to set. The run keeps what each tab's own debugger is sent, and changes none.
+import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
@@ -80,11 +81,47 @@ async function openChild(window: BrowserWindow, first: WebContents): Promise<Web
     .find((page) => page !== first && page !== window.webContents);
   if (child === undefined) throw new Error("The page opened no tab");
   // The new tab may not have started on its page yet, and a page that comes later wipes a watch.
-  if (child.isLoading() || child.getURL() !== first.getURL())
-    await new Promise<void>((loaded) => {
-      child.once("did-stop-loading", () => loaded());
-    });
+  const settled = async (): Promise<void> => {
+    if (!child.isLoading() && child.getURL() === first.getURL()) return;
+    await once(child, "did-stop-loading");
+    return settled();
+  };
+  await settled();
   return child;
+}
+
+interface Sent {
+  /** Whether the command went to a session under the tab's own, as a frame from another site has. */
+  readonly inner: boolean;
+  readonly params: unknown;
+}
+
+/** Keeps each media command the tab's debugger is sent from here on, and passes each one on. */
+function keepMedia(page: WebContents): Sent[] {
+  const sent: Sent[] = [];
+  const send = page.debugger.sendCommand.bind(page.debugger);
+  page.debugger.sendCommand = (method: string, params?: unknown, session?: string) => {
+    if (method === "Emulation.setEmulatedMedia")
+      sent.push({ inner: session !== undefined, params });
+    return send(method, params, session);
+  };
+  return sent;
+}
+
+const readMedia = Schema.decodeUnknownSync(
+  Schema.Struct({
+    features: Schema.Array(Schema.Struct({ name: Schema.String, value: Schema.Unknown })),
+  }),
+);
+
+/** Each different colour scheme among the commands `sent` to a tab's own session or under it. */
+function schemesIn(sent: readonly Sent[], inner: boolean): unknown[] {
+  const values = sent
+    .filter((one) => one.inner === inner)
+    .flatMap((one) => readMedia(one.params).features)
+    .filter((feature) => feature.name === "prefers-color-scheme")
+    .map((feature) => feature.value);
+  return [...new Set(values)];
 }
 
 export async function schemeOfTab({ page, result }: Run): Promise<void> {
@@ -105,15 +142,17 @@ export async function schemeOfTab({ page, result }: Run): Promise<void> {
   const told = () => Promise.all(pages.map(prefersDark));
   const before = await told();
   await Promise.all(pages.map(keepChanges));
+  const [toFirst, toChild] = [keepMedia(tab.page), keepMedia(child)];
   const reader = pageReaderFor(tab.page);
   const read = await reader.snapshot();
-  // The read reached the frame's form, and the relay holds both tabs, so Playwright told all three.
   const reached = "read" in read && read.read.tree.includes(FRAME_FIELD);
   const held = [tab.page, child].map((one) => one.debugger.isAttached());
   const whileRead = await told();
   await reader.close();
   const after = await told();
   const changes = await Promise.all(pages.map((one) => one.executeJavaScript("told")));
-  const seen = { before, whileRead, after, changes, base, reached, held };
+  // What Playwright's scheme reached each of the three as: the page, its frame, the opened tab.
+  const sent = [schemesIn(toFirst, false), schemesIn(toFirst, true), schemesIn(toChild, false)];
+  const seen = { before, whileRead, after, changes, base, reached, held, sent };
   writeFileSync(result, `${JSON.stringify(seen)}\n`);
 }

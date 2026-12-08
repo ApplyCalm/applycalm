@@ -23,6 +23,7 @@ const readSeen = Schema.decodeUnknownSync(
     base: Schema.Array(Schema.Number),
     reached: Schema.Boolean,
     held: Pair,
+    sent: Pair,
   }),
 );
 // The run, started once for the tests below.
@@ -45,6 +46,8 @@ void test(
       // The agent's read reached the frame, and the relay held the first tab and the opened one.
       reached: true,
       held: [true, true],
+      // Playwright told each of the three a scheme, and each time it reached the tab empty.
+      sent: [[""], [""], [""]],
     });
   },
 );

@@ -229,4 +229,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-08 A dark app's tab stays dark while the agent reads it: the relay sends on empty the light scheme Playwright tells each page, frame and opened tab it attaches to, whatever else that command holds, and drops no field of it. The base under a page with no background was already opaque white (owner, 2026-12-08; Next 137, first part; council of `relay-scheme` answered).
+- 2026-12-08 A dark app's tab stays dark while the agent reads it: the relay sends on empty the light scheme Playwright tells each page, frame and opened tab it attaches to, whatever else that command holds, and drops no field of it. The base under a page with no background was already opaque white (owner, 2026-12-08; Next 137, first part; council of `relay-scheme` answered twice).

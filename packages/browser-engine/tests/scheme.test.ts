@@ -72,3 +72,29 @@ void test("a media command with no features, and any other command, go to the ta
   assert.deepEqual(paramsToTab("Runtime.evaluate", FROM_PLAYWRIGHT), FROM_PLAYWRIGHT);
   assert.deepEqual(paramsToTab("Page.enable", undefined), {});
 });
+
+void test("every scheme of a command goes on empty, wherever it stands in the list", () => {
+  const [motion, forced] = OTHERS;
+  assert.deepEqual(
+    paramsToTab("Emulation.setEmulatedMedia", {
+      features: [motion, scheme("light"), forced, scheme("dark")],
+    }),
+    { features: [motion, scheme(""), forced, scheme("")] },
+  );
+});
+
+void test("a media command with no parameters goes to the tab with none", () => {
+  assert.deepEqual(paramsToTab("Emulation.setEmulatedMedia", undefined), {});
+  assert.deepEqual(paramsToTab("Emulation.setEmulatedMedia", null), {});
+});
+
+void test("a field named as an object's prototype passes as any other field does", () => {
+  // JSON gives such a name as a field of the object's own, which a plain copy would lose.
+  const sent: unknown = JSON.parse(
+    '{"__proto__":{"later":1},"features":[{"__proto__":{"name":"prefers-color-scheme","value":"light"}},{"name":"prefers-color-scheme","value":"light","__proto__":{"later":2}}]}',
+  );
+  const expected: unknown = JSON.parse(
+    '{"__proto__":{"later":1},"features":[{"__proto__":{"name":"prefers-color-scheme","value":"light"}},{"name":"prefers-color-scheme","value":"","__proto__":{"later":2}}]}',
+  );
+  assert.deepEqual(paramsToTab("Emulation.setEmulatedMedia", sent), expected);
+});
