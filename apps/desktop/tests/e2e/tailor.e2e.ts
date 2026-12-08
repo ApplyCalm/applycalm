@@ -169,6 +169,40 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+void test(
+  "a line the tailoring adds and a line it removes show on the card, and the saved CV has the one and not the other",
+  LIMIT,
+  async () => {
+    const added = "Cut the map's first paint from 4 s to 2 s.";
+    const patches = [
+      { kind: "remove_bullet", entry: 1, bullet: 0, cites: [1] },
+      { kind: "add_bullet", entry: 1, before: 1, text: added, cites: [1] },
+    ];
+    const tailoring = { calls: [{ name: "ac_resume_propose_diff", arguments: { patches } }] };
+    const turns = [importTurn("en"), { calls: firstTurnCalls(FORM) }, FIT_TURN, tailoring];
+    const app = await appWith("tailor-bullets", "en", [...turns, { calls: [] }]);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      const card = await toCvCard(page, say, added);
+      // The removed line stays where it was, struck, above the line that takes its place.
+      await shown(card.locator("del", { hasText: LUMEN.en.line }));
+      await shown(card.locator("ins", { hasText: added }));
+      assertInOrder(await card.innerText(), [LUMEN.en.line, added]);
+      await page
+        .locator("header")
+        .getByRole("button", { name: say("workspace.approveCv") })
+        .click();
+      await shown(card.getByText(say("cv.kept"), { exact: true }).first(), { timeout: STEP_MS });
+      const text = await readBack(applicationFolder(app.userData), "en");
+      assertInOrder(text, ["Rana Example", LUMEN.en.title, added]);
+      assert.equal(text.includes(LUMEN.en.line), false);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("Approve CV that saves no PDF says so, and the next press saves it", LIMIT, async () => {
   const app = await appWith("tailor-not-saved", "en", turnsIn("en"));
   const say = messagesOf("en");

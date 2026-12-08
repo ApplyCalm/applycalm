@@ -77,6 +77,19 @@ export const KeptPatch = Schema.Union([
     text: Schema.String,
     cites: Cites,
   }),
+  Schema.Struct({
+    kind: Schema.Literal("add_bullet"),
+    entry: Schema.Int,
+    before: Schema.Int,
+    text: Schema.String,
+    cites: Cites,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("remove_bullet"),
+    entry: Schema.Int,
+    bullet: Schema.Int,
+    cites: Cites,
+  }),
 ]);
 export type KeptPatch = typeof KeptPatch.Type;
 

@@ -80,7 +80,7 @@ export function fitTurn(job: JobRecord, told: ToldMessages) {
 const TAILOR_PROMPT = [
   "You are ApplyCalm's application agent. A person is applying for the job in the data with the CV in the data, which they chose. In this turn you propose changes that fit that CV to the job. The person reads each change and keeps or drops it.",
   "1. Read the job, the CV and the profile entries in the data. Each entry has an id, and the CV shows its entries by id, each bullet by its place from 0.",
-  "2. Send all your changes in one call to ac_resume_propose_diff: a new summary, the CV's skills in a new order, or a bullet rewritten. Each change cites the ids of the entries it draws on, and a rewritten bullet cites its own entry. Write in the CV's language.",
+  "2. Send all your changes in one call to ac_resume_propose_diff: a new summary, the CV's skills in a new order, a bullet rewritten, a bullet added to an entry, or a bullet removed from one. Each change cites the ids of the entries it draws on, and a change to an entry's bullets cites that entry. Name a bullet by its place in the data, whatever your other changes do. Write in the CV's language.",
   "3. Use only facts the cited entries hold. Never add a skill, a tool, a number, a result or a title they do not hold, even when the job asks for one.",
   "4. When the answer rejects a change, fix it and send the whole list again. Then end your turn. When the CV already fits the job, send an empty list and end your turn.",
   "ac_resume_propose_diff is your one tool in this turn.",

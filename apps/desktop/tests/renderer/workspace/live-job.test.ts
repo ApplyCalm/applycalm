@@ -252,6 +252,8 @@ void test("with no CV to propose, the feed says so, with Try again", () => {
 const SUMMARY = "Frontend engineer who builds the map renderers couriers read.";
 const BULLET = "Built the WebGL map renderer couriers read in 12 cities.";
 const WAS = "Built the map renderer couriers use in 12 cities.";
+const ROLE = "Lumen Atlas · Frontend engineer";
+const BOTH = [ROLE, "Lumen Atlas · Maps"];
 const TAILORED: JobView["tailored"] = {
   language: "en",
   name: "Rana Example",
@@ -259,19 +261,14 @@ const TAILORED: JobView["tailored"] = {
   sections: [
     {
       heading: "Summary",
-      lines: [
-        { text: SUMMARY, change: { index: 0, sources: ["Lumen Atlas · Frontend engineer"] } },
-      ],
+      lines: [{ text: SUMMARY, change: { index: 0, kind: "added", sources: [ROLE] } }],
     },
     {
-      heading: "Lumen Atlas · Frontend engineer · 2021 to now",
+      heading: `${ROLE} · 2021 to now`,
       lines: [
-        {
-          text: BULLET,
-          was: WAS,
-          change: { index: 2, sources: ["Lumen Atlas · Frontend engineer", "Lumen Atlas · Maps"] },
-        },
+        { text: BULLET, was: WAS, change: { index: 2, kind: "rewritten", sources: BOTH } },
         { text: "Led the design system." },
+        { text: "Ran the weekly demo.", change: { index: 3, kind: "removed", sources: [ROLE] } },
       ],
     },
   ],
@@ -299,20 +296,10 @@ void test("a tailoring's changes show on the CV card, each kept until the person
     sections: [
       {
         heading: "Summary",
-        lines: [
-          {
-            text: SUMMARY,
-            change: {
-              kind: "added",
-              index: 0,
-              source: "Lumen Atlas · Frontend engineer",
-              kept: true,
-            },
-          },
-        ],
+        lines: [{ text: SUMMARY, change: { kind: "added", index: 0, source: ROLE, kept: true } }],
       },
       {
-        heading: "Lumen Atlas · Frontend engineer · 2021 to now",
+        heading: `${ROLE} · 2021 to now`,
         lines: [
           {
             text: BULLET,
@@ -320,15 +307,31 @@ void test("a tailoring's changes show on the CV card, each kept until the person
             change: {
               kind: "rewritten",
               index: 2,
-              source: "Lumen Atlas · Frontend engineer and Lumen Atlas · Maps",
+              source: `${ROLE} and Lumen Atlas · Maps`,
               kept: true,
             },
           },
           { text: "Led the design system." },
+          {
+            text: "Ran the weekly demo.",
+            change: { kind: "removed", index: 3, source: ROLE, kept: true },
+          },
         ],
       },
     ],
   });
+});
+
+void test("a card saved before a change named its kind reads as it did: added with no line before it, else rewritten", () => {
+  const change = { index: 0, sources: [ROLE] };
+  const lines = [
+    { text: SUMMARY, change },
+    { text: BULLET, was: WAS, change },
+  ];
+  const saved = { language: "en", name: "", headline: "", sections: [{ heading: "", lines }] };
+  const card = cardOf(applicationOf({ ...tailoredRuns([]), tailored: saved }, WORDS, NOW));
+  const kinds = card?.kind === "cv" ? card.sections[0]?.lines.map((line) => line.change?.kind) : [];
+  assert.deepEqual(kinds, ["added", "rewritten"]);
 });
 
 void test("the person's approval marks each change kept or dropped, with its time, and the run saved the PDF", () => {
@@ -340,7 +343,7 @@ void test("the person's approval marks each change kept or dropped, with its tim
   const kept = card?.kind === "cv" ? card.sections.flatMap((section) => section.lines) : [];
   assert.deepEqual(
     kept.map((line) => line.change?.kept),
-    [false, true, undefined],
+    [false, true, undefined, false],
   );
   const line = shown.feed.findLast((item) => item.kind === "run");
   assert.deepEqual(line?.kind === "run" && line.steps.at(-1), {

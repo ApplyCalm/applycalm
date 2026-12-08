@@ -87,7 +87,7 @@ function cvCard(at: Date, card: TailoredCv, language: Language): FeedItem {
         ? {}
         : {
             change: {
-              kind: was === undefined ? "added" : "rewritten",
+              kind: change.kind ?? (was === undefined ? "added" : "rewritten"),
               index: change.index,
               source: listed(change.sources, language),
               kept: true,

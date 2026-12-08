@@ -116,6 +116,14 @@ const PATCHES = (role: number): readonly KeptPatch[] => [
     text: "Cut the map's load time from 4 s to 2 s",
     cites: [role],
   },
+  {
+    kind: "add_bullet",
+    entry: role,
+    before: 0,
+    text: "Drew the delivery map 30 drivers use",
+    cites: [role],
+  },
+  { kind: "remove_bullet", entry: role, bullet: 0, cites: [role] },
 ];
 
 const status = (folder: string) =>
@@ -221,7 +229,7 @@ void test("an approval with nothing waiting, or of a change that is not there, c
     const none = await failure(folder, approveTailoring(application, [], "resume.pdf"));
     assert.ok(none instanceof NoTailoringWaiting);
     await atTime(folder, NOW, keepTailoring(tailoring, PATCHES(role)));
-    for (const kept of [[2], [-1], [0, 0]]) {
+    for (const kept of [[PATCHES(role).length], [-1], [0, 0]]) {
       const wrong = await failure(folder, approveTailoring(application, kept, "resume.pdf"));
       assert.ok(wrong instanceof NoSuchChange, JSON.stringify(kept));
     }
