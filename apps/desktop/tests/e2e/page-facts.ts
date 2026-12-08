@@ -32,6 +32,8 @@ export interface Part {
   readonly part: string;
   readonly start: number;
   readonly end: number;
+  /** The part sits at its row's end, and says so with `data-part-edge="end"`. */
+  readonly atEnd: boolean;
 }
 
 export interface Structure {
@@ -141,6 +143,7 @@ export function structure(): Structure {
         part: element.dataset["part"] ?? "",
         start: rtl ? innerWidth - box.right : box.left,
         end: rtl ? innerWidth - box.left : box.right,
+        atEnd: element.dataset["partEdge"] === "end",
       };
     });
   const sidebarButton =
