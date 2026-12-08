@@ -11,8 +11,9 @@ import {
   readFileSync,
   rmSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { textOf } from "@applycalm/resume-engine/extract";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -28,6 +29,10 @@ const forms = await startFormServer();
 after(async () => {
   await forms.close();
 });
+// The card with a dropped change, kept in apps/desktop/dist/e2e/tailor for the owner.
+const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e", "tailor");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
 
 const FORM = forms.pageUrl("greenhouse");
 const PAGES = { link: forms.pageUrl("employer"), form: FORM };
@@ -167,6 +172,7 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(struck, "line-through");
         // Nothing is deleted either: the line was only offered.
         assert.equal(await dropped.evaluate((line) => line.tagName), "SPAN");
+        await card.screenshot({ path: join(shots, `dropped-${language}.png`) });
         // The word is the app's own, so it reads in the app's language over any CV. It is heard
         // and not seen, and a copy of the line leaves it out.
         const word = await dropped.locator("span").evaluate((span) => ({
