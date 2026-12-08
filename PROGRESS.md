@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, and every Workspace picture of `message-box-note` wait for the owner.
 
-Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub Actions has started no run since 2026-12-07 19:15 UTC, on its last two commits included, and the owner looks at the organisation's settings. Nothing is pushed until the owner says CI runs. `no-site-block` (Next 96) has removed the guard's restricted-site layer, as the owner chose on 2026-12-08, and its council has answered. It waits for `review-page` to merge before its pull request, which the owner reads and merges (rule 28). Then 97 and 98.
+Now: `review-page` (Next 102) waits for its merge, with the council's three rounds answered; GitHub Actions has started no run since 2026-12-07 19:15 UTC, on its last two commits included, and the owner looks at the organisation's settings. Nothing is pushed until the owner says CI runs. `no-site-block` (Next 96) has removed the guard's restricted-site layer, as the owner chose on 2026-12-08, and its council has answered. It waits for `review-page` to merge before its pull request, which the owner reads and merges (rule 28). `chrome-user-agent` (Next 97), on top of it, gives the tab Chrome's user agent and client hints as T3 Code's browser does. It waits for its council and for the two pull requests before it. Then 98.
 
 ## Next
 
@@ -108,7 +108,7 @@ Now: `review-page` (Next 102) waits for its merge, with the council's three roun
 94. Let a quit wait for what follows a turn (`job-next.ts`) and for work the window starts as it waits (quit-stop's council).
 95. Write the made-up programs that tests now write as shell scripts in TypeScript, as `closes-input.ts` (168).
 96. Done.
-97. Give the tab Chrome's user agent, as T3 Code does, and reword the README's line about not disguising the browser (owner, 2026-12-07).
+97. Done.
 98. Add `add_bullet` and `remove_bullet` to §7 and `ac_resume_propose_diff`, each citing its entry, a tool change (rule 28). No CV holds an entry kept out of CVs: `addCv` refuses one, and a CV saved before the entry was kept out loses it, after the app names the CVs that will change and the person confirms (owner, 2026-12-07). Add `skills_json` to `cvs` with the CV screen (owner, 2026-12-07).
 99. Done.
 100. Done.
@@ -174,6 +174,7 @@ Each one waits for the owner.
 
 ## Log
 
+- 2026-12-08 The tab gives Chrome's user agent and Chromium's client hints on page and frame loads, as T3 Code's browser does (owner).
 - 2026-12-08 The guard's restricted-site list is gone: the agent opens and reads LinkedIn and Indeed as any job board, and a link or Save this job there starts a run (owner).
 - 2026-12-07 The measured pass writes `apps/desktop/dist/e2e/shots/review.html`, one page of every picture that waits, by screen (owner).
 - 2026-12-07 The measured pass weighs an empty field under a menu itself, at 4.5 to 1, and leaves no field out (owner, council of `message-box-note`).

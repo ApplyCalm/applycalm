@@ -169,4 +169,55 @@ void test("an address too long to open is refused, and the open page stays", LIM
   }
 });
 
+// Chrome's own user agent, with no word of the app or of Electron (ARCHITECTURE §4.6).
+const CHROME =
+  /^Mozilla\/5\.0 \([^)]+\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/\d+\.0\.0\.0 Safari\/537\.36$/;
+
+void test(
+  "the tab says it is Chrome in each request, in its page and in a shared worker, and the app's own page does not",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("browser-agent"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      const before = forms.requests.length;
+      const address = app.page.getByRole("textbox", { name: "Address" });
+      await address.fill(forms.pageUrl("who-asks"));
+      await address.press("Enter");
+      await shown(app.page.getByRole("button", { name: "Page and worker asked" }));
+      const seen = forms.requests.slice(before);
+      const load = seen.find((request) => request.path === "/who-asks");
+      const asked = (start: string) => seen.find((request) => request.path.startsWith(start));
+      const said = (by: string) =>
+        decodeURIComponent(asked(`/said/${by}/`)?.path.slice(`/said/${by}/`.length) ?? "");
+      assert.match(load?.agent ?? "", CHROME);
+      // The page, its shared worker and the worker's file name the same browser as the page's load.
+      assert.deepEqual(
+        {
+          page: said("page"),
+          worker: said("worker"),
+          pageAsked: asked("/said/page/")?.agent,
+          workerAsked: asked("/said/worker/")?.agent,
+          workerFile: asked("/who-asks-worker.js")?.agent,
+        },
+        {
+          page: load?.agent,
+          worker: load?.agent,
+          pageAsked: load?.agent,
+          workerAsked: load?.agent,
+          workerFile: load?.agent,
+        },
+      );
+      // The page's load names the brands that Chromium itself names on the page's own requests.
+      assert.match(load?.brands ?? "", /"Chromium";v="\d+"/);
+      assert.equal(load?.brands, asked("/said/page/")?.brands);
+      assert.match(await app.page.evaluate(() => navigator.userAgent), /Electron\//);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

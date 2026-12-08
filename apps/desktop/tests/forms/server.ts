@@ -14,6 +14,8 @@ export interface FormRequest {
   readonly agent: string;
   /** Whether a cookie came with the request, as a signed-in tab sends one. */
   readonly cookie: boolean;
+  /** The browser's brands as the request named them, in its `sec-ch-ua` header, or "". */
+  readonly brands: string;
 }
 
 export interface FormServer {
@@ -41,6 +43,7 @@ const PAGES = {
   "blank-frames": {},
   openings: {},
   "mail-us": {},
+  "who-asks": {},
   consent: {},
   "new-window": { action: "/applications" },
   "choice-posts": { action: "/applications" },
@@ -64,6 +67,11 @@ const HTML = { "content-type": "text/html; charset=utf-8" };
 const PARSING = `<!doctype html><title>Still parsing</title>
 <script>addEventListener("DOMContentLoaded", () => navigator.sendBeacon("/parsed"))</script><p>`;
 const AFTER_PARSING = "<!doctype html><title>After parsing</title><p>The next page</p>";
+// The shared worker of the who-asks page says what it says it is, then tells its page that it
+// has. A shared worker takes the app-wide user agent, where a page takes its session's.
+const WHO_ASKS_WORKER = `onconnect = ({ ports }) =>
+  fetch("/said/worker/" + encodeURIComponent(navigator.userAgent))
+    .then(() => ports[0].postMessage("asked"));`;
 const RECEIVED = "<!doctype html><title>Application received</title><p>Application received</p>";
 
 async function readPages(): Promise<ReadonlyMap<string, string>> {
@@ -88,6 +96,7 @@ function noted(request: IncomingMessage, path: string): FormRequest {
     submit: method === "POST" && actions.has(path),
     agent: request.headers["user-agent"] ?? "",
     cookie: request.headers.cookie !== undefined,
+    brands: [request.headers["sec-ch-ua"]].flat().join(", "),
   };
 }
 
@@ -110,7 +119,9 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A form sent here waits for ever too, and is not counted among the forms a site had.
   if (path === "/silent") return true;
   // Leaves the page as it is, and while that page still loads, the tab sends no event.
-  if (path === "/no-content") response.writeHead(204).end();
+  if (path === "/no-content" || path.startsWith("/said/")) response.writeHead(204).end();
+  else if (path === "/who-asks-worker.js")
+    response.writeHead(200, { "content-type": "text/javascript" }).end(WHO_ASKS_WORKER);
   // A link of the links page that leads on to LinkedIn, which tests map to this server.
   else if (path === "/to-linkedin")
     response.writeHead(302, { location: `http://www.linkedin.com:${port}/account` }).end();

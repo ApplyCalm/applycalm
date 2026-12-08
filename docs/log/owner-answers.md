@@ -276,6 +276,16 @@ What PRD §3's principle 6, "Respect each site's rules. No agent activity on sit
 
 Answer, on 2026-12-08: It mirrors the README: "Go easy on the sites it visits. No CAPTCHA solving, no disguise, one application at a time, no background crawling." The words on disguise change with Next 97.
 
+## Next 97
+
+What the README says in place of "never disguises the browser", once the tab gives Chrome's user agent.
+
+Answer, on 2026-12-08: Name what it never does: "The agent never solves CAPTCHAs, and ApplyCalm uses no stealth plugin and no fingerprint spoofing."
+
+Whether the tab also sends the three client-hint headers on page and frame loads, as T3 Code's browser does.
+
+Answer, on 2026-12-08: Both, as T3 Code: the user agent and the headers.
+
 ## Next 98
 
 What happens to a saved CV that shows an entry when the person keeps that entry out of CVs.
