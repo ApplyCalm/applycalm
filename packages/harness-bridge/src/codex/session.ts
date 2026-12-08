@@ -26,22 +26,27 @@ import {
   ownSetupLaunchArguments,
   ownSetupThreadStart,
   readUserSetup,
+  type SearchThread,
+  searchThreadStart,
   SkillsAnswer,
   type UserSetup,
 } from "./lockdown.ts";
 import { startCodex } from "./process.ts";
 import { modelTraits, type TurnChoice } from "./traits.ts";
 
-/** A locked thread, before ApplyCalm has read the person's own Codex setup. */
-export interface ThreadRequest extends Omit<LockedThread, "setup"> {
+/** A thread that only searches, before ApplyCalm has read the person's own Codex setup. */
+export interface SearchRequest extends Omit<SearchThread, "setup"> {
   /** The provider and address the person confirmed, when their Codex sends runs elsewhere. */
   readonly confirmedProvider?: UserSetup["provider"];
 }
 
+/** A locked thread, before ApplyCalm has read the person's own Codex setup. */
+export type ThreadRequest = SearchRequest & Pick<LockedThread, "server">;
+
 const ThreadStarted = Schema.Struct({ thread: Schema.Struct({ id: Schema.String }) });
 
-/** Makes the handshake, reads the person's setup, and starts one locked thread. Answers its id. */
-export const lockThread = (client: CodexClient, request: ThreadRequest) =>
+// Makes the handshake and reads the person's setup, which every locked thread switches off.
+const readSetup = (client: CodexClient, request: SearchRequest) =>
   Effect.gen(function* () {
     yield* initialize(client, CLIENT_INFO);
     // As T3 Code does: read the person's MCP servers and skills, to switch each off by name.
@@ -54,12 +59,23 @@ export const lockThread = (client: CodexClient, request: ThreadRequest) =>
     const setup = readUserSetup(config, skills);
     yield* checkProvider(setup, request.confirmedProvider);
     yield* checkServers(setup);
-    const started = yield* client.request(
-      "thread/start",
-      lockedThreadStart({ ...request, setup }),
-      ThreadStarted,
-    );
-    return started.thread.id;
+    return setup;
+  });
+
+/** Makes the handshake, reads the person's setup, and starts one locked thread. Answers its id. */
+export const lockThread = (client: CodexClient, request: ThreadRequest) =>
+  Effect.gen(function* () {
+    const setup = yield* readSetup(client, request);
+    const start = lockedThreadStart({ ...request, setup });
+    return (yield* client.request("thread/start", start, ThreadStarted)).thread.id;
+  });
+
+/** As `lockThread`, for a locked thread that only searches the web. Answers its id. */
+export const searchThread = (client: CodexClient, request: SearchRequest) =>
+  Effect.gen(function* () {
+    const setup = yield* readSetup(client, request);
+    const start = searchThreadStart({ ...request, setup });
+    return (yield* client.request("thread/start", start, ThreadStarted)).thread.id;
   });
 
 /** `codex debug models --bundled` did not run, or printed what ApplyCalm cannot read. */
@@ -67,11 +83,15 @@ export class CatalogUnread extends Data.TaggedError("CatalogUnread")<{
   readonly message: string;
 }> {}
 
-export interface LockedCodex extends ThreadRequest {
+/** A Codex to start for a thread that only searches the web. */
+export interface SearchCodex extends SearchRequest {
   /** The Codex program: its path, or its name on the PATH that `env` gives. */
   readonly program: string;
   /** The whole environment Codex gets. */
   readonly env: Readonly<Record<string, string>>;
+}
+
+export interface LockedCodex extends SearchCodex, Pick<LockedThread, "server"> {
   /** Explicit user opt-out from Settings Advanced (ARCHITECTURE §3.3). Off by default. */
   readonly ownSetup?: boolean;
 }
@@ -83,7 +103,7 @@ const CATALOG_MS = 15_000;
  * Writes the locked catalog for the model into the run folder. Answers its path and the model's
  * traits. A run that stops, or a Codex that prints nothing in time, stops the catalog command.
  */
-export const writeCatalog = (codex: LockedCodex) =>
+export const writeCatalog = (codex: SearchCodex) =>
   Effect.gen(function* () {
     const printed = yield* Effect.tryPromise({
       try: (signal) =>
@@ -149,11 +169,11 @@ export const startOwnSetupCodex = (codex: LockedCodex) =>
     return { client, threadId };
   });
 
-/**
- * Starts Codex locked down, with one locked thread. Both stop when the scope closes. Answers the
- * traits of the model's catalog entry too, which bound the effort and speed a turn may name.
- */
-export const startLockedCodex = (codex: LockedCodex) =>
+// Starts Codex locked down, and the one thread `open` starts on it.
+const startLocked = <E>(
+  codex: SearchCodex,
+  open: (client: CodexClient) => Effect.Effect<string, E>,
+) =>
   Effect.gen(function* () {
     const { file, traits } = yield* writeCatalog(codex);
     const transport = yield* startCodex({
@@ -163,9 +183,20 @@ export const startLockedCodex = (codex: LockedCodex) =>
       env: codex.env,
     });
     const client = yield* makeCodexClient(transport, lockedAnswer);
-    const threadId = yield* lockThread(client, codex);
+    const threadId = yield* open(client);
     return { client, threadId, traits };
   });
+
+/**
+ * Starts Codex locked down, with one locked thread. Both stop when the scope closes. Answers the
+ * traits of the model's catalog entry too, which bound the effort and speed a turn may name.
+ */
+export const startLockedCodex = (codex: LockedCodex) =>
+  startLocked(codex, (client) => lockThread(client, codex));
+
+/** As `startLockedCodex`, with one locked thread that only searches the web. */
+export const startSearchCodex = (codex: SearchCodex) =>
+  startLocked(codex, (client) => searchThread(client, codex));
 
 const TurnStarted = Schema.Struct({ turn: Schema.Struct({ id: Schema.String }) });
 const TurnCompleted = Schema.Struct({
@@ -189,6 +220,44 @@ const wordsOf = (params: unknown, turnId: string) =>
     const { text, phase } = yield* Schema.decodeUnknownEffect(AgentMessage)(item);
     const answers = phase === undefined || phase === null || phase === "final_answer";
     return answers ? text.trim() : "";
+  });
+
+// A call of Codex's web search that searched. One that opened a page, or looked for words in one,
+// got the page's address from the model, so nothing it lists counts as found.
+const isWebSearch = Schema.is(
+  Schema.Struct({
+    type: Schema.Literal("webSearch"),
+    action: Schema.Struct({ type: Schema.Literal("search") }),
+  }),
+);
+const WebSearch = Schema.Struct({
+  results: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.Unknown))),
+});
+const hasAddress = Schema.is(Schema.Struct({ url: Schema.String }));
+
+/**
+ * The address of each result that a search of turn `turnId` lists. Codex passes the results on as
+ * the search service sent them, so a result of a kind with no address is left out.
+ */
+const addressesOf = (params: unknown, turnId: string) =>
+  Effect.gen(function* () {
+    const { turnId: of, item } = yield* Schema.decodeUnknownEffect(ItemCompleted)(params);
+    if (of !== turnId || !isWebSearch(item)) return [];
+    const { results } = yield* Schema.decodeUnknownEffect(WebSearch)(item);
+    return (results ?? []).flatMap((result) => (hasAddress(result) ? [result.url] : []));
+  });
+
+/** What a run hears of a turn while it runs. */
+type Said = (words: string) => Promise<void>;
+type Found = (addresses: readonly string[]) => Promise<void>;
+
+// Tells the run what a completed item of the turn holds for it.
+const tell = (params: unknown, turnId: string, said?: Said, found?: Found) =>
+  Effect.gen(function* () {
+    const words = said === undefined ? "" : yield* wordsOf(params, turnId);
+    if (said !== undefined && words !== "") yield* Effect.promise(() => said(words));
+    const addresses = found === undefined ? [] : yield* addressesOf(params, turnId);
+    if (found !== undefined && addresses.length > 0) yield* Effect.promise(() => found(addresses));
   });
 
 /**
@@ -215,12 +284,13 @@ export const turnStartParams = (threadId: string, text: string, choice: TurnChoi
 
 /**
  * Sends one turn on the thread, and answers how the turn ended. Each answer the agent gives in
- * the turn goes to `said` as it completes.
+ * the turn goes to `said` as it completes, and the addresses each web search lists go to `found`.
  */
 export const runTurn = (
   client: CodexClient,
   params: ReturnType<typeof turnStartParams>,
-  said?: (words: string) => Promise<void>,
+  said?: Said,
+  found?: Found,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -228,9 +298,8 @@ export const runTurn = (
       const started = yield* client.request("turn/start", params, TurnStarted);
       const ended = Effect.gen(function* () {
         const event = yield* nextEvent(client, events);
-        if (event.method === "item/completed" && said !== undefined) {
-          const words = yield* wordsOf(event.params, started.turn.id);
-          if (words !== "") yield* Effect.promise(() => said(words));
+        if (event.method === "item/completed") {
+          yield* tell(event.params, started.turn.id, said, found);
           return undefined;
         }
         if (event.method !== "turn/completed") return undefined;

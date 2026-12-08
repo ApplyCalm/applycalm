@@ -7,11 +7,13 @@ import {
   launchArguments,
   lockedAnswer,
   lockedCatalog,
+  lockedThreadStart,
   ModelNotInCatalog,
   probeLaunchArguments,
   ProviderNotConfirmed,
   readUserSetup,
   checkServers,
+  searchThreadStart,
   ServerNameTaken,
 } from "../../src/codex/lockdown.ts";
 
@@ -136,4 +138,36 @@ void test("no thread starts when the person has an MCP server of their own named
   await run(checkServers(servers(["made-up-server"])));
   const taken = await failure(checkServers(servers(["made-up-server", "applycalm"])));
   assert.ok(taken instanceof ServerNameTaken, String(taken));
+});
+
+// A search turn is given the words the person typed and nothing of theirs: no profile and no page
+// of ApplyCalm's browser, since Codex's search lets the model write the address it opens (§3.3).
+// The model of a search turn can open a site, so Codex's block that names the run folder, the
+// shell, the date and the timezone stays out of it.
+void test("a search thread keeps the lockdown, with Codex's own web search live, no ApplyCalm server and no word of the machine", () => {
+  const thread = {
+    cwd: "/run",
+    model: "made-up-model",
+    prompt: "made-up prompt",
+    compactPrompt: "made-up compact prompt",
+    setup: readUserSetup(
+      { config: { mcp_servers: { "made-up-server": {} } } },
+      { data: [{ skills: [{ name: "made-up-skill" }] }] },
+    ),
+  };
+  const server = { url: "http://127.0.0.1:1/mcp", authorization: "made-up", toolTimeoutSec: 60 };
+  const { config: locked, ...lockedStart } = lockedThreadStart({ ...thread, server });
+  const { config: search, ...searchStart } = searchThreadStart(thread);
+  assert.deepEqual(searchStart, lockedStart);
+  assert.equal(locked.web_search, "disabled");
+  assert.ok("mcp_servers.applycalm" in locked);
+  const shared = Object.entries(locked).filter(([key]) => key !== "mcp_servers.applycalm");
+  assert.deepEqual(search, {
+    ...Object.fromEntries(shared),
+    web_search: "live",
+    "features.standalone_web_search": true,
+    include_environment_context: false,
+    "tools.web_search": false,
+  });
+  assert.equal("include_environment_context" in locked, false);
 });

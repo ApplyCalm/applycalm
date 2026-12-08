@@ -1,5 +1,6 @@
 // The Codex lockdown of ARCHITECTURE §3.3, as spikes/codex-lockdown probed it on Codex 0.172.0
-// and scripts/record-lockdown.ts probed it again on 0.173.0.
+// and scripts/record-lockdown.ts probed it again on 0.173.0. scripts/record-search.ts probed the
+// search thread on 0.174.0.
 // The owner reads every change to this file line by line (AGENTS.md, rule 28).
 import { Data, Effect, Schema } from "effect";
 import { type Answerer, Declined } from "./client.ts";
@@ -190,9 +191,9 @@ const APPROVAL_POLICY = {
   },
 };
 
-const threadSettings = (setup: UserSetup, server: ApplyCalmServer, compactPrompt: string) => ({
+// What every locked thread sets, whichever tools it is given.
+const sharedSettings = (setup: UserSetup, compactPrompt: string) => ({
   ...Object.fromEntries(FEATURES_OFF.map((name) => [`features.${name}`, false])),
-  web_search: "disabled",
   project_doc_max_bytes: 0,
   include_permissions_instructions: false,
   include_apps_instructions: false,
@@ -211,12 +212,35 @@ const threadSettings = (setup: UserSetup, server: ApplyCalmServer, compactPrompt
     config: setup.skills.map((name) => ({ name, enabled: false })),
   },
   ...Object.fromEntries(setup.servers.map((name) => [`mcp_servers.${name}.enabled`, false])),
+});
+
+const threadSettings = (setup: UserSetup, server: ApplyCalmServer, compactPrompt: string) => ({
+  ...sharedSettings(setup, compactPrompt),
+  web_search: "disabled",
   "mcp_servers.applycalm": {
     url: server.url,
     http_headers: { Authorization: server.authorization },
     tool_timeout_sec: server.toolTimeoutSec,
     omit_tools_from: ["code_mode", "deferred"],
   },
+});
+
+// A thread that only searches (§5.2): the web, live, and no server of ApplyCalm's, so the model
+// that writes queries and addresses holds no profile and no page of ApplyCalm's browser.
+const searchSettings = (setup: UserSetup, compactPrompt: string) => ({
+  ...sharedSettings(setup, compactPrompt),
+  web_search: "live",
+  // Codex's own search tool, which tells ApplyCalm each result's address. Without this, Codex
+  // gives a model its list does not mark as "lite" OpenAI's hosted search, which tells none
+  // (core/src/tools/spec_plan.rs). In 0.174.0's own list that is gpt-5.5 alone.
+  "features.standalone_web_search": true,
+  // Codex's block with the run folder's path, the shell, the date and the timezone. This model
+  // can open a site, and the path names the person's account (core/src/session/world_state.rs).
+  include_environment_context: false,
+  // The person's own place, sites and result size for a search, which Codex would send the search
+  // service. A boolean here replaces their table, and Codex reads it as no settings
+  // (config/src/merge.rs, config/src/config_toml.rs).
+  "tools.web_search": false,
 });
 
 export interface LockedThread {
@@ -231,8 +255,11 @@ export interface LockedThread {
   readonly server: ApplyCalmServer;
 }
 
-/** The parameters of `thread/start` for a locked thread. */
-export const lockedThreadStart = (thread: LockedThread) => ({
+/** A locked thread that only searches the web, and has none of ApplyCalm's tools. */
+export type SearchThread = Omit<LockedThread, "server">;
+
+// What `thread/start` carries beside the settings, for every locked thread.
+const lockedStart = (thread: SearchThread) => ({
   cwd: thread.cwd,
   model: thread.model,
   baseInstructions: thread.prompt,
@@ -243,7 +270,18 @@ export const lockedThreadStart = (thread: LockedThread) => ({
   approvalsReviewer: "user",
   sandbox: "read-only",
   ephemeral: true,
+});
+
+/** The parameters of `thread/start` for a locked thread. */
+export const lockedThreadStart = (thread: LockedThread) => ({
+  ...lockedStart(thread),
   config: threadSettings(thread.setup, thread.server, thread.compactPrompt),
+});
+
+/** The parameters of `thread/start` for a locked thread that only searches the web. */
+export const searchThreadStart = (thread: SearchThread) => ({
+  ...lockedStart(thread),
+  config: searchSettings(thread.setup, thread.compactPrompt),
 });
 
 /** A thread started with the person's own Codex setup (ARCHITECTURE §3.3 override). */

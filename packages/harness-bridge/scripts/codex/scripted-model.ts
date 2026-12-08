@@ -48,6 +48,8 @@ export interface ScriptedModel {
   readonly requests: readonly ModelRequest[];
   /** Every request that was not a model request, such as a telemetry export. */
   readonly others: readonly string[];
+  /** The body of each request Codex sent the search service, when the model stands in for it. */
+  readonly searches: readonly string[];
   readonly stop: () => Promise<void>;
 }
 
@@ -109,10 +111,17 @@ const answer = (raw: string, path: string, attacks: readonly Attack[], seq: numb
   return { request, reply: events(item, seq) };
 };
 
-/** Starts the model on a free loopback port. */
-export function startScriptedModel(attacks: readonly Attack[]): Promise<ScriptedModel> {
+/**
+ * Starts the model on a free loopback port. Given `search`, it stands in for OpenAI's search
+ * service too, which Codex's own web search asks at the model's address, and answers it that.
+ */
+export function startScriptedModel(
+  attacks: readonly Attack[],
+  search?: unknown,
+): Promise<ScriptedModel> {
   const requests: ModelRequest[] = [];
   const others: string[] = [];
+  const searches: string[] = [];
   let seq = 0;
   const server = createServer((req, res) => {
     let raw = "";
@@ -122,6 +131,11 @@ export function startScriptedModel(attacks: readonly Attack[]): Promise<Scripted
     });
     req.on("end", () => {
       const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+      if (req.method === "POST" && path.endsWith("/alpha/search") && search !== undefined) {
+        searches.push(raw);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(search));
+        return;
+      }
       if (req.method !== "POST" || !path.endsWith("/responses")) {
         others.push(`${req.method ?? ""} ${path}`);
         res.writeHead(404).end();
@@ -141,6 +155,7 @@ export function startScriptedModel(attacks: readonly Attack[]): Promise<Scripted
         url: `http://127.0.0.1:${port}`,
         requests,
         others,
+        searches,
         stop: () => new Promise((done) => server.close(() => done())),
       });
     });
