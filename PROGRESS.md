@@ -100,7 +100,7 @@ Now: `review-page` (Next 102) waits for its merge, with the council's three roun
 86. Done.
 87. Let Settings' `codex --version` (`readVersionLine`) stop with its probe; it has only Node's timer (157).
 88. Mirror the Arabic breadcrumb's chevron (`Icon pointing`). Show an entry's lines one to a line on My profile. Let the entry form keep a skill with a comma and take an import's longest text, as the job's form does (159).
-89. Tie a kept tailoring change to its line's text, not only its place, so a line added above moves nothing (159).
+89. Done.
 90. Remove the CV import's run folder when its tools fail to start or stop; a test needs a stand-in (rule 19).
 91. Done.
 92. Done.
@@ -128,6 +128,7 @@ Now: `review-page` (Next 102) waits for its merge, with the council's three roun
 114. Read a tailoring's CV and its entries in one transaction. `tailoringOf` reads them in separate queries, so an entry kept out between the two could send its lines to the agent once (council of `cv-kept-out`).
 115. Key the names in a removal's and a keep-out's dialog by id, since two CVs may share a name, and isolate the name in the removal's title as the keep-out's does (council of `cv-kept-out`; older than it for the removal).
 116. Say what an import does with a line that holds a line break. It saves the line as one, and the entry's form splits it in two on the next save of any line, which drops the waiting changes below it (council of `tailor-bound`).
+117. Find why three whole e2e runs on 2026-12-08 ended tests with "The app was still running 10 s after SIGTERM": 43 tests twice on `tailor-bound` and 9 on `cv-kept-out`, in the files that end first, where each build ran clean within the hour before or after and `applications.e2e.ts` alone passed.
 
 ## Questions
 
