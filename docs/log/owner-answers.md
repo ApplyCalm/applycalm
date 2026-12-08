@@ -457,3 +457,7 @@ Answer, on 2026-12-08: T3 Code's UI, from its source. The owner had said so many
 On 2026-12-08 the owner asked why the built-in browser is not dark in a dark app, and found the list of T3 Code's features too thin. What does the feature map hold, and what does the tab's appearance follow? (Question 63)
 
 Answer, on 2026-12-08: Work on the thread stops until the latest T3 Code is cloned and scanned for every feature, the gaps against ApplyCalm's code are found and the map is brought up to date. The scan is in `docs/t3`, and the map keeps the decisions. The tab follows the app's appearance, and the person can change it for a tab as in T3 Code. Claude gave the tab's appearance Phase 1 in section 7 of the map from these words, and the owner can change that.
+
+The scan of T3 Code found 96 Phase 1 rows that ApplyCalm owes, in 11 pieces of work (docs/t3, "Phase 1, sorted"). In which order are they built, and where do the remaining security findings sit? (Question 64)
+
+Answer, on 2026-12-08: All 96 rows, then security. The council's findings on the message box are answered first, then the tab's appearance is built, then the rest of the 96 rows. The security findings wait behind them. Claude had offered the parts the owner named first, 71 rows, with the security findings before the other 25, and the owner chose all 96.
