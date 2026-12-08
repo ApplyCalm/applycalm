@@ -42,7 +42,7 @@ A feature that shows on two screens has a row in two files, so the sum is larger
 
 ## What the scan found
 
-The map of 2026-11-30 listed headline features, and 842 of these rows had no section of it to stand on. Of the 195 rows in Phase 1, 171 are missing or differ from T3 Code, and 95 of those are work owed. The part "Phase 1, sorted" below gives the rest their reasons.
+The map of 2026-11-30 listed headline features, and 842 of these rows had no section of it to stand on. Of the 195 rows in Phase 1, 171 are missing or differ from T3 Code, and 96 of those are work owed. The part "Phase 1, sorted" below gives the rest their reasons.
 
 The gaps a person meets first follow, by area.
 
@@ -80,19 +80,23 @@ A Phase 1 row that differs from T3 Code is not always work owed. Claude sorted t
 
 | Group                                  | Rows | What it means                                                                                                                                                                                                                   |
 | :------------------------------------- | ---: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Owed                                   |   95 | The map says "Same", or names a part ApplyCalm lacks                                                                                                                                                                            |
-| Met as the map words it                |   44 | The map gives ApplyCalm a form of its own, and the code has that form. A title made of the company and the role, with no model to write it, is one                                                                              |
+| Owed                                   |   96 | The map says "Same", or names a part ApplyCalm lacks                                                                                                                                                                            |
+| Met as the map words it                |   42 | The map gives ApplyCalm a form of its own, and the code has that form. A title made of the company and the role, with no model to write it, is one                                                                              |
 | Built for Codex                        |   11 | The rest of the row comes with each other provider in Phase 2, or with the first-run page of Phase 3                                                                                                                            |
-| The thread's look, for the owner       |   11 | The map says question cards, a fit card, a CV changes card and steps as plain sentences. T3 Code joins a question to the message box and draws a plan as one card. The owner said on 2026-12-08 that the thread follows T3 Code |
+| The thread's look, for the owner       |   12 | The map says question cards, a fit card, a CV changes card and steps as plain sentences. T3 Code joins a question to the message box and draws a plan as one card. The owner said on 2026-12-08 that the thread follows T3 Code |
 | Held by the guard or a tool definition |   10 | T3 Code's agent goes to any address, clicks anything and attaches any file. ApplyCalm's guard refuses that. A change there is a task of its own that the owner reads (AGENTS.md, rule 28)                                       |
 
-The 95 owed rows make these pieces of work. "Next" is the item of PROGRESS.md that holds each.
+A row that is not owed names its group after the phase, as in `P1 (§2): met as the map words it`, `built for Codex`, `the owner decides the look` or `held by the guard`. A Phase 1 row with no group that is missing or differs is owed.
+
+One row of the scan was wrong against T3 Code's source: it put the model picker at the start of the message box's foot. Few rows were read a second time, so each row is read against the source again before it is built.
+
+The 96 owed rows make these pieces of work. "Next" is the item of PROGRESS.md that holds each.
 
 | Piece of work                                                                                                                                                     | Rows | Next |
 | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---: | ---: |
 | Attachments: the button, paste and drop, the row above the text, the limits, and files shown in a sent message                                                    |   28 |  134 |
 | Find in thread                                                                                                                                                    |   17 |  132 |
-| Settings, Providers: the sign-in that opens when an account is added, a link to copy when the sign-in page did not open, cancelling an install, and smaller parts |   14 |  138 |
+| Settings, Providers: the sign-in that opens when an account is added, a link to copy when the sign-in page did not open, cancelling an install, and smaller parts |   15 |  138 |
 | The turn rail                                                                                                                                                     |   10 |  133 |
 | The message box's buttons: Stop only while the box is empty, "Stopping…", a spinner while a message goes, and the reason Send is off                              |    5 |  138 |
 | A step that opens to show what the tool gave                                                                                                                      |    4 |  135 |
@@ -106,4 +110,4 @@ Attachments wait for the owner's choice of which turns receive a file. Seven row
 
 ## The browser in dark mode
 
-ApplyCalm tells every page the app's own appearance, so a site with a dark style shows dark in a dark app. A site with no dark style stays light, in T3 Code too. What ApplyCalm lacks is T3 Code's choice for one tab (System, Light, Dark in the browser's More menu) and its default in Settings. The owner asked for both on 2026-12-08, and section 7 of the map now gives them Phase 1. No end-to-end test opens the tab in a dark app today.
+ApplyCalm gives Electron the app's appearance as its theme. One probe on the test build read `prefers-color-scheme: dark` as true inside the tab of a dark app. The made-up form it opened has no dark style, so the form stayed white. Not run in a dark app: a page with a dark style, the blank tab, a page's first paint and the page for an address that did not open. What ApplyCalm lacks is T3 Code's choice for one tab (System, Light, Dark in the browser's More menu) and its default in Settings. The owner asked for both on 2026-12-08, and section 7 of the map now gives them Phase 1. No end-to-end test opens the tab in a dark app today.
