@@ -1,10 +1,10 @@
 // Which turn a job's run goes on with. ApplyCalm picks it, not the agent (PROGRESS, Questions 12):
-// the first turn until the job, its route and its site are settled, then the fit turn, which
+// the search while an application started from words has no link, then the first turn until the job, its route and its site are settled, then the fit turn, which
 // proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
 // and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
-import { toldMessages } from "@applycalm/core/messages";
+import { messagesOf, toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, runsOf } from "@applycalm/core/runs";
 import { Clock, Effect } from "effect";
@@ -13,7 +13,8 @@ import { fitTurn, jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFitTools } from "@applycalm/harness-bridge/tools/server";
 import { fillingTurn } from "./job-fill.ts";
 import { emailTurnScope, packTurnScope } from "./job-pack.ts";
-import type { TurnScope, TurnTools } from "./job-run.ts";
+import type { AnyScope, TurnScope, TurnTools } from "./job-run.ts";
+import { searchScope } from "./job-search.ts";
 import { tailoringTurn } from "./job-tailor.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -26,12 +27,12 @@ export interface NextTurns {
   /** The playbooks the app ships, which a fill turn's agent reads. */
   readonly playbooks: readonly Playbook[];
   /** Runs one turn to its end, and answers whether it ended with its work done. */
-  readonly runTurn: (scope: TurnScope) => Promise<boolean>;
+  readonly runTurn: (scope: AnyScope) => Promise<boolean>;
   /**
    * Runs a turn ApplyCalm starts by itself, as `runTurn` does, only when no turn is at work, so it
    * never stops a turn the person started since. Answers false when it did not start.
    */
-  readonly runIfIdle: (scope: TurnScope) => Promise<boolean>;
+  readonly runIfIdle: (scope: AnyScope) => Promise<boolean>;
 }
 
 /** What the person wrote to the agent about `application`, and what is new to the next turn. */
@@ -153,12 +154,36 @@ export async function turnThenFit(next: NextTurns, scope: TurnScope): Promise<vo
 }
 
 /**
+ * Runs the search of an application started from words, then the job's first turn on the page the
+ * search named. The search reads the words the application started from and no later message,
+ * which the first turn reads (owner, 2026-12-08).
+ */
+export async function searchThenJob(next: NextTurns, application: number): Promise<void> {
+  const [words] = await next.workspace(messagesOf(application));
+  if (words === undefined) return;
+  const scope = searchScope(next, application, words.text);
+  if (!(await next.runTurn(scope))) return;
+  const link = scope.search.link();
+  if (link === undefined) return;
+  // No turn has read what the person wrote after the starting words, so it is all new to this one.
+  const { messages } = await messagesTo(next, application);
+  const turn = jobTurn(link, { messages, newMessages: messages.slice(1) });
+  await turnThenFit(next, { application, link, turn });
+}
+
+/**
  * Runs the turn `application` is due, as Try again, the person's yes on the site card, their word
  * on a provider, their Tailor and fill, their Approve CV and their Hand back do. None is due while
- * a card waits on the person.
+ * a card waits on the person. Only an application whose search is due has no `link`.
  */
-export async function goOn(next: NextTurns, application: number, link: string): Promise<void> {
+export async function goOn(
+  next: NextTurns,
+  application: number,
+  link: string | null,
+): Promise<void> {
   const due = await next.workspace(dueTurn(application));
+  if (due === "search") return searchThenJob(next, application);
+  if (link === null) return;
   if (due === "job") {
     const parsed = addressToOpen(link.trim());
     if (parsed === undefined) return;

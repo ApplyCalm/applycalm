@@ -1,10 +1,10 @@
-// The IPC handlers of the run a job link starts. Each parses what the page sends before it is used
+// The IPC handlers of the run a job link or a company and role starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
 import { type AgentChoice, agentChoiceOf, changeAgent } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound, AT_WORK, listApplications } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
 import { listCvs } from "@applycalm/core/cvs";
-import { dueTurn, jobFit } from "@applycalm/core/fit";
+import { dueTurn, jobFit, messageStarts } from "@applycalm/core/fit";
 import { keepMessage, messagesOf } from "@applycalm/core/messages";
 import { answerQuestion } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
@@ -158,10 +158,13 @@ async function pickAgent(services: JobServices, { application, ...change }: Agen
   services.changed(Number(application));
 }
 
-/** Runs the turn application `id` is due, as Try again does (job-next.ts). */
+/**
+ * Runs the turn application `id` is due, as Try again does (job-next.ts). One started from words
+ * has no link until its search finds one.
+ */
 async function again(services: JobServices, id: number): Promise<void> {
-  const { link } = await linkOf(services, id);
-  void services.runs.goOn(id, link);
+  const { application } = await services.workspace(storedJob(id));
+  void services.runs.goOn(id, application.sourceUrl);
 }
 
 /**
@@ -180,15 +183,15 @@ async function handedBack(services: JobServices, id: number): Promise<void> {
  * Keeps what the person wrote to the agent. While no turn works, the turn the application is due
  * starts and reads it, as Try again does. A fill starts nothing, since the tab is the person's
  * until their Hand back (ARCHITECTURE §4.3), and while a card waits on the person no turn is due:
- * the next turn reads the message then (Questions 19).
+ * the next turn reads the message then (Questions 19). A search starts nothing either: it reads
+ * the starting words alone, and the person's Try again repeats it (owner, 2026-12-08).
  */
 async function messaged(services: JobServices, { application, text }: AgentMessage) {
   const id = Number(application);
   await services.workspace(keepMessage(id, text));
   services.changed(id);
   if (services.runs.working(id)) return;
-  const due = await services.workspace(dueTurn(id));
-  if (due !== "none" && due !== "fill") await again(services, id);
+  if (messageStarts(await services.workspace(dueTurn(id)))) await again(services, id);
 }
 
 /**
@@ -301,9 +304,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const [answering, approving, savingTab] = [oneAtATime(), oneAtATime(), oneAtATime()];
   // The number of the latest move of each application, counted as each arrives.
   const moves = new Map<number, number>();
-  handle(window, CHANNELS.startJob, SentLinkSchema, async (sent) =>
-    started(await runs.start(sent)),
-  );
+  handle(window, CHANNELS.startJob, SentLinkSchema, async (sent) => started(await runs.send(sent)));
   handle(window, CHANNELS.saveTabJob, Schema.Undefined, () =>
     savingTab.inTurn(() =>
       saveTabJob({

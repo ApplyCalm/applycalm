@@ -256,3 +256,45 @@ void test("a run asks Codex for the model, effort and speed saved in Settings, a
   assert.deepEqual(chosenSetup({ program: "codex", model: "", effort: " " }), {});
   assert.deepEqual(chosenSetup({ program: "codex" }), {});
 });
+
+void test("a turn of the file may be a search: the addresses each search lists, then its answer", async () => {
+  const posting = "https://orchard-lane.example/careers/support-engineer";
+  const turns = [{ calls: [], finds: [[posting]], says: posting }];
+  const env = { APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) };
+  const read = await fakeTurns(env, true);
+  assert.deepEqual(read, turns);
+  const heard: unknown[] = [];
+  const hear = (value: unknown) => {
+    heard.push(value);
+    return Promise.resolve();
+  };
+  const search = importHarness(
+    read,
+    {},
+  )(undefined).runSearch({
+    cwd: "/stand-in/run",
+    prompt: "APPLYCALM_PROMPT",
+    compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+    task: "APPLYCALM_TASK",
+    said: hear,
+    found: hear,
+  });
+  assert.equal(await Effect.runPromise(search), "completed");
+  assert.deepEqual(heard, [[posting], posting]);
+});
+
+void test("a search with no Codex found fails as missing, as any turn does", async () => {
+  const search = importHarness(
+    undefined,
+    {},
+    { codex: () => ({ program: null }) },
+  )(undefined).runSearch({
+    cwd: "/stand-in/run",
+    prompt: "APPLYCALM_PROMPT",
+    compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+    task: "APPLYCALM_TASK",
+    found: () => Promise.resolve(),
+  });
+  const result = await Effect.runPromise(Effect.result(search));
+  assert.ok(Result.isFailure(result) && result.failure instanceof CodexNotFound);
+});

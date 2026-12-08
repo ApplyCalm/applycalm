@@ -5,7 +5,12 @@ import { test } from "node:test";
 import { Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { addApplication, recordJob, type NewApplication } from "../src/applications.ts";
+import {
+  addApplication,
+  keepFoundLink,
+  recordJob,
+  type NewApplication,
+} from "../src/applications.ts";
 import { addCv, type Cv, CvNotFound, listCvs } from "../src/cvs.ts";
 import {
   chooseCv,
@@ -16,6 +21,7 @@ import {
   FitOpen,
   jobFit,
   JobNotRecorded,
+  messageStarts,
   NoFitProposed,
   NoRouteYet,
   noteNoCv,
@@ -24,6 +30,7 @@ import {
   SiteNotConfirmed,
   skipFit,
 } from "../src/fit.ts";
+import { keepMessage } from "../src/messages.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { addEntry, type Entry, updateEntry } from "../src/profile.ts";
 import {
@@ -284,6 +291,24 @@ void test("the first turn is due until the job and its route are kept, and its s
     assert.equal(await dueOf(folder, application), "fit");
   }));
 
+void test("an application started from words is due its search until a link is kept, then its first turn", () =>
+  inFolder(async (folder) => {
+    const named = { ...KESTREL, sourceUrl: null };
+    const application = await atTime(folder, NOW, addApplication(named));
+    await atTime(folder, NOW, keepMessage(application, "Kestrel Maps, frontend engineer"));
+    assert.equal(await dueOf(folder, application), "search");
+    // A search that found no page ends its run, and the search is due again.
+    const searched = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, endRun(searched, "failed", { kind: "ended", reason: "noPage" }));
+    assert.equal(await dueOf(folder, application), "search");
+    await atTime(folder, NOW, keepFoundLink(application, KESTREL.sourceUrl ?? ""));
+    assert.equal(await dueOf(folder, application), "job");
+    const moved = await atTime(folder, NOW, addApplication(named));
+    await atTime(folder, NOW, keepMessage(moved, "Kestrel Maps, frontend engineer"));
+    await atTime(folder, NOW, moveApplication(moved, "archived"));
+    assert.equal(await dueOf(folder, moved), "none");
+  }));
+
 void test("once a CV is proposed no fit turn is due again: none while its card waits, then tailoring", () =>
   inFolder(async (folder) => {
     const { application, runId, maps } = await recorded(folder);
@@ -402,3 +427,10 @@ void test("the recorded job and its fit read back as the agent kept them, and no
     assert.deepEqual(await run(storageLayer(folder), recordedJob(folder, application)), job);
     assert.deepEqual(await run(storageLayer(folder), jobFit(application)), job.fit);
   }));
+
+void test("a message starts the turn that is due, but no fill, no search and nothing when none is due", () => {
+  const starts = (["job", "fit", "tailor", "pack", "email", "noCv"] as const).map(messageStarts);
+  assert.deepEqual(starts, [true, true, true, true, true, true]);
+  // The tab is the person's until Hand back, and a search reads the starting words alone.
+  assert.deepEqual((["fill", "search", "none"] as const).map(messageStarts), [false, false, false]);
+});

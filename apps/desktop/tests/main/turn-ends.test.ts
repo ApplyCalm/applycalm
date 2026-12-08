@@ -34,3 +34,13 @@ test("a stop of a fiber kept with no turn still stops it", async () => {
   await turnEnds().stop(fiber);
   expect(fiber.pollUnsafe()).toBeDefined();
 });
+
+test("a stop of a turn with no tools, as a search turn has none, ends it for whoever listens", async () => {
+  const ends = turnEnds();
+  const over = new AbortController();
+  const fiber = Effect.runFork(Effect.never);
+  ends.keep(fiber, { over });
+  await ends.stop(fiber);
+  expect(over.signal.aborted).toBe(true);
+  expect(fiber.pollUnsafe()).toBeDefined();
+});

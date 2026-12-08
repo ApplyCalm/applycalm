@@ -301,3 +301,54 @@ void test("a fake act types the person's answer to a question the turn's task ho
     /no answer to "Why us\?"/,
   );
 });
+
+void test("a fake search turn hands on each search's addresses, then its answer, and calls no tool", async () => {
+  const [posting, board] = [
+    "https://kestrelmaps.example/careers/frontend-maps",
+    "https://jobs.example.com/kestrel-maps/frontend",
+  ];
+  const heard: unknown[] = [];
+  const hear = (value: unknown) => {
+    heard.push(value);
+    return Promise.resolve();
+  };
+  // A search turn has no tool server, so the script's calls have nowhere to go.
+  const harness = fakeHarness(
+    [{ name: "ac_ping", arguments: {} }],
+    { finds: [[posting, board], [board]], says: posting },
+    hear,
+  );
+  const status = await Effect.runPromise(
+    harness.runSearch({
+      cwd: "/stand-in/run",
+      prompt: "APPLYCALM_PROMPT",
+      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+      task: "APPLYCALM_TASK",
+      said: hear,
+      found: hear,
+    }),
+  );
+  assert.equal(status, "completed");
+  assert.deepEqual(heard, ["APPLYCALM_TASK", [posting, board], [board], posting]);
+});
+
+/** A search turn of the fake that makes no call and ends as `end` says. */
+const search = (end: FakeEnd) =>
+  fakeHarness([], end).runSearch({
+    cwd: "/stand-in/run",
+    prompt: "APPLYCALM_PROMPT",
+    compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+    task: "APPLYCALM_TASK",
+    found: () => Promise.resolve(),
+  });
+
+void test("a fake search turn fails, stops and waits as any fake turn does", async () => {
+  const gone = new CodexGone({ message: "Codex stopped." });
+  assert.equal(await Effect.runPromise(Effect.flip(search({ fails: gone }))), gone);
+  assert.equal(await Effect.runPromise(Effect.flip(search({ stops: gone }))), gone);
+  assert.equal(await Effect.runPromise(search({ ended: "interrupted" })), "interrupted");
+  const fiber = Effect.runFork(search({ waits: true }));
+  await Effect.runPromise(Fiber.interrupt(fiber));
+  const exit = await Effect.runPromise(Fiber.await(fiber));
+  assert.ok(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
+});

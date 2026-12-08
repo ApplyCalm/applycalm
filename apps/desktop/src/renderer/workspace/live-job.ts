@@ -255,37 +255,49 @@ function closingOf({ application }: JobView): string | undefined {
 const TABS_OWN = new Set<FeedEvent["kind"]>(["download", "held", "heldLetGo", "heldEnded"]);
 
 /**
- * The feed: the link the person sent, then each run with its events, and each message the person
- * wrote at its time, before the first run line or event that came after it (Questions 19). A
- * posting closed before the person applied adds the closing at its time, after every run.
+ * What the person started the application with, which the feed opens with: the link they sent, or
+ * the words they named the job in, their first message. A link a search found is the agent's step.
+ */
+function startOf(view: JobView): Placed {
+  const { sourceUrl, changedAt } = view.application;
+  const searched = view.runs.some((run) =>
+    run.events.some((event) => event.kind === "step" && event.step === "foundJob"),
+  );
+  // The words come first though their search started in the same instant.
+  if (sourceUrl === null || searched) {
+    const [words] = view.messages;
+    return words === undefined
+      ? { items: [], shown: 0 }
+      : { items: [{ kind: "person", at: date(words.sentAt), text: words.text }], shown: 1 };
+  }
+  const first = view.runs[0]?.startedAt ?? changedAt;
+  return { items: [{ kind: "person", at: date(first), text: sourceUrl }], shown: 0 };
+}
+
+/**
+ * The feed: what the person started with, then each run with its events, and each message the
+ * person wrote at its time, before the first run line or event that came after it (Questions 19).
+ * A posting closed before the person applied adds the closing at its time, after every run.
  */
 function feedOf(view: JobView, language: Language, now: Date): FeedItem[] {
-  const first = view.runs[0]?.startedAt ?? view.application.changedAt;
-  const sent: FeedItem[] =
-    view.application.sourceUrl === null
-      ? []
-      : [{ kind: "person", at: date(first), text: view.application.sourceUrl }];
   const said = view.runs.at(-1)?.events.filter((event) => !TABS_OWN.has(event.kind));
   const feeding = { view, language, last: said?.at(-1) };
   const closing = closingOf(view);
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
   const upTo = (at: string) => (closing !== undefined && closing < at ? closing : at);
-  const placed = view.runs.reduce<Placed>(
-    (kept, run, index) => {
-      const before = withMessages(view, kept, upTo(run.startedAt));
-      return run.events.reduce<Placed>(
-        (withRun, event) => {
-          const { items, shown } = withMessages(view, withRun, upTo(event.at));
-          return { items: withEvent(items, event, feeding), shown };
-        },
-        {
-          items: [...before.items, ...tookOverLine(view.runs, index), lineOf(run, now)],
-          shown: before.shown,
-        },
-      );
-    },
-    { items: sent, shown: 0 },
-  );
+  const placed = view.runs.reduce<Placed>((kept, run, index) => {
+    const before = withMessages(view, kept, upTo(run.startedAt));
+    return run.events.reduce<Placed>(
+      (withRun, event) => {
+        const { items, shown } = withMessages(view, withRun, upTo(event.at));
+        return { items: withEvent(items, event, feeding), shown };
+      },
+      {
+        items: [...before.items, ...tookOverLine(view.runs, index), lineOf(run, now)],
+        shown: before.shown,
+      },
+    );
+  }, startOf(view));
   if (closing === undefined) return withMessages(view, placed).items;
   const before = withMessages(view, placed, closing);
   const after = withMessages(view, { items: [], shown: before.shown });

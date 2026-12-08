@@ -2,10 +2,14 @@
 // §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
+import { SENT_MAX } from "./sent-job.ts";
 import { CodexAccountIdSchema, SafeSingleLine } from "./settings.ts";
 
-/** What the person sent from the composer: a job link, as far as the page can tell. */
-export const SentLinkSchema = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000));
+/** What the person sent from the box of a new application: a job link, or a company and role. */
+export const SentLinkSchema = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(SENT_MAX),
+);
 
 /** An application, by the id the Applications page knows it by. */
 export const ApplicationIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
@@ -135,7 +139,7 @@ const at = { at: Schema.String };
 export const FeedEventSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("step"),
-    step: Schema.Literals(["openedJob", "readJob", "foundApplyPage"]),
+    step: Schema.Literals(["foundJob", "openedJob", "readJob", "foundApplyPage"]),
     detail: Schema.optionalKey(Schema.String),
     ...at,
   }),
@@ -230,6 +234,8 @@ export const FeedEventSchema = Schema.Union([
       "byPerson",
       "tookControl",
       "postingClosed",
+      "noPage",
+      "noResults",
     ]),
     ...at,
   }),

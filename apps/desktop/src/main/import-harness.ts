@@ -19,12 +19,14 @@ import type { ConfirmedProvider } from "./cv-import-run.ts";
 
 const Calls = Schema.Array(FakeCallSchema);
 /**
- * One turn of the fake: its calls and the words it `says`, then the end of the turn, a wait until
+ * One turn of the fake: its calls, or for a search turn the addresses each search `finds`, and
+ * the words it `says`, then the end of the turn, a wait until
  * it is stopped, or a wait until the file `endsWhen` names exists, which the test makes when the
  * turn is to end. The turn ends with Codex's word `ended`, completed unless it names another.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
+  finds: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String))),
   says: Schema.optionalKey(Schema.String),
   waits: Schema.optionalKey(Schema.Boolean),
   endsWhen: Schema.optionalKey(Schema.String),
@@ -131,9 +133,8 @@ export function desktopCodexEnv(
 }
 
 // A run with no Codex found says so, and never starts another codex from the PATH.
-const noCodex: Harness<CodexNotFound> = {
-  runTurn: () => Effect.fail(new CodexNotFound({ message: "ApplyCalm found no Codex." })),
-};
+const missing = Effect.fail(new CodexNotFound({ message: "ApplyCalm found no Codex." }));
+const noCodex: Harness<CodexNotFound> = { runTurn: () => missing, runSearch: () => missing };
 
 /** The Codex Settings finds, or null when it finds none, and the model, effort and speed saved. */
 export interface CodexChoice {

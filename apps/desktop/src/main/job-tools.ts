@@ -1,0 +1,143 @@
+// What a turn of a job's run works with (ARCHITECTURE §4.3, §5): the runs' shared state, the tools
+// of a turn on the application's tab, and the work its harness runs. A search turn has none of
+// ApplyCalm's tools.
+import { dropForms } from "@applycalm/browser-engine/held";
+import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
+import type { PageReader } from "@applycalm/browser-engine/snapshot";
+import { handedOver } from "@applycalm/core/fill";
+import { addRunEvent } from "@applycalm/core/runs";
+import type { Harness } from "@applycalm/harness-bridge/harness";
+import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
+import type { Effect, Fiber } from "effect";
+import { providerStore } from "./codex-provider.ts";
+import { browserRun, type TurnRun } from "./job-browser.ts";
+import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
+import type { JobRunOptions } from "./job-run.ts";
+import type { SearchScope } from "./job-search.ts";
+import type { StoppedBy } from "./job-turn-end.ts";
+import { type ProviderAsk, setupOf } from "./run-agent.ts";
+import type { TurnEnds } from "./turn-ends.ts";
+
+// How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
+const TOOL_TIMEOUT_SEC = 120;
+
+/** The tab's owner for the run `run` of a turn that drives it. */
+export interface Driven {
+  readonly run: number;
+  readonly owner: TabOwner;
+}
+
+/** What every turn of the runs shares. */
+export interface Runs {
+  readonly options: JobRunOptions;
+  /** The fiber of each application's turn at work. */
+  readonly working: Map<number, Fiber.Fiber<string, unknown>>;
+  /** The provider each application's last turn asked about, and where its account keeps one. */
+  readonly asked: Map<number, ProviderAsk>;
+  /** How the person stopped each turn they stopped. Any other turn stopped was for a newer one. */
+  readonly stoppedBy: WeakMap<Fiber.Fiber<string, unknown>, StoppedBy>;
+  /** Each turn's end for its tools, which every stop of a turn goes through. */
+  readonly ends: TurnEnds;
+  /** Who drives the tab, for each application whose turn at work drives it. */
+  readonly driven: Map<number, Driven>;
+  readonly readerFor: (application: number) => Promise<PageReader>;
+  /** Whether the app quits, and every turn asked for and not yet over, which a quit waits for. */
+  readonly quitting: { now: boolean; readonly turns: Set<Promise<boolean>> };
+}
+
+/** What a turn that starts has made so far, which a start that fails takes down. */
+export interface Made {
+  cwd?: string;
+  tools?: ToolServer;
+  owner?: Driven;
+  helpers?: ManagedHelperRunner;
+}
+
+/**
+ * The person took the tab the turn of `application` drives, by a click or key in it, by the
+ * browser bar or by Take control, so the turn ends. A turn that handed the tab over ends by itself.
+ */
+export async function tookControl(runs: Runs, application: number, driven: Driven): Promise<void> {
+  // Before the turn has ended, the tab is already the person's: a form they send opens.
+  driven.owner.toPerson();
+  if (runs.driven.get(application) !== driven) return;
+  // The turn that drives the tab now is the one to stop, not one that starts while this waits.
+  const fiber = runs.working.get(application);
+  if (fiber === undefined) return;
+  if (await runs.options.workspace(handedOver(driven.run))) return;
+  if (runs.working.get(application) !== fiber) return;
+  runs.stoppedBy.set(fiber, "tookControl");
+  await runs.ends.stop(fiber);
+}
+
+/** The turn's own tools, or every tool of the run, on the application's tab. */
+async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServer> {
+  const { options } = runs;
+  const { application, run } = scope;
+  // A turn that uses the tab drops every form still held, as each keeps the tab loading and holds
+  // its reads (§4.4).
+  const browser = async () => {
+    dropForms();
+    return browserRun(options, await runs.readerFor(application), scope);
+  };
+  if (scope.tools === undefined) {
+    const helpers = createHelperRunner({
+      workspace: options.workspace,
+      folder: options.folder,
+      runs: options.runs,
+      // A helper sends the application's text through the account its turn runs with.
+      harness: (confirmed) => options.harness(confirmed, false, setupOf(scope.agent)),
+      providers: providerStore(scope.agent.providerFile),
+      application,
+      parentRun: run,
+      ended: scope.ended,
+      onChanged: () => options.changed(application),
+    });
+    made.helpers = helpers;
+    return startRunTools(
+      { folder: options.folder, application, run },
+      await browser(),
+      () => options.changed(application),
+      helpers,
+    );
+  }
+  const drive = () => {
+    const owner = agentDrives(options.tab(), () => {
+      void tookControl(runs, application, driven);
+    });
+    const driven: Driven = { run, owner };
+    runs.driven.set(application, driven);
+    made.owner = driven;
+    return owner;
+  };
+  return scope.tools({ run, browser, drive });
+}
+
+/** A search turn at work: its scope and the folder made for it. */
+export type SearchRun = SearchScope & Pick<TurnRun, "cwd">;
+
+/**
+ * Starts what the turn of `scope` works with, and gives the work a harness runs for it: a search,
+ * which has none of ApplyCalm's tools, or a turn with its tools, kept in `made`.
+ */
+export async function turnWork(
+  runs: Runs,
+  scope: TurnRun | SearchRun,
+  made: Made,
+): Promise<(harness: Harness<unknown>) => Effect.Effect<string, unknown>> {
+  const { cwd, turn } = scope;
+  if ("search" in scope) {
+    const { said, found } = scope.search;
+    return (harness) => harness.runSearch({ ...turn, cwd, said, found });
+  }
+  const { workspace, changed } = runs.options;
+  const tools = await toolsOf(runs, scope, made);
+  made.tools = tools;
+  const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
+  // Each answer the agent gives shows in the feed as it comes (PROGRESS, Questions 21).
+  const said = async (words: string) => {
+    await workspace(addRunEvent(scope.run, { kind: "agent", text: words }));
+    changed(scope.application);
+  };
+  return (harness) => harness.runTurn({ ...turn, cwd, server, said });
+}
