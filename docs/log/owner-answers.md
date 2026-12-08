@@ -371,3 +371,15 @@ Answer, on 2026-12-08: In a turn of its own. The first turn only searches. It is
 Which of Codex's web search modes does the search turn use: cached, where OpenAI answers from its index and fetches nothing live, indexed or live?
 
 Answer, on 2026-12-08: Live.
+
+Which hosts does a search turn name for layer 1 (Next 41)? The answer of 2026-12-07 counted "the host of a page the search opened", when Codex 0.173.0 sent a search's query and action and no results. Codex 0.174.0 sends each search's results, each with its address, host and a label. A live turn on the owner's Codex gave two searches, a find in a page with no address and an action marked "other", so no "opened a page" with an address arrived. Codex's source reports that address only when the model wrote it out itself. An opened page shows only as a result whose label has "view" in it, and Codex gives that label no type.
+
+Answer, on 2026-12-08: The answered page. Only the host of the address the search turn ends with is named, and only when one of the turn's results lists that exact address. If no result lists it, the run stops and says that no page was found.
+
+What does the reading turn open first after the search turn?
+
+Answer, on 2026-12-08: The answered address. It becomes the application's link, as a pasted link is, under the same condition: one of the search's results lists that exact address, so the search service gave it and the model did not compose it.
+
+A live search turn gives the text of the person's own `~/.codex/AGENTS.md`, and the words the person typed, a way to a site: the model writes its queries and may open an address it wrote. The owner accepted that file on 2026-11-30, when a turn had no way to the web. May the search turn run so?
+
+Answer, on 2026-12-08: Yes, and record it. ARCHITECTURE's table of accepted gaps says that the person's global Codex instructions and the typed words can reach a site the search opens. The turn holds no profile and none of ApplyCalm's tools.
