@@ -397,3 +397,27 @@ Answer, on 2026-12-08: Always locked. The search turn has the same lockdown for 
 A person may send a message while the search turn works, or after it found no page. Does the next search read that message too?
 
 Answer, on 2026-12-08: The starting words only. A search reads the words the application started from. A later message is kept for the turn that reads the posting and starts no new search. Try again repeats the search with the starting words.
+
+Words such as "Mozilla, Senior Software Engineer" fit several open postings. A live search found five or more, and two searches of the same words took two different ones. What does the search do? (Question 51)
+
+Answer, on 2026-12-08: Pick the best fit. The search ends with the posting that fits the words best, and the newest of those that fit alike. The turn that reads the posting shows the person which job it took.
+
+Where does the app show the page a search found, before the next turn opens it? (Question 50)
+
+Answer, on 2026-12-08: A folded step. The search's line holds one step, "Found the job's page" with the page's host and path. The header then shows the role, the company and the host, and the site question shows the address before anything of the person's is typed.
+
+The turn that reads the posting is not told that a search found its link, and `ac_browser_navigate` still calls it "the job link the person gave". What changes? (Question 53)
+
+Answer, on 2026-12-08: Fix the tool's words. The tool says "the application's job link", which is true of both kinds of run. It is a change to a tool definition, so a task of its own that the owner reads (Next 121). The turn's task stays as it is.
+
+A run's line stays open after the run ends when the page drew it while the run was live, and is folded when the page draws it later. Does a line fold when its run ends? (Question 54)
+
+Answer, on 2026-12-08: Fold at the end. Every finished run is one folded line. A task of its own (Next 122).
+
+Where does the app keep the words a run starts from? (Question 49)
+
+Answer, on 2026-12-08: As the application's first message. The feed opens with them, the turn that reads the posting gets them as it gets every message, and the data gets no new column.
+
+In the new-application box, text over 2000 characters and one word with a scheme the tab does not open, such as `mailto:`, start nothing, and Send stays off. A failed search's two notes are in `run.ended.noPage` and `run.ended.noResults`. Keep both? (Question 52)
+
+Answer, on 2026-12-08: Keep both, the limits and the notes as built.
