@@ -231,4 +231,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-09 The council's findings on the More menu are answered: the picture holds the page's place for half a second after a press closes the menu, and a closing or crashed tab gives none (Next 137).
+- 2026-12-09 The council's findings on the More menu are answered: the picture holds the page's place for half a second after a press, on a look or on the picture, closes the menu, and a closing or crashed tab gives none (Next 137).

@@ -232,10 +232,11 @@ void test(
   "a picture of the page comes whoever holds the tab's debugger, and leaves the holder as it was",
   LIMIT,
   async () => {
-    // One with the look holding the debugger, one with the relay, one with nothing, one as the
-    // relay takes it, one as the relay lets it go, and two asked for at once.
+    // One asked for with the tab's view hidden and placed again after, one with the look holding
+    // the debugger, one with the relay, one with nothing, one as the relay takes it, one as the
+    // relay lets it go, and two asked for at once.
     const { pictures, ...holders } = (await seen()).pictures;
-    assert.equal(pictures.length, 7);
+    assert.equal(pictures.length, 8);
     for (const picture of pictures) {
       const [across, down] = picture.scale;
       // The whole page and no more: as many pixels to one of the tab's across as down.
