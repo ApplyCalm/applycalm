@@ -16,7 +16,11 @@ after(() => {
 });
 
 /** Runs tab-host.ts's `run` on `address`, and gives what it wrote. */
-async function runHost(folder: string, address: string, run: "read" | "held"): Promise<unknown> {
+async function runHost(
+  folder: string,
+  address: string,
+  run: "read" | "held" | "scheme",
+): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
   const result = join(folder, "result.json");
@@ -50,3 +54,6 @@ export const readInHost = async (folder: string, address: string) =>
 
 /** Runs tab-host.ts's held forms on the form server's `address`, and gives what it saw. */
 export const holdInHost = (folder: string, address: string) => runHost(folder, address, "held");
+
+/** Runs tab-host.ts's colour scheme run on `address`, and gives what the page was told. */
+export const schemeInHost = (folder: string, address: string) => runHost(folder, address, "scheme");

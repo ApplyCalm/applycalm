@@ -5,6 +5,7 @@
 import { Option, Schema } from "effect";
 import type { WebContents } from "electron";
 import type { ConnectOverCDPTransport } from "playwright-core";
+import { paramsToTab } from "./scheme.ts";
 
 /** What the relay needs of a tab: its debugger, and the facts a browser gives of its page. */
 export interface RelayTab {
@@ -161,13 +162,17 @@ async function routeCommand(state: RelayState, command: Command): Promise<unknow
   if (direct !== undefined) {
     // The page was never paused for the debugger; a child frame or worker was.
     if (command.method === "Runtime.runIfWaitingForDebugger") return {};
-    return direct.tab.send(command.method, command.params ?? {}, undefined);
+    return direct.tab.send(command.method, paramsToTab(command.method, command.params), undefined);
   }
   if (command.sessionId.startsWith("applycalm-child-"))
     throw new Error(`Unknown session ${command.sessionId}`);
   const owner = state.subSessions.get(command.sessionId) ?? state.targets.get(PAGE_SESSION);
   if (owner === undefined) throw new Error(`Unknown session ${command.sessionId}`);
-  return owner.tab.send(command.method, command.params ?? {}, command.sessionId);
+  return owner.tab.send(
+    command.method,
+    paramsToTab(command.method, command.params),
+    command.sessionId,
+  );
 }
 
 async function replyTo(state: RelayState, command: Command): Promise<object> {

@@ -1,0 +1,25 @@
+// The colour scheme a tab's pages are told while Playwright is attached to them through the
+// relay (ARCHITECTURE §4.5). Electron gives every page the app's appearance by itself.
+import { Option, Schema } from "effect";
+
+const decodeMedia = Schema.decodeUnknownOption(
+  Schema.Struct({
+    media: Schema.optionalKey(Schema.String),
+    features: Schema.Array(Schema.Struct({ name: Schema.String, value: Schema.String })),
+  }),
+);
+
+/**
+ * What the tab is sent as the parameters of Playwright's command `method`. Playwright tells each
+ * page and frame it attaches to that the colour scheme is light, whatever the app's is, so that
+ * one feature goes on empty and the page keeps the scheme the app gave it.
+ */
+export function paramsToTab(method: string, params: unknown): unknown {
+  if (method !== "Emulation.setEmulatedMedia") return params ?? {};
+  const media = decodeMedia(params);
+  if (Option.isNone(media)) return params ?? {};
+  const features = media.value.features.map((feature) =>
+    feature.name === "prefers-color-scheme" ? { ...feature, value: "" } : feature,
+  );
+  return { ...media.value, features };
+}
