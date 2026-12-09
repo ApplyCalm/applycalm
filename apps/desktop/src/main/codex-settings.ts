@@ -104,20 +104,34 @@ function emptyOverview(
     configuredServiceTier: null,
     models: [],
     checkedAt: new Date().toISOString(),
+    missingFiles: false,
   };
 }
+
+/** What Codex's npm package (codex-cli/bin/codex.js) throws when its platform package is gone. */
+const MISSING_PLATFORM_PACKAGE = "Missing optional dependency";
+
+/** Whether a failed run said so. Only this answer leaves main, as the output names the home. */
+function saysFilesMissing(error: unknown): boolean {
+  if (!(error instanceof Error) || !("stderr" in error)) return false;
+  return typeof error.stderr === "string" && error.stderr.includes(MISSING_PLATFORM_PACKAGE);
+}
+
+type VersionRead =
+  | { readonly kind: "ok"; readonly version: string }
+  | { readonly kind: "missing" }
+  | { readonly kind: "error"; readonly missingFiles: boolean };
 
 async function readVersionLine(
   binaryPath: string,
   env: Readonly<Record<string, string>>,
-): Promise<
-  { readonly kind: "ok"; readonly version: string } | { readonly kind: "missing" | "error" }
-> {
+): Promise<VersionRead> {
   try {
     const { stdout } = await runFile(binaryPath, ["--version"], { env, timeout: 5000 });
     return { kind: "ok", version: parseCodexVersion(stdout) };
   } catch (error) {
-    return { kind: isMissing(error) ? "missing" : "error" };
+    if (isMissing(error)) return { kind: "missing" };
+    return { kind: "error", missingFiles: saysFilesMissing(error) };
   }
 }
 
@@ -126,13 +140,10 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
   const { binaryPath } = input;
   if (binaryPath === null) return emptyOverview(input, "missing", null, "");
   const versionRead = await readVersionLine(binaryPath, input.env);
-  if (versionRead.kind !== "ok") {
-    return emptyOverview(
-      input,
-      versionRead.kind,
-      versionRead.kind === "missing" ? null : binaryPath,
-      "",
-    );
+  if (versionRead.kind === "missing") return emptyOverview(input, "missing", null, "");
+  if (versionRead.kind === "error") {
+    const { missingFiles } = versionRead;
+    return { ...emptyOverview(input, "error", binaryPath, ""), missingFiles };
   }
   await mkdir(input.runsDir, { recursive: true });
   const cwd = await mkdtemp(join(input.runsDir, "probe-"));
@@ -170,6 +181,7 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
       configuredServiceTier: info.configuredServiceTier,
       models: info.runnable,
       checkedAt: new Date().toISOString(),
+      missingFiles: false,
     };
   } finally {
     await rm(cwd, { recursive: true, force: true });

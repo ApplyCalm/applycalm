@@ -90,6 +90,41 @@ void test(
   },
 );
 
+/** A made-up Codex that writes `stderr` and fails, with no app server behind it. */
+function plantFailingCodex(name: string, stderr: string): string {
+  const path = join(root, name, "codex");
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `#!/bin/sh\necho ${JSON.stringify(stderr)} >&2\nexit 1\n`);
+  chmodSync(path, 0o755);
+  return path;
+}
+
+void test("probeCodexOverview says files are missing when Codex says its platform package is", async () => {
+  const runsDir = join(root, "runs");
+  mkdirSync(runsDir, { recursive: true });
+  const probe = (binaryPath: string | null) =>
+    probeCodexOverview({
+      binaryPath,
+      configuredPath: null,
+      selectedModel: null,
+      env: { PATH: "/usr/bin:/bin" },
+      runsDir,
+    });
+  // The words Codex's npm package (codex-cli/bin/codex.js) throws when its platform package is gone.
+  const broken = await probe(
+    plantFailingCodex(
+      "codex-broken",
+      "Error: Missing optional dependency @openai/codex-darwin-arm64. Reinstall Codex: npm install -g @openai/codex@latest",
+    ),
+  );
+  assert.equal(broken.state, "error");
+  assert.equal(broken.missingFiles, true);
+  const failing = await probe(plantFailingCodex("codex-failing", "Error: no config"));
+  assert.equal(failing.state, "error");
+  assert.equal(failing.missingFiles, false);
+  assert.equal((await probe(null)).missingFiles, false);
+});
+
 void test("runCodexSignIn starts no Codex when Cancel comes while it prepares its folder", async () => {
   const runsDir = join(root, "sign-in-runs");
   const started = join(root, "codex-started");

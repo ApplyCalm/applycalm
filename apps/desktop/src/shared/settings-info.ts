@@ -36,6 +36,8 @@ export const CodexOverviewSchema = Schema.Struct({
   configuredServiceTier: Schema.NullOr(Schema.String),
   models: Schema.Array(CodexModelOptionSchema),
   checkedAt: Schema.String,
+  /** Codex said files it needs to start are missing, as T3 Code's "Reinstall needed" reads it. */
+  missingFiles: Schema.Boolean,
 });
 export type CodexOverview = typeof CodexOverviewSchema.Type;
 export const parseCodexOverview = Schema.decodeUnknownSync(CodexOverviewSchema);

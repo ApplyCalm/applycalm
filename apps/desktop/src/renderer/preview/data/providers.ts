@@ -89,6 +89,7 @@ export const CODEX: CodexOverview = {
     { id: "gpt-6.2-astra", displayName: "GPT-6.2-Astra", isDefault: false, ...TRAITS },
   ],
   checkedAt: CHECKED,
+  missingFiles: false,
 };
 
 /** A Codex set up for a provider that needs no OpenAI sign-in, so it runs with no account. */

@@ -43,6 +43,7 @@ const OVERVIEW: CodexOverview = {
   configuredServiceTier: null,
   models: [model("gpt-sol", ["low", "high"], true), model("gpt-astra", ["medium"], false)],
   checkedAt: "2026-12-07T10:00:00.000Z",
+  missingFiles: false,
 };
 
 void test("the rows offer the picked model's efforts and speeds, and Codex's own model's when none is picked", () => {

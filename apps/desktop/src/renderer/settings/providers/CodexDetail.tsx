@@ -31,7 +31,12 @@ function useCodexWords(provider: ProviderOverview, codex: CodexView, savedPath: 
   if (codex === "loading") return t("settings.providers.checking");
   if (codex === "failed") return t("settings.providers.checkFailed");
   if (codex.state === "signedOut") return t("settings.providers.state.codexSignedOut");
-  if (codex.state === "error") return t("settings.providers.state.codexError");
+  if (codex.state === "error") {
+    // As T3 Code's "Reinstall needed", for a Codex whose npm package lost its platform package.
+    return codex.missingFiles
+      ? t("settings.providers.state.codexMissingFiles")
+      : t("settings.providers.state.codexError");
+  }
   if (codex.state === "missing") {
     if (savedPath !== "") return t("settings.providers.state.pathMissing");
     return provider.desktopApp
@@ -137,6 +142,15 @@ function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
     );
   }
   if (codex === "loading" || codex === "failed") return undefined;
+  // T3 Code's Reinstall runs the vendor's update command, which ApplyCalm does not keep. The guide
+  // says how to install it again.
+  if (codex.state === "error" && codex.missingFiles) {
+    return (
+      <Button size="small" icon={ExternalLink} onClick={actions.onGuide}>
+        {t("settings.providers.openGuide")}
+      </Button>
+    );
+  }
   // As T3 Code's: the same sign-in, and Codex keeps the account until a new one has signed in.
   // A Codex that needs no OpenAI sign-in is ready with no account, and T3 Code offers no change.
   if (codex.state === "ready") {
