@@ -9,6 +9,13 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import {
+  BARE_MODEL as BARE,
+  LONG_ACCOUNT,
+  SLOW_MODEL as SLOW,
+  SLOW_SPEED,
+  WIDE_MODEL as WIDE,
+} from "../../src/renderer/preview/data/picker.ts";
 import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
 import { startFormServer } from "../forms/server.ts";
@@ -37,10 +44,6 @@ const SIZES = [
   { width: 960, height: 640 },
 ] as const;
 const [WORK] = ACCOUNTS;
-/** The preview's model with no reasoning level and no speed. */
-const BARE = "GPT-6.2-Mini";
-/** The preview's model with no reasoning level and one speed, whose name is wider than the menu. */
-const SLOW = "GPT-6.2-Flex";
 const shots = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -121,7 +124,7 @@ async function columns(page: Page): Promise<{ beside: boolean; speedUnder: boole
   };
 }
 
-/** The words of the menu's items that are cut short, which none is at either width of the pane. */
+/** The words of the menu's items that are cut short. */
 const cutItems = (page: Page) =>
   menuOf(page)
     .locator("[role=menuitemradio] .truncate")
@@ -212,10 +215,24 @@ async function pickSlow(page: Page, say: Say, name: string): Promise<void> {
   await shown(menuOf(page).getByText(say("composer.noEffort")));
   await shown(speedOf(page, say));
   assert.deepEqual(await speedsOutside(page), []);
-  assert.equal((await cutItems(page)).length, 1);
+  assert.deepEqual(await cutItems(page), [LONG_ACCOUNT.name, WIDE, SLOW_SPEED]);
   assert.deepEqual(await cutAtStart(page), []);
   assert.deepEqual(await untoldItems(page), []);
   await page.screenshot({ path: join(shots, `${name}-menu-speed.png`) });
+}
+
+/** A cut model name keeps its start beside the note that it is Codex's own, and beside its mark. */
+async function pickWide(page: Page, say: Say, name: string): Promise<void> {
+  await menuOf(page).getByRole("menuitemradio", { name: LONG_ACCOUNT.name }).click();
+  const own = `${WIDE} ${say("composer.ownModel")}`;
+  const wide = menuOf(page).getByRole("menuitemradio", { name: own, exact: true });
+  await shown(wide);
+  assert.deepEqual(await cutAtStart(page), []);
+  await page.screenshot({ path: join(shots, `${name}-menu-wide.png`) });
+  await wide.click();
+  await shown(wide.locator("svg.lucide-check"));
+  assert.deepEqual(await cutAtStart(page), []);
+  assert.deepEqual(await untoldItems(page), []);
 }
 
 /** Kestrel's turn on the agent Maya picked: the line, the picker's menu, and the picks in it. */
@@ -235,7 +252,9 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
   assert.deepEqual(await menuOverBox(page), { asWide: true, over: true });
   assert.deepEqual(await columns(page), { beside: true, speedUnder: true });
-  assert.deepEqual(await cutItems(page), []);
+  // Maya's usual choices show whole at either width. The two long names are cut at their end.
+  assert.deepEqual(await cutItems(page), [LONG_ACCOUNT.name, WIDE]);
+  assert.deepEqual(await cutAtStart(page), []);
   assert.deepEqual(await untoldItems(page), []);
   // The first row is short, and Codex's own model is told by its row in the list.
   const models = page.locator("[role=menu] [data-part=agent-models]");
@@ -267,6 +286,7 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await pickByKeys(page, say);
   await pickBare(page, say, name);
   await pickSlow(page, say, name);
+  await pickWide(page, say, name);
   await closePicker(page);
 }
 

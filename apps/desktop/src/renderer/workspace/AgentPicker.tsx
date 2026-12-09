@@ -12,6 +12,7 @@ import { AgentName } from "./AgentName.tsx";
 import {
   EffortColumn,
   HEADING,
+  type PickChoice,
   PickItem,
   type PickPart,
   SpeedSegments,
@@ -32,7 +33,7 @@ const OWN = "";
 
 interface PickGroupProps {
   readonly label: string;
-  readonly choices: readonly Choice[];
+  readonly choices: readonly PickChoice[];
   readonly selected: string | null;
   readonly onPick: (value: string) => void;
   /** Words after the items, such as that the models are being read. */
@@ -136,7 +137,7 @@ function AccountAndModel({ agent, accounts, catalog, onPick }: ChoicesProps) {
         label={t("composer.account")}
         choices={[
           { value: OWN, label: t("composer.ownCodex") },
-          ...accounts.map((account) => ({ value: account.id, label: account.name })),
+          ...accounts.map((account) => ({ value: account.id, label: account.name, typed: true })),
         ]}
         selected={agent.account ?? OWN}
         onPick={(account) => onPick(onAccount(agent, account === OWN ? null : account))}

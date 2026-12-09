@@ -65,7 +65,7 @@ export const NO_PROVIDERS: ProvidersOverview = {
 };
 
 /** What Codex 0.174's catalog offers its current models, without the effort a locked run drops. */
-const TRAITS = {
+export const TRAITS = {
   efforts: ["low", "medium", "high", "xhigh", "max"],
   defaultEffort: "low",
   speeds: [{ id: "priority", name: "Fast" }],
