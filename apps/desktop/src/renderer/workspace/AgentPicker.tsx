@@ -6,10 +6,17 @@ import { FOCUS, Icon } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
 import type { CodexOverview } from "../../shared/settings-info.ts";
-import { type Choice, ITEM_CLASS } from "../settings/providers/CodexControls.tsx";
+import type { Choice } from "../settings/providers/CodexControls.tsx";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import { AgentName } from "./AgentName.tsx";
-import { EffortColumn, HEADING, PickItem, type PickPart, SpeedSegments } from "./AgentTraits.tsx";
+import {
+  EffortColumn,
+  HEADING,
+  PickItem,
+  type PickPart,
+  SpeedSegments,
+  StatusItem,
+} from "./AgentTraits.tsx";
 import {
   agentTraits,
   agentWords,
@@ -104,12 +111,6 @@ function useModelChoices(overview: CodexOverview | undefined, model: string | nu
     ...(missing === null ? [] : [{ value: missing, label: missing, fromCodex: true }]),
   ];
 }
-
-const StatusItem = ({ words }: { readonly words: string }) => (
-  <Menu.Item disabled className={`${ITEM_CLASS} text-small text-ink-muted`}>
-    {words}
-  </Menu.Item>
-);
 
 interface ChoicesProps {
   readonly agent: Agent;

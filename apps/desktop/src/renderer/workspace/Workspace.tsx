@@ -36,7 +36,12 @@ const PICKED: Agent = {
   effort: "high",
   serviceTier: "priority",
 };
-/** The preview's catalog, with one more model that offers no reasoning level and no speed. */
+const SLOW_SPEED =
+  "Flex, which waits for a quiet hour, takes as long as it needs and costs half as much as Standard";
+/**
+ * The preview's catalog, with two more models: one offers no reasoning level and no speed, and
+ * one no level and a speed whose made-up name is wider than the picker's menu.
+ */
 const PICKER_CODEX = {
   ...CODEX,
   models: [
@@ -48,6 +53,15 @@ const PICKER_CODEX = {
       efforts: [],
       defaultEffort: null,
       speeds: [],
+      defaultSpeed: "default",
+    },
+    {
+      id: "gpt-6.2-flex",
+      displayName: "GPT-6.2-Flex",
+      isDefault: false,
+      efforts: [],
+      defaultEffort: null,
+      speeds: [{ id: "flex", name: SLOW_SPEED }],
       defaultSpeed: "default",
     },
   ],

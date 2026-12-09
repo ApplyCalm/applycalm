@@ -260,7 +260,7 @@ ApplyCalm's message box has no command and no list of any kind. `/`, `$`, `@` an
 
 ## 16. Model and provider picker
 
-ApplyCalm's picker is `ws/AgentPicker.tsx`. It lists the Codex accounts, the models of the chosen account, the reasoning levels and the speeds, each as a group of rows in one menu.
+ApplyCalm's picker is `ws/AgentPicker.tsx` with `ws/AgentTraits.tsx`, in one menu. Since the scan it lists the Codex accounts and the models of the chosen account in one column, the picked model's reasoning levels in a column beside it, and the speeds side by side in the foot.
 
 | T3 Code feature                                                                                                                                                                             | T3 source                                                                                       | ApplyCalm today                                                                                                                                                  | Evidence in ApplyCalm                                                                                      | Decision                 |
 | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- | :----------------------- |
