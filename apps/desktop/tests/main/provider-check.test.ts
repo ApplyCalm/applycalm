@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -185,4 +186,43 @@ void test("a stopped install ends at once, and so does every program its script 
   assert.deepEqual(await installing, { kind: "failed" });
   const pid = Number(readFileSync(pidFile, "utf8").trim());
   await until(() => isGone(pid));
+});
+
+/** The state `ps` gives a process, read without handing the event loop a turn. */
+function stateOf(pid: number): string {
+  return spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim();
+}
+
+// On a Mac, a stop of a group whose script has ended but is not yet reaped meets EPERM. Linux
+// lets the stop reach it, so the test guards the stop only on a Mac.
+void test("a stop that comes as the install script ends, before it is reaped, does not throw", async () => {
+  const roots = rootsIn("install-ending");
+  const pidFile = join(root, "install-ending", "script-pid");
+  // A made-up curl that names its shell, the script's first program, and downloads nothing.
+  plant(
+    join(roots.pathDirs[0] ?? "", "curl"),
+    `echo $PPID > ${JSON.stringify(`${pidFile}.part`)} && mv ${JSON.stringify(`${pidFile}.part`)} ${JSON.stringify(pidFile)}`,
+  );
+  const stop = new AbortController();
+  const thrown: unknown[] = [];
+  const keep = (error: unknown) => void thrown.push(error);
+  process.on("uncaughtException", keep);
+  try {
+    const installing = installProvider(ENTRY, roots, ENV, stop.signal);
+    // No await until the stop, so the script has ended and waits to be reaped. A loop with no
+    // await cannot be ended by the runner's limit, so each one fails by itself instead of hanging.
+    const limit = Date.now() + 30_000;
+    const inTime = () => assert.ok(Date.now() < limit, "the made-up script did not end");
+    while (!existsSync(pidFile)) inTime();
+    const pid = Number(readFileSync(pidFile, "utf8").trim());
+    // No state at all is a script reaped already, whose group the stop no longer finds.
+    for (let state = stateOf(pid); state !== "" && !state.startsWith("Z"); state = stateOf(pid))
+      inTime();
+    stop.abort();
+    assert.deepEqual(await installing, { kind: "failed" });
+    await setImmediate();
+  } finally {
+    process.off("uncaughtException", keep);
+  }
+  assert.deepEqual(thrown, []);
 });

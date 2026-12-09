@@ -62,8 +62,15 @@ function stopScript(child: ChildProcess, platform: NodeJS.Platform): void {
   try {
     process.kill(-child.pid, "SIGKILL");
   } catch (error) {
+    const code = error instanceof Error && "code" in error ? error.code : undefined;
     // The group is gone once every program in it has ended.
-    if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
+    if (code === "ESRCH") return;
+    // A Mac answers EPERM for a group whose script has ended but is not yet reaped.
+    if (code === "EPERM") {
+      child.kill("SIGKILL");
+      return;
+    }
+    throw error;
   }
 }
 
