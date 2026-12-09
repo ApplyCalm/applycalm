@@ -59,13 +59,46 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
 }
 
 /**
+ * Whether the end of a scroll is still to come: the feed moved and its scroll was not told yet,
+ * or was told and has not ended. Such an end can reach a press that came after its scroll.
+ */
+function endsOf(feed: HTMLElement) {
+  const heard = { top: feed.scrollTop, open: false };
+  return {
+    scrolled: () => {
+      heard.top = feed.scrollTop;
+      heard.open = true;
+    },
+    ended: () => {
+      heard.open = false;
+    },
+    owed: () => heard.open || heard.top !== feed.scrollTop,
+  };
+}
+
+/**
  * Keeps the feed on its newest entry as it grows, until the person scrolls back from it, and
  * tells `onFollow` each time that changes.
  */
 export function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void): Followed {
   const { now, anchor, follow, toEnd, read } = placeIn(feed, onFollow);
+  const ends = endsOf(feed);
+  const press: { to?: Element; owed: boolean } = { owed: false };
+  const there = () =>
+    press.to === undefined || Math.abs(placeOf(feed, press.to) - feed.scrollTop) < 1;
   const arrive = () => {
+    ends.ended();
+    // One end may be of a scroll from before the press. With the feed short of the entry it is
+    // taken for that one, and the next end is the press's own.
+    if (now.going && press.owed && !there()) {
+      press.owed = false;
+      return;
+    }
     now.going = false;
+    read();
+  };
+  const scrolled = () => {
+    ends.scrolled();
     read();
   };
   // A taller window or a folded run can bring the end into view with no scroll, so a feed that
@@ -73,7 +106,7 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
   const sizes = new ResizeObserver(() => (now.following && !now.held ? toEnd() : read()));
   sizes.observe(feed);
   for (const child of feed.children) sizes.observe(child);
-  feed.addEventListener("scroll", read);
+  feed.addEventListener("scroll", scrolled);
   feed.addEventListener("scrollend", arrive);
   return {
     toEnd: () => {
@@ -92,14 +125,17 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
     goTo: (entry) => {
       const top = placeOf(feed, entry);
       follow(false);
-      // A feed already there sends no scroll, so nothing would end the wait.
+      // A feed already there sends no scroll, so nothing would end the wait. It is still placed,
+      // which stops a move that an earlier press began.
       now.going = Math.abs(top - feed.scrollTop) >= 1;
-      if (now.going) feed.scrollTo({ top, behavior: moves() });
-      else read();
+      press.to = entry;
+      press.owed = now.going && ends.owed();
+      feed.scrollTo({ top, behavior: now.going ? moves() : "instant" });
+      if (!now.going) read();
     },
     stop: () => {
       sizes.disconnect();
-      feed.removeEventListener("scroll", read);
+      feed.removeEventListener("scroll", scrolled);
       feed.removeEventListener("scrollend", arrive);
     },
   };
