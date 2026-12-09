@@ -5,7 +5,7 @@ import { Check, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
-import { type Choice, ChoiceWords, ITEM_CLASS } from "../settings/providers/CodexControls.tsx";
+import { type Choice, ITEM_CLASS } from "../settings/providers/CodexControls.tsx";
 import type { EffortRow, SpeedRow } from "../settings/providers/codex-traits.ts";
 import { useEffortChoices, useSpeedChoices } from "../settings/providers/TraitPickers.tsx";
 import { isFast } from "./agent-pick.ts";
@@ -22,10 +22,21 @@ const picked =
     if (typeof value === "string") onPick(value);
   };
 
-/** A choice's words on one line. Cut short, they are told whole, as the agent's name is. */
+/**
+ * A choice's words on one line. Cut short, they are told whole, as the agent's name is. A name
+ * Codex gives is cut in its own direction, so in Arabic too it keeps its start.
+ */
 const Words = ({ choice, grow = false }: { readonly choice: Choice; readonly grow?: boolean }) => (
-  <span title={choice.label} className={grow ? "flex-1 truncate" : "truncate"}>
-    <ChoiceWords choice={choice} />
+  <span className={grow ? "flex min-w-0 flex-1" : "flex min-w-0"}>
+    {choice.fromCodex === true ? (
+      <bdi dir="ltr" title={choice.label} className="truncate">
+        {choice.label}
+      </bdi>
+    ) : (
+      <span title={choice.label} className="truncate">
+        {choice.label}
+      </span>
+    )}
   </span>
 );
 
