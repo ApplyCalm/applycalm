@@ -9,7 +9,8 @@
     "./diff": "./src/diff.ts",
     "./docx": "./src/docx.ts",
     "./extract": "./src/extract.ts",
-    "./print": "./src/print.ts"
+    "./print": "./src/print.ts",
+    "./pdf-view": "./src/pdf-view.ts"
   },
   "dependencies": {
     "mammoth": "1.13.0",

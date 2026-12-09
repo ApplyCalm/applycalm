@@ -17,3 +17,51 @@
 .fold:dir(rtl) {
   background: linear-gradient(to top left, var(--line-strong) 50%, var(--surface) 50%);
 }
+
+/* The PDF viewer's text layer, which PDF.js lays over each page so its words can be selected and
+   found. Its geometry follows PDF.js's text layer contract (Apache-2.0), as T3 Code's does. */
+[data-pdf-text] {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  /* PDF.js rounds the layer's size down to these, 1 px, a quarter of a spacing step. */
+  --scale-round-x: calc(var(--spacing) * 0.25);
+  --scale-round-y: calc(var(--spacing) * 0.25);
+}
+
+[data-pdf-text] :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+  user-select: text;
+}
+
+[data-pdf-text] > :not(.markedContent),
+[data-pdf-text] .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+[data-pdf-text] .markedContent {
+  display: contents;
+}
+
+/* Find marks its words in the colour the thread's find marks with. */
+[data-pdf-text] [data-match] {
+  background-color: color-mix(in oklab, var(--attention) 30%, transparent);
+}

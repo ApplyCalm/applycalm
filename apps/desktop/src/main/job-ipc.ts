@@ -40,7 +40,7 @@ import { type Move, MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
 import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
 import { approveCv, type TailoredFiles, tailoredView } from "./cv-approve.ts";
-import { savedPrint, showCvFile } from "./cv-saved.ts";
+import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
 import { messagesTo } from "./job-next.ts";
@@ -313,6 +313,9 @@ function serveRecord(
     showCvFile(services.workspace, services.files.folder, Number(id), (file) =>
       shell.showItemInFolder(file),
     ),
+  );
+  handle(window, CHANNELS.savedCvPdf, ApplicationIdSchema, (id) =>
+    savedPdf(services.workspace, services.files.folder, Number(id)),
   );
   handle(window, CHANNELS.openEmailDraft, ApplicationIdSchema, (id) =>
     openEmailDraft(

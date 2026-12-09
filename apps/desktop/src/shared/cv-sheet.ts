@@ -42,3 +42,11 @@ const SheetPictureSchema = Schema.String.check(
 
 export const parseSheetPicture = Schema.decodeUnknownSync(SheetPictureSchema);
 export const parsePrintableCv = Schema.decodeUnknownSync(PrintableCvSchema);
+
+/** The largest saved PDF the page is sent, 10 MiB: a printed CV of text is far smaller. */
+export const SAVED_PDF_BYTES_MAX = 10 * 1024 * 1024;
+
+/** An application's saved resume.pdf, as the main process sends it to the page's viewer. */
+export const parseSavedPdf = Schema.decodeUnknownSync(
+  Schema.Uint8Array.check(Schema.makeFilter((bytes) => bytes.byteLength <= SAVED_PDF_BYTES_MAX)),
+);
