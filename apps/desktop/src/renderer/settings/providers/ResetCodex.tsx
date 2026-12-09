@@ -1,7 +1,8 @@
 import { Undo2 } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog, IconButton } from "@applycalm/ui";
+import { ResetFocus } from "./reset-focus.ts";
 
 interface ResetCodexProps {
   readonly onReset: () => void;
@@ -15,10 +16,12 @@ interface ResetCodexProps {
 export function ResetCodex({ onReset, disabled }: ResetCodexProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const afterResetRef = useContext(ResetFocus);
   return (
     <>
       <IconButton
         icon={Undo2}
+        pointing
         name={t("settings.providers.resetCodex")}
         disabled={disabled}
         onClick={() => setOpen(true)}
@@ -31,6 +34,7 @@ export function ResetCodex({ onReset, disabled }: ResetCodexProps) {
         cancel={t("settings.providers.resetCodexCancel")}
         onConfirm={() => {
           setOpen(false);
+          if (afterResetRef !== null) afterResetRef.current = true;
           onReset();
         }}
       >

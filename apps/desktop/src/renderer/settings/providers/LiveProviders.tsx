@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId } from "../../../shared/providers.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
-import { untilElapsedChanges } from "../../format.ts";
+import { nextElapsedRead } from "../../format.ts";
 import { latestMoves, latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
+import { ResetFocus } from "./reset-focus.ts";
 import { readCodex, useAccountActions, useAccountViews } from "./use-codex-accounts.ts";
 
 /** Tells the row `key`, a provider's id or a Codex account's, what it last did. */
@@ -51,15 +52,15 @@ type Checks = ReturnType<typeof useChecks>;
 
 /**
  * The time, read again each time the words for how long ago the check answered would change, as
- * T3 Code's "Checked 5m ago" does. A newer check than the time read counts as made just now, so
- * its first wait is a whole minute from when it answered.
+ * T3 Code's "Checked 5m ago" does, and at least once a minute. A newer check than the time read
+ * counts as made just now, so its first wait is a whole minute from when it answered.
  */
 function useCheckedNow(read: ProvidersRead): Date {
   const [now, setNow] = useState(() => new Date());
   const at = checkedAtOf(read)?.getTime();
   useEffect(() => {
     if (at === undefined) return undefined;
-    const timer = setTimeout(() => setNow(new Date()), untilElapsedChanges(new Date(at), now));
+    const timer = setTimeout(() => setNow(new Date()), nextElapsedRead(new Date(at), now));
     return () => clearTimeout(timer);
   }, [at, now]);
   return now;
@@ -213,5 +214,10 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
  */
 export function LiveProviders(props: LiveProvidersProps) {
   const { codexPath, codexModel } = props.state.settings;
-  return <CheckedProviders key={`${codexPath ?? ""}\0${codexModel ?? ""}`} {...props} />;
+  const afterReset = useRef(false);
+  return (
+    <ResetFocus.Provider value={afterReset}>
+      <CheckedProviders key={`${codexPath ?? ""}\0${codexModel ?? ""}`} {...props} />
+    </ResetFocus.Provider>
+  );
 }

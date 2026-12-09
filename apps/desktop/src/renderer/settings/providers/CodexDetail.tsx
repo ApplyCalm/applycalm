@@ -20,6 +20,7 @@ import {
 } from "./ProviderDetail.tsx";
 import { codexStatus, type CodexView } from "./provider-status.ts";
 import { ResetCodex } from "./ResetCodex.tsx";
+import { useFocusAfterReset } from "./reset-focus.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { EffortPicker, SpeedPicker } from "./TraitPickers.tsx";
 
@@ -248,6 +249,7 @@ export function CodexDetail(props: CodexDetailProps) {
     account === undefined && changed.some((value) => value !== "") ? (
       <ResetCodex onReset={props.actions.onReset} disabled={props.busy !== "none"} />
     ) : undefined;
+  const heading = useFocusAfterReset(reset === undefined);
   return (
     <>
       <DetailHeader
@@ -256,6 +258,7 @@ export function CodexDetail(props: CodexDetailProps) {
         version={loaded?.version ?? provider.version}
         status={codexStatus(codex)}
         action={reset}
+        headingRef={account === undefined ? heading : undefined}
       />
       <div className="flex flex-col divide-y divide-line">
         <StatusRow props={props} />

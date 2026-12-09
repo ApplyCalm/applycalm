@@ -308,7 +308,7 @@ void test(
         await shown(app.page.getByRole("button", { name: testLabel }));
         await app.page.getByRole("textbox", { name: pathLabel }).fill("/nonexistent/made-up/codex");
         await app.page.getByRole("button", { name: saveLabel }).click();
-        const resetButton = app.page.getByRole("button", { name: resetLabel });
+        const resetButton = app.page.getByRole("button", { name: resetLabel, exact: true });
         await shown(resetButton);
         const saved: unknown = JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"));
         assert.deepEqual(saved, {

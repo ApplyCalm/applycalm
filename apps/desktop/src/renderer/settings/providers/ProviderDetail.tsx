@@ -1,5 +1,5 @@
 import { Download, ExternalLink } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts";
@@ -53,14 +53,23 @@ interface DetailHeaderProps {
   readonly status: ProviderStatus;
   /** A control for the whole provider, at the header's end. */
   readonly action?: ReactNode;
+  /** Given, the heading can take the focus, as after a reset that took its control away. */
+  readonly headingRef?: Ref<HTMLHeadingElement> | undefined;
 }
 
 /** The selected provider's name, version and status, over its rows. */
-export function DetailHeader({ id, title, version, status, action }: DetailHeaderProps) {
+export function DetailHeader(props: DetailHeaderProps) {
+  const { id, title, version, status, action, headingRef } = props;
   const { t } = useTranslation();
   return (
     <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-3">
-      <h3 className="text-heading font-medium text-ink">{title ?? providerName(t, id)}</h3>
+      <h3
+        ref={headingRef}
+        tabIndex={headingRef === undefined ? undefined : -1}
+        className="text-heading font-medium text-ink outline-none"
+      >
+        {title ?? providerName(t, id)}
+      </h3>
       <Version version={version} />
       <span className="ms-auto flex items-center gap-2">
         <StatusLine status={status} />

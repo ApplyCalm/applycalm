@@ -56,6 +56,14 @@ export function untilElapsedChanges(then: Date, now: Date): number {
 }
 
 /**
+ * When to read the time again for `elapsedShort`: when its answer changes, and within a minute at
+ * most, since a timer's clock stops while the computer sleeps.
+ */
+export function nextElapsedRead(then: Date, now: Date): number {
+  return Math.min(MINUTE, untilElapsedChanges(then, now));
+}
+
+/**
  * `text` the person wrote, set in a line of the app's own words, between Unicode's first-strong
  * isolate and its pop, so its direction neither takes nor changes the line's.
  */

@@ -7,6 +7,7 @@ import {
   elapsedShort,
   isolated,
   moneyRange,
+  nextElapsedRead,
   sinceShort,
   untilElapsedChanges,
   year,
@@ -87,6 +88,7 @@ void test("a check under a minute ago has no count, then counts minutes, hours a
 void test("a check dated after now, as when the clock is set back, reads as just made", () => {
   assert.equal(elapsedShort(earlier(-5), now, "en"), null);
   assert.equal(untilElapsedChanges(earlier(-5), now), 60_000);
+  assert.equal(untilElapsedChanges(earlier(-5.5), now), 60_000);
 });
 
 void test("the count is in the language's own digits and unit", () => {
@@ -99,4 +101,11 @@ void test("the count changes at the next whole minute, hour or day since the che
   // 90 minutes ago reads 1h, until two hours have passed.
   assert.equal(untilElapsedChanges(earlier(90), now), 30 * 60_000);
   assert.equal(untilElapsedChanges(earlier(25 * 60), now), 23 * 60 * 60_000);
+});
+
+void test("the time is read again within a minute, so a computer that slept is not long behind", () => {
+  assert.equal(nextElapsedRead(new Date(now.getTime() - 61_500), now), 58_500);
+  assert.equal(nextElapsedRead(earlier(90), now), 60_000);
+  assert.equal(nextElapsedRead(earlier(25 * 60), now), 60_000);
+  assert.equal(nextElapsedRead(earlier(-5.5), now), 60_000);
 });
