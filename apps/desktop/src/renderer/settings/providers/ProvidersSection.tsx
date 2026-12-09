@@ -10,7 +10,7 @@ import {
 import type { CodexAccount, CodexAccountAdd, Language } from "../../../shared/settings.ts";
 import { elapsedShort } from "../../format.ts";
 import { useLanguage } from "../../i18n.ts";
-import { type AddStage, addStep, CLOSED, opened, shut } from "./add-account-step.ts";
+import { type AddStage, type AddStep, addStep, CLOSED, opened, shut } from "./add-account-step.ts";
 import { AddAccountDialog, type AddOutcome } from "./AddAccountDialog.tsx";
 import {
   type CodexActions,
@@ -208,6 +208,7 @@ interface AddDialogProps {
   /** The heading of the account's page, which the dialog gives the focus as it closes. */
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly stage: AddStage;
+  readonly step: AddStep;
   readonly setStage: (next: (current: AddStage) => AddStage) => void;
 }
 
@@ -215,14 +216,10 @@ interface AddDialogProps {
  * Add account's dialog, over whichever Codex page shows, as T3 Code's over its settings. Once the
  * account is added the page shows it behind the dialog, and the dialog shows its sign-in.
  */
-function AddDialog({ section, onStartAdd, headingRef, stage, setStage }: AddDialogProps) {
+function AddDialog({ section, onStartAdd, headingRef, stage, step, setStage }: AddDialogProps) {
   const { t } = useTranslation();
   const { accounts, actions } = section;
   const { added } = stage;
-  const step = addStep(stage, added === undefined ? undefined : accounts.views[added]);
-  // The account signed in, which ends the dialog as T3 Code's. Shut here, so a later check of the
-  // account, which reads it as loading first, does not open it again.
-  if (step === "done") setStage(shut);
   // Until the saved settings list the account, it is known by its id alone.
   const account =
     added === undefined
@@ -258,6 +255,13 @@ export function ProvidersSection(props: ProvidersSectionProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const [stage, setStage] = useState(CLOSED);
+  const step = addStep(
+    stage,
+    stage.added === undefined ? undefined : props.accounts.views[stage.added],
+  );
+  // The account signed in, which ends the dialog as T3 Code's. Shut here, so a later check of the
+  // account, which reads it as loading first, does not open it again.
+  if (step === "done") setStage(shut);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const onStartAdd = () => setStage(opened);
   const { read, codex, actions } = props;
@@ -293,6 +297,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
         onStartAdd={onStartAdd}
         headingRef={headingRef}
         stage={stage}
+        step={step}
         setStage={setStage}
       />
     </>

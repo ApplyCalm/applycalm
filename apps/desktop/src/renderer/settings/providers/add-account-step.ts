@@ -20,14 +20,13 @@ export const opened = (stage: AddStage): AddStage => ({
   added: undefined,
 });
 
+export type AddStep = "closed" | "name" | "setup" | "done";
+
 /**
  * The dialog's step: the name, then the added account's sign-in, and done once that account's
  * check says it is signed in, which closes the dialog by itself as T3 Code's does.
  */
-export function addStep(
-  stage: AddStage,
-  view: CodexView | undefined,
-): "closed" | "name" | "setup" | "done" {
+export function addStep(stage: AddStage, view: CodexView | undefined): AddStep {
   if (!stage.open) return "closed";
   if (stage.added === undefined) return "name";
   if (view === undefined || view === "loading" || view === "failed") return "setup";

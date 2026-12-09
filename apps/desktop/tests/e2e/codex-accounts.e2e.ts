@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
-import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
+import { ACCOUNTS, STILL_ADDING } from "../../src/renderer/preview/data/providers.ts";
 import { parseSettings, type Settings } from "../../src/shared/settings.ts";
 import {
   freshFolder,
@@ -16,9 +16,11 @@ import {
   setPageSize,
   shown,
   shownAt,
+  shownWhen,
   startApp,
   watchFront,
 } from "./app.ts";
+import { drawn } from "./find-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -52,7 +54,11 @@ const accountRowOf = (page: Page, say: Say, id: string) =>
 const addDialogOf = (page: Page, say: Say) =>
   page.getByRole("dialog", { name: say("settings.providers.addAccountTitle") });
 
-const isFocused = (locator: Locator) => locator.evaluate((part) => part === document.activeElement);
+/** Waits until the focus is on the first element `selector` finds. */
+const focusOn = (page: Page, selector: string) =>
+  shownWhen(page, ({ at }) => document.activeElement === document.querySelector(String(at)), {
+    at: selector,
+  });
 
 /** Opens Add account's dialog, names the account Side projects and presses Continue. */
 async function addSide(page: Page, say: Say): Promise<Locator> {
@@ -60,9 +66,13 @@ async function addSide(page: Page, say: Say): Promise<Locator> {
     .getByRole("button", { name: say("settings.providers.addAccount") })
     .click();
   const dialog = addDialogOf(page, say);
-  await dialog
-    .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
-    .fill(SIDE?.name ?? "");
+  const name = dialog.getByRole("textbox", { name: say("settings.providers.accountNameLabel") });
+  const home = dialog.getByRole("textbox", { name: say("settings.providers.accountHomeLabel") });
+  // Each opening starts afresh: the name filled in, and no folder from the opening before.
+  await shown(name);
+  assert.equal(await name.inputValue(), say("settings.providers.accountNameDefault"));
+  assert.equal(await home.inputValue(), "");
+  await name.fill(SIDE?.name ?? "");
   await dialog.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
   return page.getByRole("dialog", { name: SIDE?.name ?? "" });
 }
@@ -80,12 +90,16 @@ async function addDialog(page: Page, say: Say, label: string): Promise<void> {
   const name = dialog.getByRole("textbox", { name: say("settings.providers.accountNameLabel") });
   await shown(name);
   assert.equal(await name.inputValue(), say("settings.providers.accountNameDefault"));
-  await shown(dialog.getByRole("textbox", { name: say("settings.providers.accountHomeLabel") }));
+  const home = dialog.getByRole("textbox", { name: say("settings.providers.accountHomeLabel") });
+  await shown(home);
   await page.screenshot({ path: join(shots, `${label}-name.png`) });
   await name.fill(SIDE?.name ?? "");
+  await home.fill(SIDE?.home ?? "");
   await dialog.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
   const step = page.getByRole("dialog", { name: SIDE?.name ?? "" });
   await shown(step.getByRole("button", { name: say("settings.providers.signIn") }));
+  // Continue has gone with the name step, and the focus stays in the dialog.
+  await shownWhen(page, () => document.activeElement?.closest("[role=dialog]") != null);
   await page.screenshot({ path: join(shots, `${label}-sign-in.png`) });
   await step.getByRole("button", { name: say("settings.providers.finishLater") }).click();
   await shown(step, { state: "hidden" });
@@ -209,10 +223,12 @@ void test(
       await shown(step.getByText(say("settings.providers.signInFailed")));
       await step.getByRole("button", { name: say("settings.providers.finishLater") }).click();
       await shown(step, { state: "hidden" });
+      // The account's page keeps what its sign-in said.
+      const status = detailOf(app.page).locator("[data-part=status]");
+      await shown(status.getByText(say("settings.providers.signInFailed")));
       // The button that opened the dialog has gone with the page, so the account's heading has the focus.
-      const heading = detailOf(app.page).getByRole("heading", { name: "Work" });
-      await shown(heading);
-      assert.equal(await isFocused(heading), true);
+      await shown(detailOf(app.page).getByRole("heading", { name: "Work" }));
+      await focusOn(app.page, "[data-part=provider-detail] h3");
       const home = join(folder, "codex-accounts", id, "home");
       assert.equal(statSync(home).mode & 0o777, 0o700);
       assert.deepEqual(savedIn(folder).codexAccounts, [{ id, name: "Work" }]);
@@ -272,12 +288,12 @@ void test(
       await homeField.fill(folder);
       await next.click();
       await shown(dialog.getByText(say("settings.providers.homeInData")));
-      assert.deepEqual(accountsIn(folder), []);
-      assert.equal(savedIn(folder).codexAccounts, undefined);
       // Cancel adds nothing, and gives the focus back to Add account.
       await dialog.getByRole("button", { name: say("settings.providers.cancelAdd") }).click();
       await shown(dialog, { state: "hidden" });
-      assert.equal(await isFocused(add), true);
+      await focusOn(app.page, "[data-part=codex-accounts] button");
+      assert.deepEqual(accountsIn(folder), []);
+      assert.equal(savedIn(folder).codexAccounts, undefined);
     } finally {
       await app.close();
     }
@@ -306,6 +322,38 @@ void test(
       await shown(detail.getByRole("heading", { name: WORK.name }));
       await shown(detail.getByRole("button", { name: say("settings.providers.removeAccount") }));
       assert.equal(await reset.count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "while an account is added, Escape and a press outside leave its dialog open",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const app = await startApp(freshFolder("codex-accounts-adding"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await openScreen(app.page, "settings/codex/accounts");
+      await detailOf(app.page)
+        .getByRole("button", { name: say("settings.providers.addAccount") })
+        .click();
+      const dialog = addDialogOf(app.page, say);
+      await dialog
+        .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
+        .fill(STILL_ADDING);
+      await dialog.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
+      const adding = dialog.getByRole("button", { name: say("settings.providers.addingAccount") });
+      await shown(adding);
+      await app.page.keyboard.press("Escape");
+      // The shade over the page, at the window's corner.
+      await app.page.mouse.click(1, 1);
+      await drawn(app.page);
+      assert.equal(await adding.isVisible(), true);
     } finally {
       await app.close();
     }
