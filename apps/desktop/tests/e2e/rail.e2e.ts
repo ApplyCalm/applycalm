@@ -183,9 +183,9 @@ void test("the keyboard walks the marks, reads each one and goes to it", LIMIT, 
     assert.equal(await preview.textContent(), PERSON);
     await page.keyboard.press("ArrowDown");
     await shown(
-      page.getByRole("button", { name: say("rail.goTo", { text: say("site.question") }) }),
+      page.getByRole("button", { name: say("rail.goTo", { text: say("site.confirmed") }) }),
     );
-    assert.equal(await preview.textContent(), `${say("site.question")}jobs.lever.co`);
+    assert.equal(await preview.textContent(), `${say("site.confirmed")}jobs.lever.co`);
     await page.keyboard.press("End");
     await shown(
       page.getByRole("button", { name: say("rail.goTo", { text: say("question.title") }) }),
@@ -220,7 +220,7 @@ void test("a press with no pointer goes to the mark the button names", LIMIT, as
     await page.keyboard.press("Home");
     await page.keyboard.press("ArrowDown");
     await shown(
-      page.getByRole("button", { name: say("rail.goTo", { text: say("site.question") }) }),
+      page.getByRole("button", { name: say("rail.goTo", { text: say("site.confirmed") }) }),
     );
     // A screen reader's press is a click that says no place.
     await marks.evaluate((button) => (button instanceof HTMLElement ? button.click() : undefined));

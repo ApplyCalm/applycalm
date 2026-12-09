@@ -40,8 +40,10 @@ export const railFacts = (page: Page) =>
  * Waits until the entry of the strip at `strip` starts `under` px under the feed's top and the
  * feed stands still there: a smooth move to another place passes through it for a frame.
  */
-export const arrived = (page: Page, strip: number, under: number) =>
-  shownWhen(
+export async function arrived(page: Page, strip: number, under: number): Promise<void> {
+  // Where an earlier wait left the feed says nothing of this one.
+  await page.evaluate(() => Reflect.deleteProperty(window, "railStoodAt"));
+  await shownWhen(
     page,
     ({ strip: which, under: far }) => {
       const feed = document.querySelector("[data-part=feed]");
@@ -57,6 +59,30 @@ export const arrived = (page: Page, strip: number, under: number) =>
       return still && Math.round(top) === far;
     },
     { strip, under },
+  );
+}
+
+/** Waits until the mark at `mark` is the one in hand, or with -1 until none is. */
+export const inHand = (page: Page, mark: number) =>
+  shownWhen(
+    page,
+    ({ mark: want }) =>
+      (document.querySelector("[data-part=rail-marks]")?.getAttribute("data-current") ?? "-1") ===
+      String(want),
+    { mark },
+  );
+
+/** Waits until the step named `name` shows whole, or with `shows` false does not show at all. */
+export const stepShows = (page: Page, name: string, shows: boolean) =>
+  shownWhen(
+    page,
+    ({ name: label, opacity }) => {
+      const step = [...document.querySelectorAll("[data-part=rail] button")].find(
+        (button) => button.getAttribute("aria-label") === label,
+      );
+      return step !== undefined && getComputedStyle(step).opacity === opacity;
+    },
+    { name, opacity: shows ? "1" : "0" },
   );
 
 /** Puts the feed at `top` and waits until the page has heard the scroll and drawn. */
