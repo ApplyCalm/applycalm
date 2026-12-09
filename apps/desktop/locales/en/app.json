@@ -363,7 +363,8 @@
     "heldSent": "Sent on your press: the form {{site}} tried to send",
     "heldNotSent": "Not sent: the form {{site}} tried to send",
     "heldNoAnswer": "No answer from the site: the form {{site}} tried to send",
-    "agentChanged": "Agent changed"
+    "agentChanged": "Agent changed",
+    "agentChangedTo": "to"
   },
   "site": {
     "question": "Is this the employer's site?",

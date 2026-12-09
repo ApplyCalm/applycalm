@@ -89,10 +89,10 @@ function Item({ item }: { readonly item: FeedItem }) {
 /** One entry of the feed. Find looks through each but a run, whose steps T3 Code leaves out too. */
 function Entry({ item }: { readonly item: FeedItem }) {
   return (
+    // A change of agent stands in the feed's middle, 16 px in from each side.
     <li
       data-find-text={item.kind === "run" ? undefined : ""}
-      // The line for a change of agent is a row the feed sets at its centre.
-      className={item.kind === "tookOver" ? "w-full self-center" : undefined}
+      className={item.kind === "tookOver" ? "w-[calc(100%_-_--spacing(8))] self-center" : undefined}
     >
       <Item item={item} />
     </li>

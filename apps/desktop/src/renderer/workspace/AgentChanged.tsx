@@ -1,13 +1,17 @@
-// The feed's line where another agent takes the application over, drawn as T3 Code's divider for
-// a handoff: a hairline each side of the words, in the feed's middle (TimelineSystemDivider.tsx).
+// The feed's line where another agent takes the application over, drawn after T3 Code's divider
+// for a handoff: the words in the feed's middle, with a rule each side of them
+// (TimelineSystemDivider.tsx). T3 Code's rules run to the timeline's edges, and these stop 16 px
+// short of the feed's.
 import { ArrowRight, ArrowRightLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@applycalm/ui";
 import type { FeedItem } from "../preview/model.ts";
 import { AgentName, AgentSide } from "./AgentName.tsx";
 
-// A line that wraps leaves each hairline its least width, which still reads as a rule.
-const HAIRLINE = "h-px min-w-8 flex-1 bg-line";
+// A line that wraps leaves each rule its least width, which still reads as a rule.
+const HAIRLINE = "h-px min-w-4 flex-1 bg-line";
+// Read out and never drawn, so a copy of the line takes only the words the person sees.
+const READ_OUT = "sr-only select-none";
 
 /**
  * Another account's line names both agents after "Agent changed". A change inside one account
@@ -26,7 +30,7 @@ export function AgentChanged({ item }: { readonly item: Extract<FeedItem, { kind
             {t("feed.agentChanged")}
           </span>
         ) : (
-          <span className="sr-only">{t("feed.agentChanged")}</span>
+          <span className={READ_OUT}>{t("feed.agentChanged")}</span>
         )}
         {changed === undefined ? (
           <AgentName agent={from} />
@@ -36,6 +40,7 @@ export function AgentChanged({ item }: { readonly item: Extract<FeedItem, { kind
         {/* The arrow keeps to the agent after it, so a line that wraps starts with it. */}
         <span className="flex min-w-0 items-center gap-2">
           <Icon icon={ArrowRight} pointing className="shrink-0" />
+          <span className={READ_OUT}>{t("feed.agentChangedTo")}</span>
           {changed === undefined ? (
             <span className="flex min-w-0 text-ink">
               <AgentName agent={to} />

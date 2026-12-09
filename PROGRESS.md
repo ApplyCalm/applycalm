@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 On 2026-12-02 the owner said to go on without asking, and Claude's own choices went under Questions. The owner answered them on 2026-12-07, in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a choice Claude makes after that goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, every Workspace picture of `message-box-note` and of `t3-composer`, 13 pictures of `tab-menu`, the Settings pictures of `tab-default-look`, the five of `t3-find`, the five of `t3-rail`, the eight of `t3-thread-parts`, and `profile/charting-library/keep-out` of `cv-kept-out` wait for the owner.
 
-Now: GitHub Actions has started no run since 2026-12-07 19:15 UTC, and the owner looks at the organisation's settings. Nothing is pushed until then. Twelve branches wait, each on the one before it, built and with its council answered: `review-page` (Next 102, pull request 174), `no-site-block` (96; the owner merges, rule 28), `chrome-user-agent` (97), `tailor-bullets` (98; the owner merges, rule 28), `dropped-plain` (111), `cv-kept-out` (98), `tailor-bound` (112), `dialog-names` (115), `search-turn` and `job-from-words` (41; the owner reads and merges both), `dropped-said` (113) and `profile-small-fixes` (88; the owner merges, for an IPC bound that grew). Each pull request goes up once the one before it has merged. On 2026-12-08 the owner gave Claude the findings of a security scan and chose how they are handled (Questions 59): tracked in private, outside this repository, all fixed before Next 121, those that touch a promise of the README first (Next 130). The first of them is built on `fit-after-site` (Questions 60 and 61), which the owner reads and merges (rule 28). Its council's low findings wait for answers there. After it comes a task of its own on the guard: a fill turn opens the job link, the form the person confirmed and links on the confirmed host, and nothing else. On 2026-12-08 the owner said the Workspace's thread must follow T3 Code's UI from its source (Questions 62), and the message box is built so on `t3-composer`, with its council answered. The scan of the latest T3 Code the owner then asked for (Questions 63) is on `t3-map`, in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64). Find in thread (132) is built on `t3-find` and the turn rail (133) on `t3-rail`, each with its council answered. The owner reads the change to the measured pass on `mirror-edge` (Questions 65 and 66). Next 137 is built on `relay-scheme`, `tab-look`, `tab-menu` (Questions 67) and `tab-default-look`, each with its council answered. The owner reads the first two's changes to the relay (ARCHITECTURE §4.5). The owner then said to go on without them; Claude's choices since are in Questions 68. Attachments (134) are built for pictures, each council answered: `t3-attach-deliver` sends them to the turns from the fit on, which the owner reads (rule 28), and `t3-attach-box` takes them. The eight Phase 1 rows of 135 are built on `t3-thread-parts` and measured; its council is next, then 135's second part and the rest of the 96 (138).
+Now: GitHub Actions has started no run since 2026-12-07 19:15 UTC, and the owner looks at the organisation's settings. Nothing is pushed until then. Twelve branches wait, each on the one before it, built and with its council answered: `review-page` (Next 102, pull request 174), `no-site-block` (96; the owner merges, rule 28), `chrome-user-agent` (97), `tailor-bullets` (98; the owner merges, rule 28), `dropped-plain` (111), `cv-kept-out` (98), `tailor-bound` (112), `dialog-names` (115), `search-turn` and `job-from-words` (41; the owner reads and merges both), `dropped-said` (113) and `profile-small-fixes` (88; the owner merges, for an IPC bound that grew). Each pull request goes up once the one before it has merged. On 2026-12-08 the owner gave Claude the findings of a security scan and chose how they are handled (Questions 59): tracked in private, outside this repository, all fixed before Next 121, those that touch a promise of the README first (Next 130). The first of them is built on `fit-after-site` (Questions 60 and 61), which the owner reads and merges (rule 28). Its council's low findings wait for answers there. After it comes a task of its own on the guard: a fill turn opens the job link, the form the person confirmed and links on the confirmed host, and nothing else. On 2026-12-08 the owner said the Workspace's thread must follow T3 Code's UI from its source (Questions 62), and the message box is built so on `t3-composer`, with its council answered. The scan of the latest T3 Code the owner then asked for (Questions 63) is on `t3-map`, in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64). Find in thread (132) is built on `t3-find` and the turn rail (133) on `t3-rail`, each with its council answered. The owner reads the change to the measured pass on `mirror-edge` (Questions 65 and 66). Next 137 is built on `relay-scheme`, `tab-look`, `tab-menu` (Questions 67) and `tab-default-look`, each with its council answered. The owner reads the first two's changes to the relay (ARCHITECTURE §4.5). The owner then said to go on without them; Claude's choices since are in Questions 68. Attachments (134) are built for pictures, each council answered: `t3-attach-deliver` sends them to the turns from the fit on, which the owner reads (rule 28), and `t3-attach-box` takes them. The eight Phase 1 rows of 135 are built on `t3-thread-parts` and measured, with the council answered; 135's second part is next, then the rest of the 96 (138).
 
 ## Next
 
@@ -170,80 +170,83 @@ Now: GitHub Actions has started no run since 2026-12-07 19:15 UTC, and the owner
 156. Log the page's failed promises: they reach its console alone (council on 134).
 157. Ask the owner whether a run keeps what a tool gave back, for an open step to show as T3 Code's does: a new place for what the agent read (rule 28).
 158. Start the time on a run's line at its column's start, as every other line's. A button centres it.
+159. Measure a step again when its detail comes after the step is drawn. `useCut` measures when the step is drawn or opened, so a step for filled fields that gets its first field's name later is no button until its run is folded and opened. The council on 135 found it by reading, and no test shows it yet.
+160. Read the trait pickers' words through `wordOf`, as the feed's line does: an id of Codex's such as `constructor` reads what every object answers to (`TraitPickers.tsx`, from before 135).
 
 ## Questions
 
-Each one waits for the owner.
+Each one waits for the owner. An answered one is in [owner-answers](./docs/log/owner-answers.md) unless its line names another place.
 
-1. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-2. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
+1. Answered on 2026-12-07.
+2. Answered on 2026-12-07.
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 4. How does a person with no AI account start? OpenCode's free models were the only free route ([roadmap](./docs/ROADMAP.md), open decisions). The answer is needed before Phase 3.
-5. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-6. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-7. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-8. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-9. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-10. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-11. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-12. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-13. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-14. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-15. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-16. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-17. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-18. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-19. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-20. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-21. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-22. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-23. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-24. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-25. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-26. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-27. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-28. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-29. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-30. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-31. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
+5. Answered on 2026-12-07.
+6. Answered on 2026-12-07.
+7. Answered on 2026-12-07.
+8. Answered on 2026-12-07.
+9. Answered on 2026-12-07.
+10. Answered on 2026-12-07.
+11. Answered on 2026-12-07.
+12. Answered on 2026-12-07.
+13. Answered on 2026-12-07.
+14. Answered on 2026-12-07.
+15. Answered on 2026-12-07.
+16. Answered on 2026-12-07.
+17. Answered on 2026-12-07.
+18. Answered on 2026-12-07.
+19. Answered on 2026-12-07.
+20. Answered on 2026-12-07.
+21. Answered on 2026-12-07.
+22. Answered on 2026-12-07.
+23. Answered on 2026-12-07.
+24. Answered on 2026-12-07.
+25. Answered on 2026-12-07.
+26. Answered on 2026-12-07.
+27. Answered on 2026-12-07.
+28. Answered on 2026-12-07.
+29. Answered on 2026-12-07.
+30. Answered on 2026-12-07.
+31. Answered on 2026-12-07.
 32. Answered on 2026-12-04, in §4.4.
-33. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-34. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-35. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-36. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-37. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
+33. Answered on 2026-12-07.
+34. Answered on 2026-12-07.
+35. Answered on 2026-12-07.
+36. Answered on 2026-12-07.
+37. Answered on 2026-12-07.
 38. Answered on 2026-12-06, in ARCHITECTURE §3.2 and §3.4.
 39. Answered on 2026-12-06, in ARCHITECTURE §3.2.
-40. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-41. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-42. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-43. Answered on 2026-12-07, in [owner-answers](./docs/log/owner-answers.md).
-44. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-45. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-46. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-47. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-48. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-49. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-50. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-51. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-52. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-53. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-54. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-55. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-56. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-57. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-58. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-59. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-60. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-61. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-62. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-63. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-64. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-65. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-66. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
-67. Answered on 2026-12-08, in [owner-answers](./docs/log/owner-answers.md).
+40. Answered on 2026-12-07.
+41. Answered on 2026-12-07.
+42. Answered on 2026-12-07.
+43. Answered on 2026-12-07.
+44. Answered on 2026-12-08.
+45. Answered on 2026-12-08.
+46. Answered on 2026-12-08.
+47. Answered on 2026-12-08.
+48. Answered on 2026-12-08.
+49. Answered on 2026-12-08.
+50. Answered on 2026-12-08.
+51. Answered on 2026-12-08.
+52. Answered on 2026-12-08.
+53. Answered on 2026-12-08.
+54. Answered on 2026-12-08.
+55. Answered on 2026-12-08.
+56. Answered on 2026-12-08.
+57. Answered on 2026-12-08.
+58. Answered on 2026-12-08.
+59. Answered on 2026-12-08.
+60. Answered on 2026-12-08.
+61. Answered on 2026-12-08.
+62. Answered on 2026-12-08.
+63. Answered on 2026-12-08.
+64. Answered on 2026-12-08.
+65. Answered on 2026-12-08.
+66. Answered on 2026-12-08.
+67. Answered on 2026-12-08.
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, by T3 Code and by what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md), Question 68, for the owner to keep or change.
+69. May the design review count a filled rule 1 px tall as ink (`design-facts.ts`, a judge path)? It skips every part under 2 px, so it read the divider for a change of agent as words off the line of the rows around it. On `t3-thread-parts` Claude first gave the row a class that changed no pixel and made the review pass. The council called that a way round the check (rule 20), and Claude took it out. The row now stands in the feed's middle, 16 px in from each side, with a rule each side of its words. T3 Code's rules run to the timeline's edges. With the owner's yes, the review learns the 1 px rule in a commit of its own, and the divider gets T3 Code's rules back.
 
 ## Log
 
-- 2026-12-09 A step that opens, a smooth move to the feed's end, the title on one line and a divider for a change of agent, as T3 Code's (Next 135).
+- 2026-12-09 The council on the thread's smaller parts is answered (Next 135).

@@ -27,12 +27,11 @@ function useCut(open: boolean) {
   return { detail, cut };
 }
 
-/** A press on words the person selected in an open step is theirs to copy, and closes nothing. */
-function keepSelection(event: MouseEvent<HTMLElement>) {
-  const selection = getSelection();
-  if (selection === null || selection.isCollapsed) return;
-  if (event.currentTarget.contains(selection.anchorNode)) event.stopPropagation();
-}
+/**
+ * A press on an open step's detail is the person's, to select its words and copy them, and
+ * closes nothing, as a press on T3 Code's opened output (`stopRowToggle`).
+ */
+const keepOpen = (event: MouseEvent<HTMLElement>) => event.stopPropagation();
 
 interface StepProps {
   readonly row: StepRow;
@@ -74,7 +73,7 @@ function Step({ row, live, open, onToggle }: StepProps) {
         {row.detail === undefined ? null : (
           <bdi
             ref={detail}
-            onClick={open ? keepSelection : undefined}
+            onClick={open ? keepOpen : undefined}
             className={`min-w-0 text-ink-muted ${open ? "break-words whitespace-pre-wrap select-text" : "truncate"}`}
           >
             {row.detail}

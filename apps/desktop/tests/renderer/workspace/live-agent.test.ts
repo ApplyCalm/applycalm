@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedEvent } from "../../../src/shared/job.ts";
-import { sideOf } from "../../../src/renderer/workspace/live-agent.ts";
+import { sideOf, wordOf } from "../../../src/renderer/workspace/live-agent.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
 import { at, NOW, run, view, WORDS } from "./fill-view.ts";
 
@@ -103,6 +103,22 @@ void test("a change of model, effort or speed alone is another agent, and a rena
     },
     "run",
   ]);
+});
+
+// The council found a line that read "Fast" on both sides (2026-12-09). Codex names the Fast
+// tier `priority`, and `fast` in an older catalog, and both read "Fast" (TraitPickers.tsx).
+void test("a run on fast after one on priority is the same agent, as both read Fast", () => {
+  const older = { ...WORK, serviceTier: "fast" };
+  assert.deepEqual(feedOf([[used(WORK, 1)], [used(older, 10)]]), ["person", "run", "run"]);
+});
+
+// A model's, an effort's and a speed's id are Codex's to choose, and an object answers to
+// names it does not hold, such as `constructor`.
+void test("an id reads as ApplyCalm's word only when the list itself holds it", () => {
+  const efforts = { high: "High" };
+  assert.equal(wordOf(efforts, "high"), "High");
+  for (const id of ["constructor", "__proto__", "toString"])
+    assert.equal(wordOf(efforts, id), undefined, id);
 });
 
 // T3 Code's line for a switch inside one harness shows only what changed (V2LifecycleRow.tsx).

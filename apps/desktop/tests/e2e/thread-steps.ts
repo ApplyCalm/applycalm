@@ -57,6 +57,88 @@ export async function growNewest(): Promise<void> {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
 
+/**
+ * Presses "Scroll to end", turns the wheel over the feed and at that moment grows the newest
+ * entry by 200 px, as a line from the agent can, and answers how far the feed is from its end
+ * two frames later. The wheel's event is made here: Chromium ends a real one's scroll at once
+ * in a test, and a person's lasts while the wheel turns.
+ */
+export async function wheelAsItGrows(toEnd: string): Promise<number> {
+  const feed = document.querySelector("[data-part=feed]");
+  const list = feed?.querySelector(":scope > ol");
+  const button = [...document.querySelectorAll("button")].find(
+    (found) => found.textContent === toEnd,
+  );
+  const newest = list?.lastElementChild;
+  if (!(feed instanceof HTMLElement) || !(list instanceof HTMLElement))
+    throw new Error("The page has no feed with a list");
+  if (button === undefined || !(newest instanceof HTMLElement))
+    throw new Error("The page has no Scroll to end, or its feed no entry");
+  button.click();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  feed.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }));
+  newest.style.paddingBottom = "200px";
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const end = list.getBoundingClientRect().height - feed.getBoundingClientRect().height;
+  return Math.max(0, Math.floor(end)) - feed.scrollTop;
+}
+
+/**
+ * Presses "Scroll to end" and turns the wheel over the feed at the first frame that finds it 10
+ * to 40 px from its end, where a feed follows. Notes where the feed stood then. The wheel's
+ * event is made here, as a real one cannot be timed to that frame.
+ */
+export async function wheelNearEnd(toEnd: string): Promise<void> {
+  const feed = document.querySelector("[data-part=feed]");
+  const button = [...document.querySelectorAll("button")].find(
+    (found) => found.textContent === toEnd,
+  );
+  if (!(feed instanceof HTMLElement) || button === undefined)
+    throw new Error("The page has no feed, or no Scroll to end");
+  const left = () => feed.scrollHeight - feed.clientHeight - feed.scrollTop;
+  button.click();
+  while (left() > 40) await new Promise((resolve) => requestAnimationFrame(resolve));
+  if (left() < 10) throw new Error(`No frame found the feed 10 to 40 px from its end: ${left()}`);
+  feed.dataset["wheelTop"] = String(feed.scrollTop);
+  feed.dispatchEvent(new WheelEvent("wheel", { deltaY: -2, bubbles: true }));
+}
+
+/**
+ * Presses "Scroll to end" and one frame later puts the feed `back` px from its end, as a
+ * person does with a key or the bar while the feed is on its way.
+ */
+export async function scrollOnTheWay(asked: {
+  readonly toEnd: string;
+  readonly back: number;
+}): Promise<void> {
+  const feed = document.querySelector("[data-part=feed]");
+  const button = [...document.querySelectorAll("button")].find(
+    (found) => found.textContent === asked.toEnd,
+  );
+  if (!(feed instanceof HTMLElement) || button === undefined)
+    throw new Error("The page has no feed, or no Scroll to end");
+  button.click();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  feed.scrollTop = feed.scrollHeight - feed.clientHeight - asked.back;
+}
+
+/** How far the feed stands from the whole px at or before its true end. */
+export function fromEnd(): number {
+  const feed = document.querySelector("[data-part=feed]");
+  const list = feed?.querySelector(":scope > ol");
+  if (!(feed instanceof HTMLElement) || !(list instanceof HTMLElement))
+    throw new Error("The page has no feed with a list");
+  const end = list.getBoundingClientRect().height - feed.getBoundingClientRect().height;
+  return Math.max(0, Math.floor(end)) - feed.scrollTop;
+}
+
+/** How far the feed went toward its end since the wheel turned, in px. */
+export function sinceWheel(): number {
+  const feed = document.querySelector("[data-part=feed]");
+  if (!(feed instanceof HTMLElement)) throw new Error("The page has no feed");
+  return feed.scrollTop - Number(feed.dataset["wheelTop"]);
+}
+
 /** Whether the feed is where it was three frames later, which a feed on its way is not. */
 export async function standsStill(): Promise<boolean> {
   const feed = document.querySelector("[data-part=feed]");
@@ -82,14 +164,18 @@ export function detailFacts(words: string): { lines: number; cut: boolean } {
   };
 }
 
-/** Selects the detail of the step that says `words`, as a person does to copy it. */
-export function selectDetail(words: string): void {
-  const step = [...document.querySelectorAll("[data-part=step]")].find((row) =>
-    row.textContent.includes(words),
-  );
-  const detail = step?.querySelector("bdi");
-  if (!(detail instanceof HTMLElement)) throw new Error(`No step says "${words}" with a detail`);
-  getSelection()?.selectAllChildren(detail);
+/** The words the person has selected on the page. */
+export const selected = (): string => getSelection()?.toString() ?? "";
+
+/** What a copy of line `index` for a change of agent takes, with the space between words out. */
+export function copiedLine(index: number): string {
+  const line = document.querySelectorAll("[data-part=agent-changed]")[index];
+  const selection = getSelection();
+  if (line === undefined || selection === null) throw new Error(`No line ${index} to select`);
+  selection.selectAllChildren(line);
+  const words = selection.toString().replaceAll(/\s/gu, "");
+  selection.removeAllRanges();
+  return words;
 }
 
 /**
@@ -126,11 +212,23 @@ export function titleFacts(): {
 
 /**
  * Each line for a change of agent: the width of the hairline before its words and of the one
- * after, and how wide its first words are drawn.
+ * after, how wide its first words are drawn, and how far the middle of its words is from the
+ * middle of the feed's list.
  */
-export const lineFacts = (): { before: number; after: number; label: number }[] =>
-  [...document.querySelectorAll("[data-part=agent-changed]")].map((line) => ({
-    before: Math.round(line.firstElementChild?.getBoundingClientRect().width ?? 0),
-    after: Math.round(line.lastElementChild?.getBoundingClientRect().width ?? 0),
-    label: Math.round(line.querySelector("p > span")?.getBoundingClientRect().width ?? 0),
-  }));
+export const lineFacts = (): {
+  before: number;
+  after: number;
+  label: number;
+  offMiddle: number;
+}[] =>
+  [...document.querySelectorAll("[data-part=agent-changed]")].map((line) => {
+    const words = line.querySelector("p")?.getBoundingClientRect();
+    const list = line.closest("ol")?.getBoundingClientRect();
+    if (words === undefined || list === undefined) throw new Error("A line has no words or list");
+    return {
+      before: Math.round(line.firstElementChild?.getBoundingClientRect().width ?? 0),
+      after: Math.round(line.lastElementChild?.getBoundingClientRect().width ?? 0),
+      label: Math.round(line.querySelector("p > span")?.getBoundingClientRect().width ?? 0),
+      offMiddle: words.left + words.width / 2 - (list.left + list.width / 2),
+    };
+  });
