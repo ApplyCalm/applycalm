@@ -248,13 +248,17 @@ for (const language of ["en", "ar"] as const)
           { shows: whole.holds, cut: false, fades: false, open: "true" },
         );
         await page.screenshot({ path: join(shots, `${language}-long-whole.png`) });
-        // The button the person pressed is still in the feed's view once the message is cut again.
+        // In the smallest window the entries under the message are taller than the feed's view,
+        // so the cut would leave the pressed button over the view. It is brought back into it,
+        // 16 px clear of the view's top.
+        await setPageSize(page, SMALLEST);
         await less.scrollIntoViewIfNeeded();
         await less.click();
         await shown(full);
         assert.equal((await page.evaluate(messageFacts, 0)).shows, 11 * long.rem);
         const place = await page.evaluate(buttonInView, say("feed.showFull"));
-        assert.ok(place.fromTop >= 0 && place.fromFoot >= 0, JSON.stringify(place));
+        // A scroll lands on a whole device pixel, so the 16 px are met within one.
+        assert.ok(place.fromTop >= 15 && place.fromFoot >= 0, JSON.stringify(place));
       });
     },
   );
