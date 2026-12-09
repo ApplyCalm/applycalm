@@ -98,7 +98,9 @@ const errors = errorLog(join(app.getPath("userData"), "logs", "errors.log"));
 const caught = catchUncaught(errors);
 // The one Codex sign-in at a time, and what a quit waits for: it, the CV import and the runs.
 const signIns = codexSignIns();
-const stops: (() => Promise<void>)[] = [signIns.quit];
+// A quit also ends a stop the fake harness holds in a test, which the runs' quit waits for.
+const quitting = new AbortController();
+const stops: (() => Promise<void>)[] = [async () => quitting.abort(), signIns.quit];
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
 let startLanguage: Language | undefined;
@@ -205,6 +207,7 @@ async function runSetup(
     harness: importHarness(turns, env, {
       told: fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
       heard: fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
+      quitting: quitting.signal,
       // The runs use the Codex Settings finds, so Settings never says ready for another one.
       codex: () => {
         const current = currentSettings();

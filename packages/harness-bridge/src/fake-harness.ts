@@ -23,7 +23,8 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * after its calls, as Codex fails when it stops mid-turn, not at all until it is stopped, as a turn
  * at work, or once `released` resolves, as a turn that ends when the test says. After its calls it
  * says `says` to the turn, as Codex hands on the agent's answer. A search turn makes no call: it
- * hands on the addresses of `finds`, one list for each web search, then says `says`.
+ * hands on the addresses of `finds`, one list for each web search, then says `says`. A turn that
+ * is stopped ends once `halted` resolves, as Codex takes a while to exit.
  */
 export interface FakeEnd {
   readonly says?: string;
@@ -33,6 +34,7 @@ export interface FakeEnd {
   readonly stops?: Error;
   readonly waits?: boolean;
   readonly released?: (signal: AbortSignal) => Promise<void>;
+  readonly halted?: () => Promise<void>;
 }
 
 // An act whose element the script names by role and name, since a ref is known only once read.
@@ -113,6 +115,7 @@ export function fakeHarness(
   heard?: (reply: FakeReply) => Promise<void>,
 ): Harness<Error> {
   const { says, finds = [], ended = "completed", fails, stops, waits = false, released } = end;
+  const { halted } = end;
   // A turn of either kind: its `work`, then its words and its end.
   const scripted = (turn: Pick<HarnessTurn, "task" | "said">, work: () => Promise<void>) => {
     if (fails !== undefined) return Effect.fail(fails);
@@ -127,7 +130,8 @@ export function fakeHarness(
       },
       catch: (error) => (error instanceof Error ? error : new Error(String(error))),
     });
-    return waits ? Effect.andThen(made, Effect.never) : made;
+    const turned = waits ? Effect.andThen(made, Effect.never) : made;
+    return halted === undefined ? turned : Effect.onInterrupt(turned, () => Effect.promise(halted));
   };
   return {
     runTurn: (turn) =>

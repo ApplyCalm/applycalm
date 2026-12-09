@@ -1,3 +1,5 @@
+import type { StopPhase } from "./stop-phase.ts";
+
 /** The id of the message box's field, which takes the focus back from a control that leaves. */
 export const COMPOSER_FIELD = "composer";
 
@@ -21,6 +23,60 @@ export interface SendState {
 export function sendStateOf({ off, sends, canSend }: SendWith, text: string): SendState {
   const sendable = sends && (canSend === undefined || canSend(text));
   return { ready: sendable && !off, sendOff: off || (sends && !sendable) };
+}
+
+/** Why the send button is off, for its hover text. */
+export type OffReason = "loading" | "sending" | "reading" | "long" | "words";
+
+export interface OffWith {
+  /** The application has not loaded yet. */
+  readonly off: boolean;
+  /** A message is on its way. */
+  readonly busy: boolean;
+  /** A picture is still being read. */
+  readonly reading: boolean;
+  readonly pictured: boolean;
+  /** The most characters a message holds, when the box has a limit. */
+  readonly max: number | undefined;
+}
+
+/** Why the box sends nothing now. An empty box gives no reason, as in T3 Code. */
+export function offReasonOf(box: OffWith, text: string): OffReason | undefined {
+  if (box.off) return "loading";
+  if (box.busy) return "sending";
+  if (box.reading) return "reading";
+  const { length } = text.trim();
+  if (box.max !== undefined && length > box.max) return "long";
+  return box.pictured && length === 0 ? "words" : undefined;
+}
+
+/** Whether the box holds something to send: words or a picture, in a box that sends. */
+export function writtenIn(box: { sends: boolean; pictured: boolean }, text: string): boolean {
+  return box.sends && (box.pictured || text.trim() !== "");
+}
+
+export interface ButtonsWith {
+  readonly working: boolean;
+  /** The box holds something to send, whether or not it can go now. */
+  readonly written: boolean;
+  readonly phase: StopPhase | undefined;
+}
+
+export interface Buttons {
+  readonly submit: "send" | "queue" | undefined;
+  /** Stop, and whether it takes a press. */
+  readonly stop: "on" | "off" | undefined;
+}
+
+/**
+ * The buttons at the end of the box's foot, by T3 Code's rule (ComposerPrimaryActions.tsx). Stop
+ * stands alone while the agent works and nothing is written. What is written takes its place with
+ * the button that sends it, and a pressed Stop stays after that until its run ends.
+ */
+export function buttonsOf({ working, written, phase }: ButtonsWith): Buttons {
+  const stop = phase === "pending" ? "off" : "on";
+  if (working && !written) return { submit: undefined, stop };
+  return { submit: working ? "queue" : "send", stop: phase === undefined ? undefined : stop };
 }
 
 /** What the field's key handler reads from a key press. */
