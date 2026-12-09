@@ -2,8 +2,8 @@
 // printed and its card as approved (ARCHITECTURE §7, step 4; Questions 13). The record reads the
 // CV back from it to show what was sent (Questions 25).
 import { constants } from "node:fs";
-import { access, open, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { access, type FileHandle, lstat, open, readFile, realpath } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { applicationFolder } from "@applycalm/core/applications";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { Effect, Schema } from "effect";
@@ -50,9 +50,33 @@ export async function showCvFile(
   reveal(pdf);
 }
 
+const CHUNK = 64 * 1024;
+
+/** The file's bytes in a buffer of their own, or null once they pass `most`, however it grows. */
+async function readAtMost(file: FileHandle, most: number): Promise<Uint8Array | null> {
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const chunk = new Uint8Array(CHUNK);
+    const { bytesRead } = await file.read(chunk, 0, CHUNK, null);
+    if (bytesRead === 0) break;
+    total += bytesRead;
+    if (total > most) return null;
+    chunks.push(chunk.subarray(0, bytesRead));
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return bytes;
+}
+
 /**
- * Application `id`'s saved resume.pdf, for the page's viewer. Its bytes go to the page, so a link
- * in its place is refused rather than followed.
+ * Application `id`'s saved resume.pdf, for the page's viewer. Its bytes go to the page, so it must
+ * be the file in the application's own folder: a link in place of the file or of a folder above
+ * it in the data folder is refused, and so is a pipe or a device, which an open could wait on.
  */
 export async function savedPdf(
   workspace: Workspace,
@@ -60,16 +84,24 @@ export async function savedPdf(
   id: number,
 ): Promise<Uint8Array> {
   const at = await workspace(folderOf(folder, id));
-  const file = await open(join(at, SAVED_PDF), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  const real = await realpath(at);
+  if (real !== join(await realpath(folder), relative(folder, at)))
+    throw new Error(`The folder of application ${id} is a link.`);
+  const pdf = join(real, SAVED_PDF);
+  const seen = await lstat(pdf);
+  if (!seen.isFile()) throw new Error(`${SAVED_PDF} of application ${id} is no file.`);
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  const file = await open(pdf, flags);
   try {
     const stats = await file.stat();
-    if (!stats.isFile()) throw new Error(`${SAVED_PDF} of application ${id} is no file.`);
-    if (stats.size > SAVED_PDF_BYTES_MAX)
+    if (!stats.isFile() || stats.ino !== seen.ino || stats.dev !== seen.dev)
+      throw new Error(`${SAVED_PDF} of application ${id} changed as it opened.`);
+    const bytes = await readAtMost(file, SAVED_PDF_BYTES_MAX);
+    if (bytes === null)
       throw new Error(
         `${SAVED_PDF} of application ${id} is larger than ${SAVED_PDF_BYTES_MAX} bytes.`,
       );
-    const bytes = await file.readFile();
-    return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return bytes;
   } finally {
     await file.close();
   }

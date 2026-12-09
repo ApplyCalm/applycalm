@@ -1,65 +1,100 @@
-// Find in PDF: which pages hold the words, and which of a page's runs of text to mark, as T3
-// Code's pdfLayout.ts does (browser-panels.md row 304).
+// Find in PDF: which of a page's text items to mark, as T3 Code's pdfLayout.ts does
+// (browser-panels.md row 304). A page holds the words when any item is marked. The Arabic rows are
+// PDF.js's items of the CV that print-cvs.ts prints, with a made-up person.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  pdfFindIncludes,
-  pdfFindMatchRuns,
-  pdfPageText,
-} from "../../../src/renderer/cvs/pdf-find.ts";
+import type { PdfTextItem } from "@applycalm/resume-engine/pdf-lines";
+import { pdfFindHits } from "../../../src/renderer/cvs/pdf-find.ts";
 
-const ltr = (text: string) => ({ text, dir: "ltr" });
-const rtl = (text: string) => ({ text, dir: "rtl" });
+const at = (str: string, dir: string, place: readonly number[]): PdfTextItem => ({
+  str,
+  dir,
+  transform: [1, 0, 0, 1, place[0] ?? 0, place[1] ?? 0],
+  width: place[2] ?? 0,
+  height: place[3] ?? 0,
+  hasEOL: false,
+});
+const rtl = (str: string, ...place: number[]) => at(str, "rtl", place);
+const ltr = (str: string, ...place: number[]) => at(str, "ltr", place);
 
-void test("every run a match spans is marked when a word is split across runs", () => {
-  const runs = [ltr("Quarter"), ltr("ly outlook"), ltr(" for Q3")];
-  assert.deepEqual(pdfFindMatchRuns(runs, "quarterly OUTLOOK"), [true, true, false]);
+const marked = (items: readonly PdfTextItem[], query: string) =>
+  pdfFindHits(items, query).flatMap((hit, index) => (hit ? [index] : []));
+
+const NAME = [
+  rtl("اد", 480.9, 779.7, 12.9, 18),
+  rtl("ﺪ", 493.7, 779.7, 10.2, 18),
+  rtl("ﺣ", 503.9, 779.7, 11.6, 18),
+  ltr(" ", 515.5, 779.7, 5.7, 0),
+  rtl("ﺎ", 519.7, 779.7, 5, 18),
+  rtl("ﻳ", 524.8, 779.7, 4.8, 18),
+  rtl("ﺎ", 529.6, 779.7, 5, 18),
+  rtl("ﻣ", 534.6, 779.7, 8.9, 18),
+];
+const CONTACT = [
+  { ...ltr("", 459.6, 746), hasEOL: true },
+  ltr("maya@example.com", 459.6, 746, 83.9, 9),
+  ltr("+44 7700 900481", 375.3, 746, 74.3, 9),
+  rtl("رت", 336.2, 746, 5.2, 9),
+  rtl("ﺴ", 341.4, 746, 7.4, 9),
+  rtl("ﺸ", 348.8, 746, 7.4, 9),
+  rtl("ﻧ", 356.3, 746, 2.3, 9),
+  rtl("ﺎ", 358.5, 746, 2.4, 9),
+  rtl("ﻣ", 361, 746, 4.3, 9),
+];
+const JOB = [
+  { ...ltr("", 487.5, 668.9), hasEOL: true },
+  rtl("ت", 487.5, 668.9, 8.6, 10),
+  rtl("ﺎ", 496.1, 668.9, 2.8, 10),
+  rtl("ﻬ", 498.9, 668.9, 4.9, 10),
+  rtl("ﺟ", 503.7, 668.9, 6.4, 10),
+  rtl("وا", 510.2, 668.9, 7, 10),
+  ltr(" ", 517.1, 668.9, 3.1, 0),
+  rtl("رة", 519.5, 668.9, 7.3, 10),
+  ltr("ّ", 527.6, 670, 0, 10),
+  rtl("ﻮ", 526.8, 668.9, 4.7, 10),
+  rtl("ﻄ", 531.5, 668.9, 7.1, 10),
+  rtl("ﻣ", 538.6, 668.9, 5, 10),
+  ltr("Corvid Studio", 419.6, 668.9, 60, 10),
+  ltr("2022", 355.6, 668.9, 21.6, 9),
+  ltr(" ", 377.2, 668.9, 2.8, 0),
+  rtl("ىل", 379.3, 668.9, 6.5, 9),
+  rtl("إ", 385.9, 668.9, 2, 9),
+  ltr(" ", 387.9, 668.9, 2.8, 0),
+  ltr("2019", 390, 668.9, 21.6, 9),
+];
+
+void test("every item a match spans is marked, as PDF.js splits an Arabic word into glyphs", () => {
+  assert.deepEqual(marked(NAME, "حداد"), [0, 1, 2]);
+  assert.deepEqual(marked(NAME, "مايا حداد"), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(marked(NAME, "حداد مايا"), []);
 });
 
-void test("a page holds the words the marks find, across lines and a hyphen that ends one", () => {
-  const page = "Q3 quarterly\noutlook ahead, the quar-\nterly report";
-  assert.equal(pdfFindIncludes(page, "Quarterly  OUTLOOK"), true);
-  assert.equal(pdfFindIncludes(page, "quarterly report"), true);
-  assert.equal(pdfFindIncludes(page, "bud-get"), false);
-  assert.equal(pdfFindIncludes(page, " "), false);
-  assert.equal(pdfFindIncludes("ΟΣ", "οσ"), true);
-  assert.deepEqual(pdfFindMatchRuns([ltr("Ο"), ltr("Σ")], "ΟΣ"), [true, true]);
-});
-
-void test("Arabic letters a PDF holds in their printed forms match the letters typed", () => {
-  // "ﻣﺼﻤﻢ" is "مصمم" (designer) in the presentation forms a printed PDF can hold.
-  assert.equal(pdfFindIncludes("ﻣﺼﻤﻢ واجهات", "مصمم"), true);
-  assert.deepEqual(pdfFindMatchRuns([rtl("ﻤﻢ"), rtl("ﻣﺼ"), ltr(" "), rtl("واجهات")], "مصمم"), [
-    true,
-    true,
-    false,
-    false,
+void test("words apart in a right-to-left line are found in the order the CV reads them", () => {
+  const page = [...NAME, ...CONTACT, ...JOB];
+  const from = NAME.length;
+  assert.deepEqual(marked(page, "maya@example.com +44"), [from + 1, from + 2]);
+  assert.deepEqual(marked(page, "900481 maya"), []);
+  const job = from + CONTACT.length;
+  assert.deepEqual(marked(page, "مطوّرة واجهات corvid studio 2019"), [
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((index) => job + index),
+    job + 18,
   ]);
+  assert.deepEqual(marked(page, "studio 2022"), []);
 });
 
-void test("a right-to-left line's runs, which PDF.js gives from the left, are read from the right", () => {
-  // "مايا حداد", then the next line, as PDF.js reads a printed CV: a glyph or two a run, and each
-  // line's runs from its left end. A date keeps its figures in the order they are read.
-  const name = [rtl("اد"), rtl("ﺪ"), rtl("ﺣ"), ltr(" "), rtl("ﺎ"), rtl("ﻳ"), rtl("ﺎ"), rtl("ﻣ")];
-  const dates = [ltr("2022"), ltr(" "), rtl("ﻰ"), rtl("ﻟ"), rtl("إ"), ltr(" "), ltr("2019")];
-  const runs = [...name, ltr("\n"), ...dates];
-  const marked = (query: string) =>
-    pdfFindMatchRuns(runs, query).flatMap((hit, at) => (hit ? [at] : []));
-  assert.deepEqual(marked("حداد"), [0, 1, 2]);
-  assert.deepEqual(marked("مايا حداد"), [0, 1, 2, 3, 4, 5, 6, 7]);
-  assert.deepEqual(marked("2019 إلى"), [11, 12, 13, 14, 15]);
-  assert.deepEqual(marked("حداد 2022"), []);
-  const items = runs.map(({ text, dir }) => ({ str: text, dir, hasEOL: false }));
-  assert.equal(pdfFindIncludes(pdfPageText(items), "2019 إلى 2022"), true);
+void test("a match runs across line ends and a hyphen that ends a line between letters", () => {
+  const page = [
+    ltr("Q3 quarterly", 51, 700, 60, 10),
+    { ...ltr("outlook ahead, the quar-", 51, 686, 120, 10), hasEOL: true },
+    ltr("terly report", 51, 672, 60, 10),
+  ];
+  assert.deepEqual(marked(page, "Quarterly  OUTLOOK"), [0, 1]);
+  assert.deepEqual(marked(page, "quarterly report"), [1, 2]);
+  assert.deepEqual(marked(page, "bud-get"), []);
+  assert.deepEqual(marked(page, " "), []);
 });
 
-void test("a page's text joins its runs and ends each line the PDF ends", () => {
-  assert.equal(
-    pdfPageText([
-      { str: "Maya", dir: "ltr", hasEOL: true },
-      { type: "beginMarkedContent" },
-      { str: "Haddad", dir: "ltr", hasEOL: false },
-    ]),
-    "Maya\nHaddad",
-  );
+void test("case, final sigma and curly quotes fold as typed", () => {
+  assert.deepEqual(marked([ltr("Ο", 51, 700, 8, 10), ltr("Σ", 59, 700, 8, 10)], "οσ"), [0, 1]);
+  assert.deepEqual(marked([ltr("Rana’s CV", 51, 700, 50, 10)], "rana's"), [0]);
 });

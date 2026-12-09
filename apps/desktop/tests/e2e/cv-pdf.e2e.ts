@@ -53,17 +53,49 @@ function savedPdfOf(userData: string): string {
   return join(root, dir, "resume.pdf");
 }
 
-/** Counts each break of the page's content policy from now on, and gives a reader of them. */
+/**
+ * Counts each break of the page's content policy from now on, and gives a reader of them. A style
+ * the policy refuses is added first, and its break must be seen, so the watch is known to work.
+ */
 async function watchPolicy(page: Page): Promise<() => Promise<unknown>> {
-  await page.evaluate(() => {
-    const seen: string[] = [];
-    Object.assign(window, { policyBreaks: seen });
-    document.addEventListener("securitypolicyviolation", (event) => {
-      seen.push(`${event.effectiveDirective} ${event.blockedURI}`);
-    });
-  });
+  const control = await page.evaluate(
+    () =>
+      new Promise<string>((done) => {
+        const seen: string[] = [];
+        Object.assign(window, { policyBreaks: seen });
+        const style = document.createElement("style");
+        document.addEventListener("securitypolicyviolation", (event) => {
+          if (event.target === style) {
+            style.remove();
+            done(event.effectiveDirective);
+            return;
+          }
+          seen.push(`${event.effectiveDirective} ${event.blockedURI}`);
+        });
+        style.textContent = "body { outline: none; }";
+        document.head.append(style);
+      }),
+  );
+  assert.equal(control, "style-src-elem");
   return () => page.evaluate(() => Reflect.get(window, "policyBreaks"));
 }
+
+/** Waits until page `index`'s picture holds ink, so a page drawn blank fails. */
+const inked = (page: Page, index: number) =>
+  shownWhen(
+    page,
+    ({ index: at }) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(`[data-page="${at}"] canvas`);
+      const data = canvas?.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+      if (data === undefined) return false;
+      let ink = 0;
+      for (let pixel = 0; pixel < data.length; pixel += 4)
+        if ((data[pixel] ?? 255) < 128 && (data[pixel + 3] ?? 0) > 0) ink++;
+      return ink > 500;
+    },
+    { index },
+    { timeout: STEP_MS },
+  );
 
 /** Opens the PDF from the record, and waits until each of its `pages` is drawn with its text. */
 async function openPdf(page: Page, record: Locator, say: Say, pages: number): Promise<Locator> {
@@ -77,6 +109,7 @@ async function openPdf(page: Page, record: Locator, say: Say, pages: number): Pr
     { pages },
     { timeout: STEP_MS },
   );
+  for (let index = 0; index < pages; index++) await inked(page, index);
   return viewer;
 }
 
@@ -113,23 +146,107 @@ async function checkZoom(viewer: Locator, say: Say): Promise<void> {
   assert.equal(fit.page, fit.view - 32);
   await viewer.getByRole("button", { name: say("pdf.zoomIn") }).click();
   assert.ok((await widths(viewer)).page > fit.page);
-  await viewer.getByRole("button", { name: say("pdf.fitWidth") }).click();
+  // Once zoomed, the button shows the zoom, and its name starts with what it shows.
+  const button = viewer.getByRole("button", { name: say("pdf.fitWidth") });
+  const [shows, name] = [await button.innerText(), await button.getAttribute("aria-label")];
+  assert.match(shows, /[%٪]/);
+  assert.equal(name, say("pdf.zoomed", { percent: shows }));
+  await button.click();
   assert.deepEqual(await widths(viewer), fit);
 }
 
-/** Opens find with the shortcut and asks for `words`, which mark the text of page `on`. */
-async function find(page: Page, viewer: Locator, words: string, on: number) {
-  await viewer.getByRole("region").focus();
+/** Opens find with the shortcut, wherever in the dialog the focus is, and asks for `words`. */
+async function find(page: Page, words: string): Promise<Locator> {
   await page.keyboard.press("ControlOrMeta+f");
   const field = page.getByRole("dialog").getByRole("searchbox");
   await shown(field);
   await field.fill(words);
+  return field;
+}
+
+/** Waits until page `on` marks text, and gives the text its marks hold, joined and lowercased. */
+async function marked(page: Page, on: number): Promise<string> {
   await shownWhen(
     page,
     ({ on: index }) => document.querySelector(`[data-page="${index}"] [data-match]`) !== null,
     { on },
     { timeout: STEP_MS },
   );
+  return page.evaluate(
+    ({ on: index }) =>
+      Array.from(
+        document.querySelectorAll(`[data-page="${index}"] [data-match]`),
+        (mark) => mark.textContent ?? "",
+      )
+        .join("")
+        .toLowerCase(),
+    { on },
+  );
+}
+
+/** Waits until page `on`'s marks hold `text`, joined in the page's order and lowercased. */
+async function markedAs(page: Page, on: number, text: string): Promise<void> {
+  await shownWhen(
+    page,
+    ({ on: index, text: want }) =>
+      Array.from(
+        document.querySelectorAll(`[data-page="${index}"] [data-match]`),
+        (mark) => mark.textContent ?? "",
+      )
+        .join("")
+        .toLowerCase() === want,
+    { on, text },
+    { timeout: STEP_MS },
+  );
+}
+
+/** Zooms out to 25%, where Zoom out turns off. */
+async function zoomedOut(viewer: Locator, say: Say): Promise<void> {
+  const out = viewer.getByRole("button", { name: say("pdf.zoomOut") });
+  while (await out.isEnabled()) await out.click();
+}
+
+/** Whether the region of pages has the focus. */
+const pagesFocused = (viewer: Locator) =>
+  viewer.getByRole("region").evaluate((region) => region === document.activeElement);
+
+/** Steps through the two pages of the English CV, at Fit width and at 25%, and back to page 1. */
+async function stepPages(page: Page, viewer: Locator, say: Say): Promise<void> {
+  const [first, second] = ["1", "2"].map((at) => say("pdf.page", { at, of: "2" }));
+  await onPage(page, first ?? "");
+  await viewer.getByRole("button", { name: say("pdf.next") }).click();
+  await onPage(page, second ?? "");
+  // Next page is now off, so the focus went to the pages, as in T3 Code.
+  assert.equal(await pagesFocused(viewer), true);
+  await viewer.getByRole("button", { name: say("pdf.previous") }).click();
+  await onPage(page, first ?? "");
+  await checkZoom(viewer, say);
+  // At 25% both pages stand in the view, and Next page still brings the second to the top.
+  await zoomedOut(viewer, say);
+  await viewer.getByRole("button", { name: say("pdf.next") }).click();
+  await onPage(page, second ?? "");
+  await page.screenshot({ path: join(shots, "en-small.png") });
+  await viewer.getByRole("button", { name: say("pdf.fitWidth") }).click();
+  await viewer.getByRole("button", { name: say("pdf.previous") }).click();
+  await onPage(page, first ?? "");
+}
+
+/** Finds a phrase on page 2 alone, then one on both pages, and steps to its second page. */
+async function findWords(page: Page, say: Say): Promise<Locator> {
+  const pageOf = (at: string) => say("pdf.page", { at, of: "2" });
+  // "University of Leeds" is on the second page alone, so find goes there from the first.
+  const field = await find(page, "university of leeds");
+  assert.ok((await marked(page, 1)).includes("university of leeds"));
+  await counted(page, say("find.count", { at: "1", of: "1" }));
+  await onPage(page, pageOf("2"));
+  // Every other job is at Corvid Studio, so both pages hold it, and find goes back to the first.
+  await field.fill("corvid studio");
+  assert.ok((await marked(page, 0)).includes("corvid studio"));
+  await counted(page, say("find.count", { at: "1", of: "2" }));
+  await onPage(page, pageOf("1"));
+  await page.getByRole("button", { name: say("pdf.nextMatch") }).click();
+  await counted(page, say("find.count", { at: "2", of: "2" }));
+  await onPage(page, pageOf("2"));
   return field;
 }
 
@@ -142,38 +259,36 @@ void test(
     try {
       const { page } = app;
       const record = await toRecord(page, say);
+      const breaks = await watchPolicy(page);
+      const dialog = page.getByRole("dialog");
+      // The PDF the application saved opens as it is, and Escape with find closed shuts it.
+      await openPdf(page, record, say, 1);
+      await page.screenshot({ path: join(shots, "en-saved.png") });
+      await page.keyboard.press("Escape");
+      await shown(dialog, { state: "detached" });
       // A CV of 14 jobs prints on two pages.
       writeFileSync(savedPdfOf(app.userData), await printed("english"));
-      const breaks = await watchPolicy(page);
       const viewer = await openPdf(page, record, say, 2);
       await page.screenshot({ path: join(shots, "en-open.png") });
-      await onPage(page, say("pdf.page", { at: "1", of: "2" }));
-      await viewer.getByRole("button", { name: say("pdf.next") }).click();
-      await onPage(page, say("pdf.page", { at: "2", of: "2" }));
-      await viewer.getByRole("button", { name: say("pdf.previous") }).click();
-      await onPage(page, say("pdf.page", { at: "1", of: "2" }));
-      await checkZoom(viewer, say);
-      // Every other job is at Corvid Studio, so both pages hold it.
-      const field = await find(page, viewer, "corvid studio", 0);
-      await counted(page, say("find.count", { at: "1", of: "2" }));
-      await page.getByRole("button", { name: say("pdf.nextMatch") }).click();
-      await counted(page, say("find.count", { at: "2", of: "2" }));
-      await onPage(page, say("pdf.page", { at: "2", of: "2" }));
+      await stepPages(page, viewer, say);
+      const field = await findWords(page, say);
       await page.screenshot({ path: join(shots, "en-find.png") });
-      // Escape closes find and leaves the PDF open, as in T3 Code.
+      // Escape closes find and leaves the PDF open, wherever in the dialog the focus is.
+      const close = dialog.getByRole("button", { name: say("pdf.close"), exact: true });
+      await close.focus();
       await page.keyboard.press("Escape");
       await shown(field, { state: "detached" });
       assert.equal(await viewer.count(), 1);
-      await page
-        .getByRole("dialog")
-        .getByRole("button", { name: say("pdf.close"), exact: true })
-        .click();
-      await shown(page.getByRole("dialog"), { state: "detached" });
+      await find(page, "corvid");
+      await dialog.getByRole("button", { name: say("find.close") }).click();
+      await shown(field, { state: "detached" });
+      await close.click();
+      await shown(dialog, { state: "detached" });
       assert.deepEqual(await breaks(), []);
       // A PDF that is gone says so in the viewer.
       rmSync(savedPdfOf(app.userData));
       await record.getByRole("button", { name: say("record.openCvPdf") }).click();
-      const failed = page.getByRole("dialog").locator('[data-pdf][data-state="failed"]');
+      const failed = dialog.locator('[data-pdf][data-state="failed"]');
       await shown(failed, { timeout: STEP_MS });
       assert.equal(await failed.getByRole("alert").innerText(), say("pdf.failed"));
     } finally {
@@ -196,9 +311,14 @@ void test(
       const viewer = await openPdf(page, record, say, 1);
       await onPage(page, say("pdf.page", { at: "1", of: "1" }));
       await checkZoom(viewer, say);
-      await find(page, viewer, "حداد", 0);
+      const field = await find(page, "حداد");
+      await marked(page, 0);
       await counted(page, say("find.count", { at: "1", of: "1" }));
       await page.screenshot({ path: join(shots, "ar-find.png") });
+      // The email and the phone sit apart in the Arabic line, and find reads them in the CV's order.
+      await field.fill("maya@example.com +44");
+      await markedAs(page, 0, "maya@example.com+44 7700 900481");
+      await counted(page, say("find.count", { at: "1", of: "1" }));
       assert.deepEqual(await breaks(), []);
     } finally {
       await app.close();

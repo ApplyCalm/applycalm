@@ -1,9 +1,9 @@
 import { ChevronDown, ChevronUp, Minus, Plus } from "lucide-react";
 import {
-  type KeyboardEvent,
   type RefObject,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -18,15 +18,15 @@ import { PdfBox } from "./PdfBox.tsx";
 import { PdfFind, usePdfFind } from "./PdfFind.tsx";
 import {
   currentPdfPage,
-  type PdfAnchor,
-  pdfAnchoredTop,
   PDF_MAX_ZOOM,
   PDF_MIN_ZOOM,
+  PDF_PAGE_GAP,
   pdfPageOffsets,
   pdfPageScrollTop,
   pdfPageWidth,
-  pdfZoomAnchor,
+  pdfResizedScrollTop,
   stepPdfZoom,
+  visiblePdfPages,
 } from "./pdf-layout.ts";
 import { PdfPage } from "./PdfPage.tsx";
 
@@ -82,45 +82,72 @@ function useOpened(bytes: Uint8Array): [Opened, (error: unknown) => void] {
   return [opened, failed];
 }
 
-/** The width of `view`, as it changes. */
-function useWidthOf(view: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
+/** The size of `view`, as it changes. */
+function useSizeOf(view: RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const node = view.current;
     if (node === null) return undefined;
-    const update = (): void => setWidth(node.clientWidth);
+    const update = (): void => setSize({ width: node.clientWidth, height: node.clientHeight });
     update();
     const watch = new ResizeObserver(update);
     watch.observe(node);
     return () => watch.disconnect();
   }, [view]);
-  return width;
+  return size;
 }
 
-/** The pages laid out at the zoom, and the page in view, kept in place as the zoom changes. */
+/**
+ * The pages laid out at the zoom, the page in view and the pages near it, as T3 Code's viewer has
+ * them. A new page width, from a zoom or the window, keeps the place in view on its page.
+ */
 function useLayout(shape: Shape, view: RefObject<HTMLDivElement | null>) {
-  const viewWidth = useWidthOf(view);
+  const size = useSizeOf(view);
   const [zoom, setZoom] = useState<number | null>(null);
-  const [top, setTop] = useState(0);
-  const { scale, width } = pdfPageWidth(viewWidth, shape.pageWidth, zoom);
-  const offsets = pdfPageOffsets(shape.ratios, width);
-  const count = shape.ratios.length;
-  const anchor = useRef<{ readonly at: PdfAnchor; readonly width: number } | null>(null);
+  const { scale, width } = pdfPageWidth(size.width, shape.pageWidth, zoom);
+  const [scrolled, setScrolled] = useState({ top: 0, width });
+  const { ratios } = shape;
+  const count = ratios.length;
+  const offsets = pdfPageOffsets(ratios, width);
+  const resized = scrolled.width !== width;
+  const top = resized ? pdfResizedScrollTop(ratios, scrolled, width) : scrolled.top;
   useLayoutEffect(() => {
-    const kept = anchor.current;
-    anchor.current = null;
-    if (kept === null || kept.width === width) return;
-    view.current?.scrollTo({ top: pdfAnchoredTop(offsets, kept.at, kept.width, width) });
+    if (resized) view.current?.scrollTo({ top });
   });
-  const changeZoom = (next: number | null): void => {
-    anchor.current = { at: pdfZoomAnchor(offsets, count, top), width };
-    setZoom(next);
-  };
+  const current = currentPdfPage(offsets, count, top);
   const showPage = (index: number): void => {
     view.current?.scrollTo({ top: pdfPageScrollTop(offsets, index) });
   };
-  const current = currentPdfPage(offsets, count, top);
-  return { viewWidth, zoom, scale, width, offsets, count, current, setTop, changeZoom, showPage };
+  // A step to the end disables its button, so the focus goes to the pages, as in T3 Code.
+  const keepFocus = (atEnd: boolean): void => {
+    if (atEnd) view.current?.focus({ preventScroll: true });
+  };
+  return {
+    viewWidth: size.width,
+    zoom,
+    scale,
+    width,
+    offsets,
+    count,
+    current,
+    visible: visiblePdfPages(ratios, offsets, top, size.height),
+    showPage,
+    scrolled: (node: HTMLElement): void => setScrolled({ top: node.scrollTop, width }),
+    stepPage: (delta: 1 | -1): void => {
+      const next = current + delta;
+      keepFocus(delta < 0 ? next <= 0 : next + 1 >= count);
+      showPage(next);
+    },
+    stepZoom: (direction: 1 | -1): void => {
+      const next = stepPdfZoom(scale, direction);
+      keepFocus(direction < 0 ? next <= PDF_MIN_ZOOM : next >= PDF_MAX_ZOOM);
+      setZoom(next);
+    },
+    fitWidth: (): void => {
+      setZoom(null);
+      view.current?.scrollTo({ left: 0 });
+    },
+  };
 }
 
 type Layout = ReturnType<typeof useLayout>;
@@ -140,25 +167,25 @@ function Toolbar({ layout }: { readonly layout: Layout }) {
         icon={ChevronUp}
         name={t("pdf.previous")}
         disabled={current === 0}
-        onClick={() => layout.showPage(current - 1)}
+        onClick={() => layout.stepPage(-1)}
       />
       <IconButton
         icon={ChevronDown}
         name={t("pdf.next")}
         disabled={current + 1 >= count}
-        onClick={() => layout.showPage(current + 1)}
+        onClick={() => layout.stepPage(1)}
       />
       <IconButton
         icon={Minus}
         name={t("pdf.zoomOut")}
         disabled={scale <= PDF_MIN_ZOOM}
-        onClick={() => layout.changeZoom(stepPdfZoom(scale, -1))}
+        onClick={() => layout.stepZoom(-1)}
       />
       <Button
         kind="plain"
         size="small"
-        aria-label={t("pdf.fitWidth")}
-        onClick={() => layout.changeZoom(null)}
+        aria-label={zoom === null ? t("pdf.fitWidth") : t("pdf.zoomed", { percent })}
+        onClick={layout.fitWidth}
       >
         {zoom === null ? t("pdf.fitWidth") : percent}
       </Button>
@@ -166,7 +193,7 @@ function Toolbar({ layout }: { readonly layout: Layout }) {
         icon={Plus}
         name={t("pdf.zoomIn")}
         disabled={scale >= PDF_MAX_ZOOM}
-        onClick={() => layout.changeZoom(stepPdfZoom(scale, 1))}
+        onClick={() => layout.stepZoom(1)}
       />
     </div>
   );
@@ -179,12 +206,15 @@ interface PagesProps {
   readonly onFailed: (error: unknown) => void;
 }
 
-/** Every page in one column, on its paper, at the layout's width. A CV has few pages, so all draw. */
+/** The pages near the view in one column, each on its paper at the layout's width, as in T3 Code. */
 function Pages({ shape, layout, query, onFailed }: PagesProps) {
   const { offsets, width, viewWidth } = layout;
+  const last = (offsets.at(-2) ?? PDF_PAGE_GAP) - PDF_PAGE_GAP;
+  // The column reaches a view below the last page's top, so Next page can bring it to the top.
+  const height = `max(${offsets.at(-1) ?? 0}px, calc(100% + ${last}px))`;
   return (
-    <div className="relative" style={{ height: offsets.at(-1), minWidth: width + 32 }}>
-      {shape.ratios.map((ratio, index) => (
+    <div className="relative" style={{ height, minWidth: width + 2 * PDF_PAGE_GAP }}>
+      {layout.visible.map(({ index, ratio }) => (
         <div
           // The pages are the PDF's, in its order, which never changes while it is open.
           key={index}
@@ -194,7 +224,7 @@ function Pages({ shape, layout, query, onFailed }: PagesProps) {
           className="absolute bg-paper shadow-sheet"
           style={{
             top: offsets[index],
-            insetInlineStart: Math.max(16, (viewWidth - width) / 2),
+            insetInlineStart: Math.max(PDF_PAGE_GAP, (viewWidth - width) / 2),
             width,
             height: width * ratio,
           }}
@@ -229,27 +259,43 @@ interface OpenProps {
   readonly onFailed: (error: unknown) => void;
 }
 
-function OpenViewer({ shape, name, onFailed }: OpenProps) {
-  const { t } = useTranslation();
-  const view = useRef<HTMLDivElement>(null);
-  const layout = useLayout(shape, view);
-  const find = usePdfFind(shape.pdf, layout.showPage, view);
-  const keys = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const press = event.nativeEvent;
-    if (event.defaultPrevented || press.isComposing || press.keyCode === 229) return;
-    if (find.open && event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
+/**
+ * Mod+F and the Escape that closes find, from anywhere in the dialog, as from anywhere in T3 Code's
+ * panel: the dialog opens with the focus on its Close, and the keys reach the window first.
+ */
+function useKeys(root: RefObject<HTMLElement | null>, find: ReturnType<typeof usePdfFind>) {
+  const keys = useEffectEvent((press: KeyboardEvent): void => {
+    if (press.defaultPrevented || press.isComposing || press.keyCode === 229) return;
+    const box = root.current?.closest('[role="dialog"]') ?? root.current;
+    const target = press.target instanceof Node ? press.target : null;
+    if (target !== document.body && (target === null || box?.contains(target) !== true)) return;
+    if (find.open && press.key === "Escape") {
+      press.preventDefault();
+      press.stopPropagation();
       find.close();
       return;
     }
     if (!asksFind(press, onMac())) return;
-    event.preventDefault();
-    event.stopPropagation();
+    press.preventDefault();
+    press.stopPropagation();
     find.ask();
-  };
+  });
+  useEffect(() => {
+    const listen = (press: KeyboardEvent): void => keys(press);
+    window.addEventListener("keydown", listen, true);
+    return () => window.removeEventListener("keydown", listen, true);
+  }, []);
+}
+
+function OpenViewer({ shape, name, onFailed }: OpenProps) {
+  const { t } = useTranslation();
+  const root = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLDivElement>(null);
+  const layout = useLayout(shape, view);
+  const find = usePdfFind(shape.pdf, layout.showPage, view);
+  useKeys(root, find);
   return (
-    <div data-pdf="" data-state="open" onKeyDown={keys} className="flex min-h-0 flex-col gap-2">
+    <div ref={root} data-pdf="" data-state="open" className="flex min-h-0 flex-col gap-2">
       <Toolbar layout={layout} />
       <div className="relative flex min-h-0 flex-col">
         {find.open ? <PdfFind find={find} /> : null}
@@ -259,7 +305,7 @@ function OpenViewer({ shape, name, onFailed }: OpenProps) {
           aria-label={t("pdf.region", { name })}
           // The region scrolls with the arrow keys and Space, as T3 Code's does.
           tabIndex={0}
-          onScroll={(event) => layout.setTop(event.currentTarget.scrollTop)}
+          onScroll={(event) => layout.scrolled(event.currentTarget)}
           className={`h-screen min-h-0 overflow-auto rounded-card bg-sunken ${FOCUS}`}
         >
           <Pages shape={shape} layout={layout} query={find.query} onFailed={onFailed} />
