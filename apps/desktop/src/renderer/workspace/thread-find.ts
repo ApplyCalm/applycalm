@@ -1,5 +1,6 @@
 // What find in thread looks for and where a match lies, with no page in hand. Ported from T3
 // Code's packages/shared/src/threadSearch.ts and apps/web/src/components/chat/threadFind.ts.
+import { FIND, type KeyPress, pressedChord } from "../shortcuts.ts";
 
 // A typed straight apostrophe or double quote finds a curly one, and a sigma its final form.
 const foldCharacters = (text: string): string =>
@@ -34,26 +35,8 @@ export function occurrencesOf(text: string, query: string): number[] {
   return offsets;
 }
 
-/** What the find shortcut reads of a key press. */
-export interface FindPress {
-  readonly key: string;
-  readonly code: string;
-  readonly metaKey: boolean;
-  readonly ctrlKey: boolean;
-  readonly altKey: boolean;
-  readonly shiftKey: boolean;
-}
-
 /** Whether a key press is T3 Code's find shortcut, `mod+f`: Cmd+F on a Mac, Ctrl+F elsewhere. */
-export function asksFind(press: FindPress, mac: boolean): boolean {
-  const mod = mac ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
-  if (!mod || press.altKey || press.shiftKey) return false;
-  // T3 Code's resolveEventKeys: a Latin letter is the key it types, wherever it lies. A letter of
-  // another script counts by its key's place, so the shortcut is the same on an Arabic layout.
-  const key = press.key.toLowerCase();
-  if (/^[a-z]$/.test(key)) return key === "f";
-  return (press.key.length === 1 || press.key === "Dead") && press.code === "KeyF";
-}
+export const asksFind = (press: KeyPress, mac: boolean): boolean => pressedChord(press, mac, FIND);
 
 /** The match `by` steps from `index` among `total`, around either end. */
 export function stepIndex(index: number, total: number, by: number): number {

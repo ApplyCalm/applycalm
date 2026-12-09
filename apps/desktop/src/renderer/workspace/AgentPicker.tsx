@@ -1,6 +1,6 @@
 import { Menu } from "@base-ui/react/menu";
 import { ChevronUp } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
@@ -8,6 +8,15 @@ import type { CodexAccount } from "../../shared/settings.ts";
 import type { CodexOverview } from "../../shared/settings-info.ts";
 import type { Choice } from "../settings/providers/CodexControls.tsx";
 import type { CodexView } from "../settings/providers/provider-status.ts";
+import {
+  AGENT_PICKER,
+  EFFORT,
+  heldOrComposing,
+  onMac,
+  popupOpen,
+  pressedChord,
+  withShortcut,
+} from "../shortcuts.ts";
 import { AgentName } from "./AgentName.tsx";
 import {
   EffortColumn,
@@ -177,6 +186,66 @@ function AgentChoices(props: ChoicesProps) {
   );
 }
 
+/**
+ * Focuses the picked reasoning level, else the column's first, as T3 Code's focusEffort. False
+ * while the menu has no column of levels yet, as while the account's models are read.
+ */
+function focusLevel(popup: HTMLElement | null): boolean {
+  const column = popup?.querySelector("[data-part=agent-efforts]");
+  if (column == null) return false;
+  const level =
+    column.querySelector<HTMLElement>("[role=menuitemradio][aria-checked=true]") ??
+    column.querySelector<HTMLElement>("[role=menuitemradio]");
+  level?.focus({ preventScroll: true });
+  level?.scrollIntoView({ block: "nearest" });
+  return true;
+}
+
+interface PickerKeys {
+  readonly open: boolean;
+  readonly setOpen: (open: boolean) => void;
+  readonly popup: RefObject<HTMLDivElement | null>;
+  readonly catalog: CodexView;
+}
+
+/**
+ * T3 Code's mod+Shift+M, which opens or closes the picker, and mod+Shift+E, which opens it at the
+ * reasoning levels or moves there in the open picker. Another menu or a dialog keeps the keys.
+ */
+function usePickerKeys({ open, setOpen, popup, catalog }: PickerKeys) {
+  // The levels the chord asked for, until the menu has finished opening and shows them.
+  const toLevel = useRef(false);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const press = (event: KeyboardEvent): void => {
+      const mac = onMac();
+      const toggle = pressedChord(event, mac, AGENT_PICKER);
+      if (!toggle && !pressedChord(event, mac, EFFORT)) return;
+      if (heldOrComposing(event) || (!open && popupOpen())) return;
+      event.preventDefault();
+      if (toggle) {
+        setOpen(!open);
+        return;
+      }
+      toLevel.current = !(open && settled && focusLevel(popup.current));
+      if (!open) setOpen(true);
+    };
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  }, [open, setOpen, settled, popup]);
+  useEffect(() => {
+    if (!settled || !toLevel.current) return;
+    if (focusLevel(popup.current) || catalog !== "loading") toLevel.current = false;
+  }, [settled, catalog, popup]);
+  return {
+    onOpenChange: (next: boolean) => {
+      if (!next) toLevel.current = false;
+      setOpen(next);
+    },
+    onOpenChangeComplete: setSettled,
+  };
+}
+
 interface AgentPickerProps {
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
@@ -195,10 +264,17 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
   const [open, setOpen] = useState(false);
   const catalog = useCatalog(agent.account, open, readCatalog);
   const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const keys = usePickerKeys({ open, setOpen, popup, catalog });
   return (
-    <Menu.Root open={open} onOpenChange={setOpen}>
+    <Menu.Root
+      open={open}
+      onOpenChange={keys.onOpenChange}
+      onOpenChangeComplete={keys.onOpenChangeComplete}
+    >
       <Menu.Trigger
         ref={trigger}
+        title={withShortcut(t, t("composer.agent"), AGENT_PICKER)}
         data-part="agent-picker"
         data-part-edge="end"
         className={`inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-sunken hover:text-ink data-popup-open:bg-sunken ${FOCUS}`}
@@ -217,7 +293,10 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
           collisionAvoidance={{ align: "shift", fallbackAxisSide: "none" }}
           className="z-30"
         >
-          <Menu.Popup className="mb-1 flex max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none">
+          <Menu.Popup
+            ref={popup}
+            className="mb-1 flex max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none"
+          >
             <AgentChoices agent={agent} accounts={accounts} catalog={catalog} onPick={onPick} />
           </Menu.Popup>
         </Menu.Positioner>
