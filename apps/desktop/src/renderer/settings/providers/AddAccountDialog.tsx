@@ -1,0 +1,167 @@
+import type { TFunction } from "i18next";
+import { FolderOpen } from "lucide-react";
+import { type ReactNode, type RefObject, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button, Dialog, TextField } from "@applycalm/ui";
+import type { CodexAccountAdd } from "../../../shared/settings.ts";
+
+// A quiet button that is off looks sunken, so it does not read as one the person can press.
+const OFF = "disabled:bg-sunken disabled:text-ink-muted";
+
+/** The account's id once it is added, or what stopped it. */
+export type AddOutcome = { readonly added: string } | "noFolder" | "inData";
+
+interface AddAccountDialogProps {
+  readonly open: boolean;
+  /** Whether the dialog added its account, and so shows that account's sign-in. */
+  readonly added: boolean;
+  /** Adds the account. The page then shows it behind the dialog, as T3 Code selects it. */
+  readonly onAdd: (request: CodexAccountAdd) => Promise<AddOutcome>;
+  readonly onAdded: (id: string) => void;
+  /** A Codex home folder the person picks, or undefined when they cancel. */
+  readonly onBrowseHome: () => Promise<string | undefined>;
+  readonly onClose: () => void;
+  /** The added account's status row, where its sign-in runs. */
+  readonly setup: ReactNode;
+  readonly focusAfter: RefObject<HTMLElement | null>;
+}
+
+type Problem = "none" | "noFolder" | "inData" | "failed";
+
+/** The form's name, its home folder, what went wrong, and its Continue and Browse. */
+function useAddForm(props: AddAccountDialogProps) {
+  const { t } = useTranslation();
+  const { onAdd, onAdded, onBrowseHome } = props;
+  // As T3 Code's, the name starts filled in. Work, as the row's help names an account for work.
+  const [name, setName] = useState(() => t("settings.providers.accountNameDefault"));
+  // `picked` counts the folders Browse filled in, so the field shows each one.
+  const [home, setHome] = useState({ text: "", picked: 0 });
+  const [problem, setProblem] = useState<Problem>("none");
+  const [adding, setAdding] = useState(false);
+  const add = async () => {
+    setAdding(true);
+    const named = home.text.trim();
+    try {
+      const outcome = await onAdd({ name: name.trim(), ...(named === "" ? {} : { home: named }) });
+      if (typeof outcome === "string") setProblem(outcome);
+      else onAdded(outcome.added);
+    } catch (error: unknown) {
+      // The person sees that no account was added. The cause goes to the developer console.
+      console.error(error);
+      setProblem("failed");
+    } finally {
+      setAdding(false);
+    }
+  };
+  const browse = async () => {
+    const path = await onBrowseHome();
+    if (path === undefined) return;
+    setHome((current) => ({ text: path, picked: current.picked + 1 }));
+    setProblem("none");
+  };
+  const typeHome = (typed: string) => {
+    setHome((current) => ({ ...current, text: typed }));
+    setProblem("none");
+  };
+  return { name, setName, home, typeHome, problem, adding, add, browse };
+}
+
+type Form = ReturnType<typeof useAddForm>;
+
+function homeError(t: TFunction, problem: Problem): string | undefined {
+  if (problem === "noFolder") return t("settings.providers.noFolder");
+  return problem === "inData" ? t("settings.providers.homeInData") : undefined;
+}
+
+/** The account's name and its Codex folder, which ApplyCalm makes when it is left empty. */
+function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
+  const { t } = useTranslation();
+  return (
+    <form
+      id={id}
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!form.adding && form.name.trim() !== "") void form.add();
+      }}
+    >
+      <TextField
+        label={t("settings.providers.accountNameLabel")}
+        description={t("settings.providers.accountNameHelp")}
+        defaultValue={form.name}
+        name="codex-account-new-name"
+        onChange={form.setName}
+        disabled={form.adding}
+      />
+      <TextField
+        key={form.home.picked}
+        label={t("settings.providers.accountHomeLabel")}
+        description={t("settings.providers.accountHomeHelp")}
+        defaultValue={form.home.text}
+        name="codex-account-home"
+        error={homeError(t, form.problem)}
+        onChange={form.typeHome}
+        disabled={form.adding}
+      />
+      <Button
+        size="small"
+        icon={FolderOpen}
+        disabled={form.adding}
+        className={`self-start ${OFF}`}
+        onClick={() => void form.browse()}
+      >
+        {t("settings.providers.browsePath")}
+      </Button>
+      {form.problem === "failed" ? (
+        <p role="alert" className="text-small text-danger">
+          {t("settings.providers.addFailed")}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+/**
+ * Add account, as T3 Code's "Add ChatGPT account": a name and a Codex folder, then the added
+ * account's sign-in. "Finish later" leaves the sign-in to the account's page.
+ */
+export function AddAccountDialog(props: AddAccountDialogProps) {
+  const { t } = useTranslation();
+  const form = useAddForm(props);
+  const formId = useId();
+  const footer = props.added ? (
+    <Button onClick={props.onClose}>{t("settings.providers.finishLater")}</Button>
+  ) : (
+    <>
+      <Button disabled={form.adding} className={OFF} onClick={props.onClose}>
+        {t("settings.providers.cancelAdd")}
+      </Button>
+      <Button
+        kind="main"
+        type="submit"
+        form={formId}
+        disabled={form.adding || form.name.trim() === ""}
+      >
+        {form.adding ? t("settings.providers.addingAccount") : t("settings.providers.continueAdd")}
+      </Button>
+    </>
+  );
+  return (
+    <Dialog
+      open={props.open}
+      // While the account is added, Escape and a press outside wait, as Cancel does.
+      onClose={() => (form.adding ? undefined : props.onClose())}
+      title={props.added ? form.name.trim() : t("settings.providers.addAccountTitle")}
+      description={t("settings.providers.addAccountHelp")}
+      footer={footer}
+      focusAfter={props.focusAfter}
+    >
+      {props.added ? (
+        // The row brings the page's inset, which the dialog's own padding already gives.
+        <div className="-mx-4 -my-3">{props.setup}</div>
+      ) : (
+        <NameStep form={form} id={formId} />
+      )}
+    </Dialog>
+  );
+}

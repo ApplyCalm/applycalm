@@ -1,0 +1,55 @@
+import { Dialog as BaseDialog } from "@base-ui/react/dialog";
+import type { ReactNode, RefObject } from "react";
+import { useInertBehind } from "./inert-behind.ts";
+
+interface DialogProps {
+  readonly open: boolean;
+  /** Escape or a press outside it asks to close it. The owner of `open` decides. */
+  readonly onClose: () => void;
+  readonly title: string;
+  readonly description: string;
+  readonly children: ReactNode;
+  /** Its buttons, at the end of its foot. */
+  readonly footer: ReactNode;
+  /** What takes the focus once it closes, when the control that opened it may be gone. */
+  readonly focusAfter?: RefObject<HTMLElement | null>;
+}
+
+/**
+ * A dialog of steps, as T3 Code's wizard: a title, what it is for, its content and its buttons.
+ * It is drawn in the app, so it never takes the focus from another app (AGENTS.md, rule 1).
+ */
+export function Dialog(props: DialogProps) {
+  const { hold, release } = useInertBehind();
+  const { focusAfter } = props;
+  return (
+    <BaseDialog.Root
+      open={props.open}
+      onOpenChange={(next) => {
+        if (!next) props.onClose();
+      }}
+    >
+      <BaseDialog.Portal>
+        <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-(--shade)" />
+        <BaseDialog.Popup
+          ref={hold}
+          // Runs on every close, as a press, Escape or the owner's own choice, before the focus moves.
+          finalFocus={() => {
+            release();
+            return focusAfter?.current ?? true;
+          }}
+          // The wide size of T3 Code's wizard, which its add-account dialog takes.
+          className="fixed inset-0 z-50 m-auto flex h-fit max-h-full w-full max-w-3xl flex-col gap-3 rounded-card border border-line bg-raised p-5 text-ink shadow-menu outline-none"
+        >
+          <BaseDialog.Title className="text-heading font-medium">{props.title}</BaseDialog.Title>
+          <BaseDialog.Description className="text-body text-ink-muted">
+            {props.description}
+          </BaseDialog.Description>
+          {/* Long content scrolls here, so the title and the buttons stay in the window. */}
+          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">{props.children}</div>
+          <div className="mt-2 flex flex-wrap justify-end gap-2">{props.footer}</div>
+        </BaseDialog.Popup>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
+  );
+}
