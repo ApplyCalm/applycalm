@@ -17,6 +17,8 @@ export interface Seen {
   readonly pieces: readonly Box[];
   readonly tabbable: boolean;
   readonly current: boolean;
+  /** Whether it, or a child of its own, is chosen or has files dragged over it. */
+  readonly lit: boolean;
   /** Its fill and its shadow with the page's rules for the pointer on. */
   readonly hoverFill: string;
   readonly hoverShadow: string;
@@ -58,7 +60,7 @@ export interface Drawn {
   readonly control: "" | "button" | "field";
   /** Whether it, or a child of its own, is the one chosen, as the open row of a list. */
   readonly current: boolean;
-  /** Whether it, or a child of its own, is chosen, so its fill may be a highlight. */
+  /** Whether it, or a child of its own, is chosen or has files over it, so its fill may be a highlight. */
   readonly lit: boolean;
   /** Its fill, and whether it casts a shadow, under the pointer. */
   readonly hoverFill: string;
@@ -171,9 +173,10 @@ export function pageTools(): PageTools {
 export function seen({ properties, tools }: Look): Seen[] {
   const all: Omit<Seen, "hoverFill" | "hoverShadow">[] = [];
   const indexOf = new Map<Element, number>();
-  // A part that files are dragged over lights up as a chosen one does (`data-over`).
   const current =
-    '[aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-checked="true"], [data-checked], [data-over]';
+    '[aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-checked="true"], [data-checked]';
+  // A part that files are dragged over lights up as a chosen one does, and is no chosen row.
+  const lit = `${current}, [data-over]`;
   tools.set("rest");
   try {
     for (const element of [document.body, ...document.body.querySelectorAll("*")]) {
@@ -211,6 +214,7 @@ export function seen({ properties, tools }: Look): Seen[] {
         pieces: tools.pieces(element),
         tabbable: element.hasAttribute("tabindex"),
         current: [element, ...element.children].some((one) => one.matches(current)),
+        lit: [element, ...element.children].some((one) => one.matches(lit)),
         style: values,
       });
     }
@@ -337,7 +341,7 @@ function drawnOf(one: Seen, parent: Seen | undefined): Drawn {
     columnGap: px(one.style["column-gap"]),
     control,
     current: one.current,
-    lit: one.current,
+    lit: one.lit,
     hoverFill: one.hoverFill,
     hoverShadow: one.hoverShadow !== "none",
     clips: (one.style["overflow"] ?? "visible") !== "visible",

@@ -24,6 +24,7 @@ const seen = (more: Partial<Seen> = {}, style: Record<string, string> = {}): See
   pieces: [],
   tabbable: false,
   current: false,
+  lit: false,
   hoverFill: "rgba(0, 0, 0, 0)",
   hoverShadow: "none",
   ...more,
@@ -208,10 +209,16 @@ void test("an icon button that centres its icon still lines up by the icon", () 
 });
 
 void test("only the chosen one may show a highlight", () => {
-  const lit = drawnFrom([seen({ tag: "a", current: true }), seen({ tag: "a" })]).map(
+  const lit = drawnFrom([seen({ tag: "a", current: true, lit: true }), seen({ tag: "a" })]).map(
     (one) => one.lit,
   );
   assert.deepEqual(lit, [true, false]);
+});
+
+// The list rules excuse a chosen row's own lines, never a row lit for a moment by a drag.
+void test("a part that files are dragged over may show a highlight, and is no chosen row", () => {
+  const [over] = drawnFrom([seen({ tag: "a", lit: true })]);
+  assert.deepEqual([over?.lit, over?.current], [true, false]);
 });
 
 void test("fields, buttons and plain blocks are told apart by tag, role and tab stop", () => {
