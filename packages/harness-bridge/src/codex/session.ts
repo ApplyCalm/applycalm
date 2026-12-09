@@ -31,7 +31,7 @@ import {
   SkillsAnswer,
   type UserSetup,
 } from "./lockdown.ts";
-import type { TurnPicture } from "../harness.ts";
+import type { HarnessTurn, TurnPicture } from "../harness.ts";
 import { startCodex } from "./process.ts";
 import { modelTraits, type TurnChoice } from "./traits.ts";
 
@@ -296,6 +296,12 @@ export const turnStartParams = (
   ...(choice.effort === undefined ? {} : { effort: choice.effort }),
   ...(choice.serviceTier === undefined ? {} : { serviceTier: choice.serviceTier }),
 });
+
+/** The parameters of `turn/start` for `turn` on the thread that `started` for it. */
+export const turnParamsFor = (
+  started: { readonly threadId: string; readonly choice: TurnChoice },
+  turn: Pick<HarnessTurn, "task" | "pictures">,
+) => turnStartParams(started.threadId, turn.task, started.choice, turn.pictures);
 
 /**
  * Sends one turn on the thread, and answers how the turn ended. Each answer the agent gives in

@@ -2,11 +2,12 @@
 // to no turn before it (PROGRESS, Questions 68): a picture goes to the AI provider, and a turn
 // before the person's yes opens pages they have not confirmed.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addApplication, recordJob } from "@applycalm/core/applications";
+import { decideAct, type Element } from "@applycalm/browser-engine/guard/act";
+import { addApplication, applicationFolder, recordJob } from "@applycalm/core/applications";
 import { keepPictures } from "@applycalm/core/attachments";
 import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, dueTurn, proposeCv } from "@applycalm/core/fit";
@@ -185,6 +186,33 @@ void test("the pack turn and the email turn are each sent the person's picture, 
     const email = await emailTurnScope(next, mail.application, LINK);
     assert.deepEqual(email.turn.pictures, SENT);
     assert.deepEqual(named(email), [NAME]);
+  }));
+
+// Whether a picture may go into a form's upload field is the owner's to say (PROGRESS, Next 148).
+// Until then the guard, which lets the agent upload any file of the application's folder to a
+// confirmed site, must find a picture's file outside it.
+void test("the guard refuses to upload a picture's file to a form of the confirmed site", () =>
+  inFolder(async (folder, workspace) => {
+    const { application } = await ready(folder, workspace, ON_SITE);
+    await workspace(keepPictures(folder, application, ASKS, [PICTURE]));
+    const own = await workspace(applicationFolder(application));
+    assert.ok(own !== null);
+    const kept = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((file) =>
+      file.endsWith(".png"),
+    );
+    assert.equal(kept.length, 1);
+    const field: Element = { role: "button", name: "CV", tag: "input", type: "file", inForm: true };
+    const context = {
+      host: HOST,
+      confirmedHosts: [HOST],
+      playbook: undefined,
+      applicationFolder: join(folder, own),
+    };
+    for (const path of kept.map((file) => join(folder, file)))
+      assert.deepEqual(decideAct({ kind: "upload", ref: "e1", path }, field, context), {
+        verdict: "refuse",
+        reason: "outside_application_folder",
+      });
   }));
 
 void test("once the site's yes is taken back, the job turn is sent no picture and no name of one", () =>

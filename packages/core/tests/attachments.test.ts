@@ -1,13 +1,15 @@
 // The pictures the person attaches to a message (docs/T3_FEATURES.md §3), which only the turns
 // after the site is confirmed read (PROGRESS, Questions 68).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { test } from "node:test";
+import { Effect } from "effect";
 import { addApplication, applicationFolder, ApplicationNotFound } from "../src/applications.ts";
 import {
   keepPictures,
   PICTURE_BYTES_MAX,
+  pictureKind,
   PICTURE_NAME_MAX,
   PictureRefused,
   PICTURES_BYTES_MAX,
@@ -45,12 +47,15 @@ const NOT_STARTED = {
 
 const one = (name: string, size: number) => [{ name, bytes: png(size) }];
 const named = (length: number) => [{ name: "n".repeat(length), bytes: png() }];
+// One more than half of what an application may hold, so two such messages do not both fit.
+const overHalf = (name: string) =>
+  Array.from({ length: PICTURES_MAX / 2 + 1 }, (_, at) => ({
+    name: `${name}-${at}.png`,
+    bytes: png(32 + at),
+  }));
 
-const stored = async (folder: string, application: number) => {
-  const dir = await inStore(folder, applicationFolder(application));
-  assert.ok(dir !== null);
-  return join(folder, dir, "attachments");
-};
+const stored = (folder: string, application: number) =>
+  join(folder, "attachments", String(application));
 const filesIn = (dir: string) => (existsSync(dir) ? readdirSync(dir).toSorted() : []);
 
 void test("a message is kept with its pictures, each told by its bytes, in the order sent", () =>
@@ -63,7 +68,9 @@ void test("a message is kept with its pictures, each told by its bytes, in the o
       // The name says nothing: these bytes are WebP.
       { name: "form.png", bytes: WEBP },
     ];
-    await atTime(folder, NOW + MINUTE, keepPictures(folder, application, ASKS, sent));
+    const kept = await atTime(folder, NOW + MINUTE, keepPictures(folder, application, ASKS, sent));
+    // The message is the application's first, so its id is 1.
+    assert.equal(kept, 1);
     assert.deepEqual(await inStore(folder, messagesOf(application)), [
       { text: ASKS, sentAt: iso(NOW + MINUTE) },
     ]);
@@ -75,17 +82,31 @@ void test("a message is kept with its pictures, each told by its bytes, in the o
     ]);
   }));
 
-void test("a picture's file is the person's alone, in the application's folder, under no name of theirs", () =>
+void test("a picture's file is the person's alone, under no name of theirs", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
     const sent = [{ name: "../../outside.png", bytes: png() }];
     await atTime(folder, NOW, keepPictures(folder, application, ASKS, sent));
-    const dir = await stored(folder, application);
+    const dir = stored(folder, application);
     assert.deepEqual(filesIn(dir), ["1.png"]);
     assert.equal(statSync(join(dir, "1.png")).mode & 0o777, PRIVATE_FILE_MODE);
     assert.deepEqual(await inStore(folder, toldPictures(folder, application)), [
       { name: "../../outside.png", kind: "png", bytes: png() },
     ]);
+  }));
+
+// The upload tool sends a form any file of the application's folder (ARCHITECTURE §4), and whether
+// a picture may go into a form is the owner's to say (PROGRESS, Next 148).
+void test("a picture's file is outside the application's folder, where the upload tool takes none", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await atTime(folder, NOW, keepPictures(folder, application, ASKS, one("a.png", 64)));
+    const own = await inStore(folder, applicationFolder(application));
+    assert.ok(own !== null);
+    const [file] = filesIn(stored(folder, application));
+    assert.equal(file, "1.png");
+    const fromOwn = relative(join(folder, own), join(stored(folder, application), "1.png"));
+    assert.ok(fromOwn.startsWith(".."), fromOwn);
   }));
 
 void test("a file that is no GIF, JPEG, PNG or WebP by its bytes is refused, whatever its name", () =>
@@ -104,14 +125,14 @@ void test("a file that is no GIF, JPEG, PNG or WebP by its bytes is refused, wha
     // Nothing of a refused message is kept: no message, no row and no file.
     assert.deepEqual(await inStore(folder, messagesOf(application)), []);
     assert.deepEqual(await inStore(folder, toldPictures(folder, application)), []);
-    assert.deepEqual(filesIn(await stored(folder, application)), []);
+    assert.deepEqual(filesIn(stored(folder, application)), []);
   }));
 
 void test("a picture whose file cannot be written leaves no message and no file of the others", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
-    const dir = await stored(folder, application);
-    mkdirSync(dir);
+    const dir = stored(folder, application);
+    mkdirSync(dir, { recursive: true });
     // The second picture's file is there already, and may not be written.
     writeFileSync(join(dir, "2.png"), "", { mode: 0o400 });
     const sent = [
@@ -150,7 +171,7 @@ void test("an application's pictures stop at their size together, over every mes
       new PictureRefused({ reason: "total" }),
     );
     assert.equal((await inStore(folder, messagesOf(application))).length, 2);
-    assert.deepEqual(filesIn(await stored(folder, application)), ["1.png", "2.png"]);
+    assert.deepEqual(filesIn(stored(folder, application)), ["1.png", "2.png"]);
   }));
 
 void test("an application's pictures stop at their count, over every message", () =>
@@ -221,13 +242,95 @@ void test("a turn is told no picture once the site is no longer confirmed", () =
     await inStore(folder, revokeConfirmedSite(site.id));
     assert.deepEqual(await inStore(folder, toldPictures(folder, application)), []);
     // The picture stays the person's: it is kept, and only not told.
-    assert.deepEqual(filesIn(await stored(folder, application)), ["1.png"]);
+    assert.deepEqual(filesIn(stored(folder, application)), ["1.png"]);
+    assert.deepEqual(
+      await failure(folder, keepPictures(folder, application, ASKS, sent)),
+      new PictureRefused({ reason: "early" }),
+    );
+  }));
+
+void test("a picture's kind is read from its first bytes, and too few of them tell none", () => {
+  assert.equal(pictureKind(filled([0x47, 0x49, 0x46, 0x38, 0x37, 0x61], 16)), "gif");
+  assert.equal(pictureKind(GIF), "gif");
+  assert.equal(pictureKind(filled([0x47, 0x49, 0x46, 0x38, 0x38, 0x61], 16)), null);
+  assert.equal(pictureKind(WEBP.slice(0, 11)), null);
+  assert.equal(pictureKind(WEBP.slice(0, 12)), "webp");
+  assert.equal(pictureKind(new Uint8Array(PNG_HEAD.slice(0, 7))), null);
+  assert.equal(pictureKind(new Uint8Array([0xff, 0xd8])), null);
+});
+
+void test("an application holds pictures up to its size together, and not one past it", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const sent = [
+      { name: "a.png", bytes: png(PICTURE_BYTES_MAX) },
+      { name: "b.png", bytes: png(PICTURES_BYTES_MAX - PICTURE_BYTES_MAX - 64) },
+      { name: "c.png", bytes: png(64) },
+    ];
+    await atTime(folder, NOW, keepPictures(folder, application, ASKS, sent));
+    assert.deepEqual(
+      await failure(folder, keepPictures(folder, application, ASKS, one("d.png", 64))),
+      new PictureRefused({ reason: "total" }),
+    );
+    assert.equal((await inStore(folder, toldPictures(folder, application))).length, 3);
+  }));
+
+void test("a message without a picture is kept as any message, before the site too", () =>
+  inFolder(async (folder) => {
+    const early = await atTime(folder, NOW, addApplication(NOT_STARTED));
+    const ready = await approved(folder);
+    for (const application of [early, ready]) {
+      await atTime(folder, NOW, keepPictures(folder, application, ASKS, []));
+      assert.deepEqual(await inStore(folder, messagesOf(application)), [
+        { text: ASKS, sentAt: iso(NOW) },
+      ]);
+      assert.equal(existsSync(stored(folder, application)), false);
+    }
+  }));
+
+// The person can take a file out of their own folder. The turns go on with the pictures left.
+void test("a picture whose file is gone is left out of what a turn is told", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const sent = [
+      { name: "gone.png", bytes: png() },
+      { name: "kept.jpg", bytes: JPEG },
+    ];
+    await atTime(folder, NOW, keepPictures(folder, application, ASKS, sent));
+    rmSync(join(stored(folder, application), "1.png"));
+    assert.deepEqual(await inStore(folder, toldPictures(folder, application)), [
+      { name: "kept.jpg", kind: "jpeg", bytes: JPEG },
+    ]);
+  }));
+
+void test("two messages sent at once each keep their own pictures, within the application's count", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const both = [overHalf("a"), overHalf("b")].map((sent) =>
+      Effect.result(keepPictures(folder, application, ASKS, sent)),
+    );
+    const ended = await atTime(folder, NOW, Effect.all(both, { concurrency: 2 }));
+    assert.deepEqual(ended.map(({ _tag }) => _tag).toSorted(), ["Failure", "Success"]);
+    const told = await inStore(folder, toldPictures(folder, application));
+    assert.equal(told.length, PICTURES_MAX / 2 + 1);
+    // Each file holds the bytes of the picture its row names.
+    assert.deepEqual(
+      told.map(({ name, bytes }) => [name.slice(2), bytes.length]),
+      overHalf("a").map(({ name, bytes }) => [name.slice(2), bytes.length]),
+    );
+    assert.equal(new Set(told.map(({ name }) => name.slice(0, 1))).size, 1);
+    assert.equal((await inStore(folder, messagesOf(application))).length, 1);
   }));
 
 void test("an application is told only its own pictures", () =>
   inFolder(async (folder) => {
     const first = await approved(folder);
-    await atTime(folder, NOW, keepPictures(folder, first, ASKS, [{ name: "a.png", bytes: png() }]));
-    const other = await atTime(folder, NOW, addApplication(NOT_STARTED));
+    const other = await approved(folder);
+    await atTime(folder, NOW, keepPictures(folder, first, ASKS, one("a.png", 64)));
     assert.deepEqual(await inStore(folder, toldPictures(folder, other)), []);
+    await atTime(folder, NOW, keepPictures(folder, other, ASKS, one("b.png", 32)));
+    const names = async (application: number) =>
+      (await inStore(folder, toldPictures(folder, application))).map(({ name }) => name);
+    assert.deepEqual(await names(first), ["a.png"]);
+    assert.deepEqual(await names(other), ["b.png"]);
   }));

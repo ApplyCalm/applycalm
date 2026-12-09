@@ -523,14 +523,15 @@ Stored in Electron's app data folder, beside `settings.json`, as the owner chose
 │   └── frontend-en.json             # One CV: its name, language, title, summary and the entries it shows
 ├── templates/
 │   └── clean-classic.html
+├── attachments/
+│   └── 12/                          # The pictures of application 12, outside its folder, so the upload tool takes none
+│       └── 1.png                    # A picture the person attached to a message, named by its id
 └── applications/
     └── 2026-11-30-example-co-role/
         ├── job.md                   # Archived job description, after the company and role as JSON, as the owner chose on 2026-12-02
         ├── resume.json              # The chosen CV, tailored
         ├── resume.pdf               # The PDF that was uploaded
         ├── answers.json             # Every answer entered
-        ├── attachments/
-        │   └── 1.png                # A picture the person attached to a message, named by its id
         └── pre-submit.png           # Screenshot before the user submitted
 ```
 
@@ -544,7 +545,7 @@ Stored in Electron's app data folder, beside `settings.json`, as the owner chose
 - **`confirmed_sites`**: `id`, `application_id`, `domain`, `confirmed_at`
 - **`status_moves`**: `id`, `application_id`, `status`, `moved_at`. Each status the person chose, by Mark as applied or "Move to", which the record's Activity lists. A move to Applied also sets the application's `applied_at`. Claude added it while the owner was away (PROGRESS, Questions 16)
 - **`messages`**: `id`, `application_id`, `text`, `sent_at`. What the person wrote to the agent in the application's message box, which its feed shows and every later turn reads. Claude added it while the owner was away (PROGRESS, Questions 19)
-- **`attachments`**: `id`, `message_id`, `name`, `kind` (`gif | jpeg | png | webp`), `bytes`. A picture the person attached to a message. `kind` is what the file's first bytes say, `name` is the name the person's file had, and `bytes` is its size. Its bytes are the file `attachments/<id>.<kind>` in the application's folder, which only the person reads. One picture holds at most 10 MiB and its name at most 255 characters, and one application at most 20 pictures and 20 MiB. Claude added it while the owner was away (PROGRESS, Questions 68)
+- **`attachments`**: `id`, `message_id`, `name`, `kind` (`gif | jpeg | png | webp`), `bytes`. A picture the person attached to a message. `kind` is what the file's first bytes say, `name` is the name the person's file had, and `bytes` is its size. Its bytes are the file `attachments/<application's id>/<id>.<kind>` of the workspace, which only the person reads. It is outside the application's folder, because `ac_browser_act` may upload any file of that folder to a confirmed site (§4), and whether a picture may go into a form is the owner's to say. A turn is told no picture whose file is gone. One picture holds at most 10 MiB and its name at most 255 characters, and one application at most 20 pictures and 20 MiB. Claude added it while the owner was away (PROGRESS, Questions 68)
 - **`agent_runs`**: `id`, `application_id`, `harness_id`, `model_label`, `parent_run_id` (set for helpers), `state`, `pause_reason`, `events_json`, `handover_brief_json`, `started_at`, `ended_at`
 - **`thread_state`**: `application_id`, `pinned`, `settled_at`, `snoozed_until`, `archived_at`
 - **`agent_choices`**: `application_id`, `account_id`, `model`, `effort`, `service_tier`. The agent the person picked for an application in its message box ([T3_FEATURES](./T3_FEATURES.md) row 68), kept whole. An application with no row follows Settings. A null `account_id` is the person's own Codex, and a null model, effort or speed is Codex's own. Each run's events start with the account, its name, the model, effort and speed it used, so the feed can show when another agent took over. Claude added it on 2026-12-07

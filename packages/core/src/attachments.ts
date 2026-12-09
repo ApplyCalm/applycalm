@@ -6,10 +6,10 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { applicationFolder, statusOf } from "./applications.ts";
+import { statusOf } from "./applications.ts";
 import { readyForCv } from "./fit.ts";
 import { keepMessage, toldMessages } from "./messages.ts";
-import { writePrivateFile } from "./private-file.ts";
+import { isMissing, writePrivateFile } from "./private-file.ts";
 
 export const PictureKind = Schema.Literals(["gif", "jpeg", "png", "webp"]);
 export type PictureKind = typeof PictureKind.Type;
@@ -92,19 +92,21 @@ const room = (application: number, more: readonly SentPicture[]) =>
 
 const fileOf = (dir: string, id: number, kind: PictureKind) => join(dir, `${id}.${kind}`);
 
-/** The folder of the pictures of `application` in `workspace`, or null before it is ready for one. */
+/**
+ * The folder of the pictures of `application` in `workspace`, or null before it is ready for one.
+ * It is outside the application's own folder, any file of which the upload tool may put in a form
+ * of a confirmed site (ARCHITECTURE §4): whether a picture may go there is the owner's to say.
+ */
 const picturesFolder = (workspace: string, application: number) =>
   Effect.gen(function* () {
     if (!(yield* readyForCv(application))) return null;
-    const dir = yield* applicationFolder(application);
-    return dir === null ? null : join(workspace, dir, "attachments");
+    return join(workspace, "attachments", String(application));
   });
 
 /**
  * Keeps the message the person sent about `application` with its `pictures`, all or none, and
- * gives the message's id. Each
- * picture's bytes go to a file only the person reads, named by the picture's id, never by the
- * name the person's file had.
+ * gives the message's id. Each picture's bytes go to a file only the person reads, named by the
+ * picture's id, never by the name the person's file had. With no picture it is any message.
  */
 export const keepPictures = (
   workspace: string,
@@ -114,14 +116,17 @@ export const keepPictures = (
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* statusOf(application);
-    const dir = yield* picturesFolder(workspace, application);
-    if (dir === null) return yield* new PictureRefused({ reason: "early" });
-    // More than an application may hold are refused before any of them is read.
-    if (pictures.length > PICTURES_MAX) return yield* new PictureRefused({ reason: "count" });
-    const sent = yield* Effect.forEach(pictures, checked);
+    if (pictures.length === 0) return yield* keepMessage(application, text);
     const written: string[] = [];
+    // Whether it is ready is asked inside the transaction, so a yes to the site that the person
+    // takes back meanwhile comes wholly before the message or wholly after it.
     const keeping = Effect.gen(function* () {
+      yield* statusOf(application);
+      const dir = yield* picturesFolder(workspace, application);
+      if (dir === null) return yield* new PictureRefused({ reason: "early" });
+      // More than an application may hold are refused before any of them is read.
+      if (pictures.length > PICTURES_MAX) return yield* new PictureRefused({ reason: "count" });
+      const sent = yield* Effect.forEach(pictures, checked);
       yield* room(application, sent);
       const message = yield* keepMessage(application, text);
       yield* Effect.promise(() => mkdir(dir, { recursive: true }));
@@ -137,19 +142,30 @@ export const keepPictures = (
       }
       return message;
     });
-    // A message that is not kept leaves no file of its pictures.
+    // A message that is not kept leaves no file of its pictures. They go while the transaction
+    // still holds the store, so the next message, which takes the same ids, writes after them.
     const undo = Effect.promise(() =>
       Promise.all(written.map((file) => rm(file, { force: true }))),
     );
-    return yield* sql.withTransaction(keeping).pipe(Effect.onError(() => undo));
+    return yield* sql.withTransaction(keeping.pipe(Effect.onError(() => undo)));
   });
 
 const Row = Schema.Struct({ id: Schema.Int, name: Schema.String, kind: PictureKind });
 
+/** The bytes of `file`, or null when it is gone. Any other failure to read it rises. */
+async function fileBytes(file: string): Promise<Uint8Array | null> {
+  try {
+    return new Uint8Array(await readFile(file));
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+}
+
 /**
  * The pictures the next turn of `application` reads: every one the person sent, the first first,
  * or none while the job, its route or its site is not ready, as after the person took their yes
- * to the site back.
+ * to the site back. A picture whose file the person took out of the folder is left out.
  */
 export const toldPictures = (workspace: string, application: number) =>
   Effect.gen(function* () {
@@ -165,12 +181,13 @@ export const toldPictures = (workspace: string, application: number) =>
       `,
     });
     const rows = yield* findAll(application);
-    return yield* Effect.forEach(rows, ({ id, name, kind }) =>
-      Effect.promise(async (): Promise<ToldPicture> => {
-        const bytes = await readFile(fileOf(dir, id, kind));
-        return { name, kind, bytes: new Uint8Array(bytes) };
+    const read = yield* Effect.forEach(rows, ({ id, name, kind }) =>
+      Effect.promise(async (): Promise<ToldPicture | null> => {
+        const bytes = await fileBytes(fileOf(dir, id, kind));
+        return bytes === null ? null : { name, kind, bytes };
       }),
     );
+    return read.filter((picture) => picture !== null);
   });
 
 /**
