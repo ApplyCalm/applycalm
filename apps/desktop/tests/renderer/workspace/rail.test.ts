@@ -9,6 +9,7 @@ import {
   lit,
   markAt,
   marksOf,
+  stepsFrom,
   stripCount,
   stripOf,
   stripsOf,
@@ -147,6 +148,43 @@ void test("a shared strip stands for its first entry, and is lit when any of its
     { entry: 2, lit: true },
     { entry: 4, lit: false },
   ]);
+  // The strip's first mark lights it too, and it still stands for that mark's entry.
+  assert.deepEqual(stripsOf(marks, [true, false, false, false, false, true], 3), [
+    { entry: 0, lit: true },
+    { entry: 2, lit: false },
+    { entry: 4, lit: true },
+  ]);
+});
+
+void test("the agent's words before the first mark belong to no mark, and an empty feed has none", () => {
+  const feed: FeedItem[] = [said("I opened the posting you saved"), run, question, said("Thanks")];
+  const [asked, ...others] = marksOf(feed);
+  assert.deepEqual(others, []);
+  assert.equal(asked?.index, 2);
+  assert.equal(asked?.reply?.en, "Thanks");
+  assert.deepEqual(marksOf([]), []);
+  assert.deepEqual(marksOf([said("Looking"), run]), []);
+});
+
+void test("Previous turn and Next turn step from the mark in hand", () => {
+  assert.deepEqual(stepsFrom({ current: 2, atEnd: false }, 5), { before: 1, after: 3 });
+  assert.deepEqual(stepsFrom({ current: 0, atEnd: false }, 5), { before: undefined, after: 1 });
+  assert.deepEqual(stepsFrom({ current: 4, atEnd: false }, 5), { before: 3, after: undefined });
+  // At the feed's end nothing comes next, whichever mark is in hand.
+  assert.deepEqual(stepsFrom({ current: 3, atEnd: true }, 5), { before: 2, after: undefined });
+  // Every mark lies under the view, so the first one comes next.
+  assert.deepEqual(stepsFrom({ current: undefined, atEnd: false }, 5), {
+    before: undefined,
+    after: 0,
+  });
+  assert.deepEqual(stepsFrom({ current: undefined, atEnd: true }, 5), {
+    before: undefined,
+    after: undefined,
+  });
+  assert.deepEqual(stepsFrom({ current: undefined, atEnd: false }, 0), {
+    before: undefined,
+    after: undefined,
+  });
 });
 
 void test("the arrows, Home and End move the mark in hand, and stop at the rail's ends", () => {

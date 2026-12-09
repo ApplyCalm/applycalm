@@ -123,6 +123,19 @@ export function keyTo(key: string, active: number, last: number): number | undef
   return undefined;
 }
 
+/** The marks Previous turn and Next turn go to, by their place among `count` marks. */
+export function stepsFrom(
+  seen: { readonly current: number | undefined; readonly atEnd: boolean },
+  count: number,
+): { readonly before: number | undefined; readonly after: number | undefined } {
+  // With every mark under the view none is in hand, and the first one comes next.
+  const next = seen.current === undefined ? 0 : seen.current + 1;
+  return {
+    before: seen.current === undefined || seen.current === 0 ? undefined : seen.current - 1,
+    after: seen.atEnd || next >= count ? undefined : next,
+  };
+}
+
 interface Span {
   readonly top: number;
   readonly height: number;

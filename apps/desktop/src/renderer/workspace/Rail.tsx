@@ -3,6 +3,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type RefObject,
+  type SetStateAction,
   useCallback,
   useEffect,
   useRef,
@@ -16,6 +17,7 @@ import {
   keyTo,
   markAt,
   type RailMark,
+  stepsFrom,
   stripCount,
   stripOf,
   stripsOf,
@@ -94,8 +96,9 @@ function Preview({ mark, top }: { readonly mark: RailMark; readonly top: number 
       <CutText text={titleOf(mark, t)} className="block text-body font-medium text-ink" />
       {body === undefined ? null : (
         <span
-          dir="auto"
-          className="line-clamp-3 [text-align:-webkit-match-parent] text-body font-normal text-ink-muted"
+          // An address reads from the left in both languages, as the site's card writes it.
+          dir={mark.item.kind === "site" ? "ltr" : "auto"}
+          className="line-clamp-3 [text-align:-webkit-match-parent] text-body font-normal break-words text-ink-muted"
         >
           {body}
         </span>
@@ -114,12 +117,14 @@ function useMarks({ marks, seen, onGo }: MarksProps) {
   const [held, setHeld] = useState<number>();
   const active = held !== undefined && held < marks.length ? held : undefined;
   const mark = active === undefined ? undefined : marks[active];
+  // With no mark in hand the button names the one being read, and the keys act on that one.
+  const named = mark ?? marks[seen.current ?? 0];
   const keys = (event: KeyboardEvent) => {
-    const to = keyTo(event.key, active ?? 0, marks.length - 1);
+    const to = keyTo(event.key, active ?? seen.current ?? 0, marks.length - 1);
     if (to === undefined && event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     if (to !== undefined) setHeld(to);
-    else if (mark !== undefined) onGo(mark);
+    else if (named !== undefined) onGo(named);
   };
   // In the capture phase, so that Escape closes the preview and find stays open.
   const escape = (event: KeyboardEvent) => {
@@ -130,7 +135,79 @@ function useMarks({ marks, seen, onGo }: MarksProps) {
     setHeld(undefined);
   };
   const focus = () => setHeld((now) => now ?? seen.current ?? 0);
-  return { active, mark, setHeld, keys, escape, focus };
+  return { active, mark, named, setHeld, keys, escape, focus };
+}
+
+/** Whether a press began on the rail, as T3 Code's pressedOnStripRef: its drag moves the preview. */
+function usePressed() {
+  const pressed = useRef(false);
+  const begin = () => {
+    if (pressed.current) return;
+    pressed.current = true;
+    // A release outside the window can send no mouseup, so a move with no button ends it too.
+    const check = (event: globalThis.MouseEvent) => {
+      if (event.buttons !== 0) return;
+      removeEventListener("mouseup", check);
+      removeEventListener("mousemove", check);
+      pressed.current = false;
+    };
+    addEventListener("mouseup", check);
+    addEventListener("mousemove", check);
+  };
+  return [pressed, begin] as const;
+}
+
+/** The pointer on the marks' button: its height picks the mark in hand, and a press goes to it. */
+function usePointer(
+  { marks, onGo }: RailProps,
+  named: RailMark | undefined,
+  setHeld: (held: SetStateAction<number | undefined>) => void,
+) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [pressed, begin] = usePressed();
+  const under = (event: MouseEvent<HTMLElement>) =>
+    box.current === null
+      ? undefined
+      : markAt(event.clientY, box.current.getBoundingClientRect(), marks.length);
+  const handlers = {
+    onMouseDown: (event: MouseEvent<HTMLElement>) => {
+      event.preventDefault();
+      begin();
+    },
+    onMouseLeave: () => setHeld(undefined),
+    // A drag that began in the feed's words is a selection, and opens no preview on its way.
+    onMouseMove: (event: MouseEvent<HTMLElement>) => {
+      if (event.buttons === 0 || pressed.current) setHeld(under(event));
+    },
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      // A press that says no place, as a screen reader's, goes to the mark the button names.
+      const to = event.detail === 0 ? named : marks[under(event) ?? -1];
+      if (to !== undefined) onGo(to);
+      if (event.detail !== 0) event.currentTarget.blur();
+    },
+  };
+  return { box, handlers };
+}
+
+/**
+ * The mark in hand, for a screen reader: a change of the button's name alone is not read out, and
+ * two cards of one kind share a name.
+ */
+function Said({ mark, turn }: { readonly mark: RailMark | undefined; readonly turn: number }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const body = mark === undefined ? undefined : bodyOf(mark, language);
+  return (
+    <span data-part="rail-said" aria-live="polite" className="sr-only">
+      {mark === undefined ? null : (
+        // A new element for each mark, so that one worded as the last is said too.
+        <span key={turn}>
+          <span className="block">{titleOf(mark, t)}</span>
+          {body === undefined ? null : <span className="block">{body}</span>}
+        </span>
+      )}
+    </span>
+  );
 }
 
 // The rail lies on the pane's edge, so its focus ring is drawn inside it.
@@ -138,55 +215,44 @@ const RING = "outline-accent focus-visible:outline-2 focus-visible:-outline-offs
 
 /** One button for every mark, as T3 Code's: the pointer's height or the keys pick the mark. */
 function Marks(props: MarksProps) {
-  const { marks, seen, strips, onGo } = props;
+  const { marks, seen, strips } = props;
   const { t } = useTranslation();
-  const { active, mark, setHeld, keys, escape, focus } = useMarks(props);
-  const named = mark ?? marks[seen.current ?? 0];
-  const box = useRef<HTMLSpanElement>(null);
-  const under = (event: MouseEvent<HTMLElement>) =>
-    box.current === null
-      ? undefined
-      : markAt(event.clientY, box.current.getBoundingClientRect(), marks.length);
+  const { active, mark, named, setHeld, keys, escape, focus } = useMarks(props);
+  const { box, handlers } = usePointer(props, named, setHeld);
   const inHand = active === undefined ? undefined : stripOf(active, marks.length, strips);
   return (
-    <button
-      type="button"
-      data-part="rail-marks"
-      data-current={seen.current}
-      aria-label={named === undefined ? undefined : t("rail.goTo", { text: titleOf(named, t) })}
-      // A pixel past each end, so that the first and the last strip lie inside the button.
-      className={`absolute inset-x-0 -inset-y-px cursor-pointer rounded-chip before:absolute before:inset-x-0 before:-inset-y-1 ${RING}`}
-      onBlur={() => setHeld(undefined)}
-      onFocus={focus}
-      onKeyDownCapture={escape}
-      onKeyDown={keys}
-      onMouseDown={(event) => event.preventDefault()}
-      onMouseLeave={() => setHeld(undefined)}
-      // A drag that began in the feed's words is a selection, and opens no preview on its way.
-      onMouseMove={(event) => (event.buttons === 0 ? setHeld(under(event)) : undefined)}
-      onClick={(event) => {
-        // A press that says no place, as a screen reader's, goes to the mark the button names.
-        const pressed = event.detail === 0 ? named : marks[under(event) ?? -1];
-        if (pressed !== undefined) onGo(pressed);
-        if (event.detail !== 0) event.currentTarget.blur();
-      }}
-    >
-      <span ref={box} className="pointer-events-none absolute inset-x-0 inset-y-px">
-        {stripsOf(marks, seen.lit, strips).map((strip, index) => (
-          <span
-            key={strip.entry}
-            aria-hidden="true"
-            data-mark={strip.entry}
-            data-lit={strip.lit}
-            className={`absolute start-0 h-0.5 -translate-y-1/2 rounded-full transition-[width] duration-150 motion-reduce:transition-none ${stripLook(strip.lit, inHand === undefined ? AT_REST : Math.abs(index - inHand))}`}
-            style={{ top: `${topPercent(index, strips)}%` }}
-          />
-        ))}
-        {mark === undefined || active === undefined ? null : (
-          <Preview mark={mark} top={topPercent(active, marks.length)} />
-        )}
-      </span>
-    </button>
+    <>
+      <button
+        type="button"
+        data-part="rail-marks"
+        data-current={seen.current}
+        aria-label={named === undefined ? undefined : t("rail.goTo", { text: titleOf(named, t) })}
+        // A pixel past each end, so that the first and the last strip lie inside the button.
+        className={`absolute inset-x-0 -inset-y-px cursor-pointer rounded-chip before:absolute before:inset-x-0 before:-inset-y-1 ${RING}`}
+        onBlur={() => setHeld(undefined)}
+        onFocus={focus}
+        onKeyDownCapture={escape}
+        onKeyDown={keys}
+        {...handlers}
+      >
+        <span ref={box} className="pointer-events-none absolute inset-x-0 inset-y-px">
+          {stripsOf(marks, seen.lit, strips).map((strip, index) => (
+            <span
+              key={strip.entry}
+              aria-hidden="true"
+              data-mark={strip.entry}
+              data-lit={strip.lit}
+              className={`absolute start-0 h-0.5 -translate-y-1/2 rounded-full transition-[width] duration-150 motion-reduce:transition-none ${stripLook(strip.lit, inHand === undefined ? AT_REST : Math.abs(index - inHand))}`}
+              style={{ top: `${topPercent(index, strips)}%` }}
+            />
+          ))}
+          {mark === undefined || active === undefined ? null : (
+            <Preview mark={mark} top={topPercent(active, marks.length)} />
+          )}
+        </span>
+      </button>
+      <Said mark={mark} turn={active ?? -1} />
+    </>
   );
 }
 
@@ -200,7 +266,8 @@ interface StepProps {
 
 /**
  * T3 Code's "Previous turn" and "Next turn". Beside a strip this narrow they are the keyboard's,
- * as T3 Code's are, and the pointer goes through them to the feed.
+ * as T3 Code's are, and the pointer goes through them to the feed. A step with nowhere to go says
+ * so and keeps the focus: one that turned itself off would drop the keyboard out of the rail.
  */
 function Step({ icon, name, place, to, onGo }: StepProps) {
   return (
@@ -208,17 +275,19 @@ function Step({ icon, name, place, to, onGo }: StepProps) {
       icon={icon}
       name={name}
       size="small"
-      disabled={to === undefined}
+      aria-disabled={to === undefined ? true : undefined}
       onClick={() => (to === undefined ? undefined : onGo(to))}
-      className={`pointer-events-none absolute start-0 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 motion-reduce:transition-none ${place}`}
+      // The rail lies on the pane's edge, so the ring is drawn inside the step, as the marks' is.
+      className={`pointer-events-none absolute start-0 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 focus-visible:-outline-offset-2! aria-disabled:text-line-strong motion-reduce:transition-none ${place}`}
     />
   );
 }
 
-// Eight px for each mark after the first, as T3 Code's, and never into the room the find bar and
-// the step buttons take above and under the rail.
+// Eight px for each mark after the first, as T3 Code's, clear of the room the find bar and the
+// steps take above and under the rail. A feed too short for that room still leaves the two steps
+// theirs, 26 px each.
 const heightOf = (marks: number): string =>
-  `min(${(marks - 1) * 0.5}rem, max(4rem, calc(100% - 12rem)))`;
+  `min(${(marks - 1) * 0.5}rem, max(4rem, calc(100% - 12rem)), calc(100% - 3.25rem))`;
 
 /**
  * T3 Code's turn rail (TimelineMinimap.tsx), at the feed's start edge: a strip for each place the
@@ -230,14 +299,16 @@ export function Rail({ feed, marks, onGo }: RailProps) {
   const [height, measure] = useHeight();
   const wheel = useWheel(feed);
   if (marks.length < FEWEST_MARKS) return null;
-  const before = seen.current === undefined ? undefined : marks[seen.current - 1];
-  const after = seen.current === undefined || seen.atEnd ? undefined : marks[seen.current + 1];
+  const steps = stepsFrom(seen, marks.length);
+  const before = steps.before === undefined ? undefined : marks[steps.before];
+  const after = steps.after === undefined ? undefined : marks[steps.after];
   return (
     <div
       ref={wheel}
       data-part="rail"
-      // Eight px, T3 Code's strip for a narrow inset, which the strips fill at rest.
-      className="group pointer-events-none absolute inset-y-0 start-0 w-2 select-none"
+      // Eight px, T3 Code's strip for a narrow inset, which the strips fill at rest. It lies over
+      // the find bar and Scroll to end, as T3 Code's, so that they do not cut the preview.
+      className="group pointer-events-none absolute inset-y-0 start-0 z-10 w-2 select-none"
     >
       <div
         ref={measure}

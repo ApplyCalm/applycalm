@@ -1,0 +1,105 @@
+// The words a mark of the turn rail shows and reads aloud: the ones its entry shows in the feed.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createInstance } from "i18next";
+import en from "../../../locales/en/app.json" with { type: "json" };
+import type { FeedItem } from "../../../src/renderer/preview/model.ts";
+import { marksOf } from "../../../src/renderer/workspace/rail.ts";
+import { bodyOf, titleOf } from "../../../src/renderer/workspace/rail-words.ts";
+
+const at = new Date("2026-03-02T09:00:00Z");
+
+async function english() {
+  const instance = createInstance();
+  await instance.init({
+    resources: { en: { app: en } },
+    lng: "en",
+    ns: ["app"],
+    defaultNS: "app",
+    fallbackLng: false,
+    interpolation: { escapeValue: false },
+  });
+  return instance.t;
+}
+
+/** The first line of the mark of each entry of `feed`. */
+async function titlesOf(feed: readonly FeedItem[]): Promise<string[]> {
+  const t = await english();
+  return marksOf(feed).map((mark) => titleOf(mark, t));
+}
+
+void test("a site's mark asks while the card asks, and says the answer once it has one", async () => {
+  const address = "https://careers.example/apply";
+  assert.deepEqual(
+    await titlesOf([
+      { kind: "site", at, address },
+      { kind: "site", at, address, answer: "yes" },
+      { kind: "site", at, address, answer: "no" },
+    ]),
+    ["Is this the employer's site?", "Employer's site confirmed", "Not the employer's site"],
+  );
+});
+
+void test("a held form's mark says what became of the form, as its line in the feed does", async () => {
+  const held = { kind: "held", at, site: "careers.example", form: "f1" } as const;
+  assert.deepEqual(
+    await titlesOf([
+      held,
+      { ...held, sent: at },
+      { ...held, notSent: at },
+      { ...held, noAnswer: at },
+      // The feed's line reads sent first, then not sent.
+      { ...held, sent: at, notSent: at, noAnswer: at },
+      { ...held, notSent: at, noAnswer: at },
+    ]),
+    [
+      en.feed.held.replace("{{site}}", "careers.example"),
+      "Sent on your press: the form careers.example tried to send",
+      en.feed.heldNotSent.replace("{{site}}", "careers.example"),
+      en.feed.heldNoAnswer.replace("{{site}}", "careers.example"),
+      "Sent on your press: the form careers.example tried to send",
+      en.feed.heldNotSent.replace("{{site}}", "careers.example"),
+    ],
+  );
+});
+
+void test("a message of the person with no words has a name all the same", async () => {
+  assert.deepEqual(
+    await titlesOf([
+      { kind: "person", at, text: "Apply at Kestrel Maps" },
+      { kind: "person", at, text: "  " },
+    ]),
+    ["Apply at Kestrel Maps", en.feed.yourMessage],
+  );
+});
+
+void test("under its first line a card shows its own words, or else the agent's last words", () => {
+  const [person, site] = marksOf([
+    { kind: "person", at, text: "Apply at Kestrel Maps" },
+    { kind: "agent", at, text: { en: "Looking", ar: "أبحث" } },
+    { kind: "site", at, address: "https://careers.example" },
+    { kind: "agent", at, text: { en: "Thanks", ar: "شكرا" } },
+  ]);
+  assert.ok(person !== undefined && site !== undefined);
+  assert.equal(bodyOf(person, "en"), "Looking");
+  assert.equal(bodyOf(person, "ar"), "أبحث");
+  assert.equal(bodyOf(site, "en"), "https://careers.example");
+});
+
+void test("a mark's words stop at 1,500 characters, as T3 Code's, and split no character", async () => {
+  const long = "a".repeat(2000);
+  // The 1,500th and 1,501st code units are the two halves of one character.
+  const split = `${"a".repeat(1499)}😀${"a".repeat(500)}`;
+  const feed: FeedItem[] = [
+    { kind: "person", at, text: long },
+    { kind: "agent", at, text: { en: long, ar: long } },
+    { kind: "person", at, text: split },
+    { kind: "question", at, question: split, draft: "", saved: false },
+  ];
+  const marks = marksOf(feed);
+  assert.deepEqual((await titlesOf(feed)).slice(0, 2), ["a".repeat(1500), "a".repeat(1499)]);
+  assert.deepEqual(
+    marks.map((mark) => bodyOf(mark, "en")),
+    ["a".repeat(1500), undefined, "a".repeat(1499)],
+  );
+});
