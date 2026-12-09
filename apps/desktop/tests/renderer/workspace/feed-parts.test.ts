@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedItem } from "../../../src/renderer/preview/model.ts";
-import { foldOpen, foldsOf, joinsOf } from "../../../src/renderer/workspace/feed-parts.ts";
+import { foldOpen, foldsOf, joinsOf, keysOf } from "../../../src/renderer/workspace/feed-parts.ts";
 
 const at = new Date("2026-03-02T09:00:00Z");
 const run: FeedItem = { kind: "run", at, seconds: 4, steps: [] };
@@ -78,4 +78,31 @@ void test("messages of the person one after another join, and nothing else does"
       [2, { before: true, after: false }],
     ],
   );
+});
+
+// The council found the bubble's corner flattened toward its own pictures (2026-12-09).
+void test("a message with pictures joins only the one after it, as its pictures stand before its bubble", () => {
+  const pictures = [{ id: 1, name: "form.png" }];
+  const pictured: FeedItem = { kind: "person", at, text: "Two", pictures };
+  const joins = joinsOf([wrote("One"), pictured, wrote("Three")]);
+  assert.deepEqual(
+    [...joins],
+    [
+      [1, { before: false, after: true }],
+      [2, { before: true, after: false }],
+    ],
+  );
+});
+
+// The council found a row keyed by its place lost the person's press when a row before it came
+// or went, as the question about a provider goes once it is answered (2026-12-09).
+void test("an entry keeps its key when one before it comes or goes, and two of one kind and time differ", () => {
+  const later = new Date("2026-03-02T09:05:00Z");
+  const asked: FeedItem = { kind: "provider", at, provider: "OpenAI" };
+  const long: FeedItem = { kind: "person", at: later, text: "A long message" };
+  const working: FeedItem = { ...run, at: later };
+  const [, kept, worked] = keysOf([asked, long, working]);
+  assert.deepEqual(keysOf([long, working]), [kept, worked]);
+  const keys = keysOf([wrote("One"), wrote("One"), run]);
+  assert.equal(new Set(keys).size, 3);
 });

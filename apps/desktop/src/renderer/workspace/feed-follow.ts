@@ -18,7 +18,7 @@ export interface Followed {
   readonly goTo: (entry: Element) => void;
   /**
    * The person's press is about to change an entry's size. The feed stays where they pressed
-   * for that change, and follows on only if its end is still within reach.
+   * for that change, also on its way elsewhere, and follows on only if its end is within reach.
    */
   readonly keep: () => void;
   readonly stop: () => void;
@@ -142,6 +142,14 @@ function stopOf(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof press
   };
 }
 
+/** Stops a move to the end or to an entry where it is, for a press on an entry on the way. */
+function haltMove(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof pressOf>): void {
+  if (!place.now.going) return;
+  sent.halt();
+  place.now.going = false;
+  place.read();
+}
+
 /**
  * Answers each change of the feed's size: a feed that follows goes to its end, and one that
  * does not reads its place again, as a taller window or a folded run can bring the end into view
@@ -149,22 +157,27 @@ function stopOf(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof press
  */
 function sizesOf(feed: HTMLElement, place: ReturnType<typeof placeIn>) {
   const { now, toEnd, read } = place;
-  let kept = false;
+  // The press whose change is waited for, counted from 1, and 0 with none.
+  let kept = 0;
+  let presses = 0;
   const sizes = new ResizeObserver(() => {
-    if (kept) place.keep();
+    if (kept > 0) place.keep();
     else if (now.following && !now.held) toEnd();
     else read();
-    kept = false;
+    kept = 0;
   });
   sizes.observe(feed);
   for (const child of feed.children) sizes.observe(child);
   return {
     keep: () => {
-      kept = true;
-      // A press that changes no size leaves nothing to keep, and the next entry is followed.
+      presses += 1;
+      const press = presses;
+      kept = press;
+      // A press that changes no size leaves nothing to keep, and the next entry is followed. The
+      // wait ends its own press only: a later press is still to be answered.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          kept = false;
+          if (kept === press) kept = 0;
         }),
       );
     },
@@ -232,7 +245,10 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
       send(() => placeOf(feed, entry), false, now.going ? moves() : "instant");
       if (!now.going) read();
     },
-    keep: sizes.keep,
+    keep: () => {
+      haltMove(place, sent);
+      sizes.keep();
+    },
     stop: () => {
       sizes.stop();
       feed.removeEventListener("scroll", scrolled);

@@ -30,9 +30,13 @@ import {
   feedTop,
   inHandInView,
   messageFacts,
+  pressOnTheWay,
+  pressTwice,
+  sincePress,
   toStart,
+  writeAtOnce,
 } from "./thread-look-steps.ts";
-import { atEnd } from "./thread-steps.ts";
+import { atEnd, standsStill } from "./thread-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -328,6 +332,74 @@ void test(
       await counted(page, 2, 1);
       await shown(page.getByRole("button", { name: say("feed.showLess") }));
       await shownWhen(page, inHandInView);
+    });
+  },
+);
+
+// The council found three orders of events that lost the person's place (2026-12-09). The move
+// to the end went on after a press on a message's button, and took the message out of view.
+void test(
+  "a press on a message's button during the move to the end stops the move where they pressed",
+  LIMIT,
+  async () => {
+    await onMessages("thread-look-press-on-way", "en", async (page, say) => {
+      await page.evaluate(toStart);
+      await shown(page.getByRole("button", { name: say("feed.toEnd") }));
+      await page.evaluate(pressOnTheWay, {
+        toEnd: say("feed.toEnd"),
+        words: say("feed.showFull"),
+      });
+      await shown(page.getByRole("button", { name: say("feed.showLess") }));
+      await shownWhen(page, standsStill);
+      const went = await page.evaluate(sincePress);
+      assert.ok(Math.abs(went) < 1, `the feed went ${went} px on after the press`);
+    });
+  },
+);
+
+// The first press's wait of two frames ended the second press's hold, and a feed that followed
+// its end went there with the message that had just grown.
+void test(
+  "a second press a frame after the first keeps the feed's place as the first did",
+  LIMIT,
+  async () => {
+    await onMessages("thread-look-press-twice", "en", async (page, say) => {
+      const toEnd = page.getByRole("button", { name: say("feed.toEnd") });
+      await setPageSize(page, TALL);
+      await page.getByRole("button", { name: say("feed.showFull") }).click();
+      await shown(toEnd);
+      // Whole, the message leaves the feed's end out of reach. The feed follows it again.
+      await toEnd.click();
+      await shownWhen(page, atEnd);
+      await page.evaluate(pressTwice, {
+        first: say("feed.showLess"),
+        second: say("feed.showFull"),
+      });
+      await shown(page.getByRole("button", { name: say("feed.showLess") }));
+      await drawn(page);
+      const went = await page.evaluate(sincePress);
+      assert.ok(Math.abs(went) < 1, `the feed went ${went} px on after the second press`);
+    });
+  },
+);
+
+// A phrase that asked a cut message to open left that owed when the next phrase matched nothing,
+// and words that came later were gone to, though find holds the feed where the person reads.
+void test(
+  "a phrase changed before a cut message opened owes no move, and words that come later move nothing",
+  LIMIT,
+  async () => {
+    await onMessages("thread-look-find-owed", "en", async (page, say) => {
+      await page.evaluate(toStart);
+      await openFind(page, say);
+      await fieldOf(page, say).evaluate(writeAtOnce, ["night shifts", "zebra crossing"]);
+      await counted(page, 0);
+      await shown(page.getByRole("button", { name: say("feed.showLess") }));
+      const before = await page.evaluate(feedTop);
+      await addToFeed(page, "<p>A made-up line about a zebra crossing.</p>");
+      await counted(page, 1, 1);
+      await drawn(page);
+      assert.equal(await page.evaluate(feedTop), before);
     });
   },
 );
