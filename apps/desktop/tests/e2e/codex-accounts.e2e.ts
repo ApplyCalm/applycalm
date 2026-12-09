@@ -203,4 +203,32 @@ void test(
   },
 );
 
+void test(
+  "live Codex accounts: a reasoning level alone offers the reset, on the person's own Codex only",
+  LIMIT,
+  async () => {
+    if (WORK === undefined) throw new Error("The preview has no Work account");
+    const say = messagesOf("en");
+    const app = await startApp(freshFolder("codex-accounts-reset"), {
+      language: "en",
+      appearance: "light",
+      codexEffort: "high",
+      codexAccounts: [{ id: WORK.id, name: WORK.name }],
+    });
+    try {
+      await app.page.goto("applycalm://app/index.html#settings/codex");
+      const detail = detailOf(app.page);
+      const reset = detail.getByRole("button", { name: say("settings.providers.resetCodex") });
+      await shown(reset);
+      // Every account runs with the person's saved settings, so an account's page has Remove only.
+      await accountRowOf(app.page, say, WORK.id).click();
+      await shown(detail.getByRole("heading", { name: WORK.name }));
+      await shown(detail.getByRole("button", { name: say("settings.providers.removeAccount") }));
+      assert.equal(await reset.count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

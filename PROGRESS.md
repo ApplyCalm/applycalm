@@ -177,7 +177,7 @@ Now: GitHub Actions has started no run since 2026-12-07 19:15 UTC, and the owner
 163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
 164. Find why `probeCodexOverview reports missing…` in `codex-settings.test.ts` ran out its 20 seconds twice in the commit hook on 2026-12-09, at loads of 65 and 7. It passed alone in half a second, and in the checks before and after.
 165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
-166. Keep Settings' Providers when a saved Codex path or model changes. The page is built again, so another provider's running install and a sign-in begun before leaving Settings lose their state.
+166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 
 ## Questions
 
