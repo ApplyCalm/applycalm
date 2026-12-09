@@ -175,6 +175,7 @@ Now: GitHub Actions has started no run since 2026-12-07 19:15 UTC, and the owner
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
 162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
 163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
+164. Find why `probeCodexOverview reports missing…` in `codex-settings.test.ts` ran out its 20 seconds twice in the commit hook on 2026-12-09, at loads of 65 and 7. It passed alone in half a second, and in the checks before and after.
 
 ## Questions
 
