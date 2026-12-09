@@ -126,6 +126,7 @@ export async function fillingTurn(
     application,
     link,
     turn: fillTurn(data),
+    staysOnSite: true,
     tools: async ({ run, browser, drive }) => {
       const owner = drive();
       const scope = { folder: next.folder, application, run };
