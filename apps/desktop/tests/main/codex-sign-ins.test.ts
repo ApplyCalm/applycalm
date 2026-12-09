@@ -2,7 +2,7 @@
 // it removes before it deletes the account's home.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { codexSignIns } from "../../src/main/codex-sign-ins.ts";
+import { codexSignIns, openSignInPage } from "../../src/main/codex-sign-ins.ts";
 
 // Made-up account ids (AGENTS.md, rule 8).
 const WORK = "codex-11111111-1111-4111-8111-111111111111";
@@ -191,4 +191,39 @@ void test("a cancelled sign-in, or one a newer sign-in ended, leaves no link, th
   assert.equal(signIns.link(), undefined);
   signIns.cancel();
   assert.equal(await work, "cancelled");
+});
+
+void test("a sign-in tells Settings whether the page Codex gave it opened", async () => {
+  const signIns = codexSignIns();
+  const told: boolean[] = [];
+  await signIns.run(null, (signal, offer) =>
+    openSignInPage(LINK, {
+      signal,
+      offer,
+      open: async () => false,
+      tell: (opened) => told.push(opened),
+    }),
+  );
+  assert.deepEqual(told, [false]);
+});
+
+void test("a sign-in a newer one to its row ended while its page opened tells Settings nothing", async () => {
+  const signIns = codexSignIns();
+  const told: boolean[] = [];
+  const { promise: opening, resolve: open } = Promise.withResolvers<boolean>();
+  const older = signIns.run(null, (signal, offer) =>
+    openSignInPage(LINK, {
+      signal,
+      offer,
+      open: () => opening,
+      tell: (opened) => told.push(opened),
+    }),
+  );
+  const newer = signIns.run(null, waiting([], "newer"));
+  open(false);
+  await older;
+  assert.deepEqual(told, []);
+  assert.equal(signIns.link(), undefined);
+  signIns.cancel();
+  assert.equal(await newer, "cancelled");
 });

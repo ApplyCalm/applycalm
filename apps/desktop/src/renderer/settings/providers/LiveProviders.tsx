@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId } from "../../../shared/providers.ts";
 import type { CodexSignInLinkResult, CodexSignInResult } from "../../../shared/settings-info.ts";
 import { nextElapsedRead } from "../../format.ts";
-import { latestMoves, latestReads } from "../../latest.ts";
+import { latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
+import { signInTurns } from "./sign-in-turns.ts";
 import { readCodex, useAccountActions, useAccountViews } from "./use-codex-accounts.ts";
 
 /** Tells the row `key`, a provider's id or a Codex account's, what it last did. */
@@ -116,63 +117,69 @@ async function signIn(account: string | null, show: ShowCodex, notify: Notify): 
   }
 }
 
-const LINK_NOTICES: Record<CodexSignInLinkResult, ProviderNotice | undefined> = {
+// A sign-in that ended has no page left. Its own end says how it ended.
+const LINK_NOTICES: Record<Exclude<CodexSignInLinkResult, "ended">, ProviderNotice> = {
   opened: "signingInHint",
   notOpened: "signInPageNotOpened",
   copied: "signInLinkCopied",
   notCopied: "signInLinkNotCopied",
-  // The sign-in's own end says how it ended.
-  ended: undefined,
 };
 
 /** Codex's own sign-in, in the person's browser, in the home of the Codex it signs in to. */
 function useSignIn(show: ShowCodex, notify: Notify) {
   const [signingIn, setSigningIn] = useState<string | undefined>(undefined);
   const [signInPage, setSignInPage] = useState<string | undefined>(undefined);
-  // The row whose sign-in runs now. The page Codex gave a sign-in cancelled since says nothing.
-  const running = useRef<string | undefined>(undefined);
   // A sign-in main cancelled for a newer one ends after that one starts, and leaves it shown.
-  const [moves] = useState(latestMoves);
+  const [turns] = useState(signInTurns);
   useEffect(
     () =>
       window.applycalm.onCodexSignInPage((page) => {
         const key = page.account ?? "codex";
-        if (key !== running.current) return;
+        if (key !== turns.running()) return;
         setSignInPage(key);
         notify(key, page.opened ? "signingInHint" : "signInPageNotOpened");
       }),
-    [notify],
+    [turns, notify],
   );
   const onSignIn = useCallback(
     (account: string | null) => {
-      const leads = moves.begin();
-      running.current = account ?? "codex";
-      setSigningIn(running.current);
+      const key = account ?? "codex";
+      const turn = turns.begin(key);
+      setSigningIn(key);
       setSignInPage(undefined);
       void signIn(account, show, notify).finally(() => {
-        if (!leads()) return;
-        running.current = undefined;
+        if (!turn.end()) return;
         setSigningIn(undefined);
         setSignInPage(undefined);
       });
     },
-    [moves, show, notify],
+    [turns, show, notify],
   );
-  // An answer speaks for the sign-in the person pressed for, while it still runs.
-  const told = useCallback(
-    async (asked: Promise<CodexSignInLinkResult>) => {
-      const key = running.current;
-      const notice = LINK_NOTICES[await asked];
-      if (key !== undefined && key === running.current && notice !== undefined) notify(key, notice);
+  // Only the person's latest press answers, on the sign-in it was made in.
+  const answer = useCallback(
+    async (asked: Promise<CodexSignInLinkResult>, failed: "notOpened" | "notCopied") => {
+      const heard = turns.press();
+      const result = await asked.catch(() => failed);
+      const key = heard();
+      if (key === undefined) return;
+      if (result === "ended") setSignInPage(undefined);
+      else notify(key, LINK_NOTICES[result]);
     },
-    [notify],
+    [turns, notify],
   );
-  const onOpenSignIn = useCallback(() => void told(window.applycalm.openCodexSignIn()), [told]);
+  const onOpenSignIn = useCallback(
+    () => void answer(window.applycalm.openCodexSignIn(), "notOpened"),
+    [answer],
+  );
   const onCopySignInLink = useCallback(
-    () => void told(window.applycalm.copyCodexSignInLink()),
-    [told],
+    () => void answer(window.applycalm.copyCodexSignInLink(), "notCopied"),
+    [answer],
   );
-  const onCancelSignIn = useCallback(() => void window.applycalm.cancelCodexSignIn(), []);
+  // A cancelled sign-in's page is of no more use, though Codex may take a while to stop.
+  const onCancelSignIn = useCallback(() => {
+    setSignInPage(undefined);
+    void window.applycalm.cancelCodexSignIn();
+  }, []);
   return { signingIn, signInPage, onSignIn, onCancelSignIn, onOpenSignIn, onCopySignInLink };
 }
 

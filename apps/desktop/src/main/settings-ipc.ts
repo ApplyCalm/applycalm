@@ -18,7 +18,7 @@ import {
 } from "../shared/settings-info.ts";
 import { accountUse, envFor } from "./codex-accounts.ts";
 import { probeCodexOverview, runCodexSignIn } from "./codex-settings.ts";
-import type { CodexSignIns } from "./codex-sign-ins.ts";
+import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
@@ -97,11 +97,16 @@ function serveCodexSignIn(
         env: envOf(services, account),
         runsDir: services.runsDir,
         // A page that did not open leaves the sign-in waiting, for the person to copy its link.
-        openBrowser: async (link) => {
-          offer(link);
-          const page: CodexSignInPage = { account, opened: await opened(link) };
-          if (!window.isDestroyed()) window.webContents.send(CHANNELS.codexSignInPage, page);
-        },
+        openBrowser: (link) =>
+          openSignInPage(link, {
+            signal,
+            offer,
+            open: opened,
+            tell: (wasOpened) => {
+              const page: CodexSignInPage = { account, opened: wasOpened };
+              if (!window.isDestroyed()) window.webContents.send(CHANNELS.codexSignInPage, page);
+            },
+          }),
         signal,
       }),
     );

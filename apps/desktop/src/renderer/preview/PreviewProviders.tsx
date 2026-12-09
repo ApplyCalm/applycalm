@@ -40,6 +40,12 @@ const VARIANTS: Readonly<Record<string, Variant>> = {
     read: PROVIDERS,
     codex: CODEX_SIGNED_OUT,
     signingIn: true,
+    notice: "signingInHint",
+  },
+  "sign-in-page": {
+    read: PROVIDERS,
+    codex: CODEX_SIGNED_OUT,
+    signingIn: true,
     signInPage: true,
     notice: "signingInHint",
   },

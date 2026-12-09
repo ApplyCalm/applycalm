@@ -86,3 +86,22 @@ export function codexSignIns(): CodexSignIns {
     },
   };
 }
+
+/** What the page Codex gave a sign-in needs: the sign-in's signal and offer, the open, the word. */
+export interface SignInPage {
+  readonly signal: AbortSignal;
+  readonly offer: (link: string) => void;
+  readonly open: (link: string) => Promise<boolean>;
+  /** Tells Settings whether the page opened. */
+  readonly tell: (opened: boolean) => void;
+}
+
+/**
+ * Offers the link Codex gave, opens its page and tells Settings whether it opened. A sign-in that
+ * ended during the open tells nothing, as a newer sign-in to its row may run by then.
+ */
+export async function openSignInPage(link: string, page: SignInPage): Promise<void> {
+  page.offer(link);
+  const opened = await page.open(link);
+  if (!page.signal.aborted) page.tell(opened);
+}

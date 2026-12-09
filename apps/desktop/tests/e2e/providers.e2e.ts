@@ -46,6 +46,7 @@ const SCREENS: readonly (readonly [string, ProviderId, Status])[] = [
   ["settings/pi", "pi", "missing"],
   ["settings/codex/signed-out", "codex", "signedOut"],
   ["settings/codex/signing-in", "codex", "signedOut"],
+  ["settings/codex/sign-in-page", "codex", "signedOut"],
   ["settings/codex/sign-in-not-opened", "codex", "signedOut"],
   ["settings/codex/nothing", "codex", "missing"],
   ["settings/claude/installing", "claude", "missing"],
@@ -333,10 +334,16 @@ void test(
       await shown(status.getByRole("button", { name: say("settings.providers.signIn") }));
       assert.equal(await open.count(), 0);
       assert.equal(await copy.count(), 0);
+      const hint = status.getByRole("status").getByText(say("settings.providers.signingInHint"));
       await openScreen(app.page, "settings/codex/signing-in");
+      await shown(hint);
+      await shown(status.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
+      assert.equal(await open.count(), 0);
+      assert.equal(await copy.count(), 0);
+      await openScreen(app.page, "settings/codex/sign-in-page");
       await shown(open);
       await shown(copy);
-      await shown(status.getByRole("status").getByText(say("settings.providers.signingInHint")));
+      await shown(hint);
       await openScreen(app.page, "settings/codex/sign-in-not-opened");
       const notOpened = say("settings.providers.signInPageNotOpened");
       await shown(status.getByRole("alert").getByText(notOpened));
