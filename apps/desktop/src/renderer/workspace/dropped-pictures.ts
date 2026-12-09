@@ -11,10 +11,20 @@ interface Dropped {
 const held = new Map<string, readonly Dropped[]>();
 const listeners = new Set<() => void>();
 
-/** Keeps the files dropped on application `id`'s row, and tells each open box. */
-export function holdDropped(id: string, dropped: Dropped): void {
+/**
+ * Keeps the files dropped on application `id`'s row, tells each open box, and answers whether the
+ * drop held any file or folder to keep.
+ */
+export function holdDropped(id: string, dropped: Dropped): boolean {
+  if (dropped.files.length === 0 && dropped.folders.length === 0) return false;
   held.set(id, [...(held.get(id) ?? []), dropped]);
   for (const listener of listeners) listener();
+  return true;
+}
+
+/** Lets go of the files held for every application but `id`, the one the page shows, if any. */
+export function forgetDroppedBut(id: string | undefined): void {
+  for (const kept of held.keys()) if (kept !== id) held.delete(kept);
 }
 
 /** Gives application `id`'s box every file dropped on its row since it last took them. */

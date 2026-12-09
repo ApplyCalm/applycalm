@@ -26,8 +26,7 @@ export function useRowDrop(base: string) {
         mark: (marked) => setOver((now) => (marked ? id : now === id ? undefined : now)),
         take: (event) => {
           const { files, folders } = transferred(event.dataTransfer);
-          holdDropped(id, { files, folders });
-          location.hash = `${base}workspace/${id}`;
+          if (holdDropped(id, { files, folders })) location.hash = `${base}workspace/${id}`;
         },
       }),
     [base],
