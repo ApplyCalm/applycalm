@@ -3,7 +3,8 @@ import { directionOf, type Language } from "../shared/settings.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const WEEK = 7 * 24 * HOUR;
+const DAY = 24 * HOUR;
+const WEEK = 7 * DAY;
 
 export interface Money {
   readonly low: number;
@@ -15,7 +16,7 @@ function sameDay(a: Date, b: Date): boolean {
   return a.toDateString() === b.toDateString();
 }
 
-function unit(value: number, name: "minute" | "hour", language: Language): string {
+function unit(value: number, name: "minute" | "hour" | "day", language: Language): string {
   return new Intl.NumberFormat(language, {
     style: "unit",
     unit: name,
@@ -30,6 +31,28 @@ export function sinceShort(then: Date, now: Date, language: Language): string {
   if (sameDay(then, now)) return unit(Math.floor(ago / HOUR), "hour", language);
   if (ago < WEEK) return new Intl.DateTimeFormat(language, { weekday: "short" }).format(then);
   return dayMonth(then, language);
+}
+
+/** The length of one count of the time since `ago`: a minute, an hour or a day. */
+const elapsedStep = (ago: number) => (ago < HOUR ? MINUTE : ago < DAY ? HOUR : DAY);
+
+/**
+ * How long ago a check was made, counted as T3 Code counts it: 5m, 2h or 3d, and null under a
+ * minute, where the words say "just now". A check dated after now reads as just made.
+ */
+export function elapsedShort(then: Date, now: Date, language: Language): string | null {
+  const ago = Math.max(0, now.getTime() - then.getTime());
+  if (ago < MINUTE) return null;
+  const step = elapsedStep(ago);
+  const name = step === MINUTE ? "minute" : step === HOUR ? "hour" : "day";
+  return unit(Math.floor(ago / step), name, language);
+}
+
+/** The milliseconds until `elapsedShort` next gives another answer. */
+export function untilElapsedChanges(then: Date, now: Date): number {
+  const ago = Math.max(0, now.getTime() - then.getTime());
+  const step = elapsedStep(ago);
+  return (Math.floor(ago / step) + 1) * step - ago;
 }
 
 /**

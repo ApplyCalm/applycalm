@@ -70,8 +70,8 @@ interface ProvidersPanelProps {
   readonly rows: readonly ProviderRow[];
   /** The key of the row whose settings show. */
   readonly selected: string;
-  /** When the providers were last checked, as the person's clock shows it, or undefined. */
-  readonly checkedAt: string | undefined;
+  /** How long ago the providers were checked, in words, or undefined when no check answered. */
+  readonly checked: string | undefined;
   readonly checking: boolean;
   readonly onRefresh: () => void;
   /** The selected provider's settings. */
@@ -85,11 +85,7 @@ interface ProvidersPanelProps {
 export function ProvidersPanel(props: ProvidersPanelProps) {
   const { t } = useTranslation();
   const heading = useId();
-  const checked = props.checking
-    ? t("settings.providers.checking")
-    : props.checkedAt === undefined
-      ? undefined
-      : t("settings.providers.checkedAt", { time: props.checkedAt });
+  const checked = props.checking ? t("settings.providers.checking") : props.checked;
   return (
     <section
       aria-labelledby={heading}

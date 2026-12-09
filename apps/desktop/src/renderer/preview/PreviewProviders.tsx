@@ -15,6 +15,7 @@ import {
   NO_PROVIDERS,
   PROVIDERS,
 } from "./data/providers.ts";
+import { NOW } from "./data/time.ts";
 
 interface Variant {
   readonly read: ProvidersRead;
@@ -101,6 +102,7 @@ export function PreviewProviders({
   return (
     <ProvidersSection
       read={variant.read}
+      now={NOW}
       selected={id}
       selectedAccount={account?.id}
       codex={variant.codex}

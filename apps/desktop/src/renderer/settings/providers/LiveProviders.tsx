@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId } from "../../../shared/providers.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
+import { untilElapsedChanges } from "../../format.ts";
 import { latestMoves, latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import type { CodexView } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
-import { type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
+import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
 import { readCodex, useAccountActions, useAccountViews } from "./use-codex-accounts.ts";
 
 /** Tells the row `key`, a provider's id or a Codex account's, what it last did. */
@@ -47,6 +48,22 @@ function useChecks() {
 }
 
 type Checks = ReturnType<typeof useChecks>;
+
+/**
+ * The time, read again each time the words for how long ago the check answered would change, as
+ * T3 Code's "Checked 5m ago" does. A newer check than the time read counts as made just now, so
+ * its first wait is a whole minute from when it answered.
+ */
+function useCheckedNow(read: ProvidersRead): Date {
+  const [now, setNow] = useState(() => new Date());
+  const at = checkedAtOf(read)?.getTime();
+  useEffect(() => {
+    if (at === undefined) return undefined;
+    const timer = setTimeout(() => setNow(new Date()), untilElapsedChanges(new Date(at), now));
+    return () => clearTimeout(timer);
+  }, [at, now]);
+  return now;
+}
 
 async function install(id: ProviderId, notify: Notify): Promise<void> {
   notify(id, "installingHint");
@@ -136,6 +153,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
   const savedPath = settings.codexPath ?? "";
   const list = settings.codexAccounts ?? NO_ACCOUNTS;
   const checks = useChecks();
+  const now = useCheckedNow(checks.read);
   const accountViews = useAccountViews(list.map((account) => account.id));
   const [notices, setNotices] = useState<Partial<Record<string, ProviderNotice>>>({});
   const notify = useCallback<Notify>((key, notice) => {
@@ -153,6 +171,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
   return (
     <ProvidersSection
       read={checks.read}
+      now={now}
       selected={selected}
       selectedAccount={selectedAccount}
       codex={checks.codex}
