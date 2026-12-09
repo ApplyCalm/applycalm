@@ -83,7 +83,8 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
           max={SENT_MAX}
           {...(live
             ? {
-                canSend: (text: string) => sentJob(text).kind !== "none",
+                // The box sends its words trimmed, so the spaces around them count for nothing.
+                canSend: (text: string) => sentJob(text.trim()).kind !== "none",
                 onSend: (text: string) => {
                   void starter.current?.send(text);
                 },
