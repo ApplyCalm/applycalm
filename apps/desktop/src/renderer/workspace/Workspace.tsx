@@ -4,13 +4,14 @@ import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { FrameDataContext, useFrameData } from "../frame/frame-data.ts";
 import { FIRST_OPEN, SETTLED, WORKING_ON } from "../preview/data/index.ts";
-import { PICKER_ACCOUNTS, pickerCatalog } from "../preview/data/picker.ts";
+import { laterCatalog, PICKER_ACCOUNTS, pickerCatalog } from "../preview/data/picker.ts";
 import { ACCOUNTS } from "../preview/data/providers.ts";
 import { kestrelFill } from "../preview/data/kestrel-fill.ts";
 import { kestrelRun, type RunState } from "../preview/data/kestrel-run.ts";
 import type { Agent } from "../../shared/job.ts";
 import type { Application } from "../preview/model.ts";
 import type { SettingsState } from "../use-settings.ts";
+import type { CodexView } from "../settings/providers/provider-status.ts";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { AgentPicker } from "./AgentPicker.tsx";
 import { BrowserPane } from "./BrowserPane.tsx";
@@ -39,13 +40,17 @@ const PICKED: Agent = {
 };
 
 /** The agent picker of Kestrel's turn on the agent Maya picked, which keeps her picks on the page. */
-function PreviewPicker() {
+function PreviewPicker({
+  readCatalog,
+}: {
+  readonly readCatalog: (account: string | null) => Promise<CodexView>;
+}) {
   const [agent, setAgent] = useState(PICKED);
   return (
     <AgentPicker
       agent={agent}
       accounts={PICKER_ACCOUNTS}
-      readCatalog={pickerCatalog}
+      readCatalog={readCatalog}
       onPick={(change) => setAgent((current) => ({ ...current, ...change }))}
     />
   );
@@ -58,9 +63,12 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
   // A settled application left Working on, and still opens from its row of the list.
   const opened =
     [...WORKING_ON, ...SETTLED].find((candidate) => candidate.id === openId) ?? FIRST_OPEN;
+  // "agentLater" draws "agent" on a Codex that answers the Work account's models on the test's word.
+  const later = variant === "agentLater";
+  const drawnAs = later ? "agent" : variant;
   const drawn =
-    opened.id === "kestrel" && variant !== undefined
-      ? (kestrelRun(variant) ?? kestrelFill(variant))
+    opened.id === "kestrel" && drawnAs !== undefined
+      ? (kestrelRun(drawnAs) ?? kestrelFill(drawnAs))
       : undefined;
   const application = drawn === undefined ? opened : shown(drawn, t);
   // Its row in Working on shows the same state.
@@ -76,7 +84,9 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
           <Feed key={application.id} application={application} />
           <Composer
             working={application.agentDriving}
-            {...(drawn !== undefined && variant === "agent" ? { tools: <PreviewPicker /> } : {})}
+            {...(drawn !== undefined && drawnAs === "agent"
+              ? { tools: <PreviewPicker readCatalog={later ? laterCatalog : pickerCatalog} /> }
+              : {})}
           />
         </div>
         {/* Each drawn state of the run starts its pane afresh, with its own driver. */}

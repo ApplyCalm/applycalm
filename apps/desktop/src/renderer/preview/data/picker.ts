@@ -2,6 +2,7 @@
 // long for the menu, and models that offer no reasoning level or no speed.
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 import type { CodexAccount } from "../../../shared/settings.ts";
+import type { CodexView } from "../../settings/providers/provider-status.ts";
 import { ACCOUNTS, CODEX, TRAITS } from "./providers.ts";
 
 /** An account whose name Maya typed longer than the menu's column is wide. */
@@ -52,3 +53,21 @@ export const pickerCatalog = (account: string | null): Promise<CodexOverview> =>
   Promise.resolve(
     account === LONG_ACCOUNT.id ? { ...PICKER_CODEX, ownModel: WIDE_ID } : PICKER_CODEX,
   );
+
+/** The event whose detail answers the Work account's waiting reads: "failed", or its models. */
+export const MODELS_LATER = "preview-models-later";
+
+/**
+ * A Codex that reads the Work account's models only when the test answers, as a slow Codex does,
+ * and fails the read when told to. The other accounts answer at once.
+ */
+export const laterCatalog = (account: string | null): Promise<CodexView> =>
+  account === ACCOUNTS[0]?.id
+    ? new Promise((resolve) => {
+        const answer = (event: Event) =>
+          resolve(
+            event instanceof CustomEvent && event.detail === "failed" ? "failed" : PICKER_CODEX,
+          );
+        addEventListener(MODELS_LATER, answer, { once: true });
+      })
+    : pickerCatalog(account);
