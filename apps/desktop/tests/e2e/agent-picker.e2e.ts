@@ -131,6 +131,26 @@ const cutItems = (page: Page) =>
         .map((label) => label.textContent),
     );
 
+/** The cut words of the menu's items whose first letter is cut away. A cut name keeps its start. */
+const cutAtStart = (page: Page) =>
+  menuOf(page)
+    .locator("[role=menuitemradio] .truncate")
+    .evaluateAll((labels) =>
+      labels
+        .filter((label) => {
+          if (label.scrollWidth <= label.clientWidth) return false;
+          const words = document.createTreeWalker(label, NodeFilter.SHOW_TEXT).nextNode();
+          if (words === null) return false;
+          const first = document.createRange();
+          first.setStart(words, 0);
+          first.setEnd(words, 1);
+          const letter = first.getBoundingClientRect();
+          const box = label.getBoundingClientRect();
+          return letter.left < box.left - 1 || letter.right > box.right + 1;
+        })
+        .map((label) => label.textContent),
+    );
+
 /** The menu's choices whose words, were they cut, no hover would tell whole. Every choice cuts. */
 const untoldItems = (page: Page) =>
   menuOf(page)
@@ -193,6 +213,7 @@ async function pickSlow(page: Page, say: Say, name: string): Promise<void> {
   await shown(speedOf(page, say));
   assert.deepEqual(await speedsOutside(page), []);
   assert.equal((await cutItems(page)).length, 1);
+  assert.deepEqual(await cutAtStart(page), []);
   assert.deepEqual(await untoldItems(page), []);
   await page.screenshot({ path: join(shots, `${name}-menu-speed.png`) });
 }
