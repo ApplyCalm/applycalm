@@ -36,7 +36,23 @@ const PICKED: Agent = {
   effort: "high",
   serviceTier: "priority",
 };
-const readPreviewCatalog = () => Promise.resolve(CODEX);
+/** The preview's catalog, with one more model that offers no reasoning level and no speed. */
+const PICKER_CODEX = {
+  ...CODEX,
+  models: [
+    ...CODEX.models,
+    {
+      id: "gpt-6.2-mini",
+      displayName: "GPT-6.2-Mini",
+      isDefault: false,
+      efforts: [],
+      defaultEffort: null,
+      speeds: [],
+      defaultSpeed: "default",
+    },
+  ],
+};
+const readPreviewCatalog = () => Promise.resolve(PICKER_CODEX);
 
 /** The agent picker of Kestrel's turn on the agent Maya picked, which keeps her picks on the page. */
 function PreviewPicker() {

@@ -37,6 +37,8 @@ const SIZES = [
   { width: 960, height: 640 },
 ] as const;
 const [WORK] = ACCOUNTS;
+/** The preview's model with no reasoning level and no speed. */
+const BARE = "GPT-6.2-Mini";
 const shots = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -83,17 +85,91 @@ async function menuPlace(page: Page): Promise<{ inPane: boolean; overBrowser: bo
   };
 }
 
-/** Kestrel's turn on the agent Maya picked: the line, the picker's menu, and two picks in it. */
+const speedOf = (page: Page, say: Say) =>
+  menuOf(page).getByRole("group", { name: say("composer.speed"), exact: true });
+
+/** The edges of the one part of the picker's menu named `part`. */
+const boxOf = (page: Page, part: string) =>
+  page.locator(`[role=menu] [data-part=${part}]`).evaluate((found) => {
+    const { left, right, top, bottom } = found.getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
+
+/** Whether the reasoning levels stand beside the models, after them, with the speed under both. */
+async function columns(page: Page): Promise<{ beside: boolean; speedUnder: boolean }> {
+  const [models, efforts, speed, rtl] = await Promise.all([
+    boxOf(page, "agent-models"),
+    boxOf(page, "agent-efforts"),
+    boxOf(page, "agent-speed"),
+    page.evaluate(() => document.dir === "rtl"),
+  ]);
+  const follows = rtl ? efforts.right <= models.left : efforts.left >= models.right;
+  return {
+    beside: follows && efforts.top < models.bottom && models.top < efforts.bottom,
+    speedUnder: speed.top >= Math.max(models.bottom, efforts.bottom),
+  };
+}
+
+/** The words of the menu's items that are cut short, which none is at either width of the pane. */
+const cutItems = (page: Page) =>
+  menuOf(page)
+    .locator("[role=menuitemradio] .truncate")
+    .evaluateAll((labels) =>
+      labels
+        .filter((label) => label.scrollWidth > label.clientWidth)
+        .map((label) => label.textContent),
+    );
+
+/** The menu's keys: Up and Down go through every choice, the speed's too, and Enter picks. */
+async function pickByKeys(page: Page, say: Say): Promise<void> {
+  const fastOn = pickerOf(page).getByText(say("composer.fastOn"), { exact: true });
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await shown(fastOn);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await shown(fastOn, { state: "hidden" });
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await shown(pickerOf(page).getByText(say("settings.providers.effort.max")));
+}
+
+/** A model that offers no reasoning level and no speed says so, and shows no speed to pick. */
+async function pickBare(page: Page, say: Say, name: string): Promise<void> {
+  await menuOf(page).getByRole("menuitemradio", { name: BARE }).click();
+  await shown(menuOf(page).getByText(say("composer.noEffort")));
+  await shown(speedOf(page, say), { state: "hidden" });
+  await page.screenshot({ path: join(shots, `${name}-menu-bare.png`) });
+}
+
+/** Kestrel's turn on the agent Maya picked: the line, the picker's menu, and the picks in it. */
 async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await openScreen(page, "workspace/kestrel/agent");
   await shown(lineOf(page).getByText(say("feed.agentChanged")));
   await shown(lineOf(page).getByText(say("composer.ownCodex")));
   await shown(pickerOf(page).getByText("gpt-6.2-astra"));
+  // Fast shows on the button as a bolt, with its words for a screen reader, and not as a word.
+  await shown(pickerOf(page).getByText(say("composer.fastOn"), { exact: true }));
+  const fast = say("settings.providers.speed.fast");
+  assert.equal(await pickerOf(page).getByText(fast, { exact: true }).count(), 0);
   await page.screenshot({ path: join(shots, `${name}-line.png`) });
   await openPicker(page, say("composer.reasoning"));
-  await shown(menuOf(page).getByText(say("composer.speed"), { exact: true }));
+  await shown(speedOf(page, say));
   // A menu taller than the room over the picker scrolls there, and never moves beside it.
   assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
+  assert.deepEqual(await columns(page), { beside: true, speedUnder: true });
+  assert.deepEqual(await cutItems(page), []);
+  // The first row is short, and Codex's own model is told by its row in the list.
+  const models = page.locator("[role=menu] [data-part=agent-models]");
+  await shown(
+    models.getByRole("menuitemradio", {
+      name: say("settings.providers.modelDefault"),
+      exact: true,
+    }),
+  );
+  await shown(
+    models.getByRole("menuitemradio", { name: `GPT-6.2-Sol ${say("composer.ownModel")}` }),
+  );
   await page.screenshot({ path: join(shots, `${name}-menu.png`) });
   // The person's own Codex takes its own model, and keeps the reasoning and speed picked.
   await menuOf(page)
@@ -107,6 +183,8 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
     .getByRole("menuitemradio", { name: say("settings.providers.effort.low") })
     .click();
   await shown(pickerOf(page).getByText(say("settings.providers.effort.low")));
+  await pickByKeys(page, say);
+  await pickBare(page, say, name);
   await closePicker(page);
 }
 
@@ -168,9 +246,14 @@ for (const language of ["en", "ar"] as const) {
         const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
         await shown(stop, { timeout: STEP_MS });
         await openPicker(page, say("composer.account"));
+        // The menu is as wide as the message box, so it stays in the pane beside the sidebar too.
+        assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
         await shown(menuOf(page).getByText(say("composer.nextTurn")));
         // The test app has no Codex, so the account's models cannot be read.
         await shown(menuOf(page).getByText(say("composer.modelsFailed")), { timeout: STEP_MS });
+        // With no model read there is no level to pick, so no heading stands over an empty column.
+        const reasoning = menuOf(page).getByText(say("composer.reasoning"), { exact: true });
+        assert.equal(await reasoning.count(), 0);
         await page.screenshot({ path: join(shots, `live-${language}-menu.png`) });
         await menuOf(page).getByRole("menuitemradio", { name: WORK.name }).click();
         await shown(pickerOf(page).getByText(WORK.name, { exact: true }));

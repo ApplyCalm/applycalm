@@ -17,7 +17,7 @@ export interface Choice {
   readonly note?: string;
 }
 
-const ChoiceWords = ({ choice }: { readonly choice: Choice }) =>
+export const ChoiceWords = ({ choice }: { readonly choice: Choice }) =>
   choice.fromCodex === true ? <bdi dir="ltr">{choice.label}</bdi> : <>{choice.label}</>;
 
 /** A picker's items, each with its quiet note, and the mark of the one picked. */

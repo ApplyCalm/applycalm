@@ -6,18 +6,22 @@ import { FOCUS, Icon } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
 import type { CodexOverview } from "../../shared/settings-info.ts";
-import { type Choice, ChoiceItems, ITEM_CLASS } from "../settings/providers/CodexControls.tsx";
+import { type Choice, ITEM_CLASS } from "../settings/providers/CodexControls.tsx";
 import type { CodexView } from "../settings/providers/provider-status.ts";
-import type { EffortRow, SpeedRow } from "../settings/providers/codex-traits.ts";
-import { useEffortChoices, useSpeedChoices } from "../settings/providers/TraitPickers.tsx";
 import { AgentName } from "./AgentName.tsx";
-import { agentTraits, agentWords, listsModels, onAccount, ready } from "./agent-pick.ts";
+import { EffortColumn, HEADING, PickItem, type PickPart, SpeedSegments } from "./AgentTraits.tsx";
+import {
+  agentTraits,
+  agentWords,
+  listsModels,
+  modelRows,
+  onAccount,
+  pickedEffort,
+  ready,
+} from "./agent-pick.ts";
 
 /** The value of the person's own Codex, and of Codex's own model. No account id is empty. */
 const OWN = "";
-
-/** Changes one part of the agent. */
-type PickPart = (change: Partial<Agent>) => void;
 
 interface PickGroupProps {
   readonly label: string;
@@ -28,11 +32,14 @@ interface PickGroupProps {
   readonly after?: ReactNode;
 }
 
-/** One part of the agent, as a group of the menu. Picking keeps the menu open for the next part. */
+/**
+ * One part of the agent, as a group of the menu. Picking keeps the menu open for the next part.
+ * A later group's rule is drawn inside its heading, so every item stands on a line of 32 px.
+ */
 function PickGroup({ label, choices, selected, onPick, after }: PickGroupProps) {
   return (
-    <Menu.Group className="border-t border-line py-1 first:border-t-0">
-      <Menu.GroupLabel className="flex h-7 items-center px-2 text-small text-ink-muted">
+    <Menu.Group className="group/pick">
+      <Menu.GroupLabel className={`${HEADING} border-line group-not-first/pick:border-t`}>
         {label}
       </Menu.GroupLabel>
       <Menu.RadioGroup
@@ -41,7 +48,9 @@ function PickGroup({ label, choices, selected, onPick, after }: PickGroupProps) 
           if (typeof value === "string") onPick(value);
         }}
       >
-        <ChoiceItems choices={choices} closeOnClick={false} />
+        {choices.map((choice) => (
+          <PickItem key={choice.value} choice={choice} selected={choice.value === selected} />
+        ))}
       </Menu.RadioGroup>
       {after}
     </Menu.Group>
@@ -71,26 +80,28 @@ function useCatalog(
   return catalogs[account ?? OWN] ?? "loading";
 }
 
-/** Codex's own model, then the account's models, and a picked model the list lacks by its id. */
+/**
+ * Codex's own model, then the account's models, and a picked model the list lacks by its id. The
+ * column is too narrow to name Codex's own model in the first row, so its row in the list says it.
+ */
 function useModelChoices(overview: CodexOverview | undefined, model: string | null): Choice[] {
   const { t } = useTranslation();
-  const own = overview?.ownModel ?? null;
-  const listed = (overview?.models ?? []).map((item): Choice => ({
-    value: item.id,
-    label: item.displayName,
-    fromCodex: true,
-  }));
-  const missing = model !== null && !listed.some((item) => item.value === model);
+  const { named, listed, missing } = modelRows(overview, model);
   return [
     {
       value: OWN,
       label:
-        own === null
+        named === null
           ? t("settings.providers.modelDefault")
-          : t("settings.providers.modelDefaultNamed", { model: own }),
+          : t("settings.providers.modelDefaultNamed", { model: named }),
     },
-    ...listed,
-    ...(missing ? [{ value: model, label: model, fromCodex: true }] : []),
+    ...listed.map((item): Choice => ({
+      value: item.id,
+      label: item.name,
+      fromCodex: true,
+      ...(item.own ? { note: t("composer.ownModel") } : {}),
+    })),
+    ...(missing === null ? [] : [{ value: missing, label: missing, fromCodex: true }]),
   ];
 }
 
@@ -100,32 +111,6 @@ const StatusItem = ({ words }: { readonly words: string }) => (
   </Menu.Item>
 );
 
-function EffortGroup({ row, onPick }: { readonly row: EffortRow; readonly onPick: PickPart }) {
-  const { t } = useTranslation();
-  const choices = useEffortChoices(row);
-  return (
-    <PickGroup
-      label={t("composer.reasoning")}
-      choices={choices}
-      selected={row.selected}
-      onPick={(effort) => onPick({ effort })}
-    />
-  );
-}
-
-function SpeedGroup({ row, onPick }: { readonly row: SpeedRow; readonly onPick: PickPart }) {
-  const { t } = useTranslation();
-  const choices = useSpeedChoices(row);
-  return (
-    <PickGroup
-      label={t("composer.speed")}
-      choices={choices}
-      selected={row.selected}
-      onPick={(serviceTier) => onPick({ serviceTier })}
-    />
-  );
-}
-
 interface ChoicesProps {
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
@@ -133,14 +118,11 @@ interface ChoicesProps {
   readonly onPick: PickPart;
 }
 
-/** The account, then the model, reasoning and speed its catalog offers. */
-function AgentChoices({ agent, accounts, catalog, onPick }: ChoicesProps) {
+/** The accounts and the models of the picked one, in the menu's first column. */
+function AccountAndModel({ agent, accounts, catalog, onPick }: ChoicesProps) {
   const { t } = useTranslation();
   const overview = ready(catalog);
   const models = useModelChoices(overview, agent.model);
-  const traits = overview === undefined ? undefined : agentTraits(overview, agent);
-  const effort = traits?.effort ?? null;
-  const speed = traits?.speed ?? null;
   const status =
     catalog === "loading"
       ? t("composer.checkingModels")
@@ -148,7 +130,7 @@ function AgentChoices({ agent, accounts, catalog, onPick }: ChoicesProps) {
         ? t("composer.modelsFailed")
         : undefined;
   return (
-    <>
+    <div data-part="agent-models" className="min-h-0 min-w-0 flex-1 overflow-y-auto p-1">
       <PickGroup
         label={t("composer.account")}
         choices={[
@@ -165,8 +147,30 @@ function AgentChoices({ agent, accounts, catalog, onPick }: ChoicesProps) {
         onPick={(model) => onPick({ model: model === OWN ? null : model })}
         after={status === undefined ? null : <StatusItem words={status} />}
       />
-      {effort === null ? null : <EffortGroup row={effort} onPick={onPick} />}
-      {speed === null ? null : <SpeedGroup row={speed} onPick={onPick} />}
+    </div>
+  );
+}
+
+/**
+ * The menu's parts, laid out as T3 Code's model picker: the reasoning levels of the picked model
+ * in a column beside the models, and its speed in the foot, over the note.
+ */
+function AgentChoices(props: ChoicesProps) {
+  const { t } = useTranslation();
+  const overview = ready(props.catalog);
+  const speed = overview === undefined ? null : agentTraits(overview, props.agent).speed;
+  return (
+    <>
+      {/* In a short window each column scrolls, and the foot stays in sight. */}
+      <div className="flex min-h-0">
+        <AccountAndModel {...props} />
+        <EffortColumn row={pickedEffort(overview, props.agent)} onPick={props.onPick} />
+      </div>
+      {/* The foot's words start on the line the items' words start on. */}
+      <div className="flex shrink-0 flex-col gap-1 border-t border-line p-1">
+        {speed === null ? null : <SpeedSegments row={speed} onPick={props.onPick} />}
+        <p className="px-2 py-1 text-small text-ink-muted">{t("composer.nextTurn")}</p>
+      </div>
     </>
   );
 }
@@ -188,34 +192,31 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const catalog = useCatalog(agent.account, open, readCatalog);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <Menu.Root open={open} onOpenChange={setOpen}>
       <Menu.Trigger
+        ref={trigger}
         data-part="agent-picker"
         data-part-edge="end"
         className={`inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-sunken hover:text-ink data-popup-open:bg-sunken ${FOCUS}`}
       >
         <span className="sr-only">{t("composer.agent")}</span>
-        <AgentName agent={agentWords(agent, accounts, ready(catalog))} />
+        <AgentName bolt agent={agentWords(agent, accounts, ready(catalog))} />
         <Icon icon={ChevronUp} className="shrink-0" />
       </Menu.Trigger>
       <Menu.Portal>
-        {/* The browser's view covers what lies under it, so a menu with no room stays over the
-            picker: it slides along the foot and scrolls, and never flips or moves beside it. */}
+        {/* The browser's view covers what lies under it, so the menu is as wide as the message box
+            and stands over it: with no room it scrolls, and never flips or moves beside it. */}
         <Menu.Positioner
+          anchor={() => trigger.current?.closest("form") ?? trigger.current}
           side="top"
           align="end"
           collisionAvoidance={{ align: "shift", fallbackAxisSide: "none" }}
           className="z-30"
         >
-          <Menu.Popup className="mb-1 flex max-h-(--available-height) w-72 flex-col rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none">
-            {/* In a short window the parts scroll, and the note under them stays in sight. */}
-            <div className="min-h-0 overflow-y-auto">
-              <AgentChoices agent={agent} accounts={accounts} catalog={catalog} onPick={onPick} />
-            </div>
-            <p className="shrink-0 border-t border-line px-2 pt-2 pb-1 text-small text-ink-muted">
-              {t("composer.nextTurn")}
-            </p>
+          <Menu.Popup className="mb-1 flex max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none">
+            <AgentChoices agent={agent} accounts={accounts} catalog={catalog} onPick={onPick} />
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

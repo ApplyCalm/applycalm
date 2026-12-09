@@ -1,8 +1,10 @@
 import { STANDARD_SPEED } from "@applycalm/harness-bridge/codex/traits";
+import { Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Dot } from "@applycalm/ui";
+import { Dot, Icon } from "@applycalm/ui";
 import type { AgentPart, AgentWords } from "../preview/model.ts";
 import { useEffortWords, useSpeedWords } from "../settings/providers/TraitPickers.tsx";
+import { isFast } from "./agent-pick.ts";
 import { sideOf, wordOf } from "./live-agent.ts";
 
 /** A part as ApplyCalm's word for it, or else Codex's own id, which reads left to right. */
@@ -10,20 +12,27 @@ function Part({ word, id }: { readonly word: string | undefined; readonly id: st
   return <span>{word ?? <bdi dir="ltr">{id}</bdi>}</span>;
 }
 
+interface NameProps {
+  readonly agent: AgentWords;
+  /** Fast shows as a bolt, as on the button of T3 Code's model picker, and not as a word. */
+  readonly bolt?: boolean;
+}
+
 /**
  * An agent by its Codex account, then each part it runs that is not Codex's own: the model, the
  * reasoning effort and a speed other than Standard. The account's name gives way first.
  */
-export function AgentName({ agent }: { readonly agent: AgentWords }) {
+export function AgentName({ agent, bolt = false }: NameProps) {
   const { t } = useTranslation();
   const efforts = useEffortWords();
   const speeds = useSpeedWords();
   const { model, effort, serviceTier } = agent;
   const name = agent.name ?? t("composer.ownCodex");
+  const drawn = bolt && isFast(serviceTier);
   const parts: readonly (readonly [string, string | undefined, string])[] = [
     ...(model === null ? [] : [["model", undefined, model] as const]),
     ...(effort === null ? [] : [["effort", wordOf(efforts, effort), effort] as const]),
-    ...(serviceTier === null || serviceTier === STANDARD_SPEED
+    ...(serviceTier === null || serviceTier === STANDARD_SPEED || drawn
       ? []
       : [["speed", wordOf(speeds, serviceTier), serviceTier] as const]),
   ];
@@ -37,6 +46,12 @@ export function AgentName({ agent }: { readonly agent: AgentWords }) {
           <Part word={word} id={id} />
         </span>
       ))}
+      {drawn ? (
+        <span className="inline-flex shrink-0 items-center">
+          <Icon icon={Zap} />
+          <span className="sr-only">{t("composer.fastOn")}</span>
+        </span>
+      ) : null}
     </span>
   );
 }
