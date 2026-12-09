@@ -17,6 +17,7 @@ import {
   providerRootOf,
   setPageSize,
   shown,
+  shownWhen,
   startApp,
   watchFront,
 } from "./app.ts";
@@ -81,6 +82,9 @@ async function previewsIn(language: "en" | "ar"): Promise<void> {
     assert.equal(await reset.count(), 0);
     await openScreen(app.page, "settings/codex/custom");
     await shown(reset);
+    // An undo arrow turns back toward the start, so it is mirrored in Arabic.
+    const scale = await reset.locator("svg").evaluate((icon) => getComputedStyle(icon).scale);
+    assert.equal(scale, language === "ar" ? "-1 1" : "none");
     await app.page.screenshot({ path: join(shots, `${language}-custom.png`) });
     await reset.click();
     const asks = app.page.getByRole("alertdialog", {
@@ -151,8 +155,9 @@ void test(
     const app = await startApp(folder, { language: "en", appearance: "light" });
     try {
       await app.page.goto("applycalm://app/index.html#settings");
-      await eachNotFound(app.page, say);
+      // Read before the minute after the check is out, which the walk through every row can take.
       await shown(app.page.getByText(say("settings.providers.checkedNow"), { exact: true }));
+      await eachNotFound(app.page, say);
       await rowOf(app.page, say, "antigravity").click();
       await shown(detailOf(app.page).getByText(say("settings.providers.state.missingDesktop")));
       await rowOf(app.page, say, "claude").click();
@@ -199,7 +204,11 @@ void test(
       appearance: "light",
       codexPath: "/nonexistent/made-up/codex",
       codexModel: "gpt-6.2-astra",
+      codexEffort: "high",
+      codexServiceTier: "fast",
     });
+    const savedNow = () => readFileSync(join(folder, "settings.json"), "utf8");
+    const keys = /codexPath|codexModel|codexEffort|codexServiceTier/g;
     try {
       await app.page.goto("applycalm://app/index.html#settings");
       const detail = detailOf(app.page);
@@ -210,13 +219,23 @@ void test(
       assert.equal(await install.count(), 0);
       // The reset takes every saved Codex setting away, so ApplyCalm looks for Codex itself.
       const reset = detail.getByRole("button", { name: say("settings.providers.resetCodex") });
+      const asks = app.page.getByRole("alertdialog");
+      // Cancel keeps all four.
+      await reset.click();
+      await asks.getByRole("button", { name: say("settings.providers.resetCodexCancel") }).click();
+      await shown(asks, { state: "hidden" });
+      assert.equal(savedNow().match(keys)?.length, 4);
       await reset.click();
       const confirm = say("settings.providers.resetCodexConfirm");
-      await app.page.getByRole("alertdialog").getByRole("button", { name: confirm }).click();
+      await asks.getByRole("button", { name: confirm }).click();
       await shown(detail.getByText(say("settings.providers.state.missing")));
       await shown(reset, { state: "hidden" });
-      const saved = readFileSync(join(folder, "settings.json"), "utf8");
-      assert.doesNotMatch(saved, /codexPath|codexModel|codexEffort|codexServiceTier/);
+      assert.doesNotMatch(savedNow(), keys);
+      // The button is gone, so the provider's heading takes the focus it had.
+      await shownWhen(
+        app.page,
+        () => document.activeElement === document.querySelector("[data-part=provider-detail] h3"),
+      );
     } finally {
       await app.close();
     }
