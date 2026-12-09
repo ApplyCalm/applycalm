@@ -121,13 +121,15 @@ function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
       </>
     );
   }
-  if (codexStatus(codex) === "missing") {
+  // A running install keeps its Cancel through a check, whatever the check finds.
+  const installing = busy === "installing";
+  if (installing || codexStatus(codex) === "missing") {
     // An install would not change the saved path, which ApplyCalm keeps using; Reset is below.
-    if (props.savedPath !== "") return undefined;
+    if (!installing && props.savedPath !== "") return undefined;
     return (
       <InstallButtons
-        installable={provider.installable}
-        installing={busy === "installing"}
+        installable={installing || provider.installable}
+        installing={installing}
         onInstall={actions.onInstall}
         onCancel={actions.onCancelInstall}
         onGuide={actions.onGuide}
