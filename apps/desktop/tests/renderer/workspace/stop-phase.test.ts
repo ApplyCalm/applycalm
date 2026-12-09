@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   PENDING_MS,
   pressed,
+  failed,
   seen,
   START,
   waited,
@@ -63,4 +64,10 @@ void test("a wait that ends after its phase has gone changes nothing", () => {
 void test("a look that changes nothing gives the same state back", () => {
   assert.equal(seen(working, RUN, true), working);
   assert.equal(seen(seen(START, RUN, false), RUN, false).phase, undefined);
+});
+
+void test("a stop that failed gives the button back at once, for the run it was asked of", () => {
+  assert.deepEqual(failed(pending, RUN), { run: RUN, phase: undefined });
+  assert.equal(failed(pending, NEXT), pending);
+  assert.equal(failed(working, RUN), working);
 });

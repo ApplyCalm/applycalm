@@ -79,6 +79,14 @@ export function buttonsOf({ working, written, phase }: ButtonsWith): Buttons {
   return { submit: working ? "queue" : "send", stop: phase === undefined ? undefined : stop };
 }
 
+/**
+ * Whether a press on Stop is the later press of a double press that began on the button Stop took
+ * the place of. The page counts the presses of one such run of them (`detail`), and a key gives 0.
+ */
+export function slipped(detail: number, began: "submit" | "stop" | undefined): boolean {
+  return detail > 1 && began === "submit";
+}
+
 /** What the field's key handler reads from a key press. */
 export interface KeyPress {
   readonly key: string;

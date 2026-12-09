@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { PENDING_MS, pressed, seen, START, type StopPhase, waited } from "./stop-phase.ts";
+import { failed, PENDING_MS, pressed, seen, START, type StopPhase, waited } from "./stop-phase.ts";
 
 interface Stopping {
   readonly phase: StopPhase | undefined;
   /** The person pressed Stop. */
   readonly press: () => void;
+  /** The stop that press asked for failed. */
+  readonly fail: () => void;
 }
 
 /**
@@ -24,5 +26,6 @@ export function useStopPhase(run: string | undefined, working: boolean): Stoppin
   return {
     phase,
     press: () => setState((held) => pressed(seen(held, run, working), working)),
+    fail: () => setState((held) => failed(held, run)),
   };
 }

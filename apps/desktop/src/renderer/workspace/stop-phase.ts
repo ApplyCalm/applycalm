@@ -28,6 +28,11 @@ export function pressed(state: StopState, working: boolean): StopState {
 }
 
 /** The state once a pending Stop has waited its time. A wait whose phase has gone changes nothing. */
+/** The stop asked of `run` failed, so its button takes a press again at once. */
+export function failed(state: StopState, run: string | undefined): StopState {
+  return state.run === run && state.phase === "pending" ? { run, phase: undefined } : state;
+}
+
 export function waited(state: StopState): StopState {
   return state.phase === "pending" ? { run: state.run, phase: "timedOut" } : state;
 }

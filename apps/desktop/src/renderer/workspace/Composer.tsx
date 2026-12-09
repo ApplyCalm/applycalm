@@ -29,8 +29,8 @@ interface ComposerProps {
   readonly run?: string | undefined;
   /** The box takes pictures: "early" while the application takes none yet, and the box says so. */
   readonly attach?: "on" | "early";
-  /** The person's Stop, while the agent works. */
-  readonly onStop?: () => void;
+  /** The person's Stop, while the agent works. It fails when the stop could not be asked for. */
+  readonly onStop?: () => Promise<void>;
   /** Controls of the box's foot before its button, such as the agent picker. */
   readonly tools?: ReactNode;
 }

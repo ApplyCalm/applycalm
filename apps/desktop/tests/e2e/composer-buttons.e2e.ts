@@ -13,6 +13,7 @@ import type { Page } from "playwright-core";
 import { count } from "../../src/renderer/format.ts";
 import { PENDING_MS } from "../../src/renderer/workspace/stop-phase.ts";
 import { MESSAGE_MAX } from "../../src/shared/job.ts";
+import { SENT_MAX } from "../../src/shared/sent-job.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -24,7 +25,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { boxButtons, watchButton, watchedStates } from "./composer-buttons-steps.ts";
+import { boxButtons, watchButton, watchedStates, watchedTimes } from "./composer-buttons-steps.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import { firstTurnCalls, send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -199,14 +200,20 @@ void test(
       await send(page, say, LINK);
       const stop = page.getByRole("button", { name: stops, exact: true });
       await shown(stop, { timeout: STEP_MS });
-      const before = await page.evaluate(() => performance.now());
+      await page.evaluate(watchButton, stops);
       await stop.click({ timeout: STEP_MS });
       await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
       await page.screenshot({ path: join(shots, "en-dark-stopping.png") });
       await shown(page.getByTitle(stops, { exact: true }), { timeout: STEP_MS });
-      const waited = (await page.evaluate(() => performance.now())) - before;
-      // A timer may run a fraction of a millisecond early by the page's own clock.
-      assert.ok(waited >= PENDING_MS - 1, `Stop came back after ${waited} ms`);
+      // The page's own times of the two changes: off, and on again. The timer starts a moment
+      // before the page draws the first, and a loaded machine may run it late.
+      const states = await page.evaluate(watchedStates);
+      const times = await page.evaluate(watchedTimes);
+      const went = states.indexOf(`off | idle | still | ${say("composer.stopping")}`);
+      assert.equal(states[went + 1], `on | idle | still | ${stops}`, states.join("\n"));
+      const waited = (times[went + 1] ?? 0) - (times[went] ?? 0);
+      assert.ok(waited >= PENDING_MS - 50, `Stop came back after ${waited} ms`);
+      assert.ok(waited < PENDING_MS + 5000, `Stop came back after ${waited} ms`);
       assert.deepEqual(await buttons(page, say), [on(stops)]);
       assert.equal(await page.getByText(say("run.ended.byPerson")).count(), 0);
       await stop.click({ timeout: STEP_MS });
@@ -217,6 +224,94 @@ void test(
     } finally {
       // A test that failed before its cue leaves no stop held.
       writeFileSync(lands, "");
+      await app.close();
+    }
+  },
+);
+
+// Queue gives way to Stop where the pointer is, so the second press of a double press would end
+// the run the person meant to write to.
+void test(
+  "a second press right after Queue, which lands where Stop now stands, stops nothing",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("composer-buttons-twice");
+    const lands = join(userData, "stop-lands");
+    const turns = [{ calls: firstTurnCalls(FORM).slice(0, 1), waits: true, stopsWhen: lands }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    const stops = say("composer.stop");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: stops, exact: true });
+      await shown(stop, { timeout: STEP_MS });
+      await field(page, say).fill(WORDS.en);
+      const queue = page.getByRole("button", { name: say("composer.queue") });
+      await shown(queue);
+      await queue.dblclick();
+      // A Stop that took the press would be off at once, and its stop is held.
+      await shown(stop);
+      assert.deepEqual(await buttons(page, say), [on(stops)]);
+      assert.equal(await field(page, say).inputValue(), "");
+      // A press of its own is taken.
+      await stop.click();
+      await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
+      writeFileSync(lands, "");
+      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+    } finally {
+      // A test that failed before its cue leaves no stop held.
+      writeFileSync(lands, "");
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "the app quits while a pressed Stop still waits for its run, which a test holds without a cue",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("composer-buttons-quit");
+    const lands = join(userData, "stop-never-lands");
+    const turns = [{ calls: firstTurnCalls(FORM).slice(0, 1), waits: true, stopsWhen: lands }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+      await shown(stop, { timeout: STEP_MS });
+      await stop.click({ timeout: STEP_MS });
+      await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
+    } finally {
+      // Closing fails the test when the app is still running 10 seconds after it was told to quit.
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "the box of a new application says why its button is off for a message past its limit",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("composer-buttons-new"), {
+      language: "en",
+      appearance: "light",
+    });
+    const say = messagesOf("en");
+    const sends = say("composer.send");
+    try {
+      const { page } = app;
+      await shown(field(page, say), { timeout: STEP_MS });
+      assert.deepEqual(await buttons(page, say), [{ name: sends, off: true, says: sends }]);
+      await field(page, say).fill("a".repeat(SENT_MAX + 1));
+      const long = say("composer.off.long", { max: count(SENT_MAX, "en") });
+      assert.deepEqual(await buttons(page, say), [{ name: sends, off: true, says: long }]);
+      await field(page, say).fill(LINK);
+      assert.deepEqual(await buttons(page, say), [on(sends)]);
+    } finally {
       await app.close();
     }
   },

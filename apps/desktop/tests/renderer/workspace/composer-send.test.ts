@@ -7,6 +7,7 @@ import {
   enterDoes,
   offReasonOf,
   sendStateOf,
+  slipped,
   writtenIn,
 } from "../../../src/renderer/workspace/composer-send.ts";
 
@@ -124,4 +125,17 @@ void test("an Enter that belongs to an input method is left to it", () => {
 
 void test("a held Enter sends once and writes no line after it", () => {
   assert.equal(enterDoes({ ...ENTER, repeat: true }), "nothing");
+});
+
+void test("the second press of a double press that began on the send or queue button is no Stop", () => {
+  assert.equal(slipped(2, "submit"), true);
+  assert.equal(slipped(3, "submit"), true);
+});
+
+void test("a press of its own on Stop counts, by the pointer or by a key, and so does a double press on Stop", () => {
+  assert.equal(slipped(1, "submit"), false);
+  assert.equal(slipped(0, "submit"), false);
+  assert.equal(slipped(1, undefined), false);
+  assert.equal(slipped(2, "stop"), false);
+  assert.equal(slipped(2, undefined), false);
 });
