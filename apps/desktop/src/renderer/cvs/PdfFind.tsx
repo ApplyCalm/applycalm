@@ -9,9 +9,10 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { textItemsOf } from "@applycalm/resume-engine/pdf-lines";
 import type { PDFDocumentProxy } from "@applycalm/resume-engine/pdf-view";
 import { FOCUS, IconButton } from "@applycalm/ui";
-import { pdfFindIncludes, pdfPageText } from "./pdf-find.ts";
+import { pdfFindHits } from "./pdf-find.ts";
 
 // The longest phrase the field takes, as the thread's find.
 const LONGEST = 200;
@@ -23,8 +24,11 @@ type Found =
   | { readonly query: string; readonly pages: readonly number[] }
   | { readonly query: string; readonly failed: true };
 
-/** Reads each page's text for `query` once the typing settles, and gives the pages that hold it. */
-function useFoundPages(pdf: PDFDocumentProxy, query: string): Found | undefined {
+/**
+ * Reads each page's text for `query` once the typing settles, and gives the pages that hold it, by
+ * the same reading that marks the words. A new search forgets the last, so a failure is not shown again.
+ */
+function useFoundPages(pdf: PDFDocumentProxy, query: string) {
   const [found, setFound] = useState<Found | undefined>(undefined);
   useEffect(() => {
     if (query.trim() === "") return undefined;
@@ -34,7 +38,7 @@ function useFoundPages(pdf: PDFDocumentProxy, query: string): Found | undefined 
       for (let at = 0; at < pdf.numPages; at++) {
         const { items } = await (await pdf.getPage(at + 1)).getTextContent();
         if (!live) return;
-        if (pdfFindIncludes(pdfPageText(items), query)) pages.push(at);
+        if (pdfFindHits(textItemsOf(items), query).includes(true)) pages.push(at);
       }
       setFound({ query, pages });
     };
@@ -50,7 +54,10 @@ function useFoundPages(pdf: PDFDocumentProxy, query: string): Found | undefined 
       clearTimeout(timer);
     };
   }, [pdf, query]);
-  return found?.query === query ? found : undefined;
+  return {
+    found: found?.query === query ? found : undefined,
+    forget: (): void => setFound(undefined),
+  };
 }
 
 /**
@@ -66,7 +73,7 @@ export function usePdfFind(
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   const field = useRef<HTMLInputElement>(null);
-  const found = useFoundPages(pdf, query);
+  const { found, forget } = useFoundPages(pdf, query);
   const pages = found !== undefined && "pages" in found ? found.pages : [];
   const first = pages[0];
   // Only a new first match moves the view, and not each draw of the pages.
@@ -86,6 +93,7 @@ export function usePdfFind(
     searching: query.trim() !== "" && found === undefined,
     failed: found !== undefined && "failed" in found,
     search: (next: string): void => {
+      forget();
       setQuery(next);
       setAt(0);
     },
@@ -103,6 +111,7 @@ export function usePdfFind(
     },
     close: (): void => {
       view.current?.focus({ preventScroll: true });
+      forget();
       setOpen(false);
       setQuery("");
       setAt(0);
@@ -158,7 +167,7 @@ export function PdfFind({ find }: { readonly find: Find }) {
         />
         <div className="absolute end-1 flex items-center gap-1">
           <Count find={find} />
-          {find.query === "" ? null : (
+          {find.query.trim() === "" ? null : (
             <IconButton
               icon={ChevronDown}
               name={t("pdf.nextMatch")}

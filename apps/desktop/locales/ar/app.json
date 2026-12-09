@@ -270,6 +270,7 @@
     "zoomOut": "تصغير",
     "zoomIn": "تكبير",
     "fitWidth": "ملاءمة العرض",
+    "zoomed": "{{percent}}، ملاءمة العرض",
     "find": "ابحث في ملف PDF",
     "nextMatch": "الصفحة المطابقة التالية",
     "searching": "جارٍ البحث…",

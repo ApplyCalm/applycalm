@@ -9,6 +9,7 @@
     "./diff": "./src/diff.ts",
     "./docx": "./src/docx.ts",
     "./extract": "./src/extract.ts",
+    "./pdf-lines": "./src/pdf-lines.ts",
     "./print": "./src/print.ts",
     "./pdf-view": "./src/pdf-view.ts"
   },

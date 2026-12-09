@@ -270,6 +270,7 @@
     "zoomOut": "Zoom out",
     "zoomIn": "Zoom in",
     "fitWidth": "Fit width",
+    "zoomed": "{{percent}}, Fit width",
     "find": "Find in PDF",
     "nextMatch": "Next matching page",
     "searching": "Searching…",
