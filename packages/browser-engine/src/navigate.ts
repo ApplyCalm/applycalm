@@ -107,8 +107,11 @@ async function load(page: WebContents, address: string, limit: number): Promise<
   }
 }
 
-/** `navigateTab` with a load that ends at `limit` milliseconds, which tests set short. */
-export function navigateWithin(limit: number) {
+/**
+ * `navigateTab` with a load that ends at `limit` milliseconds, which tests set short. With
+ * `filling`, the hosts the person confirmed, the tab opens only the job link and pages on them.
+ */
+export function navigateWithin(limit: number, filling?: readonly string[]) {
   // A move takes its turn with the reads and acts, so it decides from the latest read and no act
   // runs while the tab leaves the page.
   return (page: WebContents, reader: PageReader, jobLink: string, target: Target) =>
@@ -117,6 +120,7 @@ export function navigateWithin(limit: number) {
         jobLink,
         links: reader.links(),
         namedHosts: reader.namedHosts(),
+        ...(filling === undefined ? {} : { filling }),
       });
       if (decision.verdict === "refuse") return { refused: decision.reason };
       // A page the agent opens may send the form of a tab its site opened, which needs a new press.

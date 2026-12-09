@@ -95,6 +95,8 @@ const NAVIGATE_REFUSALS = {
     "A site's home address has a scheme and a host only, such as https://orchard-lane.example, with no path, query or port.",
   unnamed_host:
     "No page of this application named that host. Open the job link, or a link of a read that leads there.",
+  unconfirmed_host:
+    "While you fill, ApplyCalm opens only the job link and pages on the site the person confirmed, and that page is on another host, so the tab stays where it was. Call ac_handoff with site_not_confirmed, telling the person where the form goes on, and end your turn.",
   download:
     "That address answers with a file, not a page, so the tab stays on the page it was on. Once the job is recorded, ApplyCalm saves the file in the application's downloads folder, which no upload may use.",
   page_asks_to_stay:

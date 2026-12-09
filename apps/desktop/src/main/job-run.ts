@@ -84,6 +84,11 @@ export interface TurnScope {
   readonly link: string;
   readonly turn: Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | "pictures">;
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
+  /**
+   * A fill turn's mark: it holds the profile, so its tab opens the job link and pages on the hosts
+   * the person confirmed, and no other (ARCHITECTURE §4.4).
+   */
+  readonly staysOnSite?: true;
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */

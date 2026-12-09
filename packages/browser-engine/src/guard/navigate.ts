@@ -15,9 +15,19 @@ export interface PageLinks {
   readonly links: ReadonlyMap<string, string>;
   /** The hosts that a link of an earlier snapshot of this application, or a confirmed site, named. */
   readonly namedHosts: readonly string[];
+  /**
+   * While the agent fills a form, the hosts the person confirmed for the application: the tab
+   * opens the job link and pages on these hosts, matched exactly, and no other (§4.4).
+   */
+  readonly filling?: readonly string[];
 }
 
-export type NavigateRefusal = "unknown_link" | "not_web" | "not_a_home_address" | "unnamed_host";
+export type NavigateRefusal =
+  | "unknown_link"
+  | "not_web"
+  | "not_a_home_address"
+  | "unnamed_host"
+  | "unconfirmed_host";
 
 export type NavigateDecision =
   | { readonly verdict: "allow"; readonly address: string }
@@ -71,7 +81,10 @@ export function decideNavigate(target: Target, page: PageLinks): NavigateDecisio
   if (found.verdict === "refuse") return found;
   const url = parsed(found.address);
   if (url === undefined || !isWeb(url)) return refuse("not_web");
-  if (target.kind === "site-home" && !isNamed(url.hostname.replace(/\.$/, ""), page))
-    return refuse("unnamed_host");
+  const host = url.hostname.replace(/\.$/, "");
+  if (target.kind === "site-home" && !isNamed(host, page)) return refuse("unnamed_host");
+  // The fill turn holds the profile, so it follows no link off the site the person confirmed.
+  if (target.kind !== "job-link" && page.filling !== undefined && !page.filling.includes(host))
+    return refuse("unconfirmed_host");
   return { verdict: "allow", address: url.href };
 }
