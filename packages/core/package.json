@@ -22,6 +22,7 @@
     "./saved-answers": "./src/saved-answers.ts",
     "./messages": "./src/messages.ts",
     "./attachments": "./src/attachments.ts",
+    "./picture-kind": "./src/picture-kind.ts",
     "./downloads": "./src/downloads.ts",
     "./held-forms": "./src/held-forms.ts",
     "./private-file": "./src/private-file.ts",

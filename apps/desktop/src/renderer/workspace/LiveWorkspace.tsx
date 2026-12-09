@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
+import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useLanguage } from "../i18n.ts";
@@ -14,6 +15,7 @@ import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { Feed } from "./Feed.tsx";
 import { type Control, LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
+import type { DraftPicture } from "./picture-draft.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Application, Status } from "../preview/model.ts";
 import { type FitPick, FitPickContext, type RunActions, RunActionsContext } from "./run-actions.ts";
@@ -78,7 +80,27 @@ const actionsFor = (application: string): RunActions => ({
   },
   showCvFile: () => window.applycalm.showCvFile(application),
   openEmailDraft: () => window.applycalm.openEmailDraft(application),
+  picture: (id) => window.applycalm.jobPicture({ application, picture: id }),
 });
+
+/**
+ * Sends the box's message. With pictures, the answer says whether the main process kept them, and
+ * why not when it kept none.
+ */
+function sent(application: string, text: string, pictures: readonly DraftPicture[]) {
+  if (pictures.length === 0) {
+    void window.applycalm.sendJobMessage({ application, text });
+    return undefined;
+  }
+  const sending = pictures.map(({ name, bytes }) => ({ name, bytes }));
+  return window.applycalm
+    .sendJobPictures({ application, text, pictures: sending })
+    .then((answer): PictureRefusal | undefined => {
+      if (answer.kept) return undefined;
+      const { reason, picture } = answer;
+      return picture === undefined ? { reason } : { reason, picture };
+    });
+}
 
 /**
  * Keeps the person's move. An application moved out of work opens its record (Questions 16),
@@ -184,9 +206,8 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 working={view?.working === true}
                 off={view === undefined}
                 canSend={sendable}
-                onSend={(text) => {
-                  void window.applycalm.sendJobMessage({ application: id, text });
-                }}
+                onSend={(text, pictures) => sent(id, text, pictures)}
+                attach={view?.takesPictures === true ? "on" : "early"}
                 onStop={() => {
                   void window.applycalm.stopJob(id);
                 }}

@@ -20,6 +20,7 @@ import type {
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
+import type { PictureAsk, PicturedMessage, PicturesAnswer } from "./job-pictures.ts";
 import type {
   CertificationInput,
   ContactInput,
@@ -120,6 +121,8 @@ export const CHANNELS = {
   sendHeldForm: "job:send-held-form",
   answerQuestion: "job:answer-question",
   sendJobMessage: "job:message",
+  sendJobPictures: "job:message-pictures",
+  jobPicture: "job:picture",
   moveApplication: "applications:move",
   getRecord: "applications:record",
   checkPosting: "applications:check-posting",
@@ -245,6 +248,13 @@ export interface ApplyCalmBridge {
    * works or a card waits on the person: the next turn reads it then.
    */
   readonly sendJobMessage: (message: AgentMessage) => Promise<void>;
+  /**
+   * Keeps a message with the pictures attached to it, all or none, and goes on as after any
+   * message. Gives why when the pictures are refused.
+   */
+  readonly sendJobPictures: (message: PicturedMessage) => Promise<PicturesAnswer>;
+  /** One picture of an application's feed, as an address the page draws, or null when it is gone. */
+  readonly jobPicture: (ask: PictureAsk) => Promise<string | null>;
   /**
    * The person's Mark as applied or "Move to". A move out of work stops the agent's turn first,
    * so its end cannot change the status the person chose. Gives whether the move was kept, as a

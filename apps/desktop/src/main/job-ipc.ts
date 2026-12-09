@@ -2,10 +2,11 @@
 // (rule 26), and the page names an application only by its id.
 import { type AgentChoice, agentChoiceOf, changeAgent } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound, AT_WORK, listApplications } from "@applycalm/core/applications";
+import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { handBack } from "@applycalm/core/fill";
 import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
-import { keepMessage, messagesOf, startsOnMessage } from "@applycalm/core/messages";
+import { keepMessage, startsOnMessage } from "@applycalm/core/messages";
 import { answerQuestion } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
@@ -34,6 +35,11 @@ import {
   SiteAnswerSchema,
   type StartJobResult,
 } from "../shared/job.ts";
+import {
+  PictureAskSchema,
+  type PicturedMessage,
+  PicturedMessageSchema,
+} from "../shared/job-pictures.ts";
 import { type Move, MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
 import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
@@ -43,6 +49,7 @@ import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
 import { messagesTo } from "./job-next.ts";
 import { openEmailDraft } from "./job-pack.ts";
+import { keptPictures, pictureAddress } from "./job-pictures.ts";
 import type { JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { PostingWatch } from "./posting-watch.ts";
@@ -82,7 +89,7 @@ const storedJob = (id: number) =>
       title,
     }));
     const due = yield* dueTurn(id);
-    const messages = yield* messagesOf(id);
+    const messages = yield* shownMessages(id);
     const picked = yield* agentChoiceOf(id);
     return {
       application: found,
@@ -91,6 +98,7 @@ const storedJob = (id: number) =>
       cvs,
       due,
       messages,
+      takesPictures: yield* takesPictures(id),
       picked,
     };
   });
@@ -119,6 +127,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
     personsTab: runs.personsTab(id),
     fillDue: stored.due === "fill",
     messages: stored.messages,
+    takesPictures: stored.takesPictures,
     heldOpen: held.open(id),
     agent: { account, model, effort, serviceTier },
   };
@@ -180,19 +189,43 @@ async function handedBack(services: JobServices, id: number): Promise<void> {
 }
 
 /**
- * Keeps what the person wrote to the agent. While no turn works, the turn the application is due
- * starts and reads it, as Try again does. A fill starts nothing, since the tab is the person's
- * until their Hand back (ARCHITECTURE §4.3), and while a card waits on the person no turn is due:
+ * What follows a message the person wrote to the agent, once it is kept. While no turn works, the
+ * turn the application is due starts and reads it, as Try again does. A fill starts nothing, since
+ * the tab is the person's until their Hand back (ARCHITECTURE §4.3), and while a card waits on the person no turn is due:
  * the next turn reads the message then (Questions 19). A search starts nothing either: it reads
  * the starting words alone, and the person's Try again repeats it (owner, 2026-12-08). Only a
  * search that never began starts, as after a quit before it, since no Try again shows then.
  */
-async function messaged(services: JobServices, { application, text }: AgentMessage) {
-  const id = Number(application);
-  await services.workspace(keepMessage(id, text));
+async function afterMessage(services: JobServices, id: number): Promise<void> {
   services.changed(id);
   if (services.runs.working(id)) return;
   if (await services.workspace(startsOnMessage(id))) await again(services, id);
+}
+
+async function messaged(services: JobServices, { application, text }: AgentMessage) {
+  const id = Number(application);
+  await services.workspace(keepMessage(id, text));
+  await afterMessage(services, id);
+}
+
+/** Keeps a message with its pictures. One whose pictures are refused is no message at all. */
+async function messagedWithPictures(services: JobServices, message: PicturedMessage) {
+  const kept = await keptPictures(services.workspace, services.files.folder, message);
+  if (kept.kept) await afterMessage(services, Number(message.application));
+  return kept;
+}
+
+function serveMessages(window: BrowserWindow, services: JobServices): void {
+  handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
+    messaged(services, message),
+  );
+  handle(window, CHANNELS.sendJobPictures, PicturedMessageSchema, (message) =>
+    messagedWithPictures(services, message),
+  );
+  // A picture goes to the app's own page alone, and only one of the application it names.
+  handle(window, CHANNELS.jobPicture, PictureAskSchema, (ask) =>
+    pictureAddress(services.workspace, services.files.folder, ask),
+  );
 }
 
 /**
@@ -346,8 +379,6 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
     answeredQuestion(services, answering, given),
   );
-  handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
-    messaged(services, message),
-  );
+  serveMessages(window, services);
   serveRecord(window, services, moves);
 }

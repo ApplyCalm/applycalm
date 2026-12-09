@@ -16,7 +16,7 @@ const named = (runs: readonly JobRun[], link: string | null, working = false): J
   return {
     ...shown,
     application: { ...shown.application, company: null, role: null, route: null, sourceUrl: link },
-    messages: [{ text: SENT, sentAt: at(0) }],
+    messages: [{ text: SENT, sentAt: at(0), pictures: [] }],
   };
 };
 

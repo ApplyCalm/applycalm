@@ -4,24 +4,20 @@
 // the person confirmed the site reads one (PROGRESS, Questions 68).
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { Data, Effect, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { statusOf } from "./applications.ts";
 import { readyForCv } from "./fit.ts";
 import { keepMessage, toldMessages } from "./messages.ts";
+import {
+  PICTURE_BYTES_MAX,
+  PICTURE_NAME_MAX,
+  PictureKind,
+  pictureKind,
+  PICTURES_BYTES_MAX,
+  PICTURES_MAX,
+} from "./picture-kind.ts";
 import { isMissing, writePrivateFile } from "./private-file.ts";
-
-export const PictureKind = Schema.Literals(["gif", "jpeg", "png", "webp"]);
-export type PictureKind = typeof PictureKind.Type;
-
-/** The most bytes of one picture, which is T3 Code's limit for an image. */
-export const PICTURE_BYTES_MAX = 10 * 1024 * 1024;
-/** The most characters of a picture's name, as of a file's the CV import takes. */
-export const PICTURE_NAME_MAX = 255;
-// Each turn is a new thread, so it is sent every picture of its application again. These two keep
-// that small, and are ApplyCalm's own.
-export const PICTURES_BYTES_MAX = 20 * 1024 * 1024;
-export const PICTURES_MAX = 20;
 
 /** A picture as the person sent it. Its name says nothing of what it is. */
 export interface SentPicture {
@@ -40,32 +36,17 @@ export interface ToldPicture extends SentPicture {
  */
 export class PictureRefused extends Data.TaggedError("PictureRefused")<{
   readonly reason: "kind" | "size" | "name" | "count" | "total" | "early";
-  readonly name?: string;
+  /** The name of the picture that is the reason. An error's own `name` says what kind it is. */
+  readonly picture?: string;
 }> {}
-
-const starts = (bytes: Uint8Array, head: readonly number[], at = 0) =>
-  head.every((byte, index) => bytes[at + index] === byte);
-const GIF = [0x47, 0x49, 0x46, 0x38];
-const RIFF = [0x52, 0x49, 0x46, 0x46];
-const WEBP = [0x57, 0x45, 0x42, 0x50];
-
-/** The kind of picture `bytes` start as, or null for anything else. Only its first bytes are read. */
-export function pictureKind(bytes: Uint8Array): PictureKind | null {
-  if (starts(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "png";
-  if (starts(bytes, [0xff, 0xd8, 0xff])) return "jpeg";
-  if (starts(bytes, GIF) && (bytes[4] === 0x37 || bytes[4] === 0x39) && bytes[5] === 0x61)
-    return "gif";
-  if (starts(bytes, RIFF) && starts(bytes, WEBP, 8)) return "webp";
-  return null;
-}
 
 const checked = ({ name, bytes }: SentPicture) =>
   Effect.gen(function* () {
     if (name.length > PICTURE_NAME_MAX) return yield* new PictureRefused({ reason: "name" });
     if (bytes.length > PICTURE_BYTES_MAX)
-      return yield* new PictureRefused({ reason: "size", name });
+      return yield* new PictureRefused({ reason: "size", picture: name });
     const kind = pictureKind(bytes);
-    if (kind === null) return yield* new PictureRefused({ reason: "kind", name });
+    if (kind === null) return yield* new PictureRefused({ reason: "kind", picture: name });
     return { name, bytes, kind };
   });
 
@@ -93,14 +74,21 @@ const room = (application: number, more: readonly SentPicture[]) =>
 const fileOf = (dir: string, id: number, kind: PictureKind) => join(dir, `${id}.${kind}`);
 
 /**
- * The folder of the pictures of `application` in `workspace`, or null before it is ready for one.
- * It is outside the application's own folder, any file of which the upload tool may put in a form
- * of a confirmed site (ARCHITECTURE §4): whether a picture may go there is the owner's to say.
+ * The folder of the pictures of `application` in `workspace`. It is outside the application's own
+ * folder, any file of which the upload tool may put in a form of a confirmed site (ARCHITECTURE
+ * §4): whether a picture may go there is the owner's to say.
  */
+const folderOf = (workspace: string, application: number) =>
+  join(workspace, "attachments", String(application));
+
+/** Whether a message of `application` may hold a picture, and a turn of it be told one. */
+export const takesPictures = readyForCv;
+
+/** The folder of the pictures of `application`, or null before it is ready for one. */
 const picturesFolder = (workspace: string, application: number) =>
   Effect.gen(function* () {
-    if (!(yield* readyForCv(application))) return null;
-    return join(workspace, "attachments", String(application));
+    if (!(yield* takesPictures(application))) return null;
+    return folderOf(workspace, application);
   });
 
 /**
@@ -188,6 +176,67 @@ export const toldPictures = (workspace: string, application: number) =>
       }),
     );
     return read.filter((picture) => picture !== null);
+  });
+
+const Sent = Schema.Struct({ id: Schema.Int, text: Schema.String, sentAt: Schema.String });
+const Named = Schema.Struct({ message: Schema.Int, id: Schema.Int, name: Schema.String });
+
+/**
+ * The messages the person sent about `application` as its feed shows them, the first first, each
+ * with the pictures attached to it. No picture's bytes are read.
+ */
+export const shownMessages = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* statusOf(application);
+    const sent = SqlSchema.findAll({
+      Request: Schema.Int,
+      Result: Sent,
+      execute: (key) => sql`
+        SELECT id, text, sent_at AS sentAt FROM messages WHERE application_id = ${key} ORDER BY id
+      `,
+    });
+    const named = SqlSchema.findAll({
+      Request: Schema.Int,
+      Result: Named,
+      execute: (key) => sql`
+        SELECT a.message_id AS message, a.id, a.name
+        FROM attachments a JOIN messages m ON m.id = a.message_id
+        WHERE m.application_id = ${key} ORDER BY a.id
+      `,
+    });
+    const pictures = yield* named(application);
+    return (yield* sent(application)).map(({ id: message, text, sentAt }) => ({
+      text,
+      sentAt,
+      pictures: pictures
+        .filter((picture) => picture.message === message)
+        .map(({ id, name }) => ({ id, name })),
+    }));
+  });
+
+/**
+ * Picture `id` for the person's own page, or null when it is no picture of `application` or its
+ * file is gone. It is theirs to see whether or not a turn is told it.
+ */
+export const shownPicture = (workspace: string, application: number, id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ kind: PictureKind }),
+      execute: (key) => sql`
+        SELECT a.kind FROM attachments a JOIN messages m ON m.id = a.message_id
+        WHERE a.id = ${key} AND m.application_id = ${application}
+      `,
+    });
+    const found = yield* find(id);
+    if (Option.isNone(found)) return null;
+    const { kind } = found.value;
+    const bytes = yield* Effect.promise(() =>
+      fileBytes(fileOf(folderOf(workspace, application), id, kind)),
+    );
+    return bytes === null ? null : { kind, bytes };
   });
 
 /**

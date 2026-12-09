@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { decideAct, type Element } from "@applycalm/browser-engine/guard/act";
 import { addApplication, applicationFolder, recordJob } from "@applycalm/core/applications";
-import { keepPictures } from "@applycalm/core/attachments";
+import { keepPictures, shownMessages } from "@applycalm/core/attachments";
 import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, dueTurn, proposeCv } from "@applycalm/core/fit";
 import { addEntry } from "@applycalm/core/profile";
@@ -25,6 +25,7 @@ import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
 import { emailTurnScope, packTurnScope } from "../../src/main/job-pack.ts";
+import { keptPictures, pictureAddress } from "../../src/main/job-pictures.ts";
 import type { TurnScope } from "../../src/main/job-run.ts";
 import { tailoringTurn } from "../../src/main/job-tailor.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
@@ -232,4 +233,68 @@ void test("once the site's yes is taken back, the job turn is sent no picture an
     assert.doesNotMatch(`${job.turn.prompt}${job.turn.task}`, /picture|question-on-the-form/i);
     // The person's message is theirs to read in any turn. Its picture is not.
     assert.match(job.turn.task, /The form asks this/);
+  }));
+
+void test("the page's message is kept with its pictures, and what refuses them comes back as its reason", () =>
+  inFolder(async (folder, workspace) => {
+    const { application } = await ready(folder, workspace, ON_SITE);
+    const sent = { application: String(application), text: ASKS, pictures: [PICTURE] };
+    assert.deepEqual(await keptPictures(workspace, folder, sent), { kept: true });
+    assert.deepEqual(
+      (await workspace(shownMessages(application))).map(({ text, pictures }) => ({
+        text,
+        pictures,
+      })),
+      [{ text: ASKS, pictures: [{ id: 1, name: NAME }] }],
+    );
+    // A CV is no picture, whatever the page says of it.
+    const cv = { name: "cv.png", bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]) };
+    assert.deepEqual(await keptPictures(workspace, folder, { ...sent, pictures: [PICTURE, cv] }), {
+      kept: false,
+      reason: "kind",
+      picture: "cv.png",
+    });
+    assert.equal((await workspace(shownMessages(application))).length, 1);
+  }));
+
+void test("before the site is confirmed the page's pictures are refused as too early, and its words are not kept", () =>
+  inFolder(async (folder, workspace) => {
+    const application = await workspace(
+      addApplication({
+        company: null,
+        roleTitle: null,
+        location: null,
+        sourceUrl: LINK,
+        status: "in_progress",
+      }),
+    );
+    const sent = { application: String(application), text: ASKS, pictures: [PICTURE] };
+    assert.deepEqual(await keptPictures(workspace, folder, sent), { kept: false, reason: "early" });
+    assert.deepEqual(await workspace(shownMessages(application)), []);
+  }));
+
+void test("pictures sent to an application that is gone fail, as any message to it does", () =>
+  inFolder(async (folder, workspace) => {
+    const sent = { application: "41", text: ASKS, pictures: [PICTURE] };
+    await assert.rejects(keptPictures(workspace, folder, sent), /ApplicationNotFound/);
+  }));
+
+void test("the page is given its application's picture as an address of the kind its bytes had, and no other's", () =>
+  inFolder(async (folder, workspace) => {
+    const { application } = await ready(folder, workspace, ON_SITE);
+    const other = await ready(folder, workspace, BY_EMAIL);
+    await workspace(keepPictures(folder, application, ASKS, [PICTURE]));
+    const mine = { application: String(application), picture: 1 };
+    assert.equal(
+      await pictureAddress(workspace, folder, mine),
+      `data:image/png;base64,${Buffer.from(PICTURE.bytes).toString("base64")}`,
+    );
+    assert.equal(await pictureAddress(workspace, folder, { ...mine, picture: 2 }), null);
+    assert.equal(
+      await pictureAddress(workspace, folder, {
+        application: String(other.application),
+        picture: 1,
+      }),
+      null,
+    );
   }));

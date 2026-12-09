@@ -351,8 +351,19 @@ export const JobViewSchema = Schema.Struct({
   personsTab: Schema.Boolean,
   /** Whether the fill turn is due, which Hand back starts while no turn works. */
   fillDue: Schema.Boolean,
-  /** What the person wrote to the agent, the first first, each with when they sent it. */
-  messages: Schema.Array(Schema.Struct({ text: Schema.String, sentAt: Schema.String })),
+  /**
+   * What the person wrote to the agent, the first first, each with when they sent it and the
+   * pictures they attached to it, by number and name. A picture's bytes are asked for one by one.
+   */
+  messages: Schema.Array(
+    Schema.Struct({
+      text: Schema.String,
+      sentAt: Schema.String,
+      pictures: Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String })),
+    }),
+  ),
+  /** Whether a message may hold a picture now: the job, its route and its site are ready. */
+  takesPictures: Schema.Boolean,
   /** The ids of the forms its tabs hold, or Send it let go and that have not reached their site. */
   heldOpen: Schema.Array(Schema.String),
   /** The agent its next turn runs with: the person's pick, or Settings' while there is none. */
