@@ -39,7 +39,7 @@ export const CvProposal = Schema.Struct({
 });
 export type CvProposal = typeof CvProposal.Type;
 
-/** The application's job is not recorded yet, so there is no fit to show the CV with. */
+/** The application's job is not recorded yet, so there is no job to propose a CV for. */
 export class JobNotRecorded extends Data.TaggedError("JobNotRecorded")<{ readonly id: number }> {}
 
 /** The run has proposed no route yet, so the CV would have no way to be sent. */

@@ -46,6 +46,7 @@ import {
   KESTREL,
   JOB,
   FIT,
+  LATER_FIT,
   ROLE,
   KEPT_OUT,
   cvOf,
@@ -129,13 +130,14 @@ void test("a CV that is not the person's, or a job not read yet, is refused, and
 
 void test("while a fit card or a site question waits on the person, the run proposes no CV", () =>
   inFolder(async (folder) => {
-    const { runId, maps, support } = await recorded(folder);
+    const { application, runId, maps, support } = await recorded(folder);
     await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
     const again = await failure(
       folder,
-      proposeCv(runId, { cv: support, reasons: REASONS, fit: FIT }),
+      proposeCv(runId, { cv: support, reasons: REASONS, fit: LATER_FIT }),
     );
     assert.ok(again instanceof FitOpen);
+    assert.deepEqual(await run(storageLayer(folder), jobFit(application)), FIT);
 
     const other = await inSecond(folder);
     const asked = await failure(
@@ -362,10 +364,11 @@ void test("once the person chose a CV or skipped, the run proposes no other, and
     await atTime(folder, NOW, skipFit(application));
     const skipped = await failure(
       folder,
-      proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }),
+      proposeCv(runId, { cv: maps, reasons: REASONS, fit: LATER_FIT }),
     );
     assert.ok(skipped instanceof FitAnswered);
     assert.deepEqual(await columns(folder), [{ status: "archived", cv: null }]);
+    assert.deepEqual(await run(storageLayer(folder), jobFit(application)), FIT);
 
     const other = await recorded(folder);
     await atTime(folder, NOW, proposeCv(other.runId, { cv: support, reasons: REASONS, fit: FIT }));

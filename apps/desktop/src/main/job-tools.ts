@@ -17,6 +17,7 @@ import type { SearchScope } from "./job-search.ts";
 import type { StoppedBy } from "./job-turn-end.ts";
 import { type ProviderAsk, setupOf } from "./run-agent.ts";
 import type { TurnEnds } from "./turn-ends.ts";
+import { oneReach } from "./turn-reach.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
 const TOOL_TIMEOUT_SEC = 120;
@@ -76,9 +77,11 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   const { application, run } = scope;
   // A turn that drives the tab moves it only while the tab is still the agent's.
   const mayDrive = () => made.owner?.owner.agentMay();
+  const reach = oneReach();
   // A turn that uses the tab drops every form still held, as each keeps the tab loading and holds
   // its reads (§4.4).
   const browser = async () => {
+    reach("browser");
     dropForms();
     return browserRun(options, await runs.readerFor(application), scope, mayDrive);
   };
@@ -88,6 +91,8 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
     );
   }
   const helpers = () => {
+    reach("helpers");
+    if (made.helpers !== undefined) return made.helpers;
     const runner = createHelperRunner({
       workspace: options.workspace,
       folder: options.folder,

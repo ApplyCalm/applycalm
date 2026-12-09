@@ -24,6 +24,8 @@ export const JOB = {
   description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
 };
 export const FIT = { strengths: ["Five years of map front ends"], gaps: ["No Vue 3"] };
+/** A fit unlike FIT, which a refused second proposal must not keep. */
+export const LATER_FIT = { strengths: ["Led a team of four"], gaps: ["No WebGL"] };
 export const ROLE: Entry = {
   type: "role",
   org: "Lumen Atlas",
