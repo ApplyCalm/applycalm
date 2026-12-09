@@ -66,6 +66,68 @@ export function pictureOf(name: string, bytes: Uint8Array): ReadPicture | Pictur
   return kind === null ? { reason: "kind", picture: name } : { name, kind, bytes };
 }
 
+/** A draft as files join it one at a time. */
+interface Joining<P> {
+  readonly held: () => readonly { readonly bytes: Uint8Array }[];
+  readonly join: (picture: P) => void;
+}
+
+async function joined<F extends Unread, P extends ReadPicture>(
+  file: F,
+  draft: Joining<P>,
+  read: (file: F) => Promise<P | PictureRefusal>,
+): Promise<PictureRefusal | undefined> {
+  const picture = await read(file);
+  if ("reason" in picture) return picture;
+  // Another picture may have joined while this one was read.
+  const sized = { name: picture.name, size: picture.bytes.length };
+  const why = fitting(draft.held(), [sized]).refused;
+  if (why === undefined) draft.join(picture);
+  return why;
+}
+
+/**
+ * Reads `files` one after another, and joins each that is a picture and fits what the draft holds
+ * by then, so a file that is none takes no picture's place. It gives why the first one left out
+ * was. A file too large is refused by its size, before any of it is read.
+ */
+export async function joinEach<F extends Unread, P extends ReadPicture>(
+  files: readonly F[],
+  draft: Joining<P>,
+  read: (file: F) => Promise<P | PictureRefusal>,
+): Promise<PictureRefusal | undefined> {
+  let refused: PictureRefusal | undefined;
+  for (const file of files) {
+    const unread = fitting(draft.held(), [file]).refused;
+    // One read at a time: each file is fitted to the pictures read before it.
+    const why = unread ?? (await joined(file, draft, read));
+    refused ??= why;
+  }
+  return refused;
+}
+
+/**
+ * The draft once the pictures of a message that was not kept come back: they stand first, and
+ * those attached since stay while they fit beside them.
+ */
+export function restored<P extends ReadPicture>(
+  back: readonly P[],
+  since: readonly P[],
+): { readonly pictures: P[]; readonly refused?: PictureRefusal } {
+  const sized = since.map((picture) => ({
+    picture,
+    name: picture.name,
+    size: picture.bytes.length,
+  }));
+  const { taken, refused } = fitting(back, sized);
+  const pictures = [...back, ...taken.map(({ picture }) => picture)];
+  return refused === undefined ? { pictures } : { pictures, refused };
+}
+
+/** What the box tells of a try to attach: while it takes no picture yet, that before any other. */
+export const told = <R>(early: boolean, why: R): R | { readonly reason: "early" } =>
+  early ? { reason: "early" } : why;
+
 /**
  * The field's text once the words of a message that was not kept come back: after anything the
  * person wrote since, as T3 Code's `restoreComposerDraft` puts them.

@@ -8,12 +8,39 @@ import {
   PICTURES_BYTES_MAX,
   PICTURES_MAX,
 } from "@applycalm/core/picture-kind";
-import { fitting, pictureOf, restoredText } from "../../../src/renderer/workspace/picture-draft.ts";
+import {
+  fitting,
+  joinEach,
+  pictureOf,
+  restored,
+  restoredText,
+  told,
+} from "../../../src/renderer/workspace/picture-draft.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const file = (name: string, size = 64) => ({ name, size });
 const held = (size: number) => ({ bytes: new Uint8Array(size) });
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+const picture = (name: string, size = 64) => ({
+  name,
+  kind: "png" as const,
+  bytes: new Uint8Array(size),
+});
+type Picture = ReturnType<typeof picture>;
+/** A draft the files of a test join, and a read that takes a ".pdf" for no picture. */
+function draftOf(start: readonly Picture[] = []) {
+  const joined = [...start];
+  return {
+    joined,
+    draft: { held: () => joined, join: (one: Picture) => void joined.push(one) },
+    read: (one: { name: string; size: number }) =>
+      Promise.resolve(
+        one.name.endsWith(".pdf")
+          ? { reason: "kind" as const, picture: one.name }
+          : picture(one.name, one.size),
+      ),
+  };
+}
 
 void test("files that fit join the draft in the order given, and nothing is refused", () => {
   const files = [file("a.png"), file("b.jpg")];
@@ -68,6 +95,85 @@ void test("a file read is a picture by its bytes, whatever its name", () => {
     reason: "kind",
     picture: "empty.png",
   });
+});
+
+void test("a file that is no picture takes no picture's place in the draft, and it is the one named", async () => {
+  const pngs = Array.from({ length: PICTURES_MAX }, (_, at) => file(`${at}.png`));
+  const { joined, draft, read } = draftOf();
+  assert.deepEqual(await joinEach([file("cv.pdf"), ...pngs], draft, read), {
+    reason: "kind",
+    picture: "cv.pdf",
+  });
+  assert.deepEqual(
+    joined.map(({ name }) => name),
+    pngs.map(({ name }) => name),
+  );
+  // A file too large is refused unread, and the first reason is the one told.
+  const large = file("large.png", PICTURE_BYTES_MAX + 1);
+  const next = draftOf();
+  const reads: string[] = [];
+  const counted = (one: { name: string; size: number }) => {
+    reads.push(one.name);
+    return next.read(one);
+  };
+  assert.deepEqual(await joinEach([large, file("cv.pdf"), file("a.png")], next.draft, counted), {
+    reason: "size",
+    picture: "large.png",
+  });
+  assert.deepEqual(reads, ["cv.pdf", "a.png"]);
+  assert.deepEqual(
+    next.joined.map(({ name }) => name),
+    ["a.png"],
+  );
+});
+
+void test("a picture joins what the draft holds once it is read, not what it held before", async () => {
+  const { joined, draft, read } = draftOf(
+    Array.from({ length: PICTURES_MAX - 1 }, () => picture("held.png")),
+  );
+  // Another picture joins while this one is read, and the draft is full by then.
+  const slow = (one: { name: string; size: number }) => {
+    joined.push(picture("other.png"));
+    return read(one);
+  };
+  assert.deepEqual(await joinEach([file("late.png")], draft, slow), { reason: "count" });
+  assert.equal(joined.length, PICTURES_MAX);
+});
+
+void test("a file whose read fails keeps the pictures read before it in the draft, and the failure rises", async () => {
+  const { joined, draft, read } = draftOf();
+  const failing = (one: { name: string; size: number }) =>
+    one.name === "moved.png" ? Promise.reject(new Error("The file moved")) : read(one);
+  await assert.rejects(
+    joinEach([file("a.png"), file("moved.png"), file("b.png")], draft, failing),
+    /The file moved/,
+  );
+  assert.deepEqual(
+    joined.map(({ name }) => name),
+    ["a.png"],
+  );
+});
+
+void test("the pictures of a message that was not kept come back first, and those attached since stay while they fit", () => {
+  const back = Array.from({ length: PICTURES_MAX - 1 }, (_, at) => picture(`back-${at}.png`));
+  const [first, second] = [picture("a.png"), picture("b.png")];
+  assert.deepEqual(restored(back, [first, second]), {
+    pictures: [...back, first],
+    refused: { reason: "count" },
+  });
+  assert.deepEqual(restored(back, [first]), { pictures: [...back, first] });
+  const half = PICTURES_BYTES_MAX / 2;
+  const heavy = [picture("one.png", half), picture("two.png", half - 64)];
+  assert.deepEqual(restored(heavy, [picture("over.png", 65), picture("fits.png", 64)]), {
+    pictures: [...heavy, picture("fits.png", 64)],
+    refused: { reason: "total" },
+  });
+});
+
+void test("while the application takes no picture yet, that is the reason told before any other", () => {
+  assert.deepEqual(told(true, { reason: "notReady" }), { reason: "early" });
+  assert.deepEqual(told(false, { reason: "notReady" }), { reason: "notReady" });
+  assert.deepEqual(told(false, undefined), undefined);
 });
 
 void test("the words of a message that was not kept come back after anything written since, as in T3 Code", () => {

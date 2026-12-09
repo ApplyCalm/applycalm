@@ -61,6 +61,24 @@ export const paste = (page: Page, file: Sent): Promise<boolean> =>
     return event.defaultPrevented;
   }, file);
 
+/** The colours of the box's edge and of its ground. */
+export const look = (page: Page): Promise<{ edge: string; ground: string }> =>
+  box(page).evaluate((form) => {
+    const { borderTopColor, backgroundColor } = getComputedStyle(form);
+    return { edge: borderTopColor, ground: backgroundColor };
+  });
+
+/** Holds `file` over the box, as a drag from the desktop does, until the box shows the mark. */
+export async function hover(page: Page, file: Sent): Promise<void> {
+  await box(page).evaluate((form, sent) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(sent.bytes)], sent.name, { type: sent.type }));
+    const held = { bubbles: true, cancelable: true, dataTransfer: data };
+    form.dispatchEvent(new DragEvent("dragover", held));
+  }, file);
+  await shown(page.locator("form[data-over]"), { timeout: STEP_MS });
+}
+
 /** Drags `file` over the box, waits for the box to show the mark, drops it, and waits for the mark to go. */
 export const drop = (page: Page, file: Sent): Promise<void> =>
   box(page).evaluate(async (form, sent) => {
@@ -84,6 +102,35 @@ export const drop = (page: Page, file: Sent): Promise<void> =>
     form.dispatchEvent(dragged("drop"));
     await gone;
   }, file);
+
+/** What the person does to the box in one task, in this order, before the page draws again. */
+interface AtOnce {
+  /** Presses the box's Send. */
+  readonly send?: boolean;
+  readonly drop?: readonly Sent[];
+  readonly paste?: readonly Sent[];
+  /** Presses Enter in the field. */
+  readonly enter?: boolean;
+}
+
+export const atOnce = (page: Page, does: AtOnce): Promise<void> =>
+  box(page).evaluate((form, { send, drop: drops, paste: pastes, enter }) => {
+    const field = form.querySelector("textarea");
+    const dropped = new DataTransfer();
+    for (const { name, type, bytes } of drops ?? [])
+      dropped.items.add(new File([new Uint8Array(bytes)], name, { type }));
+    const pasted = new DataTransfer();
+    for (const { name, type, bytes } of pastes ?? [])
+      pasted.items.add(new File([new Uint8Array(bytes)], name, { type }));
+    const once = { bubbles: true, cancelable: true };
+    if (send === true) form.querySelector<HTMLButtonElement>("button[type=submit]")?.click();
+    if (dropped.items.length > 0)
+      form.dispatchEvent(new DragEvent("drop", { ...once, dataTransfer: dropped }));
+    if (pasted.items.length > 0)
+      field?.dispatchEvent(new ClipboardEvent("paste", { ...once, clipboardData: pasted }));
+    if (enter === true)
+      field?.dispatchEvent(new KeyboardEvent("keydown", { ...once, key: "Enter" }));
+  }, does);
 
 /** The names of the pictures the box holds, in their order. */
 export const held = (page: Page, say: Say): Promise<string[]> =>

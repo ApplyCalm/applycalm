@@ -35,7 +35,8 @@ export function useComposerSend({ send, draft, setText }: Box) {
       const refusal = await answer;
       if (refusal !== undefined) back(refusal);
     } catch (error) {
-      // The draft comes back, and the failure still rises (rule 14).
+      // The draft comes back with no line, and the failure rises to the page's console, as every
+      // failed call of the page does (PROGRESS, Next 156).
       back();
       throw error;
     } finally {
@@ -44,7 +45,8 @@ export function useComposerSend({ send, draft, setText }: Box) {
     }
   };
   const submit = (text: string): void => {
-    if (send === undefined || going.current) return;
+    // A message sent while a file is read would go without that picture.
+    if (send === undefined || going.current || draft.isReading()) return;
     const pictures = draft.take();
     setText("");
     const answer = send(text, pictures);

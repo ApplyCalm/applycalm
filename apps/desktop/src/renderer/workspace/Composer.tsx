@@ -85,8 +85,11 @@ function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
   if (does === "send") event.currentTarget.form?.requestSubmit();
 }
 
-const BOX =
-  "flex flex-col rounded-sheet border border-line-strong bg-raised focus-within:border-accent";
+// Its edge and ground are named once each: of two colours for one property, the stylesheet's
+// order picks, not the order written here.
+const BOX = "flex flex-col rounded-sheet border focus-within:border-accent";
+const BOX_AT_REST = "border-line-strong bg-raised";
+const BOX_UNDER_FILES = "border-accent bg-sunken";
 // Two lines when empty, then a line for each line written, up to the height T3 Code's field takes.
 const FIELD =
   "field-sizing-content max-h-52 min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
@@ -119,7 +122,10 @@ export function Composer(props: ComposerProps) {
   const { draft, takes, remove, over, drop, onPaste, asks } = usePictures(attach);
   const { busy, submit } = useComposerSend({ send: onSend, draft, setText });
   const sends = onSend !== undefined;
-  const { ready, sendOff } = sendStateOf({ off: off || busy, sends, canSend }, text);
+  const { ready, sendOff } = sendStateOf(
+    { off: off || busy || draft.reading, sends, canSend },
+    text,
+  );
   return (
     <div {...drop} className="mx-4 mb-3 flex flex-col gap-2">
       {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
@@ -132,7 +138,7 @@ export function Composer(props: ComposerProps) {
           if (ready) submit(text.trim());
         }}
         data-over={over ? "" : undefined}
-        className={`${BOX} ${over ? "border-accent bg-sunken" : ""}`}
+        className={`${BOX} ${over ? BOX_UNDER_FILES : BOX_AT_REST}`}
       >
         <label htmlFor={COMPOSER_FIELD} className="sr-only">
           {t("composer.label")}

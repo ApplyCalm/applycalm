@@ -35,11 +35,7 @@ import {
   SiteAnswerSchema,
   type StartJobResult,
 } from "../shared/job.ts";
-import {
-  PictureAskSchema,
-  type PicturedMessage,
-  PicturedMessageSchema,
-} from "../shared/job-pictures.ts";
+import { PictureAskSchema, PicturedMessageSchema } from "../shared/job-pictures.ts";
 import { type Move, MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
 import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
@@ -49,7 +45,7 @@ import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
 import { messagesTo } from "./job-next.ts";
 import { openEmailDraft } from "./job-pack.ts";
-import { keptPictures, pictureAddress } from "./job-pictures.ts";
+import { keptThen, pictureAddress } from "./job-pictures.ts";
 import type { JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { PostingWatch } from "./posting-watch.ts";
@@ -208,19 +204,15 @@ async function messaged(services: JobServices, { application, text }: AgentMessa
   await afterMessage(services, id);
 }
 
-/** Keeps a message with its pictures. One whose pictures are refused is no message at all. */
-async function messagedWithPictures(services: JobServices, message: PicturedMessage) {
-  const kept = await keptPictures(services.workspace, services.files.folder, message);
-  if (kept.kept) await afterMessage(services, Number(message.application));
-  return kept;
-}
-
 function serveMessages(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
     messaged(services, message),
   );
+  // A message whose pictures are refused is no message at all, and nothing follows it.
   handle(window, CHANNELS.sendJobPictures, PicturedMessageSchema, (message) =>
-    messagedWithPictures(services, message),
+    keptThen(services.workspace, services.files.folder, message, (id) =>
+      afterMessage(services, id),
+    ),
   );
   // A picture goes to the app's own page alone, and only one of the application it names.
   handle(window, CHANNELS.jobPicture, PictureAskSchema, (ask) =>

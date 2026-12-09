@@ -2,7 +2,7 @@
 // paperclip, a paste or a drop, and has not sent yet. They stay in the page until Send.
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
-import { type DraftPicture, fitting, pictureOf } from "./picture-draft.ts";
+import { type DraftPicture, joinEach, pictureOf, restored, told } from "./picture-draft.ts";
 
 /** Why nothing was attached: a picture refused, or one the clipboard does not hold yet. */
 export type Refused = PictureRefusal | { readonly reason: "notReady" };
@@ -11,6 +11,10 @@ export interface PictureDraft {
   readonly pictures: readonly DraftPicture[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
   readonly refused: Refused | undefined;
+  /** True while a file attached is still read: a message sent now would go without it. */
+  readonly reading: boolean;
+  /** The same as it is this instant: a drop and an Enter may come before the box draws again. */
+  readonly isReading: () => boolean;
   /** Reads `files` and adds each that is a picture and fits. Folders are no pictures. */
   readonly add: (files: readonly File[], folders?: readonly File[]) => Promise<void>;
   readonly remove: (key: string) => void;
@@ -21,8 +25,8 @@ export interface PictureDraft {
   readonly refuse: (why: Refused) => void;
 }
 
-/** The picture as an address the strip draws: the page's policy allows no other for bytes. */
-const addressOf = (file: File, kind: string) =>
+/** The bytes as an address the strip draws: the page's policy allows no other for bytes. */
+const addressOf = (bytes: Uint8Array<ArrayBuffer>, kind: string) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => {
@@ -30,13 +34,33 @@ const addressOf = (file: File, kind: string) =>
       else reject(new Error("A picture was read as no address"));
     });
     reader.addEventListener("error", () => reject(reader.error ?? new Error("Unread picture")));
-    reader.readAsDataURL(new Blob([file], { type: `image/${kind}` }));
+    reader.readAsDataURL(new Blob([bytes], { type: `image/${kind}` }));
   });
 
 async function read(file: File): Promise<DraftPicture | PictureRefusal> {
-  const picture = pictureOf(file.name, new Uint8Array(await file.arrayBuffer()));
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const picture = pictureOf(file.name, bytes);
   if ("reason" in picture) return picture;
-  return { ...picture, key: crypto.randomUUID(), address: await addressOf(file, picture.kind) };
+  // The file is read once: the strip draws the bytes that go to the main process.
+  return { ...picture, key: crypto.randomUUID(), address: await addressOf(bytes, picture.kind) };
+}
+
+/** Counts the reads under way: the count is up for as long as a `step` given to `during` runs. */
+function useReading() {
+  const count = useRef(0);
+  const [reading, setReading] = useState(false);
+  const during = useCallback(async <T>(step: () => Promise<T>): Promise<T> => {
+    count.current += 1;
+    setReading(true);
+    try {
+      return await step();
+    } finally {
+      count.current -= 1;
+      setReading(count.current > 0);
+    }
+  }, []);
+  const isReading = useCallback(() => count.current > 0, []);
+  return { reading, isReading, during };
 }
 
 /**
@@ -44,55 +68,59 @@ async function read(file: File): Promise<DraftPicture | PictureRefusal> {
  * then says so, and nothing is read.
  */
 export function usePictureDraft(early: boolean): PictureDraft {
-  // The ref is what the draft holds. Two reads may end in any order, and each fits its pictures
-  // to what is held then.
+  // The ref is what the draft holds. Two reads may end in any order, and each picture is fitted
+  // to what is held when it joins.
   const held = useRef<readonly DraftPicture[]>([]);
   const [pictures, setPictures] = useState<readonly DraftPicture[]>([]);
   const [refused, setRefused] = useState<Refused>();
-  const hold = useCallback((next: readonly DraftPicture[], why: Refused | undefined) => {
+  const { reading, isReading, during } = useReading();
+  const keep = useCallback((next: readonly DraftPicture[]) => {
     held.current = next;
     setPictures(next);
-    setRefused(why);
   }, []);
   const add = useCallback(
     async (files: readonly File[], folders: readonly File[] = []) => {
-      if (early) return hold(held.current, { reason: "early" });
       const [folder] = folders;
       const noFolder: Refused | undefined =
         folder === undefined ? undefined : { reason: "kind", picture: folder.name };
-      // A file too large is refused by its size, before any of it is read.
-      const unread = fitting(held.current, files);
-      const all = await Promise.all(unread.taken.map(read));
-      const drawn = all.filter((one): one is DraftPicture => "key" in one);
-      const sized = drawn.map((picture) => ({
-        picture,
-        name: picture.name,
-        size: picture.bytes.length,
-      }));
-      const now = fitting(held.current, sized);
-      const why = noFolder ?? unread.refused ?? all.find((one) => "reason" in one) ?? now.refused;
-      return hold([...held.current, ...now.taken.map(({ picture }) => picture)], why);
+      // The last reason goes as the person attaches again. A reason of these files comes at
+      // their end, and files that all join leave the line as another try left it by then.
+      setRefused(told(early, noFolder));
+      if (early) return;
+      const draft = {
+        held: () => held.current,
+        join: (picture: DraftPicture) => keep([...held.current, picture]),
+      };
+      const why = await during(() => joinEach(files, draft, read));
+      if (noFolder === undefined && why !== undefined) setRefused(why);
     },
-    [early, hold],
+    [early, during, keep],
   );
   return useMemo(
     () => ({
       pictures,
-      refused,
+      // The line that says "not yet" goes once the application takes pictures.
+      refused: refused?.reason === "early" && !early ? undefined : refused,
+      reading,
+      isReading,
       add,
-      remove: (key) =>
-        hold(
-          held.current.filter((picture) => picture.key !== key),
-          undefined,
-        ),
+      remove: (key) => {
+        keep(held.current.filter((picture) => picture.key !== key));
+        setRefused(undefined);
+      },
       take: () => {
         const taken = held.current;
-        hold([], undefined);
+        keep([]);
+        setRefused(undefined);
         return taken;
       },
-      putBack: (back, why) => hold([...back, ...held.current], why),
-      refuse: (why) => hold(held.current, why),
+      putBack: (back, why) => {
+        const now = restored(back, held.current);
+        keep(now.pictures);
+        setRefused(why ?? now.refused);
+      },
+      refuse: (why) => setRefused(told(early, why)),
     }),
-    [pictures, refused, add, hold],
+    [pictures, refused, early, reading, isReading, add, keep],
   );
 }

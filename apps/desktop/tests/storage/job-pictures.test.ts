@@ -25,7 +25,7 @@ import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
 import { emailTurnScope, packTurnScope } from "../../src/main/job-pack.ts";
-import { keptPictures, pictureAddress } from "../../src/main/job-pictures.ts";
+import { keptPictures, keptThen, pictureAddress } from "../../src/main/job-pictures.ts";
 import type { TurnScope } from "../../src/main/job-run.ts";
 import { tailoringTurn } from "../../src/main/job-tailor.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
@@ -271,6 +271,32 @@ void test("before the site is confirmed the page's pictures are refused as too e
     const sent = { application: String(application), text: ASKS, pictures: [PICTURE] };
     assert.deepEqual(await keptPictures(workspace, folder, sent), { kept: false, reason: "early" });
     assert.deepEqual(await workspace(shownMessages(application)), []);
+  }));
+
+void test("a kept message is answered as kept even when what follows it fails, and a refused one starts nothing", () =>
+  inFolder(async (folder, workspace) => {
+    const { application } = await ready(folder, workspace, ON_SITE);
+    const sent = { application: String(application), text: ASKS, pictures: [PICTURE] };
+    const followed: number[] = [];
+    // The test handles the failure itself: in the app it goes to the error log.
+    const failures: Promise<void>[] = [];
+    const failing = (id: number) => {
+      followed.push(id);
+      const failed = Promise.reject<void>(new Error("The turn did not start"));
+      failures.push(failed.catch(() => undefined));
+      return failed;
+    };
+    assert.deepEqual(await keptThen(workspace, folder, sent, failing), { kept: true });
+    await Promise.all(failures);
+    assert.deepEqual(followed, [application]);
+    assert.equal((await workspace(shownMessages(application))).length, 1);
+    const cv = { name: "cv.png", bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]) };
+    assert.deepEqual(await keptThen(workspace, folder, { ...sent, pictures: [cv] }, failing), {
+      kept: false,
+      reason: "kind",
+      picture: "cv.png",
+    });
+    assert.deepEqual(followed, [application]);
   }));
 
 void test("pictures sent to an application that is gone fail, as any message to it does", () =>
