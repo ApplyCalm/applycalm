@@ -122,7 +122,8 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
       {workingOn.rows.length === 0 ? (
         <p className="px-2 py-1 text-small text-ink-muted">{workingOn.empty}</p>
       ) : null}
-      <ul className="flex min-h-0 flex-col divide-y divide-line overflow-y-auto">
+      {/* No scrollbar, as T3 Code's sidebar has none, so the rows keep the heading's width. */}
+      <ul className="flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none]">
         {workingOn.rows.map((row) => (
           // The open row's ring is its edge, so no hairline runs above or under it.
           <li key={row.id} className={`py-0.5 ${NO_LINE_BY_OPEN_ROW}`}>

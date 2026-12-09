@@ -213,9 +213,22 @@ interface PickerKeys {
  * reasoning levels or moves there in the open picker. Another menu or a dialog keeps the keys.
  */
 function usePickerKeys({ open, setOpen, popup, catalog }: PickerKeys) {
-  // The levels the chord asked for, until the menu has finished opening and shows them.
+  // The levels mod+Shift+E asked for, until they take the focus or the person does anything else.
   const toLevel = useRef(false);
   const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    // Heard before the menu's own handlers, which may keep a key to themselves.
+    const drop = (event: Event): void => {
+      if (!(event instanceof KeyboardEvent && pressedChord(event, onMac(), EFFORT)))
+        toLevel.current = false;
+    };
+    addEventListener("keydown", drop, true);
+    addEventListener("pointerdown", drop, true);
+    return () => {
+      removeEventListener("keydown", drop, true);
+      removeEventListener("pointerdown", drop, true);
+    };
+  }, []);
   useEffect(() => {
     const press = (event: KeyboardEvent): void => {
       const mac = onMac();
@@ -234,8 +247,10 @@ function usePickerKeys({ open, setOpen, popup, catalog }: PickerKeys) {
     return () => removeEventListener("keydown", press);
   }, [open, setOpen, settled, popup]);
   useEffect(() => {
-    if (!settled || !toLevel.current) return;
-    if (focusLevel(popup.current) || catalog !== "loading") toLevel.current = false;
+    // A catalog being read has no levels yet. A failed one read again shows its failure meanwhile,
+    // so the wait goes on until the new answer.
+    if (!settled || !toLevel.current || catalog === "loading") return;
+    if (focusLevel(popup.current)) toLevel.current = false;
   }, [settled, catalog, popup]);
   return {
     onOpenChange: (next: boolean) => {

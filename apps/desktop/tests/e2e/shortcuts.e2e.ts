@@ -10,8 +10,19 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { MODELS_LATER } from "../../src/renderer/preview/data/picker.ts";
+import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
 import type { Language } from "../../src/shared/settings.ts";
-import { freshFolder, LIMIT, openScreen, shown, shownWhen, startApp, watchFront } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  openScreen,
+  setPageSize,
+  shown,
+  shownWhen,
+  startApp,
+  watchFront,
+} from "./app.ts";
 import { drawn } from "./find-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -47,10 +58,8 @@ async function newButton(page: Page, say: Say, name: string): Promise<void> {
   });
   assert.equal(await button.getAttribute("title"), hint);
   // The list keeps its heading's name: the button stands beside the heading, not in it.
-  const heading = await working.evaluate(
-    (nav) => document.getElementById(nav.getAttribute("aria-labelledby") ?? "")?.textContent,
-  );
-  assert.equal(heading?.includes(say("start.newApplication")), false);
+  const named = page.getByRole("navigation", { name: say("start.newApplication") });
+  assert.equal(await named.count(), 0);
   await page.screenshot({ path: join(shots, `${name}-sidebar.png`) });
   await button.click();
   await atHash(page, "#preview/workspace/new");
@@ -79,6 +88,39 @@ async function newKeys(page: Page, say: Say): Promise<void> {
   await drawn(page);
   await shown(page.getByRole("menu"));
   assert.equal(await hashOf(page), "#preview/answers");
+  await page.keyboard.press("Escape");
+  await shown(page.getByRole("menu"), { state: "hidden" });
+}
+
+/**
+ * Where scrollbars take room, as on Windows or on a Mac set to show them, the list hides its own as
+ * T3 Code's sidebar does, so the button's end edge stays on the line the rows' end edges share.
+ */
+async function besideScrollbar(page: Page, say: Say, name: string): Promise<void> {
+  await setPageSize(page, { width: 1280, height: 480 });
+  await openScreen(page, "applications");
+  await page.evaluate(() =>
+    document.styleSheets[0]?.insertRule("::-webkit-scrollbar { width: 12px }"),
+  );
+  await drawn(page);
+  const working = page.getByRole("navigation", { name: say("frame.workingOn") });
+  await shown(working.getByRole("button", { name: say("start.newApplication"), exact: true }));
+  const edges = await working.evaluate((nav) => {
+    const rtl = getComputedStyle(nav).direction === "rtl";
+    const end = (part: Element | null) => {
+      const box = part?.getBoundingClientRect();
+      return box === undefined ? null : Math.round(rtl ? box.left : box.right);
+    };
+    const list = nav.querySelector("ul");
+    return {
+      scrolls: list !== null && list.scrollHeight > list.clientHeight,
+      button: end(nav.querySelector("button")),
+      row: end(nav.querySelector("a")),
+    };
+  });
+  assert.ok(edges.scrolls, "the list is longer than the window");
+  assert.equal(edges.button, edges.row);
+  await page.screenshot({ path: join(shots, `${name}-scrollbar.png`) });
 }
 
 for (const language of ["en", "ar"] as const satisfies readonly Language[])
@@ -94,6 +136,7 @@ for (const language of ["en", "ar"] as const satisfies readonly Language[])
       try {
         await newButton(app.page, say, `${language}-light`);
         await newKeys(app.page, say);
+        await besideScrollbar(app.page, say, `${language}-light`);
       } finally {
         await app.close();
       }
@@ -172,7 +215,9 @@ async function anotherMenu(page: Page): Promise<void> {
   await page.keyboard.press("ControlOrMeta+Shift+m");
   await page.keyboard.press("ControlOrMeta+Shift+e");
   await drawn(page);
-  assert.equal(await efforts(page).count(), 0);
+  assert.equal(await pickerOf(page).getAttribute("aria-expanded"), "false");
+  assert.equal(await page.getByRole("menu").count(), 1);
+  await shown(page.getByRole("menu"));
   await page.keyboard.press("Escape");
   await shown(page.getByRole("menu"), { state: "hidden" });
 }
@@ -198,6 +243,118 @@ for (const language of ["en", "ar"] as const satisfies readonly Language[])
         await toggleKeys(page);
         await effortKeys(page, say);
         await anotherMenu(page);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+/** Kestrel's turn on a Codex that reads the Work account's models when the test answers. */
+const LATER = "workspace/kestrel/agentLater";
+const answerModels = (page: Page, detail: "models" | "failed") =>
+  page.evaluate((values) => dispatchEvent(new CustomEvent(values.event, values)), {
+    event: MODELS_LATER,
+    detail,
+  });
+
+/** Waits until the open menu has finished opening, as the picker's onOpenChangeComplete does. */
+async function settled(page: Page): Promise<void> {
+  await shownWhen(page, () => {
+    const menu = document.querySelector("[role=menu]");
+    return (
+      menu !== null &&
+      !menu.hasAttribute("data-starting-style") &&
+      menu.getAnimations({ subtree: true }).length === 0
+    );
+  });
+  await drawn(page);
+}
+
+/**
+ * Marks the page when the focus enters the levels from now on. A pointer that leaves an item
+ * gives the focus back to the menu, so the focus at the end would not show where it went.
+ */
+const watchLevels = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.documentElement;
+    root.dataset["levels"] = "unfocused";
+    document.addEventListener("focusin", (event) => {
+      if (event.target instanceof Element && event.target.closest("[data-part=agent-efforts]"))
+        root.dataset["levels"] = "focused";
+    });
+  });
+const levelsFocused = (page: Page) =>
+  page.evaluate(() => document.documentElement.dataset["levels"] === "focused");
+
+/** mod+Shift+E waits for the levels through a read that failed before and is read again. */
+async function afterFailedRead(page: Page, say: Say): Promise<void> {
+  const menu = page.getByRole("menu");
+  await openScreen(page, LATER);
+  await page.keyboard.press("ControlOrMeta+Shift+m");
+  await shown(menu.getByText(say("composer.checkingModels")));
+  await answerModels(page, "failed");
+  await shown(menu.getByText(say("composer.modelsFailed")));
+  await page.keyboard.press("ControlOrMeta+Shift+m");
+  await shown(menu, { state: "hidden" });
+  await page.keyboard.press("ControlOrMeta+Shift+e");
+  await settled(page);
+  await answerModels(page, "models");
+  await onPickedLevel(page);
+}
+
+/** mod+Shift+M closing the picker drops the wait, so opening it again leaves the focus be. */
+async function closedWhileReading(page: Page, say: Say): Promise<void> {
+  const menu = page.getByRole("menu");
+  await openScreen(page, LATER);
+  await page.keyboard.press("ControlOrMeta+Shift+e");
+  await shown(menu.getByText(say("composer.checkingModels")));
+  await settled(page);
+  await page.keyboard.press("ControlOrMeta+Shift+m");
+  await shown(menu, { state: "hidden" });
+  await answerModels(page, "models");
+  await watchLevels(page);
+  await page.keyboard.press("ControlOrMeta+Shift+m");
+  await shown(efforts(page));
+  await settled(page);
+  assert.equal(await levelsFocused(page), false);
+}
+
+/** A pick of another account drops the wait, so its levels do not take the focus. */
+async function pickedWhileWaiting(page: Page, say: Say): Promise<void> {
+  const menu = page.getByRole("menu");
+  const [, side] = ACCOUNTS;
+  assert.ok(side !== undefined);
+  await openScreen(page, LATER);
+  await page.keyboard.press("ControlOrMeta+Shift+m");
+  await answerModels(page, "failed");
+  await shown(menu.getByText(say("composer.modelsFailed")));
+  await settled(page);
+  await page.keyboard.press("ControlOrMeta+Shift+e");
+  await drawn(page);
+  await watchLevels(page);
+  await menu.getByRole("menuitemradio", { name: side.name, exact: true }).click();
+  await shown(efforts(page).getByRole("menuitemradio").first());
+  await settled(page);
+  assert.equal(await levelsFocused(page), false);
+}
+
+const waits = [
+  ["through a failed read that is read again", afterFailedRead],
+  ["until the picker closes", closedWhileReading],
+  ["until another account is picked", pickedWhileWaiting],
+] as const;
+
+for (const [when, flow] of waits)
+  void test(
+    `mod+Shift+E waits for the levels while the models are read, ${when}`,
+    LIMIT,
+    async () => {
+      const app = await startApp(freshFolder(`shortcuts-${flow.name}`), {
+        language: "en",
+        appearance: "light",
+      });
+      try {
+        await flow(app.page, messagesOf("en"));
       } finally {
         await app.close();
       }
