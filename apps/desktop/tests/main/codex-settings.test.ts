@@ -111,6 +111,52 @@ void test("runCodexSignIn starts no Codex when Cancel comes while it prepares it
   assert.deepEqual(readdirSync(runsDir), []);
 });
 
+// A made-up Codex that signs in, then marks the SIGTERM ApplyCalm sends to stop it and keeps
+// running, so the stop waits on it.
+const SIGNS_IN = [
+  "#!/usr/bin/env bun",
+  'import { writeFileSync } from "node:fs";',
+  'import { createInterface } from "node:readline";',
+  "const send = (message: object) => process.stdout.write(`${JSON.stringify(message)}\\n`);",
+  'process.on("SIGTERM", () => writeFileSync(process.env["STOPPING"] ?? "", ""));',
+  "setInterval(() => undefined, 1000);",
+  "for await (const line of createInterface({ input: process.stdin })) {",
+  "  const { id, method } = JSON.parse(line);",
+  '  if (method === "initialize") {',
+  '    send({ id, result: { userAgent: "codex/0.174.0", codexHome: "/made-up", platformFamily: "unix", platformOs: "macos" } });',
+  '  } else if (method === "account/login/start") {',
+  '    send({ id, result: { type: "chatgpt", loginId: "login-1", authUrl: "https://auth.example.test/" } });',
+  '    send({ method: "account/login/completed", params: { loginId: "login-1", success: true, error: null } });',
+  "  }",
+  "}",
+  "",
+].join("\n");
+
+void test(
+  "runCodexSignIn reports a sign-in that completed as signed in when Cancel comes as Codex stops",
+  { timeout: 10_000 },
+  async () => {
+    const folder = join(root, "late-cancel");
+    mkdirSync(folder);
+    const stopping = join(folder, "stopping");
+    const codex = join(folder, "made-up-codex");
+    writeFileSync(codex, SIGNS_IN);
+    chmodSync(codex, 0o755);
+    const controller = new AbortController();
+    const outcome = runCodexSignIn({
+      binaryPath: codex,
+      env: { PATH: process.env["PATH"] ?? "", STOPPING: stopping },
+      runsDir: join(folder, "runs"),
+      openBrowser: () => Promise.resolve(),
+      signal: controller.signal,
+    });
+    // ApplyCalm stops Codex only once the sign-in has answered, so the account is saved by now.
+    await until(() => existsSync(stopping));
+    controller.abort();
+    assert.equal(await outcome, "signedIn");
+  },
+);
+
 /** Resolves once `done` answers true, checking again each time the event loop is free. */
 async function until(done: () => boolean): Promise<void> {
   while (!done()) await setImmediate();

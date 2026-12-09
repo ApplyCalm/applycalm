@@ -11,6 +11,7 @@ import {
   ACCOUNTS,
   CODEX,
   CODEX_MISSING,
+  CODEX_NO_ACCOUNT,
   CODEX_SIGNED_OUT,
   NO_PROVIDERS,
   PROVIDERS,
@@ -27,6 +28,8 @@ interface Variant {
   readonly signInPage?: boolean;
   /** Whether Maya's other Codex accounts show, with Work running her applications. */
   readonly accounts?: boolean;
+  /** Whether Work signs in while another page shows. */
+  readonly workSigningIn?: boolean;
   /** Whether Maya saved a model and a reasoning level of her own for Codex. */
   readonly custom?: boolean;
 }
@@ -56,6 +59,8 @@ const VARIANTS: Readonly<Record<string, Variant>> = {
     signInPage: true,
     notice: "signInPageNotOpened",
   },
+  "no-account": { read: PROVIDERS, codex: CODEX_NO_ACCOUNT },
+  "work-signing-in": { ...WITH_ACCOUNTS, workSigningIn: true },
   "changing-account": {
     read: PROVIDERS,
     codex: CODEX,
@@ -87,6 +92,12 @@ const MAYAS_ACCOUNTS: AccountsView = {
     ACCOUNTS.map((account, index) => [account.id, index === 0 ? CODEX : CODEX_SIGNED_OUT]),
   ),
 };
+
+/** The account whose sign-in runs: the page's own, Work's, or none. */
+function signingInOf(variant: Variant, key: string): string | undefined {
+  if (variant.signingIn === true) return key;
+  return variant.workSigningIn === true ? ACCOUNTS[0]?.id : undefined;
+}
 
 const nothing = (): undefined => undefined;
 
@@ -140,7 +151,7 @@ export function PreviewProviders({
       savedModel={variant.custom === true ? "gpt-6.2-astra" : ""}
       savedEffort={variant.custom === true ? "high" : ""}
       savedSpeed=""
-      signingIn={variant.signingIn === true ? key : undefined}
+      signingIn={signingInOf(variant, key)}
       signInPage={variant.signInPage === true ? key : undefined}
       installing={new Set(variant.installing === true ? [id] : [])}
       notices={notices}
