@@ -110,15 +110,18 @@ void test("probeCodexOverview says files are missing when Codex says its platfor
       env: { PATH: "/usr/bin:/bin" },
       runsDir,
     });
-  // The words Codex's npm package (codex-cli/bin/codex.js) throws when its platform package is gone.
+  // The words Codex's npm package (codex-cli/bin/codex.js) throws when its platform package is gone,
+  // and a stack line that names a home folder, which must stay in the main process.
+  const home = "/Users/made-up-person/.npm-global";
   const broken = await probe(
     plantFailingCodex(
       "codex-broken",
-      "Error: Missing optional dependency @openai/codex-darwin-arm64. Reinstall Codex: npm install -g @openai/codex@latest",
+      `Error: Missing optional dependency @openai/codex-darwin-arm64. Reinstall Codex: npm install -g @openai/codex@latest\n    at ${home}/lib/node_modules/@openai/codex/bin/codex.js:94:11`,
     ),
   );
   assert.equal(broken.state, "error");
   assert.equal(broken.missingFiles, true);
+  assert.equal(JSON.stringify(broken).includes("made-up-person"), false);
   const failing = await probe(plantFailingCodex("codex-failing", "Error: no config"));
   assert.equal(failing.state, "error");
   assert.equal(failing.missingFiles, false);
