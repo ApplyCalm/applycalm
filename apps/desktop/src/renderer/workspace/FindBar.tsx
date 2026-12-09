@@ -5,17 +5,31 @@ import { FOCUS, IconButton } from "@applycalm/ui";
 import { findIn, type Finder, type Found } from "./find-marks.ts";
 import { asksFind } from "./thread-find.ts";
 
-const NONE: Found = { at: 0, of: 0, asked: false };
+const NONE: Found = { at: 0, of: 0, asked: "nothing" };
 // The longest phrase the field takes, as T3 Code's.
 const LONGEST = 200;
+// A phrase's outcome is said once the person has stopped typing this long, and not per letter.
+const SETTLE_MS = 400;
 
-// A menu or a dialog has the keys while it is open, so the shortcut waits until it closes.
+// A menu or a dialog has the keys while it is open, wherever the focus is, so the shortcut waits
+// until it closes.
 const POPUP = "[role=menu], [role=listbox], [role=dialog], [role=alertdialog]";
+const popupOpen = (): boolean => document.querySelector(POPUP) !== null;
 
-/** Whether a key press asks for find: the shortcut, pressed outside a menu and a dialog. */
+/** Whether a key press asks for find: the shortcut, pressed with no menu and no dialog open. */
 function asks(event: globalThis.KeyboardEvent): boolean {
-  if (!asksFind(event, navigator.platform.startsWith("Mac"))) return false;
-  return !(event.target instanceof Element && event.target.closest(POPUP) !== null);
+  return asksFind(event, navigator.platform.startsWith("Mac")) && !popupOpen();
+}
+
+/**
+ * Whether an Escape closes find: one pressed in the agent's pane, or with the focus nowhere, as
+ * after a click on the feed's words. An input method's Escape and one a control took do not.
+ */
+function closes(event: globalThis.KeyboardEvent, pane: Element | null | undefined): boolean {
+  if (event.key !== "Escape" || event.defaultPrevented) return false;
+  if (event.isComposing || event.keyCode === 229) return false;
+  if (event.target === document.body) return !popupOpen();
+  return event.target instanceof Node && pane?.contains(event.target) === true;
 }
 
 interface FindKeys {
@@ -38,9 +52,7 @@ export function useFindKeys(feed: RefObject<HTMLElement | null>, keys: FindKeys)
         onAsk();
         return;
       }
-      if (!open || event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-      const pane = feed.current?.closest("[data-part=agent]");
-      if (event.target instanceof Node && pane?.contains(event.target) === true) onClose();
+      if (open && closes(event, feed.current?.closest("[data-part=agent]"))) onClose();
     };
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
@@ -69,19 +81,41 @@ function useAsked(field: RefObject<HTMLInputElement | null>): void {
   }, [field]);
 }
 
-/** The feed's finder, what it found last, and what it found when the person last asked. */
+/** What a screen reader hears of find: an outcome, or nothing while a phrase is being typed. */
+interface Said {
+  readonly found: Found | undefined;
+  /** Counts what was said, so an outcome equal to the last one is said anew. */
+  readonly turn: number;
+}
+
+/**
+ * The feed's finder, what it found last, and what is said of it: a step's outcome at once, and a
+ * phrase's once the typing has settled, with the count the feed has by then.
+ */
 function useFinder(feed: RefObject<HTMLElement | null>) {
   const finder = useRef<Finder>(undefined);
   const [found, setFound] = useState(NONE);
-  const [said, setSaid] = useState(NONE);
+  const [said, setSaid] = useState<Said>({ found: undefined, turn: 0 });
   useEffect(() => {
     if (feed.current === null) return undefined;
+    let last = NONE;
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const say = (): void => setSaid(({ turn }) => ({ found: last, turn: turn + 1 }));
     const now = findIn(feed.current, (next) => {
+      last = next;
       setFound(next);
-      if (next.asked) setSaid(next);
+      if (next.asked === "nothing") return;
+      clearTimeout(settle);
+      settle = undefined;
+      if (next.asked === "step") return say();
+      setSaid(({ turn }) => ({ found: undefined, turn }));
+      settle = setTimeout(say, SETTLE_MS);
     });
     finder.current = now;
-    return now.stop;
+    return () => {
+      clearTimeout(settle);
+      now.stop();
+    };
   }, [feed]);
   return { finder, found, said };
 }
@@ -90,7 +124,7 @@ interface StepsProps {
   /** Whether the field holds a phrase. */
   readonly has: boolean;
   readonly found: Found;
-  readonly said: Found;
+  readonly said: Said;
   readonly onStep: (by: 1 | -1) => void;
   readonly onClose: () => void;
 }
@@ -98,11 +132,14 @@ interface StepsProps {
 /** The match in hand of how many, a step each way and Close, over the end of the field. */
 function Steps({ has, found, said, onStep, onClose }: StepsProps) {
   const { t } = useTranslation();
-  const heard = said.of === 0 ? t("find.saidNone") : t("find.said", { at: said.at, of: said.of });
+  const outcome = has ? said.found : undefined;
+  const none = outcome?.of === 0;
+  const heard = none ? t("find.saidNone") : t("find.said", { at: outcome?.at, of: outcome?.of });
   return (
     <div className="absolute end-1 flex items-center gap-1">
       <span aria-live="polite" className="sr-only">
-        {has ? heard : ""}
+        {/* A new element each time, so a screen reader says a count equal to the last one. */}
+        <span key={said.turn}>{outcome === undefined ? "" : heard}</span>
       </span>
       <bdi
         aria-hidden="true"

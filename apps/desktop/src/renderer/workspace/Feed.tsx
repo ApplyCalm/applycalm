@@ -181,14 +181,18 @@ interface Followed {
  */
 function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void): Followed {
   let following = true;
-  // A person who reads back keeps their place when an entry above them changes.
+  let placed: number | undefined;
+  let held = false;
+  // A person who reads back keeps their place when an entry above them changes, and so does a
+  // feed that find holds, by Chromium's anchoring.
+  const anchor = () => {
+    feed.style.overflowAnchor = held || !following ? "auto" : "";
+  };
   const follow = (now: boolean) => {
     if (now !== following) onFollow(now);
     following = now;
-    feed.style.overflowAnchor = now ? "" : "auto";
+    anchor();
   };
-  let placed: number | undefined;
-  let held = false;
   // The true end can fall between two pixels. scrollHeight rounds it, and a feed placed past it
   // was pulled back a pixel in some runs, so the feed takes the whole pixel at or before it.
   const toEnd = () => {
@@ -217,9 +221,11 @@ function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void)
     },
     hold: (on) => {
       held = on;
-      // A held feed keeps its place by Chromium's anchoring, as one read back from its end does.
-      feed.style.overflowAnchor = on || !following ? "auto" : "";
-      if (!on) read();
+      anchor();
+      if (on) return;
+      // A feed let go at its end goes to its newest entry, which came while it was held.
+      if (following) toEnd();
+      else read();
     },
     stop: () => {
       sizes.disconnect();
@@ -290,9 +296,11 @@ export function Feed({ application }: { readonly application: Application }) {
         data-part="feed"
         aria-label={t("workspace.activity")}
         // The padding keeps a control the keyboard reaches clear of Scroll to end.
-        className="min-h-0 flex-1 scroll-pb-10 overflow-y-auto [overflow-anchor:none]"
+        className={`min-h-0 flex-1 scroll-pb-10 overflow-y-auto [overflow-anchor:none] ${finding ? "scroll-pt-16" : ""}`}
       >
-        <ol className="flex flex-col gap-4 px-4 py-4">
+        {/* The find bar lies over the feed's top, so the first entry starts under it. The room is
+            a part of its own: a change of the list's padding would move what the person reads. */}
+        <ol className={`flex flex-col gap-4 px-4 py-4 ${finding ? "before:h-8" : ""}`}>
           {application.feed.map((item, index) => (
             // Find looks through every entry but a run, whose steps T3 Code leaves out too.
             <li key={`${item.kind}-${index}`} data-find-text={item.kind === "run" ? undefined : ""}>

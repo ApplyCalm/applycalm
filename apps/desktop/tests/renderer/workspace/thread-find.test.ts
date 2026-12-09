@@ -7,6 +7,7 @@ import {
   occurrencesOf,
   type Piece,
   placeIn,
+  shownOf,
   stepIndex,
 } from "../../../src/renderer/workspace/thread-find.ts";
 
@@ -30,6 +31,17 @@ void test("the find shortcut is Cmd+F on a Mac and Ctrl+F elsewhere", () => {
   assert.equal(asksFind(press({ metaKey: true, shiftKey: true }), true), false);
   assert.equal(asksFind(press({ metaKey: true, altKey: true }), true), false);
   assert.equal(asksFind(press({ metaKey: true, key: "g", code: "KeyG" }), true), false);
+  assert.equal(asksFind(press({ metaKey: true, ctrlKey: true }), true), false);
+  assert.equal(asksFind(press({ metaKey: true, ctrlKey: true }), false), false);
+});
+
+void test("on a Latin layout the find shortcut is the key that types f, wherever it lies", () => {
+  // Dvorak has u in F's place, and types f with the key in Y's place (T3 Code's resolveEventKeys).
+  assert.equal(asksFind(press({ metaKey: true, key: "u", code: "KeyF" }), true), false);
+  assert.equal(asksFind(press({ metaKey: true, key: "f", code: "KeyY" }), true), true);
+  assert.equal(asksFind(press({ metaKey: true, key: "F", code: "KeyY" }), true), true);
+  // A named key in F's place, as a layout's navigation layer has, is no letter.
+  assert.equal(asksFind(press({ metaKey: true, key: "ArrowRight", code: "KeyF" }), true), false);
 });
 
 void test("the find shortcut is the same key on an Arabic keyboard", () => {
@@ -70,17 +82,33 @@ void test("a step goes to the next match or the one before, and wraps at both en
   assert.equal(stepIndex(0, 0, 1), 0);
   // An index past the end, left by text that went away, counts as the last match.
   assert.equal(stepIndex(7, 3, 1), 0);
+  assert.equal(stepIndex(-4, 3, 1), 1);
 });
 
+/** The pieces of one run of text, each node's words as the page draws them. */
 const pieces = (...values: readonly string[]): Piece[] => {
-  let start = 0;
+  let text = "";
   return values.map((value) => {
-    const shown = value.replaceAll("\r\n", " ");
-    const piece = { start, end: start + shown.length, value };
-    start = piece.end;
+    const shown = shownOf(value, text === "" || text.endsWith(" "));
+    const piece = { start: text.length, end: text.length + shown.text.length, at: shown.at };
+    text += shown.text;
     return piece;
   });
 };
+
+void test("spaces and line breaks the page draws as one space count as one", () => {
+  assert.deepEqual(shownOf("plain words", false), { text: "plain words", at: undefined });
+  const wide = shownOf("two  wide\r\n   gaps", false);
+  assert.equal(wide.text, "two wide gaps");
+  // Each shown character keeps its place in the node's own text, and so does the end.
+  assert.deepEqual([...(wide.at ?? [])], [0, 1, 2, 3, 5, 6, 7, 8, 9, 14, 15, 16, 17, 18]);
+  assert.equal(shownOf("\tgap", false).text, " gap");
+  // A space after a space of the text before it is not drawn, and neither is one that starts a line.
+  assert.deepEqual(shownOf(" next", true), { text: "next", at: [1, 2, 3, 4, 5] });
+  assert.deepEqual(shownOf("  ", true), { text: "", at: [2] });
+  // A space that does not break is drawn as it is.
+  assert.equal(shownOf("a\u00a0\u00a0b", false).text, "a\u00a0\u00a0b");
+});
 
 void test("a match inside one piece of text starts and ends in it", () => {
   assert.deepEqual(placeIn(pieces("the map work"), 4, 3), { first: 0, from: 4, last: 0, to: 7 });
@@ -103,12 +131,23 @@ void test("a match that crosses pieces starts in one and ends in another", () =>
   });
 });
 
-void test("a line break of two characters counts as the one space it shows as", () => {
+void test("a match after spaces drawn as one starts where the node has it", () => {
   // "a\r\nmap" shows as "a map". The match starts after both characters of the break.
   assert.deepEqual(placeIn(pieces("a\r\nmap"), 2, 3), { first: 0, from: 3, last: 0, to: 6 });
+  // A match takes the whole of a gap inside it: "a  b" for "a b".
+  assert.deepEqual(placeIn(pieces("x a  b\r\n\r\nc"), 2, 3), { first: 0, from: 2, last: 0, to: 6 });
+  assert.deepEqual(placeIn(pieces("x a  b\r\n\r\nc"), 6, 1), {
+    first: 0,
+    from: 10,
+    last: 0,
+    to: 11,
+  });
+  // The gap that starts a second node is not drawn, so the match starts past it.
+  assert.deepEqual(placeIn(pieces("the ", "  map"), 4, 3), { first: 1, from: 2, last: 1, to: 5 });
 });
 
 void test("a match past the text has no place", () => {
   assert.equal(placeIn(pieces("map"), 2, 5), undefined);
+  assert.equal(placeIn(pieces("map"), 3, 1), undefined);
   assert.equal(placeIn([], 0, 1), undefined);
 });

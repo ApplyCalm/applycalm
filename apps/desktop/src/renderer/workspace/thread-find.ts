@@ -47,9 +47,12 @@ export interface FindPress {
 /** Whether a key press is T3 Code's find shortcut, `mod+f`: Cmd+F on a Mac, Ctrl+F elsewhere. */
 export function asksFind(press: FindPress, mac: boolean): boolean {
   const mod = mac ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
-  // The key's place on the keyboard counts, so the shortcut is the same on an Arabic layout.
-  const f = press.code === "KeyF" || press.key.toLowerCase() === "f";
-  return mod && f && !press.altKey && !press.shiftKey;
+  if (!mod || press.altKey || press.shiftKey) return false;
+  // T3 Code's resolveEventKeys: a Latin letter is the key it types, wherever it lies. A letter of
+  // another script counts by its key's place, so the shortcut is the same on an Arabic layout.
+  const key = press.key.toLowerCase();
+  if (/^[a-z]$/.test(key)) return key === "f";
+  return (press.key.length === 1 || press.key === "Dead") && press.code === "KeyF";
 }
 
 /** The match `by` steps from `index` among `total`, around either end. */
@@ -59,14 +62,45 @@ export function stepIndex(index: number, total: number, by: number): number {
   return (((from + by) % total) + total) % total;
 }
 
+/** A text node's words as the page draws them. */
+export interface Shown {
+  readonly text: string;
+  /** Where each character of `text`, and its end, lies in the node's own text, when they differ. */
+  readonly at: readonly number[] | undefined;
+}
+
+// What the page draws as one space, however many of them follow each other.
+const GAPS = new Set([" ", "\t", "\n", "\r", "\f"]);
+
 /**
- * One text node's share of a run of shown text: from `start` up to `end` of the run. `value` is
- * the node's own text, where a line break of two characters shows as the one space it counts as.
+ * A text node's words with each run of spaces and line breaks as the one space the page draws.
+ * `glued`: the text before it ends in a space or starts a line, so a space here is not drawn.
  */
+export function shownOf(value: string, glued: boolean): Shown {
+  if (!/[\t\n\r\f]| {2}/.test(value) && !(glued && value.startsWith(" ")))
+    return { text: value, at: undefined };
+  const kept: string[] = [];
+  const at: number[] = [];
+  let gap = glued;
+  for (let index = 0; index < value.length; index += 1) {
+    const character = value.charAt(index);
+    const space = GAPS.has(character);
+    if (!(space && gap)) {
+      at.push(index);
+      kept.push(space ? " " : character);
+    }
+    gap = space;
+  }
+  at.push(value.length);
+  return { text: kept.join(""), at };
+}
+
+/** One text node's share of a run of shown text: from `start` up to `end` of the run. */
 export interface Piece {
   readonly start: number;
   readonly end: number;
-  readonly value: string;
+  /** As `Shown.at`: where the node has each character of its share. */
+  readonly at: readonly number[] | undefined;
 }
 
 /** A match in a run: it starts at `from` of piece `first` and ends at `to` of piece `last`. */
@@ -92,13 +126,8 @@ function pieceAt(pieces: readonly Piece[], position: number, from: number, inclu
 
 /** `position` of the run as a place in the piece's own text. */
 function inPiece(piece: Piece, position: number): number {
-  let raw = position - piece.start;
-  let at = piece.value.indexOf("\r\n");
-  while (at !== -1 && at < raw) {
-    raw += 1;
-    at = piece.value.indexOf("\r\n", at + 2);
-  }
-  return raw;
+  const shown = position - piece.start;
+  return piece.at?.[shown] ?? shown;
 }
 
 /** Where `length` characters at `offset` of a run lie in its pieces, or nothing past its end. */
