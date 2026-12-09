@@ -1,5 +1,5 @@
 import { type LucideIcon, SquarePen } from "lucide-react";
-import { type DOMAttributes, type ReactNode, useId } from "react";
+import { type DOMAttributes, type DragEvent, type ReactNode, useId } from "react";
 import { FOCUS, IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
 import { Icon } from "../Icon.tsx";
@@ -108,6 +108,19 @@ function Row({ row }: { readonly row: WorkingRow }) {
   );
 }
 
+/** A row's drag handlers, whose drop closes the list over the page as a click on the row does. */
+function rowDrop(drop: RowDrop | undefined, id: string, onPick: (() => void) | undefined) {
+  if (drop === undefined) return {};
+  const handlers = drop.on(id);
+  return {
+    ...handlers,
+    onDrop: (event: DragEvent<HTMLAnchorElement>) => {
+      handlers.onDrop?.(event);
+      onPick?.();
+    },
+  };
+}
+
 type WorkingOnProps = Pick<SidebarProps, "workingOn" | "newApplication" | "onPick">;
 
 function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
@@ -145,7 +158,7 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
               onClick={onPick}
               aria-current={row.id === workingOn.openId ? "page" : undefined}
               data-over={workingOn.drop?.over === row.id ? "" : undefined}
-              {...workingOn.drop?.on(row.id)}
+              {...rowDrop(workingOn.drop, row.id, onPick)}
               className={`${ITEM} h-13 hover:bg-line aria-[current=page]:bg-surface aria-[current=page]:ring-1 aria-[current=page]:ring-line data-over:bg-line data-over:ring-1 data-over:ring-accent`}
             >
               <Row row={row} />

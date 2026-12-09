@@ -17,6 +17,7 @@ import { providerInRoute } from "./settings/providers/provider-route.ts";
 import { type SettingsState, useSettings } from "./use-settings.ts";
 import { LiveWorkspace } from "./workspace/LiveWorkspace.tsx";
 import { NewWorkspace } from "./workspace/NewWorkspace.tsx";
+import { forgetDroppedBut } from "./workspace/dropped-pictures.ts";
 
 interface RootProps {
   readonly initial: Settings;
@@ -28,6 +29,9 @@ const PREVIEW = "#preview/";
 function currentRoute(): string {
   return location.hash.slice(1);
 }
+
+/** The application a Workspace address opens, such as "12" in "workspace/12". */
+const openedIn = (route: string): string | undefined => /^workspace\/(\d{1,9})$/.exec(route)?.[1];
 
 interface PageProps {
   readonly route: string;
@@ -53,7 +57,7 @@ function AppPage({ route, state, setAside }: PageProps) {
     return <AnswersScreen key={route} route={route} state={state} />;
   if (route === "profile" || route.startsWith("profile/"))
     return <ProfileScreen key={route} route={route} state={state} />;
-  const opened = /^workspace\/(\d{1,9})$/.exec(route)?.[1];
+  const opened = openedIn(route);
   if (opened !== undefined)
     return <LiveWorkspace key={opened} route={route} id={opened} state={state} />;
   return <NewWorkspace route="workspace" state={state} live />;
@@ -86,6 +90,8 @@ export function Root({ initial, setAside }: RootProps) {
     addEventListener("hashchange", follow);
     return () => removeEventListener("hashchange", follow);
   }, []);
+  // Files dropped on a row wait for the page they open, and go once the page shows another.
+  useEffect(() => forgetDroppedBut(openedIn(route)), [route]);
   const preview = `#${route}`.startsWith(PREVIEW);
   return (
     <DirectionProvider direction={directionOf(state.settings.language)}>

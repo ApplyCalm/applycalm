@@ -182,6 +182,7 @@ Now: GitHub Actions has run nothing since 2026-12-07 19:15 UTC, so nothing is pu
 168. End a Windows install's every program on Cancel: `child.kill()` ends PowerShell alone.
 169. Ask the owner whether the design review counts a menu item the keys light as lit, as it counts a row with files over it (`t3-sidebar-drop`): today the item is off the line (138).
 170. Fade the Working on list's edge as T3 Code's `scrollFade` does, as its scrollbar is hidden (138).
+171. Say so when the message box cannot read a dropped picture, as one moved after its drop: today it shows no word, and the pictures after it in that drop are not added (council of `t3-sidebar-drop`, older than 138).
 
 ## Questions
 

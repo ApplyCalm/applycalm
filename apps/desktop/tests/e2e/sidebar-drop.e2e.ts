@@ -9,7 +9,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { drawn } from "./find-steps.ts";
 import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
@@ -69,6 +69,16 @@ const dragOn = (row: Locator, sent: Sent | string, drops: boolean): Promise<void
     { carried: sent, dropped: drops },
   );
 
+/** Takes the files of `sent` off `row` to outside the window, as a drag that leaves does. */
+const leave = (row: Locator, sent: Sent): Promise<void> =>
+  row.evaluate((link, { name, type, bytes }) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)], name, { type }));
+    link.dispatchEvent(
+      new DragEvent("dragleave", { bubbles: true, cancelable: true, dataTransfer: data }),
+    );
+  }, sent);
+
 /** The ring around `row`, which the open application's row and the marked row each draw. */
 const ringOf = (row: Locator): Promise<string> =>
   row.evaluate((link) => getComputedStyle(link).boxShadow);
@@ -126,15 +136,26 @@ for (const language of ["en", "ar"] as const) {
         await shown(marked(page), { timeout: STEP_MS });
         assert.notEqual(await ringOf(open), ring);
         await page.screenshot({ path: join(shots, `${language}-held-open.png`) });
+        // Files taken off the row, or dropped on the page already open, leave no mark.
+        await leave(open, png("again.png", form));
+        await shown(marked(page), { state: "hidden" });
         await dragOn(open, png("again.png", form), true);
         await holds(page, say, 2);
         assert.deepEqual(await held(page, say), ["dropped.png", "again.png"]);
+        await shown(marked(page), { state: "hidden" });
         // An application whose site is not yet confirmed says so, as a drop on its box does.
         await dragOn(rowOf(page, say, second), png("early.png", form), true);
         await atApplication(page, second);
         await refusal(page, say("composer.refused.early"));
         assert.deepEqual(await held(page, say), []);
         await page.screenshot({ path: join(shots, `${language}-early.png`) });
+        // In a narrow window the list lies over the page, and a drop closes it as a click does.
+        await setPageSize(page, { width: 960, height: 640 });
+        await page.locator("[data-part=sidebar-button]").click();
+        await shown(page.locator("[data-overlay]"));
+        await dragOn(rowOf(page, say, second), png("narrow.png", form), true);
+        await shown(page.locator("[data-overlay]"), { state: "hidden" });
+        await refusal(page, say("composer.refused.early"));
       } finally {
         await app.close();
       }
