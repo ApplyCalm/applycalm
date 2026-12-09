@@ -23,6 +23,8 @@ export interface RunActions {
   readonly showCvFile?: () => Promise<void>;
   /** Opens the saved email draft in the person's own mail app. */
   readonly openEmailDraft?: () => Promise<OpenEmailResult>;
+  /** Picture `id` of a message, as an address the feed draws, or null when its file is gone. */
+  readonly picture?: (id: number) => Promise<string | null>;
 }
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);

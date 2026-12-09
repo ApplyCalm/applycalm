@@ -19,7 +19,11 @@ const kestrel: JobView["application"] = {
   postingClosedAt: null,
 };
 
+/** Messages as the person wrote them, with no picture. */
+export type Wrote = readonly Pick<JobView["messages"][number], "text" | "sentAt">[];
+
 interface Shape {
+  readonly wrote?: Wrote;
   readonly working?: boolean;
   readonly drives?: boolean;
   readonly personsTab?: boolean;
@@ -38,7 +42,8 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   drives: shape.drives ?? false,
   personsTab: shape.personsTab ?? false,
   fillDue: shape.fillDue ?? true,
-  messages: [],
+  messages: (shape.wrote ?? []).map((message) => ({ ...message, pictures: [] })),
+  takesPictures: false,
   heldOpen: shape.heldOpen ?? [],
   agent: { account: null, model: null, effort: null, serviceTier: null },
 });

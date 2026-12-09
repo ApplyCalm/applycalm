@@ -5,7 +5,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import type { ApplyCalmBridge } from "../../src/shared/bridge.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import {
   freshFolder,
@@ -19,6 +18,7 @@ import {
   shownAt,
   shownWhen,
 } from "./app.ts";
+import { CALLS } from "./bridge-calls.ts";
 
 /** Starts the app and opens its Settings page, closing the app when that fails. */
 async function startOnSettings(userData: string, settings?: Settings): Promise<RunningApp> {
@@ -163,92 +163,6 @@ void test(
   },
 );
 
-// The bridge's calls. The compiler refuses a list that leaves one out, as #159 and #160 each did.
-const CALLS: Record<keyof ApplyCalmBridge, true> = {
-  addCodexAccount: true,
-  addCvFiles: true,
-  answerQuestion: true,
-  answerSite: true,
-  approveCv: true,
-  cancelCodexSignIn: true,
-  changeSettings: true,
-  checkPosting: true,
-  chooseCodexAccount: true,
-  chooseCodexBinary: true,
-  chooseCodexHome: true,
-  chooseCv: true,
-  chooseCvFiles: true,
-  closeTab: true,
-  confirmCodexProvider: true,
-  confirmJobProvider: true,
-  copyDiagnostics: true,
-  cvSheet: true,
-  dismissErrors: true,
-  editSavedAnswer: true,
-  exportWorkspace: true,
-  findCvEntries: true,
-  getCodexOverview: true,
-  getCodexStatus: true,
-  getErrors: true,
-  getJob: true,
-  getProfile: true,
-  getProviders: true,
-  getRecord: true,
-  getSettings: true,
-  getTabState: true,
-  goBack: true,
-  goForward: true,
-  handBack: true,
-  installProvider: true,
-  listApplications: true,
-  listConfirmedSites: true,
-  listCvs: true,
-  listSavedAnswers: true,
-  listThreadStates: true,
-  moveApplication: true,
-  onErrorsChanged: true,
-  onJobChanged: true,
-  onTabState: true,
-  openEmailDraft: true,
-  openPage: true,
-  openProviderGuide: true,
-  pickJobAgent: true,
-  pictureTab: true,
-  placeBrowser: true,
-  reload: true,
-  removeCodexAccount: true,
-  removeCvFile: true,
-  removeFromProfile: true,
-  removeSavedAnswer: true,
-  renameCodexAccount: true,
-  revokeConfirmedSite: true,
-  saveCertification: true,
-  saveContact: true,
-  saveCvImport: true,
-  saveEntry: true,
-  saveJob: true,
-  saveJobWork: true,
-  saveStudy: true,
-  saveTabJob: true,
-  savedCv: true,
-  searchApplications: true,
-  sendHeldForm: true,
-  sendJobMessage: true,
-  setPinned: true,
-  setSnoozed: true,
-  setTabLook: true,
-  showCvFile: true,
-  showErrorLog: true,
-  showTab: true,
-  signInCodex: true,
-  skipJob: true,
-  startCvImport: true,
-  startJob: true,
-  stopCvImport: true,
-  stopJob: true,
-  takeControl: true,
-  tryJobAgain: true,
-};
 /** Every call the preload gives the page, in the order of their names. */
 const BRIDGE_CALLS = Object.keys(CALLS).toSorted();
 

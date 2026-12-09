@@ -1,0 +1,124 @@
+import {
+  PICTURE_BYTES_MAX,
+  PICTURE_NAME_MAX,
+  PICTURES_BYTES_MAX,
+  PICTURES_MAX,
+} from "@applycalm/core/picture-kind";
+import type { TFunction } from "i18next";
+import { Paperclip, X } from "lucide-react";
+import { useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { IconButton } from "@applycalm/ui";
+import type { Language } from "../../shared/settings.ts";
+import { count, megabytes } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import type { DraftPicture } from "./picture-draft.ts";
+import type { Refused } from "./use-picture-draft.ts";
+
+// The kinds the store keeps. A file of another kind picked anyway is refused by its bytes.
+const KINDS = "image/gif,image/jpeg,image/png,image/webp";
+
+interface AttachProps {
+  /** While the application takes no picture yet, a press says so and opens no chooser. */
+  readonly early: boolean;
+  readonly onEarly: () => void;
+  readonly onFiles: (files: readonly File[]) => void;
+}
+
+/** T3 Code's paperclip, at the start of the box's foot. It opens the chooser for pictures. */
+export function AttachButton({ early, onEarly, onFiles }: AttachProps) {
+  const { t } = useTranslation();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        accept={KINDS}
+        data-part="attach-input"
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          // The same file picked again is a change again.
+          event.target.value = "";
+          if (files.length > 0) onFiles(files);
+        }}
+      />
+      <IconButton
+        icon={Paperclip}
+        name={t("composer.attach")}
+        // A press with the pointer leaves the focus in the field, as T3 Code's does.
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={() => (early ? onEarly() : input.current?.click())}
+      />
+    </>
+  );
+}
+
+interface StripProps {
+  readonly pictures: readonly DraftPicture[];
+  readonly onRemove: (key: string) => void;
+}
+
+/** The pictures attached to the message, in the tiles of T3 Code's `ComposerAttachmentStrip`. */
+export function PictureStrip({ pictures, onRemove }: StripProps) {
+  const { t } = useTranslation();
+  if (pictures.length === 0) return null;
+  return (
+    <ul aria-label={t("composer.pictures")} className="flex flex-wrap gap-2">
+      {pictures.map(({ key, name, address }) => (
+        <li
+          key={key}
+          className="relative size-16 overflow-hidden rounded-control border border-line bg-surface"
+        >
+          <img src={address} alt={name} className="size-full object-cover" />
+          <IconButton
+            icon={X}
+            name={t("composer.removePicture", { name })}
+            size="small"
+            shape="round"
+            onClick={() => onRemove(key)}
+            className="absolute end-1 top-1 border border-line bg-raised"
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Why a picture was not attached. Each reason's words by its whole key (rule 23). */
+function refusedWords(t: TFunction, language: Language, refused: Refused): string {
+  const name = "picture" in refused ? refused.picture : undefined;
+  const size = megabytes(PICTURE_BYTES_MAX / 1024 / 1024, language);
+  const words: Record<Refused["reason"], string> = {
+    kind: name === undefined ? t("composer.refused.kindOf") : t("composer.refused.kind", { name }),
+    size:
+      name === undefined
+        ? t("composer.refused.sizeOf", { size })
+        : t("composer.refused.size", { name, size }),
+    name: t("composer.refused.name", { max: count(PICTURE_NAME_MAX, language) }),
+    count: t("composer.refused.count", { max: count(PICTURES_MAX, language) }),
+    total: t("composer.refused.total", {
+      size: megabytes(PICTURES_BYTES_MAX / 1024 / 1024, language),
+    }),
+    early: t("composer.refused.early"),
+    notReady: t("composer.refused.notReady"),
+  };
+  return words[refused.reason];
+}
+
+export function RefusedNote({ refused }: { readonly refused: Refused | undefined }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  // The region is there before its words, so a screen reader says them when they come.
+  return (
+    <p
+      role="alert"
+      data-part="attach-refused"
+      className={refused === undefined ? "sr-only" : "text-small text-danger"}
+    >
+      {refused === undefined ? null : refusedWords(t, language, refused)}
+    </p>
+  );
+}

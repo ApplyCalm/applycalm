@@ -91,15 +91,16 @@ for (const language of ["en", "ar"] as const) {
       writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(CALLS)}\n`);
       const app = await startApp(userData, { language, appearance: "light" });
       const say = messagesOf(language);
-      const note = { words: say("composer.toProvider"), under: true };
+      // An open application's box takes pictures, and its line says they go there too.
+      const lines = [say("composer.toProvider"), say("composer.toProviderWithPictures")] as const;
       try {
         const { page } = app;
-        await shown(page.getByText(say("composer.toProvider"), { exact: true }));
-        assert.deepEqual(await noteOfTheBox(page), note);
+        await shown(page.getByText(lines[0], { exact: true }));
+        assert.deepEqual(await noteOfTheBox(page), { words: lines[0], under: true });
         await send(page, say, LINK);
         await siteCard(page, say, FORM);
-        await shown(page.getByText(say("composer.toProvider"), { exact: true }));
-        assert.deepEqual(await noteOfTheBox(page), note);
+        await shown(page.getByText(lines[1], { exact: true }));
+        assert.deepEqual(await noteOfTheBox(page), { words: lines[1], under: true });
       } finally {
         await app.close();
       }

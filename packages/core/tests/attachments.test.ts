@@ -8,15 +8,18 @@ import { Effect } from "effect";
 import { addApplication, applicationFolder, ApplicationNotFound } from "../src/applications.ts";
 import {
   keepPictures,
-  PICTURE_BYTES_MAX,
-  pictureKind,
-  PICTURE_NAME_MAX,
   PictureRefused,
-  PICTURES_BYTES_MAX,
-  PICTURES_MAX,
+  shownMessages,
+  shownPicture,
   toldPictures,
 } from "../src/attachments.ts";
-import { messagesOf } from "../src/messages.ts";
+import { keepMessage, messagesOf } from "../src/messages.ts";
+import {
+  PICTURE_BYTES_MAX,
+  PICTURE_NAME_MAX,
+  PICTURES_BYTES_MAX,
+  PICTURES_MAX,
+} from "../src/picture-kind.ts";
 import { PRIVATE_FILE_MODE } from "../src/private-file.ts";
 import { listConfirmedSites, revokeConfirmedSite } from "../src/runs.ts";
 import { approved, atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
@@ -119,7 +122,7 @@ void test("a file that is no GIF, JPEG, PNG or WebP by its bytes is refused, wha
       ];
       assert.deepEqual(
         await failure(folder, keepPictures(folder, application, ASKS, sent)),
-        new PictureRefused({ reason: "kind", name: "second.png" }),
+        new PictureRefused({ reason: "kind", picture: "second.png" }),
       );
     }
     // Nothing of a refused message is kept: no message, no row and no file.
@@ -153,7 +156,7 @@ void test("a picture past the size of one is refused, and one at it is kept", ()
     const over = [{ name: "large.png", bytes: png(PICTURE_BYTES_MAX + 1) }];
     assert.deepEqual(
       await failure(folder, keepPictures(folder, application, ASKS, over)),
-      new PictureRefused({ reason: "size", name: "large.png" }),
+      new PictureRefused({ reason: "size", picture: "large.png" }),
     );
     const at = [{ name: "large.png", bytes: png(PICTURE_BYTES_MAX) }];
     await atTime(folder, NOW, keepPictures(folder, application, ASKS, at));
@@ -249,16 +252,6 @@ void test("a turn is told no picture once the site is no longer confirmed", () =
     );
   }));
 
-void test("a picture's kind is read from its first bytes, and too few of them tell none", () => {
-  assert.equal(pictureKind(filled([0x47, 0x49, 0x46, 0x38, 0x37, 0x61], 16)), "gif");
-  assert.equal(pictureKind(GIF), "gif");
-  assert.equal(pictureKind(filled([0x47, 0x49, 0x46, 0x38, 0x38, 0x61], 16)), null);
-  assert.equal(pictureKind(WEBP.slice(0, 11)), null);
-  assert.equal(pictureKind(WEBP.slice(0, 12)), "webp");
-  assert.equal(pictureKind(new Uint8Array(PNG_HEAD.slice(0, 7))), null);
-  assert.equal(pictureKind(new Uint8Array([0xff, 0xd8])), null);
-});
-
 void test("an application holds pictures up to its size together, and not one past it", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
@@ -333,4 +326,78 @@ void test("an application is told only its own pictures", () =>
       (await inStore(folder, toldPictures(folder, application))).map(({ name }) => name);
     assert.deepEqual(await names(first), ["a.png"]);
     assert.deepEqual(await names(other), ["b.png"]);
+  }));
+
+void test("the feed is given each message with the names of its own pictures, and no bytes", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await atTime(folder, NOW, keepMessage(application, "Lead with the map work."));
+    const sent = [
+      { name: "question.png", bytes: png() },
+      { name: "photo.jpg", bytes: JPEG },
+    ];
+    await atTime(folder, NOW + MINUTE, keepPictures(folder, application, ASKS, sent));
+    await atTime(
+      folder,
+      NOW + 2 * MINUTE,
+      keepPictures(folder, application, "And this one.", one("later.png", 64)),
+    );
+    assert.deepEqual(await inStore(folder, shownMessages(application)), [
+      { text: "Lead with the map work.", sentAt: iso(NOW), pictures: [] },
+      {
+        text: ASKS,
+        sentAt: iso(NOW + MINUTE),
+        pictures: [
+          { id: 1, name: "question.png" },
+          { id: 2, name: "photo.jpg" },
+        ],
+      },
+      {
+        text: "And this one.",
+        sentAt: iso(NOW + 2 * MINUTE),
+        pictures: [{ id: 3, name: "later.png" }],
+      },
+    ]);
+    // What a turn before the site reads of the messages is as it was: words alone.
+    assert.deepEqual(await inStore(folder, messagesOf(application)), [
+      { text: "Lead with the map work.", sentAt: iso(NOW) },
+      { text: ASKS, sentAt: iso(NOW + MINUTE) },
+      { text: "And this one.", sentAt: iso(NOW + 2 * MINUTE) },
+    ]);
+  }));
+
+void test("the feed of an application that is gone fails as its messages do", () =>
+  inFolder(async (folder) => {
+    assert.deepEqual(await failure(folder, shownMessages(41)), new ApplicationNotFound({ id: 41 }));
+  }));
+
+void test("a picture is shown to the person with the kind its bytes had, the site confirmed or not", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    // The name says PNG, and the bytes are WebP.
+    const sent = [{ name: "form.png", bytes: WEBP }];
+    await atTime(folder, NOW, keepPictures(folder, application, ASKS, sent));
+    assert.deepEqual(await inStore(folder, shownPicture(folder, application, 1)), {
+      kind: "webp",
+      bytes: WEBP,
+    });
+    const [site] = await inStore(folder, listConfirmedSites);
+    assert.ok(site !== undefined);
+    await inStore(folder, revokeConfirmedSite(site.id));
+    assert.deepEqual(await inStore(folder, toldPictures(folder, application)), []);
+    assert.deepEqual(await inStore(folder, shownPicture(folder, application, 1)), {
+      kind: "webp",
+      bytes: WEBP,
+    });
+  }));
+
+void test("a picture of another application, one that was never kept and one whose file is gone are not shown", () =>
+  inFolder(async (folder) => {
+    const mine = await approved(folder);
+    const other = await atTime(folder, NOW, addApplication(NOT_STARTED));
+    await atTime(folder, NOW, keepPictures(folder, mine, ASKS, one("question.png", 64)));
+    assert.equal(await inStore(folder, shownPicture(folder, other, 1)), null);
+    assert.equal(await inStore(folder, shownPicture(folder, mine, 2)), null);
+    rmSync(join(stored(folder, mine), "1.png"));
+    assert.equal(await inStore(folder, shownPicture(folder, mine, 1)), null);
   }));

@@ -19,6 +19,7 @@ import { AgentName } from "./AgentName.tsx";
 import { FitCard, QuestionCard, ReadyCard, SiteCard } from "./Cards.tsx";
 import { CvChanges } from "./CvChanges.tsx";
 import { FindBar, useFindKeys } from "./FindBar.tsx";
+import { FeedPictures } from "./FeedPictures.tsx";
 import { EmailDraftCard, PackCard } from "./PackCards.tsx";
 import { Rail } from "./Rail.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
@@ -90,9 +91,12 @@ function PersonText({ item }: { readonly item: Extract<FeedItem, { kind: "person
   const { t } = useTranslation();
   return (
     <div className="flex justify-end ps-12">
-      <div data-from="person" className="rounded-card bg-sunken px-3 py-2">
-        <span className="sr-only">{t("feed.yourMessage")}</span>
-        <ContentText className="text-body">{item.text}</ContentText>
+      <div className="flex min-w-0 flex-col items-end gap-2">
+        <FeedPictures pictures={item.pictures ?? []} />
+        <div data-from="person" className="rounded-card bg-sunken px-3 py-2">
+          <span className="sr-only">{t("feed.yourMessage")}</span>
+          <ContentText className="text-body">{item.text}</ContentText>
+        </div>
       </div>
     </div>
   );
