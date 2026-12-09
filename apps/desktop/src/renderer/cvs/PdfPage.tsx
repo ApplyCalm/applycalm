@@ -83,14 +83,15 @@ function useDrawn(
     const draw = async (): Promise<void> => {
       const page = await pdf.getPage(index + 1);
       loaded = page;
+      // The text is read before the paint starts, so no await lies between the paint and the
+      // wait on it, where a cancel would leave its failure unheard.
+      const content = await page.getTextContent();
       if (cancelled) return;
       const painted = paint(page, width, canvas);
       painting = painted.task;
       text.replaceChildren();
       text.style.setProperty("--total-scale-factor", String(painted.viewport.scale));
       text.removeAttribute("data-drawn");
-      const content = await page.getTextContent();
-      if (cancelled) return;
       layer = new TextLayer({
         container: text,
         viewport: painted.viewport,
