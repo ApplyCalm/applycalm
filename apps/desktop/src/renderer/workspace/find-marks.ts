@@ -2,7 +2,7 @@
 // from T3 Code's threadFindHighlights.ts, threadFindPosition.ts and useThreadFindNavigation.ts
 // (apps/web/src/components/chat). The feed here is one list, all of it in the page, so nothing
 // is asked of a server and no row is waited for.
-import { occurrencesOf, type Piece, placeIn, stepIndex } from "./thread-find.ts";
+import { occurrencesOf, type Piece, placeIn, shownOf, stepIndex } from "./thread-find.ts";
 
 /** The names of the two marks, which styles.css paints. */
 const MARK = "applycalm-find";
@@ -12,13 +12,9 @@ const MARKED = "data-find-marks";
 /** On a feed entry whose words find looks through. A run's steps are not, as in T3 Code. */
 export const FIND_TEXT = "data-find-text";
 
-// No phrase runs through a control, and words only a screen reader gets could not be shown.
-const LEFT_OUT = "button, input, textarea, select, .sr-only, [data-find-ignore]";
-const BLOCKS = new Set(
-  "address article aside blockquote br dd details div dl dt figcaption figure footer h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre section summary table tbody td th thead tr ul".split(
-    " ",
-  ),
-);
+// No phrase runs through a button, a field or an icon, and words only a screen reader gets could
+// not be shown.
+const LEFT_OUT = "button, input, textarea, select, svg, .sr-only, [data-find-ignore]";
 // T3 Code's FIND_MATCH_VIEW_MARGIN: a match gone to stays this far from the feed's edges. It
 // also clears the find bar, which lies over the feed's top.
 const MARGIN = 96;
@@ -33,7 +29,22 @@ interface Run {
   readonly pieces: readonly RunPiece[];
 }
 
-/** An entry's shown words as runs. A phrase can cross inline elements, and no block. */
+/** How the page draws an element: not at all, apart from the line it is in, its spaces kept. */
+function drawnOf(element: Element) {
+  const style = getComputedStyle(element);
+  const { display } = style;
+  const spaces = style.getPropertyValue("white-space-collapse");
+  return {
+    gone: display === "none",
+    apart: !(display.startsWith("inline") || display === "contents") || element.matches("br"),
+    keeps: spaces !== "" && spaces !== "collapse",
+  };
+}
+
+/**
+ * An entry's shown words as runs. A phrase can cross what the page draws in one line of text,
+ * and nothing drawn apart from it: a block, a part of a row, an icon.
+ */
 function runsOf(entry: Element): Run[] {
   const runs: Run[] = [];
   let text = "";
@@ -43,64 +54,82 @@ function runsOf(entry: Element): Run[] {
     text = "";
     pieces = [];
   };
-  const visit = (node: Node): void => {
-    if (node instanceof Text) {
-      const start = text.length;
-      text += node.data.replace(/\r?\n/g, " ");
-      pieces.push({ node, start, end: text.length, value: node.data });
-    }
-    if (!(node instanceof Element) || node.matches("svg")) return;
+  const add = (node: Text, keeps: boolean): void => {
+    const shown = keeps
+      ? { text: node.data, at: undefined }
+      : shownOf(node.data, text === "" || text.endsWith(" "));
+    if (shown.text === "") return;
+    pieces.push({ node, start: text.length, end: text.length + shown.text.length, at: shown.at });
+    text += shown.text;
+  };
+  const visit = (node: Node, keeps: boolean): void => {
+    if (node instanceof Text) add(node, keeps);
+    if (!(node instanceof Element)) return;
     if (node.matches(LEFT_OUT)) {
       flush();
       return;
     }
-    const block = BLOCKS.has(node.tagName.toLowerCase());
-    if (block) flush();
-    for (const child of node.childNodes) visit(child);
-    if (block) flush();
+    const drawn = drawnOf(node);
+    if (drawn.gone) return;
+    if (drawn.apart) flush();
+    for (const child of node.childNodes) visit(child, drawn.keeps);
+    if (drawn.apart) flush();
   };
-  visit(entry);
+  visit(entry, false);
   flush();
   return runs;
 }
 
-function rangeOf(run: Run, offset: number, length: number): Range | undefined {
-  const place = placeIn(run.pieces, offset, length);
-  if (place === undefined) return undefined;
-  const first = run.pieces[place.first];
-  const last = run.pieces[place.last];
-  if (first === undefined || last === undefined) return undefined;
-  const range = new Range();
-  range.setStart(first.node, place.from);
-  range.setEnd(last.node, place.to);
-  return range;
-}
-
-/** Whether a match shows. One in the part cut from a line that is kept to one line does not. */
-function shows(range: Range): boolean {
-  const cut = range.startContainer.parentElement?.closest(".truncate");
+/** Whether part of a text node shows. Words in the cut part of a line kept to one line do not. */
+function partShows(node: Text, from: number, to: number): boolean {
+  const cut = node.parentElement?.closest(".truncate");
   if (cut === null || cut === undefined) return true;
+  const part = new Range();
+  part.setStart(node, from);
+  part.setEnd(node, to);
   const box = cut.getBoundingClientRect();
-  const rect = range.getBoundingClientRect();
+  const rect = part.getBoundingClientRect();
   return rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5;
 }
 
-function rangesIn(entry: Element, query: string): Range[] {
-  const ranges: Range[] = [];
+/**
+ * The mark of `length` characters at `offset` of a run, when they show. A mark keeps the place
+ * it was made at and does not follow the page, so many of them cost a changing page nothing.
+ */
+function markOf(run: Run, offset: number, length: number): StaticRange | undefined {
+  const place = placeIn(run.pieces, offset, length);
+  const first = place === undefined ? undefined : run.pieces[place.first];
+  const last = place === undefined ? undefined : run.pieces[place.last];
+  if (place === undefined || first === undefined || last === undefined) return undefined;
+  const whole =
+    first.node === last.node
+      ? partShows(first.node, place.from, place.to)
+      : partShows(first.node, place.from, first.node.length) && partShows(last.node, 0, place.to);
+  if (!whole) return undefined;
+  return new StaticRange({
+    startContainer: first.node,
+    startOffset: place.from,
+    endContainer: last.node,
+    endOffset: place.to,
+  });
+}
+
+function marksIn(entry: Element, query: string): StaticRange[] {
+  const marks: StaticRange[] = [];
   for (const run of runsOf(entry)) {
     for (const offset of occurrencesOf(run.text, query)) {
-      const range = rangeOf(run, offset, query.length);
-      if (range !== undefined && shows(range)) ranges.push(range);
+      const mark = markOf(run, offset, query.length);
+      if (mark !== undefined) marks.push(mark);
     }
   }
-  return ranges;
+  return marks;
 }
 
 /** A match, known by its entry and its place among that entry's matches, as T3 Code knows one. */
 interface Match {
   readonly item: number;
   readonly occurrence: number;
-  readonly range: Range;
+  readonly range: StaticRange;
 }
 
 function matchesIn(list: Element, query: string): Match[] {
@@ -108,7 +137,7 @@ function matchesIn(list: Element, query: string): Match[] {
   if (query === "") return matches;
   for (const [item, entry] of [...list.children].entries()) {
     if (!entry.hasAttribute(FIND_TEXT)) continue;
-    for (const [occurrence, range] of rangesIn(entry, query).entries())
+    for (const [occurrence, range] of marksIn(entry, query).entries())
       matches.push({ item, occurrence, range });
   }
   return matches;
@@ -119,8 +148,8 @@ export interface Found {
   /** The match in hand, counted from 1, and 0 with none. */
   readonly at: number;
   readonly of: number;
-  /** The person asked, with a new phrase or a step. Words that changed by themselves did not. */
-  readonly asked: boolean;
+  /** What the person asked: a phrase or a step. Words that changed by themselves are neither. */
+  readonly asked: "phrase" | "step" | "nothing";
 }
 
 export interface Finder {
@@ -141,9 +170,29 @@ interface Finding {
   at: number;
 }
 
-/** Where the match that was in hand lies in the matches found again, or the nearest after it. */
+/** Where a mark's words lie now, or nothing when the page has changed under it. */
+function rectOf(mark: StaticRange | undefined): DOMRect | undefined {
+  if (mark === undefined) return undefined;
+  const { startContainer: from, endContainer: to } = mark;
+  if (!(from instanceof Text) || !(to instanceof Text)) return undefined;
+  if (mark.startOffset > from.length || mark.endOffset > to.length) return undefined;
+  const range = new Range();
+  range.setStart(from, mark.startOffset);
+  range.setEnd(to, mark.endOffset);
+  return range.getBoundingClientRect();
+}
+
+/**
+ * Where the match that was in hand lies in the matches found again: the one at the same place of
+ * the page, and when that went, the nearest after it by entry.
+ */
 function placeOf(held: Match | undefined, matches: readonly Match[]): number {
   if (held === undefined || matches.length === 0) return matches.length === 0 ? -1 : 0;
+  const { startContainer, startOffset } = held.range;
+  const same = matches.findIndex(
+    ({ range }) => range.startContainer === startContainer && range.startOffset === startOffset,
+  );
+  if (same !== -1) return same;
   const after = matches.findIndex(
     ({ item, occurrence }) =>
       item > held.item || (item === held.item && occurrence >= held.occurrence),
@@ -153,12 +202,19 @@ function placeOf(held: Match | undefined, matches: readonly Match[]): number {
 
 /** The first match at or after the top of what is in view, as T3 Code starts from the screen. */
 function firstInView(finding: Finding): number {
+  const { matches } = finding;
   const { top } = finding.feed.getBoundingClientRect();
-  const first = finding.matches.findIndex(
-    ({ range }) => range.getBoundingClientRect().bottom > top,
-  );
-  if (first !== -1) return first;
-  return finding.matches.length === 0 ? -1 : 0;
+  // The matches lie in the page's order, so the first one under the top is found by halving.
+  let low = 0;
+  let high = matches.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    const rect = rectOf(matches[mid]?.range);
+    if (rect !== undefined && rect.bottom > top) high = mid;
+    else low = mid + 1;
+  }
+  if (low < matches.length) return low;
+  return matches.length === 0 ? -1 : 0;
 }
 
 function paint(finding: Finding): void {
@@ -171,11 +227,9 @@ function paint(finding: Finding): void {
 
 /** Brings the match in hand into view, clear of the feed's edges. */
 function reveal(finding: Finding): void {
-  const range = finding.matches[finding.at]?.range;
-  if (range === undefined) return;
+  const rect = rectOf(finding.matches[finding.at]?.range);
+  if (rect === undefined || rect.height === 0) return;
   const view = finding.feed.getBoundingClientRect();
-  const rect = range.getBoundingClientRect();
-  if (rect.height === 0) return;
   const margin = Math.min(MARGIN, Math.max(0, (view.height - rect.height) / 2));
   const top = view.top + margin;
   const bottom = view.bottom - margin;
@@ -205,11 +259,14 @@ function watch(feed: HTMLElement, list: Element, again: () => void): () => void 
   });
   changes.observe(list, { subtree: true, childList: true, characterData: true });
   // A pane of another width wraps the words anew, and cuts a line kept to one line elsewhere.
+  // A font that comes late does the same with no change of the feed's size.
   const sizes = new ResizeObserver(later);
   sizes.observe(feed);
+  document.fonts.addEventListener("loadingdone", later);
   return () => {
     changes.disconnect();
     sizes.disconnect();
+    document.fonts.removeEventListener("loadingdone", later);
     if (frame !== undefined) cancelAnimationFrame(frame);
   };
 }
@@ -230,15 +287,17 @@ export function findIn(feed: HTMLElement, onFound: (found: Found) => void): Find
   };
   CSS.highlights.set(MARK, finding.marks);
   CSS.highlights.set(MARK_IN_HAND, finding.inHand);
-  const found = (asked: boolean): void => {
+  const found = (asked: Found["asked"]): void => {
     paint(finding);
     onFound({ at: finding.at + 1, of: finding.matches.length, asked });
   };
   const again = (): void => {
+    // With no phrase nothing is marked, so a changing feed has nothing to count again.
+    if (finding.query === "") return;
     const held = finding.matches[finding.at];
     finding.matches = list === null ? [] : matchesIn(list, finding.query);
     finding.at = placeOf(held, finding.matches);
-    found(false);
+    found("nothing");
   };
   const unwatch = list === null ? undefined : watch(feed, list, again);
   return {
@@ -246,13 +305,13 @@ export function findIn(feed: HTMLElement, onFound: (found: Found) => void): Find
       finding.query = query.trim() === "" ? "" : query;
       finding.matches = list === null ? [] : matchesIn(list, finding.query);
       finding.at = firstInView(finding);
-      found(true);
+      found("phrase");
       reveal(finding);
     },
     step: (by) => {
       if (finding.matches.length === 0) return;
       finding.at = stepIndex(finding.at, finding.matches.length, by);
-      found(true);
+      found("step");
       reveal(finding);
     },
     stop: () => {

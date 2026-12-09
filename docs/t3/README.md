@@ -112,7 +112,7 @@ Attachments wait for the owner's choice of which turns receive a file. Seven row
 
 The counts in this file are the scan's, at commit 10784683. They are not moved as rows are built, and each row says in its own file what ApplyCalm has now.
 
-Find in thread (Next 132) is built on `t3-find`. Of its 17 rows, 5 are built and 8 are met as the map words them: find words in one application's feed. The other 4 are its entries in a thread menu and in the command palette, in `timeline.md` §17, `thread-actions.md` and `sidebar-navigation.md`. They come with the menu and the palette (Next 138).
+Find in thread (Next 132) is built on `t3-find`. Of its 19 rows, 4 are built and 9 are met as the map words them: find words in one application's feed. Its rows are the 15 of `timeline.md` §17, one of `thread-actions.md` and three of `sidebar-navigation.md`. Four of the other 6 are its entries in a thread menu and in the command palette, which come with the menu and the palette (Next 138). The last two are for Phase 2: find opened from a search across threads, and Zen.
 
 ## The browser in dark mode
 

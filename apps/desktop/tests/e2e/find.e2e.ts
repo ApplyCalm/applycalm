@@ -53,8 +53,10 @@ for (const [language, appearance] of [
           { inHand: facts.inHand.map((text) => text.toLowerCase()), others: facts.others },
           { inHand: [PHRASE[language]], others: of - 1 },
         );
-        assert.equal(facts.inView, true);
-        assert.equal(facts.none, false);
+        assert.deepEqual(
+          { inView: facts.inView, none: facts.none, marked: facts.marked },
+          { inView: true, none: false, marked: true },
+        );
         await shown(page.getByRole("button", { name: say("find.next") }));
         assert.deepEqual(await roomOf(page, say), {
           asPage: true,
@@ -213,32 +215,32 @@ void test(
   },
 );
 
-void test(
-  "a folded run's steps and words only a screen reader gets are not searched",
-  LIMIT,
-  async () => {
-    const app = await startApp(freshFolder("find-left-out"), {
-      language: "en",
-      appearance: "light",
-    });
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await openScreen(page, "workspace/kestrel/stopped");
-      await openFind(page, say);
-      // The person's message is read aloud as theirs. Those words are no part of what shows.
-      await fieldOf(page, say).fill(say("feed.yourMessage"));
-      await counted(page, 0);
-      await fieldOf(page, say).fill(say("feed.openedJob"));
-      await counted(page, 0);
-      // What the person wrote is searched.
-      await fieldOf(page, say).fill("kestrelmaps.com");
-      await counted(page, 1, 1);
-    } finally {
-      await app.close();
-    }
-  },
-);
+void test("a run's steps and words only a screen reader gets are not searched", LIMIT, async () => {
+  const app = await startApp(freshFolder("find-left-out"), {
+    language: "en",
+    appearance: "light",
+  });
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await openScreen(page, "workspace/kestrel/stopped");
+    await openFind(page, say);
+    // The person's message is read aloud as theirs. Those words are no part of what shows.
+    await fieldOf(page, say).fill(say("feed.yourMessage"));
+    await counted(page, 0);
+    // The run is unfolded, so its steps are in the page, and find still leaves them out.
+    await page.locator("[data-part=feed] li:not([data-find-text]) button").first().click();
+    await shown(page.getByText(say("feed.openedJob")).first());
+    await fieldOf(page, say).fill(say("feed.openedJob"));
+    await counted(page, 0);
+    assert.equal((await findFacts(page)).none, true);
+    // What the person wrote is searched.
+    await fieldOf(page, say).fill("kestrelmaps.com");
+    await counted(page, 1, 1);
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "Escape and Close find close the bar, clear the marks and give the message box the focus",
@@ -258,8 +260,8 @@ void test(
         await shownWhen(page, () => document.querySelector("[data-part=find]") === null);
         const facts = await findFacts(page);
         assert.deepEqual(
-          { inHand: facts.inHand, others: facts.others, focus: facts.focus },
-          { inHand: [], others: 0, focus: "composer" },
+          { inHand: facts.inHand, others: facts.others, focus: facts.focus, marked: facts.marked },
+          { inHand: [], others: 0, focus: "composer", marked: false },
         );
       }
     } finally {
@@ -282,6 +284,7 @@ void test("the shortcut opens no bar while a menu has the keys", LIMIT, async ()
     assert.equal(await choice.isVisible(), true);
     // With the menu closed, the same press opens the bar.
     await page.keyboard.press("Escape");
+    await shownWhen(page, () => document.querySelector("[role=menu]") === null);
     await openFind(page, say);
   } finally {
     await app.close();
