@@ -17,17 +17,24 @@ import {
   startApp,
   watchFront,
 } from "./app.ts";
+import { fieldOf } from "./find-steps.ts";
 import { messagesOf } from "./messages.ts";
 import {
   atEnd,
+  copiedLine,
   detailFacts,
   growNewest,
   lineFacts,
   pressToEnd,
   readBack,
-  selectDetail,
+  selected,
+  fromEnd,
+  scrollOnTheWay,
+  sinceWheel,
+  wheelNearEnd,
   standsStill,
   titleFacts,
+  wheelAsItGrows,
 } from "./thread-steps.ts";
 
 const neverInFront = watchFront();
@@ -168,6 +175,102 @@ void test(
   },
 );
 
+// The council found two ways the wheel lost the person's place (2026-12-09). An entry that grew
+// before the wheel's scroll ended took the feed to its end. The move now stops as the wheel turns.
+void test(
+  "an entry that grows as the wheel turns during the move to the end is not followed",
+  LIMIT,
+  async () => {
+    await inApp("thread-wheel-grows", "en", async (page) => {
+      const say = messagesOf("en");
+      await setPageSize(page, SMALLEST);
+      await openScreen(page, "workspace/tallbird");
+      const toEnd = page.getByRole("button", { name: say("feed.toEnd") });
+      await page.evaluate(readBack, 300);
+      await shown(toEnd);
+      const short = await page.evaluate(wheelAsItGrows, say("feed.toEnd"));
+      assert.ok(short >= 200, `the feed is ${short} px from its end`);
+      await shown(toEnd);
+      assert.equal(await page.evaluate(standsStill), true);
+    });
+  },
+);
+
+// A wheel that ended within the 40 px where the feed follows took it on to its end.
+void test(
+  "a wheel turned near the end of the move takes the feed no nearer to it",
+  LIMIT,
+  async () => {
+    await inApp("thread-wheel-near", "en", async (page) => {
+      const say = messagesOf("en");
+      await setPageSize(page, SMALLEST);
+      await openScreen(page, "workspace/tallbird");
+      await page.evaluate(readBack, 300);
+      await shown(page.getByRole("button", { name: say("feed.toEnd") }));
+      await page.evaluate(wheelNearEnd, say("feed.toEnd"));
+      await shownWhen(page, standsStill);
+      const went = await page.evaluate(sinceWheel);
+      assert.ok(Math.abs(went) < 1, `the feed went ${went} px on after the wheel turned`);
+    });
+  },
+);
+
+// A key or the bar scrolls with no wheel, and its scroll's end is what stops the move. One that
+// ended within the 40 px took the feed on to its end.
+void test(
+  "a scroll that ends near the end during the move leaves the feed there",
+  LIMIT,
+  async () => {
+    await inApp("thread-scroll-near", "en", async (page) => {
+      const say = messagesOf("en");
+      await setPageSize(page, SMALLEST);
+      await openScreen(page, "workspace/tallbird");
+      await page.evaluate(readBack, 300);
+      await shown(page.getByRole("button", { name: say("feed.toEnd") }));
+      await page.evaluate(scrollOnTheWay, { toEnd: say("feed.toEnd"), back: 30 });
+      await shownWhen(page, standsStill);
+      assert.equal(await page.evaluate(fromEnd), 30);
+    });
+  },
+);
+
+// The feed remembered the px of its old end. A scroll that ended on that px, in a feed grown
+// 200 px since, was taken for the feed's own, and "Scroll to end" stayed away.
+void test(
+  "a scroll that ends on the feed's old end during the move is the person's",
+  LIMIT,
+  async () => {
+    await inApp("thread-scroll-old-end", "en", async (page) => {
+      const say = messagesOf("en");
+      await setPageSize(page, SMALLEST);
+      await openScreen(page, "workspace/tallbird");
+      const toEnd = page.getByRole("button", { name: say("feed.toEnd") });
+      await page.evaluate(readBack, 300);
+      await shown(toEnd);
+      await page.evaluate(growNewest);
+      await page.evaluate(scrollOnTheWay, { toEnd: say("feed.toEnd"), back: 200 });
+      await shown(toEnd);
+      await shownWhen(page, standsStill);
+      assert.equal(await page.evaluate(fromEnd), 200);
+    });
+  },
+);
+
+// Find holds the feed still, and a move to the end that it met went on under it.
+void test("find opened during the move to the end stops the feed where it is", LIMIT, async () => {
+  await inApp("thread-to-end-find", "en", async (page) => {
+    const say = messagesOf("en");
+    await setPageSize(page, SMALLEST);
+    await openScreen(page, "workspace/tallbird");
+    await page.evaluate(readBack, 300);
+    await shown(page.getByRole("button", { name: say("feed.toEnd") }));
+    await page.evaluate(pressToEnd, { toEnd: say("feed.toEnd"), grow: false });
+    await page.keyboard.press("ControlOrMeta+f");
+    await shown(fieldOf(page, say));
+    assert.equal(await page.evaluate(standsStill), true);
+  });
+});
+
 /** Fernbrook's run that filled the form, the fourth of its five, whose steps the tests read. */
 const filling = (page: Page) => page.locator("[data-part=run]").nth(3);
 
@@ -203,10 +306,18 @@ for (const language of ["en", "ar"] as const)
         assert.ok(open.lines > 1, `${open.lines} lines`);
         assert.equal(open.cut, false);
         await page.screenshot({ path: join(shots, `${language}-step-open.png`) });
-        // A press on words the person has selected in the open step leaves it open.
-        await page.evaluate(selectDetail, words);
+        // A press on the open detail is the person's, to select its words, as on T3 Code's
+        // opened output. The council found a double press closed the step (2026-12-09).
         await saved.locator("bdi").click();
         assert.equal(await opens.getAttribute("aria-expanded"), "true");
+        await saved.locator("bdi").dblclick();
+        assert.equal(await opens.getAttribute("aria-expanded"), "true");
+        assert.notEqual(await page.evaluate(selected), "");
+        // A press on the step's own words closes it, and one more opens it.
+        await saved.getByText(words).click();
+        await shown(saved.locator("[aria-expanded=false]"));
+        await saved.getByText(words).click();
+        await shown(saved.locator("[aria-expanded=true]"));
         await opens.focus();
         await page.keyboard.press("Enter");
         await shown(saved.locator("[aria-expanded=false]"));
@@ -244,15 +355,21 @@ for (const language of ["en", "ar"] as const)
         const fast = say("settings.providers.speed.fast");
         const low = say("settings.providers.effort.low");
         const standard = say("settings.providers.speed.standard");
+        const to = say("feed.agentChangedTo");
         assert.equal(
           await inside.locator("p").textContent(),
-          `${say("feed.agentChanged")}${high}${fast}${low}${standard}`,
+          `${say("feed.agentChanged")}${high}${fast}${to}${low}${standard}`,
         );
+        // A copy of the line takes the words the person sees, and not the two only read out.
+        assert.equal(await page.evaluate(copiedLine, 1), `${high}${fast}${low}${standard}`);
+        await shown(account.getByText(to));
         const [first, second] = await page.evaluate(lineFacts);
         assert.ok(first !== undefined && second !== undefined);
         for (const facts of [first, second]) {
           assert.ok(Math.abs(facts.before - facts.after) <= 1, JSON.stringify(facts));
-          assert.ok(facts.before >= 32, JSON.stringify(facts));
+          assert.ok(facts.before >= 16, JSON.stringify(facts));
+          // The words stand on the feed's middle, with a rule of one length each side.
+          assert.ok(Math.abs(facts.offMiddle) <= 1, JSON.stringify(facts));
         }
         // What the line is, "Agent changed", is drawn on the first and only read out on the second.
         assert.ok(first.label > 16, JSON.stringify(first));

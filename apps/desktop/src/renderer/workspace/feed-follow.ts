@@ -48,9 +48,12 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
   const anchor = () => {
     feed.style.overflowAnchor = now.held || !now.following ? "auto" : "";
   };
+  // A feed that stops following forgets where toEnd put it, as it may grow before it follows
+  // again and stop on that old pixel, far from its new end.
   const follow = (following: boolean) => {
     if (following !== now.following) onFollow(following);
     now.following = following;
+    if (!following) placed = undefined;
     anchor();
   };
   const toEnd = () => {
@@ -107,8 +110,21 @@ function pressOf(feed: HTMLElement, owed: () => boolean) {
       Object.assign(press, { place, end, owed: owed() });
       feed.scrollTo({ top: place(), behavior });
     },
-    // Chromium ends a wheel's scroll during a move and goes on with the move.
+    // Chromium drops a wheel's turn during a move and goes on with the move.
     halt: () => feed.scrollTo({ top: feed.scrollTop, behavior: "instant" }),
+  };
+}
+
+/**
+ * Stops a move to the end where it is, for a person who turns the wheel, scrolls or opens find
+ * on the way. Within 40 px of the end the feed follows from where it stands.
+ */
+function stopOf(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof pressOf>) {
+  return () => {
+    if (!place.now.going || !sent.press.end) return;
+    sent.halt();
+    place.now.going = false;
+    place.read();
   };
 }
 
@@ -117,24 +133,28 @@ function pressOf(feed: HTMLElement, owed: () => boolean) {
  * tells `onFollow` each time that changes.
  */
 export function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void): Followed {
-  const { now, anchor, follow, toEnd, read } = placeIn(feed, onFollow);
+  const place = placeIn(feed, onFollow);
+  const { now, anchor, follow, toEnd, read } = place;
   const ends = endsOf(feed);
-  const { press, there, send, halt } = pressOf(feed, ends.owed);
-  const arrive = () => {
-    ends.ended();
-    // One end may be of a scroll from before the press. With the feed short of the entry it is
-    // taken for that one, and the next end is the press's own.
-    if (now.going && press.owed && !there()) {
-      press.owed = false;
-      return;
-    }
+  const sent = pressOf(feed, ends.owed);
+  const { press, there, send } = sent;
+  const stopMove = stopOf(place, sent);
+  const landed = () => {
     const toNewest = now.going && press.end;
-    // A scroll that ends short of the end is the person's, so the move stops where they are.
-    if (toNewest && !there()) halt();
     now.going = false;
     read();
     // A move stops on the pixel the scroll rounds to, and following takes the whole one.
     if (toNewest && !now.held) toEnd();
+  };
+  const arrive = () => {
+    ends.ended();
+    const short = now.going && !there();
+    // One end may be of a scroll from before the press. With the feed short of the entry it is
+    // taken for that one, and the next end is the press's own.
+    if (short && press.owed) press.owed = false;
+    // A scroll that ends short of the end is the person's, by a key or the bar.
+    else if (short && press.end) stopMove();
+    else landed();
   };
   const scrolled = () => {
     ends.scrolled();
@@ -147,6 +167,7 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
   for (const child of feed.children) sizes.observe(child);
   feed.addEventListener("scroll", scrolled);
   feed.addEventListener("scrollend", arrive);
+  feed.addEventListener("wheel", stopMove, { passive: true });
   return {
     toEnd: () => {
       follow(true);
@@ -158,9 +179,9 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
     hold: (on) => {
       now.held = on;
       anchor();
-      if (on) return;
       // A feed let go at its end goes to its newest entry, which came while it was held.
-      if (now.following) toEnd();
+      if (on) stopMove();
+      else if (now.following) toEnd();
       else read();
     },
     goTo: (entry) => {
@@ -175,6 +196,7 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
       sizes.disconnect();
       feed.removeEventListener("scroll", scrolled);
       feed.removeEventListener("scrollend", arrive);
+      feed.removeEventListener("wheel", stopMove);
     },
   };
 }

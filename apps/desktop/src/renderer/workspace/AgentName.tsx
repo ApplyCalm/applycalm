@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Dot } from "@applycalm/ui";
 import type { AgentPart, AgentWords } from "../preview/model.ts";
 import { useEffortWords, useSpeedWords } from "../settings/providers/TraitPickers.tsx";
-import { sideOf } from "./live-agent.ts";
+import { sideOf, wordOf } from "./live-agent.ts";
 
 /** A part as ApplyCalm's word for it, or else Codex's own id, which reads left to right. */
 function Part({ word, id }: { readonly word: string | undefined; readonly id: string }) {
@@ -22,10 +22,10 @@ export function AgentName({ agent }: { readonly agent: AgentWords }) {
   const name = agent.name ?? t("composer.ownCodex");
   const parts: readonly (readonly [string, string | undefined, string])[] = [
     ...(model === null ? [] : [["model", undefined, model] as const]),
-    ...(effort === null ? [] : [["effort", efforts[effort], effort] as const]),
+    ...(effort === null ? [] : [["effort", wordOf(efforts, effort), effort] as const]),
     ...(serviceTier === null || serviceTier === STANDARD_SPEED
       ? []
-      : [["speed", speeds[serviceTier], serviceTier] as const]),
+      : [["speed", wordOf(speeds, serviceTier), serviceTier] as const]),
   ];
   return (
     // A name cut short is told whole, as T3 Code's handoff line tells it.
@@ -65,7 +65,7 @@ export function AgentSide({ agent, changed }: SideProps) {
           {part === "default" ? (
             <span>{t("settings.providers.modelDefault")}</span>
           ) : (
-            <Part word={words[part.part][part.id]} id={part.id} />
+            <Part word={wordOf(words[part.part], part.id)} id={part.id} />
           )}
         </span>
       ))}

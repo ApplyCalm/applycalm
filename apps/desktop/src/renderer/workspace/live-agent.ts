@@ -17,8 +17,23 @@ const wordsOf = ({ accountName, model, effort, serviceTier }: Used): AgentWords 
   serviceTier,
 });
 
-/** The speed as the agent's name shows it, which leaves out Standard as it does Codex's own. */
-const speedOf = ({ serviceTier }: Used) => (serviceTier === STANDARD_SPEED ? null : serviceTier);
+/**
+ * ApplyCalm's word for an id of Codex's. Codex chooses the id, so only a word the list itself
+ * holds is read, and never what every object answers to, such as `constructor`.
+ */
+export const wordOf = (
+  words: Readonly<Partial<Record<string, string>>>,
+  id: string,
+): string | undefined => (Object.hasOwn(words, id) ? words[id] : undefined);
+
+/**
+ * The speed as the agent's name shows it, which leaves out Standard as it does Codex's own.
+ * An older catalog's `fast` is the Fast tier, `priority`, and reads as it does.
+ */
+const speedOf = ({ serviceTier }: Used) => {
+  if (serviceTier === STANDARD_SPEED) return null;
+  return serviceTier === "fast" ? "priority" : serviceTier;
+};
 
 /** The parts two runs of one account differ in. */
 const changedIn = (one: Used, other: Used): AgentPart[] => [
