@@ -2,9 +2,10 @@
 // the smallest size, and the live list of an app that looks for tools only in its test folder.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { PROVIDERS } from "../../src/main/provider-catalog.ts";
 import { installScriptFor } from "../../src/main/provider-check.ts";
@@ -28,6 +29,11 @@ const SIZES = [
   { width: 960, height: 640 },
 ] as const;
 
+// A picture of the reset and of its question, in each language, for the owner.
+const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e", "providers");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+
 type Status = "ready" | "signedOut" | "found" | "missing" | "error" | "checking";
 
 /** Each preview of Providers: the provider it selects, and the status its settings show. */
@@ -44,6 +50,7 @@ const SCREENS: readonly (readonly [string, ProviderId, Status])[] = [
   ["settings/kiro/install-failed", "kiro", "missing"],
   ["settings/codex/checking", "codex", "checking"],
   ["settings/codex/failed", "codex", "error"],
+  ["settings/codex/custom", "codex", "ready"],
   ["first/settings", "codex", "missing"],
 ];
 
@@ -69,6 +76,20 @@ async function previewsIn(language: "en" | "ar"): Promise<void> {
     // Maya's providers were checked at 11:18, and the preview's clock reads 11:20.
     await openScreen(app.page, "settings");
     await shown(app.page.getByText(checked, { exact: true }));
+    // Only a Codex with saved settings offers the reset, and the reset asks first.
+    const reset = app.page.getByRole("button", { name: say("settings.providers.resetCodex") });
+    assert.equal(await reset.count(), 0);
+    await openScreen(app.page, "settings/codex/custom");
+    await shown(reset);
+    await app.page.screenshot({ path: join(shots, `${language}-custom.png`) });
+    await reset.click();
+    const asks = app.page.getByRole("alertdialog", {
+      name: say("settings.providers.resetCodexTitle"),
+    });
+    await shown(asks.getByText(say("settings.providers.resetCodexBody")));
+    await app.page.screenshot({ path: join(shots, `${language}-reset.png`) });
+    await asks.getByRole("button", { name: say("settings.providers.resetCodexCancel") }).click();
+    await shown(asks, { state: "hidden" });
   } finally {
     await app.close();
   }
@@ -168,22 +189,34 @@ void test("live Providers counts the command line tool inside a desktop app", LI
 });
 
 void test(
-  "live Providers says nothing runs at the saved Codex path, and offers no Install",
+  "live Providers says nothing runs at the saved Codex path, offers no Install, and resets",
   LIMIT,
   async () => {
     const say = messagesOf("en");
-    const app = await startApp(freshFolder("providers-saved-path"), {
+    const folder = freshFolder("providers-saved-path");
+    const app = await startApp(folder, {
       language: "en",
       appearance: "light",
       codexPath: "/nonexistent/made-up/codex",
+      codexModel: "gpt-6.2-astra",
     });
     try {
       await app.page.goto("applycalm://app/index.html#settings");
       const detail = detailOf(app.page);
       await shown(detail.getByText(say("settings.providers.state.pathMissing")));
-      await shown(detail.getByRole("button", { name: say("settings.providers.resetPath") }));
+      const resetPath = say("settings.providers.resetPath");
+      await shown(detail.getByRole("button", { name: resetPath, exact: true }));
       const install = detail.getByRole("button", { name: say("settings.providers.install") });
       assert.equal(await install.count(), 0);
+      // The reset takes every saved Codex setting away, so ApplyCalm looks for Codex itself.
+      const reset = detail.getByRole("button", { name: say("settings.providers.resetCodex") });
+      await reset.click();
+      const confirm = say("settings.providers.resetCodexConfirm");
+      await app.page.getByRole("alertdialog").getByRole("button", { name: confirm }).click();
+      await shown(detail.getByText(say("settings.providers.state.missing")));
+      await shown(reset, { state: "hidden" });
+      const saved = readFileSync(join(folder, "settings.json"), "utf8");
+      assert.doesNotMatch(saved, /codexPath|codexModel|codexEffort|codexServiceTier/);
     } finally {
       await app.close();
     }

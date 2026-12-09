@@ -19,6 +19,7 @@ import {
   RunsRow,
 } from "./ProviderDetail.tsx";
 import { codexStatus, type CodexView } from "./provider-status.ts";
+import { ResetCodex } from "./ResetCodex.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { EffortPicker, SpeedPicker } from "./TraitPickers.tsx";
 
@@ -51,6 +52,8 @@ export interface CodexActions {
   readonly onPickSpeed: (speed: string) => void;
   readonly onSavePath: (path: string) => void;
   readonly onBrowse: () => void;
+  /** Takes the saved model, reasoning, speed and path of the person's own Codex away. */
+  readonly onReset: () => void;
   readonly onAddAccount: (request: CodexAccountAdd) => Promise<AddOutcome>;
   readonly onBrowseHome: () => Promise<string | undefined>;
   readonly onRename: (name: string) => void;
@@ -239,6 +242,12 @@ export function CodexDetail(props: CodexDetailProps) {
   const { provider, codex } = props;
   const { account } = props.place;
   const loaded = codex === "loading" || codex === "failed" ? undefined : codex;
+  // The saved settings are the person's own Codex's, which every account runs with.
+  const changed = [props.savedPath, props.savedModel, props.savedEffort, props.savedSpeed];
+  const reset =
+    account === undefined && changed.some((value) => value !== "") ? (
+      <ResetCodex onReset={props.actions.onReset} disabled={props.busy !== "none"} />
+    ) : undefined;
   return (
     <>
       <DetailHeader
@@ -246,6 +255,7 @@ export function CodexDetail(props: CodexDetailProps) {
         title={account?.name}
         version={loaded?.version ?? provider.version}
         status={codexStatus(codex)}
+        action={reset}
       />
       <div className="flex flex-col divide-y divide-line">
         <StatusRow props={props} />
