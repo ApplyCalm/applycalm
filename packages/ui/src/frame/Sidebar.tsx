@@ -1,5 +1,5 @@
 import { type LucideIcon, SquarePen } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type DOMAttributes, type ReactNode, useId } from "react";
 import { FOCUS, IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
 import { Icon } from "../Icon.tsx";
@@ -24,6 +24,18 @@ interface WorkingRow {
   readonly step: ReactNode;
 }
 
+/** What a row does as files are dragged over it, as T3 Code's thread rows take a drop of files. */
+interface RowDrop {
+  /** The row the files are held over. */
+  readonly over: string | undefined;
+  readonly on: (
+    id: string,
+  ) => Pick<
+    DOMAttributes<HTMLAnchorElement>,
+    "onDragEnter" | "onDragOver" | "onDragLeave" | "onDrop"
+  >;
+}
+
 interface SidebarProps {
   readonly product: string;
   readonly navigation: {
@@ -39,6 +51,7 @@ interface SidebarProps {
     readonly rows: readonly WorkingRow[];
     /** The application open in the Workspace. */
     readonly openId: string | undefined;
+    readonly drop?: RowDrop | undefined;
   };
   /** The button that starts a new application, as T3 Code's New thread. */
   readonly newApplication: {
@@ -131,7 +144,9 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
               href={row.href}
               onClick={onPick}
               aria-current={row.id === workingOn.openId ? "page" : undefined}
-              className={`${ITEM} h-13 hover:bg-line aria-[current=page]:bg-surface aria-[current=page]:ring-1 aria-[current=page]:ring-line`}
+              data-over={workingOn.drop?.over === row.id ? "" : undefined}
+              {...workingOn.drop?.on(row.id)}
+              className={`${ITEM} h-13 hover:bg-line aria-[current=page]:bg-surface aria-[current=page]:ring-1 aria-[current=page]:ring-line data-over:bg-line data-over:ring-1 data-over:ring-accent`}
             >
               <Row row={row} />
             </a>

@@ -214,6 +214,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 run={runOf(view)}
                 onSend={(text, pictures) => sent(id, text, pictures)}
                 attach={view?.takesPictures === true ? "on" : "early"}
+                dropsOf={view === undefined ? undefined : id}
                 onStop={() => window.applycalm.stopJob(id)}
                 tools={
                   view === undefined ? null : <LiveAgentPicker id={id} view={view} state={state} />

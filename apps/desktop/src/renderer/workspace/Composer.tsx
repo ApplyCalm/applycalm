@@ -29,6 +29,8 @@ interface ComposerProps {
   readonly run?: string | undefined;
   /** The box takes pictures: "early" while the application takes none yet, and the box says so. */
   readonly attach?: "on" | "early";
+  /** The application whose row in the sidebar hands the box the files dropped on it. */
+  readonly dropsOf?: string | undefined;
   /** The person's Stop, while the agent works. It fails when the stop could not be asked for. */
   readonly onStop?: () => Promise<void>;
   /** Controls of the box's foot before its button, such as the agent picker. */
@@ -56,11 +58,11 @@ const FIELD =
   "field-sizing-content max-h-52 min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
 
 /** The box's pictures: the draft, how pictures reach it, and the words the empty field shows. */
-function usePictures(attach: ComposerProps["attach"]) {
+function usePictures({ attach, dropsOf }: Pick<ComposerProps, "attach" | "dropsOf">) {
   const { t } = useTranslation();
   const draft = usePictureDraft(attach === "early");
-  const intake = usePictureIntake(draft);
   const takes = attach !== undefined;
+  const intake = usePictureIntake(draft, takes ? dropsOf : undefined);
   return {
     draft,
     takes,
@@ -96,10 +98,10 @@ function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
 }
 
 export function Composer(props: ComposerProps) {
-  const { working, placeholder, onSend, onStop, tools, attach, run, max } = props;
+  const { working, placeholder, onSend, onStop, tools, run, max } = props;
   const { t } = useTranslation();
   const [text, setText] = useState("");
-  const { draft, takes, remove, over, drop, onPaste, asks } = usePictures(attach);
+  const { draft, takes, remove, over, drop, onPaste, asks } = usePictures(props);
   const { busy, submit } = useComposerSend({ send: onSend, draft, setText });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
   return (
@@ -133,7 +135,7 @@ export function Composer(props: ComposerProps) {
         <div className="flex items-center gap-2 px-2 pb-2">
           {takes ? (
             <AttachButton
-              early={attach === "early"}
+              early={props.attach === "early"}
               onEarly={() => draft.refuse({ reason: "early" })}
               onFiles={(files) => void draft.add(files)}
             />
