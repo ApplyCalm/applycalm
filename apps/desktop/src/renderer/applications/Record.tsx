@@ -1,8 +1,9 @@
 import type { TFunction } from "i18next";
 import { FileText } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
+import { CvPdfDialog } from "../cvs/CvPdfDialog.tsx";
 import { BlankSheet, Sheet } from "../cvs/Sheet.tsx";
 import { dayMonth } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -38,6 +39,8 @@ export interface SavedCv {
   readonly read: (application: string) => Promise<PrintableCv>;
   /** Reveals the saved resume.pdf file in the system file manager (live records only). */
   readonly showFile?: (application: string) => Promise<void>;
+  /** Reads the saved resume.pdf's bytes, for the PDF viewer (live records only). */
+  readonly readPdf?: (application: string) => Promise<Uint8Array>;
   readonly shown: boolean;
 }
 
@@ -75,16 +78,39 @@ function SavedSheet({
   return <Sheet printable={saved.printable} name={name} />;
 }
 
+interface SavedPdf {
+  readonly application: string;
+  readonly file: string;
+  readonly readPdf: NonNullable<SavedCv["readPdf"]>;
+}
+
+/** Open the PDF, and the dialog it opens over the record with the saved PDF in T3 Code's viewer. */
+function PdfButton({ application, file, readPdf }: SavedPdf) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const read = useCallback(() => readPdf(application), [readPdf, application]);
+  return (
+    <>
+      <Button kind="plain" size="small" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {t("record.openCvPdf")}
+      </Button>
+      <CvPdfDialog open={open} onClose={() => setOpen(false)} name={file} read={read} />
+    </>
+  );
+}
+
 function SentActions({
   shown,
   sheet,
   onToggle,
   onShowFile,
+  pdf,
 }: {
   readonly shown: boolean;
   readonly sheet: string;
   readonly onToggle: () => void;
   readonly onShowFile: (() => void) | undefined;
+  readonly pdf: SavedPdf | undefined;
 }) {
   const { t } = useTranslation();
   return (
@@ -98,6 +124,7 @@ function SentActions({
       >
         {shown ? t("record.hideCv") : t("record.showCv")}
       </Button>
+      {pdf === undefined ? null : <PdfButton {...pdf} />}
       {onShowFile === undefined ? null : (
         <Button kind="plain" size="small" onClick={onShowFile}>
           {t("record.showCvFile")}
@@ -146,6 +173,11 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
               setAsked(true);
             }}
             onShowFile={openFile}
+            pdf={
+              savedCv.readPdf === undefined
+                ? undefined
+                : { application: kept.id, file: kept.cv.file, readPdf: savedCv.readPdf }
+            }
           />
         )}
       </div>

@@ -15,6 +15,7 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const SAVED_CV: SavedCv = {
   read: (application) => window.applycalm.savedCv(application),
   showFile: (application) => window.applycalm.showCvFile(application),
+  readPdf: (application) => window.applycalm.savedCvPdf(application),
   shown: false,
 };
 

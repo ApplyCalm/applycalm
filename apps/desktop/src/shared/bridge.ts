@@ -134,6 +134,7 @@ export const CHANNELS = {
   checkPosting: "applications:check-posting",
   savedCv: "applications:saved-cv",
   showCvFile: "applications:show-cv-file",
+  savedCvPdf: "applications:saved-cv-pdf",
   openEmailDraft: "job:open-email-draft",
   listSavedAnswers: "answers:list",
   editSavedAnswer: "answers:edit",
@@ -278,6 +279,8 @@ export interface ApplyCalmBridge {
   readonly savedCv: (application: string) => Promise<PrintableCv>;
   /** Reveals application `application`'s saved resume.pdf in the system file manager. */
   readonly showCvFile: (application: string) => Promise<void>;
+  /** The bytes of application `application`'s saved resume.pdf, for the page's PDF viewer. */
+  readonly savedCvPdf: (application: string) => Promise<Uint8Array>;
   /** Opens application `application`'s saved email draft in the user's mail app. */
   readonly openEmailDraft: (application: string) => Promise<OpenEmailResult>;
   /** Detected Codex CLI version status. */

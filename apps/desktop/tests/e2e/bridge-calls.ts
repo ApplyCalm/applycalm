@@ -73,6 +73,7 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   saveStudy: true,
   saveTabJob: true,
   savedCv: true,
+  savedCvPdf: true,
   searchApplications: true,
   sendHeldForm: true,
   sendJobMessage: true,
