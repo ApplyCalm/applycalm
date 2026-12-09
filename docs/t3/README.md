@@ -88,7 +88,7 @@ A Phase 1 row that differs from T3 Code is not always work owed. Claude sorted t
 
 A row that is not owed names its group after the phase, as in `P1 (§2): met as the map words it`, `built for Codex`, `the owner decides the look` or `held by the guard`. A Phase 1 row with no group that is missing or differs is owed.
 
-One row of the scan was wrong against T3 Code's source: it put the model picker at the start of the message box's foot. Few rows were read a second time, so each row is read against the source again before it is built.
+Three rows of the scan were wrong against T3 Code's source. One put the model picker at the start of the message box's foot. One said the effort column shows the levels of the model under the pointer, where it shows the picked model's. One called Fast a switch, where the speeds are parts of one choice. Few rows were read a second time, so each row is read against the source again before it is built.
 
 The 96 owed rows make these pieces of work. "Next" is the item of PROGRESS.md that holds each.
 
@@ -103,7 +103,7 @@ The 96 owed rows make these pieces of work. "Next" is the item of PROGRESS.md th
 | The feed's small parts: a smooth move to the end, the title on one line, the line for a change of agent                                                           |    4 |  135 |
 | The New application button and the shortcuts for it, for the picker and for the effort                                                                            |    4 |  138 |
 | The tab's appearance                                                                                                                                              |    3 |  137 |
-| The picker: the provider's icon, the effort in a column, Fast as a switch                                                                                         |    3 |  138 |
+| The picker: the provider's icon, the effort in a column, the speeds in the foot                                                                                   |    3 |  138 |
 | The CV's PDF: the application's saved PDF shown in the app, zoom and find                                                                                         |    3 |  138 |
 
 Attachments wait for the owner's choice of which turns receive a file. Seven rows of the question panel left Phase 1 for `Ask` in this sorting, because choices, number keys, several questions in one call and a question left unanswered each need a change to the `ac_ask_user` tool definition.
@@ -121,6 +121,8 @@ The thread's smaller parts (Next 135) are built on `t3-thread-parts`, for the ei
 Five more rows of `timeline.md` (Next 135) are built on `t3-thread-look`, three of them with a difference. A run stands open while it works and folds when it ends. A run the person stopped reads "You stopped after" and stays open until a newer run starts. Messages sent one after another flatten the end corners between them, at the feed's own gap. A long message is cut with a fade over "Show full message", and find opens it to reach a match. The scan's row for the cut was corrected against `useTallEnoughToFold.ts`: T3 Code cuts a message only from 22rem.
 
 The message box's buttons (Next 138) are built on `t3-composer-buttons`, for the five Phase 1 rows `composer.md` §2 owed. Four are built with a difference and the fifth keeps its own: the send button's name stays "Send", in the browser's own hover text, as every icon button of the app. Stop stands alone while the agent works and the box is empty, and the queue button takes its place once something is written. A pressed Stop is off and reads "Stopping…" in its hover text until its run ends, or for 10 seconds. A message with pictures on its way turns its button into a turning circle. An off button says why in its hover text, with ApplyCalm's own reasons. The half second in which T3 Code ignores a click after a stop lands is not built: its row is not among the five.
+
+The agent picker (Next 138) is built on `t3-agent-picker`, for two of the three Phase 1 rows `composer.md` §16 and §17 owed. Its menu is as wide as the message box and stands over it. The picked model's reasoning levels show in a column beside the accounts and models, and a model with none says so. Standard and the speeds the model offers stand side by side in the foot, over the note that a pick applies from the next turn. The button shows Fast as a bolt. Up, Down and Enter reach every choice. The third row, the provider's icon on the button, waits for the owner: a vendor's mark is outside the app's one icon set.
 
 The turn rail (Next 133) is built on `t3-rail`. All 10 of its rows in `timeline.md` §16 are built, and four of them differ: what a mark stands for, the strips in view at rest, the preview's words and how the step buttons show.
 

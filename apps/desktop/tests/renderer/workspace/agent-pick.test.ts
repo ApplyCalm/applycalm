@@ -7,8 +7,11 @@ import type { CodexOverview } from "../../../src/shared/settings-info.ts";
 import {
   agentTraits,
   agentWords,
+  isFast,
   listsModels,
+  modelRows,
   onAccount,
+  pickedEffort,
 } from "../../../src/renderer/workspace/agent-pick.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -118,6 +121,56 @@ void test("the words leave out an effort or speed the model does not offer, as i
     effort: "high",
     serviceTier: "priority",
   });
+});
+
+void test("the reasoning column is known only for a model the catalog lists", () => {
+  // Astra is listed with one level, and a listed model with none is known to have none.
+  assert.deepEqual(pickedEffort(OVERVIEW, { ...OWN, model: "gpt-astra" })?.efforts, ["medium"]);
+  const bare: CodexOverview = { ...OVERVIEW, models: [model("gpt-sol", [], false)] };
+  assert.equal(pickedEffort(bare, OWN), null);
+  // Nothing was read of a picked model the list lacks, of Codex's own when the list lacks it, of
+  // a catalog with no model, or before the catalog is read.
+  assert.equal(pickedEffort(OVERVIEW, { ...OWN, model: "gpt-custom" }), undefined);
+  assert.equal(pickedEffort({ ...OVERVIEW, ownModel: "gpt-custom" }, OWN), undefined);
+  assert.equal(pickedEffort({ ...OVERVIEW, ownModel: null }, OWN), undefined);
+  assert.equal(pickedEffort({ ...OVERVIEW, models: [] }, OWN), undefined);
+  assert.equal(pickedEffort(undefined, OWN), undefined);
+});
+
+void test("Codex's own model is told by its row in the list, or by the first row when the list lacks it", () => {
+  const listed = [
+    { id: "gpt-sol", name: "GPT-SOL", own: true },
+    { id: "gpt-astra", name: "GPT-ASTRA", own: false },
+  ];
+  assert.deepEqual(modelRows(OVERVIEW, null), { named: null, listed, missing: null });
+  // The list lacks Codex's own model, so the first row names it.
+  const plain = listed.map((row) => ({ ...row, own: false }));
+  assert.deepEqual(modelRows({ ...OVERVIEW, ownModel: "gpt-custom" }, "gpt-astra"), {
+    named: "gpt-custom",
+    listed: plain,
+    missing: null,
+  });
+  // Codex names no model of its own, so no row tells one.
+  assert.deepEqual(modelRows({ ...OVERVIEW, ownModel: null }, null), {
+    named: null,
+    listed: plain,
+    missing: null,
+  });
+  // A picked model the list lacks stands by its id, also before the catalog is read.
+  assert.deepEqual(modelRows(OVERVIEW, "gpt-gone"), { named: null, listed, missing: "gpt-gone" });
+  assert.deepEqual(modelRows(undefined, "gpt-gone"), {
+    named: null,
+    listed: [],
+    missing: "gpt-gone",
+  });
+});
+
+void test("Fast is Codex's Fast speed by either id, and no other speed", () => {
+  assert.equal(isFast("priority"), true);
+  assert.equal(isFast("fast"), true);
+  assert.equal(isFast("default"), false);
+  assert.equal(isFast("flex"), false);
+  assert.equal(isFast(null), false);
 });
 
 void test("only a check that lists models is kept, so a signed-out one is read again", () => {

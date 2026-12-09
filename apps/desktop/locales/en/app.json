@@ -485,6 +485,9 @@
     "model": "Model",
     "reasoning": "Reasoning",
     "speed": "Speed",
+    "noEffort": "No reasoning levels",
+    "ownModel": "default",
+    "fastOn": "Fast mode on",
     "checkingModels": "Checking models...",
     "modelsFailed": "Could not read this account's models",
     "nextTurn": "Applies from the agent's next turn"
