@@ -224,7 +224,10 @@
     "workingOn": "Working on",
     "showSidebar": "Show the sidebar",
     "you": "You",
-    "nothingInProgress": "Nothing in progress"
+    "nothingInProgress": "Nothing in progress",
+    "withShortcut": "{{name}} ({{shortcut}})",
+    "keyCtrl": "Ctrl",
+    "keyShift": "Shift"
   },
   "applications": {
     "addJob": "Add job",

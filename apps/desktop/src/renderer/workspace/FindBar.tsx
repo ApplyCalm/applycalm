@@ -3,6 +3,7 @@ import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 
 import { useTranslation } from "react-i18next";
 import { FOCUS, IconButton } from "@applycalm/ui";
 import { findIn, type Finder, type Found } from "./find-marks.ts";
+import { onMac, popupOpen } from "../shortcuts.ts";
 import { asksFind } from "./thread-find.ts";
 
 const NONE: Found = { at: 0, of: 0, asked: "nothing" };
@@ -11,14 +12,9 @@ const LONGEST = 200;
 // A phrase's outcome is said once the person has stopped typing this long, and not per letter.
 const SETTLE_MS = 400;
 
-// A menu or a dialog has the keys while it is open, wherever the focus is, so the shortcut waits
-// until it closes.
-const POPUP = "[role=menu], [role=listbox], [role=dialog], [role=alertdialog]";
-const popupOpen = (): boolean => document.querySelector(POPUP) !== null;
-
 /** Whether a key press asks for find: the shortcut, pressed with no menu and no dialog open. */
 function asks(event: globalThis.KeyboardEvent): boolean {
-  return asksFind(event, navigator.platform.startsWith("Mac")) && !popupOpen();
+  return asksFind(event, onMac()) && !popupOpen();
 }
 
 /**

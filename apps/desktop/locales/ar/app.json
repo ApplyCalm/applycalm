@@ -224,7 +224,10 @@
     "workingOn": "قيد العمل",
     "showSidebar": "إظهار الشريط الجانبي",
     "you": "أنت",
-    "nothingInProgress": "لا شيء قيد العمل"
+    "nothingInProgress": "لا شيء قيد العمل",
+    "withShortcut": "{{name}} ({{shortcut}})",
+    "keyCtrl": "Ctrl",
+    "keyShift": "Shift"
   },
   "applications": {
     "addJob": "إضافة وظيفة",

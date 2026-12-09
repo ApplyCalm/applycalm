@@ -1,6 +1,6 @@
-import type { LucideIcon } from "lucide-react";
+import { type LucideIcon, SquarePen } from "lucide-react";
 import { type ReactNode, useId } from "react";
-import { FOCUS } from "../Button.tsx";
+import { FOCUS, IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
 import { Icon } from "../Icon.tsx";
 
@@ -39,6 +39,13 @@ interface SidebarProps {
     readonly rows: readonly WorkingRow[];
     /** The application open in the Workspace. */
     readonly openId: string | undefined;
+  };
+  /** The button that starts a new application, as T3 Code's New thread. */
+  readonly newApplication: {
+    readonly name: string;
+    /** Shown on hover: the name and its shortcut. */
+    readonly hint: string;
+    readonly onOpen: () => void;
   };
   /** The person's menu, at the foot of the sidebar. */
   readonly person: ReactNode;
@@ -88,16 +95,30 @@ function Row({ row }: { readonly row: WorkingRow }) {
   );
 }
 
-function WorkingOn({ workingOn, onPick }: Pick<SidebarProps, "workingOn" | "onPick">) {
+type WorkingOnProps = Pick<SidebarProps, "workingOn" | "newApplication" | "onPick">;
+
+function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
   const labelId = useId();
   return (
     <nav aria-labelledby={labelId} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
-      <p id={labelId} className="flex gap-2 px-2 pb-1 text-small font-medium text-ink-muted">
-        <span>{workingOn.title}</span>
-        {workingOn.rows.length === 0 ? null : (
-          <span className="font-normal tabular-nums">{workingOn.count}</span>
-        )}
-      </p>
+      {/* The button stands beside the heading, so the list's name is the heading's words alone. */}
+      <div className="flex h-8 items-center gap-2 ps-2">
+        <p id={labelId} className="flex min-w-0 flex-1 gap-2 text-small font-medium text-ink-muted">
+          <span>{workingOn.title}</span>
+          {workingOn.rows.length === 0 ? null : (
+            <span className="font-normal tabular-nums">{workingOn.count}</span>
+          )}
+        </p>
+        <IconButton
+          icon={SquarePen}
+          name={newApplication.name}
+          title={newApplication.hint}
+          onClick={() => {
+            newApplication.onOpen();
+            onPick?.();
+          }}
+        />
+      </div>
       {workingOn.rows.length === 0 ? (
         <p className="px-2 py-1 text-small text-ink-muted">{workingOn.empty}</p>
       ) : null}
@@ -121,7 +142,8 @@ function WorkingOn({ workingOn, onPick }: Pick<SidebarProps, "workingOn" | "onPi
 }
 
 /** The frame's sidebar: the product's name, the destinations, Working on, the person's menu. */
-export function Sidebar({ product, navigation, workingOn, person, onPick }: SidebarProps) {
+export function Sidebar(props: SidebarProps) {
+  const { product, navigation, workingOn, newApplication, person, onPick } = props;
   return (
     <div
       data-part="sidebar"
@@ -132,7 +154,7 @@ export function Sidebar({ product, navigation, workingOn, person, onPick }: Side
         <span className="text-heading font-medium">{product}</span>
       </div>
       <Destinations navigation={navigation} onPick={onPick} />
-      <WorkingOn workingOn={workingOn} onPick={onPick} />
+      <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
       <div className="border-t border-line p-2">{person}</div>
     </div>
   );

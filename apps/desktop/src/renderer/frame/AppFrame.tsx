@@ -9,12 +9,20 @@ import {
   Settings,
   UserRound,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { NextStep } from "../applications/NextStep.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
+import {
+  asksNewApplication,
+  heldOrComposing,
+  NEW_APPLICATION,
+  onMac,
+  popupOpen,
+  withShortcut,
+} from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { useFrameData } from "./frame-data.ts";
@@ -84,6 +92,22 @@ function Person({ state }: { readonly state: SettingsState }) {
   );
 }
 
+/**
+ * T3 Code's mod+N and mod+Shift+O, heard on every page: they open a new application. A menu or a
+ * dialog keeps the keys while it is open.
+ */
+function useNewApplicationKeys(open: () => void): void {
+  useEffect(() => {
+    const press = (event: KeyboardEvent): void => {
+      if (heldOrComposing(event) || !asksNewApplication(event, onMac()) || popupOpen()) return;
+      event.preventDefault();
+      open();
+    };
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  }, [open]);
+}
+
 interface AppFrameProps {
   /** The preview route, so a test can wait for the page it opened. */
   readonly screen: string;
@@ -99,6 +123,16 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const { t } = useTranslation();
   const language = useLanguage();
   const { workingOn, base, now, errors } = useFrameData();
+  const openNew = useCallback(() => {
+    location.hash = `${base}workspace/new`;
+  }, [base]);
+  useNewApplicationKeys(openNew);
+  const newName = t("start.newApplication");
+  const newApplication = {
+    name: newName,
+    hint: withShortcut(t, newName, NEW_APPLICATION),
+    onOpen: openNew,
+  };
   const rows = workingOn.map((application) => ({
     id: application.id,
     href: `${base}workspace/${application.id}`,
@@ -118,6 +152,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
         rows,
         openId,
       }}
+      newApplication={newApplication}
       person={<Person state={state} />}
       onPick={onPick}
     />
