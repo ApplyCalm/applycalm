@@ -4,9 +4,11 @@ import {
   clock,
   dayMonth,
   duration,
+  elapsedShort,
   isolated,
   moneyRange,
   sinceShort,
+  untilElapsedChanges,
   year,
 } from "../../src/renderer/format.ts";
 
@@ -68,4 +70,33 @@ void test("a year is written with no group separator, in each language", () => {
 void test("a person's own words set in the app's line keep their own direction, isolated", () => {
   // A CV named in Arabic and Latin letters, inside an English line, as the CV's chip shows it.
   assert.equal(isolated("CV دعم Support"), "⁨CV دعم Support⁩");
+});
+
+void test("a check under a minute ago has no count, then counts minutes, hours and days", () => {
+  assert.equal(elapsedShort(earlier(0), now, "en"), null);
+  assert.equal(elapsedShort(new Date(now.getTime() - 59_999), now, "en"), null);
+  assert.equal(elapsedShort(earlier(1), now, "en"), "1m");
+  assert.equal(elapsedShort(earlier(59), now, "en"), "59m");
+  assert.equal(elapsedShort(earlier(60), now, "en"), "1h");
+  // Yesterday evening is hours ago, where a list row would show the weekday.
+  assert.equal(elapsedShort(earlier(23 * 60 + 59), now, "en"), "23h");
+  assert.equal(elapsedShort(earlier(24 * 60), now, "en"), "1d");
+  assert.equal(elapsedShort(earlier(9 * 24 * 60), now, "en"), "9d");
+});
+
+void test("a check dated after now, as when the clock is set back, reads as just made", () => {
+  assert.equal(elapsedShort(earlier(-5), now, "en"), null);
+  assert.equal(untilElapsedChanges(earlier(-5), now), 60_000);
+});
+
+void test("the count is in the language's own digits and unit", () => {
+  assert.equal(elapsedShort(earlier(5), now, "ar"), "5 د");
+});
+
+void test("the count changes at the next whole minute, hour or day since the check", () => {
+  assert.equal(untilElapsedChanges(earlier(0), now), 60_000);
+  assert.equal(untilElapsedChanges(new Date(now.getTime() - 61_500), now), 58_500);
+  // 90 minutes ago reads 1h, until two hours have passed.
+  assert.equal(untilElapsedChanges(earlier(90), now), 30 * 60_000);
+  assert.equal(untilElapsedChanges(earlier(25 * 60), now), 23 * 60 * 60_000);
 });

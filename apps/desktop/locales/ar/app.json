@@ -20,7 +20,8 @@
     "providers": {
       "title": "المزوّدون",
       "listLabel": "مزوّدو الذكاء الاصطناعي",
-      "checkedAt": "آخر فحص {{time}}",
+      "checkedAgo": "آخر فحص منذ {{time}}",
+      "checkedNow": "آخر فحص الآن",
       "checking": "جارٍ الفحص...",
       "checkFailed": "تعذّر فحص المزوّدين. حاول مرة أخرى.",
       "refresh": "افحص مرة أخرى",

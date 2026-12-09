@@ -20,7 +20,8 @@
     "providers": {
       "title": "Providers",
       "listLabel": "AI providers",
-      "checkedAt": "Checked at {{time}}",
+      "checkedAgo": "Checked {{time}} ago",
+      "checkedNow": "Checked just now",
       "checking": "Checking...",
       "checkFailed": "Could not check the providers. Try again.",
       "refresh": "Check again",

@@ -51,6 +51,7 @@ const detailOf = (page: Page) => page.locator("[data-part=provider-detail]");
 
 async function previewsIn(language: "en" | "ar"): Promise<void> {
   const say = messagesOf(language);
+  const checked = say("settings.providers.checkedAgo", { time: language === "en" ? "2m" : "2 د" });
   const app = await startApp(freshFolder(`providers-${language}`), {
     language,
     appearance: "light",
@@ -65,6 +66,9 @@ async function previewsIn(language: "en" | "ar"): Promise<void> {
         await shown(detail.getByText(say(`settings.providers.status.${status}`)).first());
       }
     }
+    // Maya's providers were checked at 11:18, and the preview's clock reads 11:20.
+    await openScreen(app.page, "settings");
+    await shown(app.page.getByText(checked, { exact: true }));
   } finally {
     await app.close();
   }
@@ -127,6 +131,7 @@ void test(
     try {
       await app.page.goto("applycalm://app/index.html#settings");
       await eachNotFound(app.page, say);
+      await shown(app.page.getByText(say("settings.providers.checkedNow"), { exact: true }));
       await rowOf(app.page, say, "antigravity").click();
       await shown(detailOf(app.page).getByText(say("settings.providers.state.missingDesktop")));
       await rowOf(app.page, say, "claude").click();

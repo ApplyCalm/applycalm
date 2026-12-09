@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
   PROVIDER_IDS,
@@ -5,7 +6,9 @@ import {
   type ProviderOverview,
   type ProvidersOverview,
 } from "../../../shared/providers.ts";
-import type { CodexAccount, CodexAccountAdd } from "../../../shared/settings.ts";
+import type { CodexAccount, CodexAccountAdd, Language } from "../../../shared/settings.ts";
+import { elapsedShort } from "../../format.ts";
+import { useLanguage } from "../../i18n.ts";
 import type { AddOutcome } from "./AddAccountRow.tsx";
 import { type CodexActions, type CodexBusy, CodexDetail } from "./CodexDetail.tsx";
 import { ProviderDetail, type ProviderNotice } from "./ProviderDetail.tsx";
@@ -40,6 +43,8 @@ export interface ProvidersActions extends Omit<
 
 export interface ProvidersSectionProps {
   readonly read: ProvidersRead;
+  /** The time the words for the last check count from. */
+  readonly now: Date;
   readonly selected: ProviderId;
   /** The Codex account the address names, if any. */
   readonly selectedAccount: string | undefined;
@@ -80,11 +85,20 @@ function overviewOf(read: ProvidersRead, id: ProviderId): ProviderOverview {
   return read.providers.find((provider) => provider.id === id) ?? unknown(id);
 }
 
-function checkedTime(read: ProvidersRead, language: string): string | undefined {
+/** When the check answered, or undefined while it runs, when it failed or with no date. */
+export function checkedAtOf(read: ProvidersRead): Date | undefined {
   if (read === "checking" || read === "failed") return undefined;
   const parsed = new Date(read.checkedAt);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(parsed);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
+/** "Checked 5m ago", as T3 Code words it, and "Checked just now" within the first minute. */
+function checkedWords(t: TFunction, at: Date | undefined, now: Date, language: Language) {
+  if (at === undefined) return undefined;
+  const time = elapsedShort(at, now, language);
+  return time === null
+    ? t("settings.providers.checkedNow")
+    : t("settings.providers.checkedAgo", { time });
 }
 
 const loadedOf = (view: CodexView) => (view === "loading" || view === "failed" ? undefined : view);
@@ -165,7 +179,8 @@ function CodexPage(props: ProvidersSectionProps & { readonly account: CodexAccou
 
 /** Settings' Providers: every provider the owner chose, found, installed and, for Codex, run. */
 export function ProvidersSection(props: ProvidersSectionProps) {
-  const { i18n } = useTranslation();
+  const { t } = useTranslation();
+  const language = useLanguage();
   const { read, codex, actions } = props;
   const account =
     props.selected === "codex"
@@ -175,7 +190,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
     <ProvidersPanel
       rows={rowsOf(props)}
       selected={account?.id ?? props.selected}
-      checkedAt={checkedTime(read, i18n.language)}
+      checked={checkedWords(t, checkedAtOf(read), props.now, language)}
       checking={read === "checking" || codex === "loading"}
       onRefresh={actions.onRefresh}
     >
