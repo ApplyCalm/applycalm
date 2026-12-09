@@ -147,6 +147,8 @@ interface LiveProvidersProps {
 }
 
 const NO_ACCOUNTS: readonly [] = [];
+/** An empty value takes a saved setting away, so Codex's own default applies. */
+const CODEX_DEFAULTS = { codexPath: "", codexModel: "", codexEffort: "", codexServiceTier: "" };
 
 function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersProps) {
   const { settings } = state;
@@ -198,6 +200,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
         onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),
         onSavePath: (codexPath) => state.choose({ codexPath }),
         onBrowse: () => void browse(state),
+        onReset: () => state.choose(CODEX_DEFAULTS),
         ...accountActions,
       }}
     />

@@ -25,6 +25,8 @@ interface Variant {
   readonly signingIn?: boolean;
   /** Whether Maya's other Codex accounts show, with Work running her applications. */
   readonly accounts?: boolean;
+  /** Whether Maya saved a model and a reasoning level of her own for Codex. */
+  readonly custom?: boolean;
 }
 
 const WITH_ACCOUNTS: Variant = { read: PROVIDERS, codex: CODEX, accounts: true };
@@ -49,6 +51,7 @@ const VARIANTS: Readonly<Record<string, Variant>> = {
   checking: { read: "checking", codex: "loading" },
   failed: { read: "failed", codex: "failed" },
   accounts: WITH_ACCOUNTS,
+  custom: { read: PROVIDERS, codex: CODEX, custom: true },
 };
 
 const NO_ACCOUNTS: AccountsView = { list: [], inUse: null, views: {} };
@@ -75,6 +78,7 @@ const ACTIONS: ProvidersActions = {
   onPickSpeed: nothing,
   onSavePath: nothing,
   onBrowse: nothing,
+  onReset: nothing,
   onRename: nothing,
   onUse: nothing,
   onRemove: nothing,
@@ -108,8 +112,8 @@ export function PreviewProviders({
       codex={variant.codex}
       accounts={variant.accounts === true ? MAYAS_ACCOUNTS : NO_ACCOUNTS}
       savedPath=""
-      savedModel=""
-      savedEffort=""
+      savedModel={variant.custom === true ? "gpt-6.2-astra" : ""}
+      savedEffort={variant.custom === true ? "high" : ""}
       savedSpeed=""
       signingIn={variant.signingIn === true ? key : undefined}
       installing={new Set(variant.installing === true ? [id] : [])}
