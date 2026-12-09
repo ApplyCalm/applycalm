@@ -77,6 +77,7 @@ const SCREENS = [
   "workspace/kestrel/popup",
   "workspace/kestrel/agent",
   "workspace/kestrel/reasoning",
+  "workspace/kestrel/messages",
   "workspace/kestrel/handedOver",
   "workspace/kestrel/held",
   "workspace/kestrel/heldSent",
