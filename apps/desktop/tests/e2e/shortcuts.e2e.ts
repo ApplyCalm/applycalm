@@ -1,5 +1,5 @@
 // T3 Code's New thread button and keys, and its model picker's keys, as ApplyCalm has them
-// (docs/t3 sidebar-navigation.md rows 38 and 303, composer.md rows 80 and 81): the sidebar's New
+// (docs/t3 sidebar-navigation.md rows 38, 303, 340 and 350): the sidebar's New
 // application button, mod+N and mod+Shift+O, and mod+Shift+M and mod+Shift+E on the agent picker,
 // on made-up data in English and Arabic. It keeps a picture of the sidebar in
 // apps/desktop/dist/e2e/shortcuts for the owner.
@@ -63,6 +63,36 @@ async function newButton(page: Page, say: Say, name: string): Promise<void> {
   await page.screenshot({ path: join(shots, `${name}-sidebar.png`) });
   await button.click();
   await atHash(page, "#preview/workspace/new");
+}
+
+/**
+ * A held mod+N, or one an input method takes, leaves the page where it is. The same key without
+ * either opens a new application, so the page hears the keys sent here.
+ */
+async function heldOrComposed(page: Page): Promise<void> {
+  await openScreen(page, "profile");
+  const send = (repeat: boolean, isComposing: boolean) => {
+    const init = { key: "n", code: "KeyN", metaKey: MAC, ctrlKey: !MAC, repeat, isComposing };
+    return page.evaluate((keys) => dispatchEvent(new KeyboardEvent("keydown", keys)), init);
+  };
+  await send(true, false);
+  await send(false, true);
+  await drawn(page);
+  assert.equal(await hashOf(page), "#preview/profile");
+  await send(false, false);
+  await atHash(page, "#preview/workspace/new");
+}
+
+/** In a narrow window the button shuts the sidebar it sits in, even over the new application. */
+async function inOverlay(page: Page, say: Say): Promise<void> {
+  await setPageSize(page, { width: 960, height: 640 });
+  await openScreen(page, "workspace/new");
+  await page.getByRole("button", { name: say("frame.showSidebar") }).click();
+  const overlay = page.locator("[data-overlay]");
+  await shown(overlay);
+  await overlay.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
+  await shown(overlay, { state: "hidden" });
+  assert.equal(await hashOf(page), "#preview/workspace/new");
 }
 
 /** mod+N and mod+Shift+O open a new application from any page, and wait while a popup is open. */
@@ -135,8 +165,10 @@ for (const language of ["en", "ar"] as const satisfies readonly Language[])
       });
       try {
         await newButton(app.page, say, `${language}-light`);
+        await heldOrComposed(app.page);
         await newKeys(app.page, say);
         await besideScrollbar(app.page, say, `${language}-light`);
+        await inOverlay(app.page, say);
       } finally {
         await app.close();
       }
