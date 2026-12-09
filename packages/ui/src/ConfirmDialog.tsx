@@ -1,6 +1,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { type ReactNode, useCallback, useRef } from "react";
+import type { ReactNode } from "react";
 import { Button } from "./Button.tsx";
+import { useInertBehind } from "./inert-behind.ts";
 
 interface ConfirmDialogProps {
   readonly open: boolean;
@@ -13,31 +14,6 @@ interface ConfirmDialogProps {
   /** The word that leaves everything as it was, such as "Keep". */
   readonly cancel: string;
   readonly onConfirm: () => void;
-}
-
-const nothing = (): void => undefined;
-
-/**
- * Makes the page behind the dialog inert while it shows, so nothing there takes the focus or is
- * read aloud. Base UI only hides it from screen readers. Answers with the release, which runs
- * before the dialog closes, so the focus can go back to what opened it.
- */
-function useInertBehind() {
-  const release = useRef(nothing);
-  const hold = useCallback((shown: HTMLElement | null) => {
-    if (shown === null) return undefined;
-    const behind = [...document.body.children].filter(
-      (part): part is HTMLElement =>
-        part instanceof HTMLElement && !part.contains(shown) && !part.inert,
-    );
-    for (const part of behind) part.inert = true;
-    release.current = () => {
-      for (const part of behind) part.inert = false;
-      release.current = nothing;
-    };
-    return () => release.current();
-  }, []);
-  return { hold, release: () => release.current() };
 }
 
 /**

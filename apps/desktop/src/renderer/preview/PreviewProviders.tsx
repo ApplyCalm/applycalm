@@ -7,6 +7,7 @@ import {
   ProvidersSection,
 } from "../settings/providers/ProvidersSection.tsx";
 import { providerInRoute } from "../settings/providers/provider-route.ts";
+import { useState } from "react";
 import {
   ACCOUNTS,
   CODEX,
@@ -119,7 +120,11 @@ const ACTIONS: ProvidersActions = {
   onRename: nothing,
   onUse: nothing,
   onRemove: nothing,
-  onAddAccount: () => Promise.resolve("added"),
+  // Adds nothing. It answers with the made-up account of the name typed, or the signed-out one.
+  onAddAccount: (request) =>
+    Promise.resolve({
+      added: (ACCOUNTS.find((each) => each.name === request.name) ?? ACCOUNTS[1])?.id ?? "",
+    }),
   onBrowseHome: () => Promise.resolve(undefined),
 };
 
@@ -140,6 +145,13 @@ export function PreviewProviders({
   const key = account?.id ?? id;
   const notices: Partial<Record<string, ProviderNotice>> =
     variant.notice === undefined ? {} : { [key]: variant.notice };
+  // Sign in starts a sign-in that never ends, which Cancel sign-in ends.
+  const [pressed, setPressed] = useState<string | undefined>(undefined);
+  const actions: ProvidersActions = {
+    ...ACTIONS,
+    onSignIn: (signing) => setPressed(signing ?? "codex"),
+    onCancelSignIn: () => setPressed(undefined),
+  };
   return (
     <ProvidersSection
       read={variant.read}
@@ -152,11 +164,11 @@ export function PreviewProviders({
       savedModel={variant.custom === true ? "gpt-6.2-astra" : ""}
       savedEffort={variant.custom === true ? "high" : ""}
       savedSpeed=""
-      signingIn={signingInOf(variant, key)}
+      signingIn={pressed ?? signingInOf(variant, key)}
       signInPage={variant.signInPage === true ? key : undefined}
       installing={new Set(variant.installing === true ? [id] : [])}
       notices={notices}
-      actions={ACTIONS}
+      actions={actions}
     />
   );
 }

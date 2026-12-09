@@ -1,13 +1,13 @@
 import type { TFunction } from "i18next";
 import { Copy, ExternalLink, LogIn } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 import type { ProviderOverview } from "../../../shared/providers.ts";
-import type { CodexAccount, CodexAccountAdd } from "../../../shared/settings.ts";
+import type { CodexAccount } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { HomeRow, NameRow, RemoveRow, UseRow } from "./AccountRows.tsx";
-import { AccountsRow, type AddOutcome } from "./AddAccountRow.tsx";
+import { AccountsRow } from "./AddAccountRow.tsx";
 import { ModelPicker, PathField } from "./CodexControls.tsx";
 import { traitRows } from "./codex-traits.ts";
 import {
@@ -65,8 +65,8 @@ export interface CodexActions {
   readonly onBrowse: () => void;
   /** Takes the saved model, reasoning, speed and path of the person's own Codex away. */
   readonly onReset: () => void;
-  readonly onAddAccount: (request: CodexAccountAdd) => Promise<AddOutcome>;
-  readonly onBrowseHome: () => Promise<string | undefined>;
+  /** Opens Add account's dialog. */
+  readonly onStartAdd: () => void;
   readonly onRename: (name: string) => void;
   /** Makes runs use this page's Codex. */
   readonly onUse: () => void;
@@ -84,7 +84,7 @@ export interface AccountPlace {
   readonly inUseName: string;
 }
 
-interface CodexDetailProps {
+export interface CodexDetailProps {
   readonly provider: ProviderOverview;
   readonly codex: CodexView;
   readonly savedPath: string;
@@ -97,6 +97,8 @@ interface CodexDetailProps {
   readonly notice: ProviderNotice | undefined;
   readonly place: AccountPlace;
   readonly actions: CodexActions;
+  /** An account page's heading, which takes the focus when Add account's dialog closes over it. */
+  readonly headingRef?: RefObject<HTMLHeadingElement | null>;
 }
 
 // A held button looks held, as the page's others do.
@@ -230,7 +232,7 @@ function ModelRows({
 }
 
 /** Whether Codex is ready, and the sign-in or the install that would make it so. */
-function StatusRow({ props }: { readonly props: CodexDetailProps }) {
+export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
   const { t } = useTranslation();
   const words = useCodexWords(props.provider, props.codex, props.savedPath);
   const description = (
@@ -281,11 +283,7 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
         />
       </LocationRow>
       {use}
-      <AccountsRow
-        onAdd={actions.onAddAccount}
-        onBrowseHome={actions.onBrowseHome}
-        disabled={busy}
-      />
+      <AccountsRow onStartAdd={actions.onStartAdd} disabled={busy} />
     </>
   );
 }
@@ -313,7 +311,7 @@ export function CodexDetail(props: CodexDetailProps) {
         version={loaded?.version ?? provider.version}
         status={codexStatus(codex)}
         action={reset}
-        headingRef={account === undefined ? heading : undefined}
+        headingRef={account === undefined ? heading : props.headingRef}
       />
       <div className="flex flex-col divide-y divide-line">
         <StatusRow props={props} />

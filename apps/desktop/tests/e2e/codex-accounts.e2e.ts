@@ -2,10 +2,11 @@
 // the usual and the smallest size, and a live app that adds, renames, chooses and removes one.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
-import type { Page } from "playwright-core";
+import { fileURLToPath } from "node:url";
+import type { Locator, Page } from "playwright-core";
 import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
 import { parseSettings, type Settings } from "../../src/shared/settings.ts";
 import {
@@ -29,6 +30,18 @@ const SIZES = [
 
 const [WORK, SIDE] = ACCOUNTS;
 
+// Pictures of Add account's dialog in each language and size, for the owner.
+const shots = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "dist",
+  "e2e",
+  "add-account",
+);
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+
 const detailOf = (page: Page) => page.locator("[data-part=provider-detail]");
 
 const accountRowOf = (page: Page, say: Say, id: string) =>
@@ -36,8 +49,62 @@ const accountRowOf = (page: Page, say: Say, id: string) =>
     .getByRole("list", { name: say("settings.providers.listLabel") })
     .locator(`a[href$="settings/codex/${id}"]`);
 
-/** The person's own Codex, with Work running applications: the list, the Use row, the add form. */
-async function ownPage(page: Page, say: Say): Promise<void> {
+const addDialogOf = (page: Page, say: Say) =>
+  page.getByRole("dialog", { name: say("settings.providers.addAccountTitle") });
+
+const isFocused = (locator: Locator) => locator.evaluate((part) => part === document.activeElement);
+
+/** Opens Add account's dialog, names the account Side projects and presses Continue. */
+async function addSide(page: Page, say: Say): Promise<Locator> {
+  await detailOf(page)
+    .getByRole("button", { name: say("settings.providers.addAccount") })
+    .click();
+  const dialog = addDialogOf(page, say);
+  await dialog
+    .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
+    .fill(SIDE?.name ?? "");
+  await dialog.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
+  return page.getByRole("dialog", { name: SIDE?.name ?? "" });
+}
+
+/**
+ * Add account's dialog, as T3 Code's. The preview adds nothing: it answers with its account of the
+ * name typed, or else with its signed-out one, whose sign-in the dialog then shows.
+ */
+async function addDialog(page: Page, say: Say, label: string): Promise<void> {
+  const detail = detailOf(page);
+  const add = detail.getByRole("button", { name: say("settings.providers.addAccount") });
+  await add.click();
+  const dialog = addDialogOf(page, say);
+  await shown(dialog.getByText(say("settings.providers.addAccountHelp")));
+  const name = dialog.getByRole("textbox", { name: say("settings.providers.accountNameLabel") });
+  await shown(name);
+  assert.equal(await name.inputValue(), say("settings.providers.accountNameDefault"));
+  await shown(dialog.getByRole("textbox", { name: say("settings.providers.accountHomeLabel") }));
+  await page.screenshot({ path: join(shots, `${label}-name.png`) });
+  await name.fill(SIDE?.name ?? "");
+  await dialog.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
+  const step = page.getByRole("dialog", { name: SIDE?.name ?? "" });
+  await shown(step.getByRole("button", { name: say("settings.providers.signIn") }));
+  await page.screenshot({ path: join(shots, `${label}-sign-in.png`) });
+  await step.getByRole("button", { name: say("settings.providers.finishLater") }).click();
+  await shown(step, { state: "hidden" });
+  // A sign-in the person cancels ends the dialog, as T3 Code's `onSignInCancelled` does.
+  const again = await addSide(page, say);
+  await again.getByRole("button", { name: say("settings.providers.signIn") }).click();
+  await again.getByRole("button", { name: say("settings.providers.cancelSignIn") }).click();
+  await shown(again, { state: "hidden" });
+  // An account that is signed in at once, as Work is, ends the dialog with no press.
+  await add.click();
+  await dialog
+    .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
+    .fill(WORK?.name ?? "");
+  await dialog.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
+  await shown(page.getByRole("dialog"), { state: "hidden" });
+}
+
+/** The person's own Codex, with Work running applications: the list, the Use row, Add account. */
+async function ownPage(page: Page, say: Say, label: string): Promise<void> {
   await openScreen(page, "settings/codex/accounts");
   const codex = say("settings.providers.names.codex");
   for (const account of ACCOUNTS) {
@@ -47,10 +114,7 @@ async function ownPage(page: Page, say: Say): Promise<void> {
   const detail = detailOf(page);
   await shown(detail.getByText(say("settings.providers.runsOther", { name: WORK?.name ?? "" })));
   await shown(detail.getByRole("button", { name: say("settings.providers.useForApplications") }));
-  await detail.getByRole("button", { name: say("settings.providers.addAccount") }).click();
-  const form = detail.locator("[data-part=add-account-form]");
-  await shown(form.getByRole("textbox", { name: say("settings.providers.accountNameLabel") }));
-  await shown(form.getByRole("textbox", { name: say("settings.providers.accountHomeLabel") }));
+  await addDialog(page, say, label);
 }
 
 /** An account's page, and the dialog its Remove opens, which Keep closes. */
@@ -91,7 +155,7 @@ async function previewsIn(language: "en" | "ar"): Promise<void> {
   try {
     for (const size of SIZES) {
       await setPageSize(app.page, size);
-      await ownPage(app.page, say);
+      await ownPage(app.page, say, `${language}-${size.width}`);
       await accountPage(app.page, say, true);
       await accountPage(app.page, say, false);
     }
@@ -112,17 +176,21 @@ const accountsIn = (folder: string): readonly string[] => {
   return existsSync(place) ? readdirSync(place) : [];
 };
 
-/** Adds an account named `name` from the own Codex page, and gives its id from the address. */
+/**
+ * Adds an account named `name` from the own Codex page, and gives its id from the address. The
+ * page shows the account behind the dialog, which then shows the account's sign-in.
+ */
 async function addAccount(page: Page, say: Say, name: string): Promise<string> {
   const detail = detailOf(page);
   await detail.getByRole("button", { name: say("settings.providers.addAccount") }).click();
-  const form = detail.locator("[data-part=add-account-form]");
-  await form.getByRole("textbox", { name: say("settings.providers.accountNameLabel") }).fill(name);
-  await form.getByRole("button", { name: say("settings.providers.addAccount") }).click();
+  const dialog = addDialogOf(page, say);
+  await dialog
+    .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
+    .fill(name);
+  await dialog.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
   await shownAt(page, /#settings\/codex\/codex-/);
   const id = new URL(page.url()).hash.split("/")[2];
   if (id === undefined) throw new Error(`No account in ${page.url()}`);
-  await shown(detail.getByRole("heading", { name }));
   return id;
 }
 
@@ -136,8 +204,15 @@ void test(
     try {
       await app.page.goto("applycalm://app/index.html#settings/codex");
       const id = await addAccount(app.page, say, "Work");
-      // The test app has no Codex, so the sign-in Add account opens in the new home fails.
-      await shown(detailOf(app.page).getByText(say("settings.providers.signInFailed")));
+      // The test app has no Codex, so the sign-in the dialog starts in the new home fails.
+      const step = app.page.getByRole("dialog", { name: "Work" });
+      await shown(step.getByText(say("settings.providers.signInFailed")));
+      await step.getByRole("button", { name: say("settings.providers.finishLater") }).click();
+      await shown(step, { state: "hidden" });
+      // The button that opened the dialog has gone with the page, so the account's heading has the focus.
+      const heading = detailOf(app.page).getByRole("heading", { name: "Work" });
+      await shown(heading);
+      assert.equal(await isFocused(heading), true);
       const home = join(folder, "codex-accounts", id, "home");
       assert.equal(statSync(home).mode & 0o777, 0o700);
       assert.deepEqual(savedIn(folder).codexAccounts, [{ id, name: "Work" }]);
@@ -180,23 +255,29 @@ void test(
     try {
       await app.page.goto("applycalm://app/index.html#settings/codex");
       const detail = detailOf(app.page);
-      await detail.getByRole("button", { name: say("settings.providers.addAccount") }).click();
-      const form = detail.locator("[data-part=add-account-form]");
-      await form
+      const add = detail.getByRole("button", { name: say("settings.providers.addAccount") });
+      await add.click();
+      const dialog = addDialogOf(app.page, say);
+      await dialog
         .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
         .fill("Side");
-      const homeField = form.getByRole("textbox", {
+      const homeField = dialog.getByRole("textbox", {
         name: say("settings.providers.accountHomeLabel"),
       });
+      const next = dialog.getByRole("button", { name: say("settings.providers.continueAdd") });
       await homeField.fill("/nonexistent/made-up/codex-home");
-      await form.getByRole("button", { name: say("settings.providers.addAccount") }).click();
-      await shown(form.getByText(say("settings.providers.noFolder")));
+      await next.click();
+      await shown(dialog.getByText(say("settings.providers.noFolder")));
       // The app's data folder, where Remove deletes account folders, takes no home.
       await homeField.fill(folder);
-      await form.getByRole("button", { name: say("settings.providers.addAccount") }).click();
-      await shown(form.getByText(say("settings.providers.homeInData")));
+      await next.click();
+      await shown(dialog.getByText(say("settings.providers.homeInData")));
       assert.deepEqual(accountsIn(folder), []);
       assert.equal(savedIn(folder).codexAccounts, undefined);
+      // Cancel adds nothing, and gives the focus back to Add account.
+      await dialog.getByRole("button", { name: say("settings.providers.cancelAdd") }).click();
+      await shown(dialog, { state: "hidden" });
+      assert.equal(await isFocused(add), true);
     } finally {
       await app.close();
     }

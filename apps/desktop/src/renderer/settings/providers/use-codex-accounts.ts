@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CodexAccountAdd, CodexAccountAdded } from "../../../shared/settings.ts";
 import type { SettingsState } from "../../use-settings.ts";
-import type { AddOutcome } from "./AddAccountRow.tsx";
+import type { AddOutcome } from "./AddAccountDialog.tsx";
 import type { CodexView } from "./provider-status.ts";
 
 /** Codex's check in \`account\`'s home, or in the person's own home when null. */
@@ -76,7 +76,7 @@ export function useAccountActions(state: SettingsState, signIn: (account: string
       location.hash = `settings/codex/${added.id}`;
       // A home ApplyCalm made has no sign-in yet. A home the person named has its own.
       if (request.home === undefined) signIn(added.id);
-      return "added";
+      return { added: added.id };
     },
     [saveWith, signIn],
   );
