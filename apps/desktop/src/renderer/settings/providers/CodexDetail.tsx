@@ -129,7 +129,16 @@ function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
       />
     );
   }
-  if (codex === "loading" || codex === "failed" || codex.state !== "signedOut") return undefined;
+  if (codex === "loading" || codex === "failed") return undefined;
+  // As T3 Code's: the same sign-in, and Codex keeps the account until a new one has signed in.
+  if (codex.state === "ready") {
+    return (
+      <Button size="small" onClick={actions.onSignIn}>
+        {t("settings.providers.changeAccount")}
+      </Button>
+    );
+  }
+  if (codex.state !== "signedOut") return undefined;
   return (
     <Button kind="main" size="small" icon={LogIn} pointing onClick={actions.onSignIn}>
       {t("settings.providers.signIn")}
