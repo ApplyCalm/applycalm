@@ -172,8 +172,8 @@ interface Finding {
   matches: readonly Match[];
   /** The match in hand, as an index of `matches`, and -1 with none. */
   at: number;
-  /** A cut message was asked to open, and the match in hand is gone to once it has. */
-  owed: boolean;
+  /** The cut message asked to open. The match in hand is gone to once it has opened. */
+  owed: Element | undefined;
 }
 
 /** Where a mark's words lie now, or nothing when the page has changed under it. */
@@ -252,15 +252,17 @@ function paint(finding: Finding): void {
 
 /**
  * Brings the match in hand into view, clear of the feed's edges. A cut message that hides it
- * `opens` first: it opens a render later, and the change it makes comes back here.
+ * `opens` first: it opens a render later, and `settle` goes to the match then. Each call owes
+ * only what it asked to open itself.
  */
 function reveal(finding: Finding, opens: boolean): void {
+  finding.owed = undefined;
   const mark = finding.matches[finding.at]?.range;
   const rect = rectOf(mark);
   if (mark === undefined || rect === undefined || rect.height === 0) return;
   const fold = opens ? foldOver(mark, rect) : undefined;
-  finding.owed = fold !== undefined;
   if (fold !== undefined) {
+    finding.owed = fold;
     fold.dispatchEvent(new Event(FIND_OPENS));
     return;
   }
@@ -270,6 +272,15 @@ function reveal(finding: Finding, opens: boolean): void {
   const bottom = view.bottom - margin;
   if (rect.top < top) finding.feed.scrollTop += rect.top - top;
   else if (rect.bottom > bottom) finding.feed.scrollTop += rect.bottom - bottom;
+}
+
+/**
+ * Goes to the match in hand once the message asked to open has opened. Another change of the
+ * page that comes first leaves the move owed, as the words are still laid out under the cut.
+ */
+function settle(finding: Finding): void {
+  if (finding.owed === undefined || finding.owed.hasAttribute(FIND_FOLD)) return;
+  reveal(finding, false);
 }
 
 /** Whether a change of the page touched words find looks through, or the list of entries. */
@@ -325,7 +336,7 @@ export function findIn(feed: HTMLElement, onFound: (found: Found) => void): Find
     query: "",
     matches: [],
     at: -1,
-    owed: false,
+    owed: undefined,
   };
   CSS.highlights.set(MARK, finding.marks);
   CSS.highlights.set(MARK_IN_HAND, finding.inHand);
@@ -340,7 +351,7 @@ export function findIn(feed: HTMLElement, onFound: (found: Found) => void): Find
     finding.matches = list === null ? [] : matchesIn(list, finding.query);
     finding.at = placeOf(held, finding.matches);
     found("nothing");
-    if (finding.owed) reveal(finding, false);
+    settle(finding);
   };
   const unwatch = list === null ? undefined : watch(feed, list, again);
   return {

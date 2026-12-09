@@ -16,7 +16,7 @@ import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { followNewest, KeepPlace, type Followed } from "./feed-follow.ts";
-import { foldsOf, joinsOf, type Fold, type Join } from "./feed-parts.ts";
+import { foldsOf, joinsOf, keysOf, type Fold, type Join } from "./feed-parts.ts";
 import { marksOf, type RailMark } from "./rail.ts";
 
 function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
@@ -102,17 +102,13 @@ interface EntriesProps {
 function Entries({ feed, finding }: EntriesProps) {
   const folds = useMemo(() => foldsOf(feed), [feed]);
   const joins = useMemo(() => joinsOf(feed), [feed]);
+  const keys = useMemo(() => keysOf(feed), [feed]);
   return (
     // The find bar lies over the feed's top, so the first entry starts under it. The room is a
     // part of its own: a change of the list's padding would move what the person reads.
     <ol className={`flex flex-col gap-4 px-4 py-4 ${finding ? "before:h-8" : ""}`}>
       {feed.map((item, index) => (
-        <Entry
-          key={`${item.kind}-${index}`}
-          item={item}
-          fold={folds.get(index)}
-          join={joins.get(index)}
-        />
+        <Entry key={keys[index]} item={item} fold={folds.get(index)} join={joins.get(index)} />
       ))}
     </ol>
   );

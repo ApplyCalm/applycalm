@@ -44,20 +44,41 @@ export const foldOpen = (fold: Fold, press: Press | undefined): boolean =>
     ? press.open
     : fold.live || (fold.stopped && fold.latest);
 
-/** Whether a message of the person has another right before it, and right after it. */
+/**
+ * Whether a message's bubble has another bubble of the person right before it, and right after
+ * it. A message's pictures stand before its bubble, so it joins only the message after it.
+ */
 export interface Join {
   readonly before: boolean;
   readonly after: boolean;
 }
+
+const pictured = (item: FeedItem): boolean =>
+  item.kind === "person" && item.pictures !== undefined && item.pictures.length > 0;
 
 /** The person's messages that stand one after another, by their place in the feed. */
 export function joinsOf(items: readonly FeedItem[]): ReadonlyMap<number, Join> {
   const joins = new Map<number, Join>();
   for (const [index, item] of items.entries()) {
     if (item.kind !== "person") continue;
-    const before = items[index - 1]?.kind === "person";
-    const after = items[index + 1]?.kind === "person";
+    const next = items[index + 1];
+    const before = !pictured(item) && items[index - 1]?.kind === "person";
+    const after = next?.kind === "person" && !pictured(next);
     if (before || after) joins.set(index, { before, after });
   }
   return joins;
+}
+
+/**
+ * A key for each entry that it keeps while entries before it come and go, so a fold or a message
+ * the person opened stays open: its kind and time, and its count among those of that kind and time.
+ */
+export function keysOf(items: readonly FeedItem[]): string[] {
+  const seen = new Map<string, number>();
+  return items.map((item) => {
+    const base = `${item.kind}-${item.at.getTime()}`;
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    return `${base}-${count}`;
+  });
 }

@@ -89,3 +89,69 @@ export function inHandInView(): boolean {
     rect.bottom <= feed.getBoundingClientRect().bottom
   );
 }
+
+/**
+ * Presses "Scroll to end" and one frame later the button at `words` of a message, as a person can
+ * while the feed is on its way. Notes where the feed stood at that press.
+ */
+export async function pressOnTheWay(asked: {
+  readonly toEnd: string;
+  readonly words: string;
+}): Promise<void> {
+  const feed = document.querySelector("[data-part=feed]");
+  const buttons = [...document.querySelectorAll("button")];
+  const toEnd = buttons.find((found) => found.textContent === asked.toEnd);
+  const button = buttons.find((found) => found.textContent === asked.words);
+  if (!(feed instanceof HTMLElement) || toEnd === undefined || button === undefined)
+    throw new Error("The page has no feed, no Scroll to end, or no such button");
+  toEnd.click();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  feed.dataset["pressTop"] = String(feed.scrollTop);
+  button.click();
+}
+
+/**
+ * Presses the message's button, which reads `first`, and again once it reads `second`: after
+ * the frame that answered the first press and before the next one. Notes where the feed stood at
+ * the second press.
+ */
+export async function pressTwice(asked: {
+  readonly first: string;
+  readonly second: string;
+}): Promise<void> {
+  const feed = document.querySelector("[data-part=feed]");
+  const button = document.querySelector("[data-from=person] button");
+  if (!(feed instanceof HTMLElement) || !(button instanceof HTMLElement))
+    throw new Error("The feed has no message with a button");
+  if (button.textContent !== asked.first) throw new Error(`The button reads ${button.textContent}`);
+  button.click();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  // A message's task runs once the frame has told its changes of size, and before the next frame.
+  await new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.addEventListener("message", resolve, { once: true });
+    channel.port1.start();
+    channel.port2.postMessage(0);
+  });
+  if (button.textContent !== asked.second)
+    throw new Error(`The button reads ${button.textContent}`);
+  feed.dataset["pressTop"] = String(feed.scrollTop);
+  button.click();
+}
+
+/** How far the feed went since the press that `pressOnTheWay` or `pressTwice` noted, in px. */
+export function sincePress(): number {
+  const feed = document.querySelector("[data-part=feed]");
+  if (!(feed instanceof HTMLElement)) throw new Error("The page has no feed");
+  return feed.scrollTop - Number(feed.dataset["pressTop"]);
+}
+
+/** Writes `phrases` into a field one after another with no frame between, as fast keys can. */
+export function writeAtOnce(field: Element, phrases: readonly string[]): void {
+  if (!(field instanceof HTMLInputElement)) throw new Error("The field is no input");
+  for (const phrase of phrases) {
+    // The setter of every input, past the one React put on this field, so React hears a change.
+    Reflect.set(HTMLInputElement.prototype, "value", phrase, field);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}
