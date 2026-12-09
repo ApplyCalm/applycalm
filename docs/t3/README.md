@@ -110,11 +110,11 @@ Attachments wait for the owner's choice of which turns receive a file. Seven row
 
 ## Built since the scan
 
-The counts in this file are the scan's, at commit 10784683. They are not moved as rows are built, and each row says in its own file what ApplyCalm has now.
+The counts in this file are the scan's, at commit 10784683. They are not moved as rows are built, and each row says in its own file what ApplyCalm has now. A line number in a row's evidence is the scan's too, and a row changed since names the part of the file.
 
 Find in thread (Next 132) is built on `t3-find`. Of its 19 rows, 4 are built and 9 are met as the map words them: find words in one application's feed. Its rows are the 15 of `timeline.md` §17, one of `thread-actions.md` and three of `sidebar-navigation.md`. Four of the other 6 are its entries in a thread menu and in the command palette, which come with the menu and the palette (Next 138). The last two are for Phase 2: find opened from a search across threads, and Zen.
 
-Attachments (Next 134) are built on `t3-attach-deliver` and `t3-attach-box`, for pictures: a GIF, a JPEG, a PNG or a WebP. Of their rows in `composer.md` §1, §6 and §8 and in `timeline.md` §5, one is built, six are built with a difference and the row of thumbnails is partly built. The rest are left out, each with its reason in its row: a preview on a press, HEIC photos, video, files that are no picture, folders, chips in the text, a window's snapshot, and the rows about an upload, which ApplyCalm does not have.
+Attachments (Next 134) are built on `t3-attach-deliver` and `t3-attach-box`, for pictures: a GIF, a JPEG, a PNG or a WebP. Of their rows in `composer.md` §1, §6 and §8 and in `timeline.md` §5, one is built, seven are built with a difference and the row of thumbnails is partly built. The rest are left out, each with its reason in its row: a preview on a press, HEIC photos, video, files that are no picture, folders, chips in the text, a window's snapshot, and the rows about an upload, which ApplyCalm does not have.
 
 The turn rail (Next 133) is built on `t3-rail`. All 10 of its rows in `timeline.md` §16 are built, and four of them differ: what a mark stands for, the strips in view at rest, the preview's words and how the step buttons show.
 

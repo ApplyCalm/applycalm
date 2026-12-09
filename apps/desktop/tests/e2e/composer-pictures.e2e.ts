@@ -17,11 +17,14 @@ import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.
 import { firstTurnCalls, send, shownId, siteCard, toldData, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import {
+  atOnce,
   drawnPng,
   drop,
   feedPictures,
   held,
   holds,
+  hover,
+  look,
   paste,
   pick,
   png,
@@ -106,6 +109,8 @@ for (const language of ["en", "ar"] as const) {
         await card.getByRole("button", { name: say("site.confirm") }).click();
         await fitCard(page, say);
         await shown(page.getByText(say("composer.toProviderWithPictures"), { exact: true }));
+        // The line that said "not yet" goes with the yes to the site.
+        assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
         // A file that is no picture is named, and the pictures picked with it still join.
         await pick(page, [png("question.png", form), PDF, png("form.png", form)]);
         await holds(page, say, 2);
@@ -226,6 +231,55 @@ for (const language of ["en", "ar"] as const) {
           [WORDS[language]],
         );
         await page.screenshot({ path: join(shots, `${language}-full.png`) });
+        // Pictures attached while the answer is on its way stay beside those that come back only
+        // while they fit: the box never holds more than a message may carry.
+        await atOnce(page, { send: true, drop: named(21, 24) });
+        await holds(page, say, 20);
+        await refusal(page, say("composer.refused.count", { max: count(20, language) }));
+        assert.equal(await field(page, say).inputValue(), `${WORDS[language]} 2`);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `in ${language}, a message waits for a picture still being read, a reason stays beside a picture read after it, and a file that is no picture takes no picture's place`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`composer-pictures-reading-${language}`, language, TURNS);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await toFit(page, say);
+        const form = await drawnPng(page, "Why do you want this job?");
+        // With the field out of focus, the box's own edge and ground show.
+        await page.evaluate(() => {
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        });
+        const rest = await look(page);
+        await hover(page, png("first.png", form));
+        const under = await look(page);
+        assert.notEqual(under.edge, rest.edge);
+        assert.notEqual(under.ground, rest.ground);
+        await page.screenshot({ path: join(shots, `${language}-over.png`) });
+        await atOnce(page, { drop: [png("first.png", form)] });
+        await holds(page, say, 1);
+        await field(page, say).fill(WORDS[language]);
+        // The press comes before the dropped file is read, and the words wait for it.
+        await atOnce(page, { drop: [png("second.png", form)], enter: true });
+        await holds(page, say, 2);
+        assert.equal(await field(page, say).inputValue(), WORDS[language]);
+        assert.deepEqual(await kept(page), []);
+        await atOnce(page, { drop: [PDF], paste: [png("third.png", form)] });
+        await holds(page, say, 3);
+        await refusal(page, say("composer.refused.kind", { name: "cv.pdf" }));
+        // The box has room for 17 more, and the file that is no picture takes none of it.
+        const more = Array.from({ length: 17 }, (_, at) => png(`form-${at + 1}.png`, form));
+        await pick(page, [PDF, ...more]);
+        await holds(page, say, 20);
+        await refusal(page, say("composer.refused.kind", { name: "cv.pdf" }));
+        assert.equal(await sendButton(page, say).isDisabled(), false);
       } finally {
         await app.close();
       }

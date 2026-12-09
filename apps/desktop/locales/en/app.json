@@ -332,6 +332,7 @@
     "yourMessage": "Your message",
     "pictures": "Pictures of your message",
     "pictureGone": "This picture is no longer on this computer",
+    "pictureUnread": "This picture could not be read",
     "toEnd": "Scroll to end",
     "worked": "Worked for {{duration}}",
     "working": "Working for {{duration}}",

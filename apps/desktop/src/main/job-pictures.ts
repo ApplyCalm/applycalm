@@ -30,6 +30,22 @@ export function keptPictures(
   );
 }
 
+/**
+ * Keeps the message as `keptPictures` does, and starts `after` for one that was kept without
+ * waiting for it. A failure of `after` goes to the error log: told to the page, it would put a
+ * kept message back in the box.
+ */
+export async function keptThen(
+  workspace: Workspace,
+  folder: string,
+  message: PicturedMessage,
+  after: (application: number) => Promise<void>,
+): Promise<PicturesAnswer> {
+  const kept = await keptPictures(workspace, folder, message);
+  if (kept.kept) void after(Number(message.application));
+  return kept;
+}
+
 /** The picture the page asked for as an address it draws, or null when it has none such. */
 export async function pictureAddress(
   workspace: Workspace,

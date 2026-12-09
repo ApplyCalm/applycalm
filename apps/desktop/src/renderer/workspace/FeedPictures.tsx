@@ -2,6 +2,7 @@ import { ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@applycalm/ui";
+import { type Given, type Shows, shownFor, showsOf } from "./feed-picture.ts";
 import { useRunActions } from "./run-actions.ts";
 
 interface Picture {
@@ -9,40 +10,48 @@ interface Picture {
   readonly name: string;
 }
 
-/** The picture's address once the main process gave it: null when its file is gone. */
-function useAddress(id: number): string | null | undefined {
+/** What the tile of picture `id` draws once the main process answered for it. */
+function useShown(id: number): Shows | undefined {
   const ask = useRunActions()?.picture;
-  const [address, setAddress] = useState<string | null>();
+  const [given, setGiven] = useState<Given>();
   useEffect(() => {
     if (ask === undefined) return undefined;
     let shown = true;
     const read = async () => {
-      const given = await ask(id);
-      if (shown) setAddress(given);
+      try {
+        const address = await ask(id);
+        if (shown) setGiven({ id, shows: showsOf(address) });
+      } catch (error) {
+        // The tile says the picture was not read, and the failure still rises (rule 14).
+        if (shown) setGiven({ id, shows: "unread" });
+        throw error;
+      }
     };
     void read();
     return () => {
       shown = false;
     };
   }, [ask, id]);
-  return address;
+  return shownFor(given, id);
 }
 
 function Tile({ picture, alone }: { readonly picture: Picture; readonly alone: boolean }) {
   const { t } = useTranslation();
-  const address = useAddress(picture.id);
-  if (address === null)
+  const shows = useShown(picture.id);
+  if (shows === undefined) return null;
+  if (shows === "gone" || shows === "unread")
     return (
       <span className="flex size-full flex-col items-center justify-center gap-1 px-2 text-center text-meta text-ink-muted">
         <Icon icon={ImageOff} />
         <bdi className="max-w-full truncate">{picture.name}</bdi>
-        <span className="sr-only">{t("feed.pictureGone")}</span>
+        <span className="sr-only">
+          {shows === "gone" ? t("feed.pictureGone") : t("feed.pictureUnread")}
+        </span>
       </span>
     );
-  if (address === undefined) return null;
   // A picture alone keeps its own shape, since a crop hides most of a wide screenshot.
   const fit = alone ? "h-full w-auto max-w-full object-contain" : "size-full object-cover";
-  return <img src={address} alt={picture.name} decoding="async" className={`block ${fit}`} />;
+  return <img src={shows.address} alt={picture.name} decoding="async" className={`block ${fit}`} />;
 }
 
 // T3 Code's collage: two pictures side by side, three with the first one tall, and more in rows of
