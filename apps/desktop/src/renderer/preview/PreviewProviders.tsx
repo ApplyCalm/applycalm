@@ -16,6 +16,7 @@ import {
   CODEX_SIGNED_OUT,
   NO_PROVIDERS,
   PROVIDERS,
+  STILL_ADDING,
 } from "./data/providers.ts";
 import { NOW } from "./data/time.ts";
 
@@ -122,9 +123,11 @@ const ACTIONS: ProvidersActions = {
   onRemove: nothing,
   // Adds nothing. It answers with the made-up account of the name typed, or the signed-out one.
   onAddAccount: (request) =>
-    Promise.resolve({
-      added: (ACCOUNTS.find((each) => each.name === request.name) ?? ACCOUNTS[1])?.id ?? "",
-    }),
+    request.name === STILL_ADDING
+      ? new Promise(nothing)
+      : Promise.resolve({
+          added: (ACCOUNTS.find((each) => each.name === request.name) ?? ACCOUNTS[1])?.id ?? "",
+        }),
   onBrowseHome: () => Promise.resolve(undefined),
 };
 
