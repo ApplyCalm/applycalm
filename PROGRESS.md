@@ -258,4 +258,4 @@ Each one waits for the owner. An answered one is in [owner-answers](./docs/log/o
 
 ## Log
 
-- 2026-12-09 Change account needs an account and waits on another sign-in, and a late Cancel no longer hides a change (Next 138).
+- 2026-12-09 A stop that meets an install script as it ends no longer throws (Next 138).
