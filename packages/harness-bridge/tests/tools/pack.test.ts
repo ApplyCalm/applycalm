@@ -186,6 +186,7 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
     savedAnswers: [{ question: "Notice period", answer: "4 weeks" }],
     messages: [],
     newMessages: [],
+    pictures: [],
   });
   assert.match(pack.prompt, /ac_pack_prepare/);
   assert.match(pack.task, /Cedar Loom/);
@@ -195,6 +196,7 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
     cv: "resume.pdf",
     messages: [],
     newMessages: [],
+    pictures: [],
   });
   assert.match(email.prompt, /ac_email_draft/);
   assert.match(email.task, /careers@cedarloom\.example/);

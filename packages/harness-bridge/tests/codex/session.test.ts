@@ -239,6 +239,23 @@ void test("turn/start carries the effort and speed the person chose", () => {
   });
 });
 
+// Made-up bytes (AGENTS.md, rule 8). T3 Code's Codex adapter sends a picture this way.
+void test("turn/start carries each picture after the text, as a data URL of its kind", () => {
+  const pictures = [
+    { kind: "png" as const, bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+    { kind: "jpeg" as const, bytes: new Uint8Array([0xff, 0xd8, 0xff]) },
+  ];
+  assert.deepEqual(turnStartParams("thread-1", "Fill the form.", { effort: "max" }, pictures), {
+    threadId: "thread-1",
+    input: [
+      { type: "text", text: "Fill the form." },
+      { type: "image", url: "data:image/png;base64,iVBORw==" },
+      { type: "image", url: "data:image/jpeg;base64,/9j/" },
+    ],
+    effort: "max",
+  });
+});
+
 /**
  * Starts a locked Codex whose catalog prints `catalog`, and notes whether it printed it and whether
  * its app server ran. The made-up program finds its files beside itself, so no path enters the shell.

@@ -320,7 +320,7 @@ const postApproveDue = (route: string | null, events: readonly RunEvent[]): DueT
 };
 
 /** Whether the job of `application` is recorded and its route ready for a CV. */
-const readyForCv = (application: number) =>
+export const readyForCv = (application: number) =>
   Effect.gen(function* () {
     // The folder is made when the job is first kept. An application that is gone has none.
     const folder = yield* applicationFolder(application).pipe(

@@ -4,6 +4,7 @@
 // and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
+import { toldAfterSite } from "@applycalm/core/attachments";
 import { messagesOf, toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, runsOf } from "@applycalm/core/runs";
@@ -118,7 +119,8 @@ async function fitAfter(
     });
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
-  const turn = fitTurn(job, await messagesTo(next, application));
+  // The fit turn comes after the site is confirmed, so it reads the person's pictures too.
+  const turn = fitTurn(job, await next.workspace(toldAfterSite(next.folder, application)));
   const tools = (made: TurnTools) =>
     startFitTools(
       { folder: next.folder, run: made.run },

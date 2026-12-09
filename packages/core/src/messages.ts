@@ -10,15 +10,18 @@ import { runsOf } from "./runs.ts";
 export const Message = Schema.Struct({ text: Schema.String, sentAt: Schema.String });
 export type Message = typeof Message.Type;
 
-/** Keeps the message the person sent about `application`, with when they sent it. */
+/** Keeps the message the person sent about `application`, with when they sent it, and gives its id. */
 export const keepMessage = (application: number, text: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* statusOf(application);
     const at = new Date(yield* Clock.currentTimeMillis).toISOString();
-    yield* sql`
+    const [kept] = yield* sql<{ id: number }>`
       INSERT INTO messages ${sql.insert({ application_id: application, text, sent_at: at })}
+      RETURNING id
     `;
+    if (kept === undefined) return yield* Effect.die(new Error("No id for a message"));
+    return kept.id;
   });
 
 /**
