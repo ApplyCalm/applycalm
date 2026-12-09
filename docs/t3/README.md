@@ -114,6 +114,8 @@ The counts in this file are the scan's, at commit 10784683. They are not moved a
 
 Find in thread (Next 132) is built on `t3-find`. Of its 19 rows, 4 are built and 9 are met as the map words them: find words in one application's feed. Its rows are the 15 of `timeline.md` §17, one of `thread-actions.md` and three of `sidebar-navigation.md`. Four of the other 6 are its entries in a thread menu and in the command palette, which come with the menu and the palette (Next 138). The last two are for Phase 2: find opened from a search across threads, and Zen.
 
+The turn rail (Next 133) is built on `t3-rail`. All 10 of its rows in `timeline.md` §16 are built, and four of them differ: what a mark stands for, the strips in view at rest, the preview's words and how the step buttons show.
+
 ## The browser in dark mode
 
 ApplyCalm gives Electron the app's appearance as its theme. One probe on the test build read `prefers-color-scheme: dark` as true inside the tab of a dark app. The made-up form it opened has no dark style, so the form stayed white. Not run in a dark app: a page with a dark style, the blank tab, a page's first paint and the page for an address that did not open. What ApplyCalm lacks is T3 Code's choice for one tab (System, Light, Dark in the browser's More menu) and its default in Settings. The owner asked for both on 2026-12-08, and section 7 of the map now gives them Phase 1. When the scan was written no end-to-end test opened the tab in a dark app.

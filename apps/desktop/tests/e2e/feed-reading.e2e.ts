@@ -189,10 +189,16 @@ async function controlUnderView(): Promise<number> {
 }
 
 /** Gives that control the focus, which scrolls it into view, and answers where it and the pill lie. */
-async function focusControl(index: number): Promise<{ control: number; pill: number }> {
+async function focusControl(asked: {
+  readonly index: number;
+  readonly toEnd: string;
+}): Promise<{ control: number; pill: number }> {
   const feed = document.querySelector("[data-part=feed]");
-  const control = feed?.querySelectorAll("button")[index];
-  const pill = feed?.parentElement?.querySelector(":scope > div button");
+  const control = feed?.querySelectorAll("button")[asked.index];
+  // By its words, as the turn rail's buttons lie beside the feed too.
+  const pill = [...(feed?.parentElement?.querySelectorAll(":scope > div button") ?? [])].find(
+    (button) => button.textContent === asked.toEnd,
+  );
   if (!(control instanceof HTMLElement) || !(pill instanceof HTMLElement))
     throw new Error("The page has no such control, or no Scroll to end");
   control.focus();
@@ -216,8 +222,9 @@ void test(
       await setPageSize(page, SMALLEST);
       await openScreen(page, "workspace/tallbird");
       const index = await page.evaluate(controlUnderView);
-      await shown(page.getByRole("button", { name: messagesOf("en")("feed.toEnd") }));
-      const { control, pill } = await page.evaluate(focusControl, index);
+      const toEnd = messagesOf("en")("feed.toEnd");
+      await shown(page.getByRole("button", { name: toEnd }));
+      const { control, pill } = await page.evaluate(focusControl, { index, toEnd });
       assert.ok(control <= pill, `the control ends at ${control}, under the button at ${pill}`);
     } finally {
       await app.close();

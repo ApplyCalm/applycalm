@@ -62,6 +62,8 @@ interface IconButtonProps extends ComponentProps<"button"> {
   readonly kind?: "main" | "plain" | "danger";
   /** "round" is the message box's send and Stop, as T3 Code's composer has them. */
   readonly shape?: "square" | "round";
+  /** "small" is a step of the turn rail, in the feed's inset. */
+  readonly size?: "usual" | "small";
 }
 
 const ICON_KINDS = {
@@ -72,6 +74,7 @@ const ICON_KINDS = {
 } as const;
 
 const ICON_SHAPES = { square: "rounded-control", round: "rounded-full" } as const;
+const ICON_SIZES = { usual: "size-8", small: "size-5" } as const;
 
 /** A button that shows only its icon. Its name is read aloud and shown on hover. */
 export function IconButton({
@@ -80,6 +83,7 @@ export function IconButton({
   pointing = false,
   kind = "plain",
   shape = "square",
+  size = "usual",
   className = "",
   ...rest
 }: IconButtonProps) {
@@ -89,7 +93,7 @@ export function IconButton({
       aria-label={name}
       title={name}
       {...rest}
-      className={`inline-grid size-8 shrink-0 place-items-center ${ICON_SHAPES[shape]} ${ICON_KINDS[kind]} ${FOCUS} ${className}`}
+      className={`inline-grid ${ICON_SIZES[size]} shrink-0 place-items-center ${ICON_SHAPES[shape]} ${ICON_KINDS[kind]} ${FOCUS} ${className}`}
     >
       <Icon icon={icon} pointing={pointing} />
     </button>

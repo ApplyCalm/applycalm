@@ -9,7 +9,7 @@ import {
   FileX,
   LoaderCircle,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { duration } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -20,9 +20,12 @@ import { FitCard, QuestionCard, ReadyCard, SiteCard } from "./Cards.tsx";
 import { CvChanges } from "./CvChanges.tsx";
 import { FindBar, useFindKeys } from "./FindBar.tsx";
 import { EmailDraftCard, PackCard } from "./PackCards.tsx";
+import { Rail } from "./Rail.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
+import { followNewest, type Followed } from "./feed-follow.ts";
+import { marksOf, type RailMark } from "./rail.ts";
 import { stepWords } from "./words.ts";
 
 function Step({ row, live }: { readonly row: StepRow; readonly live: boolean }) {
@@ -164,76 +167,6 @@ function Item({ item }: { readonly item: FeedItem }) {
   return <ReadyCard item={item} />;
 }
 
-// Within this distance of the end the feed follows its newest entry, as T3 Code's timeline does.
-const FOLLOW_PX = 40;
-
-interface Followed {
-  /** Goes to the newest entry and follows it again, as the person asks with Scroll to end. */
-  readonly toEnd: () => void;
-  /** While held the feed stays where it is as it grows, as T3 Code's timeline does under find. */
-  readonly hold: (on: boolean) => void;
-  readonly stop: () => void;
-}
-
-/**
- * Keeps the feed on its newest entry as it grows, until the person scrolls back from it, and
- * tells `onFollow` each time that changes.
- */
-function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void): Followed {
-  let following = true;
-  let placed: number | undefined;
-  let held = false;
-  // A person who reads back keeps their place when an entry above them changes, and so does a
-  // feed that find holds, by Chromium's anchoring.
-  const anchor = () => {
-    feed.style.overflowAnchor = held || !following ? "auto" : "";
-  };
-  const follow = (now: boolean) => {
-    if (now !== following) onFollow(now);
-    following = now;
-    anchor();
-  };
-  // The true end can fall between two pixels. scrollHeight rounds it, and a feed placed past it
-  // was pulled back a pixel in some runs, so the feed takes the whole pixel at or before it.
-  const toEnd = () => {
-    const list = feed.firstElementChild;
-    if (!following || list === null) return;
-    const end = list.getBoundingClientRect().height - feed.getBoundingClientRect().height;
-    feed.scrollTop = Math.max(0, Math.floor(end));
-    placed = feed.scrollTop;
-  };
-  // The scroll event of toEnd can arrive after the feed grew again. The feed is still where
-  // toEnd put it, so the person did not scroll back. A person who comes back there follows again.
-  const read = () => {
-    if (!held && following && feed.scrollTop === placed) return;
-    follow(feed.scrollHeight - feed.scrollTop - feed.clientHeight <= FOLLOW_PX);
-  };
-  // A taller window or a folded run can bring the end into view with no scroll, so a feed that
-  // does not follow reads its place again.
-  const sizes = new ResizeObserver(() => (following && !held ? toEnd() : read()));
-  sizes.observe(feed);
-  for (const child of feed.children) sizes.observe(child);
-  feed.addEventListener("scroll", read);
-  return {
-    toEnd: () => {
-      follow(true);
-      toEnd();
-    },
-    hold: (on) => {
-      held = on;
-      anchor();
-      if (on) return;
-      // A feed let go at its end goes to its newest entry, which came while it was held.
-      if (following) toEnd();
-      else read();
-    },
-    stop: () => {
-      sizes.disconnect();
-      feed.removeEventListener("scroll", read);
-    },
-  };
-}
-
 /**
  * T3 Code's "Scroll to end", over the foot of a feed the person has read back from its end. A
  * press with the pointer leaves the focus where it was, as T3 Code's does.
@@ -274,6 +207,11 @@ export function Feed({ application }: { readonly application: Application }) {
     followed.current?.toEnd();
     if (byKeys) document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
   };
+  const marks = useMemo(() => marksOf(application.feed), [application.feed]);
+  const goTo = ({ index }: RailMark) => {
+    const entry = scroller.current?.firstElementChild?.children[index];
+    if (entry !== undefined) followed.current?.goTo(entry);
+  };
   const closeFind = () => {
     setFinding(false);
     followed.current?.hold(false);
@@ -309,6 +247,7 @@ export function Feed({ application }: { readonly application: Application }) {
           ))}
         </ol>
       </section>
+      <Rail feed={scroller} marks={marks} onGo={goTo} />
       {/* Find has the feed's place while its bar is open, so Scroll to end waits, as T3 Code's. */}
       {atEnd || finding ? null : <ToEnd onPress={toEnd} />}
       {finding ? <FindBar feed={scroller} onClose={closeFind} /> : null}
