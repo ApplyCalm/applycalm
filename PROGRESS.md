@@ -257,4 +257,4 @@ Each one waits for the owner. An answered one is in [owner-answers](./docs/log/o
 
 ## Log
 
-- 2026-12-09 A signed-in Codex offers Change account (Next 138).
+- 2026-12-09 The measured pass shows a Codex changing its account (Next 138).
