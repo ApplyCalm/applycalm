@@ -259,4 +259,4 @@ Each one waits for the owner. An answered one is in [owner-answers](./docs/log/o
 
 ## Log
 
-- 2026-12-09 Settings says Codex needs a reinstall (Next 138).
+- 2026-12-09 Answer the council on Reinstall needed (Next 138).
