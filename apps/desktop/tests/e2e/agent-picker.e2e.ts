@@ -39,6 +39,8 @@ const SIZES = [
 const [WORK] = ACCOUNTS;
 /** The preview's model with no reasoning level and no speed. */
 const BARE = "GPT-6.2-Mini";
+/** The preview's model with no reasoning level and one speed, whose name is wider than the menu. */
+const SLOW = "GPT-6.2-Flex";
 const shots = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -85,6 +87,15 @@ async function menuPlace(page: Page): Promise<{ inPane: boolean; overBrowser: bo
   };
 }
 
+/** Whether the open menu is as wide as the message box, and ends over the box's top. */
+const menuOverBox = (page: Page) =>
+  pickerOf(page).evaluate((button) => {
+    const box = button.closest("form")?.getBoundingClientRect();
+    const menu = document.querySelector("[role=menu]")?.getBoundingClientRect();
+    if (box === undefined || menu === undefined) throw new Error("No message box or no menu");
+    return { asWide: Math.abs(menu.width - box.width) < 1, over: menu.bottom <= box.top };
+  });
+
 const speedOf = (page: Page, say: Say) =>
   menuOf(page).getByRole("group", { name: say("composer.speed"), exact: true });
 
@@ -120,12 +131,43 @@ const cutItems = (page: Page) =>
         .map((label) => label.textContent),
     );
 
+/** The menu's choices whose words, were they cut, no hover would tell whole. Every choice cuts. */
+const untoldItems = (page: Page) =>
+  menuOf(page)
+    .locator("[role=menuitemradio]")
+    .evaluateAll((items) =>
+      items
+        .filter((item) => {
+          const words = item.querySelector(".truncate");
+          return words === null || words.getAttribute("title") !== words.textContent;
+        })
+        .map((item) => item.textContent),
+    );
+
+/** The speeds whose part runs past the row of speeds, or the row's past the menu. */
+const speedsOutside = (page: Page) =>
+  page.locator("[role=menu] [data-part=agent-speed]").evaluate((row) => {
+    const menu = row.closest("[role=menu]")?.getBoundingClientRect();
+    if (menu === undefined) throw new Error("The speeds stand outside a menu");
+    const outside = (box: DOMRect) => box.left < menu.left || box.right > menu.right;
+    return [row, ...row.querySelectorAll("[role=menuitemradio]")]
+      .filter((part) => outside(part.getBoundingClientRect()))
+      .map((part) => part.textContent);
+  });
+
 /** The menu's keys: Up and Down go through every choice, the speed's too, and Enter picks. */
 async function pickByKeys(page: Page, say: Say): Promise<void> {
   const fastOn = pickerOf(page).getByText(say("composer.fastOn"), { exact: true });
+  // The turn starts on Fast, so Standard is picked first, and End then has Fast to pick.
+  await speedOf(page, say)
+    .getByRole("menuitemradio", { name: say("settings.providers.speed.standard") })
+    .click();
+  await shown(fastOn, { state: "hidden" });
+  assert.equal(await pickerOf(page).locator("svg.lucide-zap").count(), 0);
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await shown(fastOn);
+  assert.equal(await pickerOf(page).locator("svg.lucide-zap").count(), 1);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await shown(fastOn, { state: "hidden" });
@@ -137,9 +179,22 @@ async function pickByKeys(page: Page, say: Say): Promise<void> {
 /** A model that offers no reasoning level and no speed says so, and shows no speed to pick. */
 async function pickBare(page: Page, say: Say, name: string): Promise<void> {
   await menuOf(page).getByRole("menuitemradio", { name: BARE }).click();
-  await shown(menuOf(page).getByText(say("composer.noEffort")));
+  // The line is an item of the menu, so the keys reach it and a screen reader hears it.
+  const efforts = page.locator("[role=menu] [data-part=agent-efforts]");
+  await shown(efforts.getByRole("menuitem", { name: say("composer.noEffort") }));
   await shown(speedOf(page, say), { state: "hidden" });
   await page.screenshot({ path: join(shots, `${name}-menu-bare.png`) });
+}
+
+/** A speed is offered whatever the levels are, and a name wider than the menu is cut inside it. */
+async function pickSlow(page: Page, say: Say, name: string): Promise<void> {
+  await menuOf(page).getByRole("menuitemradio", { name: SLOW }).click();
+  await shown(menuOf(page).getByText(say("composer.noEffort")));
+  await shown(speedOf(page, say));
+  assert.deepEqual(await speedsOutside(page), []);
+  assert.equal((await cutItems(page)).length, 1);
+  assert.deepEqual(await untoldItems(page), []);
+  await page.screenshot({ path: join(shots, `${name}-menu-speed.png`) });
 }
 
 /** Kestrel's turn on the agent Maya picked: the line, the picker's menu, and the picks in it. */
@@ -157,8 +212,10 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await shown(speedOf(page, say));
   // A menu taller than the room over the picker scrolls there, and never moves beside it.
   assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
+  assert.deepEqual(await menuOverBox(page), { asWide: true, over: true });
   assert.deepEqual(await columns(page), { beside: true, speedUnder: true });
   assert.deepEqual(await cutItems(page), []);
+  assert.deepEqual(await untoldItems(page), []);
   // The first row is short, and Codex's own model is told by its row in the list.
   const models = page.locator("[role=menu] [data-part=agent-models]");
   await shown(
@@ -168,7 +225,10 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
     }),
   );
   await shown(
-    models.getByRole("menuitemradio", { name: `GPT-6.2-Sol ${say("composer.ownModel")}` }),
+    models.getByRole("menuitemradio", {
+      name: `GPT-6.2-Sol ${say("composer.ownModel")}`,
+      exact: true,
+    }),
   );
   await page.screenshot({ path: join(shots, `${name}-menu.png`) });
   // The person's own Codex takes its own model, and keeps the reasoning and speed picked.
@@ -185,6 +245,7 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await shown(pickerOf(page).getByText(say("settings.providers.effort.low")));
   await pickByKeys(page, say);
   await pickBare(page, say, name);
+  await pickSlow(page, say, name);
   await closePicker(page);
 }
 

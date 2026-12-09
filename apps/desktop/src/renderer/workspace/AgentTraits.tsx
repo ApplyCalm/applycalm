@@ -22,6 +22,13 @@ const picked =
     if (typeof value === "string") onPick(value);
   };
 
+/** A choice's words on one line. Cut short, they are told whole, as the agent's name is. */
+const Words = ({ choice, grow = false }: { readonly choice: Choice; readonly grow?: boolean }) => (
+  <span title={choice.label} className={grow ? "flex-1 truncate" : "truncate"}>
+    <ChoiceWords choice={choice} />
+  </span>
+);
+
 /** A choice's quiet note shows until the choice is picked, when its mark takes the note's place. */
 export function PickItem({
   choice,
@@ -32,9 +39,7 @@ export function PickItem({
 }) {
   return (
     <Menu.RadioItem value={choice.value} closeOnClick={false} className={ITEM_CLASS}>
-      <span className="flex-1 truncate">
-        <ChoiceWords choice={choice} />
-      </span>
+      <Words grow choice={choice} />
       {choice.note === undefined ? null : (
         <span className={selected ? "sr-only" : "text-small text-ink-muted"}>{choice.note}</span>
       )}
@@ -44,6 +49,13 @@ export function PickItem({
     </Menu.RadioItem>
   );
 }
+
+/** Words in a list's place. An item of the menu, so the keys reach it and a reader hears it. */
+export const StatusItem = ({ words }: { readonly words: string }) => (
+  <Menu.Item disabled className={`${ITEM_CLASS} text-small text-ink-muted`}>
+    {words}
+  </Menu.Item>
+);
 
 function EffortLevels({ row, onPick }: { readonly row: EffortRow; readonly onPick: PickPart }) {
   const choices = useEffortChoices(row);
@@ -76,7 +88,7 @@ export function EffortColumn({ row, onPick }: EffortColumnProps) {
     >
       <Menu.GroupLabel className={HEADING}>{t("composer.reasoning")}</Menu.GroupLabel>
       {row === null ? (
-        <p className={HEADING}>{t("composer.noEffort")}</p>
+        <StatusItem words={t("composer.noEffort")} />
       ) : (
         <EffortLevels row={row} onPick={onPick} />
       )}
@@ -85,7 +97,7 @@ export function EffortColumn({ row, onPick }: EffortColumnProps) {
 }
 
 const SEGMENT =
-  "flex h-6 cursor-default items-center gap-1 rounded-chip px-2 text-small text-ink-muted outline-none data-highlighted:text-ink data-checked:bg-accent-soft data-checked:text-accent-ink";
+  "flex h-6 max-w-full min-w-0 cursor-default items-center gap-1 rounded-chip px-2 text-small text-ink-muted outline-none data-highlighted:text-ink data-checked:bg-accent-soft data-checked:text-accent-ink";
 
 /**
  * Standard and the speeds the picked model offers, side by side in the picker's foot. They are
@@ -116,7 +128,7 @@ export function SpeedSegments({
           className={SEGMENT}
         >
           {isFast(choice.value) ? <Icon icon={Zap} /> : null}
-          <ChoiceWords choice={choice} />
+          <Words choice={choice} />
         </Menu.RadioItem>
       ))}
     </Menu.RadioGroup>
