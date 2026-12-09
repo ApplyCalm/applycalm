@@ -173,6 +173,7 @@ Now: GitHub Actions has started no run since 2026-12-07 19:15 UTC, and the owner
 159. Measure a step again when its detail comes after the step is drawn. `useCut` measures when the step is drawn or opened, so a step for filled fields that gets its first field's name later is no button until its run is folded and opened. The council on 135 found it by reading, and no test shows it yet.
 160. Read the trait pickers' words through `wordOf`, as the feed's line does: an id of Codex's such as `constructor` reads what every object answers to (`TraitPickers.tsx`, from before 135).
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
+162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
 
 ## Questions
 

@@ -51,7 +51,7 @@ function Words({ text }: { readonly text: string }) {
   const button = useRef<HTMLButtonElement>(null);
   const pressed = useRef(false);
   // Cut again, a message taller than the feed's view ends over the place the person pressed, so
-  // the button they pressed comes back into view.
+  // the button they pressed comes back into view, a row's gap clear of the view's edge.
   useLayoutEffect(() => {
     if (pressed.current && !whole) button.current?.scrollIntoView({ block: "nearest" });
     pressed.current = false;
@@ -82,7 +82,7 @@ function Words({ text }: { readonly text: string }) {
             type="button"
             aria-expanded={whole}
             onClick={press}
-            className={`h-7 rounded-control text-small text-ink-muted hover:text-ink ${FOCUS}`}
+            className={`h-7 scroll-my-4 rounded-control text-small text-ink-muted hover:text-ink ${FOCUS}`}
           >
             {whole ? t("feed.showLess") : t("feed.showFull")}
           </button>
