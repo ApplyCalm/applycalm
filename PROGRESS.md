@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, reusing Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
+Now, each in its own PR: the last two commits of `fit-after-site` (rule 28), on `first-turn-tools`, the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, reusing Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
 
 ## Next
 
@@ -241,7 +241,7 @@ Questions 1, 2 and 5 to 67 are answered.
 70. May the agent picker's button show the provider's logo, as T3 Code's? A vendor's mark is outside the one icon set (rule 25), so it shows none.
 71. May a person sign Codex in with an API key from Settings, as T3 Code's "Sign-in method"? ApplyCalm would then keep a second credential.
 
-Question 72 is asked on `fit-after-site`.
+72. Should **Run this AI with my own setup** leave a run's first turn locked, as it leaves a search turn? See `fit-after-site` in owner-answers.
 
 73. While the agent fills, should a refused link off the confirmed hosts, such as a footer's privacy policy, let the fill go on? Today the agent hands the tab over, as the owner chose for Question 60.
 

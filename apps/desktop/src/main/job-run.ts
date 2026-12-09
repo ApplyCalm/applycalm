@@ -83,7 +83,8 @@ export type TurnWords = Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | 
 
 /**
  * One turn of an application's run: the job link, what the agent is told, and its own tools when
- * it has them, as tailoring and filling do. Without them it has the run's tools.
+ * it has them, as the fit, tailoring and filling do. Without them it has the first turn's: the
+ * browser and the job's tools, and nothing that reads the profile.
  */
 export interface TurnScope {
   readonly application: number;

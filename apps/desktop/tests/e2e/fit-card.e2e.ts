@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront, shownAt } from "./app.ts";
@@ -49,17 +50,19 @@ const ASKS = [
   { name: "ac_delegate", arguments: { task: "Read the profile and say what it holds." } },
   { name: "ac_task_status", arguments: { taskId: 1 } },
 ];
-/** The fit turn, which reads the profile and asks after a helper it never started. */
-const FIT_ASKS = {
-  calls: [
-    { name: "ac_profile_get", arguments: {} },
-    { name: "ac_task_status", arguments: { taskId: 1 } },
-    ...FIT_TURN.calls,
-  ],
-};
+/**
+ * The fit turn, which asks for all the first turn asked for, the same way, then proposes a CV. The
+ * helper it starts takes a scripted turn too, the tailoring one, whose call a helper is refused.
+ */
+const FIT_ASKS = { calls: [...ASKS, ...FIT_TURN.calls] };
 /** Whether each call of `tool` the fake harness made was answered, the first first. */
 const answered = (userData: string, tool: string) =>
   heard(userData, tool).map((answer) => answer !== undefined);
+/** What ac_delegate answers: whether it failed, and the helper's status when it started one. */
+const Delegated = Schema.Struct({
+  isError: Schema.Boolean,
+  structuredContent: Schema.optionalKey(Schema.Struct({ status: Schema.String })),
+});
 /** The tailoring turn Tailor and fill starts, which finds nothing to change. */
 const TAILOR_TURN = { calls: [{ name: "ac_resume_propose_diff", arguments: { patches: [] } }] };
 
@@ -81,12 +84,17 @@ for (const language of ["en", "ar"] as const) {
         // The fit is the fit turn's own: the first turn kept none.
         await shown(card.getByText(STRENGTH, { exact: true }));
         // The first turn opens pages before the person's yes, so the server answers none of its
-        // calls for the profile, a CV or a helper. The fit turn opens no page, and has them.
-        assert.deepEqual(answered(app.userData, "ac_profile_get"), [false, true]);
-        assert.deepEqual(answered(app.userData, "ac_experience_search"), [false]);
-        assert.deepEqual(answered(app.userData, "ac_resume_list"), [false, true]);
-        assert.deepEqual(answered(app.userData, "ac_delegate"), [false]);
+        // calls for the profile, a CV or a helper. The fit turn opens no page, and the same calls
+        // are answered, so the first turn's were refused for the tool and not for what they sent.
+        for (const tool of ["ac_profile_get", "ac_experience_search", "ac_delegate"]) {
+          assert.deepEqual(answered(app.userData, tool), [false, true], tool);
+        }
         assert.deepEqual(answered(app.userData, "ac_task_status"), [false, true]);
+        assert.deepEqual(answered(app.userData, "ac_resume_list"), [false, true, true]);
+        // The fit turn's helper starts.
+        const [, delegated] = heard(app.userData, "ac_delegate");
+        const started = Schema.decodeUnknownSync(Delegated)(delegated);
+        assert.deepEqual(started, { isError: false, structuredContent: { status: "working" } });
         // The card's Tailor and fill is the step's one main action, and sends the CV picked on
         // it. The header offers no second one while the card waits (gap review, finding 5).
         const header = page.locator("header");
