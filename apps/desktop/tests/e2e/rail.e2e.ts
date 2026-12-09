@@ -115,7 +115,7 @@ function pressAsItGrows(strip: number): void {
     { once: true },
   );
   marks.dispatchEvent(
-    new MouseEvent("click", { bubbles: true, clientX: box.x + 1, clientY: box.y + 1 }),
+    new MouseEvent("click", { bubbles: true, detail: 1, clientX: box.x + 1, clientY: box.y + 1 }),
   );
 }
 
@@ -136,7 +136,7 @@ function pressAndRead(strip: number): number {
   const box = mark?.getBoundingClientRect();
   if (feed === null || marks === null || box === undefined) throw new Error("The page has no rail");
   marks.dispatchEvent(
-    new MouseEvent("click", { bubbles: true, clientX: box.x + 1, clientY: box.y + 1 }),
+    new MouseEvent("click", { bubbles: true, detail: 1, clientX: box.x + 1, clientY: box.y + 1 }),
   );
   const entry = feed.querySelector(
     `ol > li:nth-child(${Number(mark?.getAttribute("data-mark")) + 1})`,
@@ -209,6 +209,23 @@ void test("the keyboard walks the marks, reads each one and goes to it", LIMIT, 
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Space");
     await arrived(page, 2, 24);
+  });
+});
+
+void test("a press with no pointer goes to the mark the button names", LIMIT, async () => {
+  await onScreen("rail-no-pointer", "workspace/saffron", async (page) => {
+    const marks = page.locator("[data-part=rail-marks]");
+    await shown(marks);
+    await marks.focus();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowDown");
+    await shown(
+      page.getByRole("button", { name: say("rail.goTo", { text: say("site.question") }) }),
+    );
+    // A screen reader's press is a click that says no place.
+    await marks.evaluate((button) => (button instanceof HTMLElement ? button.click() : undefined));
+    await arrived(page, 1, 24);
+    assert.equal(await marks.evaluate((button) => document.activeElement === button), true);
   });
 });
 
