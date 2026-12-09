@@ -3,7 +3,7 @@
 // turn's one tool. The changes of its last call that passed the checks wait on the person.
 import { listCvs } from "@applycalm/core/cvs";
 import { recordedJob } from "@applycalm/core/fit";
-import { toldMessages } from "@applycalm/core/messages";
+import { toldAfterSite } from "@applycalm/core/attachments";
 import { listEntries } from "@applycalm/core/profile";
 import { keepTailoring, tailoringOf } from "@applycalm/core/tailor";
 import { tailorTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -15,7 +15,7 @@ import type { NextTurns } from "./job-next.ts";
 
 /**
  * What the tailoring turn of `application` reads: the job, the chosen CV, its entries and what the
- * person wrote to the agent.
+ * person wrote to the agent, with the pictures they attached.
  */
 const tailoringData = (folder: string, application: number) =>
   Effect.gen(function* () {
@@ -24,7 +24,7 @@ const tailoringData = (folder: string, application: number) =>
     const cv = (yield* listCvs).find((found) => found.id === tailoring.cv);
     if (cv === undefined) return yield* Effect.die(new Error(`No CV ${tailoring.cv} to tailor.`));
     const citable = (yield* listEntries).filter((entry) => tailoring.citable.includes(entry.id));
-    const told = yield* toldMessages(application);
+    const told = yield* toldAfterSite(folder, application);
     return { tailoring, job, cv, citable, told };
   });
 

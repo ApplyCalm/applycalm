@@ -7,7 +7,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import { PersonsTab, type TabOwner } from "@applycalm/browser-engine/owner";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
-import { toldMessages } from "@applycalm/core/messages";
+import { toldAfterSite } from "@applycalm/core/attachments";
 import { givenAnswers } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -31,7 +31,7 @@ const fillData = (folder: string, application: number) =>
     if (site?.kind !== "site" || approved?.kind !== "tailorApproved")
       return yield* Effect.die(new Error(`Application ${application} has no form to fill.`));
     const answers = yield* givenAnswers(application);
-    const told = yield* toldMessages(application);
+    const told = yield* toldAfterSite(folder, application);
     return { job, form: site.address, cv: approved.file, answers, ...told };
   });
 

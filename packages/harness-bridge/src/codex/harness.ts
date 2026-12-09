@@ -55,7 +55,7 @@ const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
       const model = yield* modelFor(codex, turn.cwd);
       const { effort, serviceTier, ...setup } = codex;
       const started = yield* startFor({ ...setup, ...turn, model }, { effort, serviceTier });
-      const params = turnStartParams(started.threadId, turn.task, started.choice);
+      const params = turnStartParams(started.threadId, turn.task, started.choice, turn.pictures);
       return yield* runTurn(started.client, params, turn.said);
     }),
   );

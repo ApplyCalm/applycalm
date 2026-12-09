@@ -1,7 +1,11 @@
 // The harness ApplyCalm runs a turn on, behind one interface (ENGINEERING §2.2). Codex is the real
 // one. The fake replays a fixed list of tool calls, so end-to-end tests need no AI.
+import type { ToldPicture } from "@applycalm/core/attachments";
 import type { Effect } from "effect";
 import type { ApplyCalmServer } from "./codex/lockdown.ts";
+
+/** A picture the person attached to a message, as a turn's input takes it: its kind and bytes. */
+export type TurnPicture = Pick<ToldPicture, "kind" | "bytes">;
 
 /** One turn: ApplyCalm's prompt, the task, and the run's tool server, in a folder made for it. */
 export interface HarnessTurn {
@@ -10,6 +14,8 @@ export interface HarnessTurn {
   readonly prompt: string;
   readonly compactPrompt: string;
   readonly task: string;
+  /** The person's pictures, which follow the task. Only a turn after the site is confirmed has any. */
+  readonly pictures?: readonly TurnPicture[];
   readonly server: ApplyCalmServer;
   /** Keeps each answer the agent gives the person in the turn, as it gives it. */
   readonly said?: (words: string) => Promise<void>;
@@ -17,9 +23,10 @@ export interface HarnessTurn {
 
 /**
  * A turn that only searches the web (ARCHITECTURE §3.3): the harness's own web search is its one
- * tool, so it has no tool server of ApplyCalm's.
+ * tool, so it has no tool server of ApplyCalm's. It comes before the site is confirmed, so it has
+ * no picture either.
  */
-export interface SearchTurn extends Omit<HarnessTurn, "server"> {
+export interface SearchTurn extends Omit<HarnessTurn, "server" | "pictures"> {
   /** Hears the addresses each web search of the turn lists, as the search lists them. */
   readonly found: (addresses: readonly string[]) => Promise<void>;
 }

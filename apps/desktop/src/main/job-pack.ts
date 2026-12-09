@@ -1,7 +1,7 @@
 // Journey C turns after Approve CV: prepared pack on job-board-only routes (C1) and email draft on
 // email routes (C2). Neither turn opens or touches the browser tab.
 import { recordedJob } from "@applycalm/core/fit";
-import { toldMessages } from "@applycalm/core/messages";
+import { toldAfterSite } from "@applycalm/core/attachments";
 import { latestEmailDraft, mailtoUrl } from "@applycalm/core/pack";
 import { runsOf } from "@applycalm/core/runs";
 import { listSavedAnswers } from "@applycalm/core/saved-answers";
@@ -28,7 +28,7 @@ const packData = (folder: string, application: number) =>
     const cv = yield* approvedFile(application);
     const saved = yield* listSavedAnswers;
     const savedAnswers = saved.map(({ question, answer }) => ({ question, answer }));
-    const told = yield* toldMessages(application);
+    const told = yield* toldAfterSite(folder, application);
     return { job, cv, savedAnswers, ...told };
   });
 
@@ -36,7 +36,7 @@ const emailData = (folder: string, application: number) =>
   Effect.gen(function* () {
     const job = yield* recordedJob(folder, application);
     const cv = yield* approvedFile(application);
-    const told = yield* toldMessages(application);
+    const told = yield* toldAfterSite(folder, application);
     return { job, cv, ...told };
   });
 

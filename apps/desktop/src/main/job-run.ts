@@ -82,7 +82,7 @@ export interface TurnTools {
 export interface TurnScope {
   readonly application: number;
   readonly link: string;
-  readonly turn: Pick<HarnessTurn, "prompt" | "compactPrompt" | "task">;
+  readonly turn: Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | "pictures">;
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
 }
 

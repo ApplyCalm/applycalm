@@ -31,6 +31,7 @@ import {
   SkillsAnswer,
   type UserSetup,
 } from "./lockdown.ts";
+import type { TurnPicture } from "../harness.ts";
 import { startCodex } from "./process.ts";
 import { modelTraits, type TurnChoice } from "./traits.ts";
 
@@ -274,10 +275,24 @@ const nextEvent = (client: CodexClient, events: PubSub.Subscription<CodexEvent>)
     );
   });
 
-/** The parameters of `turn/start`: the person's text, with the effort and speed when chosen. */
-export const turnStartParams = (threadId: string, text: string, choice: TurnChoice = {}) => ({
+/** A picture as a turn's input takes one, as T3 Code's Codex adapter sends it: a data URL. */
+const pictureInput = ({ kind, bytes }: TurnPicture) => ({
+  type: "image",
+  url: `data:image/${kind};base64,${Buffer.from(bytes).toString("base64")}`,
+});
+
+/**
+ * The parameters of `turn/start`: the text, then the person's pictures, with the effort and speed
+ * when chosen. A picture goes as its bytes, never as a path the agent could read.
+ */
+export const turnStartParams = (
+  threadId: string,
+  text: string,
+  choice: TurnChoice = {},
+  pictures: readonly TurnPicture[] = [],
+) => ({
   threadId,
-  input: [{ type: "text", text }],
+  input: [{ type: "text", text }, ...pictures.map(pictureInput)],
   ...(choice.effort === undefined ? {} : { effort: choice.effort }),
   ...(choice.serviceTier === undefined ? {} : { serviceTier: choice.serviceTier }),
 });

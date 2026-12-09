@@ -1,0 +1,207 @@
+// The pictures the person attached to a message go to each turn after the site is confirmed, and
+// to no turn before it (PROGRESS, Questions 68): a picture goes to the AI provider, and a turn
+// before the person's yes opens pages they have not confirmed.
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { addApplication, recordJob } from "@applycalm/core/applications";
+import { keepPictures } from "@applycalm/core/attachments";
+import { addCv } from "@applycalm/core/cvs";
+import { chooseCv, dueTurn, proposeCv } from "@applycalm/core/fit";
+import { addEntry } from "@applycalm/core/profile";
+import {
+  answerSite,
+  askSite,
+  endRun,
+  listConfirmedSites,
+  proposeRoute,
+  revokeConfirmedSite,
+  startRun,
+} from "@applycalm/core/runs";
+import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
+import { fillingTurn } from "../../src/main/job-fill.ts";
+import { goOn, type NextTurns } from "../../src/main/job-next.ts";
+import { emailTurnScope, packTurnScope } from "../../src/main/job-pack.ts";
+import type { TurnScope } from "../../src/main/job-run.ts";
+import { tailoringTurn } from "../../src/main/job-tailor.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const LINK = "https://jobs.example.com/kestrel-maps/frontend";
+const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
+const HOST = "apply.workable.example";
+const JOB = {
+  company: "Kestrel Maps",
+  role: "Frontend Engineer, Maps",
+  description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
+};
+const ENTRY = {
+  type: "role" as const,
+  org: "Lumen Atlas",
+  title: "Frontend Engineer",
+  startDate: "2021-03",
+  endDate: null,
+  bullets: ["Built the map renderer couriers use in 12 cities"],
+  skills: ["TypeScript"],
+  useInCvs: true,
+  roleId: null,
+};
+const ON_SITE = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
+const BY_EMAIL = { kind: "email" as const, evidence: "The posting gives an address." };
+const ON_BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
+const NAME = "question-on-the-form.png";
+const PICTURE = {
+  name: NAME,
+  bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]),
+};
+const SENT = [{ ...PICTURE, kind: "png" }];
+const ASKS = "The form asks this.";
+
+/** The data on the last line of a turn's task. */
+const dataOf = ({ turn }: TurnScope): unknown =>
+  JSON.parse(turn.task.slice(turn.task.lastIndexOf("\n") + 1));
+const named = (scope: TurnScope) => {
+  const data = dataOf(scope);
+  return typeof data === "object" && data !== null && "pictures" in data ? data.pictures : "none";
+};
+
+/** An application whose job is kept on `route`, its site confirmed if it has one, with one CV. */
+async function ready(
+  folder: string,
+  workspace: Workspace,
+  route: typeof ON_SITE | typeof BY_EMAIL | typeof ON_BOARD,
+) {
+  const application = await workspace(
+    addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: LINK,
+      status: "in_progress",
+    }),
+  );
+  await workspace(recordJob(folder, application, JOB));
+  const run = await workspace(startRun(application, "codex"));
+  await workspace(proposeRoute(run, route));
+  if (route.kind === "employer_site") {
+    await workspace(askSite(run, HOST));
+    await workspace(answerSite(application, { domain: HOST, confirmed: true }));
+  }
+  await workspace(endRun(run, "ended"));
+  const entry = await workspace(addEntry(ENTRY));
+  const cv = await workspace(
+    addCv({
+      name: "Maps",
+      language: "en",
+      title: "Frontend engineer",
+      summary: "Frontend engineer who draws maps.",
+      entryIds: [entry],
+      template: "clean-classic",
+    }),
+  );
+  return { application, cv };
+}
+
+/** The application with its CV proposed, chosen, tailored and approved. */
+async function approve(workspace: Workspace, application: number, cv: number) {
+  const run = await workspace(startRun(application, "codex"));
+  await workspace(
+    proposeCv(run, { cv, reasons: ["It shows the map work"], fit: { strengths: [], gaps: [] } }),
+  );
+  await workspace(chooseCv(application, cv));
+  await workspace(keepTailoring(run, []));
+  await workspace(approveTailoring(application, [], "resume.pdf"));
+  await workspace(endRun(run, "ended"));
+}
+
+/** Turns that note each scope that ran, and end badly, so nothing follows one. */
+function noting(folder: string, workspace: Workspace) {
+  const ran: TurnScope[] = [];
+  const next: NextTurns = {
+    workspace,
+    folder,
+    changed: () => undefined,
+    playbooks: [],
+    runTurn: (scope) => {
+      if (!("search" in scope)) ran.push(scope);
+      return Promise.resolve(false);
+    },
+    runIfIdle: () => Promise.resolve(false),
+  };
+  return { next, ran };
+}
+
+async function inFolder(body: (folder: string, workspace: Workspace) => Promise<void>) {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pictures-"));
+  try {
+    await body(folder, openWorkspace(folder));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+void test("the fit, tailoring and fill turns on a confirmed site are each sent the person's picture, named in their data", () =>
+  inFolder(async (folder, workspace) => {
+    const { application, cv } = await ready(folder, workspace, ON_SITE);
+    await workspace(keepPictures(folder, application, ASKS, [PICTURE]));
+    const { next, ran } = noting(folder, workspace);
+    assert.equal(await workspace(dueTurn(application)), "fit");
+    await goOn(next, application, LINK);
+    const run = await workspace(startRun(application, "codex"));
+    await workspace(
+      proposeCv(run, { cv, reasons: ["It shows the map work"], fit: { strengths: [], gaps: [] } }),
+    );
+    await workspace(chooseCv(application, cv));
+    const tailoring = await tailoringTurn(next, application, LINK);
+    await workspace(keepTailoring(run, []));
+    await workspace(approveTailoring(application, [], "resume.pdf"));
+    await workspace(endRun(run, "ended"));
+    const filling = await fillingTurn(next, application, LINK);
+    for (const scope of [...ran, tailoring.scope, filling]) {
+      assert.deepEqual(scope.turn.pictures, SENT);
+      assert.deepEqual(named(scope), [NAME]);
+    }
+    assert.equal(ran.length, 1);
+  }));
+
+void test("the pack turn and the email turn are each sent the person's picture, named in their data", () =>
+  inFolder(async (folder, workspace) => {
+    const board = await ready(folder, workspace, ON_BOARD);
+    await approve(workspace, board.application, board.cv);
+    await workspace(keepPictures(folder, board.application, ASKS, [PICTURE]));
+    const { next } = noting(folder, workspace);
+    const pack = await packTurnScope(next, board.application, LINK);
+    assert.deepEqual(pack.turn.pictures, SENT);
+    assert.deepEqual(named(pack), [NAME]);
+    const mail = await ready(folder, workspace, BY_EMAIL);
+    await approve(workspace, mail.application, board.cv);
+    // The other application's picture is not this one's.
+    const none = await emailTurnScope(next, mail.application, LINK);
+    assert.deepEqual(none.turn.pictures, []);
+    assert.equal(named(none), "none");
+    await workspace(keepPictures(folder, mail.application, ASKS, [PICTURE]));
+    const email = await emailTurnScope(next, mail.application, LINK);
+    assert.deepEqual(email.turn.pictures, SENT);
+    assert.deepEqual(named(email), [NAME]);
+  }));
+
+void test("once the site's yes is taken back, the job turn is sent no picture and no name of one", () =>
+  inFolder(async (folder, workspace) => {
+    const { application } = await ready(folder, workspace, ON_SITE);
+    await workspace(keepPictures(folder, application, ASKS, [PICTURE]));
+    const [site] = await workspace(listConfirmedSites);
+    assert.ok(site !== undefined);
+    await workspace(revokeConfirmedSite(site.id));
+    assert.equal(await workspace(dueTurn(application)), "job");
+    const { next, ran } = noting(folder, workspace);
+    await goOn(next, application, LINK);
+    const [job] = ran;
+    assert.ok(job !== undefined);
+    assert.equal(job.turn.pictures, undefined);
+    assert.equal(named(job), "none");
+    assert.doesNotMatch(`${job.turn.prompt}${job.turn.task}`, /picture|question-on-the-form/i);
+    // The person's message is theirs to read in any turn. Its picture is not.
+    assert.match(job.turn.task, /The form asks this/);
+  }));

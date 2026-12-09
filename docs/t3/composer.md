@@ -137,7 +137,7 @@ The keys of prompt recall, the stash, the suggested prompt and dictation are in 
 
 ## 8. Attachments
 
-ApplyCalm's message box takes no file. `PROGRESS.md` holds attachments as Next 134, to ask the owner first.
+ApplyCalm's message box takes no file yet. On `t3-attach-deliver` the turns after the site is confirmed read the pictures a message holds, and the box that takes them is owed (`PROGRESS.md`, Next 134). What Claude chose while the owner was away is in `docs/log/owner-answers.md`, Question 68.
 
 | T3 Code feature                                                                                                                                                                                               | T3 source                                                              | ApplyCalm today | Evidence in ApplyCalm | Decision                                                       |
 | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------- | :-------------- | :-------------------- | :------------------------------------------------------------- |
