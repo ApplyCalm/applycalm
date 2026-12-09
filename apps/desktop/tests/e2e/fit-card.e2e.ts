@@ -52,14 +52,15 @@ const ASKS = [
 ];
 /**
  * The fit turn, which asks for all the first turn asked for, the same way, then proposes a CV. The
- * helper it starts takes a scripted turn too, the tailoring one, whose call a helper is refused.
+ * helper it starts may take a scripted turn before the fit turn's end stops it, so the tailoring
+ * turn stays last: the last one repeats, and Tailor and fill gets it either way.
  */
 const FIT_ASKS = { calls: [...ASKS, ...FIT_TURN.calls] };
 /** Whether each call of `tool` the fake harness made was answered, the first first. */
 const answered = (userData: string, tool: string) =>
   heard(userData, tool).map((answer) => answer !== undefined);
-/** What ac_delegate answers: whether it failed, and the helper's status when it started one. */
-const Delegated = Schema.Struct({
+/** What ac_delegate and ac_task_status answer: whether they failed, and a helper's status. */
+const Answer = Schema.Struct({
   isError: Schema.Boolean,
   structuredContent: Schema.optionalKey(Schema.Struct({ status: Schema.String })),
 });
@@ -91,10 +92,13 @@ for (const language of ["en", "ar"] as const) {
         }
         assert.deepEqual(answered(app.userData, "ac_task_status"), [false, true]);
         assert.deepEqual(answered(app.userData, "ac_resume_list"), [false, true, true]);
-        // The fit turn's helper starts.
+        // The fit turn's helper starts. Task 1 is no helper of the fit turn's, so ac_task_status
+        // answers that it found none.
         const [, delegated] = heard(app.userData, "ac_delegate");
-        const started = Schema.decodeUnknownSync(Delegated)(delegated);
+        const started = Schema.decodeUnknownSync(Answer)(delegated);
         assert.deepEqual(started, { isError: false, structuredContent: { status: "working" } });
+        const [, status] = heard(app.userData, "ac_task_status");
+        assert.deepEqual(Schema.decodeUnknownSync(Answer)(status), { isError: true });
         // The card's Tailor and fill is the step's one main action, and sends the CV picked on
         // it. The header offers no second one while the card waits (gap review, finding 5).
         const header = page.locator("header");
