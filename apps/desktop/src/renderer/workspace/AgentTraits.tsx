@@ -22,30 +22,43 @@ const picked =
     if (typeof value === "string") onPick(value);
   };
 
+/** A choice of the picker. A name the person typed, as an account's, reads in its own direction. */
+export interface PickChoice extends Choice {
+  readonly typed?: boolean;
+}
+
+interface WordsProps {
+  readonly choice: PickChoice;
+  readonly grow?: boolean;
+}
+
 /**
  * A choice's words on one line. Cut short, they are told whole, as the agent's name is. A name
- * Codex gives is cut in its own direction, so in Arabic too it keeps its start.
+ * from Codex or from the person is cut in its own direction, so in Arabic too it keeps its start.
  */
-const Words = ({ choice, grow = false }: { readonly choice: Choice; readonly grow?: boolean }) => (
-  <span className={grow ? "flex min-w-0 flex-1" : "flex min-w-0"}>
-    {choice.fromCodex === true ? (
-      <bdi dir="ltr" title={choice.label} className="truncate">
-        {choice.label}
-      </bdi>
-    ) : (
-      <span title={choice.label} className="truncate">
-        {choice.label}
-      </span>
-    )}
-  </span>
-);
+function Words({ choice, grow = false }: WordsProps) {
+  const own = choice.fromCodex === true ? "ltr" : choice.typed === true ? "auto" : undefined;
+  return (
+    <span className={grow ? "flex min-w-0 flex-1" : "flex min-w-0"}>
+      {own === undefined ? (
+        <span title={choice.label} className="truncate">
+          {choice.label}
+        </span>
+      ) : (
+        <bdi dir={own} title={choice.label} className="truncate">
+          {choice.label}
+        </bdi>
+      )}
+    </span>
+  );
+}
 
 /** A choice's quiet note shows until the choice is picked, when its mark takes the note's place. */
 export function PickItem({
   choice,
   selected,
 }: {
-  readonly choice: Choice;
+  readonly choice: PickChoice;
   readonly selected: boolean;
 }) {
   return (

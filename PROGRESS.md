@@ -255,4 +255,4 @@ Each one waits for the owner. An answered one is in [owner-answers](./docs/log/o
 
 ## Log
 
-- 2026-12-09 A cut name from Codex keeps its start in the agent picker in Arabic (Next 138).
+- 2026-12-09 A cut name, from Codex or typed, keeps its start in the agent picker in Arabic (Next 138).

@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { FrameDataContext, useFrameData } from "../frame/frame-data.ts";
 import { FIRST_OPEN, SETTLED, WORKING_ON } from "../preview/data/index.ts";
-import { ACCOUNTS, CODEX } from "../preview/data/providers.ts";
+import { PICKER_ACCOUNTS, pickerCatalog } from "../preview/data/picker.ts";
+import { ACCOUNTS } from "../preview/data/providers.ts";
 import { kestrelFill } from "../preview/data/kestrel-fill.ts";
 import { kestrelRun, type RunState } from "../preview/data/kestrel-run.ts";
 import type { Agent } from "../../shared/job.ts";
@@ -36,37 +37,6 @@ const PICKED: Agent = {
   effort: "high",
   serviceTier: "priority",
 };
-const SLOW_SPEED =
-  "Flex, which waits for a quiet hour, takes as long as it needs and costs half as much as Standard";
-/**
- * The preview's catalog, with two more models: one offers no reasoning level and no speed, and
- * one no level and a speed whose made-up name is wider than the picker's menu.
- */
-const PICKER_CODEX = {
-  ...CODEX,
-  models: [
-    ...CODEX.models,
-    {
-      id: "gpt-6.2-mini",
-      displayName: "GPT-6.2-Mini",
-      isDefault: false,
-      efforts: [],
-      defaultEffort: null,
-      speeds: [],
-      defaultSpeed: "default",
-    },
-    {
-      id: "gpt-6.2-flex",
-      displayName: "GPT-6.2-Flex",
-      isDefault: false,
-      efforts: [],
-      defaultEffort: null,
-      speeds: [{ id: "flex", name: SLOW_SPEED }],
-      defaultSpeed: "default",
-    },
-  ],
-};
-const readPreviewCatalog = () => Promise.resolve(PICKER_CODEX);
 
 /** The agent picker of Kestrel's turn on the agent Maya picked, which keeps her picks on the page. */
 function PreviewPicker() {
@@ -74,8 +44,8 @@ function PreviewPicker() {
   return (
     <AgentPicker
       agent={agent}
-      accounts={ACCOUNTS}
-      readCatalog={readPreviewCatalog}
+      accounts={PICKER_ACCOUNTS}
+      readCatalog={pickerCatalog}
       onPick={(change) => setAgent((current) => ({ ...current, ...change }))}
     />
   );
