@@ -171,8 +171,9 @@ export function pageTools(): PageTools {
 export function seen({ properties, tools }: Look): Seen[] {
   const all: Omit<Seen, "hoverFill" | "hoverShadow">[] = [];
   const indexOf = new Map<Element, number>();
+  // A part that files are dragged over lights up as a chosen one does (`data-over`).
   const current =
-    '[aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-checked="true"], [data-checked]';
+    '[aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-checked="true"], [data-checked], [data-over]';
   tools.set("rest");
   try {
     for (const element of [document.body, ...document.body.querySelectorAll("*")]) {

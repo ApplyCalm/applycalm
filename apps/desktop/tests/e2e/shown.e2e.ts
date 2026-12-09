@@ -11,6 +11,7 @@ import {
   plantFilledButton,
   plantLateFade,
   plantHoverTiles,
+  plantLitRow,
   plantOffLine,
   plantRadios,
   plantRowField,
@@ -213,6 +214,24 @@ void test("a wait whose page still moves past the wait's limit fails at once", L
     await app.close();
   }
 });
+
+void test(
+  "a fill on a row that files are dragged over is a highlight, and the same fill at rest is an edge",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("shown-lit"), { language: "en", appearance: "light" });
+    try {
+      await shown(app.page.locator("[data-screen]"));
+      await app.page.evaluate(plantLitRow, false);
+      await assert.rejects(shown(app.page.locator("#unlit")), /off one line/);
+      await app.page.locator("#unlit").evaluate((planted) => planted.remove());
+      await app.page.evaluate(plantLitRow, true);
+      await shown(app.page.locator("#lit"));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the time the screen took to show counts toward the wait's limit", LIMIT, async () => {
   const app = await startApp(freshFolder("shown-late"), { language: "en", appearance: "light" });

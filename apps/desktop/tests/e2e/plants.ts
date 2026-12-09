@@ -13,6 +13,33 @@ export function plantOffLine(): void {
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(column);
 }
 
+/**
+ * A heading over a list whose first row is filled 8 px before its words, which start on the
+ * heading's line, as a row of the sidebar is while files are dragged over it when `over`.
+ */
+export function plantLitRow(over: boolean): void {
+  const column = document.createElement("div");
+  column.id = over ? "lit" : "unlit";
+  column.style.paddingInline = "16px";
+  column.appendChild(document.createElement("p")).textContent = "Working on";
+  const list = column.appendChild(document.createElement("ul"));
+  list.style.marginInline = "-8px";
+  for (const words of ["Orchard Lane", "Kestrel Maps"]) {
+    const row = list
+      .appendChild(document.createElement("li"))
+      .appendChild(document.createElement("a"));
+    row.href = "#planted-row";
+    row.textContent = words;
+    row.style.display = "block";
+    row.style.paddingInline = "8px";
+  }
+  const first = list.querySelector("a");
+  if (first === null) throw new Error("The planted list has no row");
+  first.style.backgroundColor = "rgb(229, 229, 229)";
+  if (over) first.dataset["over"] = "";
+  (document.querySelector("[data-part=agent]") ?? document.body).prepend(column);
+}
+
 /** A line that fades in over three minutes, longer than any wait of the tests. */
 export function plantSlowFade(): void {
   const line = document.body.appendChild(document.createElement("p"));
