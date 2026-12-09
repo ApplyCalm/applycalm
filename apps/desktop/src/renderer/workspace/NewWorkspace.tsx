@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
-import { sentJob } from "../../shared/sent-job.ts";
+import { SENT_MAX, sentJob } from "../../shared/sent-job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
@@ -80,6 +80,7 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
         <Composer
           working={false}
           placeholder={t("start.ask")}
+          max={SENT_MAX}
           {...(live
             ? {
                 canSend: (text: string) => sentJob(text).kind !== "none",

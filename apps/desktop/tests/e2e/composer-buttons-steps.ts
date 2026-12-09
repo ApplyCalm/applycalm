@@ -33,6 +33,7 @@ export function watchButton(name: string): void {
   const form = document.getElementById("composer")?.closest("form");
   if (!(form instanceof HTMLFormElement)) throw new Error("The page has no message box");
   const states: string[] = [];
+  const times: number[] = [];
   const read = () => {
     const button = [...form.querySelectorAll("button")].find(
       (one) => one.getAttribute("aria-label") === name,
@@ -46,12 +47,20 @@ export function watchButton(name: string): void {
       turns ? "turning" : "still",
       button.title,
     ].join(" | ");
-    if (states.at(-1) !== state) states.push(state);
+    if (states.at(-1) === state) return;
+    states.push(state);
+    times.push(performance.now());
     // Kept outside the box, whose changes the watch hears.
     document.body.dataset["buttonStates"] = states.join("\n");
+    document.body.dataset["buttonTimes"] = times.join("\n");
   };
   read();
   new MutationObserver(read).observe(form, { subtree: true, childList: true, attributes: true });
+}
+
+/** When the page drew each state `watchButton` has kept, in its own milliseconds. */
+export function watchedTimes(): number[] {
+  return (document.body.dataset["buttonTimes"] ?? "").split("\n").map(Number);
 }
 
 /** The states `watchButton` has kept, the first first. */

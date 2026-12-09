@@ -355,9 +355,16 @@ void test("a held stop lands as the app quits, so a test that never gives its cu
   const quit = new AbortController();
   const turns = [{ calls: [], waits: true, stopsWhen: cue }];
   const { landed, stop } = await stoppedAtWork(turns, quit.signal);
-  assert.equal(landed(), false);
-  quit.abort();
-  await stop;
-  assert.equal(landed(), true);
-  assert.equal(existsSync(cue), false);
+  try {
+    assert.equal(landed(), false);
+    quit.abort();
+    // A harness that no longer hears the quit ends the test at its time limit, with no cue.
+    await stop;
+    assert.equal(landed(), true);
+    assert.equal(existsSync(cue), false);
+  } finally {
+    // The hold of a failed test ends here, so its look for the cue does not run on.
+    writeFileSync(cue, "");
+    await stop;
+  }
 });
