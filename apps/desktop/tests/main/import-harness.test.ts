@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
-import { Effect, Result } from "effect";
+import { Effect, Fiber, Result } from "effect";
 import {
   chosenSetup,
   codexEnv,
@@ -297,4 +297,67 @@ void test("a search with no Codex found fails as missing, as any turn does", asy
   });
   const result = await Effect.runPromise(Effect.result(search));
   assert.ok(Result.isFailure(result) && result.failure instanceof CodexNotFound);
+});
+
+/**
+ * A fake search turn of `turns` that was at work and is being stopped: whether the stop has
+ * landed, and the stop itself. `quitting` is the app's quit.
+ */
+async function stoppedAtWork(turns: readonly unknown[], quitting?: AbortSignal) {
+  const env = { APPLYCALM_FAKE_HARNESS: fileWith(JSON.stringify({ turns })) };
+  const read = await fakeTurns(env, true);
+  assert.deepEqual(read, turns);
+  const { promise: atWork, resolve: told } = Promise.withResolvers<void>();
+  const harness = importHarness(
+    read,
+    {},
+    {
+      told: () => {
+        told();
+        return Promise.resolve();
+      },
+      ...(quitting === undefined ? {} : { quitting }),
+    },
+  )(undefined);
+  const fiber = Effect.runFork(
+    harness.runSearch({
+      cwd: "/stand-in/run",
+      prompt: "APPLYCALM_PROMPT",
+      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+      task: "APPLYCALM_TASK",
+      found: () => Promise.resolve(),
+    }),
+  );
+  await atWork;
+  const stop = Effect.runPromise(Fiber.interrupt(fiber));
+  // A stop nothing holds lands before the next task of the loop, so the test sees it here.
+  await new Promise(setImmediate);
+  return { landed: () => fiber.pollUnsafe() !== undefined, stop };
+}
+
+void test("a turn that nothing holds is stopped at once", async () => {
+  const { landed, stop } = await stoppedAtWork([{ calls: [], waits: true }]);
+  assert.equal(landed(), true);
+  await stop;
+});
+
+void test("a stopped turn may hold its end until the test's cue, a file the test makes", async () => {
+  const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "stop-lands");
+  const { landed, stop } = await stoppedAtWork([{ calls: [], waits: true, stopsWhen: cue }]);
+  assert.equal(landed(), false);
+  writeFileSync(cue, "");
+  await stop;
+  assert.equal(landed(), true);
+});
+
+void test("a held stop lands as the app quits, so a test that never gives its cue leaves no app", async () => {
+  const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "stop-lands");
+  const quit = new AbortController();
+  const turns = [{ calls: [], waits: true, stopsWhen: cue }];
+  const { landed, stop } = await stoppedAtWork(turns, quit.signal);
+  assert.equal(landed(), false);
+  quit.abort();
+  await stop;
+  assert.equal(landed(), true);
+  assert.equal(existsSync(cue), false);
 });

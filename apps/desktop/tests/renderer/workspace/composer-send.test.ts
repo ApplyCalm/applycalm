@@ -2,7 +2,13 @@
 // sends nothing on Enter either.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { enterDoes, sendStateOf } from "../../../src/renderer/workspace/composer-send.ts";
+import {
+  buttonsOf,
+  enterDoes,
+  offReasonOf,
+  sendStateOf,
+  writtenIn,
+} from "../../../src/renderer/workspace/composer-send.ts";
 
 const LINE = "Lead with the map work.";
 const written = (text: string) => text.trim() !== "";
@@ -31,6 +37,62 @@ void test("a drawn box sends nothing, and its button does not show off", () => {
     ready: false,
     sendOff: false,
   });
+});
+
+// T3 Code's rule (ComposerPrimaryActions.tsx): Stop stands alone while the agent works and
+// nothing is written, and what is written takes its place with the button that sends it.
+void test("while the agent works, Stop shows until something is written, then Queue does", () => {
+  const working = { working: true, phase: undefined };
+  assert.deepEqual(buttonsOf({ ...working, written: false }), { submit: undefined, stop: "on" });
+  assert.deepEqual(buttonsOf({ ...working, written: true }), { submit: "queue", stop: undefined });
+});
+
+void test("with no agent at work, the box shows Send alone", () => {
+  const idle = { working: false, phase: undefined };
+  assert.deepEqual(buttonsOf({ ...idle, written: false }), { submit: "send", stop: undefined });
+  assert.deepEqual(buttonsOf({ ...idle, written: true }), { submit: "send", stop: undefined });
+});
+
+void test("a pressed Stop stays, off, beside what is written until the run ends", () => {
+  const pending = { working: true, phase: "pending" } as const;
+  assert.deepEqual(buttonsOf({ ...pending, written: false }), { submit: undefined, stop: "off" });
+  assert.deepEqual(buttonsOf({ ...pending, written: true }), { submit: "queue", stop: "off" });
+});
+
+void test("a Stop that timed out can be pressed again, beside what is written too", () => {
+  const late = { working: true, phase: "timedOut" } as const;
+  assert.deepEqual(buttonsOf({ ...late, written: false }), { submit: undefined, stop: "on" });
+  assert.deepEqual(buttonsOf({ ...late, written: true }), { submit: "queue", stop: "on" });
+});
+
+void test("a box that sends holds something once it has words or a picture", () => {
+  assert.equal(writtenIn({ sends: true, pictured: false }, " Lead with it "), true);
+  assert.equal(writtenIn({ sends: true, pictured: true }, ""), true);
+  assert.equal(writtenIn({ sends: true, pictured: false }, "  \n"), false);
+});
+
+void test("a drawn box, which sends nothing, keeps Stop whatever is written in it", () => {
+  assert.equal(writtenIn({ sends: false, pictured: false }, LINE), false);
+});
+
+const BOX = { off: false, busy: false, reading: false, pictured: false, max: 20 };
+
+void test("an off Send says why: not loaded, a message on its way, a picture being read", () => {
+  assert.equal(offReasonOf({ ...BOX, off: true, busy: true, reading: true }, LINE), "loading");
+  assert.equal(offReasonOf({ ...BOX, busy: true, reading: true }, ""), "sending");
+  assert.equal(offReasonOf({ ...BOX, reading: true }, ""), "reading");
+});
+
+void test("an off Send says a message is too long, counted without the space around it", () => {
+  assert.equal(offReasonOf(BOX, "a".repeat(21)), "long");
+  assert.equal(offReasonOf(BOX, ` ${"a".repeat(20)} `), undefined);
+  assert.equal(offReasonOf({ ...BOX, max: undefined }, "a".repeat(21)), undefined);
+});
+
+void test("an off Send says pictures need words, and an empty box gives no reason", () => {
+  assert.equal(offReasonOf({ ...BOX, pictured: true }, "  "), "words");
+  assert.equal(offReasonOf({ ...BOX, pictured: true }, "Read this"), undefined);
+  assert.equal(offReasonOf(BOX, ""), undefined);
 });
 
 const ENTER = {

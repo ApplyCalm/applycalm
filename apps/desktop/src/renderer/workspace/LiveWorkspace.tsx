@@ -117,6 +117,10 @@ const sendable = (text: string): boolean => {
   return length > 0 && length <= MESSAGE_MAX;
 };
 
+/** The run on screen, by its application and its place among that application's runs. */
+const runOf = (view: JobView | undefined): string | undefined =>
+  view === undefined ? undefined : `${view.application.id}/${view.runs.length}`;
+
 /** Take control while the agent fills the tab, or Hand back, which goes on with the fill. */
 function controlOf(application: Application | undefined, id: string): Control | undefined {
   if (application?.agentDriving === true && application.agentReads !== true)
@@ -206,6 +210,8 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 working={view?.working === true}
                 off={view === undefined}
                 canSend={sendable}
+                max={MESSAGE_MAX}
+                run={runOf(view)}
                 onSend={(text, pictures) => sent(id, text, pictures)}
                 attach={view?.takesPictures === true ? "on" : "early"}
                 onStop={() => {

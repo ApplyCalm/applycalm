@@ -64,14 +64,18 @@ interface IconButtonProps extends ComponentProps<"button"> {
   readonly shape?: "square" | "round";
   /** "small" is a step of the turn rail, in the feed's inset. */
   readonly size?: "usual" | "small";
+  /** The icon turns, and the button reads as busy, while its action is on its way. */
+  readonly turning?: boolean;
 }
 
 const ICON_KINDS = {
   main: "bg-accent text-on-accent hover:bg-accent-ink disabled:bg-sunken disabled:text-line-strong",
   plain:
     "text-ink-muted hover:bg-sunken hover:text-ink disabled:text-line-strong disabled:hover:bg-transparent",
-  danger: KINDS.danger,
+  // An off Stop loses its colour as an off send button does.
+  danger: `${KINDS.danger} disabled:bg-sunken disabled:text-line-strong`,
 } as const;
+const TURNING = "animate-spin motion-reduce:animate-none";
 
 const ICON_SHAPES = { square: "rounded-control", round: "rounded-full" } as const;
 const ICON_SIZES = { usual: "size-8", small: "size-5" } as const;
@@ -84,6 +88,7 @@ export function IconButton({
   kind = "plain",
   shape = "square",
   size = "usual",
+  turning = false,
   className = "",
   ...rest
 }: IconButtonProps) {
@@ -92,10 +97,11 @@ export function IconButton({
       type="button"
       aria-label={name}
       title={name}
+      aria-busy={turning ? true : undefined}
       {...rest}
       className={`inline-grid ${ICON_SIZES[size]} shrink-0 place-items-center ${ICON_SHAPES[shape]} ${ICON_KINDS[kind]} ${FOCUS} ${className}`}
     >
-      <Icon icon={icon} pointing={pointing} />
+      <Icon icon={icon} pointing={pointing} className={turning ? TURNING : ""} />
     </button>
   );
 }

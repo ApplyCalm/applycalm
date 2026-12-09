@@ -1,19 +1,18 @@
-import { ArrowUp, ListPlus, Square } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconButton } from "@applycalm/ui";
+import { ComposerButtons } from "./ComposerButtons.tsx";
 import { AttachButton, PictureStrip, RefusedNote } from "./ComposerPictures.tsx";
-import { COMPOSER_FIELD, enterDoes, sendStateOf } from "./composer-send.ts";
+import { COMPOSER_FIELD, enterDoes, offReasonOf, sendStateOf, writtenIn } from "./composer-send.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
-import { usePictureDraft } from "./use-picture-draft.ts";
+import { type PictureDraft, usePictureDraft } from "./use-picture-draft.ts";
 import { usePictureIntake } from "./use-picture-intake.ts";
 
 /**
  * Where the person writes to the agent, built as T3 Code's composer is: a card whose field grows
  * with its lines, over a foot that ends with the agent picker and a round send button. While the
- * agent works, the button reads Stop. A line under the box says that what is written goes to the
- * AI provider (owner, 2026-12-07). With `attach`, the box takes pictures by its paperclip, a paste
- * and a drop, and shows them over the field until they go with the message.
+ * agent works and the box is empty, the button reads Stop. A line under the box says that what is
+ * written goes to the AI provider (owner, 2026-12-07). With `attach`, the box takes pictures by
+ * its paperclip, a paste and a drop, and shows them over the field until they go with the message.
  */
 interface ComposerProps {
   readonly working: boolean;
@@ -24,54 +23,16 @@ interface ComposerProps {
   /** Sends the text written, which `canSend` allows, with the pictures attached to it. */
   readonly onSend?: Send;
   readonly canSend?: (text: string) => boolean;
+  /** The most characters a message holds, which an off send button then names. */
+  readonly max?: number;
+  /** The run on screen, which a pressed Stop belongs to. */
+  readonly run?: string | undefined;
   /** The box takes pictures: "early" while the application takes none yet, and the box says so. */
   readonly attach?: "on" | "early";
   /** The person's Stop, while the agent works. */
   readonly onStop?: () => void;
   /** Controls of the box's foot before its button, such as the agent picker. */
   readonly tools?: ReactNode;
-}
-
-interface SendButtonsProps {
-  readonly working: boolean;
-  readonly ready: boolean;
-  readonly sendOff: boolean;
-  readonly onStop: (() => void) | undefined;
-}
-
-function SendButtons({ working, ready, sendOff, onStop }: SendButtonsProps) {
-  const { t } = useTranslation();
-  if (!working)
-    return (
-      <IconButton
-        type="submit"
-        icon={ArrowUp}
-        name={t("composer.send")}
-        kind="main"
-        shape="round"
-        disabled={sendOff}
-      />
-    );
-  return (
-    <>
-      {ready ? (
-        <IconButton
-          type="submit"
-          icon={ListPlus}
-          name={t("composer.queue")}
-          kind="main"
-          shape="round"
-        />
-      ) : null}
-      <IconButton
-        icon={Square}
-        name={t("composer.stop")}
-        kind="danger"
-        shape="round"
-        onClick={onStop}
-      />
-    </>
-  );
 }
 
 // Enter sends, and with Shift it starts a new line, as in T3 Code. A held Enter writes no line
@@ -115,17 +76,32 @@ function usePictures(attach: ComposerProps["attach"]) {
   };
 }
 
+interface Held {
+  readonly text: string;
+  readonly busy: boolean;
+  readonly draft: PictureDraft;
+}
+
+/** What the box's buttons go by: whether it sends, what it holds and why its button is off. */
+function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
+  const { off = false, onSend, canSend, max } = props;
+  const sends = onSend !== undefined;
+  const pictured = draft.pictures.length > 0;
+  const { reading } = draft;
+  return {
+    ...sendStateOf({ off: off || busy || reading, sends, canSend }, text),
+    why: offReasonOf({ off, busy, reading, pictured, max }, text),
+    written: writtenIn({ sends, pictured }, text),
+  };
+}
+
 export function Composer(props: ComposerProps) {
-  const { working, placeholder, off = false, onSend, canSend, onStop, tools, attach } = props;
+  const { working, placeholder, onSend, onStop, tools, attach, run, max } = props;
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const { draft, takes, remove, over, drop, onPaste, asks } = usePictures(attach);
   const { busy, submit } = useComposerSend({ send: onSend, draft, setText });
-  const sends = onSend !== undefined;
-  const { ready, sendOff } = sendStateOf(
-    { off: off || busy || draft.reading, sends, canSend },
-    text,
-  );
+  const { ready, ...shows } = sendingOf(props, { text, busy, draft });
   return (
     <div {...drop} className="mx-4 mb-3 flex flex-col gap-2">
       {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
@@ -163,7 +139,7 @@ export function Composer(props: ComposerProps) {
             />
           ) : null}
           <div className="ms-auto flex min-w-0 justify-end">{tools}</div>
-          <SendButtons working={working} ready={ready} sendOff={sendOff} onStop={onStop} />
+          <ComposerButtons {...shows} {...{ working, busy, run, max, onStop }} />
         </div>
       </form>
       {/* The box keeps whatever the person types, and every later turn sends it to the provider. */}

@@ -147,12 +147,15 @@ for (const language of ["en", "ar"] as const) {
     async () => {
       if (WORK === undefined) throw new Error("The preview has no Work account");
       const userData = freshFolder(`agent-picker-live-${language}`);
-      // Every turn opens the job, then works until it is stopped.
+      // Every turn opens the job, then works until it is stopped. The second one's stop lands on
+      // the test's cue, so its pressed Stop stays while the picker is measured.
       const calls = firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1);
-      writeFileSync(
-        fakeHarnessFile(userData),
-        `${JSON.stringify({ turns: [{ calls, waits: true }] })}\n`,
-      );
+      const lands = join(userData, "stop-lands");
+      const turns = [
+        { calls, waits: true },
+        { calls, waits: true, stopsWhen: lands },
+      ];
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
       const app = await startApp(userData, {
         language,
         appearance: "light",
@@ -180,20 +183,25 @@ for (const language of ["en", "ar"] as const) {
         await shown(lineOf(page).getByText(WORK.name, { exact: true }), { timeout: STEP_MS });
         await page.screenshot({ path: join(shots, `live-${language}-line.png`) });
         assert.deepEqual(await accountsUsed(page), [null, WORK.id]);
-        // At the smallest window, with Queue beside Stop, the picker has the least room. Its menu
-        // stays in the pane, clear of the browser, whose view covers what lies under it. The page
-        // is sized last, because a picture of this window taken after it shows a frame from before.
+        // At the smallest window, with Queue beside a pressed Stop, the picker has the least
+        // room. Its menu stays in the pane, clear of the browser, whose view covers what lies
+        // under it. The page is sized last, because a picture of this window taken after it shows
+        // a frame from before.
         const box = page.getByRole("textbox", { name: say("composer.label") });
         await setPageSize(page, SIZES[1]);
+        await stop.click();
         await box.fill(say("composer.ownCodex"));
         await shown(page.getByRole("button", { name: say("composer.queue") }));
+        assert.equal(await stop.isDisabled(), true);
         await openPicker(page, say("composer.account"));
         assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
         await closePicker(page);
         await box.fill("");
-        await stop.click();
+        writeFileSync(lands, "");
         await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
       } finally {
+        // A test that failed before its cue leaves no stop held.
+        writeFileSync(lands, "");
         await app.close();
       }
     },

@@ -1,0 +1,84 @@
+import { ArrowUp, ListPlus, LoaderCircle, Square } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { IconButton } from "@applycalm/ui";
+import { count } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import { buttonsOf, type OffReason } from "./composer-send.ts";
+import { useStopPhase } from "./use-stop-phase.ts";
+
+export interface ComposerButtonsProps {
+  readonly working: boolean;
+  /** The run on screen, which a pressed Stop belongs to. */
+  readonly run: string | undefined;
+  /** The box holds something to send. */
+  readonly written: boolean;
+  readonly sendOff: boolean;
+  /** A message is on its way. */
+  readonly busy: boolean;
+  readonly why: OffReason | undefined;
+  /** The most characters a message holds, which the reason for a long one names. */
+  readonly max: number | undefined;
+  readonly onStop: (() => void) | undefined;
+}
+
+/** Why the send button is off, in the person's words. Each reason has a key of its own. */
+function useReason(why: OffReason | undefined, max: number | undefined): string | undefined {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  if (why === "loading") return t("composer.off.loading");
+  if (why === "sending") return t("composer.sending");
+  if (why === "reading") return t("composer.off.reading");
+  if (why === "long" && max !== undefined)
+    return t("composer.off.long", { max: count(max, language) });
+  return why === "words" ? t("composer.placeholderPictures") : undefined;
+}
+
+/**
+ * The buttons at the end of the box's foot, as T3 Code's ComposerPrimaryActions shows them: Stop
+ * while the agent works and the box is empty, and the button that sends or queues what is written.
+ * A button keeps its name, and its hover text says what it waits for or why it is off.
+ */
+export function ComposerButtons(props: ComposerButtonsProps) {
+  const { working, run, written, sendOff, busy, onStop } = props;
+  const { t } = useTranslation();
+  const { phase, press } = useStopPhase(run, working);
+  const reason = useReason(props.why, props.max);
+  const { submit, stop } = buttonsOf({ working, written, phase });
+  const name = submit === "queue" ? t("composer.queue") : t("composer.send");
+  const icon = submit === "queue" ? ListPlus : ArrowUp;
+  const stopSays = stop === "off" ? t("composer.stopping") : t("composer.stop");
+  return (
+    <>
+      {submit === undefined ? null : (
+        <IconButton
+          type="submit"
+          icon={busy ? LoaderCircle : icon}
+          turning={busy}
+          name={name}
+          title={sendOff ? (reason ?? name) : name}
+          kind="main"
+          shape="round"
+          disabled={sendOff}
+        />
+      )}
+      {stop === undefined ? null : (
+        <IconButton
+          icon={Square}
+          name={t("composer.stop")}
+          title={stopSays}
+          kind="danger"
+          shape="round"
+          disabled={stop === "off"}
+          onClick={
+            onStop === undefined
+              ? undefined
+              : () => {
+                  press();
+                  onStop();
+                }
+          }
+        />
+      )}
+    </>
+  );
+}

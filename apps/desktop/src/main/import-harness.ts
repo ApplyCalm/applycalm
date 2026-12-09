@@ -23,6 +23,8 @@ const Calls = Schema.Array(FakeCallSchema);
  * the words it `says`, then the end of the turn, a wait until
  * it is stopped, or a wait until the file `endsWhen` names exists, which the test makes when the
  * turn is to end. The turn ends with Codex's word `ended`, completed unless it names another.
+ * A turn that is stopped ends once the file `stopsWhen` names exists, as Codex takes a while to
+ * exit.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
@@ -30,6 +32,7 @@ const FakeTurnSchema = Schema.Struct({
   says: Schema.optionalKey(Schema.String),
   waits: Schema.optionalKey(Schema.Boolean),
   endsWhen: Schema.optionalKey(Schema.String),
+  stopsWhen: Schema.optionalKey(Schema.String),
   ended: Schema.optionalKey(Schema.String),
 });
 export type FakeTurn = typeof FakeTurnSchema.Type;
@@ -97,6 +100,15 @@ const CUE_LOOK_MS = 20;
  */
 export async function fileAppears(file: string, signal: AbortSignal): Promise<void> {
   while (!existsSync(file)) await setTimeout(CUE_LOOK_MS, undefined, { signal });
+}
+
+/**
+ * Resolves once `file` exists or `quitting` aborts. A stopped turn waits here, and the app's quit
+ * waits for every turn, so a test that never makes the file still leaves no app behind.
+ */
+export async function fileOrQuit(file: string, quitting: AbortSignal | undefined): Promise<void> {
+  const held = () => !existsSync(file) && quitting?.aborted !== true;
+  while (held()) await setTimeout(CUE_LOOK_MS);
 }
 
 /** The app's environment as Codex takes it: every variable that is set. */
@@ -169,6 +181,8 @@ export type PickedCodex = Omit<CodexChoice, "program">;
 export interface HarnessCallbacks {
   readonly told?: ((task: string) => Promise<void>) | undefined;
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
+  /** Aborts as the app quits, which ends a stop the fake holds. */
+  readonly quitting?: AbortSignal | undefined;
   /** Reads Settings' Codex choice for each run. */
   readonly codex?: (() => CodexChoice) | undefined;
 }
@@ -191,13 +205,16 @@ export function importHarness(
   let made = 0;
   return (confirmed, ownSetup = false, picked) => {
     if (turns !== undefined) {
-      const { calls, endsWhen, ...end } = turns[Math.min(made, turns.length - 1)] ?? turns[0];
+      const turn = turns[Math.min(made, turns.length - 1)] ?? turns[0];
       made += 1;
+      const { calls, endsWhen, stopsWhen, ...end } = turn;
       const cue =
         endsWhen === undefined
           ? {}
           : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
-      return fakeHarness(calls, { ...end, ...cue }, callbacks.told, callbacks.heard);
+      const hold =
+        stopsWhen === undefined ? {} : { halted: () => fileOrQuit(stopsWhen, callbacks.quitting) };
+      return fakeHarness(calls, { ...end, ...cue, ...hold }, callbacks.told, callbacks.heard);
     }
     const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
     const settings = callbacks.codex?.();

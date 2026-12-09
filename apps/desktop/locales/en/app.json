@@ -472,6 +472,13 @@
     "send": "Send",
     "queue": "Queue message",
     "stop": "Stop",
+    "stopping": "Stopping…",
+    "sending": "Sending message",
+    "off": {
+      "loading": "The application is still loading",
+      "reading": "A picture is still being read",
+      "long": "A message holds up to {{max}} characters"
+    },
     "agent": "Agent",
     "ownCodex": "Your Codex",
     "account": "Account",

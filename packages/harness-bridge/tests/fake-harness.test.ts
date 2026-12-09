@@ -207,6 +207,51 @@ void test("a fake turn can wait after its calls until it is stopped, as a turn a
   }
 });
 
+void test("a stopped fake turn can hold its end until the test lets it go, as Codex takes a while to exit", async () => {
+  const { promise: reached, resolve: reach } = Promise.withResolvers<void>();
+  const { promise: asked, resolve: ask } = Promise.withResolvers<void>();
+  const { promise: free, resolve: letGo } = Promise.withResolvers<void>();
+  const tools = await startImportTools({ files: [FILE], propose: () => reach() });
+  try {
+    const turn: HarnessTurn = {
+      cwd: "/stand-in/run",
+      prompt: "APPLYCALM_PROMPT",
+      compactPrompt: "APPLYCALM_COMPACT_PROMPT",
+      task: "APPLYCALM_TASK",
+      server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
+    };
+    const calls = [{ name: "ac_profile_import_propose", arguments: PROPOSAL }];
+    const halted = () => {
+      ask();
+      return free;
+    };
+    const fiber = Effect.runFork(fakeHarness(calls, { waits: true, halted }).runTurn(turn));
+    await reached;
+    const stopped = Effect.runPromise(Fiber.interrupt(fiber));
+    // A fake that never asks for its hold ends at once, which the test sees in place of a hang.
+    await Promise.race([asked, stopped]);
+    assert.equal(fiber.pollUnsafe(), undefined);
+    letGo();
+    await stopped;
+    const exit = await Effect.runPromise(Fiber.await(fiber));
+    assert.equal(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause), true);
+  } finally {
+    await tools.stop();
+  }
+});
+
+void test("a fake turn that ends by itself asks for no hold", async () => {
+  let asked = false;
+  const halted = () => {
+    asked = true;
+    return Promise.resolve();
+  };
+  const calls = [{ name: "ac_profile_import_propose", arguments: PROPOSAL }];
+  const { status } = await turnOf(calls, { halted });
+  assert.equal(status, "completed");
+  assert.equal(asked, false);
+});
+
 void test("a fake turn can end after its calls once the test releases it, as a turn that ends on cue", async () => {
   const { promise: asked, resolve: ask } = Promise.withResolvers<void>();
   const { promise: released, resolve: release } = Promise.withResolvers<void>();
