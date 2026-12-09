@@ -1,6 +1,7 @@
 // How pictures reach the draft besides the paperclip: a paste into the field and a drop on the box,
 // by T3 Code's rules (`onComposerPaste` and the composer's drag handlers in `ChatComposer.tsx`).
 import { type ClipboardEvent, type DragEvent, useEffect, useMemo, useState } from "react";
+import { onDropped, takeDropped } from "./dropped-pictures.ts";
 import { dropHandlers } from "./picture-drop.ts";
 import { type HtmlPicture, pasteDoes, transferred } from "./picture-paste.ts";
 import type { PictureDraft } from "./use-picture-draft.ts";
@@ -35,8 +36,26 @@ function pasted(draft: PictureDraft, event: ClipboardEvent<HTMLTextAreaElement>)
 const withinBox = (event: DragEvent<HTMLDivElement>): boolean =>
   event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget);
 
-/** The field's paste handler, the box's drag handlers, and whether files are held over the box. */
-export function usePictureIntake(draft: PictureDraft) {
+/** Takes the files dropped on application `id`'s row in the sidebar, now and on each drop after. */
+function useRowDrops(draft: PictureDraft, id: string | undefined) {
+  const { add } = draft;
+  useEffect(() => {
+    if (id === undefined) return undefined;
+    const take = (): void => {
+      const dropped = takeDropped(id);
+      if (dropped !== undefined) void add(dropped.files, dropped.folders);
+    };
+    take();
+    return onDropped(take);
+  }, [add, id]);
+}
+
+/**
+ * The field's paste handler, the box's drag handlers, and whether files are held over the box.
+ * With `dropsOf`, the box also takes the files dropped on that application's row in the sidebar.
+ */
+export function usePictureIntake(draft: PictureDraft, dropsOf?: string) {
+  useRowDrops(draft, dropsOf);
   const [over, setOver] = useState(false);
   // Escape ends a drag with no dragleave, so the mark comes off on the window's dragend.
   useEffect(() => {

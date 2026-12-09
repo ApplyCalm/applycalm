@@ -1,0 +1,145 @@
+// Files dropped on an application's row in the sidebar (docs/t3/sidebar-navigation.md), through the
+// real app with the scripted stand-in for the agent, in English and in Arabic: the row shows a mark
+// while files are held over it, the drop opens that application, and its message box takes the
+// files as it takes a drop on itself. It keeps pictures in apps/desktop/dist/e2e/sidebar-drop.
+import assert from "node:assert/strict";
+import { mkdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { Locator, Page } from "playwright-core";
+import { startFormServer } from "../forms/server.ts";
+import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { drawn } from "./find-steps.ts";
+import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
+import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+import { drawnPng, held, holds, png, refusal, type Sent } from "./picture-steps.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+const shots = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "dist",
+  "e2e",
+  "sidebar-drop",
+);
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+
+// Made-up data only (AGENTS.md, rule 8).
+const LINK = forms.pageUrl("employer");
+const FORM = forms.pageUrl("greenhouse");
+const TURNS = [
+  IMPORT_TURN,
+  { calls: firstTurnCalls(FORM) },
+  FIT_TURN,
+  { calls: firstTurnCalls(FORM) },
+];
+
+const workingOn = (page: Page, say: Say) =>
+  page.getByRole("navigation", { name: say("frame.workingOn") });
+const rowOf = (page: Page, say: Say, id: string) =>
+  workingOn(page, say).locator(`a[href$="workspace/${id}"]`);
+const marked = (page: Page) => page.locator("a[data-over]");
+const atApplication = (page: Page, id: string) =>
+  shownWhen(page, ({ want }) => location.hash.endsWith(`workspace/${want}`), { want: id });
+
+/** Drags `sent` over `row` from the desktop, as the person does, and drops it there if `drops`. */
+const dragOn = (row: Locator, sent: Sent | string, drops: boolean): Promise<void> =>
+  row.evaluate(
+    (link, { carried, dropped }) => {
+      const data = new DataTransfer();
+      if (typeof carried === "string") data.setData("text/plain", carried);
+      else {
+        const { name, type, bytes } = carried;
+        data.items.add(new File([new Uint8Array(bytes)], name, { type }));
+      }
+      const dragged = (type: string) =>
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data });
+      link.dispatchEvent(dragged("dragenter"));
+      link.dispatchEvent(dragged("dragover"));
+      if (dropped) link.dispatchEvent(dragged("drop"));
+    },
+    { carried: sent, dropped: drops },
+  );
+
+/** The ring around `row`, which the open application's row and the marked row each draw. */
+const ringOf = (row: Locator): Promise<string> =>
+  row.evaluate((link) => getComputedStyle(link).boxShadow);
+
+/** Starts application A to its fit card, where its box takes pictures, then B to its site card. */
+async function twoApplications(page: Page, say: Say) {
+  await importCvs(page);
+  await send(page, say, LINK);
+  const card = await siteCard(page, say, FORM);
+  await card.getByRole("button", { name: say("site.confirm") }).click();
+  await fitCard(page, say);
+  const first = shownId(page);
+  await workingOn(page, say)
+    .getByRole("button", { name: say("start.newApplication"), exact: true })
+    .click();
+  await atApplication(page, "new");
+  await send(page, say, LINK);
+  await siteCard(page, say, FORM);
+  const second = shownId(page);
+  assert.notEqual(first, second);
+  return { first, second };
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, files dropped on an application's row open it with them in its box`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`sidebar-drop-${language}`, language, TURNS);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        const { first, second } = await twoApplications(page, say);
+        const form = await drawnPng(page, "Why do you want this job?");
+        // A drag of text marks no row, as T3 Code's rows take only files.
+        await dragOn(rowOf(page, say, first), "Some words", false);
+        await drawn(page);
+        assert.equal(await marked(page).count(), 0);
+        await dragOn(rowOf(page, say, first), png("held.png", form), false);
+        await shown(marked(page), { timeout: STEP_MS });
+        assert.equal(
+          await marked(page).getAttribute("href"),
+          await rowOf(page, say, first).getAttribute("href"),
+        );
+        await page.screenshot({ path: join(shots, `${language}-held.png`) });
+        await dragOn(rowOf(page, say, first), png("dropped.png", form), true);
+        await atApplication(page, first);
+        await holds(page, say, 1);
+        assert.deepEqual(await held(page, say), ["dropped.png"]);
+        await shown(marked(page), { state: "hidden" });
+        // The open application's row takes a drop too, and its mark shows over its own ring.
+        const open = rowOf(page, say, first);
+        const ring = await ringOf(open);
+        await dragOn(open, png("again.png", form), false);
+        await shown(marked(page), { timeout: STEP_MS });
+        assert.notEqual(await ringOf(open), ring);
+        await page.screenshot({ path: join(shots, `${language}-held-open.png`) });
+        await dragOn(open, png("again.png", form), true);
+        await holds(page, say, 2);
+        assert.deepEqual(await held(page, say), ["dropped.png", "again.png"]);
+        // An application whose site is not yet confirmed says so, as a drop on its box does.
+        await dragOn(rowOf(page, say, second), png("early.png", form), true);
+        await atApplication(page, second);
+        await refusal(page, say("composer.refused.early"));
+        assert.deepEqual(await held(page, say), []);
+        await page.screenshot({ path: join(shots, `${language}-early.png`) });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+void test("the app never came to the front while the tests ran", neverInFront);

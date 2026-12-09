@@ -26,6 +26,7 @@ import {
 import type { SettingsState } from "../use-settings.ts";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { useFrameData } from "./frame-data.ts";
+import { useRowDrop } from "./use-row-drop.ts";
 
 export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
 
@@ -127,6 +128,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
     location.hash = `${base}workspace/new`;
   }, [base]);
   useNewApplicationKeys(openNew);
+  const drop = useRowDrop(base);
   const newName = t("start.newApplication");
   const newApplication = {
     name: newName,
@@ -151,6 +153,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
         empty: t("frame.nothingInProgress"),
         rows,
         openId,
+        drop,
       }}
       newApplication={newApplication}
       person={<Person state={state} />}

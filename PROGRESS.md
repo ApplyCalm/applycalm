@@ -261,4 +261,4 @@ Each one waits for the owner. An answered one is in [owner-answers](./docs/log/o
 
 ## Log
 
-- 2026-12-10 The design review reads a row lit by a drag as chosen (Next 138).
+- 2026-12-10 Files dropped on a sidebar row go to its application (Next 138).
