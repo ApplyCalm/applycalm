@@ -50,6 +50,7 @@ const SCREENS = [
   "settings/pi",
   "settings/codex/signed-out",
   "settings/codex/signing-in",
+  "settings/codex/sign-in-not-opened",
   "settings/codex/nothing",
   "settings/claude/installing",
   "settings/kiro/install-failed",
