@@ -116,6 +116,8 @@ Find in thread (Next 132) is built on `t3-find`. Of its 19 rows, 4 are built and
 
 Attachments (Next 134) are built on `t3-attach-deliver` and `t3-attach-box`, for pictures: a GIF, a JPEG, a PNG or a WebP. Of their rows in `composer.md` §1, §6 and §8 and in `timeline.md` §5, one is built, seven are built with a difference and the row of thumbnails is partly built. The rest are left out, each with its reason in its row: a preview on a press, HEIC photos, video, files that are no picture, folders, chips in the text, a window's snapshot, and the rows about an upload, which ApplyCalm does not have.
 
+The thread's smaller parts (Next 135) are built on `t3-thread-parts`, for the eight Phase 1 rows `timeline.md` owed there. Six are built, four of them with a difference: "Scroll to end" goes there in a smooth move, the header's title keeps to one line, a step opens when its line cuts its detail, a run in progress keeps its spinner, and a change of agent is a divider in the feed's middle, which names what changed alone inside one account. The two rows about what a tool gave back are not built. ApplyCalm keeps none of it, and keeping it is asked of the owner (PROGRESS, Next 157). The scan's example for a change of effort was corrected against `V2LifecycleRow.tsx`.
+
 The turn rail (Next 133) is built on `t3-rail`. All 10 of its rows in `timeline.md` §16 are built, and four of them differ: what a mark stands for, the strips in view at rest, the preview's words and how the step buttons show.
 
 ## The browser in dark mode

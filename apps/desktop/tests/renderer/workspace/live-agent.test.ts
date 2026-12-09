@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedEvent } from "../../../src/shared/job.ts";
+import { sideOf } from "../../../src/renderer/workspace/live-agent.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
 import { at, NOW, run, view, WORDS } from "./fill-view.ts";
 
@@ -93,7 +94,57 @@ void test("a change of model, effort or speed alone is another agent, and a rena
     "person",
     "run",
     "run",
-    { kind: "tookOver", at: new Date(at(20)), from: words(renamed), to: words(faster) },
+    {
+      kind: "tookOver",
+      at: new Date(at(20)),
+      from: words(renamed),
+      to: words(faster),
+      changed: ["speed"],
+    },
     "run",
   ]);
+});
+
+// T3 Code's line for a switch inside one harness shows only what changed (V2LifecycleRow.tsx).
+void test("a change inside one account names what changed, and another account names neither", () => {
+  const other = { ...WORK, model: "gpt-other-made-up", effort: "low" };
+  const ownOther = { ...OWN, effort: "high" };
+  const feed = feedOf([[used(WORK, 1)], [used(other, 10)], [used(OWN, 20)], [used(ownOther, 30)]]);
+  assert.deepEqual(feed, [
+    "person",
+    "run",
+    {
+      kind: "tookOver",
+      at: new Date(at(10)),
+      from: words(WORK),
+      to: words(other),
+      changed: ["model", "effort"],
+    },
+    "run",
+    { kind: "tookOver", at: new Date(at(20)), from: words(other), to: words(OWN) },
+    "run",
+    {
+      kind: "tookOver",
+      at: new Date(at(30)),
+      from: words(OWN),
+      to: words(ownOther),
+      changed: ["effort"],
+    },
+    "run",
+  ]);
+});
+
+void test("a side of a change reads each changed part, and what Codex chooses itself once", () => {
+  assert.deepEqual(sideOf(words(WORK), ["model", "effort"]), [
+    { part: "model", id: "gpt-made-up" },
+    { part: "effort", id: "high" },
+  ]);
+  assert.deepEqual(sideOf(words(OWN), ["model", "effort"]), ["default"]);
+  assert.deepEqual(sideOf(words({ ...OWN, effort: "low" }), ["model", "effort"]), [
+    "default",
+    { part: "effort", id: "low" },
+  ]);
+  // Standard is a speed with a name, whether Codex chose it or the person did.
+  assert.deepEqual(sideOf(words(OWN), ["speed"]), [{ part: "speed", id: "default" }]);
+  assert.deepEqual(sideOf(words(WORK), ["speed"]), [{ part: "speed", id: "priority" }]);
 });

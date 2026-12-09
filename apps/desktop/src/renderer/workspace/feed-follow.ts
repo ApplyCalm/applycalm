@@ -6,7 +6,10 @@ import { roomAbove } from "./rail-view.ts";
 const FOLLOW_PX = 40;
 
 export interface Followed {
-  /** Goes to the newest entry and follows it again, as the person asks with Scroll to end. */
+  /**
+   * Goes to the newest entry in a smooth move, at once under reduced motion, and follows it
+   * again, as the person asks with Scroll to end.
+   */
   readonly toEnd: () => void;
   /** While held the feed stays where it is as it grows, as T3 Code's timeline does under find. */
   readonly hold: (on: boolean) => void;
@@ -20,6 +23,17 @@ function placeOf(feed: HTMLElement, entry: Element): number {
   const down = entry.getBoundingClientRect().top - feed.getBoundingClientRect().top;
   const top = feed.scrollTop + down - roomAbove(feed);
   return Math.max(0, Math.min(top, feed.scrollHeight - feed.clientHeight));
+}
+
+/**
+ * The whole pixel at or before the feed's true end. That end can fall between two pixels:
+ * scrollHeight rounds it, and a feed placed past it was pulled back a pixel in some runs.
+ */
+function endOf(feed: HTMLElement): number {
+  const list = feed.firstElementChild;
+  if (list === null) return 0;
+  const end = list.getBoundingClientRect().height - feed.getBoundingClientRect().height;
+  return Math.max(0, Math.floor(end));
 }
 
 const moves = (): ScrollBehavior =>
@@ -39,18 +53,15 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
     now.following = following;
     anchor();
   };
-  // The true end can fall between two pixels. scrollHeight rounds it, and a feed placed past it
-  // was pulled back a pixel in some runs, so the feed takes the whole pixel at or before it.
   const toEnd = () => {
-    const list = feed.firstElementChild;
-    if (!now.following || list === null) return;
-    const end = list.getBoundingClientRect().height - feed.getBoundingClientRect().height;
-    feed.scrollTop = Math.max(0, Math.floor(end));
+    if (!now.following || feed.firstElementChild === null) return;
+    feed.scrollTop = endOf(feed);
     placed = feed.scrollTop;
   };
   // The scroll event of toEnd can arrive after the feed grew again. The feed is still where
   // toEnd put it, so the person did not scroll back. A person who comes back there follows again.
-  // On its way to an entry the feed passes the end's 40 px, and does not follow again there.
+  // On its way to an entry the feed passes the end's 40 px, and does not follow again there. On
+  // its way to the end it is far from it, and follows all the same.
   const read = () => {
     if (now.going || (!now.held && now.following && feed.scrollTop === placed)) return;
     follow(feed.scrollHeight - feed.scrollTop - feed.clientHeight <= FOLLOW_PX);
@@ -76,6 +87,31 @@ function endsOf(feed: HTMLElement) {
   };
 }
 
+/** Where a press sends the feed. */
+interface Press {
+  /** The place, read again when a scroll ends, as the feed may have grown on the way. */
+  place?: () => number;
+  /** A press on Scroll to end, whose feed follows its newest entry once there. */
+  end: boolean;
+  /** The end of a scroll from before the press is still to come. */
+  owed: boolean;
+}
+
+/** The press the feed is on its way for, and the scroll that carries it there. */
+function pressOf(feed: HTMLElement, owed: () => boolean) {
+  const press: Press = { end: false, owed: false };
+  return {
+    press,
+    there: () => press.place === undefined || Math.abs(press.place() - feed.scrollTop) < 1,
+    send: (place: () => number, end: boolean, behavior: ScrollBehavior) => {
+      Object.assign(press, { place, end, owed: owed() });
+      feed.scrollTo({ top: place(), behavior });
+    },
+    // Chromium ends a wheel's scroll during a move and goes on with the move.
+    halt: () => feed.scrollTo({ top: feed.scrollTop, behavior: "instant" }),
+  };
+}
+
 /**
  * Keeps the feed on its newest entry as it grows, until the person scrolls back from it, and
  * tells `onFollow` each time that changes.
@@ -83,9 +119,7 @@ function endsOf(feed: HTMLElement) {
 export function followNewest(feed: HTMLElement, onFollow: (following: boolean) => void): Followed {
   const { now, anchor, follow, toEnd, read } = placeIn(feed, onFollow);
   const ends = endsOf(feed);
-  const press: { to?: Element; owed: boolean } = { owed: false };
-  const there = () =>
-    press.to === undefined || Math.abs(placeOf(feed, press.to) - feed.scrollTop) < 1;
+  const { press, there, send, halt } = pressOf(feed, ends.owed);
   const arrive = () => {
     ends.ended();
     // One end may be of a scroll from before the press. With the feed short of the entry it is
@@ -94,8 +128,13 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
       press.owed = false;
       return;
     }
+    const toNewest = now.going && press.end;
+    // A scroll that ends short of the end is the person's, so the move stops where they are.
+    if (toNewest && !there()) halt();
     now.going = false;
     read();
+    // A move stops on the pixel the scroll rounds to, and following takes the whole one.
+    if (toNewest && !now.held) toEnd();
   };
   const scrolled = () => {
     ends.scrolled();
@@ -110,9 +149,11 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
   feed.addEventListener("scrollend", arrive);
   return {
     toEnd: () => {
-      now.going = false;
       follow(true);
-      toEnd();
+      now.going = moves() === "smooth" && Math.abs(endOf(feed) - feed.scrollTop) >= 1;
+      // An entry that grows on the way is followed at once, by the sizes above.
+      if (now.going) send(() => endOf(feed), true, "smooth");
+      else toEnd();
     },
     hold: (on) => {
       now.held = on;
@@ -123,14 +164,11 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
       else read();
     },
     goTo: (entry) => {
-      const top = placeOf(feed, entry);
       follow(false);
       // A feed already there sends no scroll, so nothing would end the wait. It is still placed,
       // which stops a move that an earlier press began.
-      now.going = Math.abs(top - feed.scrollTop) >= 1;
-      press.to = entry;
-      press.owed = now.going && ends.owed();
-      feed.scrollTo({ top, behavior: now.going ? moves() : "instant" });
+      now.going = Math.abs(placeOf(feed, entry) - feed.scrollTop) >= 1;
+      send(() => placeOf(feed, entry), false, now.going ? moves() : "instant");
       if (!now.going) read();
     },
     stop: () => {

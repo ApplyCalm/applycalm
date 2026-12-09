@@ -1,8 +1,9 @@
 // The feed's line when another agent takes an application over (T3_FEATURES row 68), which names
-// the agent before and the agent after, as T3 Code's handoff line does.
+// the agent before and the agent after, as T3 Code's handoff line does. A change inside one
+// account names only what changed, as T3 Code's model switch line does.
 import { STANDARD_SPEED } from "@applycalm/harness-bridge/codex/traits";
 import type { FeedEvent, JobRun } from "../../shared/job.ts";
-import type { AgentWords, FeedItem } from "../preview/model.ts";
+import type { AgentPart, AgentWords, FeedItem } from "../preview/model.ts";
 
 type Used = Extract<FeedEvent, { kind: "agentUsed" }>;
 
@@ -19,12 +20,30 @@ const wordsOf = ({ accountName, model, effort, serviceTier }: Used): AgentWords 
 /** The speed as the agent's name shows it, which leaves out Standard as it does Codex's own. */
 const speedOf = ({ serviceTier }: Used) => (serviceTier === STANDARD_SPEED ? null : serviceTier);
 
-/** Whether two runs used one agent. A renamed account is still the same one. */
-const same = (one: Used, other: Used) =>
-  one.account === other.account &&
-  one.model === other.model &&
-  one.effort === other.effort &&
-  speedOf(one) === speedOf(other);
+/** The parts two runs of one account differ in. */
+const changedIn = (one: Used, other: Used): AgentPart[] => [
+  ...(one.model === other.model ? [] : ["model" as const]),
+  ...(one.effort === other.effort ? [] : ["effort" as const]),
+  ...(speedOf(one) === speedOf(other) ? [] : ["speed" as const]),
+];
+
+/** A part of one side of a change, by Codex's id for it, or what Codex chooses itself. */
+export type SidePart = { readonly part: AgentPart; readonly id: string } | "default";
+
+const partOf = (agent: AgentWords, part: AgentPart): SidePart => {
+  if (part === "speed") return { part, id: agent.serviceTier ?? STANDARD_SPEED };
+  const id = part === "model" ? agent.model : agent.effort;
+  return id === null ? "default" : { part, id };
+};
+
+/**
+ * One side of a change inside an account: each part that changed. A model and an effort Codex
+ * chooses itself read as one default, and Standard is a speed with a name.
+ */
+export function sideOf(agent: AgentWords, changed: readonly AgentPart[]): SidePart[] {
+  const parts = changed.map((part) => partOf(agent, part));
+  return parts.filter((part, index) => part !== "default" || parts.indexOf(part) === index);
+}
 
 /**
  * The line before run `index`, when it used another agent than the latest run before it that
@@ -37,6 +56,11 @@ export function tookOverLine(runs: readonly JobRun[], index: number): FeedItem[]
     .slice(0, index)
     .map(usedIn)
     .findLast((used) => used !== undefined);
-  if (now === undefined || before === undefined || same(before, now)) return [];
-  return [{ kind: "tookOver", at: new Date(now.at), from: wordsOf(before), to: wordsOf(now) }];
+  if (now === undefined || before === undefined) return [];
+  const at = new Date(now.at);
+  const line = { kind: "tookOver" as const, at, from: wordsOf(before), to: wordsOf(now) };
+  // A renamed account is still the same one.
+  if (before.account !== now.account) return [line];
+  const changed = changedIn(before, now);
+  return changed.length === 0 ? [] : [{ ...line, changed }];
 }
