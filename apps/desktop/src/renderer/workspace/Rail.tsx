@@ -165,9 +165,10 @@ function Marks(props: MarksProps) {
       // A drag that began in the feed's words is a selection, and opens no preview on its way.
       onMouseMove={(event) => (event.buttons === 0 ? setHeld(under(event)) : undefined)}
       onClick={(event) => {
-        const pressed = marks[under(event) ?? -1];
+        // A press that says no place, as a screen reader's, goes to the mark the button names.
+        const pressed = event.detail === 0 ? named : marks[under(event) ?? -1];
         if (pressed !== undefined) onGo(pressed);
-        event.currentTarget.blur();
+        if (event.detail !== 0) event.currentTarget.blur();
       }}
     >
       <span ref={box} className="pointer-events-none absolute inset-x-0 inset-y-px">

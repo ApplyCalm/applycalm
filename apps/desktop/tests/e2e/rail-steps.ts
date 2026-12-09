@@ -36,7 +36,10 @@ export const railFacts = (page: Page) =>
     };
   });
 
-/** Waits until the entry of the strip at `strip` starts `under` px under the feed's top. */
+/**
+ * Waits until the entry of the strip at `strip` starts `under` px under the feed's top and the
+ * feed stands still there: a smooth move to another place passes through it for a frame.
+ */
 export const arrived = (page: Page, strip: number, under: number) =>
   shownWhen(
     page,
@@ -49,7 +52,9 @@ export const arrived = (page: Page, strip: number, under: number) =>
       if (feed === null || feed === undefined || entry === null || entry === undefined)
         return false;
       const top = entry.getBoundingClientRect().top - feed.getBoundingClientRect().top;
-      return Math.round(top) === far;
+      const still = Reflect.get(window, "railStoodAt") === feed.scrollTop;
+      Reflect.set(window, "railStoodAt", feed.scrollTop);
+      return still && Math.round(top) === far;
     },
     { strip, under },
   );
