@@ -40,7 +40,8 @@ export function StatusMenu({ status, onMove }: StatusMenuProps) {
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="start" className="z-30">
-          <Menu.Popup className="mt-1 min-w-48 rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none">
+          {/* In line with the header's words, so that its rows stand clear of the turn rail. */}
+          <Menu.Popup className="ms-2 mt-1 min-w-48 rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none">
             <Menu.Group>
               <Menu.GroupLabel className="px-2 pt-2 pb-1 text-small text-ink-muted">
                 {t("workspace.moveTo")}

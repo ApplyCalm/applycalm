@@ -437,6 +437,11 @@
     "next": "Next match",
     "close": "Close find"
   },
+  "rail": {
+    "goTo": "Go to: {{text}}",
+    "previous": "Previous turn",
+    "next": "Next turn"
+  },
   "composer": {
     "label": "Message to the agent",
     "placeholder": "Write to the agent",
