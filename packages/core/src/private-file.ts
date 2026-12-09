@@ -4,7 +4,8 @@ import { chmod, open } from "node:fs/promises";
 /** Owner read and write only, matching the error log's file mode. */
 export const PRIVATE_FILE_MODE = 0o600;
 
-const isMissing = (error: unknown): boolean =>
+/** Whether `error` says the file is not there. */
+export const isMissing = (error: unknown): boolean =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
 
 const alreadyExists = (error: unknown): boolean =>

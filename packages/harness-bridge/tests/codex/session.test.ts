@@ -16,6 +16,7 @@ import {
   startLockedCodex,
   startSearchCodex,
   type ThreadRequest,
+  turnParamsFor,
   turnStartParams,
 } from "../../src/codex/session.ts";
 import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
@@ -254,6 +255,22 @@ void test("turn/start carries each picture after the text, as a data URL of its 
     ],
     effort: "max",
   });
+});
+
+void test("a turn's task and pictures go into the turn/start of the thread it runs on", () => {
+  const picture = { kind: "png" as const, bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) };
+  const started = { threadId: "thread-1", choice: { effort: "max" } };
+  assert.deepEqual(turnParamsFor(started, { task: "Fill the form.", pictures: [picture] }), {
+    threadId: "thread-1",
+    input: [
+      { type: "text", text: "Fill the form." },
+      { type: "image", url: "data:image/png;base64,iVBORw==" },
+    ],
+    effort: "max",
+  });
+  assert.deepEqual(turnParamsFor(started, { task: "Fill the form." }).input, [
+    { type: "text", text: "Fill the form." },
+  ]);
 });
 
 /**

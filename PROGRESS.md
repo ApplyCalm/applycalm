@@ -148,7 +148,7 @@ Now: GitHub Actions has started no run since 2026-12-07 19:15 UTC, and the owner
 134. Attachments in the message box, as T3 Code's `ComposerAttachmentStrip` (owner, 2026-12-08; Questions 68). Owed: the box itself, with the paperclip, the strip, paste, drop and the pictures in the feed.
 135. Give each other part of T3 Code's thread view a row in `docs/T3_FEATURES.md` and build it or ask: the stash, dictation, `@`, `$` and `/` in the message box, the form of the "Worked for" line, the person's message bubble and the header's breadcrumb.
 136. Done.
-137. The rest of the tab's appearance, as T3 Code's `PreviewMoreMenu` and `applyColorScheme` do it (owner, 2026-12-08; Questions 63; [docs/t3/browser-panels.md](./docs/t3/browser-panels.md), part 3): System, Light and Dark for one tab in the browser's More menu, which opens over a still picture of the page (Questions 67), and a default for new tabs in Settings. The engine's part is on `tab-look` and the menu on `tab-menu`. The setting is left.
+137. Done.
 138. Build the rows of [docs/t3](./docs/t3/README.md) that carry Phase 1 and are owed, 96 of them (its README, "Phase 1, sorted"), in the order the owner chooses, with find's four entries in a thread menu and the command palette. The message box's buttons come first among its own: T3 Code shows Stop only while the box is empty.
 139. Ask the owner for a phase for the 598 rows of docs/t3 marked `Build` that are not built, and a yes or no for the 211 marked `Ask`, an area at a time as its turn comes.
 140. Done.
@@ -162,6 +162,7 @@ Now: GitHub Actions has started no run since 2026-12-07 19:15 UTC, and the owner
 148. Ask the owner whether the agent may put an attached file into a form's upload field (a tool definition, rule 28).
 149. Say before a turn that the model picked takes no picture: Codex's catalog lists each model's input kinds.
 150. Ask the owner whether a picture loses what its camera wrote in it, such as the place, before it goes to the provider.
+151. Ask the owner what taking a site's yes back in Settings does to an application past its fit. Today it stops no turn at work or built, and no turn asks for the site again, so the fill ends at `site_not_confirmed` and no picture is kept or sent (council on `t3-attach-deliver`).
 
 ## Questions
 
@@ -238,4 +239,4 @@ Each one waits for the owner.
 
 ## Log
 
-- 2026-12-09 The turns after the site is confirmed read a message's pictures, kept in the application's folder. No turn before it is sent one (Next 134).
+- 2026-12-09 The turns after the site is confirmed read a message's pictures, kept in the workspace. No turn before it is sent one (Next 134).
