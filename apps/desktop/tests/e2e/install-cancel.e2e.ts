@@ -1,13 +1,14 @@
 // Settings' Cancel installation, as T3 Code's: it takes Install's place while the vendor's script
-// runs, ends the script, and says the install was cancelled, in English and Arabic.
+// runs and says the install was cancelled, in English and Arabic. The main tests see the script end.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts install-cancel
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
-import { freshFolder, LIMIT, providerRootOf, shown, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, providerRootOf, shown, STEP_MS, startApp, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -18,12 +19,40 @@ const shots = join(here, "..", "..", "dist", "e2e", "install-cancel");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
-/** A made-up curl whose install script never ends by itself, so only the Cancel ends it. */
-function plantEndlessCurl(folder: string): void {
+/** A made-up curl, whose `body` stands in for the vendor's install script. */
+function plantCurl(folder: string, body: string): void {
   const path = join(providerRootOf(folder), "bin", "curl");
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, "#!/bin/sh\nwhile :; do sleep 0.05; done\n");
+  writeFileSync(path, `#!/bin/sh\n${body}`);
   chmodSync(path, 0o755);
+}
+
+// A script that never ends by itself, so only the Cancel ends it.
+const ENDLESS = "while :; do sleep 0.05; done\n";
+
+/** A script that puts the tool `name` in place whole, running `body`, then goes on for ever. */
+const plantsTool = (name: string, body: string) =>
+  [
+    'mkdir -p "$HOME/.local/bin"',
+    `printf "#!/bin/sh\\n${body}\\n" > "$HOME/.local/bin/${name}.part"`,
+    `chmod 755 "$HOME/.local/bin/${name}.part"`,
+    `mv "$HOME/.local/bin/${name}.part" "$HOME/.local/bin/${name}"`,
+    ENDLESS,
+  ].join("\n");
+
+// A check that finds a claude that answers, and one that finds a codex that does not.
+const CHECKED = [
+  { id: "claude", body: "echo 2.1.0", status: "settings.providers.status.found" },
+  { id: "codex", body: "exit 1", status: "settings.providers.status.error" },
+] as const;
+
+/** Resolves once the made-up script has put `path` in place, with no fixed wait. */
+async function planted(path: string): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  while (!existsSync(path)) {
+    if (Date.now() > deadline) throw new Error("The made-up script put nothing in place");
+    await setImmediate();
+  }
 }
 
 const statusOf = (page: Page) => page.locator("[data-part=provider-detail] [data-part=status]");
@@ -38,6 +67,8 @@ async function cancelIn(page: Page, say: Say, language: "en" | "ar"): Promise<vo
   await install.click();
   await shown(cancel);
   assert.equal(await install.count(), 0);
+  // Away from the button the press left the pointer on, so the picture shows it at rest.
+  await page.mouse.move(0, 0);
   await page.screenshot({ path: join(shots, `${language}-installing.png`) });
   await cancel.click();
   // A cancel the person asked for is no failure, so it is said as a status, as a cancelled sign-in is.
@@ -50,16 +81,78 @@ async function cancelIn(page: Page, say: Say, language: "en" | "ar"): Promise<vo
 }
 
 for (const language of ["en", "ar"] as const) {
-  void test(`Cancel installation ends the vendor's script, in ${language}`, LIMIT, async () => {
-    const folder = freshFolder(`install-cancel-${language}`);
-    plantEndlessCurl(folder);
-    const app = await startApp(folder, { language, appearance: "light" });
+  void test(
+    `Cancel installation takes Install's place and says so, in ${language}`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`install-cancel-${language}`);
+      plantCurl(folder, ENDLESS);
+      const app = await startApp(folder, { language, appearance: "light" });
+      try {
+        await cancelIn(app.page, messagesOf(language), language);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+// A check, by Check again or by another install's end, runs while the script still runs.
+for (const { id, body, status } of CHECKED) {
+  void test(
+    `${id}'s Cancel installation stays through a check that finds the tool`,
+    LIMIT,
+    async () => {
+      const say = messagesOf("en");
+      const folder = freshFolder(`install-cancel-checked-${id}`);
+      plantCurl(folder, plantsTool(id, body));
+      const app = await startApp(folder, { language: "en", appearance: "light" });
+      try {
+        const { page } = app;
+        const cancel = buttonOf(page, say("settings.providers.cancelInstall"));
+        await page.goto(`applycalm://app/index.html#settings/${id}`);
+        await buttonOf(page, say("settings.providers.install")).click();
+        await shown(cancel);
+        await planted(join(providerRootOf(folder), "home", ".local", "bin", id));
+        await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+        const header = page.locator("[data-part=provider-detail]");
+        await shown(header.getByText(say(status), { exact: true }));
+        await shown(cancel);
+        await cancel.click();
+        const said = say("settings.providers.installCancelled");
+        await shown(statusOf(page).getByRole("status").getByText(said));
+        assert.equal(await cancel.count(), 0);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+// The second click of a double click on Install lands on the Cancel that takes its place.
+void test(
+  "a double click on Install starts the install and does not cancel it",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = freshFolder("install-cancel-double");
+    const cue = join(folder, "cue");
+    // A script that ends once the test says so, having installed nothing.
+    plantCurl(folder, `while [ ! -e ${JSON.stringify(cue)} ]; do sleep 0.05; done\n`);
+    const app = await startApp(folder, { language: "en", appearance: "light" });
     try {
-      await cancelIn(app.page, messagesOf(language), language);
+      const { page } = app;
+      await page.goto("applycalm://app/index.html#settings/claude");
+      await buttonOf(page, say("settings.providers.install")).dblclick();
+      await shown(buttonOf(page, say("settings.providers.cancelInstall")));
+      writeFileSync(cue, "");
+      // A cancelled install would say so; one left to end says it did not finish.
+      const failed = say("settings.providers.installFailed");
+      await shown(statusOf(page).getByRole("alert").getByText(failed));
     } finally {
       await app.close();
     }
-  });
-}
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

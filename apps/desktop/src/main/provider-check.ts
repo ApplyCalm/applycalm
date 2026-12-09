@@ -81,7 +81,10 @@ interface Script {
   readonly platform: NodeJS.Platform;
 }
 
-/** Runs a script and answers whether it ended well. A stop or the time limit ends it at once. */
+/**
+ * Runs a script and answers whether it ended well. A stop or the time limit ends it at once. A
+ * script that ended well before a stop reached it still did its work, so it counts.
+ */
 function runScript(script: Script, signal: AbortSignal): Promise<boolean> {
   const limit = AbortSignal.any([signal, AbortSignal.timeout(INSTALL_TIMEOUT_MS)]);
   if (limit.aborted) return Promise.resolve(false);
@@ -96,7 +99,7 @@ function runScript(script: Script, signal: AbortSignal): Promise<boolean> {
     limit.addEventListener("abort", stop, { once: true });
     const end = (ok: boolean) => {
       limit.removeEventListener("abort", stop);
-      resolve(ok && !limit.aborted);
+      resolve(ok);
     };
     child.once("error", () => end(false));
     child.once("exit", (code) => end(code === 0));
@@ -131,7 +134,7 @@ export async function installProvider(
 
 /** The installs Settings starts, and the Cancel of each, as T3 Code's "Cancel installation". */
 export interface ProviderInstalls {
-  /** Installs `entry`. A press while its install is queued or running gets that run's answer. */
+  /** Installs `entry`. A press while its install is queued or running, not cancelled, joins that run. */
   readonly install: (entry: ProviderEntry) => Promise<ProviderInstallResult>;
   /** Ends provider `id`'s install, queued or running, which then answers cancelled. */
   readonly cancel: (id: ProviderId) => void;
@@ -183,5 +186,11 @@ export function providerInstalls(
     // A new Install after a Cancel is a run of its own, which this one's end must not forget.
     return run.answer.finally(() => asked.get(entry.id) === run && asked.delete(entry.id));
   };
-  return { install, cancel: (id) => asked.get(id)?.stop.abort() };
+  const cancel = (id: ProviderId) => {
+    const run = asked.get(id);
+    // An Install after the Cancel runs anew, even before the cancelled run has answered.
+    asked.delete(id);
+    run?.stop.abort();
+  };
+  return { install, cancel };
 }

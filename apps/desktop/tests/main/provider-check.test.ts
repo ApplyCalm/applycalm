@@ -218,6 +218,29 @@ void test("an install stopped by its closed window answers failed, not cancelled
   assert.deepEqual(await installing, { kind: "failed" });
 });
 
+void test("an Install pressed just after a Cancel runs the script anew", async () => {
+  const roots = rootsIn("install-again");
+  const bin = roots.pathDirs[0] ?? "";
+  const first = JSON.stringify(join(root, "install-again", "first"));
+  const tool = JSON.stringify(join(bin, "madeup"));
+  // A made-up curl whose first run waits to be ended and whose next run puts the tool in place.
+  plant(
+    join(bin, "curl"),
+    [
+      `if [ ! -e ${first} ]; then : > ${first}; exec sleep 30; fi`,
+      `printf '#!/bin/sh\\necho "madeup 1.14.2"\\n' > ${tool} && chmod 755 ${tool}`,
+    ].join("\n"),
+  );
+  const installs = providerInstalls(roots, ENV, OPEN);
+  const cancelled = installs.install(ENTRY);
+  await until(() => existsSync(join(root, "install-again", "first")));
+  // No await between the Cancel and the Install, so the cancelled run has not answered yet.
+  installs.cancel(ENTRY.id);
+  const again = installs.install(ENTRY);
+  assert.deepEqual(await cancelled, { kind: "cancelled" });
+  assert.equal((await again).kind, "installed");
+});
+
 /** A provider whose vendor serves its script at another address, so its curl waits on its own cue. */
 const OTHER: ProviderEntry = {
   ...ENTRY,
@@ -269,31 +292,36 @@ function stateOf(pid: number): string {
   return spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim();
 }
 
+/**
+ * Holds the event loop, with no await, until the script `pid` has ended and waits to be reaped. A
+ * loop with no await cannot be ended by the runner's limit, so it fails by itself instead of hanging.
+ */
+function holdUntilUnreaped(pid: number): void {
+  const limit = Date.now() + 30_000;
+  while (!stateOf(pid).startsWith("Z")) assert.ok(Date.now() < limit, "the script did not end");
+}
+
+/** Writes the pid of the shell that runs a made-up curl, the script's first program, to `file`. */
+const namesItsShell = (file: string) =>
+  `echo $PPID > ${JSON.stringify(`${file}.part`)} && mv ${JSON.stringify(`${file}.part`)} ${JSON.stringify(file)}`;
+
 // On a Mac, a stop of a group whose script has ended but is not yet reaped meets EPERM. Linux
 // lets the stop reach it, so the test guards the stop only on a Mac.
 void test("a stop that comes as the install script ends, before it is reaped, does not throw", async () => {
   const roots = rootsIn("install-ending");
   const pidFile = join(root, "install-ending", "script-pid");
-  // A made-up curl that names its shell, the script's first program, and downloads nothing.
-  plant(
-    join(roots.pathDirs[0] ?? "", "curl"),
-    `echo $PPID > ${JSON.stringify(`${pidFile}.part`)} && mv ${JSON.stringify(`${pidFile}.part`)} ${JSON.stringify(pidFile)}`,
-  );
+  // A made-up curl that names its shell and downloads nothing.
+  plant(join(roots.pathDirs[0] ?? "", "curl"), namesItsShell(pidFile));
   const stop = new AbortController();
   const thrown: unknown[] = [];
   const keep = (error: unknown) => void thrown.push(error);
   process.on("uncaughtException", keep);
   try {
     const installing = installProvider(ENTRY, roots, ENV, stop.signal);
-    // No await until the stop, so the script has ended and waits to be reaped. A loop with no
-    // await cannot be ended by the runner's limit, so each one fails by itself instead of hanging.
+    // No await until the stop, so the script has ended and waits to be reaped.
     const limit = Date.now() + 30_000;
-    const inTime = () => assert.ok(Date.now() < limit, "the made-up script did not end");
-    while (!existsSync(pidFile)) inTime();
-    const pid = Number(readFileSync(pidFile, "utf8").trim());
-    // No state at all is a script reaped already, whose group the stop no longer finds.
-    for (let state = stateOf(pid); state !== "" && !state.startsWith("Z"); state = stateOf(pid))
-      inTime();
+    while (!existsSync(pidFile)) assert.ok(Date.now() < limit, "the made-up script did not start");
+    holdUntilUnreaped(Number(readFileSync(pidFile, "utf8").trim()));
     stop.abort();
     assert.deepEqual(await installing, { kind: "failed" });
     await setImmediate();
@@ -301,4 +329,30 @@ void test("a stop that comes as the install script ends, before it is reaped, do
     process.off("uncaughtException", keep);
   }
   assert.deepEqual(thrown, []);
+});
+
+// The script ended well, so the look for the tool, not the Cancel, says how the install went.
+void test("a Cancel that comes as a script that put the tool in place ends answers installed", async () => {
+  const roots = rootsIn("install-ending-well");
+  const bin = roots.pathDirs[0] ?? "";
+  const pidFile = join(root, "install-ending-well", "script-pid");
+  const cue = join(root, "install-ending-well", "cue");
+  const tool = JSON.stringify(join(bin, "madeup"));
+  // A made-up curl that puts the tool in place, names its shell, and ends once the test says so.
+  plant(
+    join(bin, "curl"),
+    [
+      `printf '#!/bin/sh\\necho "madeup 1.14.2"\\n' > ${tool} && chmod 755 ${tool}`,
+      namesItsShell(pidFile),
+      `while [ ! -e ${JSON.stringify(cue)} ]; do sleep 0.05; done`,
+    ].join("\n"),
+  );
+  const installs = providerInstalls(roots, ENV, OPEN);
+  const answer = installs.install(ENTRY);
+  await until(() => existsSync(pidFile));
+  writeFileSync(cue, "");
+  // No await from the cue to the Cancel, so the script has ended well before the Cancel comes.
+  holdUntilUnreaped(Number(readFileSync(pidFile, "utf8").trim()));
+  installs.cancel(ENTRY.id);
+  assert.equal((await answer).kind, "installed");
 });

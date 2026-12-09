@@ -1,5 +1,5 @@
 import { Download, ExternalLink } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import type { MouseEvent, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts";
@@ -153,8 +153,12 @@ interface InstallButtonsProps {
  */
 export function InstallButtons(props: InstallButtonsProps) {
   const { t } = useTranslation();
+  // Cancel takes Install's place, so the second click of a double click on Install lands on it.
+  const cancel = (event: MouseEvent) => {
+    if (event.detail < 2) props.onCancel();
+  };
   const install = props.installing ? (
-    <Button size="small" onClick={props.onCancel}>
+    <Button size="small" onClick={cancel}>
       {t("settings.providers.cancelInstall")}
     </Button>
   ) : (
@@ -200,11 +204,12 @@ export function ProviderDetail(props: ProviderDetailProps) {
     </div>
   );
   // A tool that is there but does not answer keeps the guide, which says how to set it up again.
+  // A running install keeps its Cancel through a check, whatever the check finds.
   const missing = provider.state === "missing";
   const control =
-    phase === "answered" && (missing || provider.state === "error") ? (
+    props.installing || (phase === "answered" && (missing || provider.state === "error")) ? (
       <InstallButtons
-        installable={missing && provider.installable}
+        installable={props.installing || (missing && provider.installable)}
         installing={props.installing}
         onInstall={props.onInstall}
         onCancel={props.onCancelInstall}
