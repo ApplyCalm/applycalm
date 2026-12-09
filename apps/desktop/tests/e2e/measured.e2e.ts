@@ -55,6 +55,7 @@ const SCREENS = [
   "settings/kiro/install-failed",
   "settings/codex/checking",
   "settings/codex/failed",
+  "settings/codex/custom",
   "first/applications",
   "first/profile",
   "first/profile/contact",
@@ -136,6 +137,7 @@ const SCREENS = [
 ] as const;
 const LANGUAGES = ["en", "ar"] as const;
 const ENGLISH = { language: "en", appearance: "light" } as const;
+const ARABIC = { language: "ar", appearance: "light" } as const;
 const kept: Kept = { folder: freshFolder("shots"), taken: [] };
 /** How many pictures a whole pass takes: each screen at each size, in two languages, light and dark. */
 const PICTURES = SCREENS.length * SIZES.length * LANGUAGES.length * 2;
@@ -230,10 +232,7 @@ void test(
   "no menu or overlay lies over the browser's page at the smallest size",
   LIMIT,
   async () => {
-    const app = await startApp(freshFolder("measured-popups"), {
-      language: "ar",
-      appearance: "light",
-    });
+    const app = await startApp(freshFolder("measured-popups"), ARABIC);
     try {
       await setPageSize(app.page, SIZES[1]);
       await openScreen(app.page, "workspace");
@@ -357,10 +356,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
 });
 
 void test("an empty field the person's menu covers is weighed by the pass", LIMIT, async () => {
-  const app = await startApp(freshFolder("measured-covered"), {
-    language: "ar",
-    appearance: "light",
-  });
+  const app = await startApp(freshFolder("measured-covered"), ARABIC);
   try {
     await setPageSize(app.page, SIZES[1]);
     await openScreen(app.page, "workspace");
