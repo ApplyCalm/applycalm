@@ -97,6 +97,40 @@ const inked = (page: Page, index: number) =>
     { timeout: STEP_MS },
   );
 
+/** Records each promise the page let fail with no one to hear it, for the test to read. */
+async function watchRejections(page: Page): Promise<() => Promise<unknown>> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { rejections: seen });
+    window.addEventListener("unhandledrejection", (event) => seen.push(String(event.reason)));
+  });
+  return () => page.evaluate(() => Reflect.get(window, "rejections"));
+}
+
+/**
+ * Zooms in and out 40 times, each step a few more promise turns after the last, so some step
+ * lands while a page waits on its text and cancels that page's drawing there.
+ */
+async function zoomQuickly(page: Page, viewer: Locator, say: Say): Promise<void> {
+  const names = [say("pdf.zoomIn"), say("pdf.zoomOut")];
+  await page.evaluate(
+    async ({ names: [zoomIn, zoomOut] }) => {
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-pdf] button")];
+      const [into, out] = [zoomIn, zoomOut].map((name) =>
+        buttons.find((each) => each.getAttribute("aria-label") === name),
+      );
+      if (into === undefined || out === undefined) throw new Error("The viewer has no zoom.");
+      for (let step = 0; step < 40; step++) {
+        (step % 2 === 0 ? into : out).click();
+        for (let turn = 0; turn < step; turn++) await Promise.resolve();
+      }
+    },
+    { names },
+  );
+  await viewer.getByRole("button", { name: say("pdf.fitWidth") }).click();
+  await inked(page, 0);
+}
+
 /** Opens the PDF from the record, and waits until each of its `pages` is drawn with its text. */
 async function openPdf(page: Page, record: Locator, say: Say, pages: number): Promise<Locator> {
   await record.getByRole("button", { name: say("record.openCvPdf") }).click({ timeout: STEP_MS });
@@ -260,6 +294,7 @@ void test(
       const { page } = app;
       const record = await toRecord(page, say);
       const breaks = await watchPolicy(page);
+      const rejections = await watchRejections(page);
       const dialog = page.getByRole("dialog");
       // The PDF the application saved opens as it is, and Escape with find closed shuts it.
       await openPdf(page, record, say, 1);
@@ -271,6 +306,9 @@ void test(
       const viewer = await openPdf(page, record, say, 2);
       await page.screenshot({ path: join(shots, "en-open.png") });
       await stepPages(page, viewer, say);
+      // A drawing cancelled at any point of its way lets no promise fail unheard.
+      await zoomQuickly(page, viewer, say);
+      assert.deepEqual(await rejections(), []);
       const field = await findWords(page, say);
       await page.screenshot({ path: join(shots, "en-find.png") });
       // Escape closes find and leaves the PDF open, wherever in the dialog the focus is.
