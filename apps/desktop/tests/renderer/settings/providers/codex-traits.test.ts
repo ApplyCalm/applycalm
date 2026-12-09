@@ -35,6 +35,7 @@ const OVERVIEW: CodexOverview = {
   configuredServiceTier: null,
   models: [SOL, PLAIN],
   checkedAt: "2026-12-06T10:00:00.000Z",
+  missingFiles: false,
 };
 
 void test("the rows offer the active model's efforts and speeds, Standard first", () => {

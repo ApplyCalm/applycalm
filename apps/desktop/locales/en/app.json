@@ -49,6 +49,7 @@
         "codexReady": "Signed in.",
         "codexSignedOut": "Not signed in. Sign in to run applications with Codex.",
         "codexError": "Found, but it did not answer the connection check.",
+        "codexMissingFiles": "Reinstall needed. This installation is missing files it needs to start. Reinstall it to fix it.",
         "found": "Installed. ApplyCalm does not read its sign-in yet.",
         "missing": "Not found on this computer.",
         "pathMissing": "Nothing runs at the Codex path you set. Reset it to let ApplyCalm find Codex.",
