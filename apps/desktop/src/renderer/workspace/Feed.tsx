@@ -8,35 +8,20 @@ import { AgentChanged } from "./AgentChanged.tsx";
 import { FitCard, QuestionCard, ReadyCard, SiteCard } from "./Cards.tsx";
 import { CvChanges } from "./CvChanges.tsx";
 import { FindBar, useFindKeys } from "./FindBar.tsx";
-import { FeedPictures } from "./FeedPictures.tsx";
 import { EmailDraftCard, PackCard } from "./PackCards.tsx";
+import { PersonText } from "./PersonText.tsx";
 import { Rail } from "./Rail.tsx";
 import { Run } from "./Run.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
-import { followNewest, type Followed } from "./feed-follow.ts";
+import { followNewest, KeepPlace, type Followed } from "./feed-follow.ts";
+import { foldsOf, joinsOf, type Fold, type Join } from "./feed-parts.ts";
 import { marksOf, type RailMark } from "./rail.ts";
 
 function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
   const language = useLanguage();
   return <ContentText className="text-body leading-relaxed">{item.text[language]}</ContentText>;
-}
-
-/** What the person wrote, at the end side, as in T3 Code. */
-function PersonText({ item }: { readonly item: Extract<FeedItem, { kind: "person" }> }) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex justify-end ps-12">
-      <div className="flex min-w-0 flex-col items-end gap-2">
-        <FeedPictures pictures={item.pictures ?? []} />
-        <div data-from="person" className="rounded-card bg-sunken px-3 py-2">
-          <span className="sr-only">{t("feed.yourMessage")}</span>
-          <ContentText className="text-body">{item.text}</ContentText>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 /** ApplyCalm found the posting closed, and stopped the agent (ARCHITECTURE §6.3). */
@@ -67,11 +52,19 @@ function Downloaded({ item }: { readonly item: Extract<FeedItem, { kind: "downlo
   );
 }
 
-function Item({ item }: { readonly item: FeedItem }) {
+interface EntryProps {
+  readonly item: FeedItem;
+  /** A run's fold, by how the run stands in the feed. */
+  readonly fold: Fold | undefined;
+  /** The person's messages around one of theirs, which it joins. */
+  readonly join: Join | undefined;
+}
+
+function Item({ item, fold, join }: EntryProps) {
   if (item.kind === "tookOver") return <AgentChanged item={item} />;
-  if (item.kind === "run") return <Run item={item} />;
+  if (item.kind === "run") return fold === undefined ? null : <Run item={item} fold={fold} />;
   if (item.kind === "agent") return <AgentText item={item} />;
-  if (item.kind === "person") return <PersonText item={item} />;
+  if (item.kind === "person") return <PersonText item={item} join={join} />;
   if (item.kind === "site") return <SiteCard item={item} />;
   if (item.kind === "fit") return <FitCard item={item} />;
   if (item.kind === "cv") return <CvChanges item={item} />;
@@ -87,15 +80,41 @@ function Item({ item }: { readonly item: FeedItem }) {
 }
 
 /** One entry of the feed. Find looks through each but a run, whose steps T3 Code leaves out too. */
-function Entry({ item }: { readonly item: FeedItem }) {
+function Entry({ item, fold, join }: EntryProps) {
   return (
     // A change of agent stands in the feed's middle, 16 px in from each side.
     <li
       data-find-text={item.kind === "run" ? undefined : ""}
       className={item.kind === "tookOver" ? "w-[calc(100%_-_--spacing(8))] self-center" : undefined}
     >
-      <Item item={item} />
+      <Item item={item} fold={fold} join={join} />
     </li>
+  );
+}
+
+interface EntriesProps {
+  readonly feed: readonly FeedItem[];
+  /** The find bar is open over the feed's top. */
+  readonly finding: boolean;
+}
+
+/** The feed's entries, each with how it stands by its neighbours. */
+function Entries({ feed, finding }: EntriesProps) {
+  const folds = useMemo(() => foldsOf(feed), [feed]);
+  const joins = useMemo(() => joinsOf(feed), [feed]);
+  return (
+    // The find bar lies over the feed's top, so the first entry starts under it. The room is a
+    // part of its own: a change of the list's padding would move what the person reads.
+    <ol className={`flex flex-col gap-4 px-4 py-4 ${finding ? "before:h-8" : ""}`}>
+      {feed.map((item, index) => (
+        <Entry
+          key={`${item.kind}-${index}`}
+          item={item}
+          fold={folds.get(index)}
+          join={joins.get(index)}
+        />
+      ))}
+    </ol>
   );
 }
 
@@ -168,13 +187,9 @@ export function Feed({ application }: { readonly application: Application }) {
         // The padding keeps a control the keyboard reaches clear of Scroll to end.
         className={`min-h-0 flex-1 scroll-pb-10 overflow-y-auto [overflow-anchor:none] ${finding ? "scroll-pt-16" : ""}`}
       >
-        {/* The find bar lies over the feed's top, so the first entry starts under it. The room is
-            a part of its own: a change of the list's padding would move what the person reads. */}
-        <ol className={`flex flex-col gap-4 px-4 py-4 ${finding ? "before:h-8" : ""}`}>
-          {application.feed.map((item, index) => (
-            <Entry key={`${item.kind}-${index}`} item={item} />
-          ))}
-        </ol>
+        <KeepPlace value={() => followed.current?.keep()}>
+          <Entries feed={application.feed} finding={finding} />
+        </KeepPlace>
       </section>
       <Rail feed={scroller} marks={marks} onGo={goTo} />
       {/* Find has the feed's place while its bar is open, so Scroll to end waits, as T3 Code's. */}

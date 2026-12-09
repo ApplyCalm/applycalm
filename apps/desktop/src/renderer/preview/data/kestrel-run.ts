@@ -6,6 +6,8 @@
 // Tailor and fill: the CV changes with the skills in a new order, a CV the agent left as it was,
 // and a PDF that was not saved after Approve CV. Drawn on 2026-12-03 while the owner was away: the
 // fit card the person skipped, once they moved the application back to In progress (Next 13).
+// Drawn on 2026-12-09 while the owner was away (PROGRESS, Questions 68): a long message of the
+// person, cut with a fade, and three they sent one after another.
 import type { Application, CvSection, FeedItem, StepRow } from "../model.ts";
 import { CVS } from "./cvs.ts";
 import { OTHER_PROVIDER } from "./import.ts";
@@ -63,6 +65,23 @@ const CONFIRMED: FeedItem = {
   address: "apply.workable.com/kestrel-maps/j/frontend-maps",
   answer: "yes",
 };
+// Long enough to stand twice as tall as the cut in the widest feed. Its last part names the
+// night shifts, which a message after it names too, for find.
+const NOTES = [
+  "Before you fill this one in, here is what my CV does not say well.",
+  "At Lumen Atlas I led the rewrite of the map renderer, and the part I am proudest of is the tile cache: it cut the first paint on slow phones from four seconds to under one, and it is the reason the delivery team could drop their own map.",
+  "I also ran the move from our own build scripts to a shared pipeline, which nobody asked for and everybody uses now.",
+  "Kestrel's posting talks about offline maps a lot. I have not shipped offline maps, but I built the download manager for our field app, with resumable downloads and a storage budget, so say that and do not claim more.",
+  "If they ask why I am leaving, the honest answer is that the team was folded into another product and the map work stopped. Keep it that short.",
+  "On salary, give the range from my saved answers and nothing else.",
+  "They may ask about on-call. I did a year of it at Lumen Atlas, one week in six, and I would do it again, but I would rather not work night shifts every week.",
+].join(" ");
+const afterNotes = (text: string, minute: number): FeedItem => ({
+  kind: "person",
+  at: at(11, minute),
+  text,
+});
+
 const SKIPPED: FeedItem = {
   kind: "fit",
   at: at(11, 14),
@@ -271,6 +290,25 @@ const KESTREL_RUN: Readonly<Record<string, RunState>> = {
         CONFIRMED,
         { kind: "run", at: at(11, 13), seconds: 38, steps: [] },
         REOPENED,
+      ],
+    },
+  },
+  messages: {
+    unread: false,
+    application: {
+      ...confirmedSite,
+      siteConfirmed: true,
+      status: "inProgress",
+      changed: at(11, 17),
+      feed: [
+        ...kestrel.feed.slice(0, -1),
+        CONFIRMED,
+        afterNotes(NOTES, 13),
+        { kind: "run", at: at(11, 13), seconds: 38, steps: [] },
+        afterNotes("One more thing: I can start in March.", 16),
+        afterNotes("And night shifts are fine in a release week.", 16),
+        afterNotes("Use the CV named Frontend.", 17),
+        { kind: "run", at: at(11, 17), seconds: 6, steps: [], live: true },
       ],
     },
   },

@@ -37,7 +37,7 @@ void test(
     try {
       const { page } = app;
       await send(page, say, forms.pageUrl("employer"));
-      const stop = page.getByRole("button", { name: say("composer.stop") });
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
       await shown(stop, { timeout: STEP_MS });
       // The first sentence of the line a stopped run leaves, which the feed does not hold yet.
       const [phrase = ""] = say("run.ended.byPerson").split(".");

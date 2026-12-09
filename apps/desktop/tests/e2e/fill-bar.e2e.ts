@@ -174,7 +174,7 @@ void test(
       await mark(tab);
       await bar.getByRole("button", { name: say("browser.reload") }).click();
       await unmarked(tab);
-      await page.getByRole("button", { name: say("composer.stop") }).click();
+      await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
       await untilEnded(page, "ended: byPerson");
       assert.equal(await page.getByText(say("run.ended.tookControl")).count(), 0);
     } finally {

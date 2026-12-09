@@ -152,7 +152,7 @@ for (const language of ["en", "ar"] as const) {
       try {
         const { page } = app;
         await send(page, say, LINK);
-        const stop = page.getByRole("button", { name: say("composer.stop") });
+        const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
         await stop.click({ timeout: STEP_MS });
         await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
         await message(page, say, MESSAGE[language]);
@@ -236,7 +236,7 @@ void test(
     try {
       const { page } = app;
       await send(page, say, LINK);
-      const stop = page.getByRole("button", { name: say("composer.stop") });
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
       await stop.click({ timeout: STEP_MS });
       await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
       await message(page, say, MESSAGE.en);

@@ -1,0 +1,81 @@
+// When a run's fold stands open, as T3 Code folds a turn's work (MessagesTimeline.logic.ts,
+// `deriveTurnFolds`): a finished run folds, a run the person stopped stays open until a newer
+// one starts, and a fold the person opened stays open.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { FeedItem } from "../../../src/renderer/preview/model.ts";
+import { foldOpen, foldsOf, joinsOf } from "../../../src/renderer/workspace/feed-parts.ts";
+
+const at = new Date("2026-03-02T09:00:00Z");
+const run: FeedItem = { kind: "run", at, seconds: 4, steps: [] };
+const live: FeedItem = { ...run, live: true };
+const ended = (reason: "byPerson" | "tookControl" | "stopped"): FeedItem => ({
+  kind: "ended",
+  at,
+  reason,
+});
+const wrote = (text: string): FeedItem => ({ kind: "person", at, text });
+const said: FeedItem = { kind: "agent", at, text: { en: "Done", ar: "Done" } };
+
+void test("a run the person stopped is known by the Stop that follows it, and the last run by no run after it", () => {
+  const folds = foldsOf([wrote("Go"), run, ended("byPerson"), wrote("Go on"), live]);
+  assert.deepEqual(
+    [...folds],
+    [
+      [1, { live: false, stopped: true, latest: false }],
+      [4, { live: true, stopped: false, latest: true }],
+    ],
+  );
+});
+
+void test("a run Codex stopped by itself, or one that ended as the person took the tab, is not the person's Stop", () => {
+  for (const reason of ["stopped", "tookControl"] as const)
+    assert.deepEqual(
+      [...foldsOf([run, ended(reason)])],
+      [[0, { live: false, stopped: false, latest: true }]],
+    );
+});
+
+void test("a Stop belongs to the run before it alone", () => {
+  const folds = foldsOf([run, said, run, ended("byPerson")]);
+  assert.equal(folds.get(0)?.stopped, false);
+  assert.equal(folds.get(2)?.stopped, true);
+});
+
+void test("a run stands open while it works and folds when it ends", () => {
+  assert.equal(foldOpen({ live: true, stopped: false, latest: true }, undefined), true);
+  assert.equal(foldOpen({ live: false, stopped: false, latest: true }, undefined), false);
+});
+
+void test("a run the person stopped stays open until a newer run starts", () => {
+  assert.equal(foldOpen({ live: false, stopped: true, latest: true }, undefined), true);
+  assert.equal(foldOpen({ live: false, stopped: true, latest: false }, undefined), false);
+});
+
+void test("the person folds and reopens a live run, and then it ends folded", () => {
+  const working = { live: true, stopped: false, latest: true };
+  assert.equal(foldOpen(working, { live: true, open: false }), false);
+  assert.equal(foldOpen(working, { live: true, open: true }), true);
+  const done = { ...working, live: false };
+  assert.equal(foldOpen(done, { live: true, open: true }), false);
+});
+
+void test("a finished fold the person opened stays open when a newer run starts, and one they closed stays closed", () => {
+  const opened = { live: false, open: true };
+  assert.equal(foldOpen({ live: false, stopped: false, latest: true }, opened), true);
+  assert.equal(foldOpen({ live: false, stopped: false, latest: false }, opened), true);
+  const closed = { live: false, open: false };
+  assert.equal(foldOpen({ live: false, stopped: true, latest: true }, closed), false);
+});
+
+void test("messages of the person one after another join, and nothing else does", () => {
+  const joins = joinsOf([wrote("One"), wrote("Two"), wrote("Three"), run, wrote("Four"), said]);
+  assert.deepEqual(
+    [...joins],
+    [
+      [0, { before: false, after: true }],
+      [1, { before: true, after: true }],
+      [2, { before: true, after: false }],
+    ],
+  );
+});

@@ -11,6 +11,10 @@ const MARK_IN_HAND = "applycalm-find-in-hand";
 const MARKED = "data-find-marks";
 /** On a feed entry whose words find looks through. A run's steps are not, as in T3 Code. */
 export const FIND_TEXT = "data-find-text";
+/** On a long message while it is cut. Its words past the cut are in the page and not shown. */
+export const FIND_FOLD = "data-find-fold";
+/** What find sends a cut message to open it, by the name T3 Code's find sends its folds. */
+export const FIND_OPENS = "beforematch";
 
 // No phrase runs through a button, a field or an icon, and words only a screen reader gets could
 // not be shown.
@@ -168,6 +172,8 @@ interface Finding {
   matches: readonly Match[];
   /** The match in hand, as an index of `matches`, and -1 with none. */
   at: number;
+  /** A cut message was asked to open, and the match in hand is gone to once it has. */
+  owed: boolean;
 }
 
 /** Where a mark's words lie now, or nothing when the page has changed under it. */
@@ -180,6 +186,25 @@ function rectOf(mark: StaticRange | undefined): DOMRect | undefined {
   range.setStart(from, mark.startOffset);
   range.setEnd(to, mark.endOffset);
   return range.getBoundingClientRect();
+}
+
+/** The cut message that hides a mark's words: its box ends above them (T3 Code's `foldsHiding`). */
+function foldOver(mark: StaticRange, rect: DOMRect): Element | undefined {
+  const fold = mark.startContainer.parentElement?.closest(`[${FIND_FOLD}]`);
+  if (fold === null || fold === undefined) return undefined;
+  return rect.bottom > fold.getBoundingClientRect().bottom ? fold : undefined;
+}
+
+/**
+ * Where a match is for the eye: at its words, or at the foot of the cut message that hides them.
+ * The page lays hidden words out under the cut, over the entries after it.
+ */
+function seenAt(mark: StaticRange | undefined): DOMRect | undefined {
+  const rect = rectOf(mark);
+  if (mark === undefined || rect === undefined) return rect;
+  const fold = foldOver(mark, rect);
+  if (fold === undefined) return rect;
+  return new DOMRect(rect.x, fold.getBoundingClientRect().bottom, rect.width, 0);
 }
 
 /**
@@ -209,7 +234,7 @@ function firstInView(finding: Finding): number {
   let high = matches.length;
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
-    const rect = rectOf(matches[mid]?.range);
+    const rect = seenAt(matches[mid]?.range);
     if (rect !== undefined && rect.bottom > top) high = mid;
     else low = mid + 1;
   }
@@ -225,10 +250,20 @@ function paint(finding: Finding): void {
   finding.feed.toggleAttribute(MARKED, finding.matches.length > 0);
 }
 
-/** Brings the match in hand into view, clear of the feed's edges. */
-function reveal(finding: Finding): void {
-  const rect = rectOf(finding.matches[finding.at]?.range);
-  if (rect === undefined || rect.height === 0) return;
+/**
+ * Brings the match in hand into view, clear of the feed's edges. A cut message that hides it
+ * `opens` first: it opens a render later, and the change it makes comes back here.
+ */
+function reveal(finding: Finding, opens: boolean): void {
+  const mark = finding.matches[finding.at]?.range;
+  const rect = rectOf(mark);
+  if (mark === undefined || rect === undefined || rect.height === 0) return;
+  const fold = opens ? foldOver(mark, rect) : undefined;
+  finding.owed = fold !== undefined;
+  if (fold !== undefined) {
+    fold.dispatchEvent(new Event(FIND_OPENS));
+    return;
+  }
   const view = finding.feed.getBoundingClientRect();
   const margin = Math.min(MARGIN, Math.max(0, (view.height - rect.height) / 2));
   const top = view.top + margin;
@@ -257,7 +292,13 @@ function watch(feed: HTMLElement, list: Element, again: () => void): () => void 
   const changes = new MutationObserver((records) => {
     if (records.some((record) => touchesWords(record, list))) later();
   });
-  changes.observe(list, { subtree: true, childList: true, characterData: true });
+  // A message that opens or is cut again changes no word, and which of its words show.
+  changes.observe(list, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributeFilter: [FIND_FOLD],
+  });
   // A pane of another width wraps the words anew, and cuts a line kept to one line elsewhere.
   // A font that comes late does the same with no change of the feed's size.
   const sizes = new ResizeObserver(later);
@@ -284,6 +325,7 @@ export function findIn(feed: HTMLElement, onFound: (found: Found) => void): Find
     query: "",
     matches: [],
     at: -1,
+    owed: false,
   };
   CSS.highlights.set(MARK, finding.marks);
   CSS.highlights.set(MARK_IN_HAND, finding.inHand);
@@ -298,6 +340,7 @@ export function findIn(feed: HTMLElement, onFound: (found: Found) => void): Find
     finding.matches = list === null ? [] : matchesIn(list, finding.query);
     finding.at = placeOf(held, finding.matches);
     found("nothing");
+    if (finding.owed) reveal(finding, false);
   };
   const unwatch = list === null ? undefined : watch(feed, list, again);
   return {
@@ -306,13 +349,13 @@ export function findIn(feed: HTMLElement, onFound: (found: Found) => void): Find
       finding.matches = list === null ? [] : matchesIn(list, finding.query);
       finding.at = firstInView(finding);
       found("phrase");
-      reveal(finding);
+      reveal(finding, true);
     },
     step: (by) => {
       if (finding.matches.length === 0) return;
       finding.at = stepIndex(finding.at, finding.matches.length, by);
       found("step");
-      reveal(finding);
+      reveal(finding, true);
     },
     stop: () => {
       unwatch?.();

@@ -228,8 +228,8 @@ void test("a run's steps and words only a screen reader gets are not searched", 
     // The person's message is read aloud as theirs. Those words are no part of what shows.
     await fieldOf(page, say).fill(say("feed.yourMessage"));
     await counted(page, 0);
-    // The run is unfolded, so its steps are in the page, and find still leaves them out.
-    await page.locator("[data-part=feed] li:not([data-find-text]) button").first().click();
+    // The run the person stopped stands open, so its steps are in the page, and find still
+    // leaves them out.
     await shown(page.getByText(say("feed.openedJob")).first());
     await fieldOf(page, say).fill(say("feed.openedJob"));
     await counted(page, 0);

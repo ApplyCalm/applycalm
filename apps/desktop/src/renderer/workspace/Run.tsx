@@ -9,6 +9,7 @@ import { useLanguage } from "../i18n.ts";
 import type { FeedItem, StepRow } from "../preview/model.ts";
 import { FOCUS, Icon } from "@applycalm/ui";
 import { When } from "./When.tsx";
+import { foldOpen, type Fold, type Press } from "./feed-parts.ts";
 import { stepWords } from "./words.ts";
 
 /** Whether the step's line cuts its detail. An open step has no cut line, and keeps its answer. */
@@ -91,14 +92,28 @@ function Step({ row, live, open, onToggle }: StepProps) {
   );
 }
 
-/** One run of the agent. A finished run folds into one line, as in T3 Code. */
-export function Run({ item }: { readonly item: Extract<FeedItem, { kind: "run" }> }) {
+interface RunProps {
+  readonly item: Extract<FeedItem, { kind: "run" }>;
+  /** How the run stands in its feed: at work, stopped by the person, the last one. */
+  readonly fold: Fold;
+}
+
+/**
+ * One run of the agent. A finished run folds into one line, and one the person stopped stays
+ * open until a newer run starts and says who stopped it, as in T3 Code (`deriveTurnFolds`).
+ */
+export function Run({ item, fold }: RunProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   // The open steps are kept here, so they are still open when the run is folded and opened again.
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
-  const live = item.live === true;
+  // The person's last press on the fold, and whether the run worked then.
+  const [press, setPress] = useState<Press>();
+  const { live } = fold;
   const time = duration(item.seconds, language);
+  const ended = fold.stopped
+    ? t("feed.stoppedAfter", { duration: time })
+    : t("feed.worked", { duration: time });
   const last = item.steps.length - 1;
   const toggle = (index: number) =>
     setOpen((before) => {
@@ -107,7 +122,11 @@ export function Run({ item }: { readonly item: Extract<FeedItem, { kind: "run" }
       return now;
     });
   return (
-    <Collapsible.Root data-part="run" defaultOpen={live}>
+    <Collapsible.Root
+      data-part="run"
+      open={foldOpen(fold, press)}
+      onOpenChange={(now) => setPress({ live, open: now })}
+    >
       <Collapsible.Trigger
         className={`group flex h-7 items-center gap-2 rounded-control text-small text-ink-muted hover:text-ink ${FOCUS}`}
       >
@@ -117,7 +136,7 @@ export function Run({ item }: { readonly item: Extract<FeedItem, { kind: "run" }
           pointing
           className="group-data-panel-open:rotate-90 rtl:group-data-panel-open:-rotate-90"
         />
-        {live ? t("feed.working", { duration: time }) : t("feed.worked", { duration: time })}
+        {live ? t("feed.working", { duration: time }) : ended}
       </Collapsible.Trigger>
       <Collapsible.Panel>
         <ol className="flex flex-col gap-1 pt-1">

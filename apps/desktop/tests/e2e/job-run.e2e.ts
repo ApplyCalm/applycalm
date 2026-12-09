@@ -107,7 +107,7 @@ void test(
     try {
       const { page } = app;
       await send(page, say, LINK);
-      const stop = page.getByRole("button", { name: say("composer.stop") });
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
       await stop.click({ timeout: STEP_MS });
       await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
       assert.deepEqual(await endings(page), ["ended: byPerson"]);
@@ -139,7 +139,7 @@ void test(
     try {
       const { page } = app;
       await send(page, say, LINK);
-      const stop = page.getByRole("button", { name: say("composer.stop") });
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
       await shown(stop, { timeout: STEP_MS });
       await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
       const evidence = CALLS[3]?.arguments;
@@ -180,7 +180,7 @@ void test(
       const [read] = heard(userData, "ac_browser_snapshot");
       assert.match(JSON.stringify(read), /Opening hours at Orchard Lane/);
       assert.match(JSON.stringify(read), /Schemes told: dark\./);
-      await page.getByRole("button", { name: say("composer.stop") }).click();
+      await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
       await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
     } finally {
       await app.close();
@@ -210,7 +210,7 @@ void test(
       await shown(page.getByText(say("browser.noPage")));
       const more = page.getByRole("button", { name: say("browser.more"), exact: true });
       assert.equal(await more.isDisabled(), true);
-      await page.getByRole("button", { name: say("composer.stop") }).click();
+      await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
       await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
     } finally {
       await app.close();

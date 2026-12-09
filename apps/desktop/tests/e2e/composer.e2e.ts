@@ -201,7 +201,7 @@ for (const language of ["en", "ar"] as const)
             await setPageSize(page, size);
             // An agent at work: Stop takes the send button's place.
             await openScreen(page, "workspace/kestrel/reading");
-            await shown(page.getByRole("button", { name: say("composer.stop") }));
+            await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }));
             await page.screenshot({ path: join(shots, `${name}-working.png`) });
             // An agent that waits: Send, three lines written, and the feed read back from its end.
             await openScreen(page, "workspace/tallbird");
