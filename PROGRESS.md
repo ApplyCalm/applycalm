@@ -257,4 +257,4 @@ Each one waits for the owner. An answered one is in [owner-answers](./docs/log/o
 
 ## Log
 
-- 2026-12-09 The measured pass reads a Codex sign-in whose page did not open (Next 138).
+- 2026-12-09 The council's findings on the Codex sign-in link are answered (Next 138).
