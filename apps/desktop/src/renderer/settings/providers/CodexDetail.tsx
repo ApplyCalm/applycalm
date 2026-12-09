@@ -93,6 +93,9 @@ interface CodexDetailProps {
   readonly actions: CodexActions;
 }
 
+// A held button looks held, as the page's others do.
+const OFF = "disabled:bg-sunken disabled:text-ink-muted";
+
 function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
   const { provider, codex, busy, actions } = props;
   if (busy === "signingIn") {
@@ -131,9 +134,13 @@ function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
   }
   if (codex === "loading" || codex === "failed") return undefined;
   // As T3 Code's: the same sign-in, and Codex keeps the account until a new one has signed in.
+  // A Codex that needs no OpenAI sign-in is ready with no account, and T3 Code offers no change.
   if (codex.state === "ready") {
+    if (codex.accountKind === null) return undefined;
+    // Another sign-in or an install holds it, as every control here. A press would cancel the
+    // other sign-in, since ApplyCalm runs one at a time.
     return (
-      <Button size="small" onClick={actions.onSignIn}>
+      <Button size="small" className={OFF} disabled={busy !== "none"} onClick={actions.onSignIn}>
         {t("settings.providers.changeAccount")}
       </Button>
     );

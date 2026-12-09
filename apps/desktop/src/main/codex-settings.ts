@@ -198,6 +198,7 @@ export async function runCodexSignIn(
     await rm(cwd, { recursive: true, force: true });
     return "cancelled";
   }
+  let signedIn = false;
   const effect = Effect.scoped(
     Effect.gen(function* () {
       const transport = yield* startCodex({
@@ -207,7 +208,10 @@ export async function runCodexSignIn(
         env: input.env,
       });
       const client = yield* makeCodexClient(transport, lockedAnswer);
-      return yield* startCodexChatGptLogin(client, input.openBrowser);
+      const outcome = yield* startCodexChatGptLogin(client, input.openBrowser);
+      // Codex has saved the account once it answers, so a Cancel while Codex stops comes too late.
+      signedIn = outcome.ok;
+      return outcome;
     }),
   ).pipe(Effect.timeoutOption(LOGIN_TIMEOUT_MS));
   const fiber = Effect.runFork(effect);
@@ -217,11 +221,9 @@ export async function runCodexSignIn(
   input.signal.addEventListener("abort", onAbort, { once: true });
   try {
     const exit = await Effect.runPromise(Fiber.await(fiber));
+    if (signedIn) return "signedIn";
     if (input.signal.aborted || (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause))) {
       return "cancelled";
-    }
-    if (Exit.isSuccess(exit) && Option.isSome(exit.value) && exit.value.value.ok) {
-      return "signedIn";
     }
     return "failed";
   } finally {

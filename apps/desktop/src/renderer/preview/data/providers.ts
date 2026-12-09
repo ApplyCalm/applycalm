@@ -91,6 +91,9 @@ export const CODEX: CodexOverview = {
   checkedAt: CHECKED,
 };
 
+/** A Codex set up for a provider that needs no OpenAI sign-in, so it runs with no account. */
+export const CODEX_NO_ACCOUNT: CodexOverview = { ...CODEX, accountKind: null };
+
 export const CODEX_SIGNED_OUT: CodexOverview = {
   ...CODEX,
   state: "signedOut",
