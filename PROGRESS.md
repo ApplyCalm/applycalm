@@ -261,4 +261,4 @@ Each one waits for the owner. An answered one is in [owner-answers](./docs/log/o
 
 ## Log
 
-- 2026-12-10 Answer the council on the New application button (Next 138).
+- 2026-12-10 The council's last case on the picker's keys (Next 138).
