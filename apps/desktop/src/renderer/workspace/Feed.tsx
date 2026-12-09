@@ -1,85 +1,22 @@
-import { Collapsible } from "@base-ui/react/collapsible";
-import {
-  ArrowRight,
-  ArrowRightLeft,
-  ChevronDown,
-  ChevronRight,
-  CircleSlash,
-  FileDown,
-  FileX,
-  LoaderCircle,
-} from "lucide-react";
+import { ChevronDown, CircleSlash, FileDown, FileX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { duration } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
-import type { Application, FeedItem, StepRow } from "../preview/model.ts";
+import type { Application, FeedItem } from "../preview/model.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
-import { AgentName } from "./AgentName.tsx";
+import { AgentChanged } from "./AgentChanged.tsx";
 import { FitCard, QuestionCard, ReadyCard, SiteCard } from "./Cards.tsx";
 import { CvChanges } from "./CvChanges.tsx";
 import { FindBar, useFindKeys } from "./FindBar.tsx";
 import { FeedPictures } from "./FeedPictures.tsx";
 import { EmailDraftCard, PackCard } from "./PackCards.tsx";
 import { Rail } from "./Rail.tsx";
+import { Run } from "./Run.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { followNewest, type Followed } from "./feed-follow.ts";
 import { marksOf, type RailMark } from "./rail.ts";
-import { stepWords } from "./words.ts";
-
-function Step({ row, live }: { readonly row: StepRow; readonly live: boolean }) {
-  const { t } = useTranslation();
-  return (
-    <li className="flex min-h-6 items-baseline gap-2 text-small">
-      <When at={row.at} />
-      <span className="w-4 shrink-0 self-center">
-        {live ? (
-          <Icon
-            icon={LoaderCircle}
-            className="animate-spin text-accent motion-reduce:animate-none"
-          />
-        ) : null}
-      </span>
-      <span className="shrink-0">{stepWords(t, row.step)}</span>
-      {row.detail === undefined ? null : (
-        <bdi className="min-w-0 truncate text-ink-muted">{row.detail}</bdi>
-      )}
-    </li>
-  );
-}
-
-/** One run of the agent. A finished run folds into one line, as in T3 Code. */
-function Run({ item }: { readonly item: Extract<FeedItem, { kind: "run" }> }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const live = item.live === true;
-  const time = duration(item.seconds, language);
-  const last = item.steps.length - 1;
-  return (
-    <Collapsible.Root defaultOpen={live}>
-      <Collapsible.Trigger
-        className={`group flex h-7 items-center gap-2 rounded-control text-small text-ink-muted hover:text-ink ${FOCUS}`}
-      >
-        <When at={item.at} />
-        <Icon
-          icon={ChevronRight}
-          pointing
-          className="group-data-panel-open:rotate-90 rtl:group-data-panel-open:-rotate-90"
-        />
-        {live ? t("feed.working", { duration: time }) : t("feed.worked", { duration: time })}
-      </Collapsible.Trigger>
-      <Collapsible.Panel>
-        <ol className="flex flex-col gap-1 pt-1">
-          {item.steps.map((row, index) => (
-            <Step key={`${row.step}-${index}`} row={row} live={live && index === last} />
-          ))}
-        </ol>
-      </Collapsible.Panel>
-    </Collapsible.Root>
-  );
-}
 
 function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
   const language = useLanguage();
@@ -130,28 +67,6 @@ function Downloaded({ item }: { readonly item: Extract<FeedItem, { kind: "downlo
   );
 }
 
-/** Another agent runs the application from this turn on, as T3 Code's handoff line shows it. */
-function AgentChanged({ item }: { readonly item: Extract<FeedItem, { kind: "tookOver" }> }) {
-  const { t } = useTranslation();
-  return (
-    <p data-part="agent-changed" className="flex items-baseline gap-2 text-small">
-      <When at={item.at} />
-      <Icon icon={ArrowRightLeft} pointing className="mt-0.5 self-start text-ink-muted" />
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span>{t("feed.agentChanged")}</span>
-        <span className="flex min-w-0 text-ink-muted">
-          <AgentName agent={item.from} />
-        </span>
-        {/* The arrow keeps to the agent after it, so a line that wraps starts with it. */}
-        <span className="flex min-w-0 items-center gap-2">
-          <Icon icon={ArrowRight} pointing className="shrink-0 text-ink-muted" />
-          <AgentName agent={item.to} />
-        </span>
-      </span>
-    </p>
-  );
-}
-
 function Item({ item }: { readonly item: FeedItem }) {
   if (item.kind === "tookOver") return <AgentChanged item={item} />;
   if (item.kind === "run") return <Run item={item} />;
@@ -169,6 +84,19 @@ function Item({ item }: { readonly item: FeedItem }) {
   if (item.kind === "pack") return <PackCard item={item} />;
   if (item.kind === "emailDraft") return <EmailDraftCard item={item} />;
   return <ReadyCard item={item} />;
+}
+
+/** One entry of the feed. Find looks through each but a run, whose steps T3 Code leaves out too. */
+function Entry({ item }: { readonly item: FeedItem }) {
+  return (
+    <li
+      data-find-text={item.kind === "run" ? undefined : ""}
+      // The line for a change of agent is a row the feed sets at its centre.
+      className={item.kind === "tookOver" ? "w-full self-center" : undefined}
+    >
+      <Item item={item} />
+    </li>
+  );
 }
 
 /**
@@ -244,10 +172,7 @@ export function Feed({ application }: { readonly application: Application }) {
             a part of its own: a change of the list's padding would move what the person reads. */}
         <ol className={`flex flex-col gap-4 px-4 py-4 ${finding ? "before:h-8" : ""}`}>
           {application.feed.map((item, index) => (
-            // Find looks through every entry but a run, whose steps T3 Code leaves out too.
-            <li key={`${item.kind}-${index}`} data-find-text={item.kind === "run" ? undefined : ""}>
-              <Item item={item} />
-            </li>
+            <Entry key={`${item.kind}-${index}`} item={item} />
           ))}
         </ol>
       </section>

@@ -159,9 +159,17 @@ export function AgentHeader({ application }: { readonly application: Application
       <div className="flex items-start gap-2">
         <SidebarButton />
         <div className="min-w-0 flex-1">
-          <h1 className="text-title leading-snug font-semibold">
-            <bdi>{application.role}</bdi>
-          </h1>
+          {/* One line, cut with an ellipsis and told whole by its tooltip, in the direction of
+              its own words, as T3 Code's title. The row keeps its start on the header's line. */}
+          <div className="flex">
+            <h1
+              dir="auto"
+              title={application.role}
+              className="min-w-0 truncate text-title leading-snug font-semibold"
+            >
+              {application.role}
+            </h1>
+          </div>
           <CompanyLine
             company={application.company}
             {...(application.site === undefined ? {} : { site: application.site })}

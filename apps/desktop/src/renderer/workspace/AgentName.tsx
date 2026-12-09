@@ -1,8 +1,14 @@
 import { STANDARD_SPEED } from "@applycalm/harness-bridge/codex/traits";
 import { useTranslation } from "react-i18next";
 import { Dot } from "@applycalm/ui";
-import type { AgentWords } from "../preview/model.ts";
+import type { AgentPart, AgentWords } from "../preview/model.ts";
 import { useEffortWords, useSpeedWords } from "../settings/providers/TraitPickers.tsx";
+import { sideOf } from "./live-agent.ts";
+
+/** A part as ApplyCalm's word for it, or else Codex's own id, which reads left to right. */
+function Part({ word, id }: { readonly word: string | undefined; readonly id: string }) {
+  return <span>{word ?? <bdi dir="ltr">{id}</bdi>}</span>;
+}
 
 /**
  * An agent by its Codex account, then each part it runs that is not Codex's own: the model, the
@@ -12,8 +18,8 @@ export function AgentName({ agent }: { readonly agent: AgentWords }) {
   const { t } = useTranslation();
   const efforts = useEffortWords();
   const speeds = useSpeedWords();
-  const { name, model, effort, serviceTier } = agent;
-  // Each part as ApplyCalm's word for it, or else Codex's own id, which reads left to right.
+  const { model, effort, serviceTier } = agent;
+  const name = agent.name ?? t("composer.ownCodex");
   const parts: readonly (readonly [string, string | undefined, string])[] = [
     ...(model === null ? [] : [["model", undefined, model] as const]),
     ...(effort === null ? [] : [["effort", efforts[effort], effort] as const]),
@@ -22,12 +28,45 @@ export function AgentName({ agent }: { readonly agent: AgentWords }) {
       : [["speed", speeds[serviceTier], serviceTier] as const]),
   ];
   return (
-    <span className="inline-flex min-w-0 items-center gap-2">
-      <bdi className="min-w-0 truncate">{name ?? t("composer.ownCodex")}</bdi>
+    // A name cut short is told whole, as T3 Code's handoff line tells it.
+    <span title={name} className="inline-flex min-w-0 items-center gap-2">
+      <bdi className="min-w-0 truncate">{name}</bdi>
       {parts.map(([key, word, id]) => (
         <span key={key} className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
           <Dot />
-          <span>{word ?? <bdi dir="ltr">{id}</bdi>}</span>
+          <Part word={word} id={id} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+interface SideProps {
+  readonly agent: AgentWords;
+  readonly changed: readonly AgentPart[];
+}
+
+/** One side of a change inside an account: the parts that changed and no other (live-agent.ts). */
+export function AgentSide({ agent, changed }: SideProps) {
+  const { t } = useTranslation();
+  const words: Record<AgentPart, Readonly<Partial<Record<string, string>>>> = {
+    model: {},
+    effort: useEffortWords(),
+    speed: useSpeedWords(),
+  };
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center justify-center gap-2">
+      {sideOf(agent, changed).map((part, index) => (
+        <span
+          key={part === "default" ? part : part.part}
+          className="inline-flex items-center gap-2 whitespace-nowrap"
+        >
+          {index === 0 ? null : <Dot />}
+          {part === "default" ? (
+            <span>{t("settings.providers.modelDefault")}</span>
+          ) : (
+            <Part word={words[part.part][part.id]} id={part.id} />
+          )}
         </span>
       ))}
     </span>

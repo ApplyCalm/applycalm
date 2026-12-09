@@ -115,7 +115,8 @@ for (const language of ["en", "ar"] as const) {
         await shown(toEnd);
         await toEnd.click();
         await shown(toEnd, { state: "detached" });
-        assert.equal(await page.evaluate(atEnd), true);
+        // The feed goes there in a smooth move, as T3 Code's, so its end comes a moment later.
+        await shownWhen(page, atEnd);
         // A press with the pointer leaves the focus where the person had it, as in T3 Code.
         assert.equal(await page.evaluate(focused), "composer");
         await page.evaluate(growNewest);

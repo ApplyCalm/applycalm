@@ -53,6 +53,9 @@ export interface AgentWords {
   readonly serviceTier: string | null;
 }
 
+/** A part of an agent the person picks beside its account. */
+export type AgentPart = "model" | "effort" | "speed";
+
 export interface StepRow {
   readonly at: Date;
   readonly step: Step;
@@ -167,6 +170,8 @@ export type FeedItem =
       readonly at: Date;
       readonly from: AgentWords;
       readonly to: AgentWords;
+      /** The parts that changed inside one account. Another account's line has none. */
+      readonly changed?: readonly AgentPart[];
     }
   /**
    * A file a page of the tab downloaded: the name it was kept under in the application's

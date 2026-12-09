@@ -207,6 +207,30 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
       ],
     },
   },
+  // Drawn on 2026-12-09 while the owner was away (PROGRESS, Questions 68): a turn later, on the
+  // same account, the person picked low reasoning and Standard speed, and sent a message.
+  reasoning: {
+    unread: false,
+    application: {
+      ...onForm,
+      page: formPage(4),
+      feed: [
+        ...onForm.feed,
+        { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
+        { kind: "ended", at: at(11, 20), reason: "tookControl" },
+        { kind: "tookOver", at: at(11, 21), from: OWN_CODEX, to: WORK_CODEX },
+        { kind: "run", at: at(11, 21), seconds: 9, steps: [{ ...filledFour, at: at(11, 21) }] },
+        {
+          kind: "tookOver",
+          at: at(11, 23),
+          from: WORK_CODEX,
+          to: { ...WORK_CODEX, effort: "low", serviceTier: "default" },
+          changed: ["effort", "speed"],
+        },
+        { kind: "run", at: at(11, 23), seconds: 4, steps: [], live: true },
+      ],
+    },
+  },
   handedOver: {
     unread: false,
     application: {
