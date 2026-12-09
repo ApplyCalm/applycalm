@@ -52,6 +52,7 @@ const SCREENS = [
   "settings/codex/signing-in",
   "settings/codex/sign-in-page",
   "settings/codex/sign-in-not-opened",
+  "settings/codex/changing-account",
   "settings/codex/nothing",
   "settings/claude/installing",
   "settings/kiro/install-failed",
