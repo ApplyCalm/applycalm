@@ -149,8 +149,8 @@ void test("a second Install of a provider already installing gets that answer, a
     join(roots.pathDirs[0] ?? "", "curl"),
     [`echo run >> ${JSON.stringify(runs)}`, ...INSTALLS_MADEUP].join("\n"),
   );
-  const install = providerInstalls(roots, ENV, OPEN);
-  const [first, second] = await Promise.all([install(ENTRY), install(ENTRY)]);
+  const installs = providerInstalls(roots, ENV, OPEN);
+  const [first, second] = await Promise.all([installs.install(ENTRY), installs.install(ENTRY)]);
   assert.equal(first.kind, "installed");
   assert.deepEqual(second, first);
   assert.equal(readFileSync(runs, "utf8"), "run\n");
@@ -186,6 +186,82 @@ void test("a stopped install ends at once, and so does every program its script 
   assert.deepEqual(await installing, { kind: "failed" });
   const pid = Number(readFileSync(pidFile, "utf8").trim());
   await until(() => isGone(pid));
+});
+
+void test("Cancel ends a running install at once, with every program its script started", async () => {
+  const roots = rootsIn("install-cancelled");
+  const pidFile = join(root, "install-cancelled", "curl-pid");
+  plant(
+    join(roots.pathDirs[0] ?? "", "curl"),
+    `echo $$ > ${JSON.stringify(`${pidFile}.part`)} && mv ${JSON.stringify(`${pidFile}.part`)} ${JSON.stringify(pidFile)}\nexec sleep 30`,
+  );
+  const installs = providerInstalls(roots, ENV, OPEN);
+  const installing = installs.install(ENTRY);
+  await until(() => existsSync(pidFile));
+  installs.cancel(ENTRY.id);
+  assert.deepEqual(await installing, { kind: "cancelled" });
+  const pid = Number(readFileSync(pidFile, "utf8").trim());
+  await until(() => isGone(pid));
+});
+
+void test("an install stopped by its closed window answers failed, not cancelled", async () => {
+  const roots = rootsIn("install-closed");
+  const pidFile = join(root, "install-closed", "curl-pid");
+  plant(
+    join(roots.pathDirs[0] ?? "", "curl"),
+    `echo $$ > ${JSON.stringify(pidFile)}\nexec sleep 30`,
+  );
+  const closed = new AbortController();
+  const installing = providerInstalls(roots, ENV, closed.signal).install(ENTRY);
+  await until(() => existsSync(pidFile));
+  closed.abort();
+  assert.deepEqual(await installing, { kind: "failed" });
+});
+
+/** A provider whose vendor serves its script at another address, so its curl waits on its own cue. */
+const OTHER: ProviderEntry = {
+  ...ENTRY,
+  id: "kiro",
+  binaries: ["other"],
+  install: { posix: "curl -fsSL https://example.invalid/other.sh | bash", windows: "" },
+};
+
+void test("a Cancel of an install waiting its turn answers at once, and its script never runs", async () => {
+  const roots = rootsIn("install-queued");
+  const runs = join(root, "install-queued", "runs");
+  const cues = join(root, "install-queued", "cues");
+  mkdirSync(cues);
+  plant(
+    join(roots.pathDirs[0] ?? "", "curl"),
+    [
+      `echo "$2" >> ${JSON.stringify(runs)}`,
+      'case "$2" in *other*) cue=other ;; *) cue=main ;; esac',
+      `while [ ! -e ${JSON.stringify(cues)}/"$cue" ]; do sleep 0.05; done`,
+    ].join("\n"),
+  );
+  const lines = () => (existsSync(runs) ? readFileSync(runs, "utf8").trim().split("\n") : []);
+  const installs = providerInstalls(roots, ENV, OPEN);
+  let mainEnded = false;
+  const main = installs.install(ENTRY).finally(() => {
+    mainEnded = true;
+  });
+  await until(() => lines().length === 1);
+  const queued = installs.install(OTHER);
+  installs.cancel(OTHER.id);
+  assert.deepEqual(await queued, { kind: "cancelled" });
+  assert.equal(mainEnded, false);
+  // A new Install after the Cancel runs anew, and a second press joins it, not the cancelled one.
+  const again = installs.install(OTHER);
+  writeFileSync(join(cues, "main"), "");
+  assert.deepEqual(await main, { kind: "failed" });
+  await until(() => lines().length === 2);
+  const joined = installs.install(OTHER);
+  writeFileSync(join(cues, "other"), "");
+  assert.deepEqual(await joined, await again);
+  assert.deepEqual(lines(), [
+    "https://example.invalid/install.sh",
+    "https://example.invalid/other.sh",
+  ]);
 });
 
 /** The state `ps` gives a process, read without handing the event loop a turn. */

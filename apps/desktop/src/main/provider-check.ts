@@ -129,24 +129,59 @@ export async function installProvider(
   return overview.state === "found" ? { kind: "installed", overview } : { kind: "failed" };
 }
 
+/** The installs Settings starts, and the Cancel of each, as T3 Code's "Cancel installation". */
+export interface ProviderInstalls {
+  /** Installs `entry`. A press while its install is queued or running gets that run's answer. */
+  readonly install: (entry: ProviderEntry) => Promise<ProviderInstallResult>;
+  /** Ends provider `id`'s install, queued or running, which then answers cancelled. */
+  readonly cancel: (id: ProviderId) => void;
+}
+
+const CANCELLED: ProviderInstallResult = { kind: "cancelled" };
+
+interface Asked {
+  readonly answer: Promise<ProviderInstallResult>;
+  readonly stop: AbortController;
+}
+
+/** Answers cancelled once `stop` ends an install whose turn has not come, and never otherwise. */
+function cancelledInQueue(stop: AbortSignal, started: () => boolean) {
+  return new Promise<ProviderInstallResult>((resolve) => {
+    stop.addEventListener("abort", () => started() || resolve(CANCELLED), { once: true });
+  });
+}
+
 /**
  * Installs one provider at a time. An Install of a provider already queued or running gets that
- * run's answer, so a second press, or a page opened again, never runs the script twice.
+ * run's answer, so a second press, or a page opened again, never runs the script twice. A closed
+ * window, through `signal`, or the time limit ends an install as failed, and only a Cancel as cancelled.
  */
 export function providerInstalls(
   roots: SearchRoots,
   env: Readonly<Record<string, string>>,
   signal: AbortSignal,
-): (entry: ProviderEntry) => Promise<ProviderInstallResult> {
+): ProviderInstalls {
   const queue = oneAtATime();
-  const asked = new Map<ProviderId, Promise<ProviderInstallResult>>();
-  return (entry) => {
+  const asked = new Map<ProviderId, Asked>();
+  const install = (entry: ProviderEntry) => {
     const running = asked.get(entry.id);
-    if (running !== undefined) return running;
-    const run = queue
-      .inTurn(() => installProvider(entry, roots, env, signal))
-      .finally(() => asked.delete(entry.id));
+    if (running !== undefined) return running.answer;
+    const stop = new AbortController();
+    let started = false;
+    const turn = queue.inTurn(async () => {
+      started = true;
+      const ended = AbortSignal.any([signal, stop.signal]);
+      const result = await installProvider(entry, roots, env, ended);
+      // A script the Cancel ended fails. A tool already in place still answers installed.
+      return result.kind === "failed" && stop.signal.aborted ? CANCELLED : result;
+    });
+    const run: Asked = {
+      stop,
+      answer: Promise.race([turn, cancelledInQueue(stop.signal, () => started)]),
+    };
     asked.set(entry.id, run);
-    return run;
+    // A new Install after a Cancel is a run of its own, which this one's end must not forget.
+    return run.answer.finally(() => asked.get(entry.id) === run && asked.delete(entry.id));
   };
+  return { install, cancel: (id) => asked.get(id)?.stop.abort() };
 }

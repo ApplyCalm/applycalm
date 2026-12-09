@@ -104,6 +104,7 @@ const nothing = (): undefined => undefined;
 const ACTIONS: ProvidersActions = {
   onRefresh: nothing,
   onInstall: nothing,
+  onCancelInstall: nothing,
   onGuide: nothing,
   onSignIn: nothing,
   onCancelSignIn: nothing,

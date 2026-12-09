@@ -51,6 +51,7 @@ export interface CodexActions {
   /** Copies the running sign-in's link, for a browser the person opens it in. */
   readonly onCopySignInLink: () => void;
   readonly onInstall: () => void;
+  readonly onCancelInstall: () => void;
   readonly onGuide: () => void;
   readonly onPickModel: (model: string) => void;
   readonly onPickEffort: (effort: string) => void;
@@ -128,6 +129,7 @@ function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
         installable={provider.installable}
         installing={busy === "installing"}
         onInstall={actions.onInstall}
+        onCancel={actions.onCancelInstall}
         onGuide={actions.onGuide}
       />
     );

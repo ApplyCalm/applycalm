@@ -49,6 +49,7 @@ export const parseProvidersOverview = Schema.decodeUnknownSync(ProvidersOverview
 export const ProviderInstallResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("installed"), overview: ProviderOverviewSchema }),
   Schema.Struct({ kind: Schema.Literal("failed") }),
+  Schema.Struct({ kind: Schema.Literal("cancelled") }),
 ]);
 export type ProviderInstallResult = typeof ProviderInstallResultSchema.Type;
 export const parseProviderInstallResult = Schema.decodeUnknownSync(ProviderInstallResultSchema);

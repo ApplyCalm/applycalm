@@ -148,7 +148,7 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
   // A closed window stops the install it started, with every program its script started.
   const closed = new AbortController();
   window.once("closed", () => closed.abort());
-  const install = providerInstalls(searchRoots, codexEnv, closed.signal);
+  const installs = providerInstalls(searchRoots, codexEnv, closed.signal);
   handle(window, CHANNELS.getProviders, Schema.Undefined, () =>
     checking.inTurn(async () => {
       const configured = codexConfig(services).configuredPath;
@@ -160,7 +160,10 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
       return { providers, checkedAt: new Date().toISOString() };
     }),
   );
-  handle(window, CHANNELS.installProvider, ProviderIdSchema, (id) => install(PROVIDERS[id]));
+  handle(window, CHANNELS.installProvider, ProviderIdSchema, (id) =>
+    installs.install(PROVIDERS[id]),
+  );
+  handle(window, CHANNELS.cancelProviderInstall, ProviderIdSchema, (id) => installs.cancel(id));
   handle(window, CHANNELS.openProviderGuide, ProviderIdSchema, async (id) => {
     await shell.openExternal(PROVIDERS[id].guide);
   });
