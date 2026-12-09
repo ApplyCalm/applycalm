@@ -433,6 +433,8 @@ _Moving between pages._ `ac_browser_navigate` accepts only three kinds of target
 
 The agent cannot compose an arbitrary address. This stops a hijacked model from sending profile data out inside a link, or inside a host name it made up, whose lookup alone would carry the data out. The owner chose the named hosts on 2026-12-02, after a security review. Reading pages this way is allowed on any site, with or without a playbook, which is how the agent finds an employer's careers page.
 
+While the agent fills a form, the one turn that holds both the profile and the tab, the tab opens only the job link and pages on a host the person confirmed for the application, matched exactly, as for typing (layer 6). A snapshot link or a home address on any other host is refused, the tab stays where it was, and the agent hands the tab to the person with `site_not_confirmed`, as the owner chose on 2026-12-08. A page on a confirmed host can still move the tab to another host itself, by a redirect or a script. From there too, the agent opens only the job link and pages on the confirmed hosts.
+
 _Acting on a page._ `ac_browser_act` accepts only:
 
 - typing into text fields,

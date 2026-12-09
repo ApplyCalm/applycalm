@@ -3,7 +3,7 @@
 // records nothing after the end.
 import { join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
-import { navigateTab } from "@applycalm/browser-engine/navigate";
+import { LOAD_LIMIT_MS, navigateTab, navigateWithin } from "@applycalm/browser-engine/navigate";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { applicationFolder } from "@applycalm/core/applications";
 import { addRunEvent, confirmedHosts } from "@applycalm/core/runs";
@@ -45,7 +45,12 @@ export function browserRun(options: JobRunOptions, reader: PageReader, scope: Tu
     },
     navigate: async (target) => {
       atWork();
-      const result = await navigateTab(options.tab(), reader, link, target);
+      const navigate =
+        scope.staysOnSite === true
+          ? navigateWithin(LOAD_LIMIT_MS, await workspace(confirmedHosts(application)))
+          : navigateTab;
+      atWork();
+      const result = await navigate(options.tab(), reader, link, target);
       atWork();
       if (target.kind === "job-link" && "opened" in result) {
         const detail = shown(result.opened.address);

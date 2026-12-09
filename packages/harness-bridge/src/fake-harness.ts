@@ -37,10 +37,13 @@ export interface FakeEnd {
   readonly halted?: () => Promise<void>;
 }
 
-// An act whose element the script names by role and name, since a ref is known only once read.
+// An act whose element, or a move whose link, the script names by role and name, since a ref is
+// known only once read.
 const Acting = Schema.Struct({ action: Schema.Record(Schema.String, Schema.Unknown) });
+const Moving = Schema.Struct({ target: Schema.Record(Schema.String, Schema.Unknown) });
 const RefOf = Schema.Struct({ refOf: Schema.Struct({ role: Schema.String, name: Schema.String }) });
 const asActing = Schema.decodeUnknownOption(Acting);
+const asMoving = Schema.decodeUnknownOption(Moving);
 const asRefOf = Schema.decodeUnknownOption(RefOf);
 const treeOf = Schema.decodeUnknownOption(
   Schema.Struct({
@@ -48,21 +51,34 @@ const treeOf = Schema.decodeUnknownOption(
   }),
 );
 
-/**
- * The call with the element its act names by `{ refOf: { role, name } }` given the ref `tree`, the
- * turn's latest read, shows for it. Any other call goes as it is.
- */
-export function withRefs(call: OneCall, tree: string): OneCall {
-  const acting = asActing(call.arguments);
-  if (Option.isNone(acting)) return call;
-  const { action } = acting.value;
-  const named = asRefOf(action["ref"]);
-  if (Option.isNone(named)) return call;
+/** The ref `tree` shows for the element `ref` names by `{ refOf: { role, name } }`, if it names one. */
+function refIn(ref: unknown, tree: string): string | undefined {
+  const named = asRefOf(ref);
+  if (Option.isNone(named)) return undefined;
   const { role, name } = named.value.refOf;
   const found = [...elementsOf(tree)].find(([, seen]) => seen.role === role && seen.name === name);
   if (found === undefined)
     throw new Error(`The latest read shows no ${role} ${JSON.stringify(name)}`);
-  return { name: call.name, arguments: { action: { ...action, ref: found[0] } } };
+  return found[0];
+}
+
+/**
+ * The call with the element its act, or the link its move, names by `{ refOf: { role, name } }`
+ * given the ref `tree`, the turn's latest read, shows for it. Any other call goes as it is.
+ */
+export function withRefs(call: OneCall, tree: string): OneCall {
+  const acting = asActing(call.arguments);
+  const moving = asMoving(call.arguments);
+  if (Option.isSome(acting)) {
+    const ref = refIn(acting.value.action["ref"], tree);
+    if (ref !== undefined)
+      return { ...call, arguments: { action: { ...acting.value.action, ref } } };
+  } else if (Option.isSome(moving)) {
+    const ref = refIn(moving.value.target["ref"], tree);
+    if (ref !== undefined)
+      return { ...call, arguments: { target: { ...moving.value.target, ref } } };
+  }
+  return call;
 }
 
 // An act whose text the script names as the person's answer to a question, which the task holds.

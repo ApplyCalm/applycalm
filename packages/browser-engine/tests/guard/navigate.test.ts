@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decideNavigate, type PageLinks } from "../../src/guard/navigate.ts";
+import { decideNavigate, type PageLinks, type Target } from "../../src/guard/navigate.ts";
 
 // Made-up addresses only (AGENTS.md, rule 8).
 const PAGE: PageLinks = {
@@ -80,4 +80,32 @@ void test("a home address opens only on a host the application has already named
     "https://orchard-lane.example.attacker.example/",
   ])
     assert.equal(home(address), "unnamed_host", address);
+});
+
+// While it fills, the agent holds the profile, so the tab opens the job link and pages on the
+// hosts the person confirmed, matched exactly, and no other (Questions 60).
+void test("while the agent fills, the tab opens the job link and pages on a confirmed host only", () => {
+  const filling: PageLinks = {
+    ...PAGE,
+    links: new Map([
+      ...PAGE.links,
+      ["e7", "https://careers.orchard-lane.example/apply"],
+      ["e8", "https://orchard-lane.example./apply"],
+    ]),
+    filling: ["orchard-lane.example"],
+  };
+  const go = (target: Target) => opens(decideNavigate(target, filling));
+  assert.equal(go({ kind: "job-link" }), PAGE.jobLink);
+  assert.equal(go({ kind: "snapshot-link", ref: "e4" }), "https://orchard-lane.example/careers");
+  assert.equal(go({ kind: "snapshot-link", ref: "e8" }), "https://orchard-lane.example./apply");
+  const confirmedHome: Target = { kind: "site-home", address: "https://orchard-lane.example" };
+  assert.equal(go(confirmedHome), "https://orchard-lane.example/");
+  const elsewhere: readonly Target[] = [
+    { kind: "snapshot-link", ref: "e5" },
+    { kind: "snapshot-link", ref: "e7" },
+    { kind: "site-home", address: "https://apply.kestrel-maps.example" },
+    { kind: "site-home", address: "https://jobs.example.com" },
+  ];
+  for (const target of elsewhere)
+    assert.equal(go(target), "unconfirmed_host", JSON.stringify(target));
 });
