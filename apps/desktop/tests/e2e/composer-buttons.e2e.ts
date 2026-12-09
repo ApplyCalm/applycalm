@@ -11,6 +11,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { count } from "../../src/renderer/format.ts";
+import { PENDING_MS } from "../../src/renderer/workspace/stop-phase.ts";
 import { MESSAGE_MAX } from "../../src/shared/job.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -173,6 +174,49 @@ void test(
       await field(page, say).fill(WORDS.en);
       assert.deepEqual(await buttons(page, say), [on(say("composer.stop"))]);
     } finally {
+      await app.close();
+    }
+  },
+);
+
+// The one test that waits the 10 seconds out, as nothing else moves the page's timer. Its file
+// ends long before the longest one, so the whole run takes no longer for it.
+void test(
+  "a pressed Stop whose run has not ended takes a press again after 10 seconds, and that press turns it off again",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("composer-buttons-wait");
+    const lands = join(userData, "stop-lands");
+    const turns = [{ calls: firstTurnCalls(FORM).slice(0, 1), waits: true, stopsWhen: lands }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    // In dark, so the off Stop and the review of its page are seen in both appearances.
+    const app = await startApp(userData, { language: "en", appearance: "dark" });
+    const say = messagesOf("en");
+    const stops = say("composer.stop");
+    const stopping = { name: stops, off: true, says: say("composer.stopping") };
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: stops, exact: true });
+      await shown(stop, { timeout: STEP_MS });
+      const before = await page.evaluate(() => performance.now());
+      await stop.click({ timeout: STEP_MS });
+      await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
+      await page.screenshot({ path: join(shots, "en-dark-stopping.png") });
+      await shown(page.getByTitle(stops, { exact: true }), { timeout: STEP_MS });
+      const waited = (await page.evaluate(() => performance.now())) - before;
+      // A timer may run a fraction of a millisecond early by the page's own clock.
+      assert.ok(waited >= PENDING_MS - 1, `Stop came back after ${waited} ms`);
+      assert.deepEqual(await buttons(page, say), [on(stops)]);
+      assert.equal(await page.getByText(say("run.ended.byPerson")).count(), 0);
+      await stop.click({ timeout: STEP_MS });
+      await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
+      assert.deepEqual(await buttons(page, say), [stopping]);
+      writeFileSync(lands, "");
+      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+    } finally {
+      // A test that failed before its cue leaves no stop held.
+      writeFileSync(lands, "");
       await app.close();
     }
   },
