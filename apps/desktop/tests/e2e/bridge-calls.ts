@@ -8,6 +8,7 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   answerSite: true,
   approveCv: true,
   cancelCodexSignIn: true,
+  cancelProviderInstall: true,
   changeSettings: true,
   checkPosting: true,
   chooseCodexAccount: true,

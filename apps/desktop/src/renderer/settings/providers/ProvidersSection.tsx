@@ -29,10 +29,11 @@ export interface AccountsView {
 /** Each Codex action names its account, or null for the person's own Codex. */
 export interface ProvidersActions extends Omit<
   CodexActions,
-  "onInstall" | "onGuide" | "onSignIn" | "onRename" | "onUse" | "onRemove"
+  "onInstall" | "onCancelInstall" | "onGuide" | "onSignIn" | "onRename" | "onUse" | "onRemove"
 > {
   readonly onRefresh: () => void;
   readonly onInstall: (id: ProviderId) => void;
+  readonly onCancelInstall: (id: ProviderId) => void;
   readonly onGuide: (id: ProviderId) => void;
   readonly onSignIn: (account: string | null) => void;
   readonly onRename: (account: string, name: string) => void;
@@ -170,6 +171,7 @@ function CodexPage(props: ProvidersSectionProps & { readonly account: CodexAccou
       actions={{
         ...actions,
         onInstall: () => actions.onInstall("codex"),
+        onCancelInstall: () => actions.onCancelInstall("codex"),
         onGuide: () => actions.onGuide("codex"),
         onSignIn: () => actions.onSignIn(ref),
         onRename: (name) => (ref === null ? undefined : actions.onRename(ref, name)),
@@ -206,6 +208,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
           installing={props.installing.has(props.selected)}
           notice={props.notices[props.selected]}
           onInstall={() => actions.onInstall(props.selected)}
+          onCancelInstall={() => actions.onCancelInstall(props.selected)}
           onGuide={() => actions.onGuide(props.selected)}
         />
       )}

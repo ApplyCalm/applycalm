@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ProviderId } from "../../../shared/providers.ts";
+import type { ProviderId, ProviderInstallResult } from "../../../shared/providers.ts";
 import type { CodexSignInLinkResult, CodexSignInResult } from "../../../shared/settings-info.ts";
 import { nextElapsedRead } from "../../format.ts";
 import { latestReads } from "../../latest.ts";
@@ -67,17 +67,23 @@ function useCheckedNow(read: ProvidersRead): Date {
   return now;
 }
 
+const INSTALL_NOTICES: Record<ProviderInstallResult["kind"], ProviderNotice> = {
+  installed: "installed",
+  cancelled: "installCancelled",
+  failed: "installFailed",
+};
+
 async function install(id: ProviderId, notify: Notify): Promise<void> {
   notify(id, "installingHint");
   try {
     const result = await window.applycalm.installProvider(id);
-    notify(id, result.kind === "installed" ? "installed" : "installFailed");
+    notify(id, INSTALL_NOTICES[result.kind]);
   } catch {
     notify(id, "installFailed");
   }
 }
 
-/** Install, through the vendor's own script, and the vendor's guide. */
+/** Install, through the vendor's own script, its Cancel, and the vendor's guide. */
 function useInstall(checks: Checks, notify: Notify) {
   const [installing, setInstalling] = useState<ReadonlySet<ProviderId>>(new Set());
   const { checkProviders, checkCodex } = checks;
@@ -92,8 +98,13 @@ function useInstall(checks: Checks, notify: Notify) {
     },
     [checkProviders, checkCodex, notify],
   );
+  // The install's own answer says it was cancelled, and ends its Installing.
+  const onCancelInstall = useCallback(
+    (id: ProviderId) => void window.applycalm.cancelProviderInstall(id),
+    [],
+  );
   const onGuide = useCallback((id: ProviderId) => void window.applycalm.openProviderGuide(id), []);
-  return { installing, onInstall, onGuide };
+  return { installing, onInstall, onCancelInstall, onGuide };
 }
 
 const SIGN_IN_NOTICES: Record<CodexSignInResult["kind"], ProviderNotice> = {
@@ -242,6 +253,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
           accountViews.checkAll();
         },
         onInstall: installs.onInstall,
+        onCancelInstall: installs.onCancelInstall,
         onGuide: installs.onGuide,
         onSignIn: signIns.onSignIn,
         onCancelSignIn: signIns.onCancelSignIn,

@@ -13,6 +13,7 @@ export type ProviderNotice =
   | "installingHint"
   | "installed"
   | "installFailed"
+  | "installCancelled"
   | "signingInHint"
   | "signedInDone"
   | "signInCancelled"
@@ -40,6 +41,7 @@ export function NoticeLine({
     installingHint: t("settings.providers.installingHint", { name }),
     installed: t("settings.providers.installed", { name }),
     installFailed: t("settings.providers.installFailed"),
+    installCancelled: t("settings.providers.installCancelled"),
     signingInHint: t("settings.providers.signingInHint"),
     signedInDone: t("settings.providers.signedInDone"),
     signInCancelled: t("settings.providers.signInCancelled"),
@@ -141,25 +143,29 @@ interface InstallButtonsProps {
   readonly installable: boolean;
   readonly installing: boolean;
   readonly onInstall: () => void;
+  readonly onCancel: () => void;
   readonly onGuide: () => void;
 }
 
-/** Install through the vendor's own script, or the vendor's guide when there is no script. */
-export function InstallButtons({
-  installable,
-  installing,
-  onInstall,
-  onGuide,
-}: InstallButtonsProps) {
+/**
+ * Install through the vendor's own script, or the vendor's guide when there is no script. A running
+ * install offers its Cancel in Install's place, as T3 Code's "Cancel installation".
+ */
+export function InstallButtons(props: InstallButtonsProps) {
   const { t } = useTranslation();
+  const install = props.installing ? (
+    <Button size="small" onClick={props.onCancel}>
+      {t("settings.providers.cancelInstall")}
+    </Button>
+  ) : (
+    <Button kind="main" size="small" icon={Download} onClick={props.onInstall}>
+      {t("settings.providers.install")}
+    </Button>
+  );
   return (
     <>
-      {installable ? (
-        <Button kind="main" size="small" icon={Download} disabled={installing} onClick={onInstall}>
-          {installing ? t("settings.providers.installing") : t("settings.providers.install")}
-        </Button>
-      ) : null}
-      <Button size="small" icon={ExternalLink} onClick={onGuide}>
+      {props.installable ? install : null}
+      <Button size="small" icon={ExternalLink} onClick={props.onGuide}>
         {t("settings.providers.openGuide")}
       </Button>
     </>
@@ -172,6 +178,7 @@ interface ProviderDetailProps {
   readonly installing: boolean;
   readonly notice: ProviderNotice | undefined;
   readonly onInstall: () => void;
+  readonly onCancelInstall: () => void;
   readonly onGuide: () => void;
 }
 
@@ -200,6 +207,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
         installable={missing && provider.installable}
         installing={props.installing}
         onInstall={props.onInstall}
+        onCancel={props.onCancelInstall}
         onGuide={props.onGuide}
       />
     ) : undefined;

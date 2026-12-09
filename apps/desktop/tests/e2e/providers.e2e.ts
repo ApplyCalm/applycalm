@@ -402,11 +402,12 @@ async function select(page: Page, say: Say, id: ProviderId): Promise<void> {
   await shown(detailOf(page).getByRole("heading", { name: say(`settings.providers.names.${id}`) }));
 }
 
-/** The selected provider's Install says it is installing, and cannot be pressed again. */
+/** The selected provider's install offers its Cancel in place of Install, as T3 Code's does. */
 async function stillInstalling(page: Page, say: Say): Promise<void> {
-  const button = detailOf(page).getByRole("button", { name: say("settings.providers.installing") });
-  await shown(button);
-  assert.equal(await button.isDisabled(), true);
+  const button = (key: string) =>
+    detailOf(page).getByRole("button", { name: say(key), exact: true });
+  await shown(button("settings.providers.cancelInstall"));
+  assert.equal(await button("settings.providers.install").count(), 0);
 }
 
 void test("each Install the person starts stays on until its own script ends", LIMIT, async () => {

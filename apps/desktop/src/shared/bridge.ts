@@ -61,6 +61,7 @@ export const CHANNELS = {
   chooseCodexBinary: "settings:choose-codex-binary",
   getProviders: "settings:providers",
   installProvider: "settings:provider-install",
+  cancelProviderInstall: "settings:provider-install-cancel",
   openProviderGuide: "settings:provider-guide",
   signInCodex: "settings:codex-sign-in",
   cancelCodexSignIn: "settings:codex-sign-in-cancel",
@@ -289,6 +290,8 @@ export interface ApplyCalmBridge {
   readonly getProviders: () => Promise<ProvidersOverview>;
   /** Runs the vendor's own install script for provider `id`, then finds its tool again. */
   readonly installProvider: (id: ProviderId) => Promise<ProviderInstallResult>;
+  /** Ends provider `id`'s install, whose Install then answers cancelled. Nothing when none runs. */
+  readonly cancelProviderInstall: (id: ProviderId) => Promise<void>;
   /** Opens the vendor's install guide for provider `id` in the person's browser. */
   readonly openProviderGuide: (id: ProviderId) => Promise<void>;
   /** Starts Codex's own sign-in in `account`'s home, in the person's browser, and waits for it. */
