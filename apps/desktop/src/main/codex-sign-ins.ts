@@ -1,19 +1,27 @@
-// The one Codex sign-in at a time, as in T3 Code. Settings starts and cancels it, and Remove ends
-// every sign-in to the account it removes before it deletes that account's home.
+// The one Codex sign-in at a time, as in T3 Code. Settings starts and cancels it, copies its link
+// or opens it again, and Remove ends every sign-in to the account it removes before it deletes that
+// account's home.
 import type { CodexAccountRef } from "../shared/settings.ts";
 
 interface Running {
   readonly account: CodexAccountRef;
   readonly controller: AbortController;
   readonly finished: Promise<unknown>;
+  /** The link to the sign-in page, once Codex gave it. */
+  readonly link: () => string | undefined;
 }
 
 export interface CodexSignIns {
-  /** Runs a sign-in to `account`, or to the person's own Codex when null, ending the one before. */
+  /**
+   * Runs a sign-in to `account`, or to the person's own Codex when null, ending the one before.
+   * The sign-in `offer`s the link to its page once Codex gives it.
+   */
   readonly run: <T>(
     account: CodexAccountRef,
-    signIn: (signal: AbortSignal) => Promise<T>,
+    signIn: (signal: AbortSignal, offer: (link: string) => void) => Promise<T>,
   ) => Promise<T>;
+  /** The link of the sign-in running now, for Settings to copy or open again. None once cancelled. */
+  readonly link: () => string | undefined;
   /** The person's Cancel, or the window closing. */
   readonly cancel: () => void;
   /**
@@ -40,8 +48,11 @@ export function codexSignIns(): CodexSignIns {
         throw new Error(`Codex account ${account} is being removed.`);
       running?.controller.abort();
       const controller = new AbortController();
-      const finished = signIn(controller.signal);
-      const mine = { account, controller, finished };
+      let offered: string | undefined;
+      const finished = signIn(controller.signal, (link) => {
+        offered = link;
+      });
+      const mine = { account, controller, finished, link: () => offered };
       running = mine;
       unfinished.add(mine);
       try {
@@ -51,6 +62,7 @@ export function codexSignIns(): CodexSignIns {
         if (running === mine) running = undefined;
       }
     },
+    link: () => (running?.controller.signal.aborted === false ? running.link() : undefined),
     cancel: () => running?.controller.abort(),
     removing: async (account, remove) => {
       removals.set(account, (removals.get(account) ?? 0) + 1);

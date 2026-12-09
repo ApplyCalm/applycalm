@@ -16,9 +16,17 @@ export type ProviderNotice =
   | "signingInHint"
   | "signedInDone"
   | "signInCancelled"
-  | "signInFailed";
+  | "signInFailed"
+  | "signInPageNotOpened"
+  | "signInLinkCopied"
+  | "signInLinkNotCopied";
 
-const FAILURES: ReadonlySet<ProviderNotice> = new Set(["installFailed", "signInFailed"]);
+const FAILURES: ReadonlySet<ProviderNotice> = new Set([
+  "installFailed",
+  "signInFailed",
+  "signInPageNotOpened",
+  "signInLinkNotCopied",
+]);
 
 export function NoticeLine({
   notice,
@@ -36,6 +44,9 @@ export function NoticeLine({
     signedInDone: t("settings.providers.signedInDone"),
     signInCancelled: t("settings.providers.signInCancelled"),
     signInFailed: t("settings.providers.signInFailed"),
+    signInPageNotOpened: t("settings.providers.signInPageNotOpened"),
+    signInLinkCopied: t("settings.providers.signInLinkCopied"),
+    signInLinkNotCopied: t("settings.providers.signInLinkNotCopied"),
   };
   const failed = FAILURES.has(notice);
   return (

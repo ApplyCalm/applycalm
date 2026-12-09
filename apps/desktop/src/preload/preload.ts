@@ -24,6 +24,8 @@ import { parseProviderInstallResult, parseProvidersOverview } from "../shared/pr
 import {
   parseCodexBinaryChoice,
   parseCodexOverview,
+  parseCodexSignInLinkResult,
+  parseCodexSignInPage,
   parseCodexSignInResult,
   parseCodexStatus,
   parseConfirmedSites,
@@ -137,6 +139,15 @@ const bridge: ApplyCalmBridge = {
   signInCodex: async (account) =>
     parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodex, account)),
   cancelCodexSignIn: () => done(CHANNELS.cancelCodexSignIn),
+  onCodexSignInPage: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseCodexSignInPage(raw));
+    ipcRenderer.on(CHANNELS.codexSignInPage, receive);
+    return () => ipcRenderer.off(CHANNELS.codexSignInPage, receive);
+  },
+  openCodexSignIn: async () =>
+    parseCodexSignInLinkResult(await ipcRenderer.invoke(CHANNELS.openCodexSignIn)),
+  copyCodexSignInLink: async () =>
+    parseCodexSignInLinkResult(await ipcRenderer.invoke(CHANNELS.copyCodexSignInLink)),
   addCodexAccount: async (request) =>
     parseCodexAccountAdded(await ipcRenderer.invoke(CHANNELS.addCodexAccount, request)),
   renameCodexAccount: async (request) =>

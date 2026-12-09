@@ -153,3 +153,42 @@ void test("a quit with no sign-in running ends at once, and starts none after", 
   await signIns.quit();
   await assert.rejects(signIns.run(WORK, waiting([], "late")), { message: /quitting/ });
 });
+
+// Made-up sign-in links: Settings copies the link of the sign-in running now, or opens it again.
+const LINK = "https://auth.example.test/sign-in?state=made-up-1";
+const OTHER_LINK = "https://auth.example.test/sign-in?state=made-up-2";
+
+void test("the sign-in running now keeps the link Codex gave it, until it ends", async () => {
+  const signIns = codexSignIns();
+  const signedIn = Promise.withResolvers<string>();
+  const work = signIns.run(WORK, (_signal, offer) => {
+    offer(LINK);
+    return signedIn.promise;
+  });
+  assert.equal(signIns.link(), LINK);
+  signedIn.resolve("signedIn");
+  assert.equal(await work, "signedIn");
+  assert.equal(signIns.link(), undefined);
+});
+
+void test("a cancelled sign-in, or one a newer sign-in ended, leaves no link, though it is still ending", async () => {
+  const signIns = codexSignIns();
+  // Codex keeps the home a while after the cancel, until the test lets it go.
+  const letGo = Promise.withResolvers<void>();
+  const own = signIns.run(null, async (signal, offer) => {
+    offer(LINK);
+    await new Promise<unknown>((aborted) => signal.addEventListener("abort", aborted));
+    await letGo.promise;
+    offer(OTHER_LINK);
+    return "cancelled";
+  });
+  signIns.cancel();
+  assert.equal(signIns.link(), undefined);
+  const work = signIns.run(WORK, waiting([], "work"));
+  letGo.resolve();
+  assert.equal(await own, "cancelled");
+  // The newer sign-in has no link yet, and the one before it cannot give it one.
+  assert.equal(signIns.link(), undefined);
+  signIns.cancel();
+  assert.equal(await work, "cancelled");
+});

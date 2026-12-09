@@ -1,5 +1,6 @@
 // Shared schemas for Settings Codex setup, confirmed employer sites, diagnostics, and workspace export.
 import { Schema } from "effect";
+import { CodexAccountRefSchema } from "./settings.ts";
 
 export const CodexStatusSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("ready"), version: Schema.String }),
@@ -46,6 +47,25 @@ export const CodexSignInResultSchema = Schema.Union([
 ]);
 export type CodexSignInResult = typeof CodexSignInResultSchema.Type;
 export const parseCodexSignInResult = Schema.decodeUnknownSync(CodexSignInResultSchema);
+
+/** Codex gave `account`'s sign-in its page, which did or did not open. The link stays in main. */
+export const CodexSignInPageSchema = Schema.Struct({
+  account: CodexAccountRefSchema,
+  opened: Schema.Boolean,
+});
+export type CodexSignInPage = typeof CodexSignInPageSchema.Type;
+export const parseCodexSignInPage = Schema.decodeUnknownSync(CodexSignInPageSchema);
+
+/** What became of the sign-in's link: no sign-in has one once it ended or was cancelled. */
+export const CodexSignInLinkResultSchema = Schema.Literals([
+  "opened",
+  "notOpened",
+  "copied",
+  "notCopied",
+  "ended",
+]);
+export type CodexSignInLinkResult = typeof CodexSignInLinkResultSchema.Type;
+export const parseCodexSignInLinkResult = Schema.decodeUnknownSync(CodexSignInLinkResultSchema);
 
 export const CodexBinaryChoiceSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("chosen"), path: Schema.String }),
