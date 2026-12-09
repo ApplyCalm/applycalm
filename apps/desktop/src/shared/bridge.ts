@@ -44,6 +44,8 @@ import type { ProviderId, ProviderInstallResult, ProvidersOverview } from "./pro
 import type {
   CodexBinaryChoice,
   CodexOverview,
+  CodexSignInLinkResult,
+  CodexSignInPage,
   CodexSignInResult,
   CodexStatus,
   ConfirmedSite,
@@ -62,6 +64,9 @@ export const CHANNELS = {
   openProviderGuide: "settings:provider-guide",
   signInCodex: "settings:codex-sign-in",
   cancelCodexSignIn: "settings:codex-sign-in-cancel",
+  codexSignInPage: "settings:codex-sign-in-page",
+  openCodexSignIn: "settings:codex-sign-in-open",
+  copyCodexSignInLink: "settings:codex-sign-in-copy",
   addCodexAccount: "settings:codex-account-add",
   renameCodexAccount: "settings:codex-account-rename",
   removeCodexAccount: "settings:codex-account-remove",
@@ -290,6 +295,12 @@ export interface ApplyCalmBridge {
   readonly signInCodex: (account: CodexAccountRef) => Promise<CodexSignInResult>;
   /** Cancels an active Codex sign-in flow. */
   readonly cancelCodexSignIn: () => Promise<void>;
+  /** Hears that Codex gave a sign-in its page, and whether the person's browser opened it. */
+  readonly onCodexSignInPage: (listener: (page: CodexSignInPage) => void) => () => void;
+  /** Opens the sign-in's page in the person's browser again. */
+  readonly openCodexSignIn: () => Promise<CodexSignInLinkResult>;
+  /** Copies the link to the sign-in's page, for the person to open it in a browser of their own. */
+  readonly copyCodexSignInLink: () => Promise<CodexSignInLinkResult>;
   /** Adds a Codex account by name, with a home ApplyCalm makes or one the person names. */
   readonly addCodexAccount: (request: CodexAccountAdd) => Promise<CodexAccountAdded>;
   readonly renameCodexAccount: (request: CodexAccountRename) => Promise<Settings>;

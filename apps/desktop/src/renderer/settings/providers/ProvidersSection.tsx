@@ -57,6 +57,8 @@ export interface ProvidersSectionProps {
   readonly savedSpeed: string;
   /** The row whose sign-in runs: "codex" for the person's own, or an account's id. */
   readonly signingIn: string | undefined;
+  /** The row whose sign-in Codex gave its page, which the person can open again or copy. */
+  readonly signInPage: string | undefined;
   /** The providers whose Install this page started and that have not ended. */
   readonly installing: ReadonlySet<ProviderId>;
   /** What each row last said, by the row's key. */
@@ -157,6 +159,7 @@ function CodexPage(props: ProvidersSectionProps & { readonly account: CodexAccou
       savedEffort={props.savedEffort}
       savedSpeed={props.savedSpeed}
       busy={busy}
+      signInPage={busy === "signingIn" && props.signInPage === key}
       notice={props.notices[key]}
       place={{
         account,

@@ -1,8 +1,8 @@
 import type { TFunction } from "i18next";
-import { LogIn } from "lucide-react";
+import { Copy, ExternalLink, LogIn } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@applycalm/ui";
+import { Button, IconButton } from "@applycalm/ui";
 import type { ProviderOverview } from "../../../shared/providers.ts";
 import type { CodexAccount, CodexAccountAdd } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
@@ -46,6 +46,10 @@ function useCodexWords(provider: ProviderOverview, codex: CodexView, savedPath: 
 export interface CodexActions {
   readonly onSignIn: () => void;
   readonly onCancelSignIn: () => void;
+  /** Opens the running sign-in's page in the person's browser again. */
+  readonly onOpenSignIn: () => void;
+  /** Copies the running sign-in's link, for a browser the person opens it in. */
+  readonly onCopySignInLink: () => void;
   readonly onInstall: () => void;
   readonly onGuide: () => void;
   readonly onPickModel: (model: string) => void;
@@ -82,6 +86,8 @@ interface CodexDetailProps {
   readonly savedEffort: string;
   readonly savedSpeed: string;
   readonly busy: CodexBusy;
+  /** Whether Codex gave this page's sign-in its page, which the person can open again or copy. */
+  readonly signInPage: boolean;
   readonly notice: ProviderNotice | undefined;
   readonly place: AccountPlace;
   readonly actions: CodexActions;
@@ -90,10 +96,25 @@ interface CodexDetailProps {
 function statusControl(t: TFunction, props: CodexDetailProps): ReactNode {
   const { provider, codex, busy, actions } = props;
   if (busy === "signingIn") {
+    // As T3 Code's: for a page that did not open, or that the person closed.
     return (
-      <Button size="small" onClick={actions.onCancelSignIn}>
-        {t("settings.providers.cancelSignIn")}
-      </Button>
+      <>
+        {props.signInPage ? (
+          <>
+            <Button size="small" icon={ExternalLink} onClick={actions.onOpenSignIn}>
+              {t("settings.providers.openSignIn")}
+            </Button>
+            <IconButton
+              icon={Copy}
+              name={t("settings.providers.copySignInLink")}
+              onClick={actions.onCopySignInLink}
+            />
+          </>
+        ) : null}
+        <Button size="small" onClick={actions.onCancelSignIn}>
+          {t("settings.providers.cancelSignIn")}
+        </Button>
+      </>
     );
   }
   if (codexStatus(codex) === "missing") {

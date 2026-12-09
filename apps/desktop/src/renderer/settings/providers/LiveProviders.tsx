@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId } from "../../../shared/providers.ts";
-import type { CodexSignInResult } from "../../../shared/settings-info.ts";
+import type { CodexSignInLinkResult, CodexSignInResult } from "../../../shared/settings-info.ts";
 import { nextElapsedRead } from "../../format.ts";
 import { latestMoves, latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
@@ -116,23 +116,64 @@ async function signIn(account: string | null, show: ShowCodex, notify: Notify): 
   }
 }
 
+const LINK_NOTICES: Record<CodexSignInLinkResult, ProviderNotice | undefined> = {
+  opened: "signingInHint",
+  notOpened: "signInPageNotOpened",
+  copied: "signInLinkCopied",
+  notCopied: "signInLinkNotCopied",
+  // The sign-in's own end says how it ended.
+  ended: undefined,
+};
+
 /** Codex's own sign-in, in the person's browser, in the home of the Codex it signs in to. */
 function useSignIn(show: ShowCodex, notify: Notify) {
   const [signingIn, setSigningIn] = useState<string | undefined>(undefined);
+  const [signInPage, setSignInPage] = useState<string | undefined>(undefined);
+  // The row whose sign-in runs now. The page Codex gave a sign-in cancelled since says nothing.
+  const running = useRef<string | undefined>(undefined);
   // A sign-in main cancelled for a newer one ends after that one starts, and leaves it shown.
   const [moves] = useState(latestMoves);
+  useEffect(
+    () =>
+      window.applycalm.onCodexSignInPage((page) => {
+        const key = page.account ?? "codex";
+        if (key !== running.current) return;
+        setSignInPage(key);
+        notify(key, page.opened ? "signingInHint" : "signInPageNotOpened");
+      }),
+    [notify],
+  );
   const onSignIn = useCallback(
     (account: string | null) => {
       const leads = moves.begin();
-      setSigningIn(account ?? "codex");
+      running.current = account ?? "codex";
+      setSigningIn(running.current);
+      setSignInPage(undefined);
       void signIn(account, show, notify).finally(() => {
-        if (leads()) setSigningIn(undefined);
+        if (!leads()) return;
+        running.current = undefined;
+        setSigningIn(undefined);
+        setSignInPage(undefined);
       });
     },
     [moves, show, notify],
   );
+  // An answer speaks for the sign-in the person pressed for, while it still runs.
+  const told = useCallback(
+    async (asked: Promise<CodexSignInLinkResult>) => {
+      const key = running.current;
+      const notice = LINK_NOTICES[await asked];
+      if (key !== undefined && key === running.current && notice !== undefined) notify(key, notice);
+    },
+    [notify],
+  );
+  const onOpenSignIn = useCallback(() => void told(window.applycalm.openCodexSignIn()), [told]);
+  const onCopySignInLink = useCallback(
+    () => void told(window.applycalm.copyCodexSignInLink()),
+    [told],
+  );
   const onCancelSignIn = useCallback(() => void window.applycalm.cancelCodexSignIn(), []);
-  return { signingIn, onSignIn, onCancelSignIn };
+  return { signingIn, signInPage, onSignIn, onCancelSignIn, onOpenSignIn, onCopySignInLink };
 }
 
 async function browse(state: SettingsState): Promise<void> {
@@ -184,6 +225,7 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
       savedEffort={settings.codexEffort ?? ""}
       savedSpeed={settings.codexServiceTier ?? ""}
       signingIn={signIns.signingIn}
+      signInPage={signIns.signInPage}
       installing={installs.installing}
       notices={notices}
       actions={{
@@ -196,6 +238,8 @@ function CheckedProviders({ state, selected, selectedAccount }: LiveProvidersPro
         onGuide: installs.onGuide,
         onSignIn: signIns.onSignIn,
         onCancelSignIn: signIns.onCancelSignIn,
+        onOpenSignIn: signIns.onOpenSignIn,
+        onCopySignInLink: signIns.onCopySignInLink,
         onPickModel: (model) => state.choose({ codexModel: model }),
         onPickEffort: (codexEffort) => state.choose({ codexEffort }),
         onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),

@@ -23,6 +23,8 @@ interface Variant {
   readonly notice?: ProviderNotice;
   readonly installing?: boolean;
   readonly signingIn?: boolean;
+  /** Whether Codex gave the sign-in its page, which the person can open again or copy. */
+  readonly signInPage?: boolean;
   /** Whether Maya's other Codex accounts show, with Work running her applications. */
   readonly accounts?: boolean;
   /** Whether Maya saved a model and a reasoning level of her own for Codex. */
@@ -38,7 +40,15 @@ const VARIANTS: Readonly<Record<string, Variant>> = {
     read: PROVIDERS,
     codex: CODEX_SIGNED_OUT,
     signingIn: true,
+    signInPage: true,
     notice: "signingInHint",
+  },
+  "sign-in-not-opened": {
+    read: PROVIDERS,
+    codex: CODEX_SIGNED_OUT,
+    signingIn: true,
+    signInPage: true,
+    notice: "signInPageNotOpened",
   },
   nothing: { read: NO_PROVIDERS, codex: CODEX_MISSING },
   installing: {
@@ -73,6 +83,8 @@ const ACTIONS: ProvidersActions = {
   onGuide: nothing,
   onSignIn: nothing,
   onCancelSignIn: nothing,
+  onOpenSignIn: nothing,
+  onCopySignInLink: nothing,
   onPickModel: nothing,
   onPickEffort: nothing,
   onPickSpeed: nothing,
@@ -116,6 +128,7 @@ export function PreviewProviders({
       savedEffort={variant.custom === true ? "high" : ""}
       savedSpeed=""
       signingIn={variant.signingIn === true ? key : undefined}
+      signInPage={variant.signInPage === true ? key : undefined}
       installing={new Set(variant.installing === true ? [id] : [])}
       notices={notices}
       actions={ACTIONS}

@@ -46,6 +46,7 @@ const SCREENS: readonly (readonly [string, ProviderId, Status])[] = [
   ["settings/pi", "pi", "missing"],
   ["settings/codex/signed-out", "codex", "signedOut"],
   ["settings/codex/signing-in", "codex", "signedOut"],
+  ["settings/codex/sign-in-not-opened", "codex", "signedOut"],
   ["settings/codex/nothing", "codex", "missing"],
   ["settings/claude/installing", "claude", "missing"],
   ["settings/kiro/install-failed", "kiro", "missing"],
@@ -309,6 +310,38 @@ void test(
       assert.equal(await browse.isDisabled(), true);
       const path = detail.getByRole("textbox", { name: say("settings.providers.pathLabel") });
       assert.equal(await path.isDisabled(), true);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a sign-in offers its page again and its link once Codex gave it, and says when the page did not open",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const app = await startApp(freshFolder("providers-sign-in-link"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      const status = detailOf(app.page).locator("[data-part=status]");
+      const open = status.getByRole("button", { name: say("settings.providers.openSignIn") });
+      const copy = status.getByRole("button", { name: say("settings.providers.copySignInLink") });
+      await openScreen(app.page, "settings/codex/signed-out");
+      await shown(status.getByRole("button", { name: say("settings.providers.signIn") }));
+      assert.equal(await open.count(), 0);
+      assert.equal(await copy.count(), 0);
+      await openScreen(app.page, "settings/codex/signing-in");
+      await shown(open);
+      await shown(copy);
+      await shown(status.getByRole("status").getByText(say("settings.providers.signingInHint")));
+      await openScreen(app.page, "settings/codex/sign-in-not-opened");
+      const notOpened = say("settings.providers.signInPageNotOpened");
+      await shown(status.getByRole("alert").getByText(notOpened));
+      await shown(copy);
+      await shown(status.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
     } finally {
       await app.close();
     }

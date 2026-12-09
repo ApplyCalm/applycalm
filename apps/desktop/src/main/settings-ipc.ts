@@ -9,6 +9,8 @@ import { PROVIDER_IDS, ProviderIdSchema } from "../shared/providers.ts";
 import { type CodexAccountRef, CodexAccountRefSchema, type Settings } from "../shared/settings.ts";
 import {
   type CodexBinaryChoice,
+  type CodexSignInLinkResult,
+  type CodexSignInPage,
   type CodexSignInResult,
   type CodexStatus,
   type ExportResult,
@@ -54,6 +56,32 @@ function codexConfig(services: SettingsInfoServices) {
   return { binaryPath: found?.path ?? null, configuredPath, selectedModel };
 }
 
+// A failure to open or copy says only that, since its words may hold the link.
+const opened = (link: string) =>
+  shell.openExternal(link).then(
+    () => true,
+    () => false,
+  );
+const copied = (link: string) =>
+  clipboard.writeText(link).then(
+    () => true,
+    () => false,
+  );
+
+/** Settings copies the running sign-in's link or opens it again. The page never holds the link. */
+function serveCodexSignInLink(window: BrowserWindow, signIns: CodexSignIns): void {
+  handle(window, CHANNELS.openCodexSignIn, Schema.Undefined, async () => {
+    const link = signIns.link();
+    if (link === undefined) return "ended" satisfies CodexSignInLinkResult;
+    return (await opened(link)) ? "opened" : ("notOpened" satisfies CodexSignInLinkResult);
+  });
+  handle(window, CHANNELS.copyCodexSignInLink, Schema.Undefined, async () => {
+    const link = signIns.link();
+    if (link === undefined) return "ended" satisfies CodexSignInLinkResult;
+    return (await copied(link)) ? "copied" : ("notCopied" satisfies CodexSignInLinkResult);
+  });
+}
+
 function serveCodexSignIn(
   window: BrowserWindow,
   services: SettingsInfoServices,
@@ -63,12 +91,17 @@ function serveCodexSignIn(
   window.once("closed", signIns.cancel);
   handle(window, CHANNELS.cancelCodexSignIn, Schema.Undefined, signIns.cancel);
   handle(window, CHANNELS.signInCodex, CodexAccountRefSchema, async (account) => {
-    const outcome = await signIns.run(account, (signal) =>
+    const outcome = await signIns.run(account, (signal, offer) =>
       runCodexSignIn({
         binaryPath: codexConfig(services).binaryPath,
         env: envOf(services, account),
         runsDir: services.runsDir,
-        openBrowser: (url) => shell.openExternal(url),
+        // A page that did not open leaves the sign-in waiting, for the person to copy its link.
+        openBrowser: async (link) => {
+          offer(link);
+          const page: CodexSignInPage = { account, opened: await opened(link) };
+          if (!window.isDestroyed()) window.webContents.send(CHANNELS.codexSignInPage, page);
+        },
         signal,
       }),
     );
@@ -100,6 +133,7 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
     },
   );
   serveCodexSignIn(window, services, overview);
+  serveCodexSignInLink(window, services.signIns);
 }
 
 /** Serves every provider's check, its vendor's install script and its guide. */
