@@ -72,6 +72,7 @@
       "installFailed": "The install did not finish. Open the guide to install it yourself.",
       "openGuide": "Open guide",
       "signIn": "Sign in",
+      "changeAccount": "Change account",
       "cancelSignIn": "Cancel sign-in",
       "openSignIn": "Open sign-in page",
       "copySignInLink": "Copy sign-in link",

@@ -48,6 +48,7 @@ const SCREENS: readonly (readonly [string, ProviderId, Status])[] = [
   ["settings/codex/signing-in", "codex", "signedOut"],
   ["settings/codex/sign-in-page", "codex", "signedOut"],
   ["settings/codex/sign-in-not-opened", "codex", "signedOut"],
+  ["settings/codex/changing-account", "codex", "ready"],
   ["settings/codex/nothing", "codex", "missing"],
   ["settings/claude/installing", "claude", "missing"],
   ["settings/kiro/install-failed", "kiro", "missing"],
@@ -318,7 +319,7 @@ void test(
 );
 
 void test(
-  "a sign-in offers its page again and its link once Codex gave it, and says when the page did not open",
+  "a signed-in Codex offers Change account, and a sign-in offers its page again and its link once Codex gave it, and says when the page did not open",
   LIMIT,
   async () => {
     const say = messagesOf("en");
@@ -330,10 +331,14 @@ void test(
       const status = detailOf(app.page).locator("[data-part=status]");
       const open = status.getByRole("button", { name: say("settings.providers.openSignIn") });
       const copy = status.getByRole("button", { name: say("settings.providers.copySignInLink") });
+      const signIn = status.getByRole("button", { name: say("settings.providers.signIn") });
+      const change = status.getByRole("button", { name: say("settings.providers.changeAccount") });
+      await openScreen(app.page, "settings");
+      await shown(change);
+      assert.equal(await signIn.count(), 0);
       await openScreen(app.page, "settings/codex/signed-out");
-      await shown(status.getByRole("button", { name: say("settings.providers.signIn") }));
-      assert.equal(await open.count(), 0);
-      assert.equal(await copy.count(), 0);
+      await shown(signIn);
+      assert.deepEqual([await open.count(), await copy.count(), await change.count()], [0, 0, 0]);
       const hint = status.getByRole("status").getByText(say("settings.providers.signingInHint"));
       await openScreen(app.page, "settings/codex/signing-in");
       await shown(hint);
@@ -349,6 +354,9 @@ void test(
       await shown(status.getByRole("alert").getByText(notOpened));
       await shown(copy);
       await shown(status.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
+      await openScreen(app.page, "settings/codex/changing-account");
+      await shown(open);
+      assert.equal(await change.count(), 0);
     } finally {
       await app.close();
     }

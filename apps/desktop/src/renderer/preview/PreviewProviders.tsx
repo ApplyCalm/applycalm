@@ -56,6 +56,13 @@ const VARIANTS: Readonly<Record<string, Variant>> = {
     signInPage: true,
     notice: "signInPageNotOpened",
   },
+  "changing-account": {
+    read: PROVIDERS,
+    codex: CODEX,
+    signingIn: true,
+    signInPage: true,
+    notice: "signingInHint",
+  },
   nothing: { read: NO_PROVIDERS, codex: CODEX_MISSING },
   installing: {
     read: NO_PROVIDERS,
