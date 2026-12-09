@@ -248,7 +248,7 @@ void test("a drawn state of a run opens on its newest entry", LIMIT, async () =>
     await page.evaluate(readBack, 100);
     await shown(toEnd);
     await openScreen(page, "workspace/kestrel/reading");
-    await shown(page.getByRole("button", { name: say("composer.stop") }));
+    await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }));
     assert.equal(await toEnd.count(), 0);
     assert.equal(await page.evaluate(atEnd), true);
   } finally {

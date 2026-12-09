@@ -354,7 +354,7 @@ void test(
       await personClicks(tab, "#phone");
       // The field took the focus, so the app saw the click before the person's Stop below.
       await shownWhen(tab, () => document.activeElement?.id === "phone");
-      await page.getByRole("button", { name: say("composer.stop") }).click();
+      await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
       await untilEnded(page, "ended: byPerson");
       assert.equal(await page.getByText(say("run.ended.tookControl")).count(), 0);
       const [application] = await page.evaluate(() => window.applycalm.listApplications());

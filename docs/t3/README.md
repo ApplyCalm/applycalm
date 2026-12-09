@@ -118,6 +118,8 @@ Attachments (Next 134) are built on `t3-attach-deliver` and `t3-attach-box`, for
 
 The thread's smaller parts (Next 135) are built on `t3-thread-parts`, for the eight Phase 1 rows `timeline.md` owed there. Six are built, four of them with a difference: "Scroll to end" goes there in a smooth move, the header's title keeps to one line, a step opens when its line cuts its detail, a run in progress keeps its spinner, and a change of agent is a divider in the feed's middle, which names what changed alone inside one account. The two rows about what a tool gave back are not built. ApplyCalm keeps none of it, and keeping it is asked of the owner (PROGRESS, Next 157). The scan's example for a change of effort was corrected against `V2LifecycleRow.tsx`.
 
+Five more rows of `timeline.md` (Next 135) are built on `t3-thread-look`, three of them with a difference. A run stands open while it works and folds when it ends. A run the person stopped reads "You stopped after" and stays open until a newer run starts. Messages sent one after another flatten the end corners between them, at the feed's own gap. A long message is cut with a fade over "Show full message", and find opens it to reach a match. The scan's row for the cut was corrected against `useTallEnoughToFold.ts`: T3 Code cuts a message only from 22rem.
+
 The turn rail (Next 133) is built on `t3-rail`. All 10 of its rows in `timeline.md` §16 are built, and four of them differ: what a mark stands for, the strips in view at rest, the preview's words and how the step buttons show.
 
 ## The browser in dark mode

@@ -84,7 +84,9 @@ async function turnAtWork(
   const say = messagesOf("en");
   try {
     await send(app.page, say, link);
-    await shown(app.page.getByRole("button", { name: say("composer.stop") }), { timeout: STEP_MS });
+    await shown(app.page.getByRole("button", { name: say("composer.stop"), exact: true }), {
+      timeout: STEP_MS,
+    });
     return { app, userData, id: Number(shownId(app.page)) };
   } catch (error) {
     await app.close();

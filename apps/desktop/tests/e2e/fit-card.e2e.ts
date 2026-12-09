@@ -169,7 +169,9 @@ const BOARD_TURN = {
 
 /** Stops the turn at work with the composer's Stop, then presses Try again on the note. */
 async function stopThenTryAgain(page: Page, say: Say): Promise<void> {
-  await page.getByRole("button", { name: say("composer.stop") }).click({ timeout: STEP_MS });
+  await page
+    .getByRole("button", { name: say("composer.stop"), exact: true })
+    .click({ timeout: STEP_MS });
   await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
   await page.getByRole("button", { name: say("run.tryAgain") }).click();
 }

@@ -1,5 +1,6 @@
 // How the feed keeps its place: on its newest entry until the person reads back, still while
 // find holds it, and at the entry a mark of the rail goes to.
+import { createContext } from "react";
 import { roomAbove } from "./rail-view.ts";
 
 // Within this distance of the end the feed follows its newest entry, as T3 Code's timeline does.
@@ -15,8 +16,16 @@ export interface Followed {
   readonly hold: (on: boolean) => void;
   /** Brings `entry` under the feed's top and stops following, as a press on the rail asks. */
   readonly goTo: (entry: Element) => void;
+  /**
+   * The person's press is about to change an entry's size. The feed stays where they pressed
+   * for that change, and follows on only if its end is still within reach.
+   */
+  readonly keep: () => void;
   readonly stop: () => void;
 }
+
+/** `keep` of the feed an entry is in, for a button of the entry that changes its size. */
+export const KeepPlace = createContext<() => void>(() => undefined);
 
 /** Where the feed stands with `entry` under its top, clear of the find bar when that is open. */
 function placeOf(feed: HTMLElement, entry: Element): number {
@@ -69,7 +78,12 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
     if (now.going || (!now.held && now.following && feed.scrollTop === placed)) return;
     follow(feed.scrollHeight - feed.scrollTop - feed.clientHeight <= FOLLOW_PX);
   };
-  return { now, anchor, follow, toEnd, read };
+  // After a change the person's press made, the feed is where they left it, whatever toEnd did.
+  const keep = () => {
+    placed = undefined;
+    read();
+  };
+  return { now, anchor, follow, toEnd, read, keep };
 }
 
 /**
@@ -129,6 +143,36 @@ function stopOf(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof press
 }
 
 /**
+ * Answers each change of the feed's size: a feed that follows goes to its end, and one that
+ * does not reads its place again, as a taller window or a folded run can bring the end into view
+ * with no scroll. After `keep`, the next change is of the person's own press, and moves nothing.
+ */
+function sizesOf(feed: HTMLElement, place: ReturnType<typeof placeIn>) {
+  const { now, toEnd, read } = place;
+  let kept = false;
+  const sizes = new ResizeObserver(() => {
+    if (kept) place.keep();
+    else if (now.following && !now.held) toEnd();
+    else read();
+    kept = false;
+  });
+  sizes.observe(feed);
+  for (const child of feed.children) sizes.observe(child);
+  return {
+    keep: () => {
+      kept = true;
+      // A press that changes no size leaves nothing to keep, and the next entry is followed.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          kept = false;
+        }),
+      );
+    },
+    stop: () => sizes.disconnect(),
+  };
+}
+
+/**
  * Keeps the feed on its newest entry as it grows, until the person scrolls back from it, and
  * tells `onFollow` each time that changes.
  */
@@ -160,11 +204,7 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
     ends.scrolled();
     read();
   };
-  // A taller window or a folded run can bring the end into view with no scroll, so a feed that
-  // does not follow reads its place again.
-  const sizes = new ResizeObserver(() => (now.following && !now.held ? toEnd() : read()));
-  sizes.observe(feed);
-  for (const child of feed.children) sizes.observe(child);
+  const sizes = sizesOf(feed, place);
   feed.addEventListener("scroll", scrolled);
   feed.addEventListener("scrollend", arrive);
   feed.addEventListener("wheel", stopMove, { passive: true });
@@ -192,8 +232,9 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
       send(() => placeOf(feed, entry), false, now.going ? moves() : "instant");
       if (!now.going) read();
     },
+    keep: sizes.keep,
     stop: () => {
-      sizes.disconnect();
+      sizes.stop();
       feed.removeEventListener("scroll", scrolled);
       feed.removeEventListener("scrollend", arrive);
       feed.removeEventListener("wheel", stopMove);

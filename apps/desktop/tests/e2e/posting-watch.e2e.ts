@@ -141,7 +141,7 @@ void test(
     try {
       const { page } = app;
       await send(page, say, posting);
-      const stop = page.getByRole("button", { name: say("composer.stop") });
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
       await shown(stop, { timeout: STEP_MS });
       forms.closePosting(posting);
       await openAgain(page);

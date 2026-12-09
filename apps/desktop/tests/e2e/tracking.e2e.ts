@@ -180,7 +180,9 @@ void test(
     try {
       const { page } = app;
       await send(page, say, LINK);
-      await shown(page.getByRole("button", { name: say("composer.stop") }), { timeout: STEP_MS });
+      await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }), {
+        timeout: STEP_MS,
+      });
       const id = shownId(page);
       await moveTo(page, "header", say, "archived");
       const record = await recordOf(page);
