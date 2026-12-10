@@ -49,7 +49,7 @@ async function addressOf(link: ElementHandle): Promise<string | undefined> {
 }
 
 // Links are looked up this many at a time, so each one's time limit starts near its own turn.
-const BATCH = 100;
+export const BATCH = 100;
 
 /** Each link of `tree` with its address, or nothing when one of them went while it was read. */
 export async function linksOf(

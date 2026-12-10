@@ -13,7 +13,7 @@ const ToolFailure = Schema.Struct({ message: Schema.String });
 
 const BrowserSnapshot = Tool.make("ac_browser_snapshot", {
   description:
-    "Read the page the application's tab shows, as an accessibility tree: one line per element, with its role, its name and a ref, such as e12, or f1e3 for an element in a frame. Read again after the page changes. Fails when the tab shows no page, when the page keeps changing while it is read, and when the page gives no read within 10 seconds.",
+    "Read the page the application's tab shows, as an accessibility tree: one line per element, with its role, its name and a ref, such as e12, or f1e3 for an element in a frame. A field for a government ID, a date of birth, bank details or a password shows [hidden] for what is in it, and a list or a box of that kind shows no choice: only the person fills those. Read again after the page changes. Fails when the tab shows no page, when the page keeps changing while it is read, and when the page gives no read within 10 seconds.",
   parameters: Tool.EmptyParams,
   success: Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String }),
   failure: ToolFailure,

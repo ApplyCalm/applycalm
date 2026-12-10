@@ -7,9 +7,19 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
-import { fakeHarnessFile, LIMIT, shown, watchFront } from "./app.ts";
+import { fakeHarnessFile, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { choose, handoff, press, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import {
+  browserBar,
+  choose,
+  handoff,
+  press,
+  read,
+  tabPage,
+  toFill,
+  turnsIn,
+  type,
+} from "./fill-steps.ts";
 import { heard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -119,6 +129,50 @@ void test(
         return [SECRET, PASSPORT, CARD].some((value) => bytes.includes(value));
       });
       assert.deepEqual(kept, []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+const FILL_YOURS = "I filled your first name. Please fill the rest, then Hand back.";
+const READY = "Every field is filled. Read the form, then press Send.";
+const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
+const treeOf = (reply: unknown) => Schema.decodeUnknownSync(Read)(reply).structuredContent.tree;
+
+void test(
+  "what the person puts in a field only they fill stays out of the agent's next read, and the agent's own value shows",
+  LIMIT,
+  async () => {
+    const turns = [
+      { calls: [read, type("First name", "Rana"), handoff("sensitive_field", FILL_YOURS)] },
+      { calls: [read, handoff("ready_to_submit", READY)] },
+    ];
+    const app = await appWith("fill-person-values", "en", turnsIn("en", FORM, turns));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toFill(page, say, FORM, "handoff");
+      await shown(page.getByText(FILL_YOURS));
+      const tab = tabPage(app, FORM);
+      await tab.locator("[name=year]").fill("1990");
+      await tab.locator("[name=day]").selectOption("14");
+      await tab.locator("#secret").fill(SECRET);
+      await tab.locator("#passport").fill(PASSPORT);
+      await tab.locator("#card").fill(CARD);
+      await browserBar(page)
+        .getByRole("button", { name: say("browser.handBack") })
+        .click();
+      await shown(page.getByText(READY), { timeout: STEP_MS });
+      const tree = treeOf(heard(app.userData, "ac_browser_snapshot").at(-1));
+      for (const value of ["1990", SECRET, PASSPORT, CARD]) assert.ok(!tree.includes(value), value);
+      assert.match(tree, /spinbutton "Year" \[ref=e\d+\]: \[hidden\]/);
+      assert.match(tree, /option "14"$/m);
+      assert.match(tree, /textbox "Secret" \[ref=e\d+\]: \[hidden\]/);
+      assert.match(tree, /textbox "Number" \[ref=e\d+\]: \[hidden\]/);
+      // The person typed in the card last, so it holds the focus.
+      assert.match(tree, /textbox "Card" \[active\] \[ref=e\d+\]: \[hidden\]/);
+      assert.match(tree, /textbox "First name" \[ref=e\d+\]: Rana/);
     } finally {
       await app.close();
     }

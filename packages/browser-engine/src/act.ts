@@ -4,6 +4,7 @@
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 import type { ElementHandle, Page } from "playwright-core";
+import { controlOf } from "./control.ts";
 import type { Seen } from "./elements.ts";
 import { type Act, type ActRefusal, decideAct, type Element as Control } from "./guard/act.ts";
 import { withElement } from "./links.ts";
@@ -100,34 +101,9 @@ interface FocusNode {
 }
 
 interface PageNode extends FocusNode {
-  readonly nodeName: string;
   /** The page the node is in, whose focus the engine follows down through open shadow roots. */
   readonly ownerDocument: { readonly activeElement: FocusNode | null } | null;
-  readonly form?: unknown;
   readonly options?: ArrayLike<{ readonly value: string; readonly label: string }>;
-}
-
-/**
- * What the guard reads of an element: the read's role, name and groups, and its tag, type,
- * autocomplete, placeholder and form.
- */
-async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
-  const { tag, inForm } = await element.evaluate((node: PageNode) => ({
-    tag: node.nodeName,
-    // The form a control belongs to, by its form attribute or the form around it.
-    inForm: node.form !== undefined && node.form !== null,
-  }));
-  const type = await element.getAttribute("type");
-  const autocomplete = await element.getAttribute("autocomplete");
-  const placeholder = await element.getAttribute("placeholder");
-  return {
-    ...seen,
-    tag,
-    inForm,
-    ...(type === null ? {} : { type }),
-    ...(autocomplete === null ? {} : { autocomplete }),
-    ...(placeholder === null ? {} : { placeholder }),
-  };
 }
 
 type ElementAct = Exclude<Act, { kind: "scroll" }>;

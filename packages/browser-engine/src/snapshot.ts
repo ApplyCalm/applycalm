@@ -8,6 +8,7 @@ import { linksOf } from "./links.ts";
 import { childrenOf } from "./child-tabs.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
+import { hideValues } from "./values.ts";
 
 export interface Snapshot {
   readonly address: string;
@@ -171,8 +172,11 @@ const framesOf = (tab: Page) =>
  */
 async function readOnce(tab: Page): Promise<Read | undefined> {
   const frames = framesOf(tab);
-  const tree = await tab.ariaSnapshot({ mode: "ai" });
+  const shown = await tab.ariaSnapshot({ mode: "ai" });
   if (framesOf(tab) !== frames) return undefined;
+  // What the person put in a field only they fill is hidden before anything uses the read.
+  const tree = await hideValues(tab, shown);
+  if (tree === undefined) return undefined;
   const links = await linksOf(tab, tree);
   // The tab may have left its page while it was read.
   const address = tab.url();
