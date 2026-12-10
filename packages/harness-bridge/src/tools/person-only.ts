@@ -87,9 +87,10 @@ const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/gu;
 const ENDING = /[\s?؟.!:;,،؛]+$/u;
 /** `text` with no end mark, as "Number" of "Number?". */
 const unended = (text: string): string => text.replace(ENDING, "");
-// A heading's end mark, as "Card details?" heads the lines below. A full stop ends a sentence, as
-// "Managed the client's account." does, so it ends a heading only of a name's few words.
-const HEADING_END = /[\s?؟:]+$/u;
+// A heading's end mark, as "Card details?" or "Your card details!" heads the lines below. A full
+// stop ends a sentence, as "Managed the client's account." does, so it ends a heading only of a
+// name's few words.
+const HEADING_END = /[\s?؟:!]+$/u;
 /** `text` with no heading's end mark, as "Card details" of "Card details?". */
 const unheaded = (text: string): string => text.replace(HEADING_END, "");
 // How many words a heading has at most, as a long line asks or tells and names no group, and how
