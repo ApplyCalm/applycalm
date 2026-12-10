@@ -140,6 +140,8 @@ export const PERSON_QUESTIONS = [
   "Your card details,\nExpiry date",
   "Your card details;\nNumber",
   "Your card details?.\nExpiry date",
+  "Please enter your card details…\nExpiry date",
+  "Your card details:.\nNumber",
   "تفاصيل هذه البطاقة،\nتاريخ الانتهاء",
   "Please enter your bank account details below.\nNumber",
   'Passport details: "No.?"?',
@@ -289,4 +291,5 @@ export const PERSON_DRAFTS = [
   { question: "Your details", draft: "Card details (required).\nExpiry date: " },
   { question: "Your details", draft: "Passport details\n\u27A1\uFE0F Number: " },
   { question: "Your details", draft: "Your card details,\nExpiry date: " },
+  { question: "Your details", draft: "Your card details…\nExpiry date: " },
 ];
