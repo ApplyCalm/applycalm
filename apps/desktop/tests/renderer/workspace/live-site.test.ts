@@ -1,0 +1,25 @@
+// The site card asks the person whether the form's site is the employer's (PRD, Journey B step
+// 2). It shows the address the fill opens, with no scheme.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { FeedEvent } from "../../../src/shared/job.ts";
+import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
+import { at, NOW, run, view, WORDS } from "./fill-view.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const FORM =
+  "https://apply.workable.example/kestrel-maps/j/frontend-maps?gh_jid=4012&src=board#apply";
+
+void test("a site ask shows all of its address but the scheme, as the form opens with it", () => {
+  const ask: FeedEvent = {
+    kind: "site",
+    address: FORM,
+    domain: "apply.workable.example",
+    at: at(20),
+  };
+  const card = applicationOf(view([run([ask])]), WORDS, NOW).feed.at(-1);
+  assert.equal(
+    card?.kind === "site" ? card.address : undefined,
+    "apply.workable.example/kestrel-maps/j/frontend-maps?gh_jid=4012&src=board#apply",
+  );
+});
