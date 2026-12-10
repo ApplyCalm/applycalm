@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- A made-up form whose fields only the person fills change after the person fills them
+     (README): a password field named by a label that holds only it, which the page gives the role
+     of a text box and a button turns into a button that keeps its value, a password field the
+     person clears, and a bank's list named by a label that holds it, whose prompt and whose "No
+     bank account" both have an empty value. A city is the agent's. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane keys</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label for="city">City</label>
+      <input id="city" name="city" />
+      <label id="key-label"
+        ><input
+          name="key"
+          type="password"
+          role="textbox"
+          placeholder="Password"
+          aria-labelledby="key-label"
+      /></label>
+      <button id="lock" type="button">Lock key</button>
+      <label for="word">Password</label>
+      <input id="word" name="word" type="password" />
+      <label id="bank-label"
+        >Bank account
+        <select name="bank" aria-labelledby="bank-label">
+          <option value="">Choose an account</option>
+          <option value="aspen">Aspen Bank</option>
+          <option value="">No bank account</option>
+        </select></label
+      >
+      <button>Send</button>
+    </form>
+    <script>
+      document.getElementById("lock").addEventListener("click", () => {
+        document.querySelector("[name=key]").type = "button";
+      });
+    </script>
+  </body>
+</html>
