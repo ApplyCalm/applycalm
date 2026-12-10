@@ -127,8 +127,20 @@ export const PERSON_QUESTIONS = [
   "جواز السفر\n\u2190 الرقم",
   "جواز السفر\n\u25C4 الرقم",
   "جواز السفر\n\u2B05\uFE0F الرقم",
+  "Passport details\n\u27A1\uFE0F Number",
+  "جواز السفر\n\u25C3 الرقم",
   "Your card details!\nNumber",
   "Your card details!\nExpiry date",
+  "« Card details. »\nNumber",
+  '" Card details. "\nNumber',
+  "Card details (required).\nExpiry date",
+  "**Card details**.\nExpiry date",
+  "بيانات البطاقة (مطلوب).\nMM/YY",
+  "Please enter your primary card details (required)?\nExpiry date",
+  "Your card details,\nExpiry date",
+  "Your card details;\nNumber",
+  "Your card details?.\nExpiry date",
+  "تفاصيل هذه البطاقة،\nتاريخ الانتهاء",
   "Please enter your bank account details below.\nNumber",
   'Passport details: "No.?"?',
   'Passport details\n"No.?".',
@@ -147,6 +159,7 @@ export const HELD_QUESTIONS = [
   "هل لديك حسابٌ بنكيّ؟",
   "هل لـديك حساب بنكي؟",
   "1. Do you have a bank account in the UK?",
+  "\u27A1\uFE0F Do you have a bank account in the UK?",
 ];
 
 // Made-up drafts of a work history, whose labels name no field only the person fills.
@@ -272,4 +285,8 @@ export const PERSON_DRAFTS = [
   { question: "Your details", draft: "Passport details\n1— Number: " },
   { question: "Your details", draft: 'Passport\n"No.?"?: ' },
   { question: "Your details", draft: 'Driver\'s license\n"No.?"?: ' },
+  { question: "Your details", draft: "« Card details. »\nNumber: " },
+  { question: "Your details", draft: "Card details (required).\nExpiry date: " },
+  { question: "Your details", draft: "Passport details\n\u27A1\uFE0F Number: " },
+  { question: "Your details", draft: "Your card details,\nExpiry date: " },
 ];

@@ -14,7 +14,7 @@ const STATUS =
 // A list's mark before a line, a bullet, a number, a letter or i to x, as "• Number", "1. Number"
 // and "أ- الرقم" name a list's "Number". "CVV." and "DL)" are no such mark, as they name the field.
 const LISTED =
-  /^(?:(?:[-–—‐‑‒―•◦▪▫●○■□►▸▹▶◄◂◀‣⁃∙·➤➢→⇒←⇐⬅✓✔✗✘☐☑☒+~>]\p{Variation_Selector}?)+\s*|(?:(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p{Nd}+)*[.):\-–—‐‑‒―⁃]?|\p{Nd}+(?:\.\p{Nd}+)+[.):\-–—‐‑‒―⁃]?|\p{Nd}+[.):\-–—‐‑‒―⁃]|(?:i{1,3}|iv|vi{0,3}|ix|x|\p{L})[.)]|\p{L}[-–—‐‑‒―⁃])\s+)/iu;
+  /^(?:(?:[-–—‐‑‒―•◦▪▫●○■□►▸▹▶◄◂◃◀‣⁃∙·➤➢→⇒←⇐⬅➡✓✔✗✘☐☑☒+~>]\p{Variation_Selector}?)+\s*|(?:(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p{Nd}+)*[.):\-–—‐‑‒―⁃]?|\p{Nd}+(?:\.\p{Nd}+)+[.):\-–—‐‑‒―⁃]?|\p{Nd}+[.):\-–—‐‑‒―⁃]|(?:i{1,3}|iv|vi{0,3}|ix|x|\p{L})[.)]|\p{L}[-–—‐‑‒―⁃])\s+)/iu;
 const unlisted = (line: string): string =>
   [1, 2, 3].reduce((rest) => rest.replace(LISTED, ""), line);
 
@@ -87,10 +87,10 @@ const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/gu;
 const ENDING = /[\s?؟.!:;,،؛]+$/u;
 /** `text` with no end mark, as "Number" of "Number?". */
 const unended = (text: string): string => text.replace(ENDING, "");
-// A heading's end mark, as "Card details?" or "Your card details!" heads the lines below. A full
-// stop ends a sentence, as "Managed the client's account." does, so it ends a heading only of a
-// name's few words.
-const HEADING_END = /[\s?؟:!]+$/u;
+// A heading's end mark, as "Card details?", "Your card details!" or "Your card details," heads the
+// lines below. A full stop ends a sentence, as "Managed the client's account." does, so it ends a
+// heading only of a name's few words, or after a question or an exclamation mark.
+const HEADING_END = /(?:[\s?؟:!,;،؛]|(?<=[?؟!])\.)+$/u;
 /** `text` with no heading's end mark, as "Card details" of "Card details?". */
 const unheaded = (text: string): string => text.replace(HEADING_END, "");
 // How many words a heading has at most, as a long line asks or tells and names no group, and how
@@ -260,7 +260,8 @@ function workedSince(since: NodeJS.CpuUsage): number {
 
 /** `group` as a heading without its end mark and quotes, when it has as few words as one. */
 function headingOf(group: string): string[] {
-  const words = group.trim().split(/\s+/u).length;
+  // A quote mark is no word, as "« Card details. »" has the two of "«Card details.»".
+  const words = unended(group).replaceAll(QUOTED, "").trim().split(/\s+/u).length;
   const end = words > NAME_WORDS ? unheaded : unended;
   return words > HEADING_WORDS ? [] : [end(end(group).replaceAll(QUOTED, ""))];
 }
