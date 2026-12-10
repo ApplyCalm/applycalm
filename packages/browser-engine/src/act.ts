@@ -100,7 +100,10 @@ interface PageNode {
   readonly options?: ArrayLike<{ readonly value: string; readonly label: string }>;
 }
 
-/** What the guard reads of an element: the read's role and name, and its tag, type and form. */
+/**
+ * What the guard reads of an element: the read's role, name and groups, and its tag, type,
+ * autocomplete and form.
+ */
 async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
   const { tag, inForm } = await element.evaluate((node: PageNode) => ({
     tag: node.nodeName,
@@ -108,7 +111,14 @@ async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
     inForm: node.form !== undefined && node.form !== null,
   }));
   const type = await element.getAttribute("type");
-  return { ...seen, tag, inForm, ...(type === null ? {} : { type }) };
+  const autocomplete = await element.getAttribute("autocomplete");
+  return {
+    ...seen,
+    tag,
+    inForm,
+    ...(type === null ? {} : { type }),
+    ...(autocomplete === null ? {} : { autocomplete }),
+  };
 }
 
 type ElementAct = Exclude<Act, { kind: "scroll" }>;

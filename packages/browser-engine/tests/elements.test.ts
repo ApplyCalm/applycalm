@@ -49,3 +49,36 @@ void test("text, a link's address and a line that does not parse name no element
   ].join("\n");
   assert.deepEqual(seen(tree), { e11: { role: "paragraph", name: "" } });
 });
+
+void test("an element in a named group or radio group carries the names of the groups around it", () => {
+  const tree = [
+    "- generic [ref=e2]:",
+    '  - group "Date of birth" [ref=e3]:',
+    "    - text: Date of birth",
+    '    - combobox "Day" [ref=e5]:',
+    '      - option "1" [selected]',
+    '    - combobox "Month" [ref=e6]',
+    '  - group "Passport" [ref=e8]:',
+    '    - radiogroup "Do you hold one?" [ref=e9]:',
+    '      - radio "Yes" [ref=e10]',
+    '  - textbox "Email" [ref=e11]',
+    "  - group [ref=e12]:",
+    '    - textbox "Notes" [ref=e13]',
+    "  - iframe [ref=e14]:",
+    '    - textbox "Card" [ref=f1e2]',
+  ].join("\n");
+  assert.deepEqual(seen(tree), {
+    e2: { role: "generic", name: "" },
+    e3: { role: "group", name: "Date of birth" },
+    e5: { role: "combobox", name: "Day", groups: ["Date of birth"] },
+    e6: { role: "combobox", name: "Month", groups: ["Date of birth"] },
+    e8: { role: "group", name: "Passport" },
+    e9: { role: "radiogroup", name: "Do you hold one?", groups: ["Passport"] },
+    e10: { role: "radio", name: "Yes", groups: ["Passport", "Do you hold one?"] },
+    e11: { role: "textbox", name: "Email" },
+    e12: { role: "group", name: "" },
+    e13: { role: "textbox", name: "Notes" },
+    e14: { role: "iframe", name: "" },
+    f1e2: { role: "textbox", name: "Card" },
+  });
+});

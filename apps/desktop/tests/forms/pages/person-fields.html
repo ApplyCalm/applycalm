@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- A made-up form that asks for a first name, then for what only the person fills: a date of
+     birth in lists, a password with a plain label, a passport's number in a group of its own, and
+     a card's number known by its autocomplete alone (README). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane details</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label for="first">First name</label>
+      <input id="first" name="first" autocomplete="given-name" />
+      <fieldset>
+        <legend>Date of birth</legend>
+        <select name="day" aria-label="Day">
+          <option value="">Day</option>
+          <option>14</option>
+        </select>
+      </fieldset>
+      <label for="secret">Secret</label>
+      <input id="secret" name="secret" type="password" />
+      <fieldset>
+        <legend>Passport</legend>
+        <label for="passport">Number</label>
+        <input id="passport" name="passport" />
+      </fieldset>
+      <label for="card">Card</label>
+      <input id="card" name="card" autocomplete="cc-number" />
+      <button>Send</button>
+    </form>
+  </body>
+</html>

@@ -1,6 +1,7 @@
 // Layers 1, 2 and 6 of the action guard for acting on a page (ARCHITECTURE §4.4). It is
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
 import { isAbsolute, join, relative, sep } from "node:path";
+import { isSensitive } from "./sensitive.ts";
 
 /** What the page says about the element an act names, from the snapshot and the page itself. */
 export interface Element {
@@ -10,6 +11,10 @@ export interface Element {
   readonly tag: string;
   /** The `type` attribute, when the element has one. */
   readonly type?: string;
+  /** The `autocomplete` attribute, when the element has one. */
+  readonly autocomplete?: string;
+  /** The names of the groups the read shows around it, outermost first. */
+  readonly groups?: readonly string[];
   readonly inForm: boolean;
 }
 
@@ -52,7 +57,9 @@ export type ActRefusal =
   /** The list is one the page draws itself, not a <select>, which only clicks choose in. */
   | "drawn_list"
   /** The key neither moves between fields nor can press a button, such as Backspace or a letter. */
-  | "not_a_moving_key";
+  | "not_a_moving_key"
+  /** A field only the person fills: a government ID, a date of birth, bank details or a password. */
+  | "sensitive_field";
 
 export type ActDecision =
   | { readonly verdict: "allow" }
@@ -189,6 +196,9 @@ function decideOnElement(
   if (act.kind === "click") return decideClick(element, context.playbook);
   const refused = act.kind === "press" ? decideKey(act.key) : fieldRefusal(act, element);
   if (refused !== undefined) return refused;
+  // Refused, not handed over, so the agent fills the rest first and then hands over once. An
+  // upload sends a file of the folder and writes none of the agent's words, so its rules suffice.
+  if (act.kind !== "upload" && isSensitive(element)) return refuse("sensitive_field");
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
   // A file a page saved there came from the site, not from the person (§4.5).
