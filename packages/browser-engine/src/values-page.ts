@@ -56,12 +56,26 @@ async function holdsValue(tab: Page, ref: string, kept: boolean): Promise<boolea
   return lookup.gone ? undefined : readHolds(lookup.value);
 }
 
-/** Whether `field` is one only the person fills, or nothing when its element went while it was read. */
+/** The refs found the person's in a document, each with its role and name. */
+export interface Found {
+  /** Every field found theirs, whose value each later read hides. */
+  readonly theirs: Map<string, string>;
+  /**
+   * Those the guard found theirs by their own words, type or autocomplete, which take nothing from
+   * the agent, rather than by a choice in them or a list with no name.
+   */
+  readonly guarded: Map<string, string>;
+}
+
+/**
+ * Whether `field` is one only the person fills, `guard` when the guard says so of its element, or
+ * nothing when its element went while it was read.
+ */
 async function isPersons(
   tab: Page,
   field: Field,
   found: ReadonlyMap<string, string>,
-): Promise<boolean | undefined> {
+): Promise<boolean | "guard" | undefined> {
   // A field the read may show named by its value is one only while its element holds a value.
   if (field.named === true && field.ref !== undefined) {
     const holds = await holdsValue(tab, field.ref, found.get(field.ref) === keyOf(field.seen));
@@ -72,7 +86,7 @@ async function isPersons(
   const lookup = await withElement(tab, read.ask, (element) => controlOf(element, field.seen));
   if (lookup.gone) return undefined;
   if (field.asInput === true && !INPUTS.has(lookup.value.tag.toUpperCase())) return false;
-  return isSensitive(lookup.value);
+  return isSensitive(lookup.value) && "guard";
 }
 
 /** What a frame shows of an input, a text area or a list of options. */
@@ -149,27 +163,32 @@ async function pageFieldsOf(tab: Page): Promise<PageFields> {
 
 /**
  * `tree`, read from `tab`, with what the person put in each field only they fill hidden, or nothing
- * when one of its fields went while it was read. `found` holds the refs of the fields found theirs
- * in the document, each with its role and name, and gains those found now.
+ * when one of its fields went while it was read. `found` holds the refs found theirs in the
+ * document, and gains those found now.
  */
 export async function hideValues(
   tab: Page,
   tree: string,
-  found: Map<string, string>,
+  found: Found,
 ): Promise<string | undefined> {
   const page = await pageFieldsOf(tab);
   const fields = [
     ...fieldsOf(tree),
-    ...possibleInputsOf(tree, page.roles, found),
+    ...possibleInputsOf(tree, page.roles, found.theirs),
     ...valueNamesOf(tree, page.values, page.roles),
   ];
   const theirs: Field[] = [];
+  const guarded: Field[] = [];
   for (let start = 0; start < fields.length; start += BATCH) {
     const batch = fields.slice(start, start + BATCH);
-    const persons = await Promise.all(batch.map((field) => isPersons(tab, field, found)));
+    const persons = await Promise.all(batch.map((field) => isPersons(tab, field, found.theirs)));
     if (persons.includes(undefined)) return undefined;
-    theirs.push(...batch.filter((_, index) => persons[index] === true));
+    theirs.push(
+      ...batch.filter((_, index) => persons[index] === true || persons[index] === "guard"),
+    );
+    guarded.push(...batch.filter((_, index) => persons[index] === "guard"));
   }
-  for (const { ref, seen } of theirs) if (ref !== undefined) found.set(ref, keyOf(seen));
+  for (const { ref, seen } of theirs) if (ref !== undefined) found.theirs.set(ref, keyOf(seen));
+  for (const { ref, seen } of guarded) if (ref !== undefined) found.guarded.set(ref, keyOf(seen));
   return hiddenIn(tree, theirs, page.unchosen);
 }

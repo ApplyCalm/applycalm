@@ -19,6 +19,8 @@ export interface Element {
   /** The `placeholder` attribute, when the element has one. */
   readonly placeholder?: string;
   readonly inForm: boolean;
+  /** A read of the document found it the person's, as a password field they then show as text. */
+  readonly persons?: boolean;
 }
 
 /** The part of a playbook the guard reads (ATS_PLAYBOOKS.md). */
@@ -213,7 +215,8 @@ function decideOnElement(
   if (refused !== undefined) return refused;
   // Refused, not handed over, so the agent fills the rest first and then hands over once. An
   // upload sends a file of the folder and writes none of the agent's words, so its rules suffice.
-  if (act.kind !== "upload" && isSensitive(element)) return refuse("sensitive_field");
+  if (act.kind !== "upload" && (element.persons === true || isSensitive(element)))
+    return refuse("sensitive_field");
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
   // A file a page saved there came from the site, not from the person (§4.5).

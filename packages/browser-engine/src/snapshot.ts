@@ -10,7 +10,7 @@ import { childrenOf } from "./child-tabs.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
 import { resolverOf } from "./resolver.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
-import { hideValues } from "./values-page.ts";
+import { type Found, hideValues } from "./values-page.ts";
 
 export interface Snapshot {
   readonly address: string;
@@ -47,12 +47,18 @@ export interface PageReader {
    */
   readonly namedHosts: () => readonly string[];
   /**
-   * Runs `use` on the tab with the elements its latest read showed, by ref, and the tab's page,
-   * once every read and act before it has ended. Gives nothing when the tab's page has not been
+   * Runs `use` on the tab with the elements its latest read showed, by ref, the tab's page and the
+   * refs the guard found the person's in the document, each with its role and name, once every
+   * read and act before it has ended. Gives nothing when the tab's page has not been
    * read since it came, so no ref names an element of it. It never connects Playwright.
    */
   readonly inRead: <A>(
-    use: (tab: Page, seen: ReadonlyMap<string, Seen>, page: WebContents) => Promise<A>,
+    use: (
+      tab: Page,
+      seen: ReadonlyMap<string, Seen>,
+      page: WebContents,
+      guarded: ReadonlyMap<string, string>,
+    ) => Promise<A>,
   ) => Promise<A | undefined>;
   /**
    * Runs `step` once every read and act before it has ended, and holds each after it until it
@@ -229,11 +235,11 @@ function framesGoing(tab: Page) {
 /**
  * One read of `tab`, or nothing when a frame moved, went or came while it ran. Playwright meets
  * each frame of a page it has just connected to during its first read, so that read changes the
- * frames it knows. `theirs` holds the refs of the fields found the person's in the document.
+ * frames it knows. `found` holds the refs of the fields found the person's in the document.
  */
 async function readOnce(
   tab: Page,
-  theirs: Map<string, string>,
+  found: Found,
   watching: Watching,
   went: () => boolean,
 ): Promise<Read | undefined> {
@@ -260,7 +266,7 @@ async function readOnce(
     throw cause;
   };
   // What the person put in a field only they fill is hidden before anything uses the read.
-  const tree = await hideValues(tab, shown, theirs).catch(moved);
+  const tree = await hideValues(tab, shown, found).catch(moved);
   if (tree === undefined) return undefined;
   const links = await linksOf(tab, tree).catch(moved);
   // The tab may have left its page while it was read.
@@ -284,16 +290,11 @@ interface Read {
 /** Reads until the frames hold still, at most this many times. */
 const READS = 3;
 
-async function readStill(
-  tab: Page,
-  theirs: Map<string, string>,
-  watching: Watching,
-  left: number,
-): Promise<Read> {
+async function readStill(tab: Page, found: Found, watching: Watching, left: number): Promise<Read> {
   if (left === 0) return { result: { refused: "page_changed" }, links: new Map() };
   const going = framesGoing(tab);
-  const read = await readOnce(tab, theirs, watching, going.went).finally(going.stop);
-  return read ?? readStill(tab, theirs, watching, left - 1);
+  const read = await readOnce(tab, found, watching, going.went).finally(going.stop);
+  return read ?? readStill(tab, found, watching, left - 1);
 }
 
 /** How long a read waits for the page, as T3 Code's snapshot waits 10 s (Questions 29). */
@@ -340,11 +341,20 @@ interface ReaderState {
   links: ReadonlyMap<string, string>;
   seen: ReadonlyMap<string, Seen> | undefined;
   documents: number;
-  /**
-   * The refs of the fields found the person's in the document, each with its role and name, which
-   * stay theirs until another document comes.
-   */
-  readonly theirs: Map<string, string>;
+  /** The refs of the fields found the person's in the document, theirs until another one comes. */
+  readonly found: Found;
+}
+
+/** Forgets the refs found the person's, as a new document comes. */
+function forgetFound(found: Found): void {
+  found.theirs.clear();
+  found.guarded.clear();
+}
+
+/** A reader's state before its first read. */
+function newState(): ReaderState {
+  const found: Found = { theirs: new Map(), guarded: new Map() };
+  return { links: new Map(), seen: undefined, documents: 0, found };
 }
 
 function resetSnapshot(state: ReaderState): void {
@@ -374,7 +384,7 @@ export function pageReaderFor(
   initialHosts: Iterable<string> = [],
   application?: number,
 ): PageReader {
-  const state: ReaderState = { links: new Map(), seen: undefined, documents: 0, theirs: new Map() };
+  const state = newState();
   const named = new Set<string>(initialHosts);
   const document = followDocument(
     page,
@@ -382,7 +392,7 @@ export function pageReaderFor(
       state.documents += 1;
       resetSnapshot(state);
     },
-    () => state.theirs.clear(),
+    () => forgetFound(state.found),
   );
   const frames = frameWatchOf(page);
   const closing = new AbortController();
@@ -398,7 +408,7 @@ export function pageReaderFor(
     if (before !== undefined) return { refused: before };
     const { tab } = await playwright.open();
     const reading = state.documents;
-    const found = await readStill(tab, state.theirs, watching, READS);
+    const found = await readStill(tab, state.found, watching, READS);
     if (late.over) return undefined;
     return applyRead(state, named, state.documents === reading, found);
   };
@@ -417,7 +427,7 @@ export function pageReaderFor(
       inTurn(async () => {
         const [open, shown] = [playwright.current(), state.seen];
         if (closed() || open === undefined || shown === undefined) return undefined;
-        return use((await open).tab, shown, page);
+        return use((await open).tab, shown, page, state.found.guarded);
       }),
     links: () => state.links,
     namedHosts: () => [...named],

@@ -201,24 +201,34 @@ const follow = (name: string) => ({
 /** The line the read `tree` gives the field named "Secret", with its ref. */
 const secretIn = (tree: string) =>
   /textbox "Secret"(?: \[active\])? \[ref=(e\d+)\]: \[hidden\]$/m.exec(tree)?.[1];
+/** The agent fills its own fields, waits for the person twice, then types in the shown secret. */
+const DOCUMENT_TURNS = [
+  {
+    calls: [
+      read,
+      type("City", "Leeds"),
+      type("Search help", "Password"),
+      handoff("sensitive_field", FILL_DOCUMENTS),
+    ],
+  },
+  { calls: [read, handoff("sensitive_field", CHECK)] },
+  {
+    calls: [
+      read,
+      type("Secret", "oak-12"),
+      follow("Job description"),
+      read,
+      handoff("ready_to_submit", READY),
+    ],
+  },
+];
 
 void test(
-  "a passport's number in its own name, a password field read as a group or named by its value, a bank the page greys out once chosen, and a password field the person then shows as text stay out of the agent's reads, after a download too, and an empty one reads empty",
+  "a passport's number in its own name, a password field read as a group or named by its value, a bank the page greys out once chosen, and a password field the person then shows as text stay out of the agent's reads, after a download too, the shown one takes none of the agent's text, and an empty one reads empty",
   LIMIT,
   async () => {
-    const turns = [
-      {
-        calls: [
-          read,
-          type("City", "Leeds"),
-          type("Search help", "Password"),
-          handoff("sensitive_field", FILL_DOCUMENTS),
-        ],
-      },
-      { calls: [read, handoff("sensitive_field", CHECK)] },
-      { calls: [read, follow("Job description"), read, handoff("ready_to_submit", READY)] },
-    ];
-    const app = await appWith("fill-person-documents", "en", turnsIn("en", DOCUMENTS, turns));
+    const turns = turnsIn("en", DOCUMENTS, DOCUMENT_TURNS);
+    const app = await appWith("fill-person-documents", "en", turns);
     const say = messagesOf("en");
     try {
       const { page } = app;
@@ -266,6 +276,13 @@ void test(
       assert.ok(ref !== undefined);
       assert.equal(secretIn(shownAsText), ref);
       assert.equal(secretIn(downloaded), ref);
+      // The field the read found the person's takes none of the agent's text as text either.
+      assert.deepEqual(heard(app.userData, "ac_browser_act").map(outcomeOf), [
+        "acted",
+        "acted",
+        REFUSAL,
+      ]);
+      assert.equal(await tab.locator("#word").inputValue(), SECRET);
     } finally {
       await app.close();
     }
