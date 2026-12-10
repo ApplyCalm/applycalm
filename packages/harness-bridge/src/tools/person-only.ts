@@ -11,12 +11,19 @@ export type Refusal = "question" | "draft" | "long";
 const STATUS =
   /\*|[([{]\s*(?:required|optional|select one|choose one|yes\s*\/\s*no|yes or no|مطلوب|اختياري|إلزامي|الزامي)\s*[)\]}]/giu;
 
-/** The lines of `text`, with a form's marks of need left out and each run of spaces as one. */
+// A list's mark before a line, a bullet or a number, as "• Number" and "1. Number" name a list's
+// "Number": the agent's way of writing a list, which says nothing of the field.
+const LISTED =
+  /^(?:[-–—‐‑‒―•◦▪▫●○■□►▸▹‣⁃∙·➤➢→⇒✓✔✗✘☐☑☒+~>]+\s*|(?:(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p{Nd}+)*[.):\-–]?|\p{Nd}+(?:\.\p{Nd}+)+[.):\-–]?|\p{Nd}+[.):\-–]|(?:[ivxlcdm]{1,6}|\p{L})[.)])\s+)/iu;
+const unlisted = (line: string): string =>
+  [1, 2, 3].reduce((rest) => rest.replace(LISTED, ""), line);
+
+/** The lines of `text`, with a form's marks and a list's left out, each run of spaces as one. */
 const linesOf = (text: string): string[] =>
   text
     .replaceAll(STATUS, " ")
     .split(/\r\n?|[\n\u0085\u2028\u2029]/u)
-    .map((line) => line.replaceAll(/\s+/gu, " ").trim())
+    .map((line) => unlisted(line.replaceAll(/\s+/gu, " ").trim()))
     .filter((line) => line !== "");
 
 /** The lines of `text` with one form of each letter and no invisible mark. */
@@ -111,11 +118,13 @@ function insidesOf(line: string): string[] {
   return [...insides];
 }
 
-/** The names `text` gives: as written, with no bracket, and with no mark at its end but a dot. */
+// A bracket or a quote at either end of a name, as in "(Number)" or "«الرقم»".
+const WRAPPED = /^[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]+|[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]+$/gu;
+/** The names `text` gives: as written, unbracketed and unwrapped, each with no end mark but a dot. */
 function namesOf(text: string): string[] {
   return [
     ...new Set(
-      [text, bareOf(text), text.replaceAll(/^[\s([{)\]}]+|[\s([{)\]}]+$/gu, "")].flatMap((name) => {
+      [text, bareOf(text), text.replaceAll(WRAPPED, "")].flatMap((name) => {
         const end = ENDING.exec(name)?.[0] ?? "";
         const short = name.slice(0, name.length - end.length);
         return [name, short, end.startsWith(".") ? `${short}.` : short];

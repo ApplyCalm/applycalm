@@ -121,7 +121,7 @@ void test("a question for a government ID, a date of birth, bank details or a pa
       const held = await call(server, "ac_ask_user", ask);
       assert.equal(held?.isError, false, ask.question);
     }
-    assert.equal(asked(), 12 + WORK_HISTORY.length);
+    assert.equal(asked(), HELD_QUESTIONS.length + 2 + WORK_HISTORY.length);
   }));
 
 void test("a draft that asks for a government ID, a date of birth, bank details or a password, or leaves a line for one, is refused with no card, and the agent asks again without it", () =>
