@@ -1,6 +1,7 @@
-// The names of the fields only the person fills, from the council's ninth round: any marks between
-// a card and its name, a bracket left open in a group's name, an empty bracket, an Arabic count and
-// a held Arabic question that asks a name (README, ARCHITECTURE §4.4). Made-up labels only.
+// The names of the fields only the person fills, from the council's ninth and tenth rounds: any
+// marks between a card and its name, a bracket left open in a group's name, an empty bracket, an
+// Arabic count, an Arabic licence and a held Arabic question that asks a name (README,
+// ARCHITECTURE §4.4). Made-up labels only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
@@ -46,6 +47,51 @@ void test("a card's name after any marks, a group whose bracket is left open rea
   );
 });
 
+void test("a licence's number followed by any words but work's, an asylum seeker's ID, a residence card's or permit's number, a number sign after marks under A/C, a card's name beside an underscore, a count of a document's own digits or letters and nested empty brackets are the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("الرقم على الرخصة: مطلوب"),
+      named("الرقم على الرخصة - مطلوب"),
+      named("الرقم على الرخصة السارية"),
+      named("الرقم على الرخصة الخاصة بك"),
+      named("الرقم على الرخصة أو جواز السفر"),
+      named("الرقم على رخصتك السارية"),
+      named("الرقم على الرخصة الدولية"),
+      named("رقم على الرخصة الدولية للقيادة"),
+      named("الرقم على رخصة المرور"),
+      named("الرقم على رخصة الإقامة"),
+      named("الرقم المطبوع على رخصة إقامتك"),
+      named("الرقم المدون على رخصتك الصادرة من المرور"),
+      named("الرقم على هوية طالب اللجوء"),
+      named("الرقم على بطاقة الإقامة"),
+      named("الرقم على تصريح الإقامة"),
+      named("رقم رخصة الإقامة"),
+      named("- #", { groups: ["A/C"] }),
+      named(": #", { groups: ["Payment (A/C)"] }),
+      named(":#", { groups: ["A/C details"] }),
+      named("_ #", { groups: ["A/C"] }),
+      named("— #", { groups: ["A/C"] }),
+      named("Account", { groups: ["A/C"], placeholder: ": #" }),
+      named("billing_card_name"),
+      named("card_name_1"),
+      named("Card Name__"),
+      named("Name", { groups: ["Payment_method_Card_details"] }),
+      named("Name_", { groups: ["Card"] }),
+      named("رقم", { placeholder: "الهوية (عدد 14 خانة)" }),
+      named("رقم", { placeholder: "هويتك (عدد 14 رقم)" }),
+      named("رقم", { placeholder: "جواز السفر (عدد 9 أحرف)" }),
+      named("رقم", { placeholder: "جواز السفر (عدد 8-9 خانات)" }),
+      named("رقم", { placeholder: "جواز السفر (عدد تسع خانات)" }),
+      named("رقم", { placeholder: "جواز السفر (عدد الأحرف 9)" }),
+      named("رقم", { placeholder: "جواز السفر (عدد الرموز 9)" }),
+      named("Number", { placeholder: "Passport, number of letters: 9" }),
+      named("رقم", { placeholder: "الإقامة (())" }),
+      named("رقم", { placeholder: "الإقامة (( ))" }),
+    ]),
+    [],
+  );
+});
+
 void test("a report card's name, an employee's or a library's card with an empty bracket, a number on an employee's ID or a work licence, a count of countries and a held Arabic question stay the agent's", () => {
   const theirs = [
     named("Report card name"),
@@ -54,7 +100,11 @@ void test("a report card's name, an employee's or a library's card with an empty
     named("الرقم على هوية الموظف"),
     named("الرقم على رخصة العمل"),
     named("الرقم على رخصة مزاولة المهنة"),
+    named("الرقم على رخصة التمريض"),
+    named("الرقم على الرخصة المهنية"),
+    named("employee_card_name"),
     named("رقم", { placeholder: "عدد الدول التي يسمح جواز سفرك بدخولها" }),
+    named("رقم", { placeholder: "العدد الإجمالي للدول التي يسمح جواز سفرك بدخولها" }),
     named("هل لديك حساب بنكي؟", list),
   ];
   assert.deepEqual(
@@ -94,4 +144,19 @@ void test("a group padded with many marks is read about as fast as a group of as
       JSON.stringify(padding),
     );
   }
+});
+
+void test("a pile of combining marks split by invisible marks is read about as fast as as many letters", () => {
+  const pile = `ب${"ّ⁠َ⁠".repeat(4_000)}`;
+  const letters = "ب".repeat(16_000);
+  assert.ok(
+    timeOf(named("Number", { groups: [`Notes: ${pile}`] })) <
+      3 * timeOf(named("Number", { groups: [`Notes: ${letters}`] })) + 20,
+    "group",
+  );
+  assert.ok(
+    timeOf(named("Number", { placeholder: pile })) <
+      3 * timeOf(named("Number", { placeholder: letters })) + 20,
+    "placeholder",
+  );
 });
