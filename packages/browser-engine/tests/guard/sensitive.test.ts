@@ -285,6 +285,8 @@ void test("a choice that asks for the value politely is no yes-or-no question, a
       named("Would you confirm your date of birth?", select),
       named("Do you mind sharing your date of birth?", select),
       named("هل يمكنك اختيار سنة الميلاد؟", select),
+      named("Do you have a bank account? If yes, select your bank name", select),
+      named("هل لديك حساب بنكي؟ إن كان، اختر اسم البنك", select),
     ]),
     [],
   );
@@ -293,6 +295,7 @@ void test("a choice that asks for the value politely is no yes-or-no question, a
       named("Have you got a bank account?", select),
       named("Do you currently hold a National Insurance number?", select),
       named("هل تملك حساب بنكي؟", select),
+      named("Do you hold a passport? (Select one)", select),
     ]),
     [],
   );
