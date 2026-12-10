@@ -94,25 +94,37 @@ void test("a question with no words, too many, or a draft that is not text is re
     assert.equal(asked(), 0);
   }));
 
-void test("a question for a government ID, a date of birth, bank details or a password is refused with no card, while one whether the person has a bank account is asked", () =>
+void test("a question for a government ID, a date of birth, bank details or a password is refused with no card, as is one whether the person holds one that goes on to ask for it, while one that asks only whether the person has a bank account is asked", () =>
   withFill(async ({ server, folder, application, asked }) => {
     for (const question of [
       "What is your passport number?",
       "Could you confirm your date of birth?",
       "ما رقم حسابك البنكي (IBAN)؟",
       "Please choose a password for your candidate account",
+      "Do you have a bank account, and can you share the account number?",
+      "Do you have a bank account and can you share the number?",
+      "هل لديك حساب بنكي وما رقمه؟",
     ]) {
       const result = await call(server, "ac_ask_user", { question });
       assert.equal(result?.isError, true, question);
-      assert.match(messageOf(result), /only the person fills.*sensitive_field/, question);
+      assert.match(messageOf(result), /only the person fills/, question);
+      assert.match(
+        messageOf(result),
+        /ask them all and end your turn\. When none is, call ac_handoff with sensitive_field/,
+        question,
+      );
     }
     assert.deepEqual(await kinds(folder, application), []);
     assert.equal(asked(), 0);
-    const held = await call(server, "ac_ask_user", {
-      question: "Do you have a bank account in the UK?",
-    });
-    assert.equal(held?.isError, false);
-    assert.equal(asked(), 1);
+    for (const question of [
+      "Do you have a bank account in the UK?",
+      "Do you have a bank account or not?",
+      "هل لديك حساب بنكي؟",
+    ]) {
+      const held = await call(server, "ac_ask_user", { question });
+      assert.equal(held?.isError, false, question);
+    }
+    assert.equal(asked(), 3);
   }));
 
 void test("after the run ended ac_ask_user keeps nothing", () =>
