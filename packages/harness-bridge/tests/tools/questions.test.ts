@@ -451,7 +451,7 @@ void test("ac_qa_lookup reads only the saved questions its words find, and reads
   withFill(async ({ server, folder, other }) => {
     const parts = ["Project", "Scope", "Methods", "Tools", "Role", "Deliverables", "Skills"];
     const lines = (at: number) => [...parts, "Results"].map((part) => `${part} ${at}`).join(" / ");
-    const projects = Array.from({ length: 40 }, (_, at) =>
+    const projects = Array.from({ length: 80 }, (_, at) =>
       [
         `Describe your work on project Nivora ${at}.`,
         ...Array.from({ length: 10 }, (_none, line) => lines(line + 1)),
