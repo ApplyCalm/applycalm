@@ -4,7 +4,7 @@
 // times each gave the tab to the person, and what an act of the agent's answered after that.
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
-import { navigateTab } from "@applycalm/browser-engine/navigate";
+import { LOAD_LIMIT_MS, navigateTab, navigateWithin } from "@applycalm/browser-engine/navigate";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
@@ -204,11 +204,39 @@ async function objectPost(reader: PageReader, tab: WebContents, page: string): P
   return frame === undefined ? "no frame" : new URL(frame.url).pathname;
 }
 
+/**
+ * A move of the agent's that waits for the reader's turn while the tab goes to the person, as at
+ * Take control while a fill turn reads its site (council on fill-stays-on-site). Gives what the
+ * move answered and the tab's address after it.
+ */
+async function moveWhileTaken(reader: PageReader, tab: WebContents, page: string) {
+  const consent = new URL("/consent", page).href;
+  await navigateTab(tab, reader, consent, { kind: "job-link" });
+  const { owner } = watched(tab);
+  const held = Promise.withResolvers<undefined>();
+  const holding = reader.inTurn(() => held.promise);
+  const move = navigateWithin(LOAD_LIMIT_MS, { mayMove: owner.agentMay });
+  const employer = new URL("/employer", page).href;
+  const moving = answerOf(() => move(tab, reader, employer, { kind: "job-link" }));
+  owner.toPerson();
+  held.resolve(undefined);
+  await holding;
+  const moved = await moving;
+  owner.stop();
+  return { moved, stayedOn: tab.getURL() };
+}
+
 /** Everything the person's input did to who drives the tab, on pages of the form server. */
 export async function ownAsPerson(reader: PageReader, tab: WebContents, page: string) {
   const consent = await onConsent(reader, tab, new URL("/consent", page).href);
   const employer = await onEmployer(reader, tab, new URL("/employer", page).href);
   const later = new URL("/choice-posts-later", page).href;
   const posts = await postsWhileDriven(reader, tab, later);
-  return { consent, employer, posts: { ...posts, inObject: await objectPost(reader, tab, page) } };
+  const inObject = await objectPost(reader, tab, page);
+  return {
+    consent,
+    employer,
+    posts: { ...posts, inObject },
+    taken: await moveWhileTaken(reader, tab, page),
+  };
 }

@@ -372,7 +372,8 @@ export const confirmedHosts = (application: number) =>
     const rows = yield* sql<{ domain: string }>`
       SELECT domain FROM confirmed_sites WHERE application_id = ${application} ORDER BY id
     `;
-    return rows.map((row) => row.domain);
+    // A host may end in a dot, which the guard drops from a page's host too.
+    return rows.map((row) => row.domain.replace(/\.$/, ""));
   });
 
 /** One employer domain the person confirmed, joined with its application's company and role. */

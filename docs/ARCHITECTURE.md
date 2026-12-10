@@ -425,15 +425,16 @@ The rule: **the agent cannot submit an application.** Matching button labels suc
 
 **Layer 1: what the agent may do at all.**
 
-_Moving between pages._ `ac_browser_navigate` accepts only three kinds of target:
+_Moving between pages._ `ac_browser_navigate` accepts only four kinds of target:
 
 - the job link the user supplied for this application,
+- while the agent fills, the form the person confirmed, at the address their site card showed, which the first turn wrote with no profile in reach,
 - a link element from the current snapshot, which ApplyCalm follows by loading its address, never by clicking it, so no script on the page runs as a result,
 - a bare site address with no path or query, to reach an employer's home page, on a host that the application has already named: the job link's host, a host a link of a snapshot of this application points to, a site the person confirmed, or a site above one of these, such as `orchard-lane.example` above `careers.orchard-lane.example`.
 
 The agent cannot compose an arbitrary address. This stops a hijacked model from sending profile data out inside a link, or inside a host name it made up, whose lookup alone would carry the data out. The owner chose the named hosts on 2026-12-02, after a security review. Reading pages this way is allowed on any site, with or without a playbook, which is how the agent finds an employer's careers page.
 
-While the agent fills a form, the one turn that holds both the profile and the tab, the tab opens only the job link and pages on a host the person confirmed for the application, matched exactly, as for typing (layer 6). A snapshot link or a home address on any other host is refused, the tab stays where it was, and the agent hands the tab to the person with `site_not_confirmed`, as the owner chose on 2026-12-08. A page on a confirmed host can still move the tab to another host itself, by a redirect or a script. From there too, the agent opens only the job link and pages on the confirmed hosts.
+While the agent fills a form, the one turn that holds both the profile and the tab, the tab opens only the job link, the confirmed form and pages on a host the person confirmed for the application, matched exactly, as for typing (layer 6). A home address on a confirmed host needs no page to have named it. A snapshot link or a home address on any other host is refused, the tab stays where it was, and the agent hands the tab to the person with `site_not_confirmed`, as the owner chose on 2026-12-08. A page on a confirmed host can still move the tab to another host itself, by a redirect or a script. From there too, the agent opens only the job link, the confirmed form and pages on the confirmed hosts. Each move reads the confirmed hosts afresh, and asks just before its load whether its turn still runs and the tab is still the agent's.
 
 _Acting on a page._ `ac_browser_act` accepts only:
 
