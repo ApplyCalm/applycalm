@@ -36,7 +36,7 @@ const ENGLISH = [
   /\bnational (?:id(?:entity|entification)?|number)\b/,
   /\bpersonal (?:id|identity|identification)\b/,
   /\b(?:government(?: issued)?|state|civil|emirates) id\b/,
-  /\btax(?:payer)? (?:id|identification|file|number|no\.|#)|(?<!\bthe )\btax code\b/,
+  /\btax(?:payer)? (?:id|identification|file|number|no\.|#)|(?<!\b(?:with|of|on|about|in|under) the )\btax code\b/,
   /\b(?:identity|identification) (?:card|number|document|no\.|#)/,
   /(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job) )\bid (?:card|number|no\.|#)/,
   /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit)(?: document)? ?(?:number|num\b|nr\b|no\.|#)/,
@@ -44,7 +44,7 @@ const ENGLISH = [
   /\bbank(?:ing)? (?:account|details|information|info|name|code|branch)\b/,
   /\byour bank\b/,
   // An account or a card of a social site, a library or an employer has a number of no bank's.
-  /(?<!\b(?:employee|staff|student|library|membership|member|loyalty|gift|rewards?|twitter|github|gitlab|linkedin|instagram|facebook|social media|email|user) )\b(?:account|routing|card|transit) ?(?:number|num\b|nr\b|no\.|#)/,
+  /(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?|twitter|github|gitlab|linkedin|instagram|facebook|social media|email) )\b(?:account|routing|card|transit) ?(?:number|num\b|nr\b|no\.|#)/,
   /\ba c (?:number|num\b|no\b|#)|\bacct\.? ?(?:number|num\b|no\b|#)|\baba (?:number|no\b|#|routing)/,
   /\bname of (?:the |your )?bank\b/,
   /\bdl (?:number|no\b|#)|\bdriv(?:er'?s?|ing) lic\.? ?(?:number|no\b|#)/,
@@ -54,6 +54,8 @@ const ENGLISH = [
   /\bcard expir/,
   /\bcard (?:security|verification)\b/,
   /\bsecurity code\b(?! (?:reviews?|analysis|audits?|scanning)\b)/,
+  // A job's title, as "Credit Card Risk Analyst" is, names a credit card before the work.
+  /\b(?:credit|debit) card\b(?! (?:risk|fraud|analysts?|operations|products?|managers?|specialists?|services|processing|industry|sales)\b)/,
   /\bsort code\b/,
   /\b(?:bsb|ifsc)\b/,
   /\b(?:cvv|cvc)2?\b/,
@@ -73,8 +75,6 @@ const SHORT_OR_BESIDE = [
       /\b(?:bank|branch|iban|bic|wire|transfer|payment|payroll|salary|deposit|account|routing)|بنك|مصرف|حساب|تحويل/,
   },
   { word: /\b(?:cvn|csc)2?\b/, beside: /\b(?:card|security|verification)|بطاقه|امان|تحقق/ },
-  // A job's title, as "Credit Card Risk Analyst" is, names a credit card in more words.
-  { word: /\b(?:credit|debit) card\b/, beside: /\b(?:details|information|info)\b|بيانات|تفاصيل/ },
 ];
 // A short name has three words at most, leaving out what is in brackets and words of asking.
 const SHORT_WORDS = 3;
@@ -88,7 +88,7 @@ const WARNING = /\b(?:do not|don't|dont|never|avoid|no need to)\b|(?:^| )(?:لا
 // A name that ends in "no" asks for the number, as "Passport no (required)" does, but a "No" in a
 // group named "Passport" is an answer.
 const OWN_NUMBER =
-  /(?<!\b(?:employee|staff|student|library|membership|member|loyalty|gift|rewards?|twitter|github|gitlab|linkedin|instagram|facebook|social media|email|user) )\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|account|routing|card|transit|iban)(?: document)? no(?:$| \(|[?,؟])/;
+  /(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?|twitter|github|gitlab|linkedin|instagram|facebook|social media|email) )\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|account|routing|card|transit|iban)(?: document)? no(?:$| \(|[?,؟])/;
 
 // A short name, as "Number" under "Card" or "التاريخ" under "الميلاد", names the field with its
 // group's words, read either way round. A number, as "Number" under "Passport details" or "License
