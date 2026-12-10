@@ -21,6 +21,8 @@ export interface Element {
   readonly inForm: boolean;
   /** A read of the document found it the person's, as a password field they then show as text. */
   readonly persons?: boolean;
+  /** Whether the read shows it under a list box, a combobox or an option. */
+  readonly inList?: boolean;
 }
 
 /** The part of a playbook the guard reads (ATS_PLAYBOOKS.md). */
@@ -162,6 +164,11 @@ function drawnList(element: Element): boolean {
   return LIST_ROLES.has(element.role) && tag !== "select" && tag !== "option";
 }
 
+/** Whether `element` is a list the page draws, one of its options, or an element the read shows in one. */
+function inDrawnList(element: Element): boolean {
+  return drawnList(element) || (element.inList === true && tagOf(element) !== "option");
+}
+
 /** Layers 1 and 2 for a click. */
 function decideClick(element: Element, playbook: GuardPlaybook | undefined): ActDecision {
   // Refused as choosing in it is, so the tab stays the agent's, as the owner chose on 2026-12-04.
@@ -199,7 +206,9 @@ function fieldRefusal(
     return tagOf(element) === "input" && typeOf(element) === "file"
       ? undefined
       : refuse("not_a_file_field");
-  return CHOICE_ROLES.has(element.role) && !pressable(element) ? undefined : refuse("not_a_choice");
+  if (!CHOICE_ROLES.has(element.role) || pressable(element)) return refuse("not_a_choice");
+  // A tick is a click, so one in a list the page draws chooses in it.
+  return act.kind === "check" && inDrawnList(element) ? refuse("drawn_list") : undefined;
 }
 
 function decideOnElement(

@@ -8,6 +8,8 @@ export interface Seen {
   readonly name: string;
   /** The names of the named groups and radio groups around it, the outermost first. */
   readonly groups?: readonly string[];
+  /** Whether the read shows it under a list box, a combobox or an option, named or not. */
+  readonly inList?: boolean;
 }
 
 // Playwright writes each element as `- key` or `- key: text`. A key that holds ": ", " #", a brace
@@ -95,6 +97,9 @@ const GROUP_ROLES = new Set([
   "treegrid",
 ]);
 
+// A list box, a combobox or an option holds the elements the read shows under it, named or not.
+const LIST_ROLES = new Set(["combobox", "listbox", "option"]);
+
 interface OpenGroup {
   readonly depth: number;
   readonly name: string;
@@ -112,20 +117,27 @@ export interface ElementLine {
 export function elementLinesOf(tree: string): ElementLine[] {
   const found: ElementLine[] = [];
   let open: readonly OpenGroup[] = [];
+  let lists: readonly number[] = [];
   for (const [index, line] of tree.split("\n").entries()) {
     const depth = line.search(/\S/);
     if (depth === -1) continue;
     open = open.filter((group) => group.depth < depth);
+    lists = lists.filter((at) => at < depth);
     const element = elementOf(line);
     if (element === undefined) continue;
     const { ref, seen } = element;
     const groups = open.map((group) => group.name);
-    const shown = groups.length === 0 ? seen : { ...seen, groups };
+    const shown = {
+      ...seen,
+      ...(groups.length === 0 ? {} : { groups }),
+      ...(lists.length === 0 ? {} : { inList: true }),
+    };
     found.push(
       ref === undefined ? { index, depth, seen: shown } : { index, depth, ref, seen: shown },
     );
     if (GROUP_ROLES.has(seen.role) && seen.name !== "")
       open = [...open, { depth, name: seen.name }];
+    if (LIST_ROLES.has(seen.role)) lists = [...lists, depth];
   }
   return found;
 }

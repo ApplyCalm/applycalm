@@ -194,6 +194,16 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
       ref: await refOf(reader, "combobox", "Country"),
       option: "Ireland",
     }),
+    optionTicked: await act({
+      kind: "check",
+      ref: await refOf(reader, "option", "Arabic"),
+      checked: true,
+    }),
+    boxInList: await act({
+      kind: "check",
+      ref: await refOf(reader, "checkbox", "English"),
+      checked: true,
+    }),
     scroll: await act({ kind: "scroll", direction: "down" }),
     scrolled: await scrolled,
     tree: await treeOf(reader),
