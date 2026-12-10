@@ -2,8 +2,9 @@
 <!-- A made-up page with a box to tick, a choice of two, a dropdown drawn by the page, not a
      <select>, an open list it draws with options and a box to tick, a box the test moves into
      that list, a box the page draws inside the label of a password field, an editable inside
-     another, a box drawn as a form whose fields hide its own methods, an unknown element
-     whose tag reads "INPUT" in the label of a file field, and room below to scroll. -->
+     another, boxes and fields drawn as forms whose fields hide the form's own methods or
+     editing, an unknown element whose tag reads "INPUT" in the label of a file field, an input inside
+     an editable, and room below to scroll. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -83,6 +84,18 @@
       box.textContent = "Choose a file";
       document.getElementById("portfolio-box").append(box);
     </script>
+    <div class="drawn-box" contenteditable="true" role="textbox" aria-label="Bank account number">
+      <form class="drawn-box" contenteditable="true" role="textbox" aria-label="Notes">
+        <input type="hidden" name="isContentEditable" />
+      </form>
+    </div>
+    <form class="drawn-box" role="button" aria-label="Alerts">
+      <input type="hidden" name="matches" />
+      <span class="drawn-box" role="textbox" aria-label="Alert words" tabindex="0"></span>
+    </form>
+    <div class="drawn-box" contenteditable="true" role="textbox" aria-label="About you">
+      <input name="city" aria-label="City" />
+    </div>
     <div class="room"></div>
   </body>
 </html>

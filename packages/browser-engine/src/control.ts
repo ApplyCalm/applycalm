@@ -7,21 +7,21 @@ import type { Element as Control } from "./guard/act.ts";
 /**
  * The parts of an element the engine reads on the page. The engine compiles without the page's
  * types, and the tests with them, so every node has the name this asks for, and what only an
- * element has is optional. A form's field named "matches" or "closest" hides the form's own.
+ * element has is optional. A form's field named as one of these hides the form's own.
  */
 interface ControlNode {
   readonly nodeName: string;
   readonly form?: unknown;
-  readonly isContentEditable?: boolean;
-  readonly parentElement?: { readonly isContentEditable?: boolean } | null;
+  readonly isContentEditable?: unknown;
   /** A label's control, which a fill or a tick on the label goes to. */
   readonly control?: unknown;
   readonly matches?: unknown;
   readonly closest?: unknown;
 }
 
-/** A node whose own `matches` and `closest` the page has not hidden. */
+/** A node whose own `matches`, `closest` and `isContentEditable` the page has not hidden. */
 interface Querying extends ControlNode {
+  readonly isContentEditable?: boolean;
   readonly matches: (selectors: string) => boolean;
   readonly closest: (selectors: string) => ControlNode | null;
 }
@@ -35,15 +35,19 @@ interface OnPage {
 }
 
 /**
- * Whether Playwright puts a fill, a choice or a tick on `node` into another element, read on the
- * page, as its retarget and its fill's focus do. It runs in the page, so it calls nothing outside.
+ * Whether Playwright puts a fill, a choice, a tick or an upload on `node` into another element,
+ * read on the page, as its retarget and its fill's focus do. It runs in the page, so it calls
+ * nothing outside.
  */
 function onPage(node: ControlNode): OnPage {
   const querying = (each: ControlNode): each is Querying =>
-    typeof each.matches === "function" && typeof each.closest === "function";
+    typeof each.matches === "function" &&
+    typeof each.closest === "function" &&
+    ["undefined", "boolean"].includes(typeof each.isContentEditable);
   // The form a control belongs to, by its form attribute or the form around it.
   const known = { tag: node.nodeName, inForm: node.form !== undefined && node.form !== null };
-  // A node whose methods the page hides cannot be followed, so the act is taken to go elsewhere.
+  // A node whose own methods or editing the page hides cannot be followed, so the act is taken to
+  // go elsewhere.
   if (!querying(node)) return { ...known, actsElsewhere: true, listed: false };
   // An element that is no control itself passes the act to a button, a box or a radio around it,
   // or to a label's control.
@@ -61,12 +65,10 @@ function onPage(node: ControlNode): OnPage {
     );
   const control = named ? undefined : around.closest("label")?.control;
   const target = control === undefined || control === null ? around : control;
-  // A fill on an editable inside another, but for an input or a text area, focuses the outermost
-  // editable, which then takes the text as its own.
-  const nested =
-    node.isContentEditable === true &&
-    node.parentElement?.isContentEditable === true &&
-    !node.matches("input, textarea");
+  // A fill on an editable inside another focuses the outermost editable, which then takes the
+  // text as its own. Playwright's fill takes an input or a text area itself. The browser answers
+  // it, as a form's field can hide the form's parent.
+  const nested = node.matches(":read-write > :read-write:not(input, textarea)");
   return { ...known, actsElsewhere: nested || target !== node, listed };
 }
 
