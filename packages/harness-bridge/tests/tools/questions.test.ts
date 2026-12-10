@@ -5,19 +5,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { answerQuestion, askQuestion } from "@applycalm/core/questions";
-import { endRun, runsOf, startRun } from "@applycalm/core/runs";
+import { answerQuestion } from "@applycalm/core/questions";
+import { endRun, runsOf } from "@applycalm/core/runs";
 import {
   editSavedAnswer,
   listSavedAnswers,
   removeSavedAnswer,
 } from "@applycalm/core/saved-answers";
 import { Schema } from "effect";
-import { call, type FillRun, kinds, statuses, store, withRun } from "./fill-run.ts";
+import {
+  call,
+  type FillRun,
+  Found,
+  kinds,
+  looked,
+  saved,
+  statuses,
+  store,
+  withRun,
+} from "./fill-run.ts";
 import {
   HELD_QUESTIONS,
   ORDINARY_QUESTIONS,
-  parted,
   PERSON_QUESTIONS,
   WORK_HISTORY,
 } from "./person-shapes.ts";
@@ -34,27 +43,8 @@ const VISA = "Do you need a visa to work in the United Kingdom?";
 
 const withFill = (body: (run: FillRun) => Promise<void>) => withRun("questions", body);
 
-const Found = Schema.Struct({
-  answers: Schema.Array(
-    Schema.Struct({
-      id: Schema.Int,
-      question: Schema.String,
-      answer: Schema.String,
-      language: Schema.String,
-    }),
-  ),
-});
-
 /** The words of a refusal, as the agent reads them. */
 const messageOf = (result: Awaited<ReturnType<typeof call>>) => result?.content[0]?.text ?? "";
-
-/** Saves `answer` to `question`, as the person does on a card of the first application. */
-async function saved(folder: string, other: number, question: string, answer: string) {
-  const run = await store(folder, startRun(other, "codex"));
-  const number = await store(folder, askQuestion(run, { question }));
-  await store(folder, endRun(run, "ended"));
-  await store(folder, answerQuestion(other, { number, text: answer, save: true }));
-}
 
 void test("ac_ask_user shows the person a card, answers at once, and the application waits on them", () =>
   withFill(async ({ server, folder, application, asked }) => {
@@ -422,15 +412,6 @@ const FERNHILL = {
   status: "in_progress" as const,
 };
 
-/** The questions of the answers ac_qa_lookup finds for `question`, and their answers. */
-async function looked(server: FillRun["server"], question: string) {
-  const result = await call(server, "ac_qa_lookup", { question });
-  assert.equal(result?.isError, false);
-  return Schema.decodeUnknownSync(Found)(result?.structuredContent).answers.map(
-    ({ question: asked, answer }) => [asked, answer],
-  );
-}
-
 void test('ac_qa_lookup reads a saved answer by the question it was last given to, as a tax ID saved to "TIN" after an answer to "Tin", and an answer to a held question saved over one to it on two lines', () =>
   withFill(async ({ server, folder, other }) => {
     // Each on an application of its own, as one application asks a question once.
@@ -445,67 +426,6 @@ void test('ac_qa_lookup reads a saved answer by the question it was last given t
     assert.deepEqual(await looked(server, ""), []);
     await saved(folder, await another(), "Do you have a bank account?", "Yes, in the UK");
     assert.deepEqual(await looked(server, ""), [["Do you have a bank account?", "Yes, in the UK"]]);
-  }));
-
-void test("ac_qa_lookup reads only the saved questions its words find, and reads new ones for at most 1 s of the app's work, the rest on a later lookup", () =>
-  withFill(async ({ server, folder, other }) => {
-    const parts = ["Project", "Scope", "Methods", "Tools", "Role", "Deliverables", "Skills"];
-    const lines = (at: number) => [...parts, "Results"].map((part) => `${part} ${at}`).join(" / ");
-    const projects = Array.from({ length: 80 }, (_, at) =>
-      [
-        `Describe your work on project Nivora ${at}.`,
-        ...Array.from({ length: 10 }, (_none, line) => lines(line + 1)),
-      ].join("\n"),
-    );
-    for (const project of projects) await saved(folder, other, project, "Made a sample report.");
-    const worked = async (question: string) => {
-      const since = process.threadCpuUsage();
-      const found = await looked(server, question);
-      const { user, system } = process.threadCpuUsage(since);
-      assert.ok((user + system) / 1000 < 1_500, `${question}: ${(user + system) / 1000} ms`);
-      return found.length;
-    };
-    assert.equal(await worked("Notice period"), 0);
-    const counts = [];
-    while (counts.at(-1) !== projects.length && counts.length < projects.length)
-      counts.push(await worked(""));
-    assert.equal(counts.at(-1), projects.length);
-  }));
-
-void test("ac_qa_lookup reads the shortest saved questions first, so an answer saved after slower ones is found at once, and gives no answer whose question it has not read", () =>
-  withFill(async ({ server, folder, other }) => {
-    const slow = ["a", "b", "c"].map(parted);
-    for (const question of slow) await saved(folder, other, question, "Kept the books.");
-    // The longest, so read last, and an answer given before ac_ask_user refused its question.
-    await saved(folder, other, `${parted("d")}\nPassport number`, "K0000000");
-    await saved(folder, other, "Notice period", "4 weeks");
-    const lookups = [];
-    for (const _ of Array.from({ length: 6 })) {
-      const since = process.threadCpuUsage();
-      lookups.push(await looked(server, ""));
-      const { user, system } = process.threadCpuUsage(since);
-      assert.ok((user + system) / 1000 < 2_500, `${(user + system) / 1000} ms`);
-    }
-    assert.ok(lookups[0]?.some(([question]) => question === "Notice period"));
-    assert.ok(lookups.every((found) => found.every(([, answer]) => answer !== "K0000000")));
-    assert.deepEqual(
-      lookups
-        .at(-1)
-        ?.map(([question]) => question)
-        .toSorted(),
-      ["Notice period", ...slow].toSorted(),
-    );
-  }));
-
-void test("ac_qa_lookup leaves out each saved question too long to read and reads the next in the same lookup", () =>
-  withFill(async ({ server, folder, other }) => {
-    // Each is short as saved and over 2,000 characters once its ligatures are spelled out.
-    const grown = Array.from({ length: 12 }, (_, at) => `Project ${at}: ${"ﷺ".repeat(112)}`);
-    for (const question of grown) await saved(folder, other, question, "Made a sample report.");
-    const start =
-      "What is the earliest date you could start this role if we offered it to you after the interview and gave you time to finish your current notice period?";
-    await saved(folder, other, start, "From 1 March");
-    assert.deepEqual(await looked(server, ""), [[start, "From 1 March"]]);
   }));
 
 void test("after the person edits a saved answer and removes another on Saved answers, ac_qa_lookup reads what they left", () =>

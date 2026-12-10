@@ -1,10 +1,12 @@
 // What the fill turn's tool tests share: a real workspace folder with two applications, the fill
 // turn's workspace tools of a run of the second one, and MCP calls as Codex makes them.
+import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addApplication, listApplications } from "@applycalm/core/applications";
-import { runsOf, startRun } from "@applycalm/core/runs";
+import { answerQuestion, askQuestion } from "@applycalm/core/questions";
+import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -121,3 +123,31 @@ export const kinds = async (folder: string, application: number) =>
   (await store(folder, runsOf(application))).flatMap((run) =>
     run.events.map((event) => event.kind),
   );
+
+export const Found = Schema.Struct({
+  answers: Schema.Array(
+    Schema.Struct({
+      id: Schema.Int,
+      question: Schema.String,
+      answer: Schema.String,
+      language: Schema.String,
+    }),
+  ),
+});
+
+/** Saves `answer` to `question`, as the person does on a card of the first application. */
+export async function saved(folder: string, other: number, question: string, answer: string) {
+  const run = await store(folder, startRun(other, "codex"));
+  const number = await store(folder, askQuestion(run, { question }));
+  await store(folder, endRun(run, "ended"));
+  await store(folder, answerQuestion(other, { number, text: answer, save: true }));
+}
+
+/** The questions of the answers ac_qa_lookup finds for `question`, and their answers. */
+export async function looked(server: ToolServer, question: string) {
+  const result = await call(server, "ac_qa_lookup", { question });
+  assert.equal(result?.isError, false);
+  return Schema.decodeUnknownSync(Found)(result?.structuredContent).answers.map(
+    ({ question: asked, answer }) => [asked, answer],
+  );
+}

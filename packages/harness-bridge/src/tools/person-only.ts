@@ -510,14 +510,20 @@ export function forAgent<Saved extends { readonly question: string }>(
   saved: readonly Saved[],
 ): Saved[] {
   const since = process.threadCpuUsage();
-  const unread = [...new Set(saved.map(({ question }) => question))]
+  const unread = [...new Set(saved.map(({ question }) => question))].filter(
+    (question) => !savedAsked.has(question),
+  );
+  // One too long to read is refused unread, so the first question read has the 2 s.
+  for (const question of unread.filter((each) => grown(each, QUESTION_MOST)))
+    savedAsked.set(question, false);
+  const read = unread
     .filter((question) => !savedAsked.has(question))
     .toSorted((one, other) => one.length - other.length);
-  for (const [at, question] of unread.entries()) {
+  for (const [at, question] of read.entries()) {
     const left = at === 0 ? READ_MS : SAVED_MS - workedSince(since);
     if (left <= 0) break;
     const refusal = personOnly({ question }, left);
-    // Only the clock cuts a read short; a question too long or past the units is refused for good.
+    // Only the clock cuts a read short; a question past the units is refused for good.
     if (refusal === "long" && at > 0 && workedSince(since) >= SAVED_MS) break;
     savedAsked.set(question, refusal === undefined);
   }

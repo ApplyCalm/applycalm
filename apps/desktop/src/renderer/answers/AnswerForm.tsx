@@ -1,4 +1,4 @@
-// One saved answer, open to edit: its question as a form last asked it, the answer, Save, and
+// One saved answer, open to edit: its question as a card last saved it, the answer, Save, and
 // Remove, which asks first as My profile's Remove does (DESIGN.md, My profile). Drawn on
 // 2026-12-03 while the owner was away (PROGRESS, Questions 17).
 import { Trash2 } from "lucide-react";
