@@ -23,6 +23,11 @@ export interface Element {
   readonly persons?: boolean;
   /** Whether the read shows it under a list box, a combobox or an option. */
   readonly inList?: boolean;
+  /**
+   * Whether Playwright puts a fill, a choice or a tick on it into another element, as a fill on a
+   * label goes to its control.
+   */
+  readonly actsElsewhere?: boolean;
 }
 
 /** The part of a playbook the guard reads (ATS_PLAYBOOKS.md). */
@@ -196,8 +201,11 @@ function fieldRefusal(
   act: Exclude<Act, { kind: "scroll" | "click" | "press" }>,
   element: Element,
 ): ActDecision | undefined {
+  // The guard read this element, so an act Playwright would put into another is no act on it.
+  const elsewhere = element.actsElsewhere === true;
   if (act.kind === "type") {
-    if (!FIELD_ROLES.has(element.role) || pressable(element)) return refuse("not_a_field");
+    if (!FIELD_ROLES.has(element.role) || pressable(element) || elsewhere)
+      return refuse("not_a_field");
     return tagOf(element) !== "textarea" && LINE_BREAK.test(act.text)
       ? refuse("line_break_in_field")
       : undefined;
@@ -206,7 +214,8 @@ function fieldRefusal(
     return tagOf(element) === "input" && typeOf(element) === "file"
       ? undefined
       : refuse("not_a_file_field");
-  if (!CHOICE_ROLES.has(element.role) || pressable(element)) return refuse("not_a_choice");
+  if (!CHOICE_ROLES.has(element.role) || pressable(element) || elsewhere)
+    return refuse("not_a_choice");
   // A tick is a click, so one in a list the page draws chooses in it.
   return act.kind === "check" && inAList(element) ? refuse("drawn_list") : undefined;
 }

@@ -397,6 +397,8 @@ void test(
       text(consent["tree"]),
       /(?:option "(?:Arabic|French)"|checkbox "(?:English|German)") \[checked/,
     );
+    // A fill Playwright would pass from the box the agent named to a label's control is refused.
+    assert.deepEqual([consent["labelled"], consent["pin"]], [{ refused: "not_a_field" }, ""]);
     // The choice is made, and the form the page then sends is the person's to send (§4.4).
     const posted = { handoff: "button_needs_human", pagePosted: true };
     assert.deepEqual([consent["posting"], consent["chose"]], [posted, "March"]);

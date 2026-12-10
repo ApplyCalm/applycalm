@@ -223,6 +223,13 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
       checked: true,
     }),
     movedBox: await tickMoved(reader, tab, act),
+    // Playwright's fill on a box drawn inside a label goes to the label's control, here a password.
+    labelled: await act({
+      kind: "type",
+      ref: await refOf(reader, "textbox", "Display name"),
+      text: "Rana",
+    }),
+    pin: await tab.mainFrame.executeJavaScript('document.querySelector("[name=pin]").value'),
     scroll: await act({ kind: "scroll", direction: "down" }),
     scrolled: await scrolled,
     tree: await treeOf(reader),
