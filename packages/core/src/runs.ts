@@ -383,17 +383,23 @@ export const confirmedHosts = (application: number) =>
     return rows.map((row) => row.domain);
   });
 
-/** The address of the last site card the person confirmed for `application`, if they confirmed one. */
+/**
+ * The address of the last site card the person confirmed for `application`, on a host they have
+ * not turned down since, if there is one.
+ */
 export const confirmedForm = (application: number) =>
   Effect.map(runsOf(application), (runs) => {
-    let shown: string | undefined;
-    let confirmed: string | undefined;
-    // A site ask waits alone, so the answer after an ask is that ask's.
+    let shown: { readonly domain: string; readonly address: string } | undefined;
+    const confirmed = new Map<string, string>();
+    // A site ask waits alone, so the answer after an ask is that ask's. A no unconfirms its host.
     for (const event of runs.flatMap((each) => each.events)) {
-      if (event.kind === "site") shown = event.address;
-      else if (event.kind === "siteAnswer" && event.confirmed) confirmed = shown;
+      if (event.kind === "site") shown = event;
+      else if (event.kind === "siteAnswer" && shown !== undefined) {
+        confirmed.delete(shown.domain);
+        if (event.confirmed) confirmed.set(shown.domain, shown.address);
+      }
     }
-    return confirmed;
+    return [...confirmed.values()].at(-1);
   });
 
 /** One employer domain the person confirmed, joined with its application's company and role. */
