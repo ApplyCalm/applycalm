@@ -5,7 +5,8 @@
      button that shows it as plain text, a password field named by a label that holds only it, so
      its name is all its value, a bank's list named by a label that holds it, so its name holds the
      bank chosen, which the page greys out once chosen, a password field the
-     person leaves empty, and a day's list whose first option is its word for no day yet. A city
+     person leaves empty, a day's list whose first option is its word for no day yet, and a
+     month's list under the date of birth, which the page renames "Step 2" on Next step. A city
      and a box that searches the help are the agent's, and the job's description is a download. -->
 <html lang="en">
   <head>
@@ -55,7 +56,16 @@
           <option value="">Day</option>
           <option>14</option>
         </select>
+        <label for="month">Month *</label>
+        <select id="month" name="month">
+          <option value="">Month</option>
+          <option>March</option>
+          <option>April</option>
+        </select>
       </fieldset>
+      <button type="button" onclick="document.querySelector('legend').textContent = 'Step 2'">
+        Next step
+      </button>
       <a href="/cv.pdf">Job description</a>
       <button>Send</button>
     </form>

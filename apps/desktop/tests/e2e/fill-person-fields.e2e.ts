@@ -216,6 +216,7 @@ const DOCUMENT_TURNS = [
     calls: [
       read,
       type("Secret", "oak-12"),
+      choose("Month *", "April"),
       follow("Job description"),
       read,
       handoff("ready_to_submit", READY),
@@ -224,7 +225,7 @@ const DOCUMENT_TURNS = [
 ];
 
 void test(
-  "a passport's number in its own name, a password field read as a group or named by its value, a bank the page greys out once chosen, and a password field the person then shows as text stay out of the agent's reads, after a download too, the shown one takes none of the agent's text, and an empty one reads empty",
+  "a passport's number in its own name, a password field read as a group or named by its value, a bank the page greys out once chosen, and a password field the person then shows as text stay out of the agent's reads, after a download too, the shown one takes none of the agent's text, nor a month of the date of birth the page then puts under another step any option, and an empty one reads empty",
   LIMIT,
   async () => {
     const turns = turnsIn("en", DOCUMENTS, DOCUMENT_TURNS);
@@ -241,10 +242,12 @@ void test(
       await tab.locator("#word").fill(SECRET);
       await tab.locator("[name=bank]").selectOption("cedar");
       await tab.locator("[name=pin]").fill(PIN);
+      await tab.locator("#month").selectOption("March");
       await handBack.click();
       await shown(page.getByText(CHECK), { timeout: STEP_MS });
       await tab.getByRole("button", { name: "Show secret" }).click();
       assert.equal(await tab.locator("#word").getAttribute("type"), "text");
+      await tab.getByRole("button", { name: "Next step" }).click();
       await handBack.click();
       await shown(page.getByText(READY), { timeout: STEP_MS });
       // The reads after the person filled, after they showed the secret, and after a link the
@@ -276,13 +279,16 @@ void test(
       assert.ok(ref !== undefined);
       assert.equal(secretIn(shownAsText), ref);
       assert.equal(secretIn(downloaded), ref);
-      // The field the read found the person's takes none of the agent's text as text either.
+      // The field the read found the person's takes none of the agent's text as text either, and
+      // the month the guard found theirs under the date of birth none of its options under Step 2.
       assert.deepEqual(heard(app.userData, "ac_browser_act").map(outcomeOf), [
         "acted",
         "acted",
         REFUSAL,
+        REFUSAL,
       ]);
       assert.equal(await tab.locator("#word").inputValue(), SECRET);
+      assert.equal(await tab.locator("#month").inputValue(), "March");
     } finally {
       await app.close();
     }
