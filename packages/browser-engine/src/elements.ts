@@ -29,20 +29,23 @@ function keyOf(line: string): string | undefined {
   return end === -1 ? body : body.slice(0, end);
 }
 
-function elementOf(line: string): [string, Seen] | undefined {
+/** What `line` shows of an element, with its ref when it has one. */
+function elementOf(line: string): { readonly ref?: string; readonly seen: Seen } | undefined {
   const key = keyOf(line);
   const parts = key === undefined ? undefined : KEY.exec(key);
   if (parts === undefined || parts === null) return undefined;
   const [, role = "", written, attributes = ""] = parts;
   const ref = REF.exec(attributes)?.[1];
   const name = written === undefined ? Option.some("") : readName(written);
-  if (ref === undefined || Option.isNone(name)) return undefined;
-  return [ref, { role, name: name.value }];
+  if (Option.isNone(name)) return undefined;
+  const seen = { role, name: name.value };
+  return ref === undefined ? { seen } : { ref, seen };
 }
 
-// A group the read names, such as a fieldset's legend, names the fields under it too, as "Day"
-// under "Date of birth". A line's depth is the spaces before its dash.
-const GROUP_ROLES = new Set(["group", "radiogroup"]);
+// A group the read names, such as a fieldset's legend, a list or a region, names the elements under
+// it too, as "Day" under "Date of birth", with a ref or none. A line's depth is the spaces before
+// its dash.
+const GROUP_ROLES = new Set(["group", "radiogroup", "listbox", "region", "form"]);
 
 interface OpenGroup {
   readonly depth: number;
@@ -55,12 +58,13 @@ export function elementsOf(tree: string): ReadonlyMap<string, Seen> {
   let open: readonly OpenGroup[] = [];
   for (const line of tree.split("\n")) {
     const depth = line.search(/\S/);
+    if (depth === -1) continue;
     open = open.filter((group) => group.depth < depth);
     const element = elementOf(line);
     if (element === undefined) continue;
-    const [ref, seen] = element;
+    const { ref, seen } = element;
     const groups = open.map((group) => group.name);
-    found.set(ref, groups.length === 0 ? seen : { ...seen, groups });
+    if (ref !== undefined) found.set(ref, groups.length === 0 ? seen : { ...seen, groups });
     if (GROUP_ROLES.has(seen.role) && seen.name !== "")
       open = [...open, { depth, name: seen.name }];
   }

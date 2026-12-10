@@ -82,3 +82,28 @@ void test("an element in a named group or radio group carries the names of the g
     f1e2: { role: "textbox", name: "Card" },
   });
 });
+
+void test("a named group with no ref, a list, a region or a form names the elements under it, past a blank line", () => {
+  const tree = [
+    '- group "Date of birth":',
+    '  - combobox "Day" [ref=e2]',
+    "",
+    '  - spinbutton "Year" [ref=e3]',
+    '- listbox "Year of birth" [ref=e4]:',
+    '  - option "1990" [ref=e5]',
+    '- region "Bank details" [ref=e6]:',
+    '  - form "Payment" [ref=e7]:',
+    '    - textbox "Holder" [ref=e8]',
+    '- textbox "Email" [ref=e9]',
+  ].join("\n");
+  assert.deepEqual(seen(tree), {
+    e2: { role: "combobox", name: "Day", groups: ["Date of birth"] },
+    e3: { role: "spinbutton", name: "Year", groups: ["Date of birth"] },
+    e4: { role: "listbox", name: "Year of birth" },
+    e5: { role: "option", name: "1990", groups: ["Year of birth"] },
+    e6: { role: "region", name: "Bank details" },
+    e7: { role: "form", name: "Payment", groups: ["Bank details"] },
+    e8: { role: "textbox", name: "Holder", groups: ["Bank details", "Payment"] },
+    e9: { role: "textbox", name: "Email" },
+  });
+});
