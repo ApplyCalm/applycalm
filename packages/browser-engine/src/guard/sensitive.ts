@@ -30,14 +30,14 @@ const ENGLISH = [
   /\bbirth ?(?:date|day|month|year)\b/,
   /\bd(?:\.?o\.?b|\.? o\.? b)\b/,
   /\b(?:social security|social insurance|national insurance)\b/,
-  /\b(?:ssn|itin|nino|qid|iqama|ppsn|cnic)\b|\bn\.?i\.? (?:number|no\b|#)|\bfin (?:number|no\b|#)|\bcpr (?:number|no\b|#)(?!.{0,200}\b(?:first aid|training|certif|course))/,
+  /\b(?:ssn|itin|nino|qid|iqama|ppsn|cnic)\b|\bn\.?i\.? (?:number|no\b|#)|\bfin (?:number|no\b|#)|\bcpr (?:number|no\b|#)(?!.{0,200}\b(?:first aid|certif))/,
   /\bs\.?s\.? ?(?:#|no\b|number)|\bs\.?s\.?n\b|\bsoc(?:ial)?\.? sec(?:urity)?\.? (?:no\b|number|#)/,
   /\b(?:sin|tin) (?:number|no\.|#)/,
   /\bwhen were you born\b/,
   /\bnational (?:id(?:entity|entification)?|number)\b/,
   /\bpersonal (?:id|identity|identification)\b/,
   /\b(?:government(?: issued)?|state|civil|emirates) id\b/,
-  /\btax(?:payer)? (?:id|identification|file|number|no\.|#)|(?<!\b(?:experience|knowledge|familiarity|expertise|understanding|background|work|worked|working)(?: [^ .?]+){0,3} (?:with|of|on|about|in|under) the )\btax code\b|\btaxpayer code\b/,
+  /\btax(?:payer)? (?:id|identification|file|number|no\.|#)|(?<!\b(?:experience|knowledge|familiarity|expertise|understanding|background|work|worked|working|advis(?:e|ed|ing)|consult(?:ed|ing)?|explain(?:ed|ing)?|taught|teach(?:ing)?)(?: [^ .?]+){0,3} (?:with|of|on|about|in|under) the )\btax code\b|\btaxpayer code\b/,
   /\b(?:identity|identification) (?:card|number|document|no\.|#)/,
   /(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job|vacancy|position|posting|opening) )\bi\.?d\.?(?: document)?(?: (?:card|number|no\.)| ?#)/,
   /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit)(?: document)? ?(?:number|num\b|nr\b|no\.|#|id\b)/,
@@ -49,7 +49,7 @@ const ENGLISH = [
   /\bacct?\.? ?(?:number|num\b|no\b|#)|\baba (?:number|no\b|#|routing)|\brouting aba\b/,
   /\bname of (?:the |your )?bank\b|\b(?:select|choose|pick|enter) (?:the |your |a )?bank\b(?! holidays?\b)/,
   // OTP is also Erlang's library and an on-time rate, so it counts beside a code's words or alone.
-  /\bone time (?:code|pin)\b|\b(?:verification|confirmation) code\b|\b(?:enter|sms|e ?mail|text|phone|mobile) (?:the |your |an? )?otp\b|\botp (?:code|sent|received|via|by|from|number|pin|password)\b/,
+  /\bone time (?:code|pin)\b|\b(?:verification|confirmation) code\b|\b(?:enter|sms|e ?mail|text|phone|mobile) (?:the |your |an? )?otp\b|(?<!\b(?:erlang|elixir) )\botp\b(?=[^.?]{0,30}\b(?:code|pin|password|sent|received)\b)/,
   /\bdl ?(?:number|no\b|#)|\bdriv(?:er'?s?|ing) lic\.? ?(?:number|no\b|#)/,
   /\b(?:nric|hkid|aadhaa?r)\b|\b(?:ic|pan|pps) (?:number|no\b|#)|\bpan card\b/,
   /(?<!\bgreen )\b(?:account|card) ?holder\b/,
@@ -59,7 +59,7 @@ const ENGLISH = [
   /\bsecurity code\b(?! (?:reviews?|analysis|audits?|scanning)\b)/,
   // A job's title, as "Credit Card Risk Analyst" is, names a credit card before the work, and a
   // payment's words after the work, as "processing details for the fee", name the card again.
-  /\b(?:credit|debit|payment) card\b(?! (?:risk|fraud|analysts?|operations|products?|managers?|specialists?|services|processing|industry|sales)\b(?![^.?]{0,200}\b(?:fees?|payments?|charges?|details|number|expir)))/,
+  /\b(?:credit|debit|payment) card\b(?! (?:risk|fraud|analysts?|operations|products?|managers?|specialists?|services|processing|industry|sales)\b(?![^.?]{0,200}\b(?:fees?|payments?|charges?|details|number|expir|pin)))/,
   /\bsort code\b/,
   /\b(?:bsb|ifsc)\b/,
   /\b(?:cvv|cvc)2?\b/,
@@ -90,13 +90,13 @@ const ARABIC_ASKING = /(?:^| )(?:يرجي|الرجاء|ادخل|ادخال|اك�
 const WARNING =
   /\b(?:do not|don't|dont|never|avoid|no need to)\b|(?:^|[ (])(?:لا ت|(?:بدون|دون) ذكر)/i;
 
-// "No" after a name, then a mark or the end, asks for the number, as "ID No / Passport" does. After
-// a mark it answers, as in "Gender identity: No response", and so it does in "no longer". India's
-// postal PIN is no secret. Read with the page's marks kept.
+// "No" right after a name asks for its number, as "ID No / Passport" does, but after a mark it
+// answers, as in "Gender identity: No response", and so it does in "no longer". India's postal PIN
+// is no secret. Read with the page's marks kept.
 const OWN_NUMBER =
-  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|(?<!\b(?:twitter|github|gitlab|linkedin|instagram|facebook|social media|email) )account|routing|(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?) )card|transit|iban|(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job|vacancy|position|posting|opening) )id|identity|identification|tax|taxpayer|pin(?![^?]{0,40}\b(?:zip|postal|post ?code)\b)|sin|tin)(?: document)?[ _-]no(?=$|\s*[\d(/|:?,؟.*&+–—-]|\s+(?:and|or)\b)/;
+  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|(?<!\b(?:twitter|github|gitlab|linkedin|instagram|facebook|social media|email) )account|routing|(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?) )card|transit|iban|(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job|vacancy|position|posting|opening) )id|identity|identification|tax|taxpayer|pin(?! no ?[/|,(] ?(?:zip|postal|post ?code))|sin|tin)(?: document)?[ _\-‐‑‒–—]no\b(?! (?:longer|more|later|matter|documents?|available|points)\b)/;
 // A/C is an account only with its slash, as "a C# developer" is not one.
-const ACCOUNT_SHORT = /\ba ?\/ ?c\b ?(?:number|num\b|no\b|#)/;
+const ACCOUNT_SHORT = /\ba ?\/ ?c\b[ _\-‐‑‒–—]?(?:number|num\b|no\b|#)/;
 
 // A short name, as "Number" under "Card" or "التاريخ" under "الميلاد", names the field with its
 // group's words, read either way round. A number, as "Number" under "Passport details" or "License
@@ -106,7 +106,7 @@ const NUMBER_NAME =
 const SHORT_NAME =
   /^(?:number|num|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|expiry(?: date)?|expiration(?: date)?|exp\.?(?: date)?|mm yy(?:yy)?|(?:تاريخ )?(?:ال)?انتهاء(?: (?:ال)?صلاحيه)?|(?:تاريخ )?(?:ال)?صلاحيه|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم)$/;
 const DOCUMENT =
-  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|id card|identity card|id document|identity document)\b|جواز|هويه(?! (?:الموظف|الطالب))|رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)|^(?:ال)?اقامه$|(?:تصريح|بطاقه|بيانات|معلومات|تفاصيل) (?:ال)?اقامه/;
+  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|(?<!\b(?:employee|staff|student|member|badge|library) )(?:id|identity) (?:card|document))\b|جواز|هويه(?! (?:الموظف|الطالب))|رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)|^(?:ال)?اقامه$|(?:تصريح|بطاقه|بيانات|معلومات|تفاصيل) (?:ال)?اقامه/;
 
 // A question whether the person holds the thing, as "Do you hold a passport?" or "هل لديك جواز
 // سفر؟" is, asks for no number when a choice of yes or no answers it.
@@ -116,7 +116,9 @@ const ANSWER = /^(?:yes|no)\b|^(?:نعم|لا)(?: |$)/;
 // A question whether the person holds the thing that goes on to ask for it, as "if yes, select your
 // bank" does.
 const REQUEST =
-  /\b(?:select|choose|pick|enter|provide|specify|indicate|if yes|if so)\b|[,;] (?:and )?(?:which|what)\b|(?:^|[ ،,؛])(?:و|ف)?(?:اختر|اختار|حدد|ادخل|اكتب|اذكر|اسم|ان وجد|اذا نعم|ان كان|اذا كان)(?!\p{L})/u;
+  /\b(?:select|choose|pick|enter|provide|specify|indicate|if yes|if so)\b|(?:^|[ ،,؛])(?:و|ف)?(?:اختر|اختار|حدد|ادخل|اكتب|اذكر|اسم|ان وجد|اذا نعم|ان كان|اذا كان)(?!\p{L})/u;
+// A question that goes on after a mark to ask which, as "Do you have a bank account: which bank?" does.
+const FOLLOW_ON = /[,;:،؛] (?:and )?(?:which|what)\b/;
 const TEXT_ROLES = new Set(["textbox", "searchbox", "spinbutton"]);
 // A radio's or a checkbox's name is an answer, as "Bank" is under "Which sector do you work in?".
 const OPTION_ROLES = new Set([
@@ -197,13 +199,30 @@ function sensitiveToken(autocomplete: string): boolean {
     );
 }
 
-/** `text` without what brackets deeper than `deepest` hold, each bracket read as a space. */
+/** Where the brackets of `chars` that close stand, so a bracket left open is no bracket. */
+function closedBrackets(chars: readonly string[]): ReadonlySet<number> {
+  const open: number[] = [];
+  const closed = new Set<number>();
+  for (const [at, char] of chars.entries()) {
+    if (char === "(") open.push(at);
+    const start = char === ")" ? open.pop() : undefined;
+    if (start !== undefined) {
+      closed.add(start);
+      closed.add(at);
+    }
+  }
+  return closed;
+}
+
+/** `text` without what closed brackets deeper than `deepest` hold, each bracket read as a space. */
 function keptTo(text: string, deepest: number): string {
+  const chars = Array.from(text);
+  const closed = closedBrackets(chars);
   let depth = 0;
   let kept = "";
-  for (const char of text) {
+  for (const [at, char] of chars.entries()) {
     if (char === "(" || char === ")") {
-      depth = Math.max(0, depth + (char === "(" ? 1 : -1));
+      if (closed.has(at)) depth += char === "(" ? 1 : -1;
       kept += " ";
     } else if (depth <= deepest) kept += char;
   }
@@ -278,6 +297,7 @@ const asksIfHeld = ({ written, plain }: Words): boolean =>
   HOLDS_IT.test(plain) &&
   outsideBrackets(restAfter(plain)) === "" &&
   !REQUEST.test(outsideBrackets(plain)) &&
+  !FOLLOW_ON.test(outsideBrackets(markedWords(written))) &&
   !asksForIt({ written: restAfter(written), plain: restAfter(plain) });
 
 /** Whether the agent only chooses in `field`: a combobox takes typing unless it is a select. */
@@ -285,6 +305,13 @@ function choosesOnly({ role, tag }: FieldWords): boolean {
   if (role === undefined || TEXT_ROLES.has(role)) return false;
   return role !== "combobox" || tag?.toLowerCase() === "select";
 }
+
+// A bracket that says only whether a field must be filled, as "(required)" does, names nothing.
+const STATUS =
+  /\((?:required|optional|mandatory|if applicable|if any|مطلوب|اختياري|إلزامي|الزامي)\)/gi;
+
+/** `words` without a bracket that says only whether the field must be filled. */
+const lessStatus = ({ written }: Words): Words => wordsOf(written.replaceAll(STATUS, " "));
 
 /** `words` with their brackets' words in line, as "Payment method (Card)" reads "Payment method Card". */
 const unwrapped = ({ written }: Words): Words => wordsOf(keptTo(written, 1));
@@ -311,7 +338,7 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
     group,
     bare(group),
     lessDetails(bare(group)),
-    lessDetails(unwrapped(group)),
+    lessDetails(unwrapped(lessStatus(group))),
   ]);
   return (
     names.some(
@@ -328,8 +355,9 @@ function beforeWarning(text: string): Words | undefined {
   // Cut once, in the page's own letters, so the plain words and the written ones end together.
   const flat = text
     .normalize("NFKC")
+    .replaceAll(/\p{Mn}/gu, "")
     .replaceAll(/[‘’ʼ`]/g, "'")
-    .replaceAll(/[-‐‑‒–—_/:*\s]+/g, " ");
+    .replaceAll(/[-‐‑‒–—_:*\s]+/g, " ");
   const at = flat.search(WARNING);
   if (at < 0) return wordsOf(text);
   const before = flat.slice(0, at).trim();
