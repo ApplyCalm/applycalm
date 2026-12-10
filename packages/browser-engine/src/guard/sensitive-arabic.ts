@@ -13,12 +13,14 @@ export const ARABIC = [
   "كود المصادقه",
   "رمز الدخول",
   "رمز تسجيل الدخول",
+  "كود تسجيل الدخول",
   "كود الدخول",
   "رمز التفعيل",
   "كود التفعيل",
   "كود الامان",
   "كلمه السر",
   "كلمه مرور",
+  "رمز مرور",
   "رمز المرور",
   "تاريخ الميلاد",
   "تاريخ ميلاد",
@@ -92,7 +94,7 @@ export const ARABIC = [
   "متي ولدت",
   "اسم البنك",
   "اسم المصرف",
-  "اسم بنكي",
+  "اسم مصرفي",
   "تفاصيل المصرف",
   "بيانات المصرف",
   "معلومات المصرف",
@@ -134,6 +136,7 @@ export const ARABIC = [
 
 // An ID's number, but for one an employer or a school gives, as "رقم هوية الموظف" is.
 export const ARABIC_PATTERNS = [
+  /(?:ال)?رقم (?:(?:ال)?(?:موجود|مكتوب|مطبوع|ظاهر|مدون|مذكور) )?(?:في|علي) (?:ال)?(?:جواز|هويه|بطاقه (?:ال)?هويه|رخصه|اقامه)/,
   /رقم (?:ال)?بطاقه(?! (?:ال)?(?:طالب|طلابيه|موظف|مكتبه|عضويه|ولاء|هدايا|هديه|مكافات))/,
   /رقم (?:ال)?هويه(?! (?:الموظف|الطالب))/,
   /رقم رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)/,
@@ -144,9 +147,9 @@ export const ARABIC_PATTERNS = [
   /(?:رمز|كود) (?:\S+ )?لمره واحده/,
   /(?:ال)?بطاقه (?:تاريخ )?(?:ال)?(?:انتهاء|صلاحيه)/,
   /انتهاء(?: (?:ال)?صلاحيه)? (?:ال)?بطاقه/,
-  /(?:ال)?اسم(?: \S+){0,3} علي (?:ال)?بطاقه(?! \p{L})/u,
+  /(?:ال)?اسمي?(?: \S+){0,3} علي (?:ال)?بطاقه(?! \p{L})/u,
   /(?:يوم|شهر|سنه|عام) (?:ال)?ولاده/,
-  /(?:ال)?رقم (?:ال)?(?:تعريف|تعريفي|تسجيل) (?:ال)?(?:ضريبي|وطني)/,
+  /(?:ال)?رقم (?:ال)?(?:تعريف|تعريفي|تسجيل) (?:ال)?(?:ضريبي|وطني|شخصي)/,
   /(?:ال)?(?:اجابه|جواب) (?:علي )?سؤال (?:ال)?امان|سؤال (?:ال)?امان (?:ال)?(?:اجابه|جواب)/,
 ];
 
@@ -158,13 +161,15 @@ const ending = (stem: string, own: string | undefined): string => {
 
 /**
  * `plain` with Arabic's "your" and "my" read as "the", as "رقم بطاقتك" reads "رقم البطاقه" and
- * "حسابك" reads "الحساب". "My" counts after ت, and on a number, an account or a code before its
- * adjective, as "رقمي الوطني" reads "الرقم الوطني", since "رقمي" alone is "digital". A word is read
- * from its start only, so a long one takes one pass.
+ * "حسابك" reads "الحساب". "My" counts after ت, on a number, an account, a code, a register or an
+ * insurance before its adjective, as "رقمي الوطني" reads "الرقم الوطني", since "رقمي" alone is
+ * "digital", and on an account, a bank or a password at a phrase's end, as "صاحب حسابي" reads "صاحب
+ * الحساب". A word is read from its start only, so a long one takes one pass.
  */
 export const ownForm = (plain: string): string =>
   plain
-    .replaceAll(/(?<![\p{L}\p{N}])(رقم|حساب|رمز)ي(?= ال)/gu, "ال$1")
+    .replaceAll(/(?<![\p{L}\p{N}])(رقم|حساب|رمز|سجل|ضمان|تامين)ي(?= ال)/gu, "ال$1")
+    .replaceAll(/(?<![\p{L}\p{N}])(حساب|مرور|بنك)ي(?![\p{L}\p{N}])/gu, "ال$1")
     .replaceAll(
       /(?<![\p{L}\p{N}])(?!ال)(\p{L}{2,}?)(?:(ت)(?:ي|ك|كم|كن)|ك|كم|كن)(?![\p{L}\p{N}])/gu,
       (_word: string, stem: string, own: string | undefined) => `ال${stem}${ending(stem, own)}`,

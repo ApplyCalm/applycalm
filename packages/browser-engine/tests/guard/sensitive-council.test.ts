@@ -1,4 +1,4 @@
-// More forms of the names of the fields only the person fills, from the council's sixth and seventh
+// More forms of the names of the fields only the person fills, from the council's sixth to eighth
 // rounds: OTP beside any words, a bracket in a group's name, a question that asks after its mark,
 // and Arabic's "your" only on a noun (README, ARCHITECTURE §4.4). Made-up labels only.
 import assert from "node:assert/strict";
@@ -255,4 +255,113 @@ void test("a Gulf country's ID, a state-issued ID, a travel document, a tax regi
     ]),
     [],
   );
+});
+
+void test("a name all in an open bracket, a number a passport shows, the number of a card in card work, a bank branch after a held question, my bank's details, a name printed on a card, ABA#, a date of your birth and an Arabic sign-in code are the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("(Number", { groups: ["Passport"] }),
+      named("(MM/YY", { groups: ["Card"] }),
+      named("(Number)", { groups: ["Passport"] }),
+      named("Document number", { placeholder: "Enter the number shown on your passport" }),
+      named("رقم الوثيقة", { placeholder: "أدخل الرقم الموجود في جواز سفرك" }),
+      named("Credit card processing: Enter the number of your card"),
+      named("هل لديك حساب بنكي، اسم فرع البنك؟", list),
+      named("بيانات بنكي"),
+      named("Name printed on card"),
+      named("ABA#"),
+      named("Date of your birth"),
+      named("كود تسجيل الدخول"),
+    ]),
+    [],
+  );
+});
+
+void test("a group whose bracket is left open around a closed one, a name that opens a bracket first, a number beside a document a name or placeholder spells out, Arabic's \"my\" at a phrase's end, a held question that asks a card's, a branch's or a holder's name, card work that asks your details, a report's card name after a mark, a travel document and a name as it is written on a card are the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("Number", { groups: ["Section (Card (16 digits)"] }),
+      named("Number", { groups: ["Payment (Account (primary)"] }),
+      named("Number", { groups: ["(Card (Visa) details"] }),
+      named("Expiry", { groups: ["Billing (Card (Visa)"] }),
+      named("تاريخ الانتهاء", { groups: ["الدفع (البطاقة (فيزا)"] }),
+      named("(Bank"),
+      named("(Bank (required)"),
+      named("Your (Bank"),
+      named("(البنك"),
+      named("(رقم الرخصة"),
+      named("(Date", { groups: ["Birth"] }),
+      named("(التاريخ", { groups: ["الميلاد"] }),
+      named("(الرقم", { groups: ["جواز السفر"] }),
+      named("Number", { placeholder: "9-digit number on your passport" }),
+      named("Number", { placeholder: "Passport - 9-digit number" }),
+      named("ID", { placeholder: "Enter # from your passport" }),
+      named("Driving licence (no # or spaces)", { placeholder: "Number" }),
+      named("رقم", { placeholder: "الرقم الموجود على جواز السفر" }),
+      named("الرقم", { placeholder: "الرقم المطبوع على رخصة القيادة" }),
+      named("Number (passport"),
+      named("Number (driver's licence"),
+      named("رقم (جواز السفر"),
+      named("سجلي المدني"),
+      named("ضماني الاجتماعي"),
+      named("تأميني الاجتماعي"),
+      named("صاحب حسابي"),
+      named("اسم صاحب حسابي"),
+      named("رمز مروري"),
+      named("رمز مرور"),
+      named("هل لديك بطاقة دفع، اسم البطاقة؟", list),
+      named("هل لديك حساب بنكي، اسم الفرع؟", list),
+      named("هل لديك بطاقة ائتمان، اسم حاملها؟", list),
+      named("Payment card processing: enter your details"),
+      named("Credit card processing (Visa details)"),
+      named("Expense report: Card name"),
+      named("Billing contact: Card name"),
+      named("Travel document", { placeholder: "Number" }),
+      named("Document number", { groups: ["Travel document"] }),
+      named("Travel document no"),
+      named("Name as it is written on card"),
+      named("رقم التعريف الشخصي"),
+      named("اسمي على البطاقة"),
+    ]),
+    [],
+  );
+});
+
+void test("a short name whose bracket is left open before its own words, a number a placeholder says is on a document, Arabic's \"my\" on a register, and my bank's name and a comma with no space before which bank in English as in Arabic are the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("Licence (no.", { groups: ["Driving licence"] }),
+      named("Document (No.", { groups: ["Passport"] }),
+      named("تاريخ (الانتهاء", { groups: ["البطاقة"] }),
+      named("Value", { placeholder: "(Number", groups: ["Passport"] }),
+      named("Enter your (bank", list),
+      named("Number (as on your passport"),
+      named("Number", { placeholder: "Enter the number on your passport" }),
+      named("No.", { placeholder: "Number from your residence permit" }),
+      named("#", { placeholder: "The number on your driving licence" }),
+      named("رقم سجلي المدني"),
+      named("اسم مصرفي"),
+      named("Name of my bank"),
+      named("My bank", list),
+      named("Do you have a bank account,which bank?", list),
+    ]),
+    [],
+  );
+});
+
+/** The fewest milliseconds of three the guard takes to read "Number" under a group named `group`. */
+function timeUnder(group: string): number {
+  return Math.min(
+    ...[1, 2, 3].map(() => {
+      const started = performance.now();
+      isSensitive(named("Number", { groups: [group] }));
+      return performance.now() - started;
+    }),
+  );
+}
+
+void test("a long word before many empty brackets in a group's name is read about as fast as before as many words", () => {
+  const word = "w".repeat(2_000);
+  const plain = timeUnder(`${word}${" x".repeat(1_000)}`);
+  assert.ok(timeUnder(`${word}${"()".repeat(1_000)}`) < 3 * plain + 5);
 });
