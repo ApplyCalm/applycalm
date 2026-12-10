@@ -40,16 +40,17 @@ interface ValueNode {
 
 /**
  * Whether the element `ref` names is an input or a text area the person types in that holds a
- * value, or nothing when it went.
+ * value, or nothing when it went. One `kept`, found theirs before, may be of any type, as a
+ * password field the page turned into a button keeps the value typed in it.
  */
-async function holdsValue(tab: Page, ref: string): Promise<boolean | undefined> {
+async function holdsValue(tab: Page, ref: string, kept: boolean): Promise<boolean | undefined> {
   const lookup = await withElement(tab, ref, (element) =>
     element.evaluate(
-      (node: ValueNode, untyped: string[]) =>
-        (node.nodeName === "INPUT" || node.nodeName === "TEXTAREA") &&
-        !untyped.includes(node.type ?? "") &&
+      (node: ValueNode, { untyped, anyType }: { untyped: string[]; anyType: boolean }) =>
+        ["INPUT", "TEXTAREA"].includes(node.nodeName.toUpperCase()) &&
+        (anyType || !untyped.includes(node.type ?? "")) &&
         (node.value ?? "").replaceAll(/[\u200b\u00ad]/g, "").trim() !== "",
-      UNTYPED,
+      { untyped: UNTYPED, anyType: kept },
     ),
   );
   return lookup.gone ? undefined : readHolds(lookup.value);
@@ -63,14 +64,14 @@ async function isPersons(
 ): Promise<boolean | undefined> {
   // A field the read may show named by its value is one only while its element holds a value.
   if (field.named === true && field.ref !== undefined) {
-    const holds = await holdsValue(tab, field.ref);
+    const holds = await holdsValue(tab, field.ref, found.get(field.ref) === keyOf(field.seen));
     if (holds !== true) return holds;
   }
   const read = fromRead(field, found);
   if (typeof read === "boolean") return read;
   const lookup = await withElement(tab, read.ask, (element) => controlOf(element, field.seen));
   if (lookup.gone) return undefined;
-  if (field.asInput === true && !INPUTS.has(lookup.value.tag)) return false;
+  if (field.asInput === true && !INPUTS.has(lookup.value.tag.toUpperCase())) return false;
   return isSensitive(lookup.value);
 }
 
@@ -80,6 +81,7 @@ interface FieldNode {
   readonly type?: string;
   readonly value?: string;
   readonly selectedOptions?: ArrayLike<{
+    readonly index: number;
     readonly value: string;
     readonly label: string;
     readonly textContent: string | null;
@@ -94,8 +96,9 @@ interface PageFields {
   /** What is in those inputs and text areas, as Playwright writes a name. */
   readonly values: ReadonlySet<string>;
   /**
-   * The text of each list's chosen option whose value is empty, the page's word for no choice. One
-   * the page greys out may be the person's choice still.
+   * The text of each list's chosen first option whose value is empty, the page's word for no
+   * choice, as HTML's placeholder option is. A later one, or one the page greys out, may be the
+   * person's choice.
    */
   readonly unchosen: ReadonlySet<string>;
 }
@@ -126,7 +129,7 @@ async function pageFieldsOf(tab: Page): Promise<PageFields> {
             roles: typed.map((node) => node.getAttribute("role") ?? ""),
             values: typed.map((node) => node.value ?? ""),
             unchosen: chosen
-              .filter((option) => option.value === "")
+              .filter((option) => option.index === 0 && option.value === "")
               .flatMap((option) => [option.label, option.textContent ?? ""]),
           };
         }, UNTYPED)

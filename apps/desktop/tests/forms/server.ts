@@ -74,15 +74,22 @@ const PAGES = {
   "person-fields": { action: "/applications" },
   "person-fields-frame": {},
   "person-values": { action: "/applications" },
+  "person-values-kept": { action: "/applications" },
+  "person-values-xml": { action: "/applications", xml: true },
   "frame-forms": { action: "/applications" },
   "repeated-fields": { action: "/applications" },
   "stops-nothing": { action: "/applications" },
   "choice-posts-unanswered": { action: "/unanswered" },
   "choice-posts-never": { action: "/never" },
-} satisfies Record<string, { readonly action?: string }>;
+} satisfies Record<string, { readonly action?: string; readonly xml?: true }>;
 export type PageName = keyof typeof PAGES;
 
 const HTML = { "content-type": "text/html; charset=utf-8" };
+// A page served as XHTML, whose elements' names a script reads in lower case.
+const XHTML = { "content-type": "application/xhtml+xml; charset=utf-8" };
+const xmlPaths: ReadonlySet<string> = new Set(
+  Object.entries(PAGES).flatMap(([name, page]) => ("xml" in page ? [`/${name}`] : [])),
+);
 // A page still being parsed when the tab moves on: it says when its document is parsed, which
 // happens only once the next page is asked for.
 const PARSING = `<!doctype html><title>Still parsing</title>
@@ -99,7 +106,7 @@ async function readPages(): Promise<ReadonlyMap<string, string>> {
   const folder = join(import.meta.dirname, "pages");
   const read = async (name: string): Promise<[string, string]> => [
     `/${name}`,
-    await readFile(join(folder, `${name}.html`), "utf8"),
+    await readFile(join(folder, `${name}.${xmlPaths.has(`/${name}`) ? "xhtml" : "html"}`), "utf8"),
   ];
   return new Map(await Promise.all(Object.keys(PAGES).map(read)));
 }
@@ -355,7 +362,7 @@ export async function startFormServer(): Promise<FormServer> {
     if (closed.has(path + search)) response.writeHead(410).end();
     else if (submit) response.writeHead(200, HTML).end(RECEIVED);
     else if (page === undefined) response.writeHead(404).end();
-    else response.writeHead(200, HTML).end(filled(page, places));
+    else response.writeHead(200, xmlPaths.has(path) ? XHTML : HTML).end(filled(page, places));
   });
   const port = await listen(server);
   Object.assign(places, sitesAt(port));
