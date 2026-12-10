@@ -56,8 +56,8 @@ const TESTED: GuardPlaybook = {
   multiStep: false,
 };
 const CONTEXT: ActContext = {
-  host: "boards.greenhouse.example",
-  confirmedHosts: ["boards.greenhouse.example"],
+  page: "https://boards.greenhouse.example/orchard-lane/jobs/12",
+  confirmedSites: ["https://boards.greenhouse.example/orchard-lane/jobs/12"],
   playbook: TESTED,
   applicationFolder: "/workspace/applications/orchard-lane",
 };
@@ -75,11 +75,20 @@ void test("typing into a field, choosing an option, ticking a box and scrolling 
 });
 
 void test("typing on a site the person did not confirm hands the tab over", () => {
-  const unconfirmed = { ...CONTEXT, confirmedHosts: ["orchard-lane.example"] };
+  const unconfirmed = { ...CONTEXT, confirmedSites: ["https://orchard-lane.example/apply"] };
   assert.equal(
     verdictOf({ kind: "type", ref: "e1", text: "Rana" }, FIELD, unconfirmed),
     "handoff:site_not_confirmed",
   );
+});
+
+void test("typing on the confirmed host on another port or over plain http hands the tab over", () => {
+  const type: Act = { kind: "type", ref: "e1", text: "Rana" };
+  for (const page of [
+    "https://boards.greenhouse.example:8443/orchard-lane/jobs/12",
+    "http://boards.greenhouse.example/orchard-lane/jobs/12",
+  ])
+    assert.equal(verdictOf(type, FIELD, { ...CONTEXT, page }), "handoff:site_not_confirmed", page);
 });
 
 void test("typing or choosing on the wrong kind of element is refused", () => {
@@ -288,14 +297,15 @@ void test("a file a page saved in the application's downloads folder is not uplo
 
 void test("on LinkedIn or Indeed an act asks what it asks on any other site", () => {
   const type = { kind: "type", ref: "e1", text: "Rana" } as const;
-  const confirmed = { ...CONTEXT, host: "www.linkedin.com", confirmedHosts: ["www.linkedin.com"] };
+  const linkedIn = "https://www.linkedin.com/jobs/view/12";
+  const confirmed = { ...CONTEXT, page: linkedIn, confirmedSites: [linkedIn] };
   assert.equal(verdictOf(type, FIELD, confirmed), "allow");
   assert.equal(verdictOf({ kind: "scroll", direction: "down" }, undefined, confirmed), "allow");
   assert.equal(
     verdictOf({ kind: "click", ref: "e5" }, SUBMIT, confirmed),
     "handoff:button_needs_human",
   );
-  const unconfirmed = { ...CONTEXT, host: "www.indeed.com" };
+  const unconfirmed = { ...CONTEXT, page: "https://www.indeed.com/viewjob?jk=12" };
   assert.equal(verdictOf(type, FIELD, unconfirmed), "handoff:site_not_confirmed");
 });
 
@@ -322,7 +332,7 @@ void test("a button that calls itself a checkbox or an option is not a choice", 
 });
 
 void test("choosing, ticking and uploading on a site the person did not confirm hand the tab over", () => {
-  const unconfirmed = { ...CONTEXT, confirmedHosts: ["orchard-lane.example"] };
+  const unconfirmed = { ...CONTEXT, confirmedSites: ["https://orchard-lane.example/apply"] };
   const cv = "/workspace/applications/orchard-lane/cv.pdf";
   for (const [act, element] of [
     [{ kind: "select", ref: "e2", option: "Egypt" }, CHOICE],
@@ -335,7 +345,7 @@ void test("choosing, ticking and uploading on a site the person did not confirm 
 void test("a moving key on a site the person did not confirm hands the tab over", () => {
   // An arrow key changes a radio or a number, so every key press asks where it lands, as the
   // owner chose on 2026-12-02.
-  const unconfirmed = { ...CONTEXT, confirmedHosts: ["orchard-lane.example"] };
+  const unconfirmed = { ...CONTEXT, confirmedSites: ["https://orchard-lane.example/apply"] };
   for (const key of ["Tab", "ArrowDown", "ArrowUp", "Home", "End", "Escape"])
     assert.equal(
       verdictOf({ kind: "press", ref: "e3", key }, BOX, unconfirmed),
@@ -393,7 +403,7 @@ void test("a field only the person fills is refused, and the tab stays the agent
 });
 
 void test("a sensitive field is refused before the site is asked, and Enter still goes to the person", () => {
-  const unconfirmed = { ...CONTEXT, confirmedHosts: ["orchard-lane.example"] };
+  const unconfirmed = { ...CONTEXT, confirmedSites: ["https://orchard-lane.example/apply"] };
   const type: Act = { kind: "type", ref: "e1", text: "orchard-42" };
   assert.equal(verdictOf(type, SECRET, unconfirmed), "refuse:sensitive_field");
   assert.equal(

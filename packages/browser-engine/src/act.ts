@@ -10,14 +10,14 @@ import { type Act, type ActRefusal, decideAct, type Element as Control } from ".
 import { withElement } from "./links.ts";
 import { postsRefused } from "./posts.ts";
 import { asAgent } from "./presses.ts";
-import { hostOf, type PageReader, refusalAt } from "./snapshot.ts";
+import { type PageReader, refusalAt } from "./snapshot.ts";
 
 /** What one application allows its acts. */
 export interface ActScope {
   /** The application's own folder, the one place a file may be uploaded from, by its path in it. */
   readonly folder: string;
-  /** The hosts the person confirmed as the employer's for this application. */
-  readonly confirmedHosts: readonly string[];
+  /** The addresses of the site cards the person confirmed for this application. */
+  readonly confirmedSites: readonly string[];
   /** The end of the turn that acts. Once it ends, no act changes the page. */
   readonly ended: AbortSignal;
 }
@@ -175,7 +175,7 @@ function failedAct(cause: unknown, folder: string): ActResult {
 interface OnElement {
   readonly act: ElementAct;
   readonly seen: Seen;
-  readonly confirmedHosts: readonly string[];
+  readonly confirmedSites: readonly string[];
   readonly folder: string;
   readonly ended: AbortSignal;
 }
@@ -186,8 +186,8 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
   const control = await controlOf(element, on.seen);
   // Layer 6 reads the site of the frame that holds the element, not the tab's (§4.5).
   const decision = decideAct(on.act, control, {
-    host: hostOf(frame.url()),
-    confirmedHosts: on.confirmedHosts,
+    page: frame.url(),
+    confirmedSites: on.confirmedSites,
     playbook: undefined,
     applicationFolder: on.folder,
   });
@@ -201,8 +201,8 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
 
 async function scroll(tab: Page, direction: "up" | "down", scope: ActScope): Promise<ActResult> {
   const decision = decideAct({ kind: "scroll", direction }, undefined, {
-    host: hostOf(tab.url()),
-    confirmedHosts: scope.confirmedHosts,
+    page: tab.url(),
+    confirmedSites: scope.confirmedSites,
     playbook: undefined,
     applicationFolder: scope.folder,
   });
@@ -243,7 +243,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     const on = {
       act,
       seen: shown,
-      confirmedHosts: scope.confirmedHosts,
+      confirmedSites: scope.confirmedSites,
       folder,
       ended: scope.ended,
     };

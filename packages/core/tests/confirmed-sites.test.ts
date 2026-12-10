@@ -11,6 +11,7 @@ import {
   askSite,
   confirmedForm,
   confirmedHosts,
+  confirmedSite,
   listConfirmedSites,
   proposeRoute,
   revokeConfirmedSite,
@@ -191,6 +192,55 @@ void test("a host the person revoked in Settings gives the form of a host still 
       "https://careers.birch-mill.example/apply/7",
       ORCHARD_FORM,
       "https://careers.birch-mill.example/apply/7",
+    ]);
+  }));
+
+/** Revokes in Settings the host `domain` of application `appId`. */
+const revokeHost = (appId: number, domain: string) =>
+  Effect.gen(function* () {
+    const rows = yield* listConfirmedSites;
+    const row = rows.find((each) => each.applicationId === appId && each.domain === domain);
+    if (row === undefined) return yield* Effect.die(new Error(`${domain} is not confirmed`));
+    return yield* revokeConfirmedSite(row.id);
+  });
+
+void test("a fill's sites are the last card the person confirmed on each host they still hold", () =>
+  inFolder(async (folder) => {
+    const birch = "https://careers.birch-mill.example/apply/7";
+    const later = "https://apply.orchard-lane.example:8443/jobs/12/apply";
+    const birchAgain = "http://careers.birch-mill.example/apply/8";
+    const steps = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const orchard = "apply.orchard-lane.example";
+        const appId = yield* confirmApplicationSite(
+          "https://jobs.example.com/12",
+          orchard,
+          ORCHARD_FORM,
+        );
+        yield* askAndAnswer(appId, birch, true);
+        const read = [yield* confirmedSite(appId)];
+        yield* askAndAnswer(appId, later, true);
+        read.push(yield* confirmedSite(appId));
+        yield* revokeHost(appId, "careers.birch-mill.example");
+        read.push(yield* confirmedSite(appId));
+        yield* askAndAnswer(appId, birchAgain, true);
+        read.push(yield* confirmedSite(appId));
+        yield* askAndAnswer(appId, "https://apply.orchard-lane.example/jobs/13/apply", false);
+        read.push(yield* confirmedSite(appId));
+        yield* revokeHost(appId, "careers.birch-mill.example");
+        read.push(yield* confirmedSite(appId));
+        return read;
+      }),
+    );
+    // A later card on a host takes its place, and a host revoked or turned down gives the fill none.
+    assert.deepEqual(steps, [
+      { form: birch, sites: [ORCHARD_FORM, birch] },
+      { form: later, sites: [birch, later] },
+      { form: later, sites: [later] },
+      { form: birchAgain, sites: [later, birchAgain] },
+      { form: birchAgain, sites: [birchAgain] },
+      { form: birchAgain, sites: [] },
     ]);
   }));
 

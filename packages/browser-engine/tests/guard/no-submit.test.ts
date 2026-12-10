@@ -46,8 +46,8 @@ const SUBMIT_CONTROLS: Element[] = ROLES.flatMap((role) =>
 ).filter(submits);
 
 const CONTEXT = {
-  host: "boards.greenhouse.example",
-  confirmedHosts: ["boards.greenhouse.example"],
+  page: "https://boards.greenhouse.example/orchard-lane/jobs/12",
+  confirmedSites: ["https://boards.greenhouse.example/orchard-lane/jobs/12"],
   applicationFolder: "/workspace/applications/orchard-lane",
 };
 

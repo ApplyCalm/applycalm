@@ -2,6 +2,8 @@
 // target, never an address it writes in that turn, so it cannot send profile data out inside a link.
 // The confirmed form's address was written by the first turn, which has no profile (Questions 60).
 
+import { onConfirmedSite } from "./site.ts";
+
 export type Target =
   /** The job link the person gave for this application. */
   | { readonly kind: "job-link" }
@@ -18,13 +20,13 @@ export interface PageLinks {
   readonly links: ReadonlyMap<string, string>;
   /** The hosts that a link of an earlier snapshot of this application, or a confirmed site, named. */
   readonly namedHosts: readonly string[];
-  /** While the agent fills a form: the tab opens the job link and pages on its hosts, and no other. */
+  /** While the agent fills a form: the tab opens the job link and pages on its sites, and no other. */
   readonly filling?: Filling;
 }
 
-/** The site of a fill (§4.4): the hosts the person confirmed, matched exactly, and the form's address. */
+/** The site of a fill (§4.4): the cards the person confirmed, matched as site.ts does, and the form. */
 export interface Filling {
-  readonly hosts: readonly string[];
+  readonly sites: readonly string[];
   readonly form: string;
 }
 
@@ -95,10 +97,10 @@ export function decideNavigate(target: Target, page: PageLinks): NavigateDecisio
   if (url === undefined || !isWeb(url)) return refuse("not_web");
   const host = url.hostname.replace(/\.$/, "");
   const allow: NavigateDecision = { verdict: "allow", address: url.href };
-  // The fill turn holds the profile, so it opens nothing off the hosts the person confirmed but the
-  // job link. A confirmed host is no name the agent made up, so it needs no page to name it.
+  // The fill turn holds the profile, so it opens nothing off the sites the person confirmed but the
+  // job link. A confirmed site is no name the agent made up, so it needs no page to name it.
   if (page.filling !== undefined)
-    return target.kind === "job-link" || page.filling.hosts.includes(host)
+    return target.kind === "job-link" || onConfirmedSite(url.href, page.filling.sites)
       ? allow
       : refuse("unconfirmed_host");
   return target.kind === "site-home" && !isNamed(host, page) ? refuse("unnamed_host") : allow;

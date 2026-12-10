@@ -6,7 +6,7 @@ import { actTab } from "@applycalm/browser-engine/act";
 import { LOAD_LIMIT_MS, navigateWithin } from "@applycalm/browser-engine/navigate";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { applicationFolder } from "@applycalm/core/applications";
-import { addRunEvent, confirmedHosts } from "@applycalm/core/runs";
+import { addRunEvent, confirmedSite } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import type { JobRunOptions, TurnScope } from "./job-run.ts";
 import type { RunAgent } from "./run-agent.ts";
@@ -76,10 +76,10 @@ export function browserRun(
     act: async (action) => {
       // Before the job is recorded the application has no folder, so an upload finds no file.
       const dir = await workspace(applicationFolder(application));
-      const hosts = await workspace(confirmedHosts(application));
+      const { sites } = await workspace(confirmedSite(application));
       const scopeOfAct = {
         folder: dir === null ? cwd : join(folder, dir),
-        confirmedHosts: hosts,
+        confirmedSites: sites,
         ended,
       };
       atWork();

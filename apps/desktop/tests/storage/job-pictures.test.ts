@@ -204,8 +204,8 @@ void test("the guard refuses to upload a picture's file to a form of the confirm
     assert.equal(kept.length, 1);
     const field: Element = { role: "button", name: "CV", tag: "input", type: "file", inForm: true };
     const context = {
-      host: HOST,
-      confirmedHosts: [HOST],
+      page: `https://${HOST}/apply`,
+      confirmedSites: [`https://${HOST}/apply`],
       playbook: undefined,
       applicationFolder: join(folder, own),
     };

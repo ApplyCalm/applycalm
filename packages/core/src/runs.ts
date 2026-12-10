@@ -384,11 +384,19 @@ export const confirmedHosts = (application: number) =>
     return rows.map((row) => row.domain);
   });
 
+/** The sites a fill of an application may type on and open, and the form it starts on (§4.4). */
+export interface ConfirmedSite {
+  /** The last card confirmed on a host still held, or with none held the last card confirmed. */
+  readonly form: string | undefined;
+  /** The address of the last card confirmed on each host the person still holds, oldest first. */
+  readonly sites: readonly string[];
+}
+
 /**
- * The address of the last site card the person confirmed for `application`, on a host they have
- * not turned down since and still hold in Settings, if there is one.
+ * The site cards the person confirmed for `application`, on hosts they have not turned down since
+ * and still hold in Settings. The guard matches a page to a card's scheme, host and port.
  */
-export const confirmedForm = (application: number) =>
+export const confirmedSite = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     // One transaction, so a yes between the two reads cannot pair old events with new hosts. A plain
@@ -407,10 +415,17 @@ export const confirmedForm = (application: number) =>
         if (event.confirmed) confirmed.set(shown.domain, shown.address);
       }
     }
-    const forms = [...confirmed.entries()];
+    const sites = [...confirmed]
+      .filter(([domain]) => held.has(domain))
+      .map(([, address]) => address);
     // With every host revoked the last card stays, so the guard refuses it and the agent hands off.
-    return (forms.findLast(([domain]) => held.has(domain)) ?? forms.at(-1))?.[1];
+    const site: ConfirmedSite = { form: sites.at(-1) ?? [...confirmed.values()].at(-1), sites };
+    return site;
   });
+
+/** The address of the form the fill of `application` starts on, if the person confirmed one. */
+export const confirmedForm = (application: number) =>
+  Effect.map(confirmedSite(application), (site) => site.form);
 
 /** One employer domain the person confirmed, joined with its application's company and role. */
 export const ConfirmedSiteRow = Schema.Struct({
