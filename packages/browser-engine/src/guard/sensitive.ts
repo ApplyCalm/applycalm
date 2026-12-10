@@ -97,9 +97,8 @@ const INVISIBLE =
   /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|\u034F/g;
 // A pile of combining marks takes NFKC a time that grows with its square, and a letter carries no
 // more than a few, so a pile reads as its first four and the hamza or madda that would join its
-// letter. The two characters NFKC turns wholly into combining marks count as marks, and U+034F,
-// which NFKC orders as a letter, does not, so the second reading's U+034F keeps its place.
-const MARK_PILE = /((?:[^\P{M}\u034F]|[\uFF9E\uFF9F]){4})((?:[^\P{M}\u034F]|[\uFF9E\uFF9F])+)/gu;
+// letter. The two characters NFKC turns wholly into combining marks count as marks.
+const MARK_PILE = /([\p{M}\uFF9E\uFF9F]{4})([\p{M}\uFF9E\uFF9F]+)/gu;
 
 /** A pile's first four marks and one of each hamza or madda after them, as "ي" needs to read "ئ". */
 const fewMarks = (_pile: string, first: string, rest: string): string =>
@@ -141,7 +140,10 @@ function plainWords(text: string): string {
 /** Whether `name` names such a field only as a whole name, as "Bank" does. */
 export const wholeOnly = (name: string): boolean => WHOLE.has(plainWords(name));
 
-/** `text` in lower case with one space between words and its marks kept, as "Identity: No" is. */
+/**
+ * `text` in lower case with one space between words and its marks kept, as "Identity: No" is, and
+ * without the dotless beh and qaf, which pages put inside a Latin word, as in "Passport Nٮo".
+ */
 const markedWords = (text: string): string =>
   text
     .normalize("NFKC")
@@ -149,6 +151,7 @@ const markedWords = (text: string): string =>
     .replaceAll(INVISIBLE, "")
     .replaceAll(/[‘’ʼ`]/g, "'")
     .replaceAll(ARABIC_MARKS, "")
+    .replaceAll(/[\u066E\u066F]/g, "")
     .replaceAll(/\s+/g, " ")
     .trim();
 
@@ -493,38 +496,60 @@ function ownNames(field: FieldWords): Words[] {
 }
 
 // A mark after an invisible character, a pile of marks, U+034F, an Arabic mark after a Latin letter
-// and an Arabic digit or sign read two ways, since NFKC and pages differ on them: the mark joins
-// the letter before it, or stands apart from it.
+// and an Arabic digit or sign read more ways than one, since NFKC and pages differ on them: the
+// mark joins the letter before it, or stands apart from it.
 export const ODD_MARKS =
   /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF][\p{M}\uFF9E\uFF9F]|[\p{M}\uFF9E\uFF9F]{5}|\u034F|\p{sc=Latin}[\u064B-\u065F\u0670\u0640]|[\u0660-\u066D]/u;
 // A run of invisible characters reads as one before the marks after it are found, so a long run
 // with no mark after it is passed once.
 const UNSEEN_RUN =
   /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]+/gu;
-const BEFORE_MARK =
-  /(\p{sc=Latin}[\p{M}\uFF9E\uFF9F]*)?[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF](?=[\p{M}\uFF9E\uFF9F])/gu;
+const AFTER_LATIN = /(\p{sc=Latin}[\p{M}\uFF9E\uFF9F]*)\u200B(?=[\p{M}\uFF9E\uFF9F])/gu;
+const UNSEEN_THEN_MARKS = /\u200B[\p{M}\uFF9E\uFF9F]+/gu;
+
+/** A pile's first four marks, and a U+034F after them, which may part two words. */
+const fourAndJoiner = (_pile: string, first: string, rest: string): string =>
+  first + (rest.includes("\u034F") ? "\u034F" : "");
+
+/** `text` with each pile of marks cut to four and one form of each letter, as "№" reads "No". */
+const folded = (text: string): string =>
+  text.replaceAll(MARK_PILE, fourAndJoiner).normalize("NFKC");
 
 /**
- * `text` with each U+034F, each Arabic mark after a Latin letter and each Arabic digit or sign read
- * as a space, as they part two words, each pile of marks cut to four, and the marks after a run of
- * invisible characters kept from the letter before it: by a space after a Latin letter, as they
- * part two words, else by U+034F, which joins nothing and drops with the invisible characters, so
- * a word stays whole.
+ * `text` folded, with the marks after a run of invisible characters kept from the letter before
+ * it: by a space after a Latin letter, as they part two words, else dropped with the run, so a
+ * word stays whole and a hamza stays off its letter.
+ */
+const marksAway = (text: string): string =>
+  folded(text)
+    .replaceAll(UNSEEN_RUN, "\u200B")
+    .replaceAll(AFTER_LATIN, "$1 ")
+    .replaceAll(UNSEEN_THEN_MARKS, "");
+
+/**
+ * `text` folded, with each U+034F, each Arabic mark after a Latin letter, each Arabic digit or
+ * sign and the marks after a run of invisible characters read as a space, as they part two words.
  */
 const marksApart = (text: string): string =>
-  text
+  folded(text)
     .replaceAll(/[\u034F\u0660-\u066D]/g, " ")
     .replaceAll(/(\p{sc=Latin})[\u064B-\u065F\u0670\u0640]+/gu, "$1 ")
-    .replaceAll(MARK_PILE, "$1")
     .replaceAll(UNSEEN_RUN, "\u200B")
-    .replaceAll(BEFORE_MARK, (_: string, latin: string | undefined) =>
-      latin === undefined ? "\u034F" : `${latin} `,
-    );
+    .replaceAll(UNSEEN_THEN_MARKS, " ");
 
 // An Arabic digit or sign inside a word, as in "Pass٬word", also reads dropped, so the word stays
 // whole, since the first reading keeps it and the second reads it as a space.
-const ARABIC_SIGN = /[\u0660-\u066D]/u;
 const ARABIC_SIGNS = /[\u0660-\u066D]/gu;
+
+// The other ways a field's words are read: all those marks as spaces, the Arabic digits and signs
+// dropped, those dropped and the marks after invisible characters kept from their letter, and
+// U+034F alone as a space, as "Pass" with a fatha and "word" with U+034F before "required" need.
+const READINGS: readonly ((text: string) => string)[] = [
+  marksApart,
+  (text) => text.replaceAll(ARABIC_SIGNS, ""),
+  (text) => marksAway(text).replaceAll(ARABIC_SIGNS, ""),
+  (text) => folded(text).replaceAll("\u034F", " "),
+];
 
 /** `field` with `read` applied to its name, its placeholder and each group's name. */
 const readWith = (field: FieldWords, read: (text: string) => string): FieldWords => ({
@@ -536,21 +561,24 @@ const readWith = (field: FieldWords, read: (text: string) => string): FieldWords
 
 /**
  * Whether `field` asks for a government ID, a date of birth, bank details or a password: by its
- * type or autocomplete, or by its words, read both ways where they hold a mark after an invisible
- * character, a pile of marks, U+034F, an Arabic mark after a Latin letter or an Arabic digit or
- * sign, and a third way without an Arabic digit or sign.
+ * type or autocomplete, or by its words, read the other ways too where they hold a mark after an
+ * invisible character, a pile of marks, U+034F, an Arabic mark after a Latin letter or an Arabic
+ * digit or sign, as the page wrote it or folded, each way once.
  */
 export function isSensitive(field: FieldWords): boolean {
   if (field.type?.toLowerCase() === "password") return true;
   if (field.autocomplete !== undefined && sensitiveToken(field.autocomplete)) return true;
   if (asksByWords(field)) return true;
   const texts = [field.name, field.placeholder ?? "", ...(field.groups ?? [])];
-  if (!texts.some((text) => ODD_MARKS.test(text))) return false;
-  if (asksByWords(readWith(field, marksApart))) return true;
-  return (
-    texts.some((text) => ARABIC_SIGN.test(text)) &&
-    asksByWords(readWith(field, (text) => text.replaceAll(ARABIC_SIGNS, "")))
-  );
+  if (!texts.some((text) => ODD_MARKS.test(text) || ODD_MARKS.test(folded(text)))) return false;
+  const read = new Set([JSON.stringify(texts)]);
+  return READINGS.some((reading) => {
+    const next = readWith(field, reading);
+    const key = JSON.stringify([next.name, next.placeholder ?? "", ...(next.groups ?? [])]);
+    if (read.has(key)) return false;
+    read.add(key);
+    return asksByWords(next);
+  });
 }
 
 /**

@@ -124,6 +124,159 @@ void test("a name with these signs, the joiner or Arabic vowels that asks for no
   assert.deepEqual(agents(names.map((name) => named(name))), names);
 });
 
+void test("a pile of marks that holds the grapheme joiner reads as its first four, and a hamza after the joiner joins its letter", () => {
+  assert.deepEqual(
+    agents([
+      named("Pass\u034F\u034F\u034F\u034F\uFE0Fword"),
+      named("Pass\u064E\u064E\u064E\u064E\u034F\u0301word"),
+      named("Pass\u064E\u064E\u064E\u034F\u0301word"),
+      named("\u0631\u0642\u0645 \u0647\u0648\u064A\u064E\u064E\u064E\u064E\u034F\u0301\u0629"),
+      named(
+        "\u0631\u0642\u0645 \u0631\u062E\u0635\u0629 \u0633\u0627\u064A\u0651\u0651\u0651\u0651\u034F\u0654\u0642",
+      ),
+      named(
+        "\u0628\u0637\u0627\u0642\u0629 \u0627\u064A\u064E\u064F\u0650\u0651\u034F\u0654\u062A\u0645\u0627\u0646",
+      ),
+      named(
+        "\u0631\u0642\u0645 \u0647\u0648\u064A\u064E\u064F\u0650\u0651\u0658\u0654\u200B\u0301\u0629",
+      ),
+      named(
+        "\u0631\u0642\u0645 \u0627\u0644\u062C\u0648\u064E\u064F\u0650\u0651\u0658\u0654\u200B\u0301\u0627\u0632",
+      ),
+      named(
+        "\u0631\u0642\u0645 \u0647\u0648\u064A\u064E\u064F\u0650\u034F\u0301\u0651\u0658\u0654\u0629",
+      ),
+      named("\u0631\u0642\u0645 \u0647\u0648\u064A\u064E\u064F\u0650\u0651\u0654\u034F\u0629"),
+    ]),
+    [],
+  );
+});
+
+void test("a sign inside a word and an unseen character with a mark between words each read their own way", () => {
+  assert.deepEqual(
+    agents([
+      named("Pass\u064Eword\u200B\u0301required"),
+      named("Pass\u0640word\u200B\u0301required"),
+      named("D\u0651ate of Birth\u200B\u0301Input"),
+      named("Num\u064Eber", { groups: ["Payment\u200B\u0301card"] }),
+      named("N\u0640ame", { groups: ["Card\u200B\u0301details"] }),
+      named("Pass\u034Fword\u200B\u0301required"),
+      named("Ca\u034Frd\u200B\u0301name"),
+      named("\u0631\u0642\u034F\u0645", { groups: ["\u0647\u0648\u064A\u200B\u0654\u0629"] }),
+      named("Ba\u0661nk BIC\u200B\u0301required"),
+      named("Ca\u0661rd\u200B\u0301Name"),
+      named("Document", {
+        tag: "textarea",
+        placeholder: "Pa\u064Essport number\u200B\u0655\u0301. Do not include spaces",
+      }),
+    ]),
+    [],
+  );
+});
+
+void test("the grapheme joiner between words parts them beside an Arabic vowel or digit inside a word", () => {
+  assert.deepEqual(
+    agents([named("Pass\u064Eword\u034Frequired"), named("Ba\u0661nk BIC\u034Frequired")]),
+    [],
+  );
+});
+
+void test("the dotless beh or qaf inside a Latin word drops from it", () => {
+  assert.deepEqual(
+    agents([
+      named("Passport N\u066Eo"),
+      named("Passport N\u066Fo"),
+      named("Card\u066E name"),
+      named("A/C\u066E number"),
+      named("Name", { groups: ["Payment c\u066Eard"] }),
+    ]),
+    [],
+  );
+});
+
+void test("an Arabic mark in a compatibility form, or after a letter in one, parts the words", () => {
+  assert.deepEqual(
+    agents([
+      named("Passport No\uFE77required"),
+      named("Passport No\uFE71required"),
+      named("Passport No\uFCF2required"),
+      named("Bank a/c\uFE77number"),
+      named("Passport \u2116\u064Erequired"),
+      named("Bank a/\u{1D41C}\u064Enumber"),
+    ]),
+    [],
+  );
+});
+
+void test("four marks and the grapheme joiner between words part them in a text area", () => {
+  assert.deepEqual(
+    agents([
+      named("Document", {
+        tag: "textarea",
+        placeholder:
+          "\u0631\u0642\u0645\u064E\u064E\u064E\u064E\u034F\u0301\u0627\u0644\u0628\u0637\u0627\u0642\u0629. Do not include spaces",
+      }),
+      named("Document", {
+        tag: "textarea",
+        placeholder:
+          "\u062A\u0627\u0631\u064A\u062E\u064E\u064E\u064E\u064E\u034F\u0301\u0627\u0644\u0648\u0644\u0627\u062F\u0629. Do not include spaces",
+      }),
+      named("Document", {
+        tag: "textarea",
+        placeholder:
+          "\u0643\u0644\u0645\u0629\u064E\u064E\u064E\u064E\u034F\u0301\u0627\u0644\u0633\u0631. Do not include spaces",
+      }),
+      named("Document", {
+        tag: "textarea",
+        placeholder:
+          "Soc.\u064E\u064E\u064E\u064E\u034F\u0301Sec.\u064E\u064E\u064E\u064E\u034F\u0301No.. Do not include spaces",
+      }),
+      named("Document", {
+        tag: "textarea",
+        placeholder: "I.D.\u064E\u064E\u064E\u064E\u034F\u0301Number. Do not include spaces",
+      }),
+    ]),
+    [],
+  );
+});
+
+void test("Arabic words parted by an unseen character and a mark read apart, beside a sign inside a word", () => {
+  assert.deepEqual(
+    agents([
+      named("Number", {
+        groups: [
+          "\u0623\u062F\u062E\u0644\u200B\u0301\u0631\u0642\u0645\u200B\u0301\u0647\u0648\u064A\u062A\u0643\u200B\u0301\u0627\u0644\u0648\u0637\u0646\u064A\u0629",
+        ],
+      }),
+      named("Number", {
+        groups: [
+          "\u0623\u062F\u034F\u062E\u0644\u200B\u0301\u0631\u0642\u0645\u200B\u0301\u0647\u0648\u064A\u062A\u0643\u200B\u0301\u0627\u0644\u0648\u0637\u0646\u064A\u0629",
+        ],
+      }),
+      named("ID", {
+        groups: [
+          "\u0623\u062F\u0661\u062E\u0644\u200B\u0301\u0631\u0642\u0645\u200B\u0301\u0647\u0648\u064A\u062A\u0643\u200B\u0301\u0627\u0644\u0648\u0637\u0646\u064A\u0629",
+        ],
+      }),
+      named("#", {
+        groups: [
+          "\u0623\u062F\u064E\u062E\u0644\u200B\u0301\u0631\u0642\u0645\u200B\u0301\u0647\u0648\u064A\u062A\u0643\u200B\u0301\u0627\u0644\u0648\u0637\u0646\u064A\u0629",
+        ],
+      }),
+      named("MM/YY", {
+        groups: [
+          "\u0627\u0644\u0627\u0633\u0645\u200B\u0301\u0639\u0644\u0649\u200B\u0301\u0628\u0637\u0627\u0642\u062A\u0643",
+        ],
+      }),
+      named("No.", {
+        placeholder:
+          "\u0623\u062F\u062E\u0644\u200B\u0301\u0631\u0642\u0645\u200B\u0301\u062C\u0648\u0627\u0632\u200B\u0301\u0627\u0644\u0633\u0641\u0631",
+      }),
+    ]),
+    [],
+  );
+});
+
 /** The milliseconds the guard takes to read `field`. */
 function timeOf(field: FieldWords): number {
   const started = performance.now();
