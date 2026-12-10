@@ -320,3 +320,38 @@ void test("a tax code or a credit card the form asks for and a member's account 
     [],
   );
 });
+
+void test("an employee's passport, routing or account number, a document named in brackets, a text area's placeholder before its warning, a bank to choose after a yes, an Arabic number before a comma and a one-time password are the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("Employee Passport No"),
+      named("Employee routing number"),
+      named("Employee account number"),
+      named("Student account number"),
+      named("Number", { groups: ["Travel document (passport)"] }),
+      named("Verification details", {
+        tag: "TEXTAREA",
+        placeholder: "Passport number (do not include spaces)",
+      }),
+      named("Do you have a bank account? If yes, select the bank", {
+        role: "combobox",
+        tag: "select",
+      }),
+      named("رقم هويتك، إن وجد"),
+      named("رقم هويتك."),
+      named("OTP"),
+      named("One-time code"),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([
+      named("Do you have a U.S. Social Security Number?", { role: "combobox", tag: "select" }),
+      named("Number", { groups: ["Employee card"] }),
+      named("LinkedIn account number"),
+      named("Gift card number"),
+      named("Cover letter", { tag: "TEXTAREA", placeholder: "Do not include your date of birth" }),
+    ]),
+    [],
+  );
+});
