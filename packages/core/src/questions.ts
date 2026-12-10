@@ -132,7 +132,8 @@ export const languageOf = (text: string): "ar" | "en" =>
 
 /**
  * Keeps `answer` to `question` for later applications, in place of an answer saved to it before,
- * under the words it was given to, as what reads it reads the question with it.
+ * under the words it was given to, as what reads it reads the question with it. New words take a
+ * new row, so an edit begun in Saved answers under the old words finds no row to change.
  */
 const saveAnswer = (question: string, answer: string, at: string) =>
   Effect.gen(function* () {
@@ -142,9 +143,20 @@ const saveAnswer = (question: string, answer: string, at: string) =>
     `;
     const same = rows.find((row) => plainOf(row.question) === plainOf(question));
     const kept = { answer_text: answer, language: languageOf(answer), updated_at: at };
+    if (same?.question === question) {
+      yield* sql`UPDATE qa_memory SET ${sql.update(kept)} WHERE id = ${same.id}`;
+      return;
+    }
     if (same !== undefined) {
-      const given = { ...kept, question_canonical: question };
-      yield* sql`UPDATE qa_memory SET ${sql.update(given)} WHERE id = ${same.id}`;
+      // Added before the old row goes, as SQLite would give a new last row the id of a deleted one.
+      yield* sql`
+        INSERT INTO qa_memory (question_canonical, question_variants_json, category, auto_fill,
+          answer_text, language, updated_at)
+        SELECT ${question}, question_variants_json, category, auto_fill, ${kept.answer_text},
+          ${kept.language}, ${kept.updated_at}
+        FROM qa_memory WHERE id = ${same.id}
+      `;
+      yield* sql`DELETE FROM qa_memory WHERE id = ${same.id}`;
       return;
     }
     const row = {
