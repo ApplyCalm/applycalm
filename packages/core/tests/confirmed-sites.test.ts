@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Effect, Exit, Schema } from "effect";
-import { addApplication, recordJob } from "../src/applications.ts";
+import { Effect, Exit, References, Schema } from "effect";
+import { addApplication, type ApplicationStatus, recordJob } from "../src/applications.ts";
 import {
   answerSite,
   askSite,
@@ -193,27 +193,57 @@ void test("a host the person revoked in Settings gives the form of a host still 
     ]);
   }));
 
-void test("a no to a card left waiting after the move to Applied keeps the site of the sent application's record", () =>
+const OUT_OF_WORK: readonly ApplicationStatus[] = ["applied", "archived", "inbox"];
+
+void test("a no to a card left waiting while the application is out of work unconfirms its host, as at work", () =>
   inFolder(async (folder) => {
     const hosts = await run(
       storageLayer(folder),
+      Effect.forEach(OUT_OF_WORK, (status, at) =>
+        Effect.gen(function* () {
+          const host = "apply.orchard-lane.example";
+          const job = `https://jobs.example.com/8${at}`;
+          const appId = yield* confirmApplicationSite(job, host, ORCHARD_FORM);
+          const runId = yield* startRun(appId, "codex");
+          const other = "https://apply.orchard-lane.example/jobs/98/apply";
+          yield* proposeRoute(runId, { kind: "employer_site", url: other, evidence: "Another." });
+          yield* askSite(runId, host);
+          yield* moveApplication(appId, status);
+          yield* answerSite(appId, { domain: host, confirmed: false });
+          // Back at work, the host the person turned down takes no typing and no fill moves.
+          yield* moveApplication(appId, "in_progress");
+          return yield* confirmedHosts(appId);
+        }),
+      ),
+    );
+    assert.deepEqual(hosts, [[], [], []]);
+  }));
+
+void test("the confirmed form read beside a yes to a revoked host's new card is the form before the yes or after it", () =>
+  inFolder(async (folder) => {
+    const larkspur = "https://apply.larkspur.example/form";
+    const alder = "careers.alder.example";
+    const fresh = "https://careers.alder.example/new";
+    const form = await run(
+      storageLayer(folder),
       Effect.gen(function* () {
-        const host = "apply.orchard-lane.example";
-        const appId = yield* confirmApplicationSite(
-          "https://jobs.example.com/8",
-          host,
-          ORCHARD_FORM,
-        );
+        const job = "https://jobs.example.com/10";
+        const appId = yield* confirmApplicationSite(job, "apply.larkspur.example", larkspur);
+        yield* askAndAnswer(appId, "https://careers.alder.example/old", true);
+        const rows = yield* listConfirmedSites;
+        const row = rows.find((each) => each.applicationId === appId && each.domain === alder);
+        if (row === undefined) return yield* Effect.die(new Error("alder is not confirmed"));
+        yield* revokeConfirmedSite(row.id);
         const runId = yield* startRun(appId, "codex");
-        const other = "https://apply.orchard-lane.example/jobs/98/apply";
-        yield* proposeRoute(runId, { kind: "employer_site", url: other, evidence: "Another." });
-        yield* askSite(runId, host);
-        yield* moveApplication(appId, "applied");
-        yield* answerSite(appId, { domain: host, confirmed: false });
-        return yield* confirmedHosts(appId);
+        yield* proposeRoute(runId, { kind: "employer_site", url: fresh, evidence: "Another." });
+        yield* askSite(runId, alder);
+        const yes = answerSite(appId, { domain: alder, confirmed: true });
+        const both = Effect.all([confirmedForm(appId), yes], { concurrency: "unbounded" });
+        const [read] = yield* Effect.provideService(both, References.MaxOpsBeforeYield, 1);
+        return read;
       }),
     );
-    assert.deepEqual(hosts, ["apply.orchard-lane.example"]);
+    assert.ok(form === larkspur || form === fresh, String(form));
   }));
 
 void test("an application whose card the person never confirmed has no confirmed form", () =>

@@ -342,7 +342,8 @@ const askShown = (application: number, domain: string) =>
  * Keeps the person's answer to the waiting site ask of `application`, about `domain`, the host its
  * card showed. Only a yes confirms the host, for this application only. A no withdraws the route
  * that named it, since the agent looks again, and the host if a yes confirmed it before, as the
- * person's last word on a site counts. Either way the agent works on (ARCHITECTURE §5).
+ * person's last word on a site counts at every status. Either way the agent works on
+ * (ARCHITECTURE §5).
  */
 export const answerSite = (
   application: number,
@@ -361,11 +362,9 @@ export const answerSite = (
         };
         yield* sql`INSERT OR IGNORE INTO confirmed_sites ${sql.insert(row)}`;
       } else {
-        // As a revoke in Settings, a no keeps the site of an application already sent.
         yield* sql`
           DELETE FROM confirmed_sites
           WHERE application_id = ${application} AND domain = ${open.ask.domain}
-            AND application_id IN (SELECT id FROM applications WHERE ${sql.in("status", AT_WORK)})
         `;
       }
       yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);
@@ -391,8 +390,12 @@ export const confirmedHosts = (application: number) =>
  */
 export const confirmedForm = (application: number) =>
   Effect.gen(function* () {
-    const runs = yield* runsOf(application);
-    const held = new Set(yield* confirmedHosts(application));
+    const sql = yield* SqlClient.SqlClient;
+    // One transaction, so a yes between the two reads cannot pair old events with new hosts.
+    const [runs, hosts] = yield* sql.withTransaction(
+      Effect.all([runsOf(application), confirmedHosts(application)]),
+    );
+    const held = new Set(hosts);
     let shown: { readonly domain: string; readonly address: string } | undefined;
     const confirmed = new Map<string, string>();
     // A site ask waits alone, so the answer after an ask is that ask's. A no unconfirms its host.
