@@ -51,7 +51,7 @@ void test("only a chosen choice inside a field tells whose the field is, and a c
   );
   assert.deepEqual(
     fields.map((field) => fromRead(field, new Map())),
-    [{ ask: "e1" }, { ask: "e2" }, { ask: "e3" }, true],
+    [{ ask: "e1" }, { ask: "e2" }, { ask: "e3" }, { ask: "e5", theirs: true }],
   );
 });
 

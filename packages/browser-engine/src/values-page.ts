@@ -83,10 +83,11 @@ async function isPersons(
   }
   const read = fromRead(field, found);
   if (typeof read === "boolean") return read;
+  const theirs = read.theirs ?? false;
   const lookup = await withElement(tab, read.ask, (element) => controlOf(element, field.seen));
-  if (lookup.gone) return undefined;
-  if (field.asInput === true && !INPUTS.has(lookup.value.tag.toUpperCase())) return false;
-  return isSensitive(lookup.value) && "guard";
+  if (lookup.gone) return theirs || undefined;
+  if (field.asInput === true && !INPUTS.has(lookup.value.tag.toUpperCase())) return theirs;
+  return isSensitive(lookup.value) ? "guard" : theirs;
 }
 
 /** What a frame shows of an input, a text area or a list of options. */

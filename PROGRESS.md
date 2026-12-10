@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: `act-found-fields` (1 of 3), then `drawn-check` and `label-control` (Next 224 to 228); those of `site-origin` (Question 76); and Next 215 to 217, the answers to Questions 74, 75 and 72. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: `act-found-fields` (2 of 3), then `drawn-check` and `label-control` (Next 224 to 228); those of `site-origin` (Question 76); and Next 215 to 217, the answers to Questions 74, 75 and 72. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -174,7 +174,7 @@ Now, each in its own PR: `act-found-fields` (1 of 3), then `drawn-check` and `la
 160. Read the trait pickers' words through `wordOf`, as the feed's line does: an id of Codex's such as `constructor` reads what every object answers to (`TraitPickers.tsx`, from before 135).
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
 162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
-163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
+163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, and once on 2026-12-10 at a load of 27, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
 164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
 165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
 166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
@@ -236,7 +236,8 @@ Now, each in its own PR: `act-found-fields` (1 of 3), then `drawn-check` and `la
 222. Show the provider's logo on the agent picker's button, as T3 Code; a vendor's mark there is the one exception to rule 25 (Question 70).
 223. Offer Codex sign-in with an API key in Settings, as T3 Code's "Sign-in method", the second credential ApplyCalm keeps, and say so in `docs/DEVELOPERS.md` (Question 71).
 224. Done.
-225. Find why job-run's Dark test read `Schemes told: light, dark.` on 2026-12-10, at a load of 27 (`act-found-fields`).
+225. Judge the element Playwright writes into, as a fill on a label goes to its control (`act-found-fields`).
+226. Keep the refs found the person's when another application's turn reads the same page (`act-found-fields`).
 
 ## Questions
 

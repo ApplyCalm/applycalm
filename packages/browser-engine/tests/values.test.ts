@@ -257,7 +257,7 @@ void test("a choice keeps the text under it, so no gap among the choices tells t
 
 const born1990 = { role: "option", name: "1990", groups: ["Details", "Date of birth"] };
 
-void test("the read alone tells a field theirs by a ref found theirs, a choice of theirs chosen inside or a list with no name", () => {
+void test("the read alone tells a field theirs by a ref found theirs, and one by a choice of theirs chosen inside or as a list with no name, whose element the page is still asked about", () => {
   const tree = [
     '- combobox "Details" [ref=e1]:',
     '  - group "Date of birth" [ref=e2]:',
@@ -297,7 +297,7 @@ void test("the read alone tells a field theirs by a ref found theirs, a choice o
   const found = new Map([["e5", keyOf({ role: "textbox", name: "Notes" })]]);
   assert.deepEqual(
     fields.map((field) => fromRead(field, found)),
-    [true, true, true, true, true, false],
+    [{ ask: "e1", theirs: true }, { ask: "e3", theirs: true }, true, true, true, false],
   );
   const notes = fields.find((field) => field.ref === "e5");
   assert.ok(notes !== undefined);

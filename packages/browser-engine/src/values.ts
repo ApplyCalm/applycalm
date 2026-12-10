@@ -385,17 +385,18 @@ export const keyOf = (seen: Seen) => `${seen.role}\n${seen.name}`;
  * Whether the read alone shows that `field` is the person's, or the ref to ask the page about.
  * A field found theirs before in the document stays theirs while its ref names the same role and
  * name, as a password the page then shows as text does. A field the read gives no ref, as one the
- * pointer cannot reach, hides its value, which may be a password's. A list with no name may be one
- * a box of theirs shows apart from itself.
+ * pointer cannot reach, hides its value, which may be a password's. A list with a choice of theirs
+ * chosen is theirs, and so is a list with no name, which may be one a box of theirs shows apart
+ * from itself; the page is still asked whether the guard finds it theirs by its own words.
  */
 export function fromRead(
   field: Field,
   found: ReadonlyMap<string, string>,
-): boolean | { readonly ask: string } {
+): boolean | { readonly ask: string; readonly theirs?: true } {
   const { ref, seen } = field;
-  if (field.choices.some((choice) => isSensitive(choice))) return true;
-  if (ref === undefined) return field.holds === "value" || isSensitive(seen);
+  const chosen = field.choices.some((choice) => isSensitive(choice));
+  if (ref === undefined) return chosen || field.holds === "value" || isSensitive(seen);
   if (found.get(ref) === keyOf(seen)) return true;
-  if (seen.role === "listbox" && seen.name === "") return true;
+  if (chosen || (seen.role === "listbox" && seen.name === "")) return { ask: ref, theirs: true };
   return { ask: ref };
 }
