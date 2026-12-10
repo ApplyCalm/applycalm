@@ -62,7 +62,10 @@ export interface Field extends ElementLine {
   readonly choices: readonly Seen[];
   /** True for a line that is a field only when the page's element is an input or a text area. */
   readonly asInput?: true;
-  /** True for a field whose name is all its value, as a label that holds only it and names it gives. */
+  /**
+   * True for a field that may be named by all its value, as a label that holds only it names it, so
+   * the read shows no value: the page says whether it holds one.
+   */
   readonly named?: true;
 }
 
@@ -266,9 +269,10 @@ function cutNames(tree: string, theirs: readonly Field[], secrets: readonly stri
 }
 
 /**
- * `tree` with the values and choices of `theirs` hidden, every line and element kept. A name
- * that holds what the person put in a field of theirs ends in [hidden] where that starts. A chosen
- * option in `unchosen` is one the page's list says is no choice yet, as its first "Day" is.
+ * `tree` with the values and choices of `theirs` hidden, every element kept. A name that holds
+ * what the person put in a field of theirs ends in [hidden] where that starts, and a field of theirs
+ * named by its value reads a hidden value, as a filled one does. A chosen option in `unchosen` is
+ * one the page's list says is no choice yet, as its first "Day" is.
  */
 export function hiddenIn(
   tree: string,
@@ -295,21 +299,43 @@ export function hiddenIn(
     theirs,
     [...new Set(secrets)].filter((secret) => secret !== ""),
   );
+  const filled = filledLines(lines, theirs);
   return lines
     .map((line, index) => {
       const [how, name] = [hide[index], names.get(index)];
-      return how === undefined && name === undefined ? line : hiddenLine(line, how, name);
+      const shown = how === undefined && name === undefined ? line : hiddenLine(line, how, name);
+      return `${shown}${filled.get(index) ?? ""}`;
     })
     .join("\n");
+}
+
+/**
+ * What each field of `theirs` named by its value adds to its last line, so it reads a hidden value:
+ * a value of its own, or a text line after the lines under it.
+ */
+function filledLines(lines: readonly string[], theirs: readonly Field[]): Map<number, string> {
+  const filled = new Map<number, string>();
+  for (const { index, end, named } of theirs) {
+    if (named !== true) continue;
+    const depth = (lines[index] ?? "").search(/\S/);
+    const text = `\n${" ".repeat(depth + 2)}- text: ${HIDDEN}`;
+    filled.set(end - 1, end === index + 1 ? `: ${HIDDEN}` : text);
+  }
+  return filled;
 }
 
 /**
  * Each line of `tree` with a ref that shows a text and has nothing under it, in a role that takes
  * no value: Playwright writes an input's or a text area's value as its text whatever role the page
  * gives it (Playwright 1.65), so each is a field when the page's element is one of those. Only a
- * line in one of `roles`, the roles the page gives its inputs and text areas, may be one.
+ * line in one of `roles`, the roles the page gives its inputs and text areas, may be one, or one
+ * whose ref `found` holds with its role and name, as a password the page turned into a button.
  */
-export function possibleInputsOf(tree: string, roles: ReadonlySet<string>): Field[] {
+export function possibleInputsOf(
+  tree: string,
+  roles: ReadonlySet<string>,
+  found: ReadonlyMap<string, string>,
+): Field[] {
   const lines = tree.split("\n");
   const ends = endsOf(lines);
   return elementLinesOf(tree).flatMap((element): Field[] => {
@@ -317,26 +343,37 @@ export function possibleInputsOf(tree: string, roles: ReadonlySet<string>): Fiel
     const tail = partsOf(lines[index] ?? "")?.tail ?? "";
     const alone = (ends[index] ?? lines.length) === index + 1;
     const shows = tail.startsWith(": ") && tail !== EMPTY;
+    if (ref === undefined || !alone || !shows) return [];
     const other = !VALUE_ROLES.has(seen.role) && roles.has(seen.role);
-    if (ref === undefined || !other || !alone || !shows) return [];
+    if (!other && found.get(ref) !== keyOf(seen)) return [];
     return [{ ...element, end: index + 1, holds: "value", choices: [], asInput: true }];
   });
 }
 
 /**
- * Each line of `tree` in a role that takes a value that shows none and is named one of `values`,
- * the values in the page's inputs and text areas. Playwright writes no value for a field whose name
- * is all of it (Playwright 1.65), as a label that holds only the field and names it gives.
+ * Each line of `tree` that shows no value and may be a field named by all its value: Playwright
+ * writes no value for a field whose name is all of it (Playwright 1.65), as a label that holds only
+ * the field names it. One with a ref in a role that takes a value may be, whatever its name, since
+ * the person may have typed on since the read. One in another of `roles`, the roles the page gives
+ * its inputs and text areas, or with no ref, may be when its name is one of `values`, the values in
+ * those inputs and text areas.
  */
-export function valueNamesOf(tree: string, values: ReadonlySet<string>): Field[] {
+export function valueNamesOf(
+  tree: string,
+  values: ReadonlySet<string>,
+  roles: ReadonlySet<string>,
+): Field[] {
   const lines = tree.split("\n");
   const ends = endsOf(lines);
   const shown = countsOf(lines, showsValue);
   return elementLinesOf(tree).flatMap((element): Field[] => {
-    const { index, seen } = element;
+    const { index, ref, seen } = element;
     const end = ends[index] ?? lines.length;
     const empty = (shown[end] ?? 0) === (shown[index] ?? 0);
-    if (!VALUE_ROLES.has(seen.role) || !empty || !values.has(seen.name)) return [];
+    const takes = VALUE_ROLES.has(seen.role);
+    const asked = takes && ref !== undefined && seen.name !== "";
+    const may = asked || ((takes || roles.has(seen.role)) && values.has(seen.name));
+    if (!empty || !may) return [];
     return [{ ...element, end, holds: "value", choices: [], named: true }];
   });
 }

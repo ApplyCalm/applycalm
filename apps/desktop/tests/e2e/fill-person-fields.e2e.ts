@@ -191,7 +191,7 @@ const DOCUMENTS = forms.pageUrl("person-values");
 const CODE = "maple-204";
 const PIN = "copper-58-willow";
 const FILL_DOCUMENTS =
-  "I filled your city. Please fill your passport number, your code word, your secret and your password, then Hand back.";
+  "I filled your city. Please fill your passport number, your code word, your secret, your bank and your password, then Hand back.";
 const CHECK = "Please check your secret, then Hand back.";
 /** Opens the link the latest read names `name`. */
 const follow = (name: string) => ({
@@ -203,11 +203,18 @@ const secretIn = (tree: string) =>
   /textbox "Secret"(?: \[active\])? \[ref=(e\d+)\]: \[hidden\]$/m.exec(tree)?.[1];
 
 void test(
-  "a passport's number in its own name, a password field read as a group or named by its value, and a password field the person then shows as text stay out of the agent's reads, after a download too",
+  "a passport's number in its own name, a password field read as a group or named by its value, a bank the page greys out once chosen, and a password field the person then shows as text stay out of the agent's reads, after a download too, and an empty one reads empty",
   LIMIT,
   async () => {
     const turns = [
-      { calls: [read, type("City", "Leeds"), handoff("sensitive_field", FILL_DOCUMENTS)] },
+      {
+        calls: [
+          read,
+          type("City", "Leeds"),
+          type("Search help", "Password"),
+          handoff("sensitive_field", FILL_DOCUMENTS),
+        ],
+      },
       { calls: [read, handoff("sensitive_field", CHECK)] },
       { calls: [read, follow("Job description"), read, handoff("ready_to_submit", READY)] },
     ];
@@ -222,6 +229,7 @@ void test(
       await tab.locator("[name=pass]").fill(PASSPORT);
       await tab.locator("[name=code]").fill(CODE);
       await tab.locator("#word").fill(SECRET);
+      await tab.locator("[name=bank]").selectOption("cedar");
       await tab.locator("[name=pin]").fill(PIN);
       await handBack.click();
       await shown(page.getByText(CHECK), { timeout: STEP_MS });
@@ -240,8 +248,17 @@ void test(
       assert.match(filled, /textbox "Passport number \[hidden\]" \[ref=e\d+\]: \[hidden\]$/m);
       assert.match(filled, /group "Code word" \[ref=e\d+\]: \[hidden\]$/m);
       assert.match(filled, /textbox "City" \[ref=e\d+\]: Leeds$/m);
-      // The person typed in it last, so it holds the focus.
-      assert.match(filled, /textbox "\[hidden\]" \[active\] \[ref=e\d+\]:$/m);
+      // The person typed in it last, so it holds the focus. Its name was its value.
+      assert.match(
+        filled,
+        /textbox "\[hidden\]" \[active\] \[ref=e\d+\]:\n +- \/placeholder: Password\n +- text: \[hidden\]$/m,
+      );
+      // The page greyed out the bank chosen, which is still the person's choice.
+      assert.match(filled, /combobox "Bank name \[hidden\]" \[ref=e\d+\]:$/m);
+      assert.match(filled, /option "Cedar Trust" \[disabled\]$/m);
+      // The field the person left empty reads empty, though the agent searched the help for its name.
+      assert.match(filled, /textbox "Password" \[ref=e\d+\]$/m);
+      assert.match(filled, /textbox "Search help" \[ref=e\d+\]: Password$/m);
       // The list's first option is its word for no day yet, which tells nothing of the person.
       assert.match(filled, /combobox "Day \*" \[ref=e\d+\]:$/m);
       // The field reads as text now, and its ref, kept since it was a password's, still hides it.

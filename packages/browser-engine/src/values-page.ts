@@ -1,6 +1,7 @@
 // What the person put in a field only they fill stays out of the agent's reads (README; ARCHITECTURE
 // §4.4). This part asks the page what a read does not say. A change here is the owner's to read
 // line by line (AGENTS.md, rule 28).
+import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { controlOf } from "./control.ts";
 import { isSensitive } from "./guard/sensitive.ts";
@@ -20,12 +21,51 @@ const INPUTS = new Set(["INPUT", "TEXTAREA"]);
 // The types of an input the person types no value into, whose value is no field's of theirs.
 const UNTYPED = ["checkbox", "radio", "file", "submit", "button", "reset", "image", "hidden"];
 
+/** What a page says of its fields, parsed, since the page's own code answers. */
+const readFrame = Schema.decodeUnknownSync(
+  Schema.Struct({
+    roles: Schema.Array(Schema.String),
+    values: Schema.Array(Schema.String),
+    unchosen: Schema.Array(Schema.String),
+  }),
+);
+const readHolds = Schema.decodeUnknownSync(Schema.Boolean);
+
+/** What a frame shows of the element a ref names, which may be no input. */
+interface ValueNode {
+  readonly nodeName: string;
+  readonly type?: string;
+  readonly value?: string;
+}
+
+/**
+ * Whether the element `ref` names is an input or a text area the person types in that holds a
+ * value, or nothing when it went.
+ */
+async function holdsValue(tab: Page, ref: string): Promise<boolean | undefined> {
+  const lookup = await withElement(tab, ref, (element) =>
+    element.evaluate(
+      (node: ValueNode, untyped: string[]) =>
+        (node.nodeName === "INPUT" || node.nodeName === "TEXTAREA") &&
+        !untyped.includes(node.type ?? "") &&
+        (node.value ?? "").replaceAll(/[\u200b\u00ad]/g, "").trim() !== "",
+      UNTYPED,
+    ),
+  );
+  return lookup.gone ? undefined : readHolds(lookup.value);
+}
+
 /** Whether `field` is one only the person fills, or nothing when its element went while it was read. */
 async function isPersons(
   tab: Page,
   field: Field,
   found: ReadonlyMap<string, string>,
 ): Promise<boolean | undefined> {
+  // A field the read may show named by its value is one only while its element holds a value.
+  if (field.named === true && field.ref !== undefined) {
+    const holds = await holdsValue(tab, field.ref);
+    if (holds !== true) return holds;
+  }
   const read = fromRead(field, found);
   if (typeof read === "boolean") return read;
   const lookup = await withElement(tab, read.ask, (element) => controlOf(element, field.seen));
@@ -41,7 +81,6 @@ interface FieldNode {
   readonly value?: string;
   readonly selectedOptions?: ArrayLike<{
     readonly value: string;
-    readonly disabled: boolean;
     readonly label: string;
     readonly textContent: string | null;
   }>;
@@ -54,7 +93,10 @@ interface PageFields {
   readonly roles: ReadonlySet<string>;
   /** What is in those inputs and text areas, as Playwright writes a name. */
   readonly values: ReadonlySet<string>;
-  /** The text of each list's chosen option that the page says is no choice: empty or disabled. */
+  /**
+   * The text of each list's chosen option whose value is empty, the page's word for no choice. One
+   * the page greys out may be the person's choice still.
+   */
   readonly unchosen: ReadonlySet<string>;
 }
 
@@ -84,10 +126,11 @@ async function pageFieldsOf(tab: Page): Promise<PageFields> {
             roles: typed.map((node) => node.getAttribute("role") ?? ""),
             values: typed.map((node) => node.value ?? ""),
             unchosen: chosen
-              .filter((option) => option.value === "" || option.disabled)
+              .filter((option) => option.value === "")
               .flatMap((option) => [option.label, option.textContent ?? ""]),
           };
-        }, UNTYPED),
+        }, UNTYPED)
+        .then(readFrame),
     ),
   );
   return {
@@ -114,8 +157,8 @@ export async function hideValues(
   const page = await pageFieldsOf(tab);
   const fields = [
     ...fieldsOf(tree),
-    ...possibleInputsOf(tree, page.roles),
-    ...valueNamesOf(tree, page.values),
+    ...possibleInputsOf(tree, page.roles, found),
+    ...valueNamesOf(tree, page.values, page.roles),
   ];
   const theirs: Field[] = [];
   for (let start = 0; start < fields.length; start += BATCH) {

@@ -83,29 +83,55 @@ void test("a list's chosen option that the page says is no choice yet cuts no na
   );
 });
 
-void test("a field whose name is all its value, as a label that holds only it and names it gives, hides its name", () => {
+void test("a field that may be named by its value is asked about: an empty one with a ref in a role that takes a value whatever its name, and another only when a value of the page is its name", () => {
+  // The person typed "maple-204" in the field after Playwright read "maple-20" in it.
+  const tree = [
+    '- group "Sign in maple-20" [ref=e1]:',
+    '  - textbox "maple-20" [ref=e2]:',
+    "    - /placeholder: Password",
+    '  - textbox "City" [ref=e3]',
+    '  - textbox "Leeds" [ref=e4]: Leeds',
+    '  - meter "copper-58" [ref=e5]',
+    '  - meter "Strength" [ref=e6]',
+    "  - textbox [ref=e7]",
+    '  - textbox "maple-204"',
+    '  - textbox "Notes"',
+  ].join("\n");
+  const fields = valueNamesOf(
+    tree,
+    new Set(["maple-204", "Leeds", "copper-58"]),
+    new Set(["meter"]),
+  );
+  assert.deepEqual(
+    fields.map(({ ref, seen, named }) => ({ ref, name: seen.name, named })),
+    [
+      { ref: "e2", name: "maple-20", named: true },
+      { ref: "e3", name: "City", named: true },
+      { ref: "e5", name: "copper-58", named: true },
+      { ref: undefined, name: "maple-204", named: true },
+    ],
+  );
+});
+
+void test("a field of the person's named by its value hides its name and reads a hidden value, as a filled one does", () => {
   const tree = [
     '- group "Sign in maple-204" [ref=e1]:',
     '  - textbox "maple-204" [ref=e2]:',
     "    - /placeholder: Password",
+    '  - meter "copper-58" [ref=e5]',
     '  - textbox "City" [ref=e3]',
-    '  - textbox "Leeds" [ref=e4]: Leeds',
-    '  - textbox "Rana" [ref=e5]',
   ].join("\n");
-  const fields = valueNamesOf(tree, new Set(["maple-204", "Leeds"]));
-  assert.deepEqual(
-    fields.map(({ ref }) => ref),
-    ["e2"],
-  );
+  const fields = valueNamesOf(tree, new Set(["maple-204", "copper-58"]), new Set(["meter"]));
+  const theirs = fields.filter(({ ref }) => ref !== "e3");
   assert.equal(
-    hiddenIn(tree, fields),
+    hiddenIn(tree, theirs),
     [
       '- group "Sign in [hidden]" [ref=e1]:',
       '  - textbox "[hidden]" [ref=e2]:',
       "    - /placeholder: Password",
+      "    - text: [hidden]",
+      '  - meter "[hidden]" [ref=e5]: [hidden]',
       '  - textbox "City" [ref=e3]',
-      '  - textbox "Leeds" [ref=e4]: Leeds',
-      '  - textbox "Rana" [ref=e5]',
     ].join("\n"),
   );
 });
