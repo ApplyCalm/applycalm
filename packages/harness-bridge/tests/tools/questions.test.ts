@@ -156,8 +156,8 @@ const casesOf = (at: number) =>
     .map((letter, place) => ((at >> place) & 1 ? letter.toUpperCase() : letter))
     .join("");
 
-void test("a question and draft with so many parts, brackets or marks that reading them would hold the app are refused in words of their own, while a long form's question and draft are asked", () =>
-  withFill(async ({ server, folder, application, asked }) => {
+void test("a question and draft with so many parts, brackets or marks that reading them would hold the app are refused in words of their own", () =>
+  withFill(async ({ server, folder, application }) => {
     for (const ask of [
       {
         question: "(q\u200B\u0301)".repeat(200),
@@ -189,6 +189,11 @@ void test("a question and draft with so many parts, brackets or marks that readi
       );
     }
     assert.deepEqual(await kinds(folder, application), []);
+  }));
+
+// Each read of a long form takes most of a second, so they have a test of their own.
+void test("a long form's question and draft are asked, whatever mark ends each line of its question", () =>
+  withFill(async ({ server, asked }) => {
     const roles = [
       "Tell us about each role you held (title, team size, tools used). [part 1]",
       "Include: dates (from - to), the employer (name, city) and what changed [numbers welcome].",
@@ -205,6 +210,17 @@ void test("a question and draft with so many parts, brackets or marks that readi
       assert.equal(long?.isError, false, end);
     }
     assert.equal(asked(), ends.length);
+  }));
+
+void test("a question whose lines lead to their answers with dots is asked", () =>
+  withFill(async ({ server, asked }) => {
+    const dots = ".".repeat(60);
+    const result = await call(server, "ac_ask_user", {
+      question: `When could you start?\nNotice period ${dots} 4 weeks\nEarliest start ${dots} March`,
+      draft: `Notice period ${dots} 4 weeks\nEarliest start ${dots} 1 March`,
+    });
+    assert.equal(result?.isError, false);
+    assert.equal(asked(), 1);
   }));
 
 const LONG = JSON.stringify({
