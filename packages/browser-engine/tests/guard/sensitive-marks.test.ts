@@ -40,6 +40,22 @@ void test("an Arabic sign or digit between the words of a name or a group parts 
   );
 });
 
+void test("an Arabic sign or digit inside a word joins it", () => {
+  assert.deepEqual(
+    agents([
+      named("Pass\u066Cword"),
+      named("Pass\u066Dword"),
+      named("IB\u0661AN"),
+      named("C\u0661VV"),
+      named("Date of bi\u066Brth"),
+      named("Pass\u0660port number"),
+      named("رقم جو\u066Cاز السفر"),
+      named("Number", { groups: ["Pay\u066Ament card"] }),
+    ]),
+    [],
+  );
+});
+
 void test("a grapheme joiner between words parts them, and a pile of marks does not hide it", () => {
   assert.deepEqual(
     agents([

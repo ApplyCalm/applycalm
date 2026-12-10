@@ -521,23 +521,36 @@ const marksApart = (text: string): string =>
       latin === undefined ? "\u034F" : `${latin} `,
     );
 
+// An Arabic digit or sign inside a word, as in "Pass٬word", also reads dropped, so the word stays
+// whole, since the first reading keeps it and the second reads it as a space.
+const ARABIC_SIGN = /[\u0660-\u066D]/u;
+const ARABIC_SIGNS = /[\u0660-\u066D]/gu;
+
+/** `field` with `read` applied to its name, its placeholder and each group's name. */
+const readWith = (field: FieldWords, read: (text: string) => string): FieldWords => ({
+  ...field,
+  name: read(field.name),
+  ...(field.placeholder === undefined ? {} : { placeholder: read(field.placeholder) }),
+  groups: (field.groups ?? []).map(read),
+});
+
 /**
  * Whether `field` asks for a government ID, a date of birth, bank details or a password: by its
  * type or autocomplete, or by its words, read both ways where they hold a mark after an invisible
- * character, a pile of marks, U+034F, an Arabic mark after a Latin letter or an Arabic digit or sign.
+ * character, a pile of marks, U+034F, an Arabic mark after a Latin letter or an Arabic digit or
+ * sign, and a third way without an Arabic digit or sign.
  */
 export function isSensitive(field: FieldWords): boolean {
   if (field.type?.toLowerCase() === "password") return true;
   if (field.autocomplete !== undefined && sensitiveToken(field.autocomplete)) return true;
   if (asksByWords(field)) return true;
-  const { name, placeholder, groups = [] } = field;
-  if (![name, placeholder ?? "", ...groups].some((text) => ODD_MARKS.test(text))) return false;
-  return asksByWords({
-    ...field,
-    name: marksApart(name),
-    ...(placeholder === undefined ? {} : { placeholder: marksApart(placeholder) }),
-    groups: groups.map(marksApart),
-  });
+  const texts = [field.name, field.placeholder ?? "", ...(field.groups ?? [])];
+  if (!texts.some((text) => ODD_MARKS.test(text))) return false;
+  if (asksByWords(readWith(field, marksApart))) return true;
+  return (
+    texts.some((text) => ARABIC_SIGN.test(text)) &&
+    asksByWords(readWith(field, (text) => text.replaceAll(ARABIC_SIGNS, "")))
+  );
 }
 
 /**
