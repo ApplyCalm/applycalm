@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- A made-up form whose fields only the person fills show their values in ways a read can
+     miss (README): a passport's number whose label holds the field, so its name holds the
+     number, a password field the page gives the role of a group, and a password field with a
+     button that shows it as plain text. A city is the agent's. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane documents</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label for="city">City</label>
+      <input id="city" name="city" autocomplete="address-level2" />
+      <label id="pass-label"
+        >Passport number <input name="pass" aria-labelledby="pass-label"
+      /></label>
+      <input name="code" type="password" role="group" aria-label="Code word" />
+      <label for="word">Secret</label>
+      <input id="word" name="word" type="password" />
+      <button
+        type="button"
+        onclick="
+          const word = document.getElementById('word');
+          word.type = word.type === 'password' ? 'text' : 'password';
+        "
+      >
+        Show secret
+      </button>
+      <button>Send</button>
+    </form>
+  </body>
+</html>

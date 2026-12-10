@@ -60,6 +60,7 @@ const PAGES = {
   "drawn-list": { action: "/applications" },
   "person-fields": { action: "/applications" },
   "person-fields-frame": {},
+  "person-values": { action: "/applications" },
   "frame-forms": { action: "/applications" },
   "stops-nothing": { action: "/applications" },
   "choice-posts-unanswered": { action: "/unanswered" },

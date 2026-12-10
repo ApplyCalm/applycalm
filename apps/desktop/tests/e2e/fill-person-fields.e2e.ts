@@ -159,6 +159,9 @@ void test(
       await tab.locator("[name=day]").selectOption("14");
       await tab.locator("#secret").fill(SECRET);
       await tab.locator("#passport").fill(PASSPORT);
+      // The month in the open shadow root and the month in the frame.
+      await tab.locator("#extra [name=month]").fill("11");
+      await tab.frameLocator("iframe").locator("[name=month]").fill("12");
       await tab.locator("#card").fill(CARD);
       await browserBar(page)
         .getByRole("button", { name: say("browser.handBack") })
@@ -168,11 +171,71 @@ void test(
       for (const value of ["1990", SECRET, PASSPORT, CARD]) assert.ok(!tree.includes(value), value);
       assert.match(tree, /spinbutton "Year" \[ref=e\d+\]: \[hidden\]/);
       assert.match(tree, /option "14"$/m);
+      assert.equal(
+        tree.match(/spinbutton "Month" \[ref=(?:f\d+)?e\d+\]: \[hidden\]$/gm)?.length,
+        2,
+      );
+      assert.doesNotMatch(tree, /spinbutton "Month" \[ref=(?:f\d+)?e\d+\]: (?!\[hidden\]$)/m);
       assert.match(tree, /textbox "Secret" \[ref=e\d+\]: \[hidden\]/);
       assert.match(tree, /textbox "Number" \[ref=e\d+\]: \[hidden\]/);
       // The person typed in the card last, so it holds the focus.
       assert.match(tree, /textbox "Card" \[active\] \[ref=e\d+\]: \[hidden\]/);
       assert.match(tree, /textbox "First name" \[ref=e\d+\]: Rana/);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+const DOCUMENTS = forms.pageUrl("person-values");
+const CODE = "maple-204";
+const FILL_DOCUMENTS =
+  "I filled your city. Please fill your passport number, your code word and your secret, then Hand back.";
+const CHECK = "Please check your secret, then Hand back.";
+/** The line the read `tree` gives the field named "Secret", with its ref. */
+const secretIn = (tree: string) =>
+  /textbox "Secret"(?: \[active\])? \[ref=(e\d+)\]: \[hidden\]$/m.exec(tree)?.[1];
+
+void test(
+  "a passport's number in its own name, a password field read as a group, and a password field the person then shows as text stay out of the agent's reads",
+  LIMIT,
+  async () => {
+    const turns = [
+      { calls: [read, type("City", "Leeds"), handoff("sensitive_field", FILL_DOCUMENTS)] },
+      { calls: [read, handoff("sensitive_field", CHECK)] },
+      { calls: [read, handoff("ready_to_submit", READY)] },
+    ];
+    const app = await appWith("fill-person-documents", "en", turnsIn("en", DOCUMENTS, turns));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toFill(page, say, DOCUMENTS, "handoff");
+      await shown(page.getByText(FILL_DOCUMENTS));
+      const tab = tabPage(app, DOCUMENTS);
+      const handBack = browserBar(page).getByRole("button", { name: say("browser.handBack") });
+      await tab.locator("[name=pass]").fill(PASSPORT);
+      await tab.locator("[name=code]").fill(CODE);
+      await tab.locator("#word").fill(SECRET);
+      await handBack.click();
+      await shown(page.getByText(CHECK), { timeout: STEP_MS });
+      await tab.getByRole("button", { name: "Show secret" }).click();
+      assert.equal(await tab.locator("#word").getAttribute("type"), "text");
+      await handBack.click();
+      await shown(page.getByText(READY), { timeout: STEP_MS });
+      // The reads of the second and third turns of the fill, after the person filled and showed.
+      const [filled, shownAsText] = heard(app.userData, "ac_browser_snapshot")
+        .map(treeOf)
+        .slice(-2);
+      assert.ok(filled !== undefined && shownAsText !== undefined);
+      for (const tree of [filled, shownAsText])
+        for (const value of [PASSPORT, CODE, SECRET]) assert.ok(!tree.includes(value), value);
+      assert.match(filled, /textbox "Passport number \[hidden\]" \[ref=e\d+\]: \[hidden\]$/m);
+      assert.match(filled, /group "Code word" \[ref=e\d+\]: \[hidden\]$/m);
+      assert.match(filled, /textbox "City" \[ref=e\d+\]: Leeds$/m);
+      // The field reads as text now, and its ref, kept since it was a password's, still hides it.
+      const ref = secretIn(filled);
+      assert.ok(ref !== undefined);
+      assert.equal(secretIn(shownAsText), ref);
     } finally {
       await app.close();
     }
