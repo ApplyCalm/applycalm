@@ -340,7 +340,7 @@ function bracketed({ written }: Words): Words[] {
 
 // A count, as "Number of countries", and a phone's number, as "رقم الجوال", are another thing's number.
 const OTHER_NUMBER =
-  /\bnumber of\b(?! (?:your|the|this|my)\b)|\bhow many\b|عدد|\b(?:phone|mobile|cell|telephone|contact) (?:number|no\b|#)|رقم (?:ال)?(?:جوال|هاتف|موبايل|محمول|تليفون|تواصل|اتصال)/;
+  /\bnumber of\b(?! (?:your|the|this|my|digits|characters)\b)|\bhow many\b|عدد(?! (?:ال)?(?:خانات|ارقام|حروف))|\b(?:phone|mobile|cell|telephone|contact) (?:number|no\b|#)|رقم (?:ال)?(?:جوال|هاتف|موبايل|محمول|تليفون|تواصل|اتصال)/;
 
 /** Whether `words` name no count and no other thing's number, as "Passport - 9-digit number" does. */
 const namesNoOtherNumber = ({ plain }: Words): boolean => !OTHER_NUMBER.test(plain);
