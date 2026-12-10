@@ -30,7 +30,7 @@ BOARD.hostname = "localhost";
 const LEFT =
   "The form goes on at a site you have not confirmed. Open it yourself if it is the employer's.";
 const OFF_SITE_REFUSAL =
-  "While you fill, ApplyCalm opens only the job link, the form the person confirmed and pages on the hosts they confirmed. That page is on another host, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
+  "While you fill, ApplyCalm opens only the job link, the form the person confirmed and pages on the hosts they confirmed. That page is on a host the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
 
 const toJob = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 const toForm = { name: "ac_browser_navigate", arguments: { target: { kind: "confirmed-form" } } };

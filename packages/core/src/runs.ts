@@ -27,14 +27,18 @@ export const StoredRun = Schema.Struct({
 export type StoredRun = typeof StoredRun.Type;
 
 const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
-/** A web page's address with no user name or password, which would make its host read as another. */
+/**
+ * A web page's address with no user name or password, which would make its host read as another,
+ * and no dot at its host's end, which the guard reads a page's host without.
+ */
 const isWebAddress = (text: string) => {
   const parsed = URL.parse(text);
   return (
     parsed !== null &&
     /^https?:$/.test(parsed.protocol) &&
     parsed.username === "" &&
-    parsed.password === ""
+    parsed.password === "" &&
+    !parsed.hostname.endsWith(".")
   );
 };
 const webAddress = line(2000).check(Schema.makeFilter(isWebAddress));
@@ -372,8 +376,20 @@ export const confirmedHosts = (application: number) =>
     const rows = yield* sql<{ domain: string }>`
       SELECT domain FROM confirmed_sites WHERE application_id = ${application} ORDER BY id
     `;
-    // A host may end in a dot, which the guard drops from a page's host too.
-    return rows.map((row) => row.domain.replace(/\.$/, ""));
+    return rows.map((row) => row.domain);
+  });
+
+/** The address of the last site card the person confirmed for `application`, if they confirmed one. */
+export const confirmedForm = (application: number) =>
+  Effect.map(runsOf(application), (runs) => {
+    let shown: string | undefined;
+    let confirmed: string | undefined;
+    // A site ask waits alone, so the answer after an ask is that ask's.
+    for (const event of runs.flatMap((each) => each.events)) {
+      if (event.kind === "site") shown = event.address;
+      else if (event.kind === "siteAnswer" && event.confirmed) confirmed = shown;
+    }
+    return confirmed;
   });
 
 /** One employer domain the person confirmed, joined with its application's company and role. */
