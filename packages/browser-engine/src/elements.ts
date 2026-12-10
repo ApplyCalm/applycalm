@@ -2,10 +2,12 @@
 // by (ARCHITECTURE §4.4). A line that does not parse names no element, so the agent cannot act on it.
 import { Option, Schema } from "effect";
 
-/** What a read showed of an element: its role, and its accessible name or "". */
+/** What a read showed of an element: its role, its accessible name or "", and its groups. */
 export interface Seen {
   readonly role: string;
   readonly name: string;
+  /** The names of the named groups and radio groups around it, the outermost first. */
+  readonly groups?: readonly string[];
 }
 
 // Playwright writes each element as `- key` or `- key: text`. A key that holds ": ", " #", a brace
@@ -38,11 +40,29 @@ function elementOf(line: string): [string, Seen] | undefined {
   return [ref, { role, name: name.value }];
 }
 
+// A group the read names, such as a fieldset's legend, names the fields under it too, as "Day"
+// under "Date of birth". A line's depth is the spaces before its dash.
+const GROUP_ROLES = new Set(["group", "radiogroup"]);
+
+interface OpenGroup {
+  readonly depth: number;
+  readonly name: string;
+}
+
 /** Each element of `tree` that has a ref, with what the read showed of it. */
-export const elementsOf = (tree: string): ReadonlyMap<string, Seen> =>
-  new Map(
-    tree.split("\n").flatMap((line) => {
-      const found = elementOf(line);
-      return found === undefined ? [] : [found];
-    }),
-  );
+export function elementsOf(tree: string): ReadonlyMap<string, Seen> {
+  const found = new Map<string, Seen>();
+  let open: readonly OpenGroup[] = [];
+  for (const line of tree.split("\n")) {
+    const depth = line.search(/\S/);
+    open = open.filter((group) => group.depth < depth);
+    const element = elementOf(line);
+    if (element === undefined) continue;
+    const [ref, seen] = element;
+    const groups = open.map((group) => group.name);
+    found.set(ref, groups.length === 0 ? seen : { ...seen, groups });
+    if (GROUP_ROLES.has(seen.role) && seen.name !== "")
+      open = [...open, { depth, name: seen.name }];
+  }
+  return found;
+}

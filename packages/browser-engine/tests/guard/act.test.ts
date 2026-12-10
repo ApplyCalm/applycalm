@@ -338,3 +338,56 @@ void test("a line break typed into a one-line field is refused, and a text box t
   const box: Element = { role: "textbox", name: "Cover letter", tag: "textarea", inForm: true };
   assert.equal(verdictOf({ kind: "type", ref: "e1", text: "Dear team,\nI write…" }, box), "allow");
 });
+
+// Fields only the person fills (README): a password, a date of birth under its group, an ID's number.
+const SECRET: Element = {
+  role: "textbox",
+  name: "Secret",
+  tag: "input",
+  type: "password",
+  inForm: true,
+};
+const DAY: Element = {
+  role: "combobox",
+  name: "Day",
+  tag: "select",
+  inForm: true,
+  groups: ["Date of birth"],
+};
+const CARD: Element = { ...FIELD, name: "Card", autocomplete: "cc-number" };
+
+void test("a field only the person fills is refused, and the tab stays the agent's", () => {
+  const acts: readonly [Act, Element][] = [
+    [{ kind: "type", ref: "e1", text: "orchard-42" }, SECRET],
+    [{ kind: "type", ref: "e2", text: "4000 0000 0000 0002" }, CARD],
+    [{ kind: "select", ref: "e3", option: "14" }, DAY],
+    [{ kind: "press", ref: "e3", key: "ArrowDown" }, DAY],
+    [
+      { kind: "check", ref: "e4", checked: true },
+      { ...BOX, name: "Yes", groups: ["Bank details"] },
+    ],
+  ];
+  for (const [act, element] of acts)
+    assert.equal(verdictOf(act, element), "refuse:sensitive_field", `${act.kind} ${element.name}`);
+});
+
+void test("a sensitive field is refused before the site is asked, and Enter still goes to the person", () => {
+  const unconfirmed = { ...CONTEXT, confirmedHosts: ["orchard-lane.example"] };
+  const type: Act = { kind: "type", ref: "e1", text: "orchard-42" };
+  assert.equal(verdictOf(type, SECRET, unconfirmed), "refuse:sensitive_field");
+  assert.equal(
+    verdictOf({ kind: "press", ref: "e1", key: "Enter" }, SECRET),
+    "handoff:button_needs_human",
+  );
+  assert.equal(verdictOf(type, { ...SUBMIT, name: "Password" }), "refuse:not_a_field");
+});
+
+void test("an upload keeps the file rules alone, since the folder holds no ID or bank detail", () => {
+  const idCopy: Element = { ...FILE, name: "ID card" };
+  const act: Act = {
+    kind: "upload",
+    ref: "e5",
+    path: "/workspace/applications/orchard-lane/cv.pdf",
+  };
+  assert.equal(verdictOf(act, idCopy), "allow");
+});
