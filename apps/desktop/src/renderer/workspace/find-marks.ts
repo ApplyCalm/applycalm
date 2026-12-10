@@ -251,6 +251,25 @@ function paint(finding: Finding): void {
 }
 
 /**
+ * Scrolls each part between `mark` and the feed that the person scrolls on its own, as a long
+ * address does, so the match shows in its middle, clear of its edges. A cut message hides its
+ * words and is left alone.
+ */
+function revealInside(mark: StaticRange, feed: Element): void {
+  for (
+    let box = mark.startContainer.parentElement;
+    box !== null && box !== feed;
+    box = box.parentElement
+  ) {
+    const rect = rectOf(mark);
+    const view = box.getBoundingClientRect();
+    const scrolls = /auto|scroll/.test(getComputedStyle(box).overflowY);
+    const out = rect !== undefined && (rect.top < view.top || rect.bottom > view.bottom);
+    if (scrolls && out) box.scrollTop += rect.top + rect.height / 2 - (view.top + view.height / 2);
+  }
+}
+
+/**
  * Brings the match in hand into view, clear of the feed's edges. A cut message that hides it
  * `opens` first: it opens a render later, and `settle` goes to the match then. Each call owes
  * only what it asked to open itself.
@@ -266,12 +285,14 @@ function reveal(finding: Finding, opens: boolean): void {
     fold.dispatchEvent(new Event(FIND_OPENS));
     return;
   }
+  revealInside(mark, finding.feed);
+  const inFeed = rectOf(mark) ?? rect;
   const view = finding.feed.getBoundingClientRect();
-  const margin = Math.min(MARGIN, Math.max(0, (view.height - rect.height) / 2));
+  const margin = Math.min(MARGIN, Math.max(0, (view.height - inFeed.height) / 2));
   const top = view.top + margin;
   const bottom = view.bottom - margin;
-  if (rect.top < top) finding.feed.scrollTop += rect.top - top;
-  else if (rect.bottom > bottom) finding.feed.scrollTop += rect.bottom - bottom;
+  if (inFeed.top < top) finding.feed.scrollTop += inFeed.top - top;
+  else if (inFeed.bottom > bottom) finding.feed.scrollTop += inFeed.bottom - bottom;
 }
 
 /**

@@ -207,4 +207,4 @@ Question 72 is asked on `fit-after-site`.
 
 ## Log
 
-- 2026-12-10 While the agent fills, the tab opens only the job link and the confirmed site (owner; Questions 60).
+- 2026-12-10 While the agent fills, the tab opens only the job link and the confirmed site, and the site card shows the host whole (owner; Questions 60).
