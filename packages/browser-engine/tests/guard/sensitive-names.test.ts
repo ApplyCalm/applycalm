@@ -201,3 +201,49 @@ void test("Arabic names a card's expiry and holder, a civil ID, a bank's name an
     [],
   );
 });
+
+void test("a group's bracket, a dotless no, a card's expiry and Arabic's security code and document numbers count, and an employer's ID and a holding question's No stay the agent's", () => {
+  assert.deepEqual(
+    agents([
+      named("Number", { groups: ["Card (optional)"] }),
+      named("Number", { groups: ["Account (required)"] }),
+      named("Num", { groups: ["Account"] }),
+      named("ID No"),
+      named("ID No *"),
+      named("Identity No"),
+      named("Tax No"),
+      named("PIN No"),
+      named("Sin no"),
+      named("NI No."),
+      named("NI #"),
+      named("Please provide the SWIFT code for payroll"),
+      named("Expiration", { groups: ["Card"] }),
+      named("Expiration date", { groups: ["Payment card"] }),
+      named("Expiry date", { groups: ["Card"] }),
+      named("Do you have a bank account? Select your bank", { role: "combobox", tag: "select" }),
+      named("رقم الوثيقة", { groups: ["جواز السفر"] }),
+      named("رقم التصريح", { groups: ["تصريح الإقامة"] }),
+      named("الرقم", { groups: ["بيانات الإقامة"] }),
+      named("رمز الأمان"),
+      named("رمز أمان البطاقة"),
+      named("البيانات المصرفية"),
+      named("تاريخ الانتهاء", { groups: ["البطاقة"] }),
+      named("انتهاء الصلاحية", { groups: ["البطاقة"] }),
+      named("أدخل رمز BIC الخاص بالبنك"),
+      named("Details", { placeholder: "يرجى إدخال رقم الحساب البنكي الخاص بك" }),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([
+      named("Employee ID No"),
+      named("Staff ID #"),
+      named("الرقم", { groups: ["هوية الموظف"] }),
+      named("No.", { role: "radio", groups: ["Do you have a valid ID card?"] }),
+      named("No.", { role: "radio", groups: ["Do you have a passport?"] }),
+      named("Expiration", { groups: ["Offer"] }),
+      named("تاريخ الانتهاء", { groups: ["العقد"] }),
+    ]),
+    [],
+  );
+});
