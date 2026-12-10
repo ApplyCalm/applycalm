@@ -100,7 +100,7 @@ void test("a route whose address's host ends in a dot is refused", () => {
 
 const ORCHARD_FORM = "https://apply.orchard-lane.example/jobs/12/apply";
 
-void test("the confirmed form is the address of the card the person confirmed, not of one they turned down", () =>
+void test("a no to a later card on the confirmed host leaves the application no confirmed form", () =>
   inFolder(async (folder) => {
     const forms = await run(
       storageLayer(folder),
@@ -122,7 +122,43 @@ void test("the confirmed form is the address of the card the person confirmed, n
         return [first, waiting, yield* confirmedForm(appId)];
       }),
     );
-    assert.deepEqual(forms, [ORCHARD_FORM, ORCHARD_FORM, ORCHARD_FORM]);
+    // The no unconfirms the host, so the fill turn opens no form the person turned down.
+    assert.deepEqual(forms, [ORCHARD_FORM, ORCHARD_FORM, undefined]);
+  }));
+
+const askAndAnswer = (appId: number, url: string, confirmed: boolean) =>
+  Effect.gen(function* () {
+    const runId = yield* startRun(appId, "codex");
+    yield* proposeRoute(runId, { kind: "employer_site", url, evidence: "Another." });
+    yield* askSite(runId, new URL(url).hostname);
+    yield* answerSite(appId, { domain: new URL(url).hostname, confirmed });
+    return yield* confirmedForm(appId);
+  });
+
+void test("the confirmed form is the last card confirmed on a host the person has not turned down since", () =>
+  inFolder(async (folder) => {
+    const forms = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const appId = yield* confirmApplicationSite(
+          "https://jobs.example.com/5",
+          "apply.orchard-lane.example",
+          ORCHARD_FORM,
+        );
+        const elsewhere = "https://careers.birch-mill.example/apply/7";
+        return [
+          yield* askAndAnswer(appId, elsewhere, false),
+          yield* askAndAnswer(appId, elsewhere, true),
+          yield* askAndAnswer(appId, elsewhere, false),
+        ];
+      }),
+    );
+    // A no on another host leaves the first host's form, and takes back only that host's yes.
+    assert.deepEqual(forms, [
+      ORCHARD_FORM,
+      "https://careers.birch-mill.example/apply/7",
+      ORCHARD_FORM,
+    ]);
   }));
 
 void test("an application whose card the person never confirmed has no confirmed form", () =>

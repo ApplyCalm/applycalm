@@ -428,7 +428,7 @@ The rule: **the agent cannot submit an application.** Matching button labels suc
 _Moving between pages._ `ac_browser_navigate` accepts only four kinds of target:
 
 - the job link the user supplied for this application,
-- while the agent fills, the form the person confirmed, at the address their site card showed, which the first turn wrote with no profile in reach,
+- while the agent fills, the form the person confirmed, at the address their site card showed, which the first turn wrote with no profile in reach: the last card they confirmed on a host they have not turned down since,
 - a link element from the current snapshot, which ApplyCalm follows by loading its address, never by clicking it, so no script on the page runs as a result,
 - a bare site address with no path or query, to reach an employer's home page, on a host that the application has already named: the job link's host, a host a link of a snapshot of this application points to, a site the person confirmed, or a site above one of these, such as `orchard-lane.example` above `careers.orchard-lane.example`.
 
