@@ -223,13 +223,6 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
       checked: true,
     }),
     movedBox: await tickMoved(reader, tab, act),
-    // Playwright's fill on a box drawn inside a label goes to the label's control, here a password.
-    labelled: await act({
-      kind: "type",
-      ref: await refOf(reader, "textbox", "Display name"),
-      text: "Rana",
-    }),
-    pin: await tab.mainFrame.executeJavaScript('document.querySelector("[name=pin]").value'),
     scroll: await act({ kind: "scroll", direction: "down" }),
     scrolled: await scrolled,
     tree: await treeOf(reader),
@@ -237,9 +230,11 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
 }
 
 /**
- * Acts on the consent page that Playwright would put into another element than the one named: an
- * editable inside another, a box drawn as a form whose fields hide its own methods, and an unknown
- * element whose tag reads "INPUT" in a file field's label. An act that fails gives its error.
+ * Acts on the consent page that Playwright would put into another element than the one named: a
+ * box drawn in a password field's label, an editable inside another, boxes and fields drawn as
+ * forms whose fields hide the form's own methods or editing, and an unknown element whose tag reads
+ * "INPUT" in a file field's label, then what the fields they could reach hold, and a fill on an
+ * input inside an editable, which stays on it. An act that fails gives its error.
  */
 async function onElsewhere(reader: PageReader, tab: WebContents, page: string, folder: string) {
   const scope = { folder, confirmedSites: [page], ended: new AbortController().signal };
@@ -249,27 +244,33 @@ async function onElsewhere(reader: PageReader, tab: WebContents, page: string, f
       (cause: unknown) => (cause instanceof Error ? cause.message : String(cause)),
     );
   const inPage = (script: string): Promise<unknown> => tab.mainFrame.executeJavaScript(script);
-  // Each act, then what the field it could reach holds after it.
+  const typed = async (name: string, text: string) =>
+    act({ kind: "type", ref: await refOf(reader, "textbox", name), text });
+  const ticked = async (name: string) =>
+    act({ kind: "check", ref: await refOf(reader, "checkbox", name), checked: false });
   const elsewhere = [
-    await act({
-      kind: "type",
-      ref: await refOf(reader, "textbox", "Preferred name"),
-      text: "Rana",
-    }),
-    await inPage("document.querySelector(\"[aria-label='Passport number']\").textContent.trim()"),
-    await act({
-      kind: "check",
-      ref: await refOf(reader, "checkbox", "Send me job alerts"),
-      checked: false,
-    }),
+    await typed("Display name", "Rana"),
+    await typed("Preferred name", "Rana"),
+    await ticked("Send me job alerts"),
     await act({
       kind: "upload",
       ref: await refOf(reader, "img", "Portfolio file"),
       path: "cv.pdf",
     }),
-    await inPage('document.querySelector("[name=portfolio]").files[0]?.name ?? ""'),
+    await typed("Notes", "Rana"),
+    await typed("Alert words", "Rana"),
   ];
-  return { elsewhere };
+  const after = [
+    await inPage('document.querySelector("[name=pin]").value'),
+    await inPage("document.querySelector(\"[aria-label='Passport number']\").textContent.trim()"),
+    await inPage('document.querySelector("[name=portfolio]").files[0]?.name ?? ""'),
+    await inPage(
+      "document.querySelector(\"[aria-label='Bank account number']\").textContent.trim()",
+    ),
+    await typed("City", "Cairo"),
+    await inPage('document.querySelector("[name=city]").value'),
+  ];
+  return { elsewhere, after };
 }
 
 /**
