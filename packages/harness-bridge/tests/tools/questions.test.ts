@@ -345,6 +345,37 @@ void test("a question and draft with so many parts, brackets or marks that readi
     assert.equal(asked(), 1);
   }));
 
+const LONG = JSON.stringify({
+  message:
+    "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
+});
+
+void test("a question and draft that would hold the app past 2 s of its own work are refused in words of their own", () =>
+  withFill(async ({ server, folder, application, asked }) => {
+    const result = await call(server, "ac_ask_user", {
+      question: Array.from({ length: 8 }, (_, at) => `item${at} ${"alpha ".repeat(19)}`).join("\n"),
+      draft: fitted((at) => `#(${at})(:`, 4000),
+    });
+    assert.equal(result?.isError, true);
+    assert.equal(messageOf(result), LONG);
+    assert.deepEqual(await kinds(folder, application), []);
+    assert.equal(asked(), 0);
+  }));
+
+void test("a question or draft that grows past twice the tool's limits once each letter takes its one form is refused in words of its own", () =>
+  withFill(async ({ server, folder, application, asked }) => {
+    for (const ask of [
+      { question: "\uFDFA".repeat(999) },
+      { question: "Tell us about yourself", draft: "\uFDFA".repeat(3999) },
+    ]) {
+      const result = await call(server, "ac_ask_user", ask);
+      assert.equal(result?.isError, true, ask.question.slice(0, 20));
+      assert.equal(messageOf(result), LONG);
+    }
+    assert.deepEqual(await kinds(folder, application), []);
+    assert.equal(asked(), 0);
+  }));
+
 void test("after the run ended ac_ask_user keeps nothing", () =>
   withFill(async ({ server, folder, application, run, asked }) => {
     await store(folder, endRun(run, "ended", { kind: "ended", reason: "byPerson" }));

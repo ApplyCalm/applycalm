@@ -174,18 +174,30 @@ const weightOf = (text: string): number =>
 const REREAD = /\p{Cf}[\p{M}\uFF9E\uFF9F]|[\p{M}\uFF9E\uFF9F]{5}/u;
 const timesOf = (texts: readonly string[]): number =>
   texts.some((text) => REREAD.test(text)) ? 2 : 1;
+// How long a question and its draft are read for, in the work of the app's own thread, as the
+// units above miss some ways the guard's work grows.
+const READ_MS = 2_000;
+
+/** The milliseconds the app's own thread worked since `since`. */
+function workedSince(since: NodeJS.CpuUsage): number {
+  const { user, system } = process.threadCpuUsage(since);
+  return (user + system) / 1000;
+}
 
 /**
  * A reader that reads a name under the groups it has not read it under, with and without their
  * brackets, in one reading, as the guard reads each group of a field on its own (sensitive.ts,
- * `asksByWords`). Past `limit` it reads every field as the person's, and `over` says so.
+ * `asksByWords`). Past `limit` units, or 2 s of the thread's work, it reads every field as the
+ * person's, and `over` says so.
  */
 function readerOf(limit: number): Reading {
   const read = new Map<string, Set<string>>();
   const bare = new Map<string, string>();
   const bareKept = (group: string): string =>
     bare.get(group) ?? bare.set(group, bareOf(group)).get(group) ?? group;
+  const since = process.threadCpuUsage();
   let spent = 0;
+  const over = (): boolean => spent > limit || workedSince(since) > READ_MS;
   const reader: Reader = (name, groups) => {
     const under = read.get(name) ?? new Set<string>();
     read.set(name, under);
@@ -195,16 +207,16 @@ function readerOf(limit: number): Reading {
     const own = weightOf(name);
     spent +=
       timesOf([name, ...unread]) * unread.reduce((sum, group) => sum + weightOf(group) + own, CALL);
-    if (spent > limit) return true;
+    if (over()) return true;
     if (isSensitive({ name, groups: unread.filter((group) => group !== "") })) return true;
     for (const group of unread) under.add(group);
     return false;
   };
   const check = (field: FieldWords): boolean => {
     spent += timesOf([field.name]) * (CALL + weightOf(field.name));
-    return spent > limit || isSensitive(field);
+    return over() || isSensitive(field);
   };
-  return { read: reader, check, over: () => spent > limit };
+  return { read: reader, check, over };
 }
 
 /** Whether the guard reads `line` as a field only the person fills: under `groups`, or by its parts. */
@@ -235,8 +247,13 @@ const labelAt = (line: string, brackets: boolean): (readonly [string, string])[]
 };
 // A label that ends in a number, as "Section 1", heads by the words after its colon too.
 const NUMBERED = /\p{Nd}$/u;
-// How much a question and its draft are read for, as the app waits on them: at most 3 seconds.
+// How much a question and its draft are read for, in units of the guard's work.
 const READ_LIMIT = 80_000_000;
+// Twice the tool's limits on a question and a draft, as one character can stand for many once
+// each letter takes its one form, as "ﷺ" stands for 18.
+const QUESTION_MOST = 2_000;
+const DRAFT_MOST = 8_000;
+const grown = (text: string, most: number): boolean => text.normalize("NFKC").length > most;
 
 /**
  * A draft line's labels, the text before its last colon where no bracket is open and where one
@@ -267,6 +284,7 @@ function draftAsks(lines: readonly string[], question: readonly string[], read: 
 
 // A held question's whole draft is read too, as "Yes. Please also type your IBAN here." asks.
 export function personOnly({ question, draft }: QuestionAsk): Refusal | undefined {
+  if (grown(question, QUESTION_MOST) || grown(draft ?? "", DRAFT_MOST)) return "long";
   const reading = readerOf(READ_LIMIT);
   const { read, check, over } = reading;
   const questions = formsOf(question);
