@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: `drawn-check` (3 of 3), then `label-control` (Next 225 to 228); those of `site-origin` (Question 76); and Next 215 to 217, the answers to Questions 74, 75 and 72. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: `label-control` (1 of 8); those of `site-origin` (Question 76); and Next 215 to 217, the answers to Questions 74, 75 and 72. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -236,7 +236,7 @@ Now, each in its own PR: `drawn-check` (3 of 3), then `label-control` (Next 225 
 222. Show the provider's logo on the agent picker's button, as T3 Code; a vendor's mark there is the one exception to rule 25 (Question 70).
 223. Offer Codex sign-in with an API key in Settings, as T3 Code's "Sign-in method", the second credential ApplyCalm keeps, and say so in `docs/DEVELOPERS.md` (Question 71).
 224. Done.
-225. Judge the element Playwright writes into, as a fill on a label goes to its control (`act-found-fields`).
+225. Done.
 226. Keep the refs found the person's when another application's turn reads the same page (`act-found-fields`).
 227. Done.
 

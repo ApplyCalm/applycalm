@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- A made-up page with a box to tick, a choice of two, a dropdown drawn by the page, not a
      <select>, an open list it draws with options and a box to tick, a box the test moves into
-     that list, and room below to scroll. -->
+     that list, a box the page draws inside the label of a password field, and room below to
+     scroll. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -9,6 +10,12 @@
     <style>
       .room {
         height: 3000px;
+      }
+      .drawn-box {
+        display: inline-block;
+        min-width: 8em;
+        min-height: 1em;
+        border: 1px solid;
       }
     </style>
   </head>
@@ -37,6 +44,11 @@
           option.setAttribute("aria-checked", String(!ticked));
         });
     </script>
+    <label>
+      Nickname
+      <input type="password" name="pin" />
+      <span class="drawn-box" role="textbox" aria-label="Display name" tabindex="0"></span>
+    </label>
     <div class="room"></div>
   </body>
 </html>
