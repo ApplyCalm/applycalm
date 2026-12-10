@@ -102,9 +102,14 @@ const MARK_PILE = /([\p{M}\uFF9E\uFF9F]{4})([\p{M}\uFF9E\uFF9F]+)/gu;
 const fewMarks = (_pile: string, first: string, rest: string): string =>
   first + [...new Set(rest.match(/[\u0653-\u0655]/gu))].join("");
 
+// A mark after an invisible character would join the letter before it once that character goes,
+// as "r" and U+0301 make "ŕ", so it goes with it, but a hamza or madda joins, as "ي" reads "ئ".
+const UNSEEN_MARKS =
+  /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF](?:(?![\u0653-\u0655])\p{M})*/gu;
+
 /** `text` with no invisible mark, no pile of combining marks, and one form of each letter. */
 const readable = (text: string): string =>
-  text.replaceAll(INVISIBLE, "").replaceAll(MARK_PILE, fewMarks).normalize("NFKC");
+  text.replaceAll(UNSEEN_MARKS, "").replaceAll(MARK_PILE, fewMarks).normalize("NFKC");
 
 /**
  * `text` in lower case, with one space between words, one kind of apostrophe, no marks of
@@ -455,9 +460,8 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
 
 /** `text` up to the warning it holds, or nothing when the warning starts it. */
 function beforeWarning(text: string): Words | undefined {
-  // Cut once, in the page's own letters, so the plain words and the written ones end together. A
-  // mark goes before NFKC too, or one after an unseen character joins the letter before it.
-  const flat = readable(text.replaceAll(/\p{Mn}/gu, ""))
+  // Cut once, in the page's own letters, so the plain words and the written ones end together.
+  const flat = readable(text)
     .replaceAll(/\p{Mn}/gu, "")
     .replaceAll(/[‘’ʼ`]/g, "'")
     .replaceAll(/[-‐‑‒–—_:*\s]+/g, " ");
