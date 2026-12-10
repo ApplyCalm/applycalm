@@ -13,6 +13,7 @@ interface ControlNode {
   readonly nodeName: string;
   readonly form?: unknown;
   readonly isContentEditable?: unknown;
+  readonly parentElement?: ControlNode | null;
   /** A label's control, which a fill or a tick on the label goes to. */
   readonly control?: unknown;
   readonly matches?: unknown;
@@ -71,11 +72,12 @@ function onPage(node: ControlNode): OnPage {
     );
   const control = named ? undefined : around.closest("label")?.control;
   const target = control === undefined || control === null ? around : control;
-  // A fill on an editable inside another focuses the outermost editable, which then takes the
-  // text, but for an input or a text area, which Playwright's fill knows by its tag's name. The
-  // browser answers it, as a form's field can hide the form's parent.
+  // Playwright's fill on an editable whose parent reads as editable, but for an input or a text
+  // area, which it knows by its tag's name, focuses an editable around it. Both read the parent's
+  // editing by its truth, so a form's field that makes a form read as editable does so for both.
   const plain = ["input", "textarea"].includes(node.nodeName.toLowerCase());
-  const nested = !plain && node.matches(":read-write > :read-write");
+  const nested =
+    !plain && node.isContentEditable === true && Boolean(node.parentElement?.isContentEditable);
   return { ...known, actsElsewhere: nested || target !== node, listed };
 }
 
