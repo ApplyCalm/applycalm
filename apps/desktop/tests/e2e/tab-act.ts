@@ -233,9 +233,13 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
  * Acts on the consent page that Playwright would put into another element than the one named: a
  * box drawn in a password field's label, an editable inside another, boxes and fields drawn as
  * forms whose fields hide the form's own methods or editing, and an unknown element whose tag reads
- * "INPUT" in a file field's label, then what the fields they could reach hold, and a fill on an
- * input inside an editable, which stays on it. An act that fails gives its error.
+ * "INPUT" in a file field's label, and a text area made with a prefix inside an editable, then
+ * what the fields they could reach hold, and a fill on an input inside an editable, which stays on
+ * it. An act that fails gives its error.
  */
+const MOVE_DIGEST =
+  "document.querySelector('[role=listbox]').append(document.querySelector('[aria-label=\"Weekly digest\"]'))";
+
 async function onElsewhere(reader: PageReader, tab: WebContents, page: string, folder: string) {
   const scope = { folder, confirmedSites: [page], ended: new AbortController().signal };
   const act = (step: Act) =>
@@ -248,6 +252,12 @@ async function onElsewhere(reader: PageReader, tab: WebContents, page: string, f
     act({ kind: "type", ref: await refOf(reader, "textbox", name), text });
   const ticked = async (name: string) =>
     act({ kind: "check", ref: await refOf(reader, "checkbox", name), checked: false });
+  // The page moves a box into its list after the read, here one whose editing a form's field hides.
+  const movedTick = async () => {
+    const ref = await refOf(reader, "checkbox", "Weekly digest");
+    await inPage(MOVE_DIGEST);
+    return act({ kind: "check", ref, checked: true });
+  };
   const elsewhere = [
     await typed("Display name", "Rana"),
     await typed("Preferred name", "Rana"),
@@ -259,6 +269,8 @@ async function onElsewhere(reader: PageReader, tab: WebContents, page: string, f
     }),
     await typed("Notes", "Rana"),
     await typed("Alert words", "Rana"),
+    await typed("Memo", "Rana"),
+    await movedTick(),
   ];
   const after = [
     await inPage('document.querySelector("[name=pin]").value'),
@@ -266,6 +278,9 @@ async function onElsewhere(reader: PageReader, tab: WebContents, page: string, f
     await inPage('document.querySelector("[name=portfolio]").files[0]?.name ?? ""'),
     await inPage(
       "document.querySelector(\"[aria-label='Bank account number']\").textContent.trim()",
+    ),
+    await inPage(
+      "document.querySelector(\"[aria-label='National ID number']\").textContent.trim()",
     ),
     await typed("City", "Cairo"),
     await inPage('document.querySelector("[name=city]").value'),

@@ -383,27 +383,26 @@ void test(
     for (const done of ["agree", "phone", "scroll"]) assert.deepEqual(consent[done], ACTED, done);
     // A dropdown that is not a <select> needs clicks, so the act is refused and the tab stays the
     // agent's, as the owner chose on 2026-12-04.
-    assert.deepEqual(consent["country"], { refused: "drawn_list" });
+    const listed = { refused: "drawn_list" };
+    assert.deepEqual(consent["country"], listed);
     // A tick on an option of a list the page draws, or on a box in one, chooses in it too, even
     // when the option is an <option> and when the page moves the box into the list after the read.
     const ticks = ["optionTicked", "boxInList", "realOption", "movedBox"].map(
       (tick) => consent[tick],
     );
-    assert.deepEqual(
-      ticks,
-      Array.from({ length: 4 }, () => ({ refused: "drawn_list" })),
-    );
+    assert.deepEqual(ticks, [listed, listed, listed, listed]);
     assert.doesNotMatch(
       text(consent["tree"]),
       /(?:option "(?:Arabic|French)"|checkbox "(?:English|German)") \[checked/,
     );
     // A fill Playwright would pass from the box the agent named to a label's control is refused,
-    // as is one it would focus on the editable around it, an act on a form whose fields hide its
-    // methods or editing, and an upload from an unknown element whose tag reads "INPUT" to its
-    // label's file field, while a fill on an input inside an editable stays on the input.
-    const elsewhere = Array.from({ length: 6 }, () => ({ refused: "acts_elsewhere" }));
-    const held = ["", "", "", "", ACTED, "Cairo"];
-    assert.deepEqual([consent["elsewhere"], consent["after"]], [elsewhere, held]);
+    // as is one it would focus on the editable around it, from a text area made with a prefix too,
+    // an act on a form whose fields hide its methods or editing, but for a box moved into a list,
+    // and an upload from an unknown element whose tag reads "INPUT" to its label's file field,
+    // while a fill on an input inside an editable stays on the input.
+    const elsewhere = Array.from({ length: 7 }, () => ({ refused: "acts_elsewhere" }));
+    const held = ["", "", "", "", "", ACTED, "Cairo"];
+    assert.deepEqual([consent["elsewhere"], consent["after"]], [[...elsewhere, listed], held]);
     // The choice is made, and the form the page then sends is the person's to send (§4.4).
     const posted = { handoff: "button_needs_human", pagePosted: true };
     assert.deepEqual([consent["posting"], consent["chose"]], [posted, "March"]);
