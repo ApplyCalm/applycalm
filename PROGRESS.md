@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: `person-values` (3 of 4) with `act-found-fields`, `drawn-check` and `label-control` (Next 224 to 228); those of `site-origin` (Question 76); and Next 215 to 217, the answers to Questions 74, 75 and 72. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: `person-values` (4 of 4) with `act-found-fields`, `drawn-check` and `label-control` (Next 224 to 228); those of `site-origin` (Question 76); and Next 215 to 217, the answers to Questions 74, 75 and 72. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -114,7 +114,7 @@ Now, each in its own PR: `person-values` (3 of 4) with `act-found-fields`, `draw
 100. Done.
 101. Done.
 102. Done.
-103. Close what the council of `bar-takes-tab` found where the tab changes hands, each older than the browser bar, in files the owner reads (rule 28). A take between a fill turn's first drive and its start leaves the turn at work with every tool refused; a move before the drive is taken back by the agent. A read or load of the agent's under way as the person moves the tab follows their page: the read adds its link hosts to the named hosts and can answer the agent before the tools close, and the load holds their first press and stops their page at its limit. An act let in before the take still runs after it.
+103. Close the races the council of `bar-takes-tab` found where the tab changes hands, each older than the browser bar, in files the owner reads (rule 28; listed in owner-read).
 104. Look at the box of a failed start in Arabic on each system, which no test shows since a box takes the focus. If a folder's line reads from the wrong end, mark each path as left to right (council of `data-folder-says-why`).
 105. Start the message box's empty hint at the start edge in Arabic. The field reads its direction from what is typed, so while it is empty the Arabic hint sits at the left, the far edge (seen in the pictures of `message-box-note`; older than it).
 106. Measure text under a see-through layer. axe answers `bgOverlap` for text with any part above it in its stack, even one that hides nothing, and the measured pass leaves every `bgOverlap` out (probed 2026-12-07). The council of `message-box-note` named three layouts the app lacks where the pass weighs a shown empty field itself: a field cut by a scrolling parent under a menu, a field taking no clicks above a menu, and a see-through menu. The pass sees no mask, nor a painted part behind a field that is not its ancestor.
@@ -175,7 +175,7 @@ Now, each in its own PR: `person-values` (3 of 4) with `act-found-fields`, `draw
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
 162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
 163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
-164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s). Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
+164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s), which also ran out once on its own, at a load of 7. Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
 165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
 166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install words on an added account's page.
