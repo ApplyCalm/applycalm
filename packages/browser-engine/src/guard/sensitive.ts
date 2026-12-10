@@ -93,6 +93,13 @@ interface Words {
 
 // Marks a page may put inside a word, as a soft hyphen or a word joiner, that no reader sees.
 const INVISIBLE = /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+// A pile of combining marks takes NFKC a time that grows with its square, and a letter carries no
+// more than a few, so a pile reads as its first four.
+const MARK_PILE = /(\p{M}{4})\p{M}+/gu;
+
+/** `text` with no invisible mark, no pile of combining marks, and one form of each letter. */
+const readable = (text: string): string =>
+  text.replaceAll(INVISIBLE, "").replaceAll(MARK_PILE, "$1").normalize("NFKC");
 
 /**
  * `text` in lower case, with one space between words, one kind of apostrophe, no marks of
@@ -125,11 +132,38 @@ const markedWords = (text: string): string =>
     .replaceAll(/\s+/g, " ")
     .trim();
 
-// An empty bracket, as "Residence ()" has, holds no word, so it reads as none.
-const EMPTY_BRACKET = /\(\s*\)/g;
+/** `text` with each bracket that holds no word, as "Residence ()" and "(( ))" do, read as a space. */
+function lessEmptyBrackets(text: string): string {
+  const out: string[] = [];
+  // Where each bracket still open starts in `out`, and whether it holds a word yet.
+  const open: { at: number; empty: boolean }[] = [];
+  for (const char of text) {
+    const last = open.at(-1);
+    if (char === ")" && last?.empty === true) {
+      open.pop();
+      out.length = last.at;
+      out.push(" ");
+    } else {
+      if (char === ")") open.pop();
+      if (!/[\s(]/u.test(char)) holdsWord(open);
+      if (char === "(") open.push({ at: out.length, empty: true });
+      out.push(char);
+    }
+  }
+  return out.join("");
+}
+
+/** Marks the brackets still open as holding a word, from the innermost out to one that does. */
+function holdsWord(open: readonly { empty: boolean }[]): void {
+  for (let at = open.length - 1; at >= 0; at -= 1) {
+    const bracket = open[at];
+    if (bracket === undefined || !bracket.empty) return;
+    bracket.empty = false;
+  }
+}
 
 const wordsOf = (text: string): Words => {
-  const written = text.normalize("NFKC").replaceAll(INVISIBLE, "").replaceAll(EMPTY_BRACKET, " ");
+  const written = lessEmptyBrackets(readable(text));
   return { written, plain: plainWords(written) };
 };
 
@@ -350,7 +384,7 @@ function bracketed({ written }: Words): Words[] {
 
 // A count, as "Number of countries", and a phone's number, as "رقم الجوال", are another thing's number.
 const OTHER_NUMBER =
-  /\bnumber of\b(?! (?:your|the|this|my|digits|characters)\b)|\bhow many\b|(?<!\p{L})عدد(?!\p{L})(?! (?:[\d٠-٩۰-۹]+ )?(?:ال)?(?:خانات|ارقام|حروف))|\b(?:phone|mobile|cell|telephone|contact) (?:number|no\b|#)|رقم (?:ال)?(?:جوال|هاتف|موبايل|محمول|تليفون|تواصل|اتصال)/u;
+  /\bnumber of\b(?! (?:your|the|this|my|digits|characters|letters)\b)|\bhow many\b|(?<!\p{L})(?:[بو]?ال|[بو])?عدد(?!\p{L})(?! (?:(?:[\d٠-٩۰-۹]+|\p{L}+) ){0,2}(?:ال)?(?:خانات|خانه|ارقام|رقم|احرف|حروف|حرف|رموز|محارف)(?!\p{L}))|\b(?:phone|mobile|cell|telephone|contact) (?:number|no\b|#)|رقم (?:ال)?(?:جوال|هاتف|موبايل|محمول|تليفون|تواصل|اتصال)/u;
 
 // A run of marks in a short name, as "Number-----" has, reads as its first mark, so a page cannot
 // make the name long for each of a group's many readings.
@@ -358,9 +392,12 @@ const MARK_RUN = /(?:[^\p{L}\p{N}()]|\u0640)+/gu;
 
 /** `run` as its first mark, with a space before and after it where the run has one. */
 function firstMark(run: string): string {
-  const [mark] = Array.from(run.replaceAll(/[\s\u0640]/gu, ""));
+  const marks = Array.from(run.replaceAll(/[\s\u0640]/gu, ""));
+  const [mark] = marks;
   if (mark === undefined) return /\s/u.test(run) ? " " : "";
-  return `${/^\s/u.test(run) ? " " : ""}${mark}${/\s$/u.test(run) ? " " : ""}`;
+  // "#" names a number, as in "A/C - #", so it stays after the first mark.
+  const number = mark !== "#" && marks.includes("#") ? "#" : "";
+  return `${/^\s/u.test(run) ? " " : ""}${mark}${number}${/\s$/u.test(run) ? " " : ""}`;
 }
 
 /** `words` with each run of marks read as one. */
@@ -413,8 +450,7 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
 /** `text` up to the warning it holds, or nothing when the warning starts it. */
 function beforeWarning(text: string): Words | undefined {
   // Cut once, in the page's own letters, so the plain words and the written ones end together.
-  const flat = text
-    .normalize("NFKC")
+  const flat = readable(text)
     .replaceAll(/\p{Mn}/gu, "")
     .replaceAll(/[‘’ʼ`]/g, "'")
     .replaceAll(/[-‐‑‒–—_:*\s]+/g, " ");
