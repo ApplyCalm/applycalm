@@ -9,7 +9,9 @@ import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import { handoff, read, SUMMARY, tabPage, turnsIn } from "./fill-steps.ts";
+import { closed, counted, fieldOf, openFind } from "./find-steps.ts";
 import { heard, send, siteCard, untilKind } from "./job-steps.ts";
+import { axeFindings } from "./measure.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -133,44 +135,80 @@ void test(
   },
 );
 
-/** The rows of the window, top and bottom, that the part around `part` that scrolls shows. */
-const viewAround = (part: Locator) =>
-  part.evaluate((node) => {
-    let around = node.parentElement;
-    while (around !== null && around.scrollHeight <= around.clientHeight)
-      around = around.parentElement;
-    const { top, bottom } = (around ?? document.documentElement).getBoundingClientRect();
-    return { top, bottom };
-  });
-
-/** The rows of the window, top and bottom, of `part`'s first line. */
-const firstLineOf = (part: Locator) =>
-  part.evaluate((node) => {
-    const { top } = node.getBoundingClientRect();
-    return { top, bottom: top + Number.parseFloat(getComputedStyle(node).lineHeight) };
-  });
-
-void test("the site card shows a long address's host with its buttons", LIMIT, async () => {
-  const form = `${FORM}?state=${"7".repeat(1800)}`;
-  const app = await appWith("fill-stays-long", "en", turnsIn("en", form, []));
-  const say = messagesOf("en");
-  try {
-    const { page } = app;
-    await importCvs(page);
-    await setPageSize(page, { width: 1280, height: 800 });
-    await send(page, say, LINKS);
-    const card = await siteCard(page, say, form);
-    const confirm = card.getByRole("button", { name: say("site.confirm") });
-    await shown(confirm);
-    const view = await viewAround(card);
-    // The address starts with its host, so the host shows when the address's first line does.
-    for (const part of [confirm, card.getByText(new URL(FORM).host)]) {
-      const line = await firstLineOf(part);
-      assert.ok(line.top >= view.top && line.bottom <= view.bottom, JSON.stringify({ line, view }));
+/**
+ * Whether `words`, where `part` first holds them, show in the window: inside every part around
+ * them that clips what it holds, such as one that scrolls.
+ */
+const firstSeen = (part: Locator, words: string) =>
+  part.evaluate((node, want) => {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    while (text !== null && !(text.textContent ?? "").includes(want)) text = walker.nextNode();
+    if (text === null) return false;
+    const at = (text.textContent ?? "").indexOf(want);
+    const range = new Range();
+    range.setStart(text, at);
+    range.setEnd(text, at + want.length);
+    const { top, bottom } = range.getBoundingClientRect();
+    for (let around = text.parentElement; around !== null; around = around.parentElement) {
+      const box = around.getBoundingClientRect();
+      const clips = getComputedStyle(around).overflowY !== "visible";
+      if (clips && around !== document.documentElement && (top < box.top || bottom > box.bottom))
+        return false;
     }
-  } finally {
-    await app.close();
-  }
-});
+    return top >= 0 && bottom <= innerHeight;
+  }, words);
+
+// A made-up host long enough to wrap, whose last labels name the site.
+const LONG_HOST = `${"orchard-lane-careers-official-employer-application-portal.".repeat(3)}marsh-relay.example`;
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `the site card keeps a long address's whole host in view with its buttons, in ${language}`,
+    LIMIT,
+    async () => {
+      const form = `https://${LONG_HOST}/apply?state=${"7".repeat(1500)}&location=marsh`;
+      const app = await appWith(
+        `fill-stays-long-${language}`,
+        language,
+        turnsIn(language, form, []),
+      );
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await importCvs(page);
+        // Under 1200 px the agent pane is at its narrowest, 360 px.
+        await setPageSize(page, { width: 1100, height: 800 });
+        await send(page, say, LINKS);
+        const card = await siteCard(page, say, form);
+        const confirm = card.getByRole("button", { name: say("site.confirm") });
+        await shown(confirm);
+        // Find goes to words at the address's end, inside the part of the card that scrolls.
+        assert.equal(await firstSeen(card, "location=marsh"), false);
+        await openFind(page, say);
+        await fieldOf(page, say).fill("location=marsh");
+        await counted(page, 1, 1);
+        assert.ok(await firstSeen(card, "location=marsh"));
+        await page.keyboard.press("Escape");
+        await closed(page);
+        // Having read the address to its end, the person still sees its host beside Confirm.
+        await card.getByText(/state=7+/).evaluate((box) => {
+          box.scrollTop = box.scrollHeight;
+        });
+        const { findings } = await axeFindings(page);
+        assert.deepEqual(
+          {
+            confirm: await firstSeen(confirm, say("site.confirm")),
+            host: await firstSeen(card, LONG_HOST),
+            // The part that scrolls takes the keys, which axe asks of it.
+            scrolls: findings.filter(({ id }) => id.startsWith("scrollable-region")),
+          },
+          { confirm: true, host: true, scrolls: [] },
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);
