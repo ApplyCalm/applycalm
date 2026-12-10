@@ -487,7 +487,7 @@ function ownNames(field: FieldWords): Words[] {
 
 // A mark after an invisible character, and a pile of marks, read two ways, since NFKC and pages
 // differ on them: the mark joins the letter before it, or stands apart from it.
-const ODD_MARKS =
+export const ODD_MARKS =
   /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF][\p{M}\uFF9E\uFF9F]|[\p{M}\uFF9E\uFF9F]{5}/u;
 // A run of invisible characters reads as one before the marks after it are found, so a long run
 // with no mark after it is passed once.

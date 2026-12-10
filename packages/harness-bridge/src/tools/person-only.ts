@@ -1,7 +1,7 @@
 // Whether a question of ac_ask_user, or its draft, asks for a field only the person fills, read
 // as the guard reads a field's words (ARCHITECTURE §3.6). A change here is the owner's to read line
 // by line (AGENTS.md, rule 28).
-import { type FieldWords, isSensitive } from "@applycalm/browser-engine/guard/sensitive";
+import { type FieldWords, isSensitive, ODD_MARKS } from "@applycalm/browser-engine/guard/sensitive";
 import type { QuestionAsk } from "@applycalm/core/questions";
 
 /** Why a question is refused: it asks for such a field, its draft does, or it is too long to read. */
@@ -175,15 +175,34 @@ type Reading = {
 };
 
 // What one reading costs the guard: 300 for each text and each of its characters, and that again
-// for each bracket it holds, as the guard reads each bracket's words too.
+// for each bracket it holds, as the guard reads each bracket's words too, in the form NFKC gives
+// each sign, as the guard reads "⒜" as "(a)".
 const CALL = 15_000;
-const weightOf = (text: string): number =>
-  (300 + text.length) * (1 + (text.match(/[([{]/gu)?.length ?? 0));
-// A mark after an invisible character, or a pile of marks, in any text of a field has the guard
-// read all of the field's texts twice (sensitive.ts, `ODD_MARKS`).
-const REREAD = /\p{Cf}[\p{M}\uFF9E\uFF9F]|[\p{M}\uFF9E\uFF9F]{5}/u;
+const weightOf = (text: string): number => {
+  const read = text.normalize("NFKC");
+  return (300 + read.length) * (1 + (read.match(/[([{]/gu)?.length ?? 0));
+};
+// The guard reads all of a field's texts twice when one has such marks (sensitive.ts).
 const timesOf = (texts: readonly string[]): number =>
-  texts.some((text) => REREAD.test(text)) ? 2 : 1;
+  texts.some((text) => ODD_MARKS.test(text)) ? 2 : 1;
+// The most units one reading of the guard takes, so the time is read again between readings.
+const RUN_MOST = 2_000_000;
+
+/** `groups` in runs of at most RUN_MOST units by `costOf`, or of one group that costs more. */
+function runsOf(groups: readonly string[], costOf: (group: string) => number): string[][] {
+  const runs: string[][] = [];
+  let run: string[] = [];
+  let units = 0;
+  for (const group of groups) {
+    if (run.length > 0 && units + costOf(group) > RUN_MOST) {
+      runs.push(run);
+      [run, units] = [[], 0];
+    }
+    run.push(group);
+    units += costOf(group);
+  }
+  return run.length === 0 ? runs : [...runs, run];
+}
 // How long a question and its draft are read for, in the work of the app's own thread, as the
 // units above miss some ways the guard's work grows.
 const READ_MS = 2_000;
@@ -196,15 +215,19 @@ function workedSince(since: NodeJS.CpuUsage): number {
 
 /**
  * A reader that reads a name under the groups it has not read it under, with and without their
- * brackets, in one reading, as the guard reads each group of a field on its own (sensitive.ts,
- * `asksByWords`). Past `limit` units, or 2 s of the thread's work, it reads every field as the
- * person's, and `over` says so.
+ * brackets, in runs, as the guard reads each group of a field on its own (sensitive.ts,
+ * `asksByWords`), each run with a group that has the guard read all twice when one has. Past
+ * `limit` units, or 2 s of the thread's work, it reads every field as the person's, and `over`
+ * says so.
  */
 function readerOf(limit: number): Reading {
   const read = new Map<string, Set<string>>();
   const bare = new Map<string, string>();
   const bareKept = (group: string): string =>
     bare.get(group) ?? bare.set(group, bareOf(group)).get(group) ?? group;
+  const weights = new Map<string, number>();
+  const weighed = (text: string): number =>
+    weights.get(text) ?? weights.set(text, weightOf(text)).get(text) ?? 0;
   const since = process.threadCpuUsage();
   let spent = 0;
   const over = (): boolean => spent > limit || workedSince(since) > READ_MS;
@@ -214,16 +237,20 @@ function readerOf(limit: number): Reading {
     const fresh = [...new Set(["", ...groups.flatMap((group) => [group, bareKept(group)])])];
     const unread = fresh.filter((group) => !under.has(group));
     if (unread.length === 0) return false;
-    const own = weightOf(name);
-    spent +=
-      timesOf([name, ...unread]) * unread.reduce((sum, group) => sum + weightOf(group) + own, CALL);
-    if (over()) return true;
-    if (isSensitive({ name, groups: unread.filter((group) => group !== "") })) return true;
+    const own = weighed(name);
+    const twice = unread.find((group) => ODD_MARKS.test(group));
+    for (const run of runsOf(unread, (group) => weighed(group) + own)) {
+      const texts = twice === undefined || run.includes(twice) ? run : [...run, twice];
+      spent +=
+        timesOf([name, ...texts]) * texts.reduce((sum, group) => sum + weighed(group) + own, CALL);
+      if (over()) return true;
+      if (isSensitive({ name, groups: texts.filter((group) => group !== "") })) return true;
+    }
     for (const group of unread) under.add(group);
     return false;
   };
   const check = (field: FieldWords): boolean => {
-    spent += timesOf([field.name]) * (CALL + weightOf(field.name));
+    spent += timesOf([field.name]) * (CALL + weighed(field.name));
     return over() || isSensitive(field);
   };
   return { read: reader, check, over };
@@ -320,11 +347,12 @@ function labelOf(line: string): Drafted {
   };
 }
 
-// Each label of the draft is read under the question, its last lines, the headings of the lines
-// above it, as "Passport details:" and "Passport: UK" are above "Number: ", and itself, as the
-// guard may read the words around a part as its group; and each piece of it under the rest too.
+// Each label of the draft is read under the question, its last lines and their pieces, as "Card"
+// of "Card: Visa", the headings of the lines above it, as "Passport: UK" is above "Number: ", and
+// itself, as the guard may read the words around a part as its group; and each piece under the rest.
 function draftAsks(lines: readonly string[], question: readonly string[], read: Reader): boolean {
-  const asked = [...new Set([question.join("\n"), ...before(question, question.length)])];
+  const last = before(question, question.length);
+  const asked = [...new Set([question.join("\n"), ...last, ...last.flatMap(piecesOf)])];
   const drafted = lines.map(labelOf);
   return drafted.some(({ labels, pieces, named }, at) => {
     const groups = [...asked, ...before(drafted, at).flatMap(({ headings }) => headings)];
