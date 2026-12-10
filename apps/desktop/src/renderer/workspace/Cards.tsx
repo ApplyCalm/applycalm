@@ -63,13 +63,20 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
   return (
     <article className={CARD}>
       <h2 className={HEADING}>{t("site.question")}</h2>
-      {/* A long address scrolls inside, so its host stays in view beside the buttons. */}
-      <p
+      {/* The host the person confirms shows whole, where no scroll hides its end. */}
+      <p className="mt-3 text-body font-medium break-all">
+        <bdi>{domain}</bdi>
+      </p>
+      {/* A long address scrolls inside, so the buttons stay close under the host. */}
+      <div
+        role="region"
+        aria-label={t("site.address")}
+        tabIndex={0}
         dir="ltr"
-        className="mt-3 max-h-32 overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small break-all"
+        className={`mt-2 max-h-32 overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small break-all ${FOCUS}`}
       >
         {item.address}
-      </p>
+      </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button kind="main" icon={ShieldCheck} onClick={answer(true)}>
           {t("site.confirm")}
