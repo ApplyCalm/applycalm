@@ -111,6 +111,9 @@ void test("the short and marked forms of those names are the person's, and an ID
       named("National Number"),
       named("Passport No (optional)"),
       named("Value", { placeholder: "Enter your national ID number as printed on your card" }),
+      named("Value", { tag: "INPUT", placeholder: "Passport number, don't include spaces" }),
+      named("Value", { placeholder: "Do not include spaces in your passport number" }),
+      named("Value", { tag: "INPUT", placeholder: "لا تضع مسافات في رقم الهوية" }),
       named("Tax number"),
       named("When were you born?"),
       named("Sin number"),
@@ -132,10 +135,11 @@ void test("the short and marked forms of those names are the person's, and an ID
       named("Green Card holder", { role: "radio", groups: ["Work authorization"] }),
       named("Green Card holder?", { role: "combobox", tag: "select" }),
       named("Cover letter", {
+        tag: "TEXTAREA",
         placeholder: "Please do not include your date of birth or bank details",
       }),
-      named("About you", { placeholder: "Don’t share your passport number here" }),
-      named("نبذة عنك", { placeholder: "لا تذكر رقم هويتك هنا" }),
+      named("About you", { tag: "TEXTAREA", placeholder: "Don’t share your passport number here" }),
+      named("نبذة عنك", { tag: "TEXTAREA", placeholder: "لا تذكر رقم هويتك هنا" }),
     ]),
     [],
   );

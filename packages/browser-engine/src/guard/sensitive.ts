@@ -69,7 +69,9 @@ const SHORT_OR_BESIDE = [
 // A short name has three words at most, leaving out what is in brackets and words of asking.
 const SHORT_WORDS = 3;
 const ASKING = /\b(?:please|enter|type|provide|your|the|a|an)\b/g;
-// A placeholder that tells the person what not to give names nothing the field asks for.
+// A text area's placeholder that tells the person what not to give, as a cover letter's may, names
+// nothing it asks for. A field of one line, which asks for a number, reads its placeholder always,
+// as "Passport number, don't include spaces" names its field.
 const WARNING = /\b(?:do not|don't|dont|never|avoid|no need to)\b|(?:^| )(?:لا ت|(?:بدون|دون) ذكر)/;
 
 // A name that ends in "no" asks for the number, as "Passport no (required)" does, but a "No" in a
@@ -293,7 +295,10 @@ export function isSensitive(field: FieldWords): boolean {
   const name = wordsOf(field.name);
   const placeholder = field.placeholder === undefined ? undefined : wordsOf(field.placeholder);
   const own =
-    placeholder === undefined || WARNING.test(placeholder.plain) ? [name] : [name, placeholder];
+    placeholder === undefined ||
+    (field.tag?.toLowerCase() === "textarea" && WARNING.test(placeholder.plain))
+      ? [name]
+      : [name, placeholder];
   const groups = (field.groups ?? []).map(wordsOf);
   // A choice named by the question answers it, and so does a "Yes" in a group the question names.
   const answers = choice && ANSWER.test(name.plain);
