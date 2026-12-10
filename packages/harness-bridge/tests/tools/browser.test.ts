@@ -70,3 +70,16 @@ void test("a key refused on an element the read shows as a field says which fiel
     /an input, a select list or a text area.*even one the read shows as a field or a choice/,
   );
 });
+
+void test("an act that lands elsewhere goes to that field only when it asks for the same value, in words for a turn with or without a handoff", () => {
+  for (const handsOver of [true, false]) {
+    const words = actRefusal("acts_elsewhere", handsOver);
+    // The label's field may ask something else, and typing into an editable replaces all it holds.
+    assert.match(
+      words,
+      /only when the latest read shows it under a ref of its own and it asks for this same value/,
+    );
+    assert.match(words, /leave this one to the person/);
+    assert.match(words, /when you hand over or end your turn/);
+  }
+});
