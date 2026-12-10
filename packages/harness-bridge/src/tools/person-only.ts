@@ -3,80 +3,19 @@
 // by line (AGENTS.md, rule 28).
 import { type FieldWords, isSensitive, ODD_MARKS } from "@applycalm/browser-engine/guard/sensitive";
 import type { QuestionAsk } from "@applycalm/core/questions";
+import {
+  cleanLines,
+  formsOf,
+  type MarkedLine,
+  markOf,
+  partUnlisted,
+  statedOf,
+  textsOf,
+  unlisted,
+} from "./person-lines.ts";
 
 /** Why a question is refused: it asks for such a field, its draft does, or it is too long to read. */
 export type Refusal = "question" | "draft" | "long";
-
-// The marks a form puts by a label to say it must be filled, which say nothing of the field. A
-// full stop right after one ends no sentence, so "Card details (if any)." heads as "Card details".
-const STATUS =
-  /(?:\*|[([{]\s*(?:required|optional|mandatory|if\s+applicable|if\s+any|select\s+one|choose\s+one|yes\s*\/\s*no|yes\s+or\s+no|مطلوب|اختياري|إلزامي|الزامي)\s*[)\]}])(?:[^\S\n\r\u0085\u2028\u2029]*\.(?!\.))?/giu;
-const LINE_END = /[\n\r\u0085\u2028\u2029]/u;
-
-// A list's mark before a line, a bullet, a number, a letter or i to x, as "• Number", "1. Number"
-// and "أ- الرقم" name a list's "Number". "CVV." and "DL)" are no such mark, as they name the field.
-const LISTED =
-  /^(?:(?:[-–—‐‑‒―•◦▪▫●○■□►▸▹▶◄◂◃◀‣⁃∙·➤➢→⇒←⇐⬅➡✓✔✗✘☐☑☒+~>]\p{Variation_Selector}?)+\s*|(?:(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p{Nd}+)*[.):\-–—‐‑‒―⁃]?|\p{Nd}+(?:\.\p{Nd}+)+[.):\-–—‐‑‒―⁃]?|\p{Nd}+[.):\-–—‐‑‒―⁃]|(?:i{1,3}|iv|vi{0,3}|ix|x|\p{L})[.)]|\p{L}[-–—‐‑‒―⁃])\s+)/iu;
-/** `line` without the list's marks before it, however many, as "1— 2— 3— 4— Card" gives "Card". */
-function unlisted(line: string): string {
-  let rest = line;
-  for (let next = rest.replace(LISTED, ""); next !== rest; next = rest.replace(LISTED, ""))
-    rest = next;
-  return rest;
-}
-
-/** A line with a list's marks left out, with them as written, and with its form's marks kept. */
-type MarkedLine = { readonly text: string; readonly marked: string; readonly stated: string };
-
-/** `line` with each run of spaces as one. */
-const spaced = (line: string): string => line.replaceAll(/\s+/gu, " ").trim();
-
-/** The lines of `text`, with a form's marks left out and each run of spaces as one. */
-const linesOf = (text: string): MarkedLine[] =>
-  text
-    // A mark that spans a line's end keeps the end, so the line below stays a line of its own.
-    .replaceAll(STATUS, (found) => (LINE_END.test(found) ? "\n" : found))
-    .split(/\r\n?|[\n\u0085\u2028\u2029]/u)
-    .map((line) => {
-      const marked = spaced(line.replaceAll(STATUS, " "));
-      return { text: unlisted(marked), marked, stated: unlisted(spaced(line)) };
-    })
-    .filter((line) => line.text !== "");
-
-/** The lines of `text` with one form of each letter and no invisible mark. */
-const cleanLines = (text: string): MarkedLine[] =>
-  linesOf(text.normalize("NFKC").replaceAll(/\p{Cf}/gu, ""));
-
-/**
- * `text` with each sign that has one form of punctuation, a symbol, a digit or a space in that
- * form, as a fullwidth colon or bracket parts a line as its own does, and each letter and mark kept.
- */
-const signsFolded = (text: string): string =>
-  text.replaceAll(/[^\p{L}\p{M}\p{Cf}]/gu, (sign) => {
-    const one = sign.normalize("NFKC");
-    return /^[\p{P}\p{S}\p{N}\p{Z}]+$/u.test(one) ? one : sign;
-  });
-
-/**
- * The lines of `text` as written and as clean, as the guard reads an invisible mark inside a word
- * its own way, which the clean lines lose.
- */
-function formsOf(text: string): MarkedLine[][] {
-  const written = linesOf(signsFolded(text));
-  const clean = cleanLines(text);
-  return JSON.stringify(written) === JSON.stringify(clean) ? [clean] : [clean, written];
-}
-
-/** The texts of `lines`, with their list's marks left out, or with them. */
-const textsOf = (lines: readonly MarkedLine[], marked = false): string[] =>
-  lines.map((line) => (marked ? line.marked : line.text));
-// A form hands the guard a heading with its marks, as "البطاقة (if any)" reads as a card's.
-const statedOf = (lines: readonly MarkedLine[]): string[] =>
-  lines.flatMap(({ text, stated }) => (stated === text ? [] : [stated]));
-
-/** The list's marks before `line`, as "1." or "D. O." of "D. O. B.". */
-const markOf = ({ text, marked }: MarkedLine): string =>
-  marked.slice(0, marked.length - text.length).trim();
 
 // Arabic's short vowels and its tatweel after an Arabic letter, which a writer may add to a word
 // and which change no word.
@@ -305,9 +244,10 @@ function workedSince(since: NodeJS.CpuUsage): number {
 function headingOf(group: string): string[] {
   const [rest, marks] = endOf(group);
   const unquoted = rest.replaceAll(QUOTED, "");
-  // A list's mark inside a quote is left out, as in '"1. Card details."', where linesOf kept it; in
-  // a part after a mark it is a name's, as "S." of "Office: S. Bank".
-  const heading = QUOTE_FIRST.test(rest) ? unlisted(unquoted) : unquoted;
+  // A list's mark inside a quote is left out, as in '"1. Card details."', where linesOf kept it, and
+  // in a part after a mark a bullet, a number, or a marked letter before two words, as in
+  // "Info - 1. Card details." and "Info - A. Card details.", where "S. Bank" keeps its "S.".
+  const heading = QUOTE_FIRST.test(rest) ? unlisted(unquoted) : partUnlisted(unquoted);
   const words = heading.split(/\s+/u).length;
   // A full stop alone ends a sentence, so it ends a heading only of a name's few words; any other
   // end, as "Card details?", "Your card details…" or "Your card details? (required).", heads.
@@ -473,12 +413,15 @@ function labelOf(line: string): Drafted {
   const heading = NUMBERED.test(label.trim()) ? [label, value] : [label];
   const pieces = piecesOf(line);
   const own = heading.flatMap((text) => [text, ...segmentsOf(text)]);
+  // A label heads with its colon where alone it heads nothing, as "Payroll a / c.:" does.
+  const colon =
+    found[0] === undefined || headingOf(label).length > 0 ? [] : headingOf(`${label.trimEnd()}:`);
   return {
     labels: [...new Set(found.map(([text]) => text))],
     pieces,
     named: [...new Set(found.flatMap(([text]) => piecesOf(text)))],
     // A part heads with the mark after it where it heads only so, as "Your card details.:" does.
-    headings: [...new Set([...own, ...pieces, ...headsOf(line)])],
+    headings: [...new Set([...own, ...colon, ...pieces, ...headsOf(line)])],
   };
 }
 
@@ -504,7 +447,8 @@ function draftAsks(
   const drafted = lines.map((line) => ({
     own: labelOf(line.text),
     kept: line.marked === line.text ? undefined : labelOf(line.marked),
-    said: line.stated === line.text ? undefined : labelOf(line.stated),
+    // The line's parts with their marks head its own labels, as "البطاقة (if any): الرقم: " does.
+    said: line.stated === line.text ? [] : labelOf(line.stated).headings,
     stated: statedOf([line]),
   }));
   const labelsAsk = ({ labels, pieces, named }: Drafted, groups: readonly string[]): boolean =>
@@ -516,8 +460,8 @@ function draftAsks(
       ...line.stated,
       ...(line.own.labels.length === 0 ? (line.kept?.headings.slice(0, 1) ?? []) : []),
     ]);
-    const groups = [...new Set([...asked, ...heads])];
-    if (labelsAsk(own, groups) || (said !== undefined && labelsAsk(said, groups))) return true;
+    const groups = [...new Set([...asked, ...heads, ...said])];
+    if (labelsAsk(own, groups)) return true;
     if (kept === undefined) return false;
     if (own.labels.length === 0) return labelsAsk(kept, groups);
     return kept.labels.some((label) => read(label, []));
@@ -530,8 +474,12 @@ export function personOnly({ question, draft }: QuestionAsk): Refusal | undefine
   const reading = readerOf(READ_LIMIT);
   const { read, check, over } = reading;
   const questions = formsOf(question);
-  const [clean = []] = questions;
-  const held = clean.length === 1 && HELD.test((clean[0]?.text ?? "").replaceAll(ARABIC_MARKS, ""));
+  // A held question may wrap inside a mark, as "Do you have a bank account (\nrequired) in the UK?",
+  // and ends at a full stop after one, as "Do you have a bank account (required). Number" goes on.
+  const held = [false, true].some((joined) => {
+    const lines = cleanLines(question, joined, true);
+    return lines.length === 1 && HELD.test((lines[0]?.text ?? "").replaceAll(ARABIC_MARKS, ""));
+  });
   if (questions.some((lines) => questionAsks(lines, held, reading)))
     return over() ? "long" : "question";
   const drafts = formsOf(draft ?? "");
