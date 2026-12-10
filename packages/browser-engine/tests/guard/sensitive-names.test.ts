@@ -36,6 +36,8 @@ void test("a short name read with its group's name, either way round, names the 
       named("License number", { groups: ["Driver's license"] }),
       named("License #", { groups: ["Driver's license"] }),
       named("Document number", { groups: ["Passport"] }),
+      named("Document number (required)", { groups: ["Passport"] }),
+      named("Number (required)", { groups: ["Card"] }),
       named("ID", { groups: ["Passport"] }),
       named("ID", { groups: ["Residence permit"] }),
     ]),
@@ -67,6 +69,7 @@ void test("a BIC, a SWIFT code or a CSC in a short name or beside a bank's or a 
       named("BIC (8 or 11 characters)"),
       named("Your BIC"),
       named("SWIFT code (optional)"),
+      named("SWIFT code for international wire transfers", { autocomplete: "off" }),
       named("Card CVV"),
       named("CVC code"),
       named("What's the CVV on the back?"),
@@ -85,7 +88,7 @@ void test("a BIC, a SWIFT code or a CSC in a short name or beside a bank's or a 
   );
 });
 
-void test("the short and marked forms of those names are the person's, and an ID an employer gives and a tin in a question are the agent's", () => {
+void test("the short and marked forms of those names are the person's", () => {
   assert.deepEqual(
     agents([
       named("D/O/B"),
@@ -123,6 +126,9 @@ void test("the short and marked forms of those names are the person's, and an ID
     ]),
     [],
   );
+});
+
+void test("an ID an employer gives, a tin in a question and a text area's warning are the agent's", () => {
   assert.deepEqual(
     persons([
       named("Application ID number"),
@@ -140,6 +146,10 @@ void test("the short and marked forms of those names are the person's, and an ID
       }),
       named("About you", { tag: "TEXTAREA", placeholder: "Don’t share your passport number here" }),
       named("نبذة عنك", { tag: "TEXTAREA", placeholder: "لا تذكر رقم هويتك هنا" }),
+      named("Please do not enter your date of birth", {
+        tag: "TEXTAREA",
+        placeholder: "Please do not enter your date of birth",
+      }),
     ]),
     [],
   );
@@ -172,6 +182,8 @@ void test("Arabic names a card's expiry and holder, a civil ID, a bank's name an
       named("المعلومات البنكية"),
       named("بيانات البنك"),
       named("رقم الرخصة (مطلوب)"),
+      named("رقم رخصة السائق", { autocomplete: "off" }),
+      named("الرقم", { groups: ["رخصة السائق"] }),
       named("رقم هوية المتقدم"),
       named("رقم هوية المرشح"),
     ]),

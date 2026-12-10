@@ -32,7 +32,7 @@ const arrowOn = (role: string, name: string) => ({
   arguments: { action: { kind: "press", ref: { refOf: { role, name } }, key: "ArrowUp" } },
 });
 const REFUSAL =
-  "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields. When a question is still to ask, ask it and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
+  "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields. When questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
 
 const Refused = Schema.Struct({
   isError: Schema.Literal(true),
