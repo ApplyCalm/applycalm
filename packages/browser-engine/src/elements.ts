@@ -42,9 +42,9 @@ function elementOf(line: string): { readonly ref?: string; readonly seen: Seen }
   return ref === undefined ? { seen } : { ref, seen };
 }
 
-// A group the read names names the elements under it too, as "Day" under "Date of birth", with a
-// ref or none: each role that ARIA 1.2 names from its author alone, never from what it holds, and
-// that holds fields. A row, a cell or a list's item is named from what it holds, so none counts.
+// A group the read names, as "Date of birth" over "Day", names the elements under it too: each
+// role a form groups its fields in, named by its author alone. A row, a cell or a list's item takes
+// its name from what it holds, and a landmark, an article or a menu groups a page, so none counts.
 // A line's depth is the spaces before its dash.
 const GROUP_ROLES = new Set([
   "alertdialog",
