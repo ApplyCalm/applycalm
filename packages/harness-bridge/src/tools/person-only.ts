@@ -24,11 +24,21 @@ const cleanLines = (text: string): string[] =>
   linesOf(text.normalize("NFKC").replaceAll(/\p{Cf}/gu, ""));
 
 /**
+ * `text` with each sign that has one form of punctuation, a symbol, a digit or a space in that
+ * form, as a fullwidth colon or bracket parts a line as its own does, and each letter and mark kept.
+ */
+const signsFolded = (text: string): string =>
+  text.replaceAll(/[^\p{L}\p{M}\p{Cf}]/gu, (sign) => {
+    const one = sign.normalize("NFKC");
+    return /^[\p{P}\p{S}\p{N}\p{Z}]+$/u.test(one) ? one : sign;
+  });
+
+/**
  * The lines of `text` as written and as clean, as the guard reads an invisible mark inside a word
  * its own way, which the clean lines lose.
  */
 function formsOf(text: string): string[][] {
-  const written = linesOf(text);
+  const written = linesOf(signsFolded(text));
   const clean = cleanLines(text);
   return written.join("\n") === clean.join("\n") ? [clean] : [clean, written];
 }
