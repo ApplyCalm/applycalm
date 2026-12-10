@@ -80,3 +80,60 @@ export const STATUS_FORMS = [
     ),
   },
 ];
+const ROLES_DONE = ["designer", "lead", "editor", "tester"];
+// Forms of the sixteenth round, each with a bracketed status after a name on each line.
+export const NAMED_STATUS_FORMS = [
+  {
+    question: fitted((at) => `Role ${at + 1} (${CITIES[at % 8] ?? ""}) [t${at}] (required)`, 1000),
+    draft: fitted((at) => `Job ${at + 1} (${CITIES[at % 8] ?? ""}) (required): yes`, 4000),
+  },
+  {
+    question: fitted((at) => `Job ${at + 1} (${CITIES[at % 8] ?? ""}) [p${at}] (optional)`, 1000),
+    draft: fitted((at) => `Job ${at + 1} (${CITIES[at % 8] ?? ""}) (optional): ok`, 4000),
+  },
+  {
+    question: fitted(
+      (at) => `خبرة ${at + 1} (${CITIES[at % 8] ?? ""}) [فريق ${at}] (اختياري)`,
+      1000,
+    ),
+    draft: fitted((at) => `بند ${at + 1} (${CITIES[at % 8] ?? ""}) (اختياري): ت`, 4000),
+  },
+  {
+    question: fitted((at) => `What did you do in project ${at + 1}? (required)`, 1000),
+    draft: fitted(
+      (at) =>
+        `Project ${at + 1} (discovery) / ${at + 1}. Team at ${CITIES[at % 8] ?? ""} / Stage ${at} completed (design): ${ROLES_DONE[at % 4] ?? ""}`,
+      4000,
+    ),
+  },
+];
+// Each its own question, as one asked again waits for the person's answer.
+const rolesRequired = (from: number) =>
+  fitted((at) => `${ROLES[at % 3] ?? ""} [${at + from}] (required)`, 1000);
+// Forms of the sixteenth round, each with a status inside each line's label, before more of it.
+export const MID_STATUS_FORMS = [
+  {
+    question: rolesRequired(0),
+    draft: fitted(
+      (at) =>
+        `Task ${at} (${CITIES[at % 8] ?? ""}) (required) / stage ${at} (optional): done ${at}`,
+      4000,
+    ),
+  },
+  {
+    question: rolesRequired(1),
+    draft: fitted(
+      (at) =>
+        `Task ${at} (${CITIES[at % 8] ?? ""}) (required) / stage ${at} (optional) - phase ${at}: done ${at}`,
+      4000,
+    ),
+  },
+  {
+    question: rolesRequired(2),
+    draft: fitted(
+      (at) =>
+        `Entry ${at} (required) (${CITIES[at % 8] ?? ""}) - ${CITIES[(at + 1) % 8] ?? ""}: yes`,
+      4000,
+    ),
+  },
+];

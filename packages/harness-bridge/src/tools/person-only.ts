@@ -11,24 +11,15 @@ import {
   markOf,
   partUnlisted,
   statedOf,
+  statusesOnly,
   textsOf,
   unlisted,
 } from "./person-lines.ts";
+import { bareOf, cutsOf, insidesOf, openAt } from "./person-marks.ts";
 
 /** Why a question is refused: it asks for such a field, its draft does, or it is too long to read. */
 export type Refusal = "question" | "draft" | "long";
 
-// "Passport details: Number" names a field under a group, as a form's label does: a colon, or a
-// dash or slash with a space each side, parts them where no bracket is open.
-const PARTING = /[([{)\]}]|\s*(?::|\s[-‐-―/]\s)\s*/gu;
-const OPENS = /^[([{]$/u;
-const CLOSES = /^[)\]}]$/u;
-const OPENER = new Map([
-  [")", "("],
-  ["]", "["],
-  ["}", "{"],
-]);
-const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/gu;
 const ENDING = /[\s?؟.!:;,،؛]+$/u;
 // An end mark of a heading, a parting dash or slash, or a quote or a space beside one, as each
 // of '"Card details?" .' and "Card details. -".
@@ -47,48 +38,6 @@ const HEADING_WORDS = 6;
 const NAME_WORDS = 2;
 // How many lines back a line is read under, as a form's heading stands a few lines above.
 const BACK = 8;
-
-/** Whether each bracket of `line` closes one of its own kind, as "[ ... )" does not. */
-function paired(line: string): boolean {
-  const open: string[] = [];
-  for (const [mark] of line.matchAll(/[([{)\]}]/gu))
-    if (OPENS.test(mark)) open.push(mark);
-    else if (open.pop() !== OPENER.get(mark)) return false;
-  return open.length === 0;
-}
-
-/** Where `line` parts, as the start and end of each parting mark, else with no bracket counted. */
-function cutsOf(line: string, brackets = true): (readonly [number, number])[] {
-  const counted = brackets && paired(line);
-  const cuts: (readonly [number, number])[] = [];
-  let depth = 0;
-  for (const found of line.matchAll(PARTING)) {
-    const [mark] = found;
-    if (OPENS.test(mark)) depth += 1;
-    else if (CLOSES.test(mark)) depth -= 1;
-    else if (!counted || depth === 0) cuts.push([found.index, found.index + mark.length]);
-  }
-  return cuts;
-}
-
-/** `text` with no bracket and what it holds, however deep. */
-function bareOf(text: string): string {
-  let bare = text;
-  while (BRACKETED.test(bare)) bare = bare.replaceAll(BRACKETED, " ");
-  return bare.replaceAll(/\s+/gu, " ").trim();
-}
-
-/** The text inside each bracket of `line`, innermost first, as "Passport details: Number" in "(Passport details: Number)". */
-function insidesOf(line: string): string[] {
-  const insides = new Set<string>();
-  let rest = line;
-  while (BRACKETED.test(rest))
-    rest = rest.replaceAll(BRACKETED, (found) => {
-      insides.add(found.slice(1, -1));
-      return " ";
-    });
-  return [...insides];
-}
 
 // A bracket or a quote at either end of a name, as in "(Number)" or "«الرقم»".
 const WRAPPED = /^[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]+|[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]+$/gu;
@@ -127,15 +76,6 @@ const segmentsOf = (line: string, cuts = cutsOf(line)): string[] =>
   [0, ...cuts.map(([, to]) => to)].map((from, at) =>
     line.slice(from, cuts[at]?.[0] ?? line.length),
   );
-
-/** Where the first bracket of `line` that nothing closes opens, as in "Name: Rana (Passport no". */
-function openAt(line: string): number | undefined {
-  const opens: { readonly mark: string; readonly index: number }[] = [];
-  for (const { 0: mark, index } of line.matchAll(/[([{)\]}]/gu))
-    if (OPENS.test(mark)) opens.push({ mark, index });
-    else if (opens.at(-1)?.mark === OPENER.get(mark)) opens.pop();
-  return opens[0]?.index;
-}
 
 /**
  * Each part of `line` under the parts before it, as "Passport details: Number / Issuing country"
@@ -343,11 +283,13 @@ function questionAsks(lines: readonly MarkedLine[], held: boolean, reading: Read
   const texts = textsOf(lines);
   const text = texts.join("\n");
   if (check({ role: "combobox", tag: "select", name: text })) return true;
+  // A line's own statuses head its words too, as "تفاصيل هذه البطاقة (if any): الرقم" asks.
   const linesAsk = (line: string, at: number): boolean => {
     const above = [
       ...before(texts, at),
-      ...statedOf(before(lines, at)),
+      ...statedOf(lines.slice(Math.max(0, at - BACK), at + 1)),
       ...before(texts, at).flatMap(headsOf),
+      ...before(texts, at).flatMap(colonHeads),
     ];
     const pieces = piecesOf(line);
     return (
@@ -356,12 +298,7 @@ function questionAsks(lines: readonly MarkedLine[], held: boolean, reading: Read
     );
   };
   if (held) return lines.some((line) => markOf(line) !== "" && read(markOf(line), []));
-  return (
-    read(text, []) ||
-    texts.some(linesAsk) ||
-    lines.some(({ text: own, stated }, at) => stated !== own && linesAsk(stated, at)) ||
-    marksAsk(lines, reading)
-  );
+  return read(text, []) || texts.some(linesAsk) || marksAsk(lines, reading);
 }
 
 /** The text before and after the last colon of `line`: where no bracket is open, or where one is. */
@@ -371,6 +308,16 @@ const labelAt = (line: string, brackets: boolean): (readonly [string, string])[]
     ? []
     : [[line.slice(0, colon[0]), line.slice(colon[1])]];
 };
+/**
+ * The headings a label of `line`, or of a bracket in it, gives with its colon where the label alone
+ * gives none, as "Payroll a / c.:" of "Info (Payroll a / c.: Visa)" does.
+ */
+const colonHeads = (line: string): string[] =>
+  [line, ...insidesOf(line)].flatMap((text) =>
+    [...labelAt(text, true), ...labelAt(text, false)].flatMap(([label]) =>
+      headingOf(label).length > 0 ? [] : headingOf(`${label.trimEnd()}:`),
+    ),
+  );
 // A label that ends in a number, as "Section 1", heads by the words after its colon too.
 const NUMBERED = /\p{Nd}$/u;
 // How much a question and its draft are read for, in units of the guard's work.
@@ -401,16 +348,33 @@ function labelOf(line: string): Drafted {
   const heading = NUMBERED.test(label.trim()) ? [label, value] : [label];
   const pieces = piecesOf(line);
   const own = heading.flatMap((text) => [text, ...segmentsOf(text)]);
-  // A label heads with its colon where alone it heads nothing, as "Payroll a / c.:" does.
-  const colon =
-    found[0] === undefined || headingOf(label).length > 0 ? [] : headingOf(`${label.trimEnd()}:`);
   return {
     labels: [...new Set(found.map(([text]) => text))],
     pieces,
     named: [...new Set(found.flatMap(([text]) => piecesOf(text)))],
     // A part heads with the mark after it where it heads only so, as "Your card details.:" does.
-    headings: [...new Set([...own, ...colon, ...pieces, ...headsOf(line)])],
+    headings: [...new Set([...own, ...colonHeads(line), ...pieces, ...headsOf(line)])],
   };
+}
+
+/** Whether `label` is `alone` with only a form's marks after it, as "Number (required)" is. */
+function endsInStatus(label: string, alone: string): boolean {
+  const bare = alone.trimEnd();
+  return bare !== "" && label.startsWith(bare) && statusesOnly(label.slice(bare.length));
+}
+
+// A label with words after its status is read by its pieces, as "Number (required) Format" under
+// "Passport" names the number; one that ends in its status reads as the label.
+function saidAsks(
+  own: Drafted,
+  said: Drafted | undefined,
+  groups: readonly string[],
+  read: Reader,
+) {
+  const labels = (said?.labels ?? []).filter(
+    (label) => !own.labels.some((alone) => endsInStatus(label, alone)),
+  );
+  return piecesAsk(labels.flatMap(piecesOf), said?.pieces ?? [], groups, read);
 }
 
 // Each label is read under the question, its last lines, the headings above it, as "Passport: UK"
@@ -430,26 +394,29 @@ function draftAsks(
       ...statedOf(before(questioned, questioned.length)),
       ...last.flatMap(piecesOf),
       ...last.flatMap(headsOf),
+      ...last.flatMap(colonHeads),
     ]),
   ];
   const drafted = lines.map((line) => ({
-    own: labelOf(line.text),
+    // A line whose label is a form's mark alone names its field after the colon, as "*: IBAN" does.
+    own: labelOf(line.text.startsWith(":") ? `${line.text.slice(1).trim()}:` : line.text),
     kept: line.marked === line.text ? undefined : labelOf(line.marked),
-    // The line's parts with their marks head its own labels, as "البطاقة (if any): الرقم: " does.
-    said: line.stated === line.text ? [] : labelOf(line.stated).headings,
+    // The line with its statuses, whose labels' pieces are read too, as "Number (required) Format: "
+    // under "Passport details" asks.
+    said: line.stated === line.text ? undefined : labelOf(line.stated),
     stated: statedOf([line]),
   }));
   const labelsAsk = ({ labels, pieces, named }: Drafted, groups: readonly string[]): boolean =>
     labels.some((label) => readsSensitive(label, groups, read)) ||
     piecesAsk(named, pieces, groups, read);
-  return drafted.some(({ own, kept, said }, at) => {
+  return drafted.some(({ own, kept, said, stated }, at) => {
     const heads = before(drafted, at).flatMap((line) => [
       ...line.own.headings,
       ...line.stated,
       ...(line.own.labels.length === 0 ? (line.kept?.headings.slice(0, 1) ?? []) : []),
     ]);
-    const groups = [...new Set([...asked, ...heads, ...said])];
-    if (labelsAsk(own, groups)) return true;
+    const groups = [...new Set([...asked, ...heads, ...stated])];
+    if (labelsAsk(own, groups) || saidAsks(own, said, groups, read)) return true;
     if (kept === undefined) return false;
     if (own.labels.length === 0) return labelsAsk(kept, groups);
     return kept.labels.some((label) => read(label, []));
@@ -484,7 +451,9 @@ export function askVerdict({ question, draft }: QuestionAsk, ms = READ_MS): AskV
   const held = oneLine(question, (line) => heldOnly(line, read));
   if (questions.some((lines) => questionAsks(lines, held, reading)))
     return refused(over() ? "long" : "question");
-  const drafts = formsOf(draft ?? "");
+  // Every line of a question is read, but a draft's line only by its label, so a draft is read with
+  // its split statuses joined too, where "Number" would stand on a line with no colon.
+  const drafts = formsOf(draft ?? "", true);
   const opens = oneLine(question, opensHeld);
   const asks = drafts.some(
     (lines) =>

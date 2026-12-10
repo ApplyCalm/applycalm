@@ -25,14 +25,19 @@ import {
   store,
   withRun,
 } from "./fill-run.ts";
-import {
-  HELD_QUESTIONS,
-  ORDINARY_QUESTIONS,
-  PERSON_QUESTIONS,
-  WORK_HISTORY,
-} from "./person-shapes.ts";
+import { HELD_QUESTIONS } from "./held-shapes.ts";
+import { ORDINARY_QUESTIONS, PERSON_QUESTIONS, WORK_HISTORY } from "./person-shapes.ts";
 import { PERSON_DRAFTS } from "./person-drafts.ts";
-import { CITIES, casesOf, COUNCIL_FORMS, fitted, ROLES, STATUS_FORMS } from "./long-forms.ts";
+import {
+  CITIES,
+  casesOf,
+  COUNCIL_FORMS,
+  fitted,
+  MID_STATUS_FORMS,
+  NAMED_STATUS_FORMS,
+  ROLES,
+  STATUS_FORMS,
+} from "./long-forms.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const WHY = {
@@ -121,13 +126,14 @@ void slowTest(
         },
         { question: "Do you have a bank account in Ireland?", draft: "Yes, with Monzo" },
         { question: "Do you have a BIC handy?", draft: "Yes" },
+        { question: "Do you hold a valid passport? (optional).", draft: "Yes." },
         ...WORK_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
       ]) {
         const held = await call(server, "ac_ask_user", ask);
         assert.equal(held?.isError, false, ask.question);
       }
       const ordinary = HELD_QUESTIONS.length + ORDINARY_QUESTIONS.length;
-      assert.equal(asked(), ordinary + 3 + WORK_HISTORY.length);
+      assert.equal(asked(), ordinary + 4 + WORK_HISTORY.length);
     }),
 );
 
@@ -247,6 +253,12 @@ void slowTest("a long form of the councils' rounds is asked", () => asksLong(COU
 void slowTest("a long form with a star or a bracketed status on each line is asked", () =>
   asksLong(STATUS_FORMS),
 );
+
+void test("a long form with a bracketed status after a name on each line is asked", () =>
+  asksLong(NAMED_STATUS_FORMS));
+
+void test("a long form with a status inside each line's label is asked", () =>
+  asksLong(MID_STATUS_FORMS));
 
 void test("a question whose lines lead to their answers with dots is asked", () =>
   withFill(async ({ server, asked }) => {

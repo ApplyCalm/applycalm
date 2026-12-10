@@ -4,13 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { askVerdict, personOnly } from "../../src/tools/person-only.ts";
 import { type FillRun, looked, saved, slowTest, withRun } from "./fill-run.ts";
-import {
-  HELD_QUESTIONS,
-  ORDINARY_QUESTIONS,
-  parted,
-  UNBRACKETED,
-  WORK_HISTORY,
-} from "./person-shapes.ts";
+import { HELD_QUESTIONS } from "./held-shapes.ts";
+import { ORDINARY_QUESTIONS, parted, UNBRACKETED, WORK_HISTORY } from "./person-shapes.ts";
 
 const withFill = (body: (run: FillRun) => Promise<void>) => withRun("person-only", body);
 
