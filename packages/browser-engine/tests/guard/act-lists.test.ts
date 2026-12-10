@@ -32,13 +32,11 @@ void test("ticking an option of a list the page draws, or a box in one, is refus
     { role: "checkbox", name: "English", tag: "div", inForm: true, inList: true },
     { role: "radio", name: "French", tag: "input", type: "radio", inForm: true, inList: true },
     { role: "combobox", name: "Languages", tag: "div", inForm: true },
+    { role: "option", name: "French", tag: "OPTION", inForm: true, inList: true },
+    { role: "option", name: "French", tag: "OPTION", inForm: true },
   ];
   for (const element of drawn)
     assert.equal(tickOf(element), "refuse:drawn_list", `${element.role} ${element.tag}`);
-  // A box outside any list, and an option of a <select>, are ticked as before.
-  const ticked: readonly Element[] = [
-    BOX,
-    { role: "option", name: "Arabic", tag: "OPTION", inForm: true, inList: true },
-  ];
-  for (const element of ticked) assert.equal(tickOf(element), "allow");
+  // A box outside any list is ticked as before.
+  assert.equal(tickOf(BOX), "allow");
 });

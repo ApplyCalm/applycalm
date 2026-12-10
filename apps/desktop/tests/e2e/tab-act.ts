@@ -163,6 +163,19 @@ async function onBoard(reader: PageReader, tab: WebContents, page: string, folde
 const SCROLLED = `new Promise((scrolled) => addEventListener("scroll", () => scrolled(scrollY), { once: true }))`;
 
 /** A box ticked and a choice made on a page of the employer's own site, then a scroll down. */
+/** A tick on a box the page moves into the list it draws after the read. */
+async function tickMoved(
+  reader: PageReader,
+  tab: WebContents,
+  act: (step: Act) => Promise<unknown>,
+) {
+  const german = await refOf(reader, "checkbox", "German");
+  await tab.mainFrame.executeJavaScript(
+    'document.querySelector("[role=listbox]").append(document.querySelector("[name=german]").closest("label"))',
+  );
+  return act({ kind: "check", ref: german, checked: true });
+}
+
 async function onConsent(reader: PageReader, tab: WebContents, page: string, boardRef: string) {
   const opened = await open(reader, tab, new URL("/consent", page).href);
   const act = (step: Act) =>
@@ -204,6 +217,12 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
       ref: await refOf(reader, "checkbox", "English"),
       checked: true,
     }),
+    realOption: await act({
+      kind: "check",
+      ref: await refOf(reader, "option", "French"),
+      checked: true,
+    }),
+    movedBox: await tickMoved(reader, tab, act),
     scroll: await act({ kind: "scroll", direction: "down" }),
     scrolled: await scrolled,
     tree: await treeOf(reader),
