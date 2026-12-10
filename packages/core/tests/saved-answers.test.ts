@@ -100,3 +100,20 @@ void test("an edit or a removal of an answer no longer saved fails, and changes 
     assert.deepEqual(await failure(folder, removeSavedAnswer(why.id)), gone);
     assert.deepEqual(await inStore(folder, listSavedAnswers), [start]);
   }));
+
+void test("an edit begun under a saved question's words fails once a card saves an answer to them in another case, and changes nothing", () =>
+  inFolder(async (folder) => {
+    const { start } = await twoSaved(folder);
+    // What reads an answer reads its question too, so an edit made under some words stays under them.
+    const later = "when could you START?";
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, askQuestion(fill, { question: later }));
+    const given = { number: 1, text: "From 8 March", save: true };
+    await atTime(folder, NOW + 3 * MINUTE, answerQuestion(application, given));
+    const gone = new SavedAnswerNotFound({ id: start.id });
+    assert.deepEqual(await failure(folder, editSavedAnswer(start.id, "From 1 April")), gone);
+    const [moved] = await inStore(folder, listSavedAnswers);
+    assert.deepEqual([moved?.question, moved?.answer], [later, "From 8 March"]);
+    assert.notEqual(moved?.id, start.id);
+  }));
