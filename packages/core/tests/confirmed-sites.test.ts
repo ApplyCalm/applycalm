@@ -82,6 +82,24 @@ void test("listConfirmedSites lists in-work confirmed domains and protects appli
     assert.deepEqual(result.hosts, []);
   }));
 
+// The guard reads a page's host without the dot that may end it, so the confirmed hosts it
+// compares with are read the same way (council on fill-stays-on-site).
+void test("a confirmed host written with a dot at its end is read without the dot", () =>
+  inFolder(async (folder) => {
+    const hosts = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const appId = yield* confirmApplicationSite(
+          "https://jobs.example.com/orchard-lane/3",
+          "apply.orchard-lane.example.",
+          "https://apply.orchard-lane.example./form",
+        );
+        return yield* confirmedHosts(appId);
+      }),
+    );
+    assert.deepEqual(hosts, ["apply.orchard-lane.example"]);
+  }));
+
 void test("backupDatabase writes a private 0600 single-file SQLite backup", () =>
   inFolder(async (folder) => {
     const backupFile = join(folder, "backup.db");

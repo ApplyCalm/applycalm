@@ -3,6 +3,7 @@
 // the person can stop. job-tools.ts holds what a turn works with.
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import type { Filling } from "@applycalm/browser-engine/guard/navigate";
 import { dropForms } from "@applycalm/browser-engine/held";
 import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
@@ -85,10 +86,10 @@ export interface TurnScope {
   readonly turn: Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | "pictures">;
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
   /**
-   * A fill turn's mark: it holds the profile, so its tab opens the job link and pages on the hosts
-   * the person confirmed, and no other (ARCHITECTURE §4.4).
+   * A fill turn's site, read at each of its moves: the turn holds the profile, so its tab opens the
+   * job link, the form the person confirmed and pages on the hosts they confirmed (ARCHITECTURE §4.4).
    */
-  readonly staysOnSite?: true;
+  readonly fillSite?: () => Promise<Filling>;
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */

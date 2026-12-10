@@ -1,7 +1,12 @@
 // Moves the application's tab to a target the agent names (ARCHITECTURE §4.4): the guard decides
 // from the reader's last read, and ApplyCalm loads the address it allows. A link is never clicked.
 import type { WebContents } from "electron";
-import { decideNavigate, type NavigateRefusal, type Target } from "./guard/navigate.ts";
+import {
+  decideNavigate,
+  type Filling,
+  type NavigateRefusal,
+  type Target,
+} from "./guard/navigate.ts";
 import { agentMoves } from "./presses.ts";
 import type { PageReader } from "./snapshot.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
@@ -107,15 +112,22 @@ async function load(page: WebContents, address: string, limit: number): Promise<
   }
 }
 
-/**
- * `navigateTab` with a load that ends at `limit` milliseconds, which tests set short. With
- * `filling`, the hosts the person confirmed, the tab opens only the job link and pages on them.
- */
-export function navigateWithin(limit: number, filling?: readonly string[]) {
+/** What one move of a turn keeps to, past the guard's own rules. */
+export interface MoveScope {
+  /** Throws once the move may load nothing, as when its turn has ended or the tab is the person's. */
+  readonly mayMove: () => void;
+  /** While the agent fills, the site it keeps to (§4.4). */
+  readonly filling?: Filling;
+}
+
+/** `navigateTab` with a load that ends at `limit` milliseconds, which tests set short, in `scope`. */
+export function navigateWithin(limit: number, scope?: MoveScope) {
   // A move takes its turn with the reads and acts, so it decides from the latest read and no act
-  // runs while the tab leaves the page.
+  // runs while the tab leaves the page. It asks in its turn, as no await stands before the load.
   return (page: WebContents, reader: PageReader, jobLink: string, target: Target) =>
     reader.inTurn(async (): Promise<NavigateResult> => {
+      scope?.mayMove();
+      const filling = scope?.filling;
       const decision = decideNavigate(target, {
         jobLink,
         links: reader.links(),
