@@ -35,7 +35,7 @@ export const ENGLISH = [
   /\b(?:nric|hkid|aadhaa?r)\b|\b(?:ic|pan|pps) (?:number|no\b|#)|\bpan card\b/,
   /(?<!\bgreen )\b(?:account|card) ?holder\b/,
   /\bname (?:\(?(?:as )?(?:it )?(?:appears |is |shown |printed |written ){0,2})?on (?:the |your )?(?:(?:credit|debit|bank|payment) )?card\b/,
-  /(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?|business|sim|green|greeting) )\bcard'?s? (?:exp(?:ir|\b)|mm yy)/,
+  /(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?|business|sim|green|greeting) )\bcard'?s? (?:exp(?:ir|\b)|mm yy|valid (?:thru|through|until))/,
   /\bcard (?:security|verification)\b/,
   /\bsecurity code\b(?! (?:reviews?|analysis|audits?|scanning)\b)/,
   // A job's title, as "Credit Card Risk Analyst" is, names a credit card before the work, and a
@@ -49,10 +49,10 @@ export const ENGLISH = [
   /\bsecurity (?:question (?:\d+ )?)?answer\b|\bsecret answer\b|\banswer (?:to )?(?:the |your )?security question\b/,
 ];
 
-// A card's name, read with the page's marks, since a school's report card and a contact card are no
-// bank's, but "Expense report: Card name" names a card after its mark.
+// A card's name after any marks, read with the page's marks, since a school's report card and a
+// contact card are no bank's, but "Expense report: Card name" names a card after its mark.
 export const CARD_NAME =
-  /(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?|business|sim|green|greeting|report|contact)[ _\-‐‑‒–—])\bcard'?s?(?: ?[_\-‐‑‒–—:/] ?| )name\b/;
+  /(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?|business|sim|green|greeting|report|contact)[ _\-‐‑‒–—])\bcard'?s?[^\p{L}\p{N}()]+name\b/u;
 
 // SIN, TIN, NIN, UTR, A-Number and Swift are words or names of other things too, so they count
 // wherever the page writes them in capitals.
