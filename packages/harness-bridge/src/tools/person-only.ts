@@ -227,15 +227,43 @@ const readsSensitive = (line: string, groups: readonly string[], read: Reader): 
   ) ||
   insidesOf(line).some((inside) => readsSensitive(inside, [...groups, bareOf(line)], read));
 
+// Every mark that parts a line, and every bracket whether or not it closes, as the words between
+// any two may name a field or its group: "Document (type: Passport)" names one above "Number: ".
+const PIECE = /[([{)\]}]|:|\s[-‐-―/]\s/u;
+/** The words of `line` between each two of its parting marks and brackets. */
+const piecesOf = (line: string): string[] =>
+  line
+    .split(PIECE)
+    .map((piece) => piece.trim())
+    .filter((piece) => piece !== "");
+
+/** Whether the guard reads any of `names` as such a field, under the other `pieces` of its line or `groups`. */
+const piecesAsk = (
+  names: readonly string[],
+  pieces: readonly string[],
+  groups: readonly string[],
+  read: Reader,
+): boolean =>
+  names.some((piece) =>
+    namesOf(piece).some((name) =>
+      read(name, [...pieces.filter((other) => other !== piece), ...groups]),
+    ),
+  );
+
 // The guard reads the question as the name of a list, and each line under the lines before it,
-// unless the question is held, as a field's name.
+// unless the question is held, as a field's name; and each piece of a line under the rest.
 function questionAsks(lines: readonly string[], held: boolean, { read, check }: Reading): boolean {
   const text = lines.join("\n");
   if (check({ role: "combobox", tag: "select", name: text })) return true;
-  return (
-    !held &&
-    (read(text, []) || lines.some((line, at) => readsSensitive(line, before(lines, at), read)))
-  );
+  const linesAsk = (line: string, at: number): boolean => {
+    const above = before(lines, at);
+    const pieces = piecesOf(line);
+    return (
+      readsSensitive(line, above, read) ||
+      piecesAsk(pieces, pieces, [...above, ...above.flatMap(piecesOf)], read)
+    );
+  };
+  return !held && (read(text, []) || lines.some(linesAsk));
 }
 
 /** The text before and after the last colon of `line`: where no bracket is open, or where one is. */
@@ -255,30 +283,45 @@ const QUESTION_MOST = 2_000;
 const DRAFT_MOST = 8_000;
 const grown = (text: string, most: number): boolean => text.normalize("NFKC").length > most;
 
+/** A draft line's labels, its pieces, the pieces of its labels, and its headings for the lines below. */
+type Drafted = {
+  readonly labels: string[];
+  readonly pieces: string[];
+  readonly named: string[];
+  readonly headings: string[];
+};
+
 /**
  * A draft line's labels, the text before its last colon where no bracket is open and where one
  * is, as "Name: Rana (Passport number: )" holds both, and its headings for the lines below: its
- * first label, or all of a line with no colon, and each part of it, as "Card" of "Card: Visa:".
+ * first label, or all of a line with no colon, and each part of it, as "Card" of "Card: Visa:",
+ * and each piece of the line, as "Passport" of "Document type: Passport".
  */
-function labelOf(line: string): { readonly labels: string[]; readonly headings: string[] } {
+function labelOf(line: string): Drafted {
   const found = [...labelAt(line, true), ...labelAt(line, false)];
   const [label, value] = found[0] ?? [line, ""];
   const heading = NUMBERED.test(label.trim()) ? [label, value] : [label];
+  const pieces = piecesOf(line);
   return {
     labels: [...new Set(found.map(([text]) => text))],
-    headings: [...new Set(heading.flatMap((text) => [text, ...segmentsOf(text)]))],
+    pieces,
+    named: [...new Set(found.flatMap(([text]) => piecesOf(text)))],
+    headings: [...new Set([...heading.flatMap((text) => [text, ...segmentsOf(text)]), ...pieces])],
   };
 }
 
 // Each label of the draft is read under the question, its last lines, the headings of the lines
 // above it, as "Passport details:" and "Passport: UK" are above "Number: ", and itself, as the
-// guard may read the words around a part as its group.
+// guard may read the words around a part as its group; and each piece of it under the rest too.
 function draftAsks(lines: readonly string[], question: readonly string[], read: Reader): boolean {
   const asked = [...new Set([question.join("\n"), ...before(question, question.length)])];
   const drafted = lines.map(labelOf);
-  return drafted.some(({ labels }, at) => {
-    const headings = before(drafted, at).flatMap(({ headings: above }) => above);
-    return labels.some((label) => readsSensitive(label, [...asked, ...headings], read));
+  return drafted.some(({ labels, pieces, named }, at) => {
+    const groups = [...asked, ...before(drafted, at).flatMap(({ headings }) => headings)];
+    return (
+      labels.some((label) => readsSensitive(label, groups, read)) ||
+      piecesAsk(named, pieces, groups, read)
+    );
   });
 }
 
