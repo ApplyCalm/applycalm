@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: the last two commits of `fit-after-site` (rule 28), both on `first-turn-tools`, the later commits of `person-fields` (3 of 5 on `person-words`), `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, reusing Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
+Now, each in its own PR: the later commits of `person-fields` (5 of 5) and `ask-sensitive`, on `person-words`; those of `person-values` with `act-found-fields`, `drawn-check` and `label-control` (reusing Next 178 to 182); and those of `site-origin`. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -245,7 +245,9 @@ Questions 1, 2 and 5 to 67 are answered.
 
 73. While the agent fills, should a refused link off the confirmed hosts, such as a footer's privacy policy, let the fill go on? Today the agent hands the tab over, as the owner chose for Question 60.
 
-Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origin`.
+74. Should the guard refuse a field with an odd character inside or between Latin words? See `person-fields` in owner-answers.
+
+Questions 75 and 76 are asked on `ask-sensitive` and `site-origin`.
 
 77. Should a page off the public web stop the agent by the tools rather than by words, and should a dead job link's host stop it at all? See `public-only`'s seventh council in owner-answers.
 78. In which language does the agent write when the person wrote nothing, as in a first turn from a job link alone?
