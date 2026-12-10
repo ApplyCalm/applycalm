@@ -160,3 +160,19 @@ void test("a pile of combining marks split by invisible marks is read about as f
     "placeholder",
   );
 });
+
+void test("a pile of marks that NFKC makes from other characters is read about as fast as as many letters", () => {
+  const letters = "ب".repeat(16_000);
+  for (const unit of ["ﾞ́", "ﾟّ", "ﾞ"]) {
+    const pile = `ب${unit.repeat(16_000 / unit.length)}`;
+    assert.ok(
+      timeOf(named("Number", { groups: [`Notes: ${pile}`] })) <
+        3 * timeOf(named("Number", { groups: [`Notes: ${letters}`] })) + 20,
+      `group ${JSON.stringify(unit)}`,
+    );
+    assert.ok(
+      timeOf(named(`Number ${pile}`)) < 3 * timeOf(named(`Number ${letters}`)) + 20,
+      `name ${JSON.stringify(unit)}`,
+    );
+  }
+});
