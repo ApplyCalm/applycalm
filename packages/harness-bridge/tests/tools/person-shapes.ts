@@ -79,6 +79,8 @@ export const PERSON_QUESTIONS = [
   "الخطوة 2 (جواز السفر) (الرقم)",
   "Step 2: Passport details: Number [format: 9 digits])",
   "Step 2: Payment method (Card): Number [format: 16 digits])",
+  "Passpor\u200B\u0301t details\uFF1A Number",
+  "Step 2 \uFF08Passpor\u200B\u0301t details\uFF1A Number\uFF09",
 ];
 
 // Made-up questions whether the person holds a bank account, which ask nothing more.
@@ -144,6 +146,10 @@ export const PERSON_DRAFTS = [
   { question: "Additional details", draft: "Section 1: Passport details\nNumber: " },
   { question: "معلومات إضافية", draft: "القسم 1: جواز السفر\nالرقم: " },
   { question: "Passpo\u200B\u0301rt", draft: "Number\uFF1A " },
+  { question: "Your details", draft: "Passwor\u200B\u0301d\uFF1A " },
+  { question: "Your details", draft: "Passpor\u200B\u0301t number\uFF1A " },
+  { question: "Your details", draft: "Date of birt\u200B\u0301h\uFF1A " },
+  { question: "Your details", draft: "Passpor\u200B\u0301t details\uFF1A\nNumber\uFF1A " },
   { question: "Additional details", draft: "Passport details: ____\n(Number: ____)" },
   { question: "Passport", draft: "(Number: ____)" },
   { question: "Card", draft: "(Expiry date: ____)" },
