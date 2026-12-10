@@ -361,9 +361,11 @@ export const answerSite = (
         };
         yield* sql`INSERT OR IGNORE INTO confirmed_sites ${sql.insert(row)}`;
       } else {
+        // As a revoke in Settings, a no keeps the site of an application already sent.
         yield* sql`
           DELETE FROM confirmed_sites
           WHERE application_id = ${application} AND domain = ${open.ask.domain}
+            AND application_id IN (SELECT id FROM applications WHERE ${sql.in("status", AT_WORK)})
         `;
       }
       yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);
@@ -385,10 +387,12 @@ export const confirmedHosts = (application: number) =>
 
 /**
  * The address of the last site card the person confirmed for `application`, on a host they have
- * not turned down since, if there is one.
+ * not turned down since and still hold in Settings, if there is one.
  */
 export const confirmedForm = (application: number) =>
-  Effect.map(runsOf(application), (runs) => {
+  Effect.gen(function* () {
+    const runs = yield* runsOf(application);
+    const held = new Set(yield* confirmedHosts(application));
     let shown: { readonly domain: string; readonly address: string } | undefined;
     const confirmed = new Map<string, string>();
     // A site ask waits alone, so the answer after an ask is that ask's. A no unconfirms its host.
@@ -399,7 +403,9 @@ export const confirmedForm = (application: number) =>
         if (event.confirmed) confirmed.set(shown.domain, shown.address);
       }
     }
-    return [...confirmed.values()].at(-1);
+    const forms = [...confirmed.entries()];
+    // With every host revoked the last card stays, so the guard refuses it and the agent hands off.
+    return (forms.findLast(([domain]) => held.has(domain)) ?? forms.at(-1))?.[1];
   });
 
 /** One employer domain the person confirmed, joined with its application's company and role. */
