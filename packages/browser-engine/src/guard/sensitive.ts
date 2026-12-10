@@ -28,8 +28,10 @@ const ENGLISH = [
   /\bbirth ?(?:date|day|month|year)\b/,
   /\bd(?:\.?o\.?b|\.? o\.? b)\b/,
   /\b(?:social security|social insurance|national insurance)\b/,
-  /\b(?:ssn|itin|nino|ni number|qid|iqama)\b/,
+  /\b(?:ssn|itin|nino|qid|iqama)\b|\bni (?:number|no\b|#)/,
   /\b(?:sin|tin) (?:number|no\.|#)/,
+  // A dotless "no" ends the name, as "ID No" or "Tax No (required)" does.
+  /(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job) )\b(?:id|identity|identification|tax|taxpayer|pin|sin|tin) no(?:$| \()/,
   /\bwhen were you born\b/,
   /\bnational (?:id(?:entity|entification)?|number)\b/,
   /\bpersonal (?:id|identity|identification)\b/,
@@ -40,6 +42,7 @@ const ENGLISH = [
   /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit)(?: document)? ?(?:number|num\b|nr\b|no\.|#)/,
   /\biban\b/,
   /\bbank(?:ing)? (?:account|details|information|info|name|code|branch)\b/,
+  /\byour bank\b/,
   /\b(?:account|routing|card|transit) ?(?:number|num\b|nr\b|no\.|#)/,
   /(?<!\bgreen )\b(?:account|card) ?holder\b/,
   /\bname on (?:the )?card\b/,
@@ -59,16 +62,18 @@ const CAPITALS = /\b(?:SIN|TIN)\b/;
 // BIC, a SWIFT code, CVN and CSC name companies and code too, so each counts in a short name or
 // beside a bank's or a card's words.
 const SHORT_OR_BESIDE = [
-  { word: /\bbic\b/, beside: /\b(?:bank|iban|swift)/ },
+  { word: /\bbic\b/, beside: /\b(?:bank|iban|swift)|بنك|مصرف|حساب/ },
   {
     word: /\bswift (?:code|number)\b(?! (?:samples?|snippets?|examples?)\b)/,
-    beside: /\b(?:bank|iban|bic|wire|transfer|payment|account|routing)/,
+    beside:
+      /\b(?:bank|iban|bic|wire|transfer|payment|payroll|salary|deposit|account|routing)|بنك|مصرف|حساب|تحويل/,
   },
-  { word: /\b(?:cvn|csc)2?\b/, beside: /\b(?:card|security|verification)/ },
+  { word: /\b(?:cvn|csc)2?\b/, beside: /\b(?:card|security|verification)|بطاقه|امان|تحقق/ },
 ];
 // A short name has three words at most, leaving out what is in brackets and words of asking.
 const SHORT_WORDS = 3;
 const ASKING = /\b(?:please|enter|type|provide|your|the|a|an)\b/g;
+const ARABIC_ASKING = /(?:^| )(?:يرجي|الرجاء|ادخل|ادخال|اكتب|الخاص|بك)(?= |$)/g;
 // A text area's placeholder that tells the person what not to give, as a cover letter's may, names
 // nothing it asks for. A field of one line, which asks for a number, reads its placeholder always,
 // as "Passport number, don't include spaces" names its field.
@@ -83,11 +88,11 @@ const OWN_NUMBER =
 // group's words, read either way round. A number, as "Number" under "Passport details" or "License
 // no" under "Driver's license", is the number of the document its group names.
 const NUMBER_NAME =
-  /^(?:number|num|no\.|nr\.?|#|id)$|^(?:licen[cs]e|document|permit|card) (?:number|num|no\.?|nr\.?|#)$|^(?:ال)?رقم$/;
+  /^(?:number|num|no\.|nr\.?|#|id)$|^(?:licen[cs]e|document|permit|card) (?:number|num|no\.?|nr\.?|#)$|^(?:ال)?رقم(?: (?:ال)?(?:وثيقه|تصريح|مستند|بطاقه|رخصه))?$/;
 const SHORT_NAME =
-  /^(?:number|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|expiry|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم)$/;
+  /^(?:number|num|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|expiry(?: date)?|expiration(?: date)?|(?:تاريخ )?(?:ال)?انتهاء(?: (?:ال)?صلاحيه)?|(?:ال)?صلاحيه|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم)$/;
 const DOCUMENT =
-  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|id card|identity card)\b|جواز|هويه|رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)|^(?:ال)?اقامه$|(?:تصريح|بطاقه) (?:ال)?اقامه/;
+  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|id card|identity card)\b|جواز|هويه(?! (?:الموظف|الطالب))|رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)|^(?:ال)?اقامه$|(?:تصريح|بطاقه|بيانات|معلومات|تفاصيل) (?:ال)?اقامه/;
 
 // A question whether the person holds the thing, as "Do you hold a passport?" or "هل لديك جواز
 // سفر؟" is, asks for no number when a choice of yes or no answers it.
@@ -157,6 +162,12 @@ const ARABIC = [
   "معلومات البنك",
   "المعلومات البنكيه",
   "معلومات بنكيه",
+  "البيانات المصرفيه",
+  "بيانات مصرفيه",
+  "المعلومات المصرفيه",
+  "معلومات مصرفيه",
+  "رمز الامان",
+  "رمز امان",
   "متي ولدت",
   "اسم البنك",
   "اسم المصرف",
@@ -182,6 +193,8 @@ const ARABIC = [
 const ARABIC_PATTERNS = [
   /رقم (?:ال)?هويه(?! (?:الموظف|الطالب))/,
   /رقم رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)/,
+  /(?:ال)?بطاقه (?:تاريخ )?(?:ال)?(?:انتهاء|صلاحيه)/,
+  /انتهاء(?: (?:ال)?صلاحيه)? (?:ال)?بطاقه/,
 ];
 
 // "رقم الرخصة" alone is a driving licence's number, and with more words a licence for work.
@@ -247,7 +260,17 @@ const outsideBrackets = (plain: string): string =>
 
 /** How many words `plain` has outside brackets, leaving out words of asking. */
 const wordCount = (plain: string): number =>
-  outsideBrackets(plain).replaceAll(ASKING, " ").split(" ").filter(Boolean).length;
+  outsideBrackets(plain)
+    .replaceAll(ASKING, " ")
+    .replaceAll(ARABIC_ASKING, " ")
+    .split(" ")
+    .filter(Boolean).length;
+
+/** `words` without what they hold in brackets. */
+const bare = ({ written, plain }: Words): Words => ({
+  written: outsideBrackets(written),
+  plain: outsideBrackets(plain),
+});
 
 /** Whether `words` name a government ID, a date of birth, bank details or a password. */
 function asksForIt({ written, plain }: Words): boolean {
@@ -285,16 +308,16 @@ function choosesOnly({ role, tag }: FieldWords): boolean {
 
 /** Whether a short name of `own`, read with a group of `groups`, names the field. */
 function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean {
+  const names = own.map(bare);
+  const around = groups.map(bare);
   return (
-    own.some(
+    names.some(
       (name) =>
-        SHORT_NAME.test(outsideBrackets(name.plain)) &&
-        groups.some((group) => asksForIt(joined(group, name)) || asksForIt(joined(name, group))),
+        SHORT_NAME.test(name.plain) &&
+        around.some((group) => asksForIt(joined(group, name)) || asksForIt(joined(name, group))),
     ) ||
-    own.some(
-      (name) =>
-        NUMBER_NAME.test(outsideBrackets(name.plain)) &&
-        groups.some((group) => DOCUMENT.test(group.plain)),
+    names.some(
+      (name) => NUMBER_NAME.test(name.plain) && around.some((group) => DOCUMENT.test(group.plain)),
     )
   );
 }
@@ -320,11 +343,13 @@ export function isSensitive(field: FieldWords): boolean {
   const name = wordsOf(field.name);
   const own = ownNames(field);
   const groups = (field.groups ?? []).map(wordsOf);
-  // A choice named by the question answers it, and so does a "Yes" in a group the question names.
+  // A choice named by the question answers it, and so does a "Yes" or a "No" in a group the
+  // question names, which then names it nothing else.
   const answers = choice && ANSWER.test(name.plain);
+  const asking = answers ? groups.filter((words) => !asksIfHeld(words)) : groups;
   return (
     own.some((words) => !(choice && asksIfHeld(words)) && asksForIt(words)) ||
-    groups.some((words) => !(answers && asksIfHeld(words)) && asksForIt(words)) ||
-    shortNameAsks(own, groups)
+    asking.some((words) => asksForIt(words)) ||
+    shortNameAsks(own, asking)
   );
 }
