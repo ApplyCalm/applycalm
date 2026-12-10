@@ -82,8 +82,8 @@ void test("a home address opens only on a host the application has already named
     assert.equal(home(address), "unnamed_host", address);
 });
 
-// While it fills, the agent holds the profile, so the tab opens the job link, the form the person
-// confirmed and pages on the hosts they confirmed, matched exactly, and no other (Questions 60).
+// While it fills, the agent holds the profile, so the tab opens the job link and pages on the hosts
+// the person confirmed, the confirmed form among them, matched exactly, and no other (Questions 60).
 void test("while the agent fills, the tab opens the job link and pages on a confirmed host only", () => {
   const filling: PageLinks = {
     ...PAGE,
