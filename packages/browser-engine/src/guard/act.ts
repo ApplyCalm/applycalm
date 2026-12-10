@@ -164,9 +164,9 @@ function drawnList(element: Element): boolean {
   return LIST_ROLES.has(element.role) && tag !== "select" && tag !== "option";
 }
 
-/** Whether `element` is a list the page draws, one of its options, or an element the read shows in one. */
-function inDrawnList(element: Element): boolean {
-  return drawnList(element) || (element.inList === true && tagOf(element) !== "option");
+/** Whether `element` is a list or an option of one, or the read or the page shows it in a list. */
+function inAList(element: Element): boolean {
+  return LIST_ROLES.has(element.role) || element.inList === true;
 }
 
 /** Layers 1 and 2 for a click. */
@@ -208,7 +208,7 @@ function fieldRefusal(
       : refuse("not_a_file_field");
   if (!CHOICE_ROLES.has(element.role) || pressable(element)) return refuse("not_a_choice");
   // A tick is a click, so one in a list the page draws chooses in it.
-  return act.kind === "check" && inDrawnList(element) ? refuse("drawn_list") : undefined;
+  return act.kind === "check" && inAList(element) ? refuse("drawn_list") : undefined;
 }
 
 function decideOnElement(

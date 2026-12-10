@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- A made-up page with a box to tick, a choice of two, a dropdown drawn by the page, not a
-     <select>, an open list it draws with an option and a box to tick, and room below to scroll. -->
+     <select>, an open list it draws with options and a box to tick, a box the test moves into
+     that list, and room below to scroll. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -25,10 +26,12 @@
     <div role="listbox" aria-label="Languages you speak" aria-multiselectable="true">
       <div role="option" aria-checked="false" tabindex="-1">Arabic</div>
       <label><input type="checkbox" name="english" /> English</label>
+      <option aria-checked="false">French</option>
     </div>
+    <label><input type="checkbox" name="german" /> German</label>
     <script>
       // The page ticks an option of its list on a click, as a list it draws of its own parts does.
-      for (const option of document.querySelectorAll('[role="option"]'))
+      for (const option of document.querySelectorAll('[role="option"], option'))
         option.addEventListener("click", () => {
           const ticked = option.getAttribute("aria-checked") === "true";
           option.setAttribute("aria-checked", String(!ticked));

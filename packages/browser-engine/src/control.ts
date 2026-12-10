@@ -11,6 +11,7 @@ import type { Element as Control } from "./guard/act.ts";
 interface ControlNode {
   readonly nodeName: string;
   readonly form?: unknown;
+  readonly closest?: (selectors: string) => unknown;
 }
 
 /**
@@ -18,16 +19,19 @@ interface ControlNode {
  * autocomplete, placeholder and form.
  */
 export async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
-  const { tag, inForm } = await element.evaluate((node: ControlNode) => ({
+  const { tag, inForm, listed } = await element.evaluate((node: ControlNode) => ({
     tag: node.nodeName,
     // The form a control belongs to, by its form attribute or the form around it.
     inForm: node.form !== undefined && node.form !== null,
+    // A list it stands in now, as the page may move it into one after the read.
+    listed: (node.closest?.("[role=listbox], [role=combobox], [role=option]") ?? null) !== null,
   }));
   const type = await element.getAttribute("type");
   const autocomplete = await element.getAttribute("autocomplete");
   const placeholder = await element.getAttribute("placeholder");
   return {
     ...seen,
+    ...(listed ? { inList: true } : {}),
     tag,
     inForm,
     ...(type === null ? {} : { type }),
