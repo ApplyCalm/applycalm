@@ -62,7 +62,10 @@ export type ActRefusal =
   | "not_a_moving_key"
   /** A field only the person fills: a government ID, a date of birth, bank details or a password. */
   | "sensitive_field"
-  /** A key on an element that takes no focus, which would reach the element that has it. */
+  /**
+   * A key on an element other than a field, a list or a box the page builds in, or on one that does
+   * not hold the focus, which would pass the key to another element.
+   */
   | "not_focusable";
 
 export type ActDecision =
@@ -118,6 +121,10 @@ function decideKey(key: string): ActDecision | undefined {
   if (MOVING_KEYS.has(key)) return undefined;
   return pressesButton(key) ? NEEDS_HUMAN : refuse("not_a_moving_key");
 }
+
+// A key goes where the focus is. Only a field, a list or a box the page builds in holds it itself:
+// a frame, a body, a shadow host or a line of text can pass it to a field the read does not show.
+const KEY_TAGS = new Set(["input", "select", "textarea"]);
 
 // HTML reads a tag and its `type` without regard to case, and so does the guard.
 const tagOf = (element: Element): string => element.tag.toLowerCase();
@@ -198,7 +205,10 @@ function decideOnElement(
   context: ActContext,
 ): ActDecision {
   if (act.kind === "click") return decideClick(element, context.playbook);
-  const refused = act.kind === "press" ? decideKey(act.key) : fieldRefusal(act, element);
+  const refused =
+    act.kind === "press"
+      ? (decideKey(act.key) ?? (KEY_TAGS.has(tagOf(element)) ? undefined : refuse("not_focusable")))
+      : fieldRefusal(act, element);
   if (refused !== undefined) return refused;
   // Refused, not handed over, so the agent fills the rest first and then hands over once. An
   // upload sends a file of the folder and writes none of the agent's words, so its rules suffice.

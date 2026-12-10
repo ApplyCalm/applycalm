@@ -26,36 +26,50 @@ const ENGLISH = [
   /\bpass(?:word|code|phrase)\b/,
   /\b(?:date|day|month|year) of birth\b/,
   /\bbirth ?(?:date|day|month|year)\b/,
-  /\bd\.? ?o\.? ?b\b/,
+  /\bd(?:\.?o\.?b|\.? o\.? b)\b/,
   /\b(?:social security|social insurance|national insurance)\b/,
   /\b(?:ssn|itin|nino|ni number|qid|iqama)\b/,
-  /\bnational id(?:entity|entification)?\b/,
+  /\b(?:sin|tin) (?:number|no\.|#)/,
+  /\bwhen were you born\b/,
+  /\bnational (?:id(?:entity|entification)?|number)\b/,
+  /\bpersonal (?:id|identity|identification)\b/,
   /\b(?:government(?: issued)?|state|civil|emirates) id\b/,
-  /\btax(?:payer)? (?:id|identification|file)\b/,
-  /\b(?:identity|identification) (?:card|number|document)\b/,
+  /\btax(?:payer)? (?:id|identification|file|number|code|no\.|#)/,
+  /\b(?:identity|identification) (?:card|number|document|no\.|#)/,
   /(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job) )\bid (?:card|number|no\.|#)/,
   /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit)(?: document)? ?(?:number|num\b|nr\b|no\.|#)/,
   /\biban\b/,
   /\bbank(?:ing)? (?:account|details|information|info|name|code|branch)\b/,
   /\b(?:account|routing|card|transit) ?(?:number|num\b|nr\b|no\.|#)/,
-  /\b(?:account|card) ?holder\b/,
+  /(?<!\bgreen )\b(?:account|card) ?holder\b/,
   /\bname on (?:the )?card\b/,
   /\bcard expir/,
   /\bcard (?:security|verification)\b/,
   /\bsecurity code\b/,
   /\bsort code\b/,
-  /\bswift (?:code|number)\b(?! samples?\b)/,
   /\b(?:bsb|ifsc)\b/,
   /\b(?:credit|debit) card\b/,
-  /\b(?:cvv|cvc|cvn|csc)2?\b/,
+  /\b(?:card|atm|bank) pin\b|\bpin (?:number|no\.)/,
 ];
 
 // SIN and TIN are English words too, so they count only as the page writes them, in capitals.
 const CAPITALS = /\b(?:SIN|TIN)\b/;
 
-// BIC is a company's name too, so it counts in a short name or beside a bank's words.
-const BIC = /\bbic\b/;
-const BANK_WORDS = /\b(?:bank|iban|swift)/;
+// BIC, a SWIFT code and CSC name companies and code too, so each counts in a short name or beside
+// a bank's or a card's words.
+const SHORT_OR_BESIDE = [
+  { word: /\bbic\b/, beside: /\b(?:bank|iban|swift)/ },
+  {
+    word: /\bswift (?:code|number)\b(?! (?:samples?|snippets?|examples?)\b)/,
+    beside: /\b(?:bank|iban|bic)/,
+  },
+  { word: /\b(?:cvv|cvc|cvn|csc)2?\b/, beside: /\b(?:card|security|verification)/ },
+];
+// A short name has three words at most, leaving out what is in brackets and words of asking.
+const SHORT_WORDS = 3;
+const ASKING = /\b(?:please|enter|type|provide|your|the|a|an)\b/g;
+// A placeholder of more words is an instruction to the person, not the field's name.
+const PLACEHOLDER_WORDS = 6;
 
 // A name that ends in "no" asks for the number, as "Passport no (required)" does, but a "No" in a
 // group named "Passport" is an answer.
@@ -63,7 +77,10 @@ const OWN_NUMBER =
   /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|account|routing|card|transit|iban)(?: document)? no(?:$| \()/;
 
 // A short name, as "Number" under "Card" or "التاريخ" under "الميلاد", names the field with its
-// group's words, read either way round. "Number" under "Passport details" names the document's.
+// group's words, read either way round. A number, as "Number" under "Passport details" or "License
+// no" under "Driver's license", is the number of the document its group names.
+const NUMBER_NAME =
+  /^(?:number|num|no\.|nr\.?|#)$|^(?:licen[cs]e|document|permit|card) (?:number|num|no\.?|nr\.?|#)$|^(?:ال)?رقم$/;
 const SHORT_NAME =
   /^(?:number|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|expiry|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم)$/;
 const DOCUMENT =
@@ -84,8 +101,6 @@ const ARABIC = [
   "رمز المرور",
   "تاريخ الميلاد",
   "تاريخ ميلاد",
-  "رقم الهويه",
-  "رقم هويه",
   "رقم جواز",
   "رقم الجواز",
   "الرقم القومي",
@@ -138,6 +153,11 @@ const ARABIC = [
   "البيانات البنكيه",
   "بيانات بنكيه",
   "تفاصيل البنك",
+  "بيانات البنك",
+  "معلومات البنك",
+  "المعلومات البنكيه",
+  "معلومات بنكيه",
+  "متي ولدت",
   "اسم البنك",
   "اسم المصرف",
   "ايبان",
@@ -157,6 +177,9 @@ const ARABIC = [
   "انتهاء البطاقه",
   "صلاحيه البطاقه",
 ];
+
+// An ID's number, but for one an employer or a school gives, as "رقم هوية الموظف" is.
+const ARABIC_PATTERNS = [/رقم (?:ال)?هويه(?! (?:الموظف|الطالب|المرشح|المتقدم))/];
 
 // "رقم الرخصة" alone is a driving licence's number, and with more words a licence for work.
 const ARABIC_WHOLE = new Set(["رقم الرخصه"]);
@@ -212,15 +235,28 @@ function sensitiveToken(autocomplete: string): boolean {
     );
 }
 
+/** `plain` without what it holds in brackets. */
+const outsideBrackets = (plain: string): string =>
+  plain
+    .replaceAll(/\([^)]*\)/g, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+
+/** How many words `plain` has outside brackets, leaving out words of asking. */
+const wordCount = (plain: string): number =>
+  outsideBrackets(plain).replaceAll(ASKING, " ").split(" ").filter(Boolean).length;
+
 /** Whether `words` name a government ID, a date of birth, bank details or a password. */
 function asksForIt({ written, plain }: Words): boolean {
+  const short = wordCount(plain) <= SHORT_WORDS;
   return (
     ENGLISH.some((pattern) => pattern.test(plain)) ||
     OWN_NUMBER.test(plain) ||
     CAPITALS.test(written) ||
-    (BIC.test(plain) && (plain.split(" ").length <= 4 || BANK_WORDS.test(plain))) ||
+    SHORT_OR_BESIDE.some(({ word, beside }) => word.test(plain) && (short || beside.test(plain))) ||
     ARABIC.some((phrase) => plain.includes(phrase)) ||
-    ARABIC_WHOLE.has(plain)
+    ARABIC_PATTERNS.some((pattern) => pattern.test(plain)) ||
+    ARABIC_WHOLE.has(outsideBrackets(plain))
   );
 }
 
@@ -232,15 +268,15 @@ function choosesOnly({ role, tag }: FieldWords): boolean {
 
 /** Whether a short name of `own`, read with a group of `groups`, names the field. */
 function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean {
-  return own.some(
-    (name) =>
-      SHORT_NAME.test(name.plain) &&
-      groups.some(
-        (group) =>
-          asksForIt(joined(group, name)) ||
-          asksForIt(joined(name, group)) ||
-          DOCUMENT.test(group.plain),
-      ),
+  return (
+    own.some(
+      (name) =>
+        SHORT_NAME.test(name.plain) &&
+        groups.some((group) => asksForIt(joined(group, name)) || asksForIt(joined(name, group))),
+    ) ||
+    own.some(
+      (name) => NUMBER_NAME.test(name.plain) && groups.some((group) => DOCUMENT.test(group.plain)),
+    )
   );
 }
 
@@ -254,7 +290,11 @@ export function isSensitive(field: FieldWords): boolean {
   if (field.autocomplete !== undefined && sensitiveToken(field.autocomplete)) return true;
   const choice = choosesOnly(field);
   const name = wordsOf(field.name);
-  const own = field.placeholder === undefined ? [name] : [name, wordsOf(field.placeholder)];
+  const placeholder = field.placeholder === undefined ? undefined : wordsOf(field.placeholder);
+  const own =
+    placeholder === undefined || wordCount(placeholder.plain) > PLACEHOLDER_WORDS
+      ? [name]
+      : [name, placeholder];
   const groups = (field.groups ?? []).map(wordsOf);
   // A choice named by the question answers it, and so does a "Yes" in a group the question names.
   const answers = choice && ANSWER.test(name.plain);

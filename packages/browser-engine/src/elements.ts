@@ -42,19 +42,25 @@ function elementOf(line: string): { readonly ref?: string; readonly seen: Seen }
   return ref === undefined ? { seen } : { ref, seen };
 }
 
-// A group the read names, such as a fieldset's legend, a list, a region, a dialog, a table or a
-// combobox drawn of parts, names the elements under it too, as "Day" under "Date of birth", with a
-// ref or none. A line's depth is the spaces before its dash.
+// A group the read names names the elements under it too, as "Day" under "Date of birth", with a
+// ref or none: each role that ARIA 1.2 names from its author alone, never from what it holds, and
+// that holds fields. A row, a cell or a list's item is named from what it holds, so none counts.
+// A line's depth is the spaces before its dash.
 const GROUP_ROLES = new Set([
+  "alertdialog",
+  "combobox",
+  "dialog",
+  "form",
+  "grid",
   "group",
-  "radiogroup",
   "list",
   "listbox",
+  "radiogroup",
   "region",
-  "form",
-  "dialog",
+  "search",
   "table",
-  "combobox",
+  "tabpanel",
+  "treegrid",
 ]);
 
 interface OpenGroup {

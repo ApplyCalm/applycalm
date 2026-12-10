@@ -126,3 +126,32 @@ void test("a named group with no ref, a list, a region, a form, a dialog, a tabl
     e16: { role: "option", name: "1990", groups: ["Year of birth"] },
   });
 });
+
+void test("each role its author alone names that holds fields names them, and a row, a cell or a list's item, named from what it holds, does not", () => {
+  const tree = [
+    '- search "Passport lookup":',
+    '  - textbox "Number" [ref=e1]',
+    '- grid "Bank details":',
+    '  - row "Holder Number":',
+    '    - gridcell "Number":',
+    '      - textbox "Value" [ref=e2]',
+    '- tabpanel "Date of birth" [ref=e3]:',
+    '  - spinbutton "Year" [ref=e4]',
+    '- alertdialog "Card":',
+    '  - textbox "Number" [ref=e5]',
+    '- treegrid "Identity":',
+    '  - textbox "Number" [ref=e6]',
+    "- list:",
+    '  - listitem "Date of birth":',
+    '    - textbox "Nickname" [ref=e7]',
+  ].join("\n");
+  assert.deepEqual(seen(tree), {
+    e1: { role: "textbox", name: "Number", groups: ["Passport lookup"] },
+    e2: { role: "textbox", name: "Value", groups: ["Bank details"] },
+    e3: { role: "tabpanel", name: "Date of birth" },
+    e4: { role: "spinbutton", name: "Year", groups: ["Date of birth"] },
+    e5: { role: "textbox", name: "Number", groups: ["Card"] },
+    e6: { role: "textbox", name: "Number", groups: ["Identity"] },
+    e7: { role: "textbox", name: "Nickname" },
+  });
+});

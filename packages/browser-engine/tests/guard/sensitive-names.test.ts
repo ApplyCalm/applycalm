@@ -1,0 +1,179 @@
+// The short, marked and other names of the fields only the person fills, and the near words that
+// stay the agent's (README, ARCHITECTURE §4.4). Made-up labels only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
+
+const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
+
+/** The names of the fields of `fields` the guard leaves to the agent. */
+const agents = (fields: readonly FieldWords[]) =>
+  fields.filter((field) => !isSensitive(field)).map((field) => field.name);
+
+/** The names of the fields of `fields` the guard keeps for the person. */
+const persons = (fields: readonly FieldWords[]) =>
+  fields.filter((field) => isSensitive(field)).map((field) => field.name);
+
+void test("a short name read with its group's name, either way round, names the field's number", () => {
+  assert.deepEqual(
+    agents([
+      named("Number", { groups: ["Card"] }),
+      named("Number", { groups: ["Payment card"] }),
+      named("Number", { groups: ["Account"] }),
+      named("Number", { groups: ["Routing"] }),
+      named("ID", { groups: ["Tax"] }),
+      named("ID", { groups: ["National"] }),
+      named("Date", { groups: ["Birth"] }),
+      named("Year", { role: "combobox", tag: "select", groups: ["Birth"] }),
+      named("Code", { groups: ["Sort"] }),
+      named("التاريخ", { groups: ["الميلاد"] }),
+      named("رقم", { groups: ["الحساب"] }),
+      named("Value", { placeholder: "Number", groups: ["Passport"] }),
+      named("Number", { groups: ["Identification"] }),
+      named("Number", { groups: ["Identity"] }),
+      named("Number", { groups: ["ID"] }),
+      named("Licence no", { groups: ["Driving licence"] }),
+      named("License number", { groups: ["Driver's license"] }),
+      named("License #", { groups: ["Driver's license"] }),
+      named("Document number", { groups: ["Passport"] }),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([
+      named("Number", { groups: ["Phone"] }),
+      named("Date", { groups: ["Start"] }),
+      named("ID", { groups: ["Employee"] }),
+      named("Code", { groups: ["Promo"] }),
+      named("Year", { groups: ["Graduation"] }),
+      named("Name", { groups: ["Passport"] }),
+      named("Date", { groups: ["Passport details"] }),
+      named("License number", { groups: ["Nursing"] }),
+    ]),
+    [],
+  );
+});
+
+void test("a BIC, a SWIFT code or a CVV in a short name or beside a bank's or a card's words is the person's, and a company or code of that name is the agent's", () => {
+  assert.deepEqual(
+    agents([
+      named("BIC (optional)", { autocomplete: "off" }),
+      named("Bank BIC"),
+      named("BIC (SWIFT)"),
+      named("Bank identifier code (BIC)"),
+      named("Please enter your bank's BIC"),
+      named("BIC (8 or 11 characters)"),
+      named("Your BIC"),
+      named("SWIFT code (optional)"),
+      named("Card CVV"),
+      named("CVC code"),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([
+      named("Why do you want to work at BIC?"),
+      named("How did you hear about BIC?"),
+      named("Have you worked at CSC?"),
+      named("Link to Swift code"),
+      named("Share a Swift code snippet"),
+    ]),
+    [],
+  );
+});
+
+void test("the short and marked forms of those names are the person's, and an ID an employer gives and a tin in a question are the agent's", () => {
+  assert.deepEqual(
+    agents([
+      named("D/O/B"),
+      named("D-O-B"),
+      named("Passport No (required)"),
+      named("Account No (10 digits)"),
+      named("Routing No (9 digits)"),
+      named("Card No (16 digits)"),
+      named("Transit no"),
+      named("Transit no *"),
+      named("Passport document no"),
+      named("ID No."),
+      named("ID #"),
+      named("Account num"),
+      named("Card num"),
+      named("Card security code"),
+      named("Bank code"),
+      named("Bank branch"),
+      named("Your TIN"),
+      named("Tax identification number (TIN)"),
+      named("Identity No."),
+      named("Personal ID"),
+      named("National Number"),
+      named("Passport No (optional)"),
+      named("Tax number"),
+      named("When were you born?"),
+      named("Sin number"),
+      named("Tin Number"),
+      named("Card PIN"),
+      named("PIN number"),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([
+      named("Application ID number"),
+      named("Requisition ID #"),
+      named("Job ID #"),
+      named("Reference ID no."),
+      named("Years of experience with tin plating", { role: "spinbutton" }),
+      named("Explain sin and cos in one line"),
+      named("How do B-trees work?"),
+      named("Green Card holder", { role: "radio", groups: ["Work authorization"] }),
+      named("Green Card holder?", { role: "combobox", tag: "select" }),
+      named("Cover letter", {
+        placeholder: "Please do not include your date of birth or bank details",
+      }),
+    ]),
+    [],
+  );
+});
+
+void test("Arabic names a card's expiry and holder, a civil ID, a bank's name and a birth date's part as English does", () => {
+  assert.deepEqual(
+    agents([
+      named("تاريخ انتهاء صلاحية البطاقة", { placeholder: "MM/YY", autocomplete: "off" }),
+      named("تاريخ انتهاء البطاقة"),
+      named("اسم حامل البطاقة"),
+      named("الاسم على البطاقة"),
+      named("بطاقة خصم"),
+      named("البطاقة البنكية"),
+      named("البطاقة المدنية"),
+      named("الرقم المدني"),
+      named("رقم سجل مدني"),
+      named("اسم البنك"),
+      named("اسم المصرف"),
+      named("اسم صاحب الحساب"),
+      named("سنة ميلادك"),
+      named("شهر ميلادك"),
+      named("يوم ميلادك"),
+      named("عام الميلاد"),
+      named("رقم قومي"),
+      named("رقم وطني"),
+      named("هوية مقيم"),
+      named("رقم رخصة القيادة"),
+      named("متى ولدت؟"),
+      named("المعلومات البنكية"),
+      named("بيانات البنك"),
+      named("رقم الرخصة (مطلوب)"),
+    ]),
+    [],
+  );
+  // A licence for work and the number of an address are the agent's, as they are in English.
+  assert.deepEqual(
+    persons([
+      named("رقم رخصة التمريض"),
+      named("رقم رخصة مزاولة المهنة"),
+      named("الرقم", { groups: ["عنوان الإقامة"] }),
+      named("الرقم", { groups: ["الرخصة المهنية"] }),
+      named("رقم هوية الموظف"),
+    ]),
+    [],
+  );
+});
