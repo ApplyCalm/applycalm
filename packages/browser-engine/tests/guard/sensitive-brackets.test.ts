@@ -1,4 +1,4 @@
-// The names of the fields only the person fills, from the council's ninth and tenth rounds: any
+// The names of the fields only the person fills, from the council's ninth to eleventh rounds: any
 // marks between a card and its name, a bracket left open in a group's name, an empty bracket, an
 // Arabic count, an Arabic licence and a held Arabic question that asks a name (README,
 // ARCHITECTURE §4.4). Made-up labels only.
@@ -113,6 +113,50 @@ void test("a report card's name, an employee's or a library's card with an empty
   );
 });
 
+void test("an Arabic count of a document's own digits with a pronoun, an article or a number after it, a card's name beside another script, a female asylum seeker's ID and a hint's mark after an unseen one are the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("رقم", { placeholder: "جواز السفر (عدد خاناته 9)" }),
+      named("رقم", { placeholder: "الهوية (عدد أرقامها 10)" }),
+      named("رقم", { placeholder: "الهوية (عدد 14 رقمًا)" }),
+      named("Number", { placeholder: "جواز السفر (عدد أرقامه 9)" }),
+      named("جواز السفر (عدد خاناته 9)", { placeholder: "رقم" }),
+      named("الرقم", { placeholder: "جواز السفر - عدد خاناته 9" }),
+      named("رقم", { placeholder: "جواز السفر (عدد حروفه 9)" }),
+      named("رقم", { placeholder: "بطاقة الإقامة (عدد خاناتها 10)" }),
+      named("رقم", { placeholder: "جواز السفر (العدد الإجمالي للخانات: 9)" }),
+      named("رقم", { placeholder: "جواز السفر (العدد: 9)" }),
+      named("رقم", { placeholder: "الهوية (العدد 14)" }),
+      named("رقم", { placeholder: "جواز السفر (بعدد 9)" }),
+      named("رقم", { placeholder: "جواز السفر (بالعدد 9)" }),
+      named("رقم", { placeholder: "جواز السفر، العدد 9" }),
+      named("رقم", { placeholder: "جواز السفر بعدد تسعة" }),
+      named("رقم", { placeholder: "جواز السفر (العدد الرتبي)" }),
+      named("رقم", { placeholder: "جواز السفر (العدد المكون من 9 خانات)" }),
+      named("رقم", { placeholder: "جواز السفر (بعدد 8 إلى 9 خانات)" }),
+      named("رقم", { placeholder: "جواز السفر (وعدد خاناته 9)" }),
+      named("رقم", { groups: ["الدفع (بيانات (()) البطاقة)"] }),
+      named("Card nameمطلوب", { role: "textbox", tag: "input" }),
+      named("بطاقةCard Name"),
+      named("Card Name必填"),
+      named("Card: Nameمطلوب"),
+      named("éCard* Name"),
+      named("Card: Name٣"),
+      named("الرقم على هوية طالبة اللجوء"),
+      named("الرقم على هوية طالبة لجوء"),
+      named("الرقم على هوية طالبي اللجوء"),
+      named("Document", {
+        tag: "textarea",
+        placeholder: "Passport number\u200B\u0301. Do not include spaces",
+      }),
+      named("بطاقة ا\u064A\u064E\u064F\u0650\u0651\u0654تمان"),
+      named("رقم رخصة سا\u064A\u0651\u0651\u0651\u0651\u0654ق"),
+      named("إجابة س\u0648\u064E\u064F\u0650\u0651\u0654ال الأمان"),
+    ]),
+    [],
+  );
+});
+
 /** The fewest milliseconds of three the guard takes to read `field`. */
 function timeOf(field: FieldWords): number {
   return Math.min(
@@ -161,9 +205,9 @@ void test("a pile of combining marks split by invisible marks is read about as f
   );
 });
 
-void test("a pile of marks that NFKC makes from other characters is read about as fast as as many letters", () => {
+void test("a pile of marks that NFKC makes from other characters, or that join a letter, is read about as fast as as many letters", () => {
   const letters = "ب".repeat(16_000);
-  for (const unit of ["ﾞ́", "ﾟّ", "ﾞ"]) {
+  for (const unit of ["ﾞ́", "ﾟّ", "ﾞ", "\u0654\u0655", "\u0653\u064E\u0654\u0655"]) {
     const pile = `ب${unit.repeat(16_000 / unit.length)}`;
     assert.ok(
       timeOf(named("Number", { groups: [`Notes: ${pile}`] })) <

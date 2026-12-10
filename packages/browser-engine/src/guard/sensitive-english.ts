@@ -52,7 +52,7 @@ export const ENGLISH = [
 // A card's name after any marks, read with the page's marks, since a school's report card and a
 // contact card are no bank's, but "Expense report: Card name" names a card after its mark.
 export const CARD_NAME =
-  /(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?|business|sim|green|greeting|report|contact)[ _\-‐‑‒–—])(?<![\p{L}\p{N}])card'?s?[^\p{L}\p{N}()]+name(?![\p{L}\p{N}])/u;
+  /(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?|business|sim|green|greeting|report|contact)[ _\-‐‑‒–—])(?<![a-z0-9])card'?s?[^\p{L}\p{N}()]+name(?![a-z0-9])/u;
 
 // SIN, TIN, NIN, UTR, A-Number and Swift are words or names of other things too, so they count
 // wherever the page writes them in capitals.
