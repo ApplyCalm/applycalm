@@ -237,6 +237,42 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
 }
 
 /**
+ * Acts on the consent page that Playwright would put into another element than the one named: an
+ * editable inside another, a box drawn as a form whose fields hide its own methods, and an unknown
+ * element whose tag reads "INPUT" in a file field's label. An act that fails gives its error.
+ */
+async function onElsewhere(reader: PageReader, tab: WebContents, page: string, folder: string) {
+  const scope = { folder, confirmedSites: [page], ended: new AbortController().signal };
+  const act = (step: Act) =>
+    actTab(reader, scope, step).then(
+      (answer): unknown => answer,
+      (cause: unknown) => (cause instanceof Error ? cause.message : String(cause)),
+    );
+  const inPage = (script: string): Promise<unknown> => tab.mainFrame.executeJavaScript(script);
+  // Each act, then what the field it could reach holds after it.
+  const elsewhere = [
+    await act({
+      kind: "type",
+      ref: await refOf(reader, "textbox", "Preferred name"),
+      text: "Rana",
+    }),
+    await inPage("document.querySelector(\"[aria-label='Passport number']\").textContent.trim()"),
+    await act({
+      kind: "check",
+      ref: await refOf(reader, "checkbox", "Send me job alerts"),
+      checked: false,
+    }),
+    await act({
+      kind: "upload",
+      ref: await refOf(reader, "img", "Portfolio file"),
+      path: "cv.pdf",
+    }),
+    await inPage('document.querySelector("[name=portfolio]").files[0]?.name ?? ""'),
+  ];
+  return { elsewhere };
+}
+
+/**
  * A choice made on a page that then sends its form to a new window (§4.5), and what it chose, then
  * another once the page has opened windows up to the tab limit.
  */
@@ -393,8 +429,12 @@ export async function actAsAgent(
   page: string,
   folder: string,
 ) {
-  const board = await onBoard(reader, tab, page, makeFolder(folder));
-  const consent = await onConsent(reader, tab, page, board.boardRef);
+  const application = makeFolder(folder);
+  const board = await onBoard(reader, tab, page, application);
+  const consent = {
+    ...(await onConsent(reader, tab, page, board.boardRef)),
+    ...(await onElsewhere(reader, tab, page, application)),
+  };
   const popup = {
     ...(await onPopupChoice(reader, tab, page)),
     ...(await onWheel(reader, tab, page)),

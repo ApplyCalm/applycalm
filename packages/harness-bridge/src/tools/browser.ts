@@ -144,6 +144,8 @@ const ACT_REFUSALS = {
     "ApplyCalm presses only Tab, an arrow key, Home, End or Escape. To change what a field holds, type its whole text: typing replaces it.",
   sensitive_field:
     "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields. When questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.",
+  acts_elsewhere:
+    "That act would land in another element than the one you named, as typing into a box drawn inside a label lands in the label's field. Name the field itself when the latest read shows it. When it does not, go on with the other fields, and when you hand over, tell the person to fill this one.",
   not_focusable:
     "Keys go only to a field the form holds itself, an input, a select list or a text area, while it holds the focus. A key on any other element, even one the read shows as a field or a choice, can pass to a field it does not show. Use type, select or check on it instead, or leave it.",
   persons_tab: PERSONS_TAB,
