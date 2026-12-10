@@ -26,15 +26,13 @@ const CARD = "4111 1111 1111 1111";
 const LEFT = "Please fill your date of birth, your password, your passport number and your card.";
 const UNFOCUSED =
   "That element takes no keyboard focus, so a key pressed on it would reach another element. Press keys only on a field, a list or a choice of the latest read.";
-// A key on the line of text, which takes no focus, while the year has it.
-const ARROW_ON_TEXT = {
+/** A key on the element the latest read names `name` with `role`, which takes no focus itself. */
+const arrowOn = (role: string, name: string) => ({
   name: "ac_browser_act",
-  arguments: {
-    action: { kind: "press", ref: { refOf: { role: "paragraph", name: "" } }, key: "ArrowUp" },
-  },
-};
+  arguments: { action: { kind: "press", ref: { refOf: { role, name } }, key: "ArrowUp" } },
+});
 const REFUSAL =
-  "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields and your questions. Once the rest is done, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
+  "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields. When a question is still to ask, ask it and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
 
 const Refused = Schema.Struct({
   isError: Schema.Literal(true),
@@ -44,6 +42,29 @@ const Refused = Schema.Struct({
 });
 const refusedWith = (reply: unknown) =>
   Schema.decodeUnknownSync(Refused)(reply).content[0].text.message;
+const Acted = Schema.Struct({ structuredContent: Schema.Struct({ acted: Schema.Literal(true) }) });
+/** "acted" for an act the tab took, else the refusal's words. */
+const outcomeOf = (reply: unknown) => (Schema.is(Acted)(reply) ? "acted" : refusedWith(reply));
+
+const TURN = {
+  calls: [
+    read,
+    type("First name", "Rana"),
+    // Each Tab puts the focus in a field of the date of birth: the year, then a month in a shadow
+    // root, then a month in a frame. The key after it lands on what does not hold the focus.
+    press("First name", "Tab"),
+    arrowOn("paragraph", ""),
+    choose("Day", "14"),
+    type("Secret", SECRET),
+    type("Number", PASSPORT),
+    type("Card", CARD),
+    press("Last name", "Tab"),
+    arrowOn("group", "Extra"),
+    press("City", "Tab"),
+    arrowOn("iframe", ""),
+    handoff("sensitive_field", LEFT),
+  ],
+};
 
 /** Every file under `folder` but `except`, the deepest last. */
 const filesUnder = (folder: string, except: string): string[] =>
@@ -54,39 +75,36 @@ const filesUnder = (folder: string, except: string): string[] =>
   });
 
 void test(
-  "while it fills, the agent types a first name, and a date of birth, a password, a passport's number, a card's number and a key that would reach the year are refused",
+  "while it fills, the agent types a first name, and a date of birth, a password, a passport's number, a card's number and keys that would reach a field past a line of text, a shadow root or a frame are refused",
   LIMIT,
   async () => {
-    const turn = {
-      calls: [
-        read,
-        type("First name", "Rana"),
-        press("First name", "Tab"),
-        ARROW_ON_TEXT,
-        choose("Day", "14"),
-        type("Secret", SECRET),
-        type("Number", PASSPORT),
-        type("Card", CARD),
-        handoff("sensitive_field", LEFT),
-      ],
-    };
-    const app = await appWith("fill-person-fields", "en", turnsIn("en", FORM, [turn]));
+    const app = await appWith("fill-person-fields", "en", turnsIn("en", FORM, [TURN]));
     const say = messagesOf("en");
     try {
       const { page } = app;
       await toFill(page, say, FORM, "handoff");
       await shown(page.getByText(LEFT));
-      const [typed, tabbed, ...refused] = heard(app.userData, "ac_browser_act");
-      const tab = tabPage(app, FORM);
-      const values = await tab.evaluate(() =>
-        ["first", "year", "day", "secret", "passport", "card"].map(
+      const values = await tabPage(app, FORM).evaluate(() => [
+        ...["first", "year", "day", "secret", "passport", "card"].map(
           (name) => document.querySelector<HTMLInputElement>(`[name=${name}]`)?.value,
         ),
-      );
-      assert.deepEqual(values, ["Rana", "", "", "", "", ""]);
-      assert.notEqual(typed, undefined);
-      assert.notEqual(tabbed, undefined);
-      assert.deepEqual(refused.map(refusedWith), [UNFOCUSED, REFUSAL, REFUSAL, REFUSAL, REFUSAL]);
+        document.querySelector("#extra")?.shadowRoot?.querySelector("input")?.value,
+        document.querySelector("iframe")?.contentDocument?.querySelector("input")?.value,
+      ]);
+      assert.deepEqual(values, ["Rana", "", "", "", "", "", "", ""]);
+      assert.deepEqual(heard(app.userData, "ac_browser_act").map(outcomeOf), [
+        "acted",
+        "acted",
+        UNFOCUSED,
+        REFUSAL,
+        REFUSAL,
+        REFUSAL,
+        REFUSAL,
+        "acted",
+        UNFOCUSED,
+        "acted",
+        UNFOCUSED,
+      ]);
       // The agent's own script names the values; nothing ApplyCalm keeps or sends holds them.
       const kept = filesUnder(app.userData, fakeHarnessFile(app.userData)).filter((file) => {
         const bytes = readFileSync(file);

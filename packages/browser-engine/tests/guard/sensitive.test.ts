@@ -241,7 +241,7 @@ void test("an employer's own ID, a question naming a document as a choice, and w
       named("Number of passports held", { groups: ["Passport"] }),
       named("Number of years held", { groups: ["Driving licence"] }),
       named("Number of public repos", { groups: ["GitHub account"] }),
-      named("Do you have a valid ID card?", { role: "combobox" }),
+      named("Do you have a valid ID card?", { role: "combobox", tag: "select" }),
       named("Do you hold a valid identity document?", { role: "checkbox" }),
       named("Yes", { role: "radio", groups: ["Do you have a National Insurance number?"] }),
       named("نعم", { role: "radio", groups: ["هل لديك رقم هوية؟"] }),
@@ -252,7 +252,170 @@ void test("an employer's own ID, a question naming a document as a choice, and w
 
 void test("a question about such a number asked in a text box still goes to the person", () => {
   assert.deepEqual(
-    agents([named("Do you have a National Insurance number?", { role: "textbox" })]),
+    agents([
+      named("Do you have a National Insurance number?", { role: "textbox" }),
+      named("Do you have a National Insurance number?", { role: "combobox", tag: "input" }),
+      named("Do you have a National Insurance number?", { role: "combobox" }),
+    ]),
+    [],
+  );
+});
+
+void test("a choice that is no answer to a yes-or-no group, as a year, still goes to the person", () => {
+  assert.deepEqual(
+    agents([
+      named("Year", {
+        role: "combobox",
+        tag: "select",
+        groups: ["Could you confirm your date of birth?"],
+      }),
+      named("1990", { role: "radio", groups: ["Is this your year of birth?"] }),
+      named("Day", { role: "listbox", groups: ["Do you know your date of birth?"] }),
+    ]),
+    [],
+  );
+});
+
+void test("a choice that asks for the value politely is no yes-or-no question, and one about holding it is", () => {
+  const select = { role: "combobox", tag: "select" };
+  assert.deepEqual(
+    agents([
+      named("Can you select your birth year?", select),
+      named("Could you select your bank name?", select),
+      named("Would you confirm your date of birth?", select),
+      named("Do you mind sharing your date of birth?", select),
+      named("هل يمكنك اختيار سنة الميلاد؟", select),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([
+      named("Have you got a bank account?", select),
+      named("Do you currently hold a National Insurance number?", select),
+      named("هل تملك حساب بنكي؟", select),
+    ]),
+    [],
+  );
+});
+
+void test("a short name read with its group's name, either way round, names the field's number", () => {
+  assert.deepEqual(
+    agents([
+      named("Number", { groups: ["Card"] }),
+      named("Number", { groups: ["Payment card"] }),
+      named("Number", { groups: ["Account"] }),
+      named("Number", { groups: ["Routing"] }),
+      named("ID", { groups: ["Tax"] }),
+      named("ID", { groups: ["National"] }),
+      named("Date", { groups: ["Birth"] }),
+      named("Year", { role: "combobox", tag: "select", groups: ["Birth"] }),
+      named("Code", { groups: ["Sort"] }),
+      named("التاريخ", { groups: ["الميلاد"] }),
+      named("رقم", { groups: ["الحساب"] }),
+      named("Value", { placeholder: "Number", groups: ["Passport"] }),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([
+      named("Number", { groups: ["Phone"] }),
+      named("Date", { groups: ["Start"] }),
+      named("ID", { groups: ["Employee"] }),
+      named("Code", { groups: ["Promo"] }),
+      named("Year", { groups: ["Graduation"] }),
+    ]),
+    [],
+  );
+});
+
+void test("a BIC in a short name or beside a bank's words is the person's, and a company of that name is the agent's", () => {
+  assert.deepEqual(
+    agents([
+      named("BIC (optional)", { autocomplete: "off" }),
+      named("Bank BIC"),
+      named("BIC (SWIFT)"),
+      named("Bank identifier code (BIC)"),
+      named("Please enter your bank's BIC"),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([named("Why do you want to work at BIC?"), named("How did you hear about BIC?")]),
+    [],
+  );
+});
+
+void test("the short and marked forms of those names are the person's, and an ID an employer gives and a tin in a question are the agent's", () => {
+  assert.deepEqual(
+    agents([
+      named("D/O/B"),
+      named("D-O-B"),
+      named("Passport No (required)"),
+      named("Account No (10 digits)"),
+      named("Routing No (9 digits)"),
+      named("Card No (16 digits)"),
+      named("Transit no"),
+      named("Transit no *"),
+      named("Passport document no"),
+      named("ID No."),
+      named("ID #"),
+      named("Account num"),
+      named("Card num"),
+      named("Card security code"),
+      named("Bank code"),
+      named("Bank branch"),
+      named("Your TIN"),
+      named("Tax identification number (TIN)"),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([
+      named("Application ID number"),
+      named("Requisition ID #"),
+      named("Job ID #"),
+      named("Reference ID no."),
+      named("Years of experience with tin plating", { role: "spinbutton" }),
+      named("Explain sin and cos in one line"),
+    ]),
+    [],
+  );
+});
+
+void test("Arabic names a card's expiry and holder, a civil ID, a bank's name and a birth date's part as English does", () => {
+  assert.deepEqual(
+    agents([
+      named("تاريخ انتهاء صلاحية البطاقة", { placeholder: "MM/YY", autocomplete: "off" }),
+      named("تاريخ انتهاء البطاقة"),
+      named("اسم حامل البطاقة"),
+      named("الاسم على البطاقة"),
+      named("بطاقة خصم"),
+      named("البطاقة البنكية"),
+      named("البطاقة المدنية"),
+      named("الرقم المدني"),
+      named("رقم سجل مدني"),
+      named("اسم البنك"),
+      named("اسم المصرف"),
+      named("اسم صاحب الحساب"),
+      named("سنة ميلادك"),
+      named("شهر ميلادك"),
+      named("يوم ميلادك"),
+      named("عام الميلاد"),
+      named("رقم قومي"),
+      named("رقم وطني"),
+      named("هوية مقيم"),
+      named("رقم رخصة القيادة"),
+    ]),
+    [],
+  );
+  // A licence for work and the number of an address are the agent's, as they are in English.
+  assert.deepEqual(
+    persons([
+      named("رقم رخصة التمريض"),
+      named("رقم رخصة مزاولة المهنة"),
+      named("الرقم", { groups: ["عنوان الإقامة"] }),
+      named("الرقم", { groups: ["الرخصة المهنية"] }),
+    ]),
     [],
   );
 });

@@ -132,7 +132,7 @@ const ACT_REFUSALS = {
   not_a_moving_key:
     "ApplyCalm presses only Tab, an arrow key, Home, End or Escape. To change what a field holds, type its whole text: typing replaces it.",
   sensitive_field:
-    "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields and your questions. Once the rest is done, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.",
+    "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields. When a question is still to ask, ask it and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.",
   not_focusable:
     "That element takes no keyboard focus, so a key pressed on it would reach another element. Press keys only on a field, a list or a choice of the latest read.",
   persons_tab: PERSONS_TAB,
