@@ -275,6 +275,9 @@ void test("the fill prompt fills the other fields and asks its questions before 
   assert.ok((handedOver[0] ?? -1) > prompt.indexOf("8. When every field you can fill is filled"));
   assert.match(prompt, /7\. When a required field other than the person's own is still empty, ask/);
   assert.match(prompt, /and the CV is attached where the form takes one, call ac_handoff/);
+  // A page with a person's field and a Next button is handed over once, for both.
+  assert.match(prompt, /with button_needs_human when no field on it is the person's/);
+  assert.match(prompt, /naming those fields and any button such as Next they press after them/);
 });
 
 void test("the fill prompt asks for the form's playbook once it read the tab, and its own steps hold over it", () => {

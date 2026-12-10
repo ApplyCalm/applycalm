@@ -247,3 +247,54 @@ void test("a group's bracket, a dotless no, a card's expiry and Arabic's securit
     [],
   );
 });
+
+void test("other short forms and countries' names of an ID's or an account's number and an Arabic number of yours are the person's, and a social account's or an employee card's number is the agent's", () => {
+  assert.deepEqual(
+    agents([
+      named("Passport no, if any"),
+      named("Passport no?"),
+      named("ID No:"),
+      named("رقم هويتك"),
+      named("أدخل رقم هويتك الوطنية"),
+      named("رقم إقامتك"),
+      named("رقم بطاقتك"),
+      named("رقم رخصتك"),
+      named("رقم تصريح الإقامة"),
+      named("SWIFT code of your branch"),
+      named("SWIFT code if outside the US"),
+      named("Name of bank"),
+      named("Bank A/C number"),
+      named("A/C No."),
+      named("Acct #"),
+      named("Routing/ABA number"),
+      named("ABA number"),
+      named("DL Number"),
+      named("Driver's Lic. #"),
+      named("NRIC No."),
+      named("NRIC/FIN"),
+      named("IC No."),
+      named("HKID No."),
+      named("Aadhaar Number"),
+      named("PAN Number"),
+      named("PPS Number"),
+      named("PAN card"),
+      named("Name on credit card"),
+      named("Credit card"),
+      named("Credit card details"),
+      named("Tax code"),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([
+      named("Have you done security code review?"),
+      named("Experience with the tax code"),
+      named("Number", { groups: ["Twitter account"] }),
+      named("Number", { groups: ["Employee card"] }),
+      named("Number", { groups: ["Library card"] }),
+      named("Name", { groups: ["Apply for Credit Card Risk Analyst"] }),
+      named("رقم رخصتك المهنية"),
+    ]),
+    [],
+  );
+});

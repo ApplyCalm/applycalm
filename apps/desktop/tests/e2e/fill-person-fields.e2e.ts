@@ -25,7 +25,7 @@ const PASSPORT = "K7731905";
 const CARD = "4111 1111 1111 1111";
 const LEFT = "Please fill your date of birth, your password, your passport number and your card.";
 const UNFOCUSED =
-  "Keys go only to a field of the form that holds the focus itself: a text field, a list, a box or a choice. A key on any other element can pass to a field it does not show. Press keys only on such a field of the latest read.";
+  "Keys go only to a field the form holds itself, an input, a select list or a text area, while it holds the focus. A key on any other element, even one the read shows as a field or a choice, can pass to a field it does not show. Use type, select or check on it instead, or leave it.";
 /** A key on the element the latest read names `name` with `role`, which is no field of the form. */
 const arrowOn = (role: string, name: string) => ({
   name: "ac_browser_act",
