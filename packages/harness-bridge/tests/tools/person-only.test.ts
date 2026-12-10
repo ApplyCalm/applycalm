@@ -74,31 +74,35 @@ void test("ac_qa_lookup leaves out each saved question too long to read and read
     assert.deepEqual(await looked(server, ""), [[start, "From 1 March"]]);
   }));
 
+/** `letter` and `at` inside 45 brackets, as a part of a question that reaches the units fast. */
+const deep = (letter: string, at: number) => `${letter}${"(".repeat(45)}${at}${")".repeat(45)}`;
+
 void test("ac_qa_lookup reads on past a saved question refused for its units within the 1 s", () =>
   withFill(async ({ server, folder, other }) => {
+    // Its deep brackets reach the units in a small part of the 1 s, so a slower computer reads
+    // on past it too; given 60 s, it is refused for its units alone.
     const marks = String.fromCharCode(0xad, 0x301);
-    const line = (at: number) =>
-      "a b c d e f g h i j k l m n o p"
-        .split(" ")
-        .map((letter) => `${letter}(${at % 10})`)
-        .join(":") + marks;
-    const units = Array.from({ length: 11 }, (_, at) => line(at)).join("\n");
-    assert.equal(personOnly({ question: units }), "long");
-    const topics = ["notice you must give", "handover you would plan", "holiday you have booked"];
-    const start = [
-      "When could you start?",
-      ...Array.from(
-        { length: 20 },
-        (_, at) => `Tell us about the ${topics[at % 3] ?? ""} (${at}).`,
-      ),
-    ].join("\n");
-    await saved(folder, other, "Notice period", "4 weeks");
+    const units = [0, 1]
+      .map(
+        (at) =>
+          `${"a b c d e f g h"
+            .split(" ")
+            .map((letter) => deep(letter, at))
+            .join(":")}${marks}`,
+      )
+      .join("\n");
+    assert.equal(personOnly({ question: units }, 60_000), "long");
+    const notices = Array.from(
+      { length: 40 },
+      (_, at) => `tell us about the notice you must give ${at}`,
+    );
+    const start = `When could you start? ${notices.join(", ")}.`;
+    assert.ok(start.length > units.length);
+    // No other test reads "Relocation", so it is read first and the units question after it.
+    await saved(folder, other, "Relocation", "Yes, within the UK");
     await saved(folder, other, units, "Made a sample report.");
     await saved(folder, other, start, "From 1 March");
     const found = await looked(server, "");
     assert.equal(found.length, 2);
-    assert.deepEqual(
-      new Set(found.map(([question]) => question)),
-      new Set(["Notice period", start]),
-    );
+    assert.deepEqual(new Set(found.map(([question]) => question)), new Set(["Relocation", start]));
   }));
