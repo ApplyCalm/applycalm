@@ -96,13 +96,15 @@ async function resolve(act: Act, folder: string): Promise<Resolved | Unresolved>
  */
 interface PageNode {
   readonly nodeName: string;
+  /** The document or shadow root the node is in, which tells the element that has the focus. */
+  readonly getRootNode: () => object;
   readonly form?: unknown;
   readonly options?: ArrayLike<{ readonly value: string; readonly label: string }>;
 }
 
 /**
  * What the guard reads of an element: the read's role, name and groups, and its tag, type,
- * autocomplete and form.
+ * autocomplete, placeholder and form.
  */
 async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
   const { tag, inForm } = await element.evaluate((node: PageNode) => ({
@@ -112,12 +114,14 @@ async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
   }));
   const type = await element.getAttribute("type");
   const autocomplete = await element.getAttribute("autocomplete");
+  const placeholder = await element.getAttribute("placeholder");
   return {
     ...seen,
     tag,
     inForm,
     ...(type === null ? {} : { type }),
     ...(autocomplete === null ? {} : { autocomplete }),
+    ...(placeholder === null ? {} : { placeholder }),
   };
 }
 
@@ -159,8 +163,17 @@ async function perform(
   if (act.kind === "select") return choose(element, control, act.option, ended);
   if (act.kind === "type") await element.fill(act.text, timeout);
   else if (act.kind === "check") await element.setChecked(act.checked, timeout);
-  else if (act.kind === "press") await element.press(act.key, timeout);
-  else if (act.kind === "upload") await element.setInputFiles(act.path, timeout);
+  else if (act.kind === "press") {
+    // A key goes where the focus is, so one on an element that takes no focus would reach the
+    // element that has it, perhaps a field only the person fills.
+    await element.focus();
+    const focused = await element.evaluate((node: PageNode) => {
+      const root = node.getRootNode();
+      return "activeElement" in root && root.activeElement === node;
+    });
+    if (!focused) return { refused: "not_focusable" };
+    await element.press(act.key, timeout);
+  } else if (act.kind === "upload") await element.setInputFiles(act.path, timeout);
   // ApplyCalm reads no playbook yet, so the guard allows no click.
   else return { handoff: "button_needs_human" };
   return ACTED;

@@ -56,7 +56,7 @@ const BrowserAction = Schema.Union([
 // The page changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserAct = Tool.make("ac_browser_act", {
   description:
-    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a list by its value or label; check, a box or a choice, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button; press, a key that moves between fields or options on an element: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: a click, and a key that can press a button, such as Enter or Space, go to the person. ApplyCalm does not choose in a list the page draws itself: fill the other fields, and name that list when you hand over. ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: fill the other fields, and give those to the person with ac_handoff, sensitive_field. Acts on a field happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a ref the latest read does not show, and on an element that does not take that act.",
+    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a list by its value or label; check, a box or a choice, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button; press, a key that moves between fields or options on an element that takes focus: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: a click, and a key that can press a button, such as Enter or Space, go to the person. ApplyCalm does not choose in a list the page draws itself: fill the other fields, and name that list when you hand over. ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: fill the other fields, and leave those to the person. Acts on a field happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a ref the latest read does not show, and on an element that does not take that act.",
   parameters: Schema.Struct({ action: BrowserAction }),
   success: Schema.Struct({ acted: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -132,9 +132,19 @@ const ACT_REFUSALS = {
   not_a_moving_key:
     "ApplyCalm presses only Tab, an arrow key, Home, End or Escape. To change what a field holds, type its whole text: typing replaces it.",
   sensitive_field:
-    "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields, then call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.",
+    "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields and your questions. Once the rest is done, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.",
+  not_focusable:
+    "That element takes no keyboard focus, so a key pressed on it would reach another element. Press keys only on a field, a list or a choice of the latest read.",
   persons_tab: PERSONS_TAB,
 } as const;
+
+// A turn with no ac_handoff, as the one a job link starts, leaves those fields to the person.
+const SENSITIVE_KEPT =
+  "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with your task, and leave that field to the person.";
+
+/** The words for an act refused for `reason`, to the agent of a turn that `handsOver` or not. */
+export const actRefusal = (reason: keyof typeof ACT_REFUSALS, handsOver: boolean): string =>
+  reason === "sensitive_field" && !handsOver ? SENSITIVE_KEPT : ACT_REFUSALS[reason];
 
 const HANDOFFS = {
   button_needs_human:
@@ -155,7 +165,7 @@ const POSTED_HANDED_OVER =
 /** What the act did, or why it did not, in words for the agent of a turn that `handsOver` or not. */
 function acted(result: ActResult, handsOver: boolean) {
   if ("acted" in result) return Effect.succeed(result);
-  if ("refused" in result) return Effect.fail({ message: ACT_REFUSALS[result.refused] });
+  if ("refused" in result) return Effect.fail({ message: actRefusal(result.refused, handsOver) });
   if ("pagePosted" in result)
     return Effect.fail({ message: handsOver ? POSTED_HANDED_OVER : PAGE_POSTED });
   if (handsOver && "handoff" in result && result.handoff === "button_needs_human")

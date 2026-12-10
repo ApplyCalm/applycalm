@@ -130,3 +130,129 @@ void test("a field that only comes near those words is the agent's to fill", () 
     [],
   );
 });
+
+void test("a government ID, a birth date's part and bank details go to the person by their other common names", () => {
+  assert.deepEqual(
+    agents([
+      named("Government ID"),
+      named("Government-issued ID"),
+      named("State ID number"),
+      named("Civil ID"),
+      named("Emirates ID"),
+      named("Iqama number"),
+      named("QID"),
+      named("SIN"),
+      named("NI number"),
+      named("TIN"),
+      named("Passport document number"),
+      named("Birth month"),
+      named("Birth year"),
+      named("Bank name"),
+      named("Account holder name"),
+      named("Cardholder name"),
+      named("Name on card"),
+      named("Card expiration date"),
+      named("CVV2"),
+      named("BSB number"),
+      named("IFSC code"),
+      named("Transit number"),
+      named("Verification code", { autocomplete: "one-time-code" }),
+    ]),
+    [],
+  );
+});
+
+void test("a required mark, a bare no, a hyphen or a direction mark leaves the words the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("Passport No *"),
+      named("Passport No:"),
+      named("Residence permit no"),
+      named("Account no"),
+      named("Card no *"),
+      named("Routing no"),
+      named("Account#"),
+      named("Date-of-birth"),
+      named("National-ID"),
+      named("Tax-ID"),
+      named("Sort-code"),
+      named("تاريخ‏ الميلاد"),
+    ]),
+    [],
+  );
+});
+
+void test("a bare number under a group that names a document is its number, in English and Arabic", () => {
+  assert.deepEqual(
+    agents([
+      named("Number", { groups: ["Passport details"] }),
+      named("No.", { groups: ["Driving licence"] }),
+      named("الرقم", { groups: ["جواز السفر"] }),
+      named("رقم", { groups: ["رخصة القيادة"] }),
+      named("الرقم", { groups: ["الإقامة"] }),
+      named("Number", { placeholder: "Passport number" }),
+    ]),
+    [],
+  );
+});
+
+void test("the Arabic names of the same fields are the person's as the English ones are", () => {
+  assert.deepEqual(
+    agents([
+      named("سنة الميلاد"),
+      named("شهر الميلاد"),
+      named("يوم الميلاد"),
+      named("تاريخ الولادة"),
+      named("الهوية الوطنية"),
+      named("بطاقة الهوية"),
+      named("الهوية الإماراتية"),
+      named("رقم الرخصة"),
+      named("الرقم الضريبي"),
+      named("التأمينات الاجتماعية"),
+      named("رقم التأمين الاجتماعي"),
+      named("كلمة سر"),
+      named("الرقم السري"),
+      named("رمز سري"),
+      named("حساب بنكي"),
+      named("حساب مصرفي"),
+      named("البيانات البنكية"),
+      named("تفاصيل البنك"),
+      named("بطاقة ائتمان"),
+      named("بطاقة الائتمان"),
+      named("رمز السويفت"),
+      named("آي بان"),
+    ]),
+    [],
+  );
+});
+
+void test("an employer's own ID, a question naming a document as a choice, and words across a group are the agent's", () => {
+  assert.deepEqual(
+    persons([
+      named("Employee ID number"),
+      named("Student ID number"),
+      named("Candidate ID number"),
+      named("Referral ID number"),
+      named("Why do you want to work at BIC?"),
+      named("How did you hear about BIC?"),
+      named("Swift code sample"),
+      named("Link to Swift code samples"),
+      named("Nursing license no"),
+      named("Number of passports held", { groups: ["Passport"] }),
+      named("Number of years held", { groups: ["Driving licence"] }),
+      named("Number of public repos", { groups: ["GitHub account"] }),
+      named("Do you have a valid ID card?", { role: "combobox" }),
+      named("Do you hold a valid identity document?", { role: "checkbox" }),
+      named("Yes", { role: "radio", groups: ["Do you have a National Insurance number?"] }),
+      named("نعم", { role: "radio", groups: ["هل لديك رقم هوية؟"] }),
+    ]),
+    [],
+  );
+});
+
+void test("a question about such a number asked in a text box still goes to the person", () => {
+  assert.deepEqual(
+    agents([named("Do you have a National Insurance number?", { role: "textbox" })]),
+    [],
+  );
+});

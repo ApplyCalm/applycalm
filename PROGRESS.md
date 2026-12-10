@@ -175,7 +175,7 @@ Now: GitHub Actions has run nothing since 2026-12-07 19:15 UTC, so nothing is pu
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
 162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
 163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
-164. Find why `probeCodexOverview reports missing…` in `codex-settings.test.ts` ran out its 20 seconds twice in the commit hook on 2026-12-09, at loads of 65 and 7. It passed alone in half a second, and in the checks before and after.
+164. Find why `probeCodexOverview reports missing…` in `codex-settings.test.ts` ran out its 20 seconds twice in the commit hook on 2026-12-09, at loads of 65 and 7, and once on 2026-12-10 at a load of 12. It passed alone in half a second, and in the checks before and after.
 165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
 166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install words on an added account's page.
@@ -186,6 +186,8 @@ Now: GitHub Actions has run nothing since 2026-12-07 19:15 UTC, so nothing is pu
 172. Match a confirmed host's scheme and port too: a fill's moves and layer 6 match its name alone (council of `fill-stays-on-site`).
 173. Unconfirm a host when the person answers No to a later site card on it: today the host stays confirmed for typing and the fill (council of `fill-stays-on-site`, older than it).
 174. Fit the browser pane's tab strip and bar to the window's 400 px minimum width, where the design review finds them past their edges (seen on `fill-stays-on-site`).
+175. Keep what the person typed in a field only they fill out of the agent's later reads: a read shows each field's value, a password's too (council of `person-fields`, older than it).
+176. Refuse an `ac_ask_user` question that asks for a government ID, a date of birth, bank details or a password (`person-fields`).
 
 ## Questions
 
