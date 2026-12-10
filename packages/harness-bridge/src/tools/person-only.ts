@@ -11,23 +11,27 @@ export type Refusal = "question" | "draft" | "long";
 const STATUS =
   /\*|[([{]\s*(?:required|optional|select one|choose one|yes\s*\/\s*no|yes or no|مطلوب|اختياري|إلزامي|الزامي)\s*[)\]}]/giu;
 
-// A list's mark before a line, a bullet, a number, a letter or i to x, as "• Number" and "1. Number"
-// name a list's "Number". "CVV." and "DL)" are no such mark, as they name the field.
+// A list's mark before a line, a bullet, a number, a letter or i to x, as "• Number", "1. Number"
+// and "أ- الرقم" name a list's "Number". "CVV." and "DL)" are no such mark, as they name the field.
 const LISTED =
-  /^(?:[-–—‐‑‒―•◦▪▫●○■□►▸▹‣⁃∙·➤➢→⇒✓✔✗✘☐☑☒+~>]+\s*|(?:(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p{Nd}+)*[.):\-–]?|\p{Nd}+(?:\.\p{Nd}+)+[.):\-–]?|\p{Nd}+[.):\-–]|(?:i{1,3}|iv|vi{0,3}|ix|x|\p{L})[.)])\s+)/iu;
+  /^(?:[-–—‐‑‒―•◦▪▫●○■□►▸▹‣⁃∙·➤➢→⇒✓✔✗✘☐☑☒+~>]+\s*|(?:(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p{Nd}+)*[.):\-–]?|\p{Nd}+(?:\.\p{Nd}+)+[.):\-–]?|\p{Nd}+[.):\-–]|(?:i{1,3}|iv|vi{0,3}|ix|x|\p{L})[.)]|\p{L}[-–])\s+)/iu;
 const unlisted = (line: string): string =>
   [1, 2, 3].reduce((rest) => rest.replace(LISTED, ""), line);
 
-/** The lines of `text`, with a form's marks and a list's left out, each run of spaces as one. */
-const linesOf = (text: string): string[] =>
+/** A line with a list's marks left out, and with them as written. */
+type MarkedLine = { readonly text: string; readonly marked: string };
+
+/** The lines of `text`, with a form's marks left out and each run of spaces as one. */
+const linesOf = (text: string): MarkedLine[] =>
   text
     .replaceAll(STATUS, " ")
     .split(/\r\n?|[\n\u0085\u2028\u2029]/u)
-    .map((line) => unlisted(line.replaceAll(/\s+/gu, " ").trim()))
-    .filter((line) => line !== "");
+    .map((line) => line.replaceAll(/\s+/gu, " ").trim())
+    .map((marked) => ({ text: unlisted(marked), marked }))
+    .filter((line) => line.text !== "");
 
 /** The lines of `text` with one form of each letter and no invisible mark. */
-const cleanLines = (text: string): string[] =>
+const cleanLines = (text: string): MarkedLine[] =>
   linesOf(text.normalize("NFKC").replaceAll(/\p{Cf}/gu, ""));
 
 /**
@@ -44,11 +48,19 @@ const signsFolded = (text: string): string =>
  * The lines of `text` as written and as clean, as the guard reads an invisible mark inside a word
  * its own way, which the clean lines lose.
  */
-function formsOf(text: string): string[][] {
+function formsOf(text: string): MarkedLine[][] {
   const written = linesOf(signsFolded(text));
   const clean = cleanLines(text);
-  return written.join("\n") === clean.join("\n") ? [clean] : [clean, written];
+  return JSON.stringify(written) === JSON.stringify(clean) ? [clean] : [clean, written];
 }
+
+/** The texts of `lines`, with their list's marks left out, or with them. */
+const textsOf = (lines: readonly MarkedLine[], marked = false): string[] =>
+  lines.map((line) => (marked ? line.marked : line.text));
+
+/** The list's marks before `line`, as "1." or "D. O." of "D. O. B.". */
+const markOf = ({ text, marked }: MarkedLine): string =>
+  marked.slice(0, marked.length - text.length).trim();
 
 // Arabic's short vowels and its tatweel after an Arabic letter, which a writer may add to a word
 // and which change no word.
@@ -296,20 +308,37 @@ const piecesAsk = (
     ),
   );
 
+// A list's mark may name a field with its line's words, as "D. O. B." does, so the question is read
+// with its marks too, as a list's name and a field's, and each line that had one as a field's name.
+function marksAsk(lines: readonly MarkedLine[], { read, check }: Reading): boolean {
+  const marked = lines.filter(({ text, marked: line }) => line !== text);
+  if (marked.length === 0) return false;
+  const whole = textsOf(lines, true).join("\n");
+  return (
+    check({ role: "combobox", tag: "select", name: whole }) ||
+    read(whole, []) ||
+    marked.some(({ marked: line }) => read(line, []))
+  );
+}
+
 // The guard reads the question as the name of a list, and each line under the lines before it,
-// unless the question is held, as a field's name; and each piece of a line under the rest.
-function questionAsks(lines: readonly string[], held: boolean, { read, check }: Reading): boolean {
-  const text = lines.join("\n");
+// unless the question is held, as a field's name; and each piece of a line under the rest. A held
+// question's mark is read as a name alone, as "D. O. B." before "Do you have one?".
+function questionAsks(lines: readonly MarkedLine[], held: boolean, reading: Reading): boolean {
+  const { read, check } = reading;
+  const texts = textsOf(lines);
+  const text = texts.join("\n");
   if (check({ role: "combobox", tag: "select", name: text })) return true;
   const linesAsk = (line: string, at: number): boolean => {
-    const above = before(lines, at);
+    const above = before(texts, at);
     const pieces = piecesOf(line);
     return (
       readsSensitive(line, above, read) ||
       piecesAsk(pieces, pieces, [...above, ...above.flatMap(piecesOf)], read)
     );
   };
-  return !held && (read(text, []) || lines.some(linesAsk));
+  if (held) return lines.some((line) => markOf(line) !== "" && read(markOf(line), []));
+  return read(text, []) || texts.some(linesAsk) || marksAsk(lines, reading);
 }
 
 /** The text before and after the last colon of `line`: where no bracket is open, or where one is. */
@@ -358,17 +387,28 @@ function labelOf(line: string): Drafted {
 
 // Each label of the draft is read under the question, its last lines and their pieces, as "Card"
 // of "Card: Visa", the headings of the lines above it, as "Passport: UK" is above "Number: ", and
-// itself, as the guard may read the words around a part as its group; and each piece under the rest.
-function draftAsks(lines: readonly string[], question: readonly string[], read: Reader): boolean {
+// itself; each piece under the rest. A line that had a list's mark is read with it too: as a label
+// when the mark held its only colon, as "1: Passport number", else each label as a name, as "D. O. B.".
+function draftAsks(
+  lines: readonly MarkedLine[],
+  question: readonly string[],
+  read: Reader,
+): boolean {
   const last = before(question, question.length);
   const asked = [...new Set([question.join("\n"), ...last, ...last.flatMap(piecesOf)])];
-  const drafted = lines.map(labelOf);
-  return drafted.some(({ labels, pieces, named }, at) => {
-    const groups = [...asked, ...before(drafted, at).flatMap(({ headings }) => headings)];
-    return (
-      labels.some((label) => readsSensitive(label, groups, read)) ||
-      piecesAsk(named, pieces, groups, read)
-    );
+  const drafted = lines.map(({ text, marked }) => ({
+    own: labelOf(text),
+    kept: marked === text ? undefined : labelOf(marked),
+  }));
+  const labelsAsk = ({ labels, pieces, named }: Drafted, groups: readonly string[]): boolean =>
+    labels.some((label) => readsSensitive(label, groups, read)) ||
+    piecesAsk(named, pieces, groups, read);
+  return drafted.some(({ own, kept }, at) => {
+    const groups = [...asked, ...before(drafted, at).flatMap(({ own: { headings } }) => headings)];
+    if (labelsAsk(own, groups)) return true;
+    if (kept === undefined) return false;
+    if (own.labels.length === 0) return labelsAsk(kept, groups);
+    return kept.labels.some((label) => read(label, []));
   });
 }
 
@@ -379,14 +419,16 @@ export function personOnly({ question, draft }: QuestionAsk): Refusal | undefine
   const { read, check, over } = reading;
   const questions = formsOf(question);
   const [clean = []] = questions;
-  const held = clean.length === 1 && HELD.test((clean[0] ?? "").replaceAll(ARABIC_MARKS, ""));
+  const held = clean.length === 1 && HELD.test((clean[0]?.text ?? "").replaceAll(ARABIC_MARKS, ""));
   if (questions.some((lines) => questionAsks(lines, held, reading)))
     return over() ? "long" : "question";
   const drafts = formsOf(draft ?? "");
   const asks = drafts.some(
     (lines) =>
-      questions.some((asked) => draftAsks(lines, asked, read)) ||
-      (held && lines.length > 0 && check({ name: lines.join("\n") })),
+      questions.some((asked) => draftAsks(lines, textsOf(asked), read)) ||
+      (held &&
+        lines.length > 0 &&
+        [false, true].some((marked) => check({ name: textsOf(lines, marked).join("\n") }))),
   );
   if (!asks) return undefined;
   return over() ? "long" : "draft";
