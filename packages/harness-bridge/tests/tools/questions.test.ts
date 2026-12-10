@@ -220,6 +220,29 @@ void test("a question and draft that would hold the app past 2 s of its own work
     assert.equal(asked(), 0);
   }));
 
+/** A character of a run of Chinese ones, each a name of its own the read has not read. */
+const hanOf = (at: number) => String.fromCodePoint(0x4e00 + at);
+
+void test("a draft whose brackets hold names read before, inside a line that takes long to unbracket, is refused near 2 s of the app's own work", () =>
+  withFill(async ({ server, folder, application, asked }) => {
+    const read = Array.from({ length: 25 }, (_, line) =>
+      Array.from({ length: 12 }, (_none, at) => `${hanOf(line * 12 + at)}:`).join(""),
+    );
+    const names = Array.from({ length: 300 }, (_, at) => `(${hanOf(at)})`).join("");
+    const deep = `(${"\uFDFA".repeat(220)}${"(".repeat(1117)}${names}${")".repeat(1118)}:`;
+    const since = process.threadCpuUsage();
+    const result = await call(server, "ac_ask_user", {
+      question: "a",
+      draft: [...read, ...Array.from({ length: 8 }, () => "a"), deep].join("\n"),
+    });
+    const { user, system } = process.threadCpuUsage(since);
+    assert.equal(messageOf(result), LONG);
+    // The read stops at 2 s of its work and the steps between its checks of the time are short.
+    assert.ok((user + system) / 1000 < 5_000, `${(user + system) / 1000} ms`);
+    assert.deepEqual(await kinds(folder, application), []);
+    assert.equal(asked(), 0);
+  }));
+
 void test("a question or draft that grows past twice the tool's limits once each letter takes its one form is refused in words of its own", () =>
   withFill(async ({ server, folder, application, asked }) => {
     for (const ask of [

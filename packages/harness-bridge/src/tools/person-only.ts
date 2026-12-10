@@ -132,14 +132,20 @@ function insidesOf(line: string): string[] {
 
 // A bracket or a quote at either end of a name, as in "(Number)" or "«الرقم»".
 const WRAPPED = /^[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]+|[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]+$/gu;
-/** The names `text` gives: as written, unbracketed and unwrapped, each with no end mark but a dot. */
+// A quote at either end of a group, as in '"Card details"'.
+const QUOTED = /^[\s"'`´‘’‚‛“”„‟«»‹›「」『』]+|[\s"'`´‘’‚‛“”„‟«»‹›「」『』]+$/gu;
+/**
+ * The names `text` gives: as written, unbracketed and unwrapped, each with no end mark but a dot,
+ * and unwrapped again, as '"Number"?' names "Number".
+ */
 function namesOf(text: string): string[] {
   return [
     ...new Set(
       [text, bareOf(text), text.replaceAll(WRAPPED, "")].flatMap((name) => {
         const end = ENDING.exec(name)?.[0] ?? "";
         const short = name.slice(0, name.length - end.length);
-        return [name, short, end.startsWith(".") ? `${short}.` : short];
+        const dotted = end.startsWith(".") ? `${short}.` : short;
+        return [name, short, dotted, short.replaceAll(WRAPPED, "")];
       }),
     ),
   ].filter((name) => name !== "");
@@ -243,9 +249,10 @@ function workedSince(since: NodeJS.CpuUsage): number {
  */
 function readerOf(limit: number): Reading {
   const read = new Map<string, Set<string>>();
-  const bare = new Map<string, string>();
-  const bareKept = (group: string): string =>
-    bare.get(group) ?? bare.set(group, bareOf(group)).get(group) ?? group;
+  const kept = new Map<string, readonly string[]>();
+  const groupForms = (group: string): readonly string[] =>
+    kept.get(group) ??
+    kept.set(group, [group, bareOf(group), group.replaceAll(QUOTED, "")]).get(group) ?? [group];
   const weights = new Map<string, number>();
   const weighed = (text: string): number =>
     weights.get(text) ?? weights.set(text, weightOf(text)).get(text) ?? 0;
@@ -255,9 +262,10 @@ function readerOf(limit: number): Reading {
   const reader: Reader = (name, groups) => {
     const under = read.get(name) ?? new Set<string>();
     read.set(name, under);
-    const fresh = [...new Set(["", ...groups.flatMap((group) => [group, bareKept(group)])])];
+    const fresh = [...new Set(["", ...groups.flatMap(groupForms)])];
     const unread = fresh.filter((group) => !under.has(group));
-    if (unread.length === 0) return false;
+    // The time is read here too, as the work between two readings may be long, as a deep bracket's.
+    if (unread.length === 0) return over();
     const own = weighed(name);
     const twice = unread.find((group) => ODD_MARKS.test(group));
     for (const run of runsOf(unread, (group) => weighed(group) + own)) {
@@ -278,12 +286,14 @@ function readerOf(limit: number): Reading {
 }
 
 /** Whether the guard reads `line` as a field only the person fills: under `groups`, or by its parts. */
-const readsSensitive = (line: string, groups: readonly string[], read: Reader): boolean =>
-  namesOf(line).some((name) => read(name, groups)) ||
-  partsOf(line).some(([part, above]) =>
-    namesOf(part).some((name) => read(name, [...groups, ...above])),
-  ) ||
-  insidesOf(line).some((inside) => readsSensitive(inside, [...groups, bareOf(line)], read));
+function readsSensitive(line: string, groups: readonly string[], read: Reader): boolean {
+  const partAsks = ([part, above]: readonly [string, readonly string[]]): boolean =>
+    namesOf(part).some((name) => read(name, [...groups, ...above]));
+  if (namesOf(line).some((name) => read(name, groups)) || partsOf(line).some(partAsks)) return true;
+  const insides = insidesOf(line);
+  const under = insides.length === 0 ? groups : [...groups, bareOf(line)];
+  return insides.some((inside) => readsSensitive(inside, under, read));
+}
 
 // Every mark that parts a line, and every bracket whether or not it closes, as the words between
 // any two may name a field or its group: "Document (type: Passport)" names one above "Number: ".
