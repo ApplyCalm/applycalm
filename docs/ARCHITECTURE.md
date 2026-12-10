@@ -509,7 +509,7 @@ The tab gives Chrome's user agent, as T3 Code's browser does. The owner chose it
    - `employer_site`: a posting on the employer's own site or application system,
    - `board_only`: no employer page found,
    - `email`: the posting asks for applications by email.
-5. **Confirmation.** For `employer_site`, the user confirms the domain before any personal data is typed. The turn that finds the route reads no profile and no CV (§3.6). This guards against lookalike and scam sites, which a search can surface. Confirming adds the host of the route's address only. "Not this site" is kept, and the agent's next turn is told so and looks for another page. The owner chose both on 2026-12-02. "Not this site" also withdraws the route that named the site, which Claude chose the same night while the owner was away (PROGRESS, Questions).
+5. **Confirmation.** For `employer_site`, the user confirms the domain before any personal data is typed. The turn that finds the route reads no profile and no CV (§3.6). This guards against lookalike and scam sites, which a search can surface. Confirming adds the host of the route's address only. "Not this site" is kept, and the agent's next turn is told so and looks for another page. The owner chose both on 2026-12-02. "Not this site" also withdraws the route that named the site, which Claude chose the same night while the owner was away (PROGRESS, Questions), and a host the person confirmed before for the application, which Claude chose on 2026-12-10 (Question 68).
 
 Later, for systems that publish a public job feed, a scheduled scout can list new postings for employers the user follows without any browsing.
 
