@@ -37,9 +37,10 @@ const WARNING =
 // answers, as in "Gender identity: No response", and so it does in "no longer". India's postal PIN
 // is no secret. Read with the page's marks kept.
 const OWN_NUMBER =
-  /\b(?:passport|driv(?:er'?s?|ing)[ _\-‐‑‒–—]licen[cs]e|residence[ _\-‐‑‒–—]permit|(?<!\b(?:twitter|github|gitlab|linkedin|instagram|facebook|social media|email)[ _\-‐‑‒–—])account|routing|(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?)[ _\-‐‑‒–—])card|transit|iban|(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job|vacancy|position|posting|opening)[ _\-‐‑‒–—])i\.?d\.?|identity|identification|tax|taxpayer|pin(?! no ?[/|,(] ?(?:zip|postal|post ?code))|sin|tin)(?: document)?[ _\-‐‑‒–—]no\b(?! (?:longer|more|later|matter|documents?|available|points)\b)/;
+  /\b(?:passport|driv(?:er'?s?|ing)[ _\-‐‑‒–—]licen[cs]e|residence[ _\-‐‑‒–—]permit|(?<!\b(?:twitter|github|gitlab|linkedin|instagram|facebook|social media|email)[ _\-‐‑‒–—])account|routing|(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?)[ _\-‐‑‒–—])card|transit|iban|(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job|vacancy|position|posting|opening)[ _\-‐‑‒–—])i\.?d\.?|identity|identification|tax|taxpayer|pin(?! no ?[/|,(] ?(?:zip|postal|post ?code))|sin|tin)(?:[ _\-‐‑‒–—]document)?[ _\-‐‑‒–—]no(?![a-z])(?! (?:longer|more|later|matter|documents?|available|points)\b)/;
 // A/C is an account only with its slash, as "a C# developer" is not one.
-const ACCOUNT_SHORT = /\ba ?\/ ?c(?![a-z0-9])[ _\-‐‑‒–—:]*(?:number|num\b|no\b|#)/;
+const ACCOUNT_SHORT =
+  /\ba ?\/ ?c(?![a-z0-9])[ _\-‐‑‒–—:]*(?:number|num\b|no\b|#|holder)|\bbank a ?\/ ?c(?![a-z0-9])/;
 
 // A short name, as "Number" under "Card" or "التاريخ" under "الميلاد", names the field with its
 // group's words, read either way round. A number, as "Number" under "Passport details" or "License
@@ -47,7 +48,7 @@ const ACCOUNT_SHORT = /\ba ?\/ ?c(?![a-z0-9])[ _\-‐‑‒–—:]*(?:number|nu
 const NUMBER_NAME =
   /^(?:if (?:yes|so),? )?(?:number|num|no\.|nr\.?|#|id|(?:licen[cs]e|(?:travel )?document|permit|card) (?:number|num|no\.?|nr\.?|#))$|^(?:(?:اذا نعم|ان وجد|ان كان|اذا كان)[،,]? ?)?(?:ال)?رقم(?: (?:ال)?(?:وثيقه|تصريح|مستند|بطاقه|رخصه))?$/;
 const SHORT_NAME =
-  /^(?:number|num|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|routing|account|answer|dd|mm|yy(?:yy)?|expiry(?: date)?|expiration(?: date)?|exp\.?(?: date)?|mm yy(?:yy)?|(?:تاريخ )?(?:ال)?انتهاء(?: (?:ال)?صلاحيه)?|(?:تاريخ )?(?:ال)?صلاحيه|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم)$/;
+  /^(?:number|num|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|routing|account|answer|branch(?: (?:code|number))?|dd|mm|yy(?:yy)?|expiry(?: date)?|expiration(?: date)?|exp\.?(?: date)?|mm yy(?:yy)?|(?:تاريخ )?(?:ال)?انتهاء(?: (?:ال)?صلاحيه)?|(?:تاريخ )?(?:ال)?صلاحيه|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم|اجابه|الاجابه)$/;
 const DOCUMENT =
   /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|(?<!\b(?:employee|staff|student|member|badge|library) )(?:id|identity) (?:card|document))\b|جواز|هويه(?! (?:الموظف|الطالب))|رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)|^(?:ال)?اقامه$|(?:تصريح|بطاقه|بيانات|معلومات|تفاصيل) (?:ال)?اقامه/;
 
@@ -59,11 +60,11 @@ const ANSWER = /^(?:yes|no)\b|^(?:نعم|لا)(?: |$)/;
 // A question whether the person holds the thing that goes on to ask for it, as "if yes, select your
 // bank" does.
 const REQUEST =
-  /\b(?:select|choose|pick|enter|provide|specify|indicate|if yes|if so)\b|(?:^|[ ،,؛])(?:و|ف)?(?:اختر|اختار|حدد|ادخل|اكتب|اذكر|اسم (?:ال)?(?:بنك|مصرف)|ان وجد|اذا نعم|ان كان|اذا كان)(?!\p{L})/u;
+  /\b(?:select|choose|pick|enter|provide|specify|indicate|if yes|if so)\b|\((?:and )?(?:which|what)\b|(?:^|[ ،,؛(])(?:و|ف)?(?:اختر|اختار|حدد|ادخل|اكتب|اذكر|اسم (?:ال)?(?:(?:بنك|مصرف)(?:ي|ك|كم|كن)?|صاحب|حامل)|ان وجد|اذا نعم|ان كان|اذا كان)(?!\p{L})/u;
 // A question that goes on after a mark to ask which, as "Do you have a bank account: which bank?" does,
 // and a bracket that only tells how to answer, as "(select one)" does.
 const FOLLOW_ON =
-  /(?:[,;:،؛]|\s[-‐‑‒–—]|\band) (?:and )?(?:which|what)\b|[,;:،؛] (?:و|ف)?(?:ما|ماذا|اي|أي)(?!\p{L})/u;
+  /(?:[,;:،؛]|\s[-‐‑‒–—]|\band) (?:and )?(?:which|what)\b|(?:[,;:،؛]|\s[-‐‑‒–—]) ?(?:و|ف)?(?:ما|ماذا|اي|أي|أى)(?!\p{L})/u;
 const HOW_TO_ANSWER =
   /\((?:please )?(?:select|choose|pick|tick|check)(?: one| an? option)?\)|\((?:اختر|اختار|حدد)\)/g;
 const TEXT_ROLES = new Set(["textbox", "searchbox", "spinbutton"]);
@@ -79,7 +80,7 @@ const OPTION_ROLES = new Set([
 
 // A bank alone is the person's bank, and "رقم الرخصة" alone is a driving licence's number, with
 // more words a licence for work.
-const WHOLE = new Set(["bank", "البنك", "المصرف", "بنك", "مصرف", "رقم الرخصه", "رقم رخصه"]);
+const WHOLE = new Set(["bank", "البنك", "المصرف", "بنك", "مصرف", "بنكي", "رقم الرخصه", "رقم رخصه"]);
 
 const AUTOCOMPLETE = new Set(["current-password", "new-password", "bday", "one-time-code"]);
 const AUTOCOMPLETE_STARTS = ["bday-", "cc-"];
@@ -161,6 +162,14 @@ function closedBrackets(chars: readonly string[]): ReadonlySet<number> {
   return closed;
 }
 
+/** `text` with each bracket it leaves open closed at its end, as a name reads it. */
+function closedAtEnd(text: string): string {
+  const chars = Array.from(text);
+  const closed = closedBrackets(chars);
+  const open = chars.filter((char, at) => char === "(" && !closed.has(at)).length;
+  return text + ")".repeat(open);
+}
+
 /** `text` without what closed brackets deeper than `deepest` hold, each bracket read as a space. */
 function keptTo(text: string, deepest: number): string {
   const chars = Array.from(text);
@@ -179,9 +188,12 @@ function keptTo(text: string, deepest: number): string {
 /** `plain` without what it holds in brackets. */
 const outsideBrackets = (plain: string): string => keptTo(plain, 0);
 
-/** How many words `plain` has outside brackets, leaving out words of asking. */
+/** `plain` as a name, without what it holds in brackets, one left open running to its end. */
+const outsideNamed = (plain: string): string => outsideBrackets(closedAtEnd(plain));
+
+/** How many words `plain` has outside brackets as a name, leaving out words of asking. */
 const wordCount = (plain: string): number =>
-  outsideBrackets(plain)
+  outsideNamed(plain)
     .replaceAll(ASKING, " ")
     .replaceAll(ARABIC_ASKING, " ")
     .split(" ")
@@ -189,13 +201,13 @@ const wordCount = (plain: string): number =>
 
 /** `words` without what they hold in brackets. */
 const bare = ({ written, plain }: Words): Words => ({
-  written: outsideBrackets(written),
-  plain: outsideBrackets(plain),
+  written: outsideNamed(written),
+  plain: outsideNamed(plain),
 });
 
 /** `plain` without brackets, words of asking and marks, as "Enter your bank:" reads "bank". */
 const wholeName = (plain: string): string =>
-  outsideBrackets(plain)
+  outsideNamed(plain)
     .replaceAll(/[؟?.،,!؛]/g, " ")
     .replaceAll(ASKING, " ")
     .replaceAll(ARABIC_ASKING, " ")
@@ -286,8 +298,10 @@ function bracketed({ written }: Words): Words[] {
   let inside: string[] | undefined;
   for (const token of written.match(/[^\s()]+|[()]/g) ?? []) {
     if (token === "(") [before, inside] = [last, []];
-    else if (token !== ")") [last, inside] = [token, inside && [...inside, token]];
-    else if (inside !== undefined) {
+    else if (token !== ")") {
+      last = token;
+      inside?.push(token);
+    } else if (inside !== undefined) {
       const words = inside.join(" ");
       found.push(wordsOf(/\p{Script=Arabic}/u.test(words) ? words : `${before} ${words}`));
       inside = undefined;
@@ -296,11 +310,18 @@ function bracketed({ written }: Words): Words[] {
   return found;
 }
 
+/** Whether `words` hold no word for a number, as "Passport, no spaces" does. */
+const namesNoNumber = ({ plain }: Words): boolean => !/\b(?:number|num|nr)\b|#|رقم/.test(plain);
+
 /** Whether `words`, in either form, name a document that has a number, as "Your passport" does. */
 const namesDocument = ({ plain }: Words): boolean =>
   bothForms(plain).some((form) => DOCUMENT.test(form));
 
-/** Whether a short name of `own`, read with a group of `groups`, names the field. */
+/**
+ * Whether a short name of `own`, read with a group of `groups`, names the field. A number's name
+ * counts beside a name of its own that names a document and no number, as "Passport" does beside
+ * the placeholder "Number", but not "Number of countries your passport lets you visit".
+ */
 function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean {
   // A bracket may hide what names the field, as "(optional)" does, or say it, as "(passport)" does.
   const names = [...own, ...own.map(bare)];
@@ -319,7 +340,8 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
     ) ||
     names.some(
       (name) =>
-        NUMBER_NAME.test(name.plain) && [...around, ...own.flatMap(bracketed)].some(namesDocument),
+        NUMBER_NAME.test(name.plain) &&
+        [...around, ...own.filter(namesNoNumber), ...own.flatMap(bracketed)].some(namesDocument),
     )
   );
 }
