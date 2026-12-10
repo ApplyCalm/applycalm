@@ -53,33 +53,72 @@ export const QuestionToolkit = Toolkit.make(QaLookup, AskUser);
 const ASKED: { readonly asked: true } = { asked: true };
 
 const PERSON_ONLY =
-  "ApplyCalm asks no question, and shows no draft, that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. A question whether the person holds one is asked when it asks nothing more. When other questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
+  "ApplyCalm asks no question that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. A question whether the person holds one is asked when it asks nothing more. Go on with the form's other fields. Ask every question still to ask, and end your turn when you asked any this turn. When you asked none, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
+const DRAFT_ONLY =
+  "ApplyCalm shows no draft that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. Ask this question again with a draft that leaves out those parts, or with no draft. Name those fields in ac_handoff with sensitive_field once no question is still to ask.";
 
-// A card's answer is free text, so a question whether the person holds one goes on to ask for it
-// after a mark, after "and" or "or" before more than a thing, or after Arabic's "و" before a
-// question word or a request.
-const GOES_ON =
-  /[,;:،؛]|\s[-\u2010-\u2015]\s|\b(?:and|or|also|then|plus)\b(?! (?:an?|any|the|your|my|not)\b)|(?:^|\s)(?:و|او|أو|ثم) ?(?:(?:ما|ماذا|كم|هل|اين|أين|متى|كيف|اي|أي)(?=[\s؟?]|$)|اذكر|اكتب|ادخل|أدخل|يرجى|الرجاء|شارك|زود|اخبر|أخبر|ارسل|أرسل)/iu;
+// The marks a form puts by a label to say it must be filled, which say nothing of the field.
+const STATUS =
+  /\*|[([{]\s*(?:required|optional|select one|choose one|yes\s*\/\s*no|yes or no|مطلوب|اختياري|إلزامي|الزامي)\s*[)\]}]/giu;
 
-// A question stands alone when it has no mark but a closing question mark, and one line.
-const ALONE = /^[^()[\]{}<>,;:،؛!.?؟\n\r]+[?؟]?$/u;
-// "Passport details: Number" names a field under a group, as a form's label does.
-const PART = /^([^:\n]+?)\s*(?::|\s[-\u2010-\u2015])\s+([^\n]+)$/u;
-// A line of a draft that ends in a label and a blank is a field for the person to fill on the card.
-const BLANK = /^([^:\n]+):[ \t]*$/gmu;
+/** The lines of `text` as the guard reads them: one form of each letter and no invisible mark. */
+const clean = (text: string): string[] =>
+  text
+    .normalize("NFKC")
+    .replaceAll(/\p{Cf}/gu, "")
+    .replaceAll(STATUS, " ")
+    .split(/\r\n?|[\n\u0085\u2028\u2029]/u)
+    .map((line) => line.replaceAll(/\s+/gu, " ").trim())
+    .filter((line) => line !== "");
 
-// The guard reads the question as the name of a list, as a field's name unless it is held and
-// stands alone, and as "group: name". A draft's label is read when a blank follows it.
-function personOnly({ question, draft }: QuestionAsk): boolean {
-  const text = question.normalize("NFKC").trim();
-  const held = ALONE.test(text) && !GOES_ON.test(text);
-  const part = PART.exec(text);
+// A card's answer is free text, so only a question that asks whether the person holds a thing, in
+// a few words that ask nothing more, is held: "Do you have a bank account in the UK?".
+const WORD = String.raw`(?!(?:and|or|also|then|plus|please|kindly|reply|respond|share|send|give|provide|enter|type|write|tell|state|list|specify|include|attach|upload|confirm|its|it|their|them|which|what|whose|where|when|how|if|so|but|[وف]?(?:ما|ماذا|كم|هل|اين|أين|متى|كيف|اي|أي|اذكر|اكتب|ادخل|أدخل|يرجى|الرجاء|شارك|زود|اخبر|أخبر|ارسل|أرسل|ثم|او|أو|رقمه|رقمها|اسمه|اسمها)|و)(?![\p{L}\p{N}]))[\p{L}\p{N}][\p{L}\p{N}'’-]*`;
+const HELD = new RegExp(
+  String.raw`^(?:(?:(?:do|does|did|will|would) you (?:currently |already |still )?(?:have|hold|own|possess|carry)|have you (?:got|ever had|ever held|had|held))(?: ${WORD}){1,8}(?: or not)?|هل (?:لديك|عندك|تملك|تمتلك|تحمل)(?: ${WORD}){1,8}(?: (?:أم|ام|أو|او) لا)?) ?[?؟]?$`,
+  "iu",
+);
+// "Passport details: Number" names a field under a group, as a form's label does. The last mark of
+// a line parts them, and a mark at the end of the name says nothing of the field.
+const PART = /^(.*[^\s:])\s*(?::|\s[-‐-―/]\s)\s*(.*?)[\s?؟.!:]*$/u;
+
+/** Whether the guard reads `line` as a field only the person fills: alone, under `group`, or as "group: name". */
+function readsSensitive(line: string, group?: string): boolean {
+  const [, partGroup, partName] = PART.exec(line) ?? [];
   return (
-    isSensitive({ role: "combobox", tag: "select", name: text }) ||
-    (!held && isSensitive({ name: text })) ||
-    (part !== null && isSensitive({ name: part[2] ?? "", groups: [part[1] ?? ""] })) ||
-    [...(draft ?? "").matchAll(BLANK)].some(([, label]) => isSensitive({ name: label ?? "" }))
+    isSensitive({ name: line }) ||
+    (group !== undefined && isSensitive({ name: line, groups: [group] })) ||
+    (partGroup !== undefined &&
+      partName !== undefined &&
+      partName !== "" &&
+      isSensitive({ name: partName, groups: [partGroup] }))
   );
+}
+
+// The guard reads the question as the name of a list, each line under the one before, and each
+// line as a field's name unless the question is held. It reads each label of the draft, under the
+// question too, and the whole draft to a held question.
+function personOnly({ question, draft }: QuestionAsk): "question" | "draft" | undefined {
+  const lines = clean(question);
+  const text = lines.join("\n");
+  const held = lines.length === 1 && HELD.test(text);
+  if (
+    isSensitive({ role: "combobox", tag: "select", name: text }) ||
+    (!held && (isSensitive({ name: text }) || lines.some((line) => readsSensitive(line)))) ||
+    lines.some((line, at) => at > 0 && isSensitive({ name: line, groups: [lines[at - 1] ?? ""] }))
+  )
+    return "question";
+  const drafted = clean(draft ?? "");
+  const labels = drafted.flatMap((line) => {
+    const colon = line.lastIndexOf(":");
+    return colon > 0 ? [line.slice(0, colon).trim()] : [];
+  });
+  if (
+    labels.some((label) => readsSensitive(label, text)) ||
+    (held && drafted.length > 0 && isSensitive({ name: drafted.join("\n") }))
+  )
+    return "draft";
+  return undefined;
 }
 
 const WAITING =
@@ -127,15 +166,17 @@ export const questionHandlers = (run: number, asked: () => void) =>
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.orDie,
           ),
-        ac_ask_user: (question) =>
-          personOnly(question)
-            ? Effect.fail({ message: PERSON_ONLY })
-            : askQuestion(run, question).pipe(
-                Effect.provideService(SqlClient.SqlClient, sql),
-                Effect.tap(() => Effect.sync(asked)),
-                Effect.as(ASKED),
-                Effect.catch(refusal),
-              ),
+        ac_ask_user: (question) => {
+          const refused = personOnly(question);
+          if (refused !== undefined)
+            return Effect.fail({ message: refused === "question" ? PERSON_ONLY : DRAFT_ONLY });
+          return askQuestion(run, question).pipe(
+            Effect.provideService(SqlClient.SqlClient, sql),
+            Effect.tap(() => Effect.sync(asked)),
+            Effect.as(ASKED),
+            Effect.catch(refusal),
+          );
+        },
       };
     }),
   );

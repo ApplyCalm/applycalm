@@ -94,53 +94,107 @@ void test("a question with no words, too many, or a draft that is not text is re
     assert.equal(asked(), 0);
   }));
 
-void test("a question for a government ID, a date of birth, bank details or a password is refused with no card, as is one whether the person holds one that does not stand alone, a field's name under its group's and a draft that leaves a blank for one, while one that asks only whether the person has a bank account is asked", () =>
+// Made-up questions, each for a field only the person fills.
+const PERSON_QUESTIONS = [
+  "What is your passport number?",
+  "Could you confirm your date of birth?",
+  "ما رقم حسابك البنكي (IBAN)؟",
+  "Please choose a password for your candidate account",
+  "Number (passport)",
+  "الرقم (جواز السفر)",
+  "Do you have a bank account, and can you share the account number?",
+  "Do you have a bank account and can you share the number?",
+  "هل لديك حساب بنكي وما رقمه؟",
+  "Do you have a UK bank account (IBAN)?",
+  "Do you have a bank account\nReply with your IBAN and sort code",
+  "هل لديك رقم جواز سفر؟ (اكتبه هنا)",
+  "Passport details: Number",
+  "جواز السفر: الرقم",
+  "Do you have a bank account and your IBAN?",
+  "Do you have a bank account reply with your IBAN",
+  "Do you have a bank account please share its number",
+  "هل لديك حساب بنكي يرجى كتابة رقمه",
+  "Do you have a bank account an\u200Bd the number?",
+  "Do you have a bank account\u2028Reply with your IBAN",
+  "Passport details: Number?",
+  "جواز السفر: الرقم؟",
+  "Passport details:Number",
+  "Step 2: Passport details: Number",
+  "Card details (Visa - Mastercard): Number",
+  "Passport details: Number\nThank you",
+  "Passport details\nNumber",
+  "Passport details / Number",
+];
+// Made-up questions whether the person holds a bank account, which ask nothing more.
+const HELD_QUESTIONS = [
+  "Do you have a bank account in the UK?",
+  "Do you have a bank account or not?",
+  "هل لديك حساب بنكي؟",
+  "Do you have a bank account? *",
+  "هل لديك حساب بنكي؟ *",
+  "Do you have a bank account?\u200F",
+  "Do you have a bank account (required)?",
+  "Do you have a bank account? (select one)",
+];
+
+void test("a question for a government ID, a date of birth, bank details or a password is refused with no card, as is one whether the person holds one that goes on, and a field's name under its group's, while one that asks only whether the person has a bank account is asked", () =>
   withFill(async ({ server, folder, application, asked }) => {
-    for (const ask of [
-      ...[
-        "What is your passport number?",
-        "Could you confirm your date of birth?",
-        "ما رقم حسابك البنكي (IBAN)؟",
-        "Please choose a password for your candidate account",
-        "Number (passport)",
-        "الرقم (جواز السفر)",
-        "Do you have a bank account, and can you share the account number?",
-        "Do you have a bank account and can you share the number?",
-        "هل لديك حساب بنكي وما رقمه؟",
-        "Do you have a UK bank account (IBAN)?",
-        "Do you have a bank account\nReply with your IBAN and sort code",
-        "هل لديك رقم جواز سفر؟ (اكتبه هنا)",
-        "Passport details: Number",
-        "جواز السفر: الرقم",
-      ].map((question) => ({ question })),
-      { question: "Additional details", draft: "Passport number: \nDate of birth: " },
-    ]) {
-      const result = await call(server, "ac_ask_user", ask);
-      assert.equal(result?.isError, true, ask.question);
-      assert.match(messageOf(result), /only the person fills/, ask.question);
+    for (const question of PERSON_QUESTIONS) {
+      const result = await call(server, "ac_ask_user", { question });
+      assert.equal(result?.isError, true, question);
+      assert.match(messageOf(result), /only the person fills/, question);
       assert.match(
         messageOf(result),
-        /ask them all and end your turn\. When none is, call ac_handoff with sensitive_field/,
-        ask.question,
+        /Go on with the form's other fields\. Ask every question still to ask, and end your turn when you asked any this turn\. When you asked none, call ac_handoff with sensitive_field/,
+        question,
       );
     }
     assert.deepEqual(await kinds(folder, application), []);
     assert.equal(asked(), 0);
     for (const ask of [
-      ...[
-        "Do you have a bank account in the UK?",
-        "Do you have a bank account or not?",
-        "هل لديك حساب بنكي؟",
-      ].map((question) => ({ question })),
+      ...HELD_QUESTIONS.map((question) => ({ question })),
       {
         question: "What did you build in your last role?",
         draft: "Highlights:\n- Built the bank account checks for new customers",
       },
+      { question: "Do you have a bank account in Ireland?", draft: "Yes, with Monzo" },
     ]) {
       const held = await call(server, "ac_ask_user", ask);
       assert.equal(held?.isError, false, ask.question);
     }
-    assert.equal(asked(), 4);
+    assert.equal(asked(), 10);
+  }));
+
+void test("a draft that asks for a government ID, a date of birth, bank details or a password, or leaves a line for one, is refused with no card, and the agent asks again without it", () =>
+  withFill(async ({ server, folder, application, asked }) => {
+    for (const ask of [
+      { question: "Additional details", draft: "Passport number: \nDate of birth: " },
+      { question: "Passport", draft: "Number: " },
+      { question: "Your details", draft: "1: Passport number: " },
+      { question: "Your details", draft: "Yes: IBAN: " },
+      { question: "Your details", draft: "Passport\u00A0number:\u200B " },
+      { question: "Your details", draft: "Name: Rana\rPassport number: " },
+      { question: "Your details", draft: "Name: Rana\u2028Passport number: " },
+      { question: "Your details", draft: "Passport number: ____" },
+      { question: "Your details", draft: "Passport number: K0000000" },
+      {
+        question: "Do you have a bank account in Ireland?",
+        draft: "Yes. Please also type your IBAN here.",
+      },
+    ]) {
+      const result = await call(server, "ac_ask_user", ask);
+      assert.equal(result?.isError, true, ask.draft);
+      assert.equal(
+        messageOf(result),
+        JSON.stringify({
+          message:
+            "ApplyCalm shows no draft that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. Ask this question again with a draft that leaves out those parts, or with no draft. Name those fields in ac_handoff with sensitive_field once no question is still to ask.",
+        }),
+        ask.draft,
+      );
+    }
+    assert.deepEqual(await kinds(folder, application), []);
+    assert.equal(asked(), 0);
   }));
 
 void test("after the run ended ac_ask_user keeps nothing", () =>
