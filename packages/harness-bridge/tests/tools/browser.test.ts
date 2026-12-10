@@ -79,7 +79,16 @@ void test("an act that lands elsewhere goes to that field only when it asks for 
       words,
       /only when the latest read shows it under a ref of its own and it asks for this same value/,
     );
-    assert.match(words, /leave this one to the person/);
-    assert.match(words, /when you hand over or end your turn/);
+    // No answer to a question lets the agent fill it, so step 7's question is not asked for it.
+    assert.match(words, /leave it to the person, with no question for it/);
+    assert.match(words, /when you hand over or end your turn\. It does not hold back the handover/);
+  }
+});
+
+void test("a list the page draws is left to the person with no question, in words for a turn with or without a handoff", () => {
+  for (const handsOver of [true, false]) {
+    const words = actRefusal("drawn_list", handsOver);
+    assert.match(words, /Leave that list to the person, with no question for it/);
+    assert.match(words, /when you hand over or end your turn\. It does not hold back the handover/);
   }
 });
