@@ -157,6 +157,21 @@ void test("an Arabic count of a document's own digits with a pronoun, an article
   );
 });
 
+void test("a mark after an unseen character joins no letter, but a hamza still joins its letter, in a name, a placeholder or a text area's hint", () => {
+  const hint = (placeholder: string) => named("Document", { tag: "textarea", placeholder });
+  assert.deepEqual(
+    agents([
+      named("Passport number\u200B\u0301"),
+      named("Document", { placeholder: "Passport number\u200B\u0301" }),
+      hint("Passport number\u200B\u0301. Do not include spaces"),
+      named("بطاقة ا\u064A\u200B\u0654تمان"),
+      hint("بطاقة ا\u064A\u0654تمان. Do not include spaces"),
+      hint("بطاقة ا\u064A\u200B\u0654تمان. Do not include spaces"),
+    ]),
+    [],
+  );
+});
+
 /** The fewest milliseconds of three the guard takes to read `field`. */
 function timeOf(field: FieldWords): number {
   return Math.min(
