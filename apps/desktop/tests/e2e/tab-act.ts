@@ -229,18 +229,18 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
   };
 }
 
+const MOVE_DIGEST =
+  "document.querySelector('[role=listbox]').append(document.querySelector('[aria-label=\"Weekly digest\"]'))";
+
 /**
  * Acts on the consent page that Playwright would put into another element than the one named: a
  * box drawn in a password field's label, an editable inside another, boxes and fields drawn as
  * forms whose fields hide the form's own methods or editing, and an unknown element whose tag reads
- * "INPUT" in a file field's label, a text area made with a prefix inside an editable, and an
- * editable whose parent form hides its own editing, inside another editable, then what the fields
- * they could reach hold, and a fill on an input inside an editable, which stays on it. An act that
- * fails gives its error.
+ * "INPUT" in a file field's label, a text area made with a prefix inside an editable, an editable
+ * whose parent form hides its own editing, inside another editable, and a box the page moves into
+ * a list after the read, then what the fields they could reach hold, and a fill on an input inside
+ * an editable, which stays on it. An act that fails gives its error.
  */
-const MOVE_DIGEST =
-  "document.querySelector('[role=listbox]').append(document.querySelector('[aria-label=\"Weekly digest\"]'))";
-
 async function onElsewhere(reader: PageReader, tab: WebContents, page: string, folder: string) {
   const scope = { folder, confirmedSites: [page], ended: new AbortController().signal };
   const act = (step: Act) =>
