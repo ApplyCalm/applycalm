@@ -124,6 +124,13 @@ const PERSON_QUESTIONS = [
   "Passport details: Number\nThank you",
   "Passport details\nNumber",
   "Passport details / Number",
+  "Passwor\u200B\u0301d",
+  "Date of bi\u200B\u0301rth",
+  "Passport details: No.",
+  "Passport details: Number (format: 9 digits)",
+  "Card details: Expiry date (format: MM - YY)",
+  "Passport details\nPlease enter as shown\nNumber",
+  "جواز السفر\nكما يظهر في الوثيقة\nالرقم",
 ];
 // Made-up questions whether the person holds a bank account, which ask nothing more.
 const HELD_QUESTIONS = [
@@ -135,6 +142,8 @@ const HELD_QUESTIONS = [
   "Do you have a bank account?\u200F",
   "Do you have a bank account (required)?",
   "Do you have a bank account? (select one)",
+  "هل لديك حسابٌ بنكيّ؟",
+  "هل لـديك حساب بنكي؟",
 ];
 
 void test("a question for a government ID, a date of birth, bank details or a password is refused with no card, as is one whether the person holds one that goes on, and a field's name under its group's, while one that asks only whether the person has a bank account is asked", () =>
@@ -162,7 +171,7 @@ void test("a question for a government ID, a date of birth, bank details or a pa
       const held = await call(server, "ac_ask_user", ask);
       assert.equal(held?.isError, false, ask.question);
     }
-    assert.equal(asked(), 10);
+    assert.equal(asked(), 12);
   }));
 
 void test("a draft that asks for a government ID, a date of birth, bank details or a password, or leaves a line for one, is refused with no card, and the agent asks again without it", () =>
@@ -177,6 +186,14 @@ void test("a draft that asks for a government ID, a date of birth, bank details 
       { question: "Your details", draft: "Name: Rana\u2028Passport number: " },
       { question: "Your details", draft: "Passport number: ____" },
       { question: "Your details", draft: "Passport number: K0000000" },
+      { question: "Your details", draft: "Pass\u200B\u0301word: " },
+      { question: "Your details", draft: "Passport details: No.: " },
+      { question: "Additional details", draft: "Passport details:\nNumber: ____" },
+      { question: "Your details", draft: "Card details:\nNumber: \nExpiry date: \nName: " },
+      { question: "Card\nIf applicable", draft: "Expiry date: ____" },
+      { question: "Passport", draft: "Number: format: 9 digits" },
+      { question: "Passport", draft: "1: Number: " },
+      { question: "Your details", draft: "جواز السفر:\nالرقم: " },
       {
         question: "Do you have a bank account in Ireland?",
         draft: "Yes. Please also type your IBAN here.",
@@ -188,7 +205,7 @@ void test("a draft that asks for a government ID, a date of birth, bank details 
         messageOf(result),
         JSON.stringify({
           message:
-            "ApplyCalm shows no draft that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. Ask this question again with a draft that leaves out those parts, or with no draft. Name those fields in ac_handoff with sensitive_field once no question is still to ask.",
+            "ApplyCalm shows no draft that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. Ask this question again with a draft that leaves out those parts, or with no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
         }),
         ask.draft,
       );
