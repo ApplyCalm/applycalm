@@ -62,7 +62,7 @@ const SHORT_OR_BESIDE = [
   { word: /\bbic\b/, beside: /\b(?:bank|iban|swift)/ },
   {
     word: /\bswift (?:code|number)\b(?! (?:samples?|snippets?|examples?)\b)/,
-    beside: /\b(?:bank|iban|bic)/,
+    beside: /\b(?:bank|iban|bic|wire|transfer|payment|account|routing)/,
   },
   { word: /\b(?:cvn|csc)2?\b/, beside: /\b(?:card|security|verification)/ },
 ];
@@ -87,7 +87,7 @@ const NUMBER_NAME =
 const SHORT_NAME =
   /^(?:number|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|expiry|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم)$/;
 const DOCUMENT =
-  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|id card|identity card)\b|جواز|هويه|رخصه (?:القياده|السياقه|السواقه)|^(?:ال)?اقامه$|(?:تصريح|بطاقه) (?:ال)?اقامه/;
+  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|id card|identity card)\b|جواز|هويه|رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)|^(?:ال)?اقامه$|(?:تصريح|بطاقه) (?:ال)?اقامه/;
 
 // A question whether the person holds the thing, as "Do you hold a passport?" or "هل لديك جواز
 // سفر؟" is, asks for no number when a choice of yes or no answers it.
@@ -118,9 +118,6 @@ const ARABIC = [
   "رقم الاقامه",
   "رقم اقامه",
   "هويه مقيم",
-  "رقم رخصه القياده",
-  "رقم رخصه السياقه",
-  "رقم رخصه السواقه",
   "الضمان الاجتماعي",
   "التامين الاجتماعي",
   "التامينات الاجتماعيه",
@@ -182,7 +179,10 @@ const ARABIC = [
 ];
 
 // An ID's number, but for one an employer or a school gives, as "رقم هوية الموظف" is.
-const ARABIC_PATTERNS = [/رقم (?:ال)?هويه(?! (?:الموظف|الطالب))/];
+const ARABIC_PATTERNS = [
+  /رقم (?:ال)?هويه(?! (?:الموظف|الطالب))/,
+  /رقم رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)/,
+];
 
 // "رقم الرخصة" alone is a driving licence's number, and with more words a licence for work.
 const ARABIC_WHOLE = new Set(["رقم الرخصه"]);
@@ -263,6 +263,20 @@ function asksForIt({ written, plain }: Words): boolean {
   );
 }
 
+// A question ends at its mark, and a sentence at its stop.
+const QUESTION_END = /[?؟.]/;
+
+/** What `text` says after its first question or sentence. */
+const restAfter = (text: string): string => {
+  const end = text.search(QUESTION_END);
+  return end < 0 ? "" : text.slice(end + 1).trim();
+};
+
+/** Whether `words` ask whether the person holds the thing, and ask for nothing after it. */
+const asksIfHeld = (words: Words): boolean =>
+  HOLDS_IT.test(words.plain) &&
+  !asksForIt({ written: restAfter(words.written), plain: restAfter(words.plain) });
+
 /** Whether the agent only chooses in `field`: a combobox takes typing unless it is a select. */
 function choosesOnly({ role, tag }: FieldWords): boolean {
   if (role === undefined || TEXT_ROLES.has(role)) return false;
@@ -274,13 +288,26 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
   return (
     own.some(
       (name) =>
-        SHORT_NAME.test(name.plain) &&
+        SHORT_NAME.test(outsideBrackets(name.plain)) &&
         groups.some((group) => asksForIt(joined(group, name)) || asksForIt(joined(name, group))),
     ) ||
     own.some(
-      (name) => NUMBER_NAME.test(name.plain) && groups.some((group) => DOCUMENT.test(group.plain)),
+      (name) =>
+        NUMBER_NAME.test(outsideBrackets(name.plain)) &&
+        groups.some((group) => DOCUMENT.test(group.plain)),
     )
   );
+}
+
+/** The names `field` gives itself: its own and its placeholder, but a warning in a text area's. */
+function ownNames(field: FieldWords): Words[] {
+  const name = wordsOf(field.name);
+  if (field.placeholder === undefined) return [name];
+  const placeholder = wordsOf(field.placeholder);
+  const warns = field.tag?.toLowerCase() === "textarea" && WARNING.test(placeholder.plain);
+  if (!warns) return [name, placeholder];
+  // The read names a text area by its placeholder when nothing else names it.
+  return name.plain === placeholder.plain ? [] : [name];
 }
 
 /**
@@ -293,18 +320,13 @@ export function isSensitive(field: FieldWords): boolean {
   if (field.autocomplete !== undefined && sensitiveToken(field.autocomplete)) return true;
   const choice = choosesOnly(field);
   const name = wordsOf(field.name);
-  const placeholder = field.placeholder === undefined ? undefined : wordsOf(field.placeholder);
-  const own =
-    placeholder === undefined ||
-    (field.tag?.toLowerCase() === "textarea" && WARNING.test(placeholder.plain))
-      ? [name]
-      : [name, placeholder];
+  const own = ownNames(field);
   const groups = (field.groups ?? []).map(wordsOf);
   // A choice named by the question answers it, and so does a "Yes" in a group the question names.
   const answers = choice && ANSWER.test(name.plain);
   return (
-    own.some((words) => !(choice && HOLDS_IT.test(words.plain)) && asksForIt(words)) ||
-    groups.some((words) => !(answers && HOLDS_IT.test(words.plain)) && asksForIt(words)) ||
+    own.some((words) => !(choice && asksIfHeld(words)) && asksForIt(words)) ||
+    groups.some((words) => !(answers && asksIfHeld(words)) && asksForIt(words)) ||
     shortNameAsks(own, groups)
   );
 }
