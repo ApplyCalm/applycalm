@@ -9,7 +9,7 @@ import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { toldAfterSite } from "@applycalm/core/attachments";
 import { givenAnswers } from "@applycalm/core/questions";
-import { confirmedHosts, runsOf } from "@applycalm/core/runs";
+import { confirmedForm, confirmedHosts, runsOf } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFillTools } from "@applycalm/harness-bridge/tools/server";
@@ -34,14 +34,13 @@ const fillData = (folder: string, application: number) =>
     return { job, form: yield* formOf(application), cv: approved.file, answers, ...told };
   });
 
-/** The address of the form the site card of `application` showed the person. */
+/** The address of the form whose site card the person confirmed. */
 const formOf = (application: number) =>
   Effect.gen(function* () {
-    const events = (yield* runsOf(application)).flatMap((run) => run.events);
-    const site = events.findLast((event) => event.kind === "site");
-    if (site?.kind !== "site")
+    const form = yield* confirmedForm(application);
+    if (form === undefined)
       return yield* Effect.die(new Error(`Application ${application} has no form to fill.`));
-    return site.address;
+    return form;
   });
 
 /** The fill turn's site: the hosts the person confirmed, and the form their site card showed. */

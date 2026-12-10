@@ -20,10 +20,10 @@ export interface FeedWords {
 
 const date = (iso: string) => new Date(iso);
 
-/** An address as the approved run shows it: its host and path. */
-const hostAndPath = (address: string) => {
+/** An address as the approved run shows it, with all but its scheme. */
+const withoutScheme = (address: string) => {
   const url = URL.parse(address);
-  return url === null ? address : `${url.host}${url.pathname}`;
+  return url === null ? address : `${url.host}${url.pathname}${url.search}${url.hash}`;
 };
 
 /** The step an event of the run shows on its line, if it shows one. */
@@ -149,7 +149,7 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   if (event.kind === "agent")
     return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
   if (event.kind === "site")
-    return [{ kind: "site", at, address: hostAndPath(event.address), domain: event.domain }];
+    return [{ kind: "site", at, address: withoutScheme(event.address), domain: event.domain }];
   // A turn the posting watch stopped says nothing of its own: the feed ends with the closing.
   if (event.kind === "ended")
     return event.reason === "postingClosed" ? [] : [{ kind: "ended", at, reason: event.reason }];

@@ -33,7 +33,7 @@ const NavigateTarget = Schema.Union([
 // The tab changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserNavigate = Tool.make("ac_browser_navigate", {
   description:
-    "Open a page in the application's tab. The target is one of four kinds: job-link, the job link the person gave; confirmed-form, while you fill, the form the person confirmed; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. While you fill, ApplyCalm opens only the job link, the confirmed form and pages on the hosts the person confirmed. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a ref the latest read does not show as a link, on a home address with a path or on a host no page of this application named, on a page off the confirmed hosts while you fill, on an address that answers with a file, and when the page in the tab asks to stay.",
+    "Open a page in the application's tab. The target is one of four kinds: job-link, the job link the person gave; confirmed-form, while you fill, the form the person confirmed; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. While you fill, ApplyCalm opens only the job link, the confirmed form and pages on the hosts the person confirmed, and a home address on a confirmed host needs no page to name it. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a ref the latest read does not show as a link, on confirmed-form while you do not fill, on a home address with a path, on a home address on a host no page of this application named while you do not fill, on any page but the job link off the confirmed hosts while you fill, on an address that answers with a file, and when the page in the tab asks to stay.",
   parameters: Schema.Struct({ target: NavigateTarget }),
   success: Schema.Struct({ address: Schema.String, title: Schema.String }),
   failure: ToolFailure,
@@ -97,7 +97,7 @@ const NAVIGATE_REFUSALS = {
   unnamed_host:
     "No page of this application named that host. Open the job link, or a link of a read that leads there.",
   unconfirmed_host:
-    "While you fill, ApplyCalm opens only the job link, the form the person confirmed and pages on the hosts they confirmed. That page is on another host, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.",
+    "While you fill, ApplyCalm opens only the job link, the form the person confirmed and pages on the hosts they confirmed. That page is on a host the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.",
   not_filling:
     "ApplyCalm opens the form the person confirmed only while you fill it. Open the job link, or a link of a read.",
   download:

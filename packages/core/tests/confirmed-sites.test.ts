@@ -3,15 +3,17 @@ import assert from "node:assert/strict";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Effect } from "effect";
+import { Effect, Exit, Schema } from "effect";
 import { addApplication, recordJob } from "../src/applications.ts";
 import {
   answerSite,
   askSite,
+  confirmedForm,
   confirmedHosts,
   listConfirmedSites,
   proposeRoute,
   revokeConfirmedSite,
+  RouteProposal,
   startRun,
 } from "../src/runs.ts";
 import { backupDatabase, storageLayer } from "../src/storage.ts";
@@ -82,22 +84,70 @@ void test("listConfirmedSites lists in-work confirmed domains and protects appli
     assert.deepEqual(result.hosts, []);
   }));
 
-// The guard reads a page's host without the dot that may end it, so the confirmed hosts it
-// compares with are read the same way (council on fill-stays-on-site).
-void test("a confirmed host written with a dot at its end is read without the dot", () =>
+// The guard reads a page's host without the dot that may end it, so a route names its host
+// without one, and every host the person confirms is written as the guard reads it.
+const routes = (url: string) =>
+  Exit.isSuccess(
+    Schema.decodeUnknownExit(RouteProposal)({ kind: "employer_site", url, evidence: "Its form." }),
+  );
+
+void test("a route whose address's host ends in a dot is refused", () => {
+  assert.equal(routes("https://apply.orchard-lane.example./form"), false);
+  // A host of a dot alone would be read as no host at all.
+  assert.equal(routes("https://./form"), false);
+  assert.equal(routes("https://apply.orchard-lane.example/form"), true);
+});
+
+const ORCHARD_FORM = "https://apply.orchard-lane.example/jobs/12/apply";
+
+void test("the confirmed form is the address of the card the person confirmed, not of one they turned down", () =>
   inFolder(async (folder) => {
-    const hosts = await run(
+    const forms = await run(
       storageLayer(folder),
       Effect.gen(function* () {
+        const host = "apply.orchard-lane.example";
         const appId = yield* confirmApplicationSite(
-          "https://jobs.example.com/orchard-lane/3",
-          "apply.orchard-lane.example.",
-          "https://apply.orchard-lane.example./form",
+          "https://jobs.example.com/3",
+          host,
+          ORCHARD_FORM,
         );
-        return yield* confirmedHosts(appId);
+        const first = yield* confirmedForm(appId);
+        // The agent asks again about another form on the same host, and the person says no.
+        const runId = yield* startRun(appId, "codex");
+        const other = "https://apply.orchard-lane.example/jobs/99/apply";
+        yield* proposeRoute(runId, { kind: "employer_site", url: other, evidence: "Another." });
+        yield* askSite(runId, host);
+        const waiting = yield* confirmedForm(appId);
+        yield* answerSite(appId, { domain: host, confirmed: false });
+        return [first, waiting, yield* confirmedForm(appId)];
       }),
     );
-    assert.deepEqual(hosts, ["apply.orchard-lane.example"]);
+    assert.deepEqual(forms, [ORCHARD_FORM, ORCHARD_FORM, ORCHARD_FORM]);
+  }));
+
+void test("an application whose card the person never confirmed has no confirmed form", () =>
+  inFolder(async (folder) => {
+    const form = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const appId = yield* addApplication({
+          company: null,
+          roleTitle: null,
+          location: null,
+          sourceUrl: "https://jobs.example.com/4",
+          status: "in_progress",
+        });
+        const runId = yield* startRun(appId, "codex");
+        yield* proposeRoute(runId, {
+          kind: "employer_site",
+          url: ORCHARD_FORM,
+          evidence: "Its form.",
+        });
+        yield* askSite(runId, "apply.orchard-lane.example");
+        return yield* confirmedForm(appId);
+      }),
+    );
+    assert.equal(form, undefined);
   }));
 
 void test("backupDatabase writes a private 0600 single-file SQLite backup", () =>
