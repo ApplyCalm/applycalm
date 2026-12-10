@@ -423,10 +423,6 @@ export const confirmedSite = (application: number) =>
     return site;
   });
 
-/** The address of the form the fill of `application` starts on, if the person confirmed one. */
-export const confirmedForm = (application: number) =>
-  Effect.map(confirmedSite(application), (site) => site.form);
-
 /** One employer domain the person confirmed, joined with its application's company and role. */
 export const ConfirmedSiteRow = Schema.Struct({
   id: Schema.Int,
