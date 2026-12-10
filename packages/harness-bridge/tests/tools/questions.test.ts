@@ -497,6 +497,17 @@ void test("ac_qa_lookup reads the shortest saved questions first, so an answer s
     );
   }));
 
+void test("ac_qa_lookup leaves out each saved question too long to read and reads the next in the same lookup", () =>
+  withFill(async ({ server, folder, other }) => {
+    // Each is short as saved and over 2,000 characters once its ligatures are spelled out.
+    const grown = Array.from({ length: 12 }, (_, at) => `Project ${at}: ${"ﷺ".repeat(112)}`);
+    for (const question of grown) await saved(folder, other, question, "Made a sample report.");
+    const start =
+      "What is the earliest date you could start this role if we offered it to you after the interview and gave you time to finish your current notice period?";
+    await saved(folder, other, start, "From 1 March");
+    assert.deepEqual(await looked(server, ""), [[start, "From 1 March"]]);
+  }));
+
 void test("after the person edits a saved answer and removes another on Saved answers, ac_qa_lookup reads what they left", () =>
   withFill(async ({ server, folder, other }) => {
     await saved(folder, other, VISA, "No, I have settled status.");
