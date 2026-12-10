@@ -391,6 +391,27 @@ void test("ac_qa_lookup finds the saved answers that hold a word of the question
     ]);
   }));
 
+void test("ac_qa_lookup leaves out a saved answer whose question asks for a field only the person fills, as one saved before ac_ask_user refused it", () =>
+  withFill(async ({ server, folder, other }) => {
+    await saved(folder, other, "What is your passport number?", "K0000000");
+    await saved(folder, other, START, "From 1 March");
+    await saved(folder, other, "Passport details: Number", "K0000000");
+    for (const [question, found] of [
+      ["", [START]],
+      ["passport number", []],
+      ["When can you start?", [START]],
+    ] as const) {
+      const result = await call(server, "ac_qa_lookup", { question });
+      assert.equal(result?.isError, false);
+      const { answers } = Schema.decodeUnknownSync(Found)(result?.structuredContent);
+      assert.deepEqual(
+        answers.map((answer) => answer.question),
+        found,
+        question,
+      );
+    }
+  }));
+
 void test("after the person edits a saved answer and removes another on Saved answers, ac_qa_lookup reads what they left", () =>
   withFill(async ({ server, folder, other }) => {
     await saved(folder, other, VISA, "No, I have settled status.");

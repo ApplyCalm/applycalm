@@ -201,3 +201,28 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
   assert.match(email.prompt, /ac_email_draft/);
   assert.match(email.task, /careers@cedarloom\.example/);
 });
+
+const savedOf = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      savedAnswers: Schema.Array(Schema.Struct({ question: Schema.String, answer: Schema.String })),
+    }),
+  ),
+);
+
+void test("packTurn hands on no saved answer whose question asks for a field only the person fills, as one saved before ac_ask_user refused it", () => {
+  const notice = { question: "Notice period", answer: "4 weeks" };
+  const { task } = packTurn({
+    job: JOB,
+    cv: "resume.pdf",
+    savedAnswers: [
+      { question: "What is your passport number?", answer: "K0000000" },
+      notice,
+      { question: "Passport details: Number", answer: "K0000000" },
+    ],
+    messages: [],
+    newMessages: [],
+    pictures: [],
+  });
+  assert.deepEqual(savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [notice]);
+});
