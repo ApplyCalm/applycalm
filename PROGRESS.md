@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: `label-control` (7 of 8); those of `site-origin` (Question 76); and Next 215 to 217, the answers to Questions 74, 75 and 72. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: the later commits of `person-values`, with `act-found-fields`, `drawn-check` and `label-control`, to their council and merge; those of `site-origin` (Question 76); and Next 215 to 217, the answers to Questions 74, 75 and 72. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -253,4 +253,4 @@ Questions 1, 2, 4 to 67 and 69 to 78 are answered.
 
 ## Log
 
-- 2026-12-15 The owner answered Questions 4 and 69 to 78; Next 215 to 223 build them.
+- 2026-12-15 `person-values`, `act-found-fields`, `drawn-check` and `label-control` replayed: the agent acts only on the element the guard read.
