@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { elementsOf } from "../src/elements.ts";
 import { linkRefsOf } from "../src/links.ts";
-import { fieldsOf, fromRead, hiddenIn, possibleInputsOf } from "../src/values.ts";
+import { fieldsOf, fromRead, hiddenIn, keyOf, possibleInputsOf } from "../src/values.ts";
 
 // A made-up read of a form the person has filled, as Playwright writes it.
 const FILLED = [
@@ -219,7 +219,7 @@ void test("a calendar's day, a tab, a row, a tree's item or a toggle button is a
     '- textbox "Card" [active] [ref=e16]: "4111"',
     '- button "Send" [active] [ref=e17]',
   ].join("\n");
-  assert.deepEqual(refsOf(tree), ["e4", "e6", "e8", "e9", "e10", "e12", "e15", "e16"]);
+  assert.deepEqual(refsOf(tree), ["e4", "e6", "e8", "e9", "e10", "e11", "e12", "e15", "e16"]);
   assert.equal(
     hiddenIn(tree, fieldsOf(tree)),
     [
@@ -257,7 +257,7 @@ void test("a choice keeps the text under it, so no gap among the choices tells t
 
 const born1990 = { role: "option", name: "1990", groups: ["Details", "Date of birth"] };
 
-void test("the read alone tells a field theirs by a ref found theirs, a choice of theirs inside or a list with no name", () => {
+void test("the read alone tells a field theirs by a ref found theirs, a choice of theirs chosen inside or a list with no name", () => {
   const tree = [
     '- combobox "Details" [ref=e1]:',
     '  - group "Date of birth" [ref=e2]:',
@@ -280,7 +280,7 @@ void test("the read alone tells a field theirs by a ref found theirs, a choice o
         ref: "e1",
         name: "Details",
         holds: "value",
-        choices: [{ role: "option", name: "1989", groups: ["Details", "Date of birth"] }, born1990],
+        choices: [born1990],
       },
       {
         ref: "e3",
@@ -294,7 +294,7 @@ void test("the read alone tells a field theirs by a ref found theirs, a choice o
       { ref: undefined, name: "Monthly", holds: "choice", choices: [] },
     ],
   );
-  const found = new Set(["e5"]);
+  const found = new Map([["e5", keyOf({ role: "textbox", name: "Notes" })]]);
   assert.deepEqual(
     fields.map((field) => fromRead(field, found)),
     [true, true, true, true, true, false],
@@ -304,7 +304,7 @@ void test("the read alone tells a field theirs by a ref found theirs, a choice o
   assert.deepEqual(fromRead({ ...notes, ref: "e6" }, found), { ask: "e6" });
 });
 
-void test("a line of another role that shows a text and holds nothing may be an input a role names otherwise", () => {
+void test("a line in a role the page gives an input that shows a text and holds nothing may be that input", () => {
   const tree = [
     "- generic [ref=e1]: lantern91",
     "- paragraph [ref=e2]: Every field here is needed.",
@@ -316,8 +316,10 @@ void test("a line of another role that shows a text and holds nothing may be an 
     '- checkbox "Held" [ref=e6]: "yes"',
     '- paragraph [ref=e7]: ""',
   ].join("\n");
+  // The page gives its inputs no role of a paragraph, so no paragraph is one.
+  const roles = new Set(["generic", "button", "checkbox", "textbox"]);
   assert.deepEqual(
-    possibleInputsOf(tree).map(({ ref, holds, asInput }) => ({ ref, holds, asInput })),
-    ["e1", "e2", "e5", "e6"].map((ref) => ({ ref, holds: "value", asInput: true })),
+    possibleInputsOf(tree, roles).map(({ ref, holds, asInput }) => ({ ref, holds, asInput })),
+    ["e1", "e5", "e6"].map((ref) => ({ ref, holds: "value", asInput: true })),
   );
 });

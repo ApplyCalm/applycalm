@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: the later commits of `person-values` with `act-found-fields`, `drawn-check` and `label-control`; those of `site-origin` (Question 76); and Next 215 to 217, the owner's answers that take the place of the later commits of `person-fields` and `ask-sensitive` and lock the first turn. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: `person-values` (1 of 4) with `act-found-fields`, `drawn-check` and `label-control` (Next 224 to 228); those of `site-origin` (Question 76); and Next 215 to 217, the answers to Questions 74, 75 and 72. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -235,6 +235,7 @@ Now, each in its own PR: the later commits of `person-values` with `act-found-fi
 221. Count a filled rule 1 px tall as ink in the design review, in a commit of its own (a judge path), then run the divider for a change of agent to the timeline's edges, as T3 Code (Question 69).
 222. Show the provider's logo on the agent picker's button, as T3 Code; a vendor's mark there is the one exception to rule 25 (Question 70).
 223. Offer Codex sign-in with an API key in Settings, as T3 Code's "Sign-in method", the second credential ApplyCalm keeps, and say so in `docs/DEVELOPERS.md` (Question 71).
+224. Refuse an act on a field a read found the person's, as a password field the person then shows as text (council of `person-values`).
 
 ## Questions
 
