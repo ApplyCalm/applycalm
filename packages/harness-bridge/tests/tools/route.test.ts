@@ -137,6 +137,17 @@ void test("a route with no web address is refused and kept nowhere", () =>
     assert.deepEqual(await eventsOf(folder, application), []);
   }));
 
+void test("a route whose host ends in a dot is refused with words that say why", () =>
+  withRun(async ({ server }) => {
+    const reply = await (
+      await connect(server)
+    ).call("tools/call", {
+      name: "ac_route_propose",
+      arguments: { ...ON_SITE, url: `https://${HOST}./jobs/12` },
+    });
+    assert.match(JSON.stringify(reply), /no dot at its end/);
+  }));
+
 void test("ac_site_confirm asks about the route's host and answers at once, confirming nothing", () =>
   withRun(async ({ server, folder, application }) => {
     await call(server, "ac_route_propose", ON_SITE);

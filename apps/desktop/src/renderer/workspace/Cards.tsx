@@ -63,7 +63,11 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
   return (
     <article className={CARD}>
       <h2 className={HEADING}>{t("site.question")}</h2>
-      <p dir="ltr" className="mt-3 rounded-control bg-sunken px-3 py-2 text-small break-all">
+      {/* A long address scrolls inside, so its host stays in view beside the buttons. */}
+      <p
+        dir="ltr"
+        className="mt-3 max-h-32 overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small break-all"
+      >
         {item.address}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
