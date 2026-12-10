@@ -68,6 +68,34 @@ void test("an http card's site is also its https site on the scheme's own port, 
   assert.equal(onConfirmedSite("https://apply.orchard-lane.example/x", [ported]), false);
 });
 
+void test("a host of a dot alone has no site, and an IPv6 host keeps its brackets and port", () => {
+  assert.equal(siteOf("https://./form"), undefined);
+  assert.equal(siteOf("https://[::1]:8443/form"), "https://[::1]:8443");
+  assert.equal(onConfirmedSite("https://[::1]/x", ["https://[::1]/form"]), true);
+  assert.equal(onConfirmedSite("https://[::1]:8443/x", ["https://[::1]/form"]), false);
+});
+
+void test("a host written in its own letters is the site of its punycode", () => {
+  assert.equal(siteOf("https://bücher.example/form"), "https://xn--bcher-kva.example");
+  assert.equal(
+    onConfirmedSite("https://xn--bcher-kva.example/x", ["https://bücher.example/form"]),
+    true,
+  );
+});
+
+void test("a name and password before the host leave the site as the host's", () => {
+  const page = "https://a:b@apply.orchard-lane.example/x";
+  assert.equal(onConfirmedSite(page, [CARD]), true);
+  const other = "https://apply.orchard-lane.example@attacker.example/x";
+  assert.equal(onConfirmedSite(other, [CARD]), false);
+});
+
+void test("an http card with its scheme's own port written is the card without it", () => {
+  const card = "http://apply.orchard-lane.example:80/jobs/12/apply";
+  assert.equal(onConfirmedSite("https://apply.orchard-lane.example/x", [card]), true);
+  assert.equal(onConfirmedSite("https://apply.orchard-lane.example:80/x", [card]), false);
+});
+
 void test("no page is on the site of a card that is no web page, or of no card", () => {
   assert.equal(onConfirmedSite(CARD, []), false);
   assert.equal(onConfirmedSite("about:blank", ["about:blank"]), false);

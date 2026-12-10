@@ -9,7 +9,6 @@ import { addApplication, type ApplicationStatus, recordJob } from "../src/applic
 import {
   answerSite,
   askSite,
-  confirmedForm,
   confirmedHosts,
   confirmedSite,
   listConfirmedSites,
@@ -102,6 +101,9 @@ void test("a route whose address's host ends in a dot is refused", () => {
 
 const ORCHARD_FORM = "https://apply.orchard-lane.example/jobs/12/apply";
 
+/** The form the fill of `appId` starts on. */
+const formOf = (appId: number) => Effect.map(confirmedSite(appId), (site) => site.form);
+
 void test("a no to a later card on the confirmed host leaves the application no confirmed form", () =>
   inFolder(async (folder) => {
     const forms = await run(
@@ -113,15 +115,15 @@ void test("a no to a later card on the confirmed host leaves the application no 
           host,
           ORCHARD_FORM,
         );
-        const first = yield* confirmedForm(appId);
+        const first = yield* formOf(appId);
         // The agent asks again about another form on the same host, and the person says no.
         const runId = yield* startRun(appId, "codex");
         const other = "https://apply.orchard-lane.example/jobs/99/apply";
         yield* proposeRoute(runId, { kind: "employer_site", url: other, evidence: "Another." });
         yield* askSite(runId, host);
-        const waiting = yield* confirmedForm(appId);
+        const waiting = yield* formOf(appId);
         yield* answerSite(appId, { domain: host, confirmed: false });
-        return [first, waiting, yield* confirmedForm(appId)];
+        return [first, waiting, yield* formOf(appId)];
       }),
     );
     // The no unconfirms the host, so the fill turn opens no form the person turned down.
@@ -134,7 +136,7 @@ const askAndAnswer = (appId: number, url: string, confirmed: boolean) =>
     yield* proposeRoute(runId, { kind: "employer_site", url, evidence: "Another." });
     yield* askSite(runId, new URL(url).hostname);
     yield* answerSite(appId, { domain: new URL(url).hostname, confirmed });
-    return yield* confirmedForm(appId);
+    return yield* formOf(appId);
   });
 
 void test("the confirmed form is the last card confirmed on a host the person has not turned down since", () =>
@@ -180,7 +182,7 @@ void test("a host the person revoked in Settings gives the form of a host still 
             const rows = yield* listConfirmedSites;
             const row = rows.find((each) => each.applicationId === appId && each.domain === domain);
             if (row !== undefined) yield* revokeConfirmedSite(row.id);
-            return yield* confirmedForm(appId);
+            return yield* formOf(appId);
           });
         confirmed.push(yield* revoke("careers.birch-mill.example"));
         confirmed.push(yield* revoke("apply.orchard-lane.example"));
@@ -270,12 +272,12 @@ void test("a no to a card left waiting while the application is out of work unco
     assert.deepEqual(hosts, [[], [], []]);
   }));
 
-void test("the confirmed form read beside a yes to a revoked host's new card is the form before the yes or after it", () =>
+void test("the confirmed form and sites read beside a yes to a revoked host's new card are both from before the yes or after it", () =>
   inFolder(async (folder) => {
     const larkspur = "https://apply.larkspur.example/form";
     const alder = "careers.alder.example";
     const fresh = "https://careers.alder.example/new";
-    const form = await run(
+    const site = await run(
       storageLayer(folder),
       Effect.gen(function* () {
         const job = "https://jobs.example.com/10";
@@ -289,12 +291,17 @@ void test("the confirmed form read beside a yes to a revoked host's new card is 
         yield* proposeRoute(runId, { kind: "employer_site", url: fresh, evidence: "Another." });
         yield* askSite(runId, alder);
         const yes = answerSite(appId, { domain: alder, confirmed: true });
-        const both = Effect.all([confirmedForm(appId), yes], { concurrency: "unbounded" });
+        const both = Effect.all([confirmedSite(appId), yes], { concurrency: "unbounded" });
         const [read] = yield* Effect.provideService(both, References.MaxOpsBeforeYield, 1);
         return read;
       }),
     );
-    assert.ok(form === larkspur || form === fresh, String(form));
+    const before = { form: larkspur, sites: [larkspur] };
+    const after = { form: fresh, sites: [larkspur, fresh] };
+    assert.ok(
+      [before, after].some((pair) => JSON.stringify(pair) === JSON.stringify(site)),
+      JSON.stringify(site),
+    );
   }));
 
 void test("the confirmed form is read while the tool server's connection holds a write", () =>
@@ -311,7 +318,7 @@ void test("the confirmed form is read while the tool server's connection holds a
           other.exec("ROLLBACK");
           other.close();
         });
-        return yield* confirmedForm(appId).pipe(Effect.ensuring(done));
+        return yield* formOf(appId).pipe(Effect.ensuring(done));
       }),
     );
     assert.equal(form, larkspur);
@@ -336,7 +343,7 @@ void test("an application whose card the person never confirmed has no confirmed
           evidence: "Its form.",
         });
         yield* askSite(runId, "apply.orchard-lane.example");
-        return yield* confirmedForm(appId);
+        return yield* formOf(appId);
       }),
     );
     assert.equal(form, undefined);
