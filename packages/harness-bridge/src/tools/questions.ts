@@ -53,7 +53,7 @@ export const QuestionToolkit = Toolkit.make(QaLookup, AskUser);
 const ASKED: { readonly asked: true } = { asked: true };
 
 const PERSON_ONLY =
-  "ApplyCalm asks no question for a government ID, a date of birth, bank details or a password: only the person fills those fields. A question whether the person holds one is asked when it asks nothing more. When other questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
+  "ApplyCalm asks no question, and shows no draft, that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. A question whether the person holds one is asked when it asks nothing more. When other questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
 
 // A card's answer is free text, so a question whether the person holds one goes on to ask for it
 // after a mark, after "and" or "or" before more than a thing, or after Arabic's "و" before a
@@ -61,12 +61,26 @@ const PERSON_ONLY =
 const GOES_ON =
   /[,;:،؛]|\s[-\u2010-\u2015]\s|\b(?:and|or|also|then|plus)\b(?! (?:an?|any|the|your|my|not)\b)|(?:^|\s)(?:و|او|أو|ثم) ?(?:(?:ما|ماذا|كم|هل|اين|أين|متى|كيف|اي|أي)(?=[\s؟?]|$)|اذكر|اكتب|ادخل|أدخل|يرجى|الرجاء|شارك|زود|اخبر|أخبر|ارسل|أرسل)/iu;
 
-// The guard reads the question as a field's name, and as the group of a "Yes", so a question
-// whether the person holds one, such as a bank account, is still asked when nothing follows it.
-const personOnly = (question: string): boolean =>
-  isSensitive({ name: question }) &&
-  (GOES_ON.test(question.normalize("NFKC")) ||
-    isSensitive({ role: "radio", tag: "input", name: "Yes", groups: [question] }));
+// A question stands alone when it has no mark but a closing question mark, and one line.
+const ALONE = /^[^()[\]{}<>,;:،؛!.?؟\n\r]+[?؟]?$/u;
+// "Passport details: Number" names a field under a group, as a form's label does.
+const PART = /^([^:\n]+?)\s*(?::|\s[-\u2010-\u2015])\s+([^\n]+)$/u;
+// A line of a draft that ends in a label and a blank is a field for the person to fill on the card.
+const BLANK = /^([^:\n]+):[ \t]*$/gmu;
+
+// The guard reads the question as the name of a list, as a field's name unless it is held and
+// stands alone, and as "group: name". A draft's label is read when a blank follows it.
+function personOnly({ question, draft }: QuestionAsk): boolean {
+  const text = question.normalize("NFKC").trim();
+  const held = ALONE.test(text) && !GOES_ON.test(text);
+  const part = PART.exec(text);
+  return (
+    isSensitive({ role: "combobox", tag: "select", name: text }) ||
+    (!held && isSensitive({ name: text })) ||
+    (part !== null && isSensitive({ name: part[2] ?? "", groups: [part[1] ?? ""] })) ||
+    [...(draft ?? "").matchAll(BLANK)].some(([, label]) => isSensitive({ name: label ?? "" }))
+  );
+}
 
 const WAITING =
   "The person has not answered this question yet. End your turn: their answer starts the next one.";
@@ -114,7 +128,7 @@ export const questionHandlers = (run: number, asked: () => void) =>
             Effect.orDie,
           ),
         ac_ask_user: (question) =>
-          personOnly(question.question)
+          personOnly(question)
             ? Effect.fail({ message: PERSON_ONLY })
             : askQuestion(run, question).pipe(
                 Effect.provideService(SqlClient.SqlClient, sql),
