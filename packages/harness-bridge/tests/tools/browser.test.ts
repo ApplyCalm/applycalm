@@ -14,3 +14,10 @@ void test("a field only the person fills names ac_handoff only to a turn that ha
   assert.doesNotMatch(actRefusal("sensitive_field", false), /ac_handoff/);
   assert.equal(actRefusal("drawn_list", false), actRefusal("drawn_list", true));
 });
+
+void test("a key refused on an element the read shows as a field says which fields take keys", () => {
+  assert.match(
+    actRefusal("not_focusable", true),
+    /an input, a select list or a text area.*even one the read shows as a field or a choice/,
+  );
+});

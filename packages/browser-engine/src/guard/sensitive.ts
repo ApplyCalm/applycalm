@@ -31,33 +31,37 @@ const ENGLISH = [
   /\b(?:ssn|itin|nino|qid|iqama)\b|\bni (?:number|no\b|#)/,
   /\b(?:sin|tin) (?:number|no\.|#)/,
   // A dotless "no" ends the name, as "ID No" or "Tax No (required)" does.
-  /(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job) )\b(?:id|identity|identification|tax|taxpayer|pin|sin|tin) no(?:$| \()/,
+  /(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job) )\b(?:id|identity|identification|tax|taxpayer|pin|sin|tin) no(?:$| \(|[?,؟])/,
   /\bwhen were you born\b/,
   /\bnational (?:id(?:entity|entification)?|number)\b/,
   /\bpersonal (?:id|identity|identification)\b/,
   /\b(?:government(?: issued)?|state|civil|emirates) id\b/,
-  /\btax(?:payer)? (?:id|identification|file|number|code|no\.|#)/,
+  /\btax(?:payer)? (?:id|identification|file|number|no\.|#)|(?<!\bthe )\btax code\b/,
   /\b(?:identity|identification) (?:card|number|document|no\.|#)/,
   /(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job) )\bid (?:card|number|no\.|#)/,
   /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit)(?: document)? ?(?:number|num\b|nr\b|no\.|#)/,
   /\biban\b/,
   /\bbank(?:ing)? (?:account|details|information|info|name|code|branch)\b/,
   /\byour bank\b/,
-  /\b(?:account|routing|card|transit) ?(?:number|num\b|nr\b|no\.|#)/,
+  // An account or a card of a social site, a library or an employer has a number of no bank's.
+  /(?<!\b(?:employee|staff|student|library|membership|member|loyalty|gift|rewards?|twitter|github|gitlab|linkedin|instagram|facebook|social media|email|user) )\b(?:account|routing|card|transit) ?(?:number|num\b|nr\b|no\.|#)/,
+  /\ba c (?:number|num\b|no\b|#)|\bacct\.? ?(?:number|num\b|no\b|#)|\baba (?:number|no\b|#|routing)/,
+  /\bname of (?:the |your )?bank\b/,
+  /\bdl (?:number|no\b|#)|\bdriv(?:er'?s?|ing) lic\.? ?(?:number|no\b|#)/,
+  /\b(?:nric|hkid|aadhaa?r)\b|\b(?:ic|pan|pps) (?:number|no\b|#)|\bpan card\b/,
   /(?<!\bgreen )\b(?:account|card) ?holder\b/,
-  /\bname on (?:the )?card\b/,
+  /\bname on (?:the |your )?(?:(?:credit|debit) )?card\b/,
   /\bcard expir/,
   /\bcard (?:security|verification)\b/,
-  /\bsecurity code\b/,
+  /\bsecurity code\b(?! (?:reviews?|analysis|audits?|scanning)\b)/,
   /\bsort code\b/,
   /\b(?:bsb|ifsc)\b/,
-  /\b(?:credit|debit) card\b/,
   /\b(?:cvv|cvc)2?\b/,
   /\b(?:card|atm|bank) pin\b|\bpin (?:number|no\.)/,
 ];
 
-// SIN and TIN are English words too, so they count only as the page writes them, in capitals.
-const CAPITALS = /\b(?:SIN|TIN)\b/;
+// SIN, TIN and Swift are English words too, so they count wherever the page writes them in capitals.
+const CAPITALS = /\b(?:SIN|TIN)\b|\bSWIFT(?: ?\/ ?BIC)? (?:code|number)\b/;
 
 // BIC, a SWIFT code, CVN and CSC name companies and code too, so each counts in a short name or
 // beside a bank's or a card's words.
@@ -66,9 +70,11 @@ const SHORT_OR_BESIDE = [
   {
     word: /\bswift (?:code|number)\b(?! (?:samples?|snippets?|examples?)\b)/,
     beside:
-      /\b(?:bank|iban|bic|wire|transfer|payment|payroll|salary|deposit|account|routing)|بنك|مصرف|حساب|تحويل/,
+      /\b(?:bank|branch|iban|bic|wire|transfer|payment|payroll|salary|deposit|account|routing)|بنك|مصرف|حساب|تحويل/,
   },
   { word: /\b(?:cvn|csc)2?\b/, beside: /\b(?:card|security|verification)|بطاقه|امان|تحقق/ },
+  // A job's title, as "Credit Card Risk Analyst" is, names a credit card in more words.
+  { word: /\b(?:credit|debit) card\b/, beside: /\b(?:details|information|info)\b|بيانات|تفاصيل/ },
 ];
 // A short name has three words at most, leaving out what is in brackets and words of asking.
 const SHORT_WORDS = 3;
@@ -82,7 +88,7 @@ const WARNING = /\b(?:do not|don't|dont|never|avoid|no need to)\b|(?:^| )(?:لا
 // A name that ends in "no" asks for the number, as "Passport no (required)" does, but a "No" in a
 // group named "Passport" is an answer.
 const OWN_NUMBER =
-  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|account|routing|card|transit|iban)(?: document)? no(?:$| \()/;
+  /(?<!\b(?:employee|staff|student|library|membership|member|loyalty|gift|rewards?|twitter|github|gitlab|linkedin|instagram|facebook|social media|email|user) )\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|account|routing|card|transit|iban)(?: document)? no(?:$| \(|[?,؟])/;
 
 // A short name, as "Number" under "Card" or "التاريخ" under "الميلاد", names the field with its
 // group's words, read either way round. A number, as "Number" under "Passport details" or "License
@@ -121,6 +127,8 @@ const ARABIC = [
   "الرقم المدني",
   "رقم مدني",
   "رقم الاقامه",
+  "رقم تصريح الاقامه",
+  "رقم تصريح اقامه",
   "رقم اقامه",
   "هويه مقيم",
   "الضمان الاجتماعي",
@@ -193,12 +201,14 @@ const ARABIC = [
 const ARABIC_PATTERNS = [
   /رقم (?:ال)?هويه(?! (?:الموظف|الطالب))/,
   /رقم رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)/,
+  // "Your ID's number" ends the noun in "ت" before "ك", as "رقم هويتك" does.
+  /رقم (?:هويت|اقامت)(?:ك|كم|ي)(?![^ ])/,
   /(?:ال)?بطاقه (?:تاريخ )?(?:ال)?(?:انتهاء|صلاحيه)/,
   /انتهاء(?: (?:ال)?صلاحيه)? (?:ال)?بطاقه/,
 ];
 
 // "رقم الرخصة" alone is a driving licence's number, and with more words a licence for work.
-const ARABIC_WHOLE = new Set(["رقم الرخصه"]);
+const ARABIC_WHOLE = new Set(["رقم الرخصه", "رقم رخصتك", "رقم بطاقتك"]);
 
 const AUTOCOMPLETE = new Set(["current-password", "new-password", "bday", "one-time-code"]);
 const AUTOCOMPLETE_STARTS = ["bday-", "cc-"];
