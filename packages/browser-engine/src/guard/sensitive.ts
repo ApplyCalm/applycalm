@@ -49,27 +49,28 @@ const ENGLISH = [
   /\bsort code\b/,
   /\b(?:bsb|ifsc)\b/,
   /\b(?:credit|debit) card\b/,
+  /\b(?:cvv|cvc)2?\b/,
   /\b(?:card|atm|bank) pin\b|\bpin (?:number|no\.)/,
 ];
 
 // SIN and TIN are English words too, so they count only as the page writes them, in capitals.
 const CAPITALS = /\b(?:SIN|TIN)\b/;
 
-// BIC, a SWIFT code and CSC name companies and code too, so each counts in a short name or beside
-// a bank's or a card's words.
+// BIC, a SWIFT code, CVN and CSC name companies and code too, so each counts in a short name or
+// beside a bank's or a card's words.
 const SHORT_OR_BESIDE = [
   { word: /\bbic\b/, beside: /\b(?:bank|iban|swift)/ },
   {
     word: /\bswift (?:code|number)\b(?! (?:samples?|snippets?|examples?)\b)/,
     beside: /\b(?:bank|iban|bic)/,
   },
-  { word: /\b(?:cvv|cvc|cvn|csc)2?\b/, beside: /\b(?:card|security|verification)/ },
+  { word: /\b(?:cvn|csc)2?\b/, beside: /\b(?:card|security|verification)/ },
 ];
 // A short name has three words at most, leaving out what is in brackets and words of asking.
 const SHORT_WORDS = 3;
 const ASKING = /\b(?:please|enter|type|provide|your|the|a|an)\b/g;
-// A placeholder of more words is an instruction to the person, not the field's name.
-const PLACEHOLDER_WORDS = 6;
+// A placeholder that tells the person what not to give names nothing the field asks for.
+const WARNING = /\b(?:do not|don't|dont|never|avoid|no need to)\b|(?:^| )(?:لا ت|(?:بدون|دون) ذكر)/;
 
 // A name that ends in "no" asks for the number, as "Passport no (required)" does, but a "No" in a
 // group named "Passport" is an answer.
@@ -80,7 +81,7 @@ const OWN_NUMBER =
 // group's words, read either way round. A number, as "Number" under "Passport details" or "License
 // no" under "Driver's license", is the number of the document its group names.
 const NUMBER_NAME =
-  /^(?:number|num|no\.|nr\.?|#)$|^(?:licen[cs]e|document|permit|card) (?:number|num|no\.?|nr\.?|#)$|^(?:ال)?رقم$/;
+  /^(?:number|num|no\.|nr\.?|#|id)$|^(?:licen[cs]e|document|permit|card) (?:number|num|no\.?|nr\.?|#)$|^(?:ال)?رقم$/;
 const SHORT_NAME =
   /^(?:number|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|expiry|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم)$/;
 const DOCUMENT =
@@ -179,7 +180,7 @@ const ARABIC = [
 ];
 
 // An ID's number, but for one an employer or a school gives, as "رقم هوية الموظف" is.
-const ARABIC_PATTERNS = [/رقم (?:ال)?هويه(?! (?:الموظف|الطالب|المرشح|المتقدم))/];
+const ARABIC_PATTERNS = [/رقم (?:ال)?هويه(?! (?:الموظف|الطالب))/];
 
 // "رقم الرخصة" alone is a driving licence's number, and with more words a licence for work.
 const ARABIC_WHOLE = new Set(["رقم الرخصه"]);
@@ -292,9 +293,7 @@ export function isSensitive(field: FieldWords): boolean {
   const name = wordsOf(field.name);
   const placeholder = field.placeholder === undefined ? undefined : wordsOf(field.placeholder);
   const own =
-    placeholder === undefined || wordCount(placeholder.plain) > PLACEHOLDER_WORDS
-      ? [name]
-      : [name, placeholder];
+    placeholder === undefined || WARNING.test(placeholder.plain) ? [name] : [name, placeholder];
   const groups = (field.groups ?? []).map(wordsOf);
   // A choice named by the question answers it, and so does a "Yes" in a group the question names.
   const answers = choice && ANSWER.test(name.plain);

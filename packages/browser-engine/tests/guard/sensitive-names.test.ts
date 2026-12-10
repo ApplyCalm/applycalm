@@ -36,6 +36,8 @@ void test("a short name read with its group's name, either way round, names the 
       named("License number", { groups: ["Driver's license"] }),
       named("License #", { groups: ["Driver's license"] }),
       named("Document number", { groups: ["Passport"] }),
+      named("ID", { groups: ["Passport"] }),
+      named("ID", { groups: ["Residence permit"] }),
     ]),
     [],
   );
@@ -54,7 +56,7 @@ void test("a short name read with its group's name, either way round, names the 
   );
 });
 
-void test("a BIC, a SWIFT code or a CVV in a short name or beside a bank's or a card's words is the person's, and a company or code of that name is the agent's", () => {
+void test("a BIC, a SWIFT code or a CSC in a short name or beside a bank's or a card's words is the person's, as a CVV always is, and a company or code of that name is the agent's", () => {
   assert.deepEqual(
     agents([
       named("BIC (optional)", { autocomplete: "off" }),
@@ -67,6 +69,7 @@ void test("a BIC, a SWIFT code or a CVV in a short name or beside a bank's or a 
       named("SWIFT code (optional)"),
       named("Card CVV"),
       named("CVC code"),
+      named("What's the CVV on the back?"),
     ]),
     [],
   );
@@ -107,6 +110,7 @@ void test("the short and marked forms of those names are the person's, and an ID
       named("Personal ID"),
       named("National Number"),
       named("Passport No (optional)"),
+      named("Value", { placeholder: "Enter your national ID number as printed on your card" }),
       named("Tax number"),
       named("When were you born?"),
       named("Sin number"),
@@ -130,6 +134,8 @@ void test("the short and marked forms of those names are the person's, and an ID
       named("Cover letter", {
         placeholder: "Please do not include your date of birth or bank details",
       }),
+      named("About you", { placeholder: "Don’t share your passport number here" }),
+      named("نبذة عنك", { placeholder: "لا تذكر رقم هويتك هنا" }),
     ]),
     [],
   );
@@ -162,6 +168,8 @@ void test("Arabic names a card's expiry and holder, a civil ID, a bank's name an
       named("المعلومات البنكية"),
       named("بيانات البنك"),
       named("رقم الرخصة (مطلوب)"),
+      named("رقم هوية المتقدم"),
+      named("رقم هوية المرشح"),
     ]),
     [],
   );
