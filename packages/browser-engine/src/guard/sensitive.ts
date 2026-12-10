@@ -94,8 +94,9 @@ interface Words {
 // Marks a page may put inside a word, as a soft hyphen or a word joiner, that no reader sees.
 const INVISIBLE = /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
 // A pile of combining marks takes NFKC a time that grows with its square, and a letter carries no
-// more than a few, so a pile reads as its first four.
-const MARK_PILE = /(\p{M}{4})\p{M}+/gu;
+// more than a few, so a pile reads as its first four. The two characters NFKC turns wholly into
+// combining marks count as marks.
+const MARK_PILE = /([\p{M}\uFF9E\uFF9F]{4})[\p{M}\uFF9E\uFF9F]+/gu;
 
 /** `text` with no invisible mark, no pile of combining marks, and one form of each letter. */
 const readable = (text: string): string =>
