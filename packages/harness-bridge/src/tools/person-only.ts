@@ -494,10 +494,25 @@ export function personOnly({ question, draft }: QuestionAsk): Refusal | undefine
   return over() ? "long" : "draft";
 }
 
+// Whether each saved question is asked, read once, as the saved answers change little.
+const savedAsked = new Map<string, boolean>();
+// How long one read of the saved answers reads questions it has not read, in the thread's work.
+const SAVED_MS = 1_000;
+
 /**
  * `saved` without an answer whose question asks for a field only the person fills, as one saved
- * before ac_ask_user refused such a question, or under an older reading, may.
+ * before ac_ask_user refused such a question, or under an older reading, may; and without each
+ * whose question is still unread after 1 s of the thread's work, which a later read reads.
  */
-export const forAgent = <Saved extends { readonly question: string }>(
+export function forAgent<Saved extends { readonly question: string }>(
   saved: readonly Saved[],
-): Saved[] => saved.filter(({ question }) => personOnly({ question }) === undefined);
+): Saved[] {
+  const since = process.threadCpuUsage();
+  return saved.filter(({ question }) => {
+    const known = savedAsked.get(question);
+    if (known !== undefined || workedSince(since) > SAVED_MS) return known === true;
+    const asked = personOnly({ question }) === undefined;
+    savedAsked.set(question, asked);
+    return asked;
+  });
+}

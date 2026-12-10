@@ -105,7 +105,7 @@ export const questionHandlers = (run: number, asked: () => void) =>
       return {
         ac_qa_lookup: ({ question }) =>
           savedAnswers.pipe(
-            Effect.map((saved) => ({ answers: lookup(forAgent(saved), question) })),
+            Effect.map((saved) => ({ answers: forAgent(lookup(saved, question)) })),
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.orDie,
           ),

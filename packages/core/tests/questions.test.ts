@@ -105,7 +105,7 @@ void test("the answer to the last question of an application the person moved ou
     ]);
   }));
 
-void test("an answer the person saves is kept for later applications, once per question, in its language", () =>
+void test("an answer the person saves is kept for later applications, once per question, under the words it was last given to, in its language", () =>
   inFolder(async (folder) => {
     const first = await asking(folder, { question: START }, { question: WHY, saveable: false });
     await replySaving(folder, first.application, 1, "From 1 March");
@@ -122,12 +122,13 @@ void test("an answer the person saves is kept for later applications, once per q
       saved: false,
       at: iso(NOW + MINUTE),
     });
-    const second = await asking(folder, { question: "  when could you START? " });
+    const later = "  when could you START? ";
+    const second = await asking(folder, { question: later });
     await replySaving(folder, second.application, 1, "من أول مارس");
     const again = await inStore(folder, savedAnswers);
     assert.deepEqual(
       again.map(({ question, answer, language }) => ({ question, answer, language })),
-      [{ question: START, answer: "من أول مارس", language: "ar" }],
+      [{ question: later, answer: "من أول مارس", language: "ar" }],
     );
   }));
 

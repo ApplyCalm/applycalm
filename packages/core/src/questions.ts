@@ -130,7 +130,10 @@ export const askQuestion = (id: number, { question, draft, saveable }: QuestionA
 export const languageOf = (text: string): "ar" | "en" =>
   /\p{Script=Arabic}/u.test(text) ? "ar" : "en";
 
-/** Keeps `answer` to `question` for later applications, in place of an answer saved to it before. */
+/**
+ * Keeps `answer` to `question` for later applications, in place of an answer saved to it before,
+ * under the words it was given to, as what reads it reads the question with it.
+ */
 const saveAnswer = (question: string, answer: string, at: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -140,7 +143,8 @@ const saveAnswer = (question: string, answer: string, at: string) =>
     const same = rows.find((row) => plainOf(row.question) === plainOf(question));
     const kept = { answer_text: answer, language: languageOf(answer), updated_at: at };
     if (same !== undefined) {
-      yield* sql`UPDATE qa_memory SET ${sql.update(kept)} WHERE id = ${same.id}`;
+      const given = { ...kept, question_canonical: question };
+      yield* sql`UPDATE qa_memory SET ${sql.update(given)} WHERE id = ${same.id}`;
       return;
     }
     const row = {

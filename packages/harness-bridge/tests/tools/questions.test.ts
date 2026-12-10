@@ -4,6 +4,7 @@
 // the owner was away (PROGRESS, Questions 15).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { addApplication } from "@applycalm/core/applications";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import {
@@ -410,6 +411,64 @@ void test("ac_qa_lookup leaves out a saved answer whose question asks for a fiel
         question,
       );
     }
+  }));
+
+const FERNHILL = {
+  company: "Fernhill Alloys",
+  roleTitle: "Materials Analyst",
+  location: "York",
+  sourceUrl: "https://jobs.example.com/fernhill-alloys/analyst",
+  status: "in_progress" as const,
+};
+
+/** The questions of the answers ac_qa_lookup finds for `question`, and their answers. */
+async function looked(server: FillRun["server"], question: string) {
+  const result = await call(server, "ac_qa_lookup", { question });
+  assert.equal(result?.isError, false);
+  return Schema.decodeUnknownSync(Found)(result?.structuredContent).answers.map(
+    ({ question: asked, answer }) => [asked, answer],
+  );
+}
+
+void test('ac_qa_lookup reads a saved answer by the question it was last given to, as a tax ID saved to "TIN" after an answer to "Tin", and an answer to a held question saved over one to it on two lines', () =>
+  withFill(async ({ server, folder, other }) => {
+    // Each on an application of its own, as one application asks a question once.
+    const another = () => store(folder, addApplication(FERNHILL));
+    await saved(folder, other, "TIN", "ZZ-0000");
+    assert.deepEqual(await looked(server, ""), []);
+    await saved(folder, await another(), "Tin", "Worked with it");
+    assert.deepEqual(await looked(server, ""), [["Tin", "Worked with it"]]);
+    await saved(folder, await another(), "TIN", "ZZ-0000");
+    assert.deepEqual(await looked(server, ""), []);
+    await saved(folder, await another(), "Do you have\na bank account?", "Yes");
+    assert.deepEqual(await looked(server, ""), []);
+    await saved(folder, await another(), "Do you have a bank account?", "Yes, in the UK");
+    assert.deepEqual(await looked(server, ""), [["Do you have a bank account?", "Yes, in the UK"]]);
+  }));
+
+void test("ac_qa_lookup reads only the saved questions its words find, and reads new ones for at most 1 s of the app's work, the rest on a later lookup", () =>
+  withFill(async ({ server, folder, other }) => {
+    const parts = ["Project", "Scope", "Methods", "Tools", "Role", "Deliverables", "Skills"];
+    const lines = (at: number) => [...parts, "Results"].map((part) => `${part} ${at}`).join(" / ");
+    const projects = Array.from({ length: 80 }, (_, at) =>
+      [
+        `Describe your work on project Nivora ${at}.`,
+        ...Array.from({ length: 10 }, (_none, line) => lines(line + 1)),
+      ].join("\n"),
+    );
+    for (const project of projects) await saved(folder, other, project, "Made a sample report.");
+    const worked = async (question: string) => {
+      const since = process.threadCpuUsage();
+      const found = await looked(server, question);
+      const { user, system } = process.threadCpuUsage(since);
+      assert.ok((user + system) / 1000 < 1_500, `${question}: ${(user + system) / 1000} ms`);
+      return found.length;
+    };
+    assert.equal(await worked("Notice period"), 0);
+    const counts = [];
+    while (counts.at(-1) !== projects.length && counts.length < projects.length)
+      counts.push(await worked(""));
+    assert.equal(counts.at(-1), projects.length);
   }));
 
 void test("after the person edits a saved answer and removes another on Saved answers, ac_qa_lookup reads what they left", () =>
