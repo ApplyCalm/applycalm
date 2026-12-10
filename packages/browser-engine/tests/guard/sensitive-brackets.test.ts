@@ -1,7 +1,7 @@
-// The names of the fields only the person fills, from the council's ninth to eleventh rounds: any
+// The names of the fields only the person fills, from the council's ninth to twelfth rounds: any
 // marks between a card and its name, a bracket left open in a group's name, an empty bracket, an
-// Arabic count, an Arabic licence and a held Arabic question that asks a name (README,
-// ARCHITECTURE §4.4). Made-up labels only.
+// Arabic count, an Arabic licence, a held Arabic question that asks a name and marks after unseen
+// characters (README, ARCHITECTURE §4.4). Made-up labels only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
@@ -172,6 +172,81 @@ void test("a mark after an unseen character joins no letter, but a hamza still j
   );
 });
 
+void test("a mark after one or more unseen characters parts two words or joins no letter, either way, and a later mark after a hamza joins no Latin letter", () => {
+  const hint = (placeholder: string) => named("Document", { tag: "textarea", placeholder });
+  assert.deepEqual(
+    agents([
+      named("Password\u200B\u0301required"),
+      named("Password\u200B\u200B\u0301required"),
+      named("Card\u200B\u0301Name"),
+      named("Card\u200D\u200B\u0301name"),
+      named("Password\u200B\u0301Field"),
+      named("Date of Birth\u200B\u0301Input"),
+      named("Number", { groups: ["Payment (Card\u200B\u0301details)"] }),
+      named("Name", { groups: ["Card\u200B\u0301details"] }),
+      named("E\u200B\u0301mployee card: Name"),
+      named("Number", {
+        placeholder: "Num\u200B\u0301ber of countries your passport lets you visit",
+      }),
+      named("Card\u00AD\u0301name"),
+      named("Card\u200B\u20DDname"),
+      named("Card\u200B\u064Ename"),
+      named("CVV\u200B\u0301code"),
+      named("رقم هوي\u064E\u064F\u0650\u0651\u0658\u0654ة"),
+      named("رقم الجو\u064E\u064F\u0650\u0651\u0658\u0654از"),
+      hint("رقم هوي\u064E\u064F\u0650\u0651\u0301\u0654ة. لا تذكر مسافات"),
+      named("رقم هوي\u200B\u0658\u0654ة"),
+      named("رقم هوي\u200B\u200B\u0658\u0654ة"),
+      hint("رقم هوي\u200B\u0301\u0654ة. لا تذكر مسافات"),
+      named("رقمي\u200B\u0654 الوطني"),
+      named("Passport number\u200B\u0655\u0301"),
+      named("Passport number\u200B\u200B\u0655\u0301"),
+      hint("Passport number\u200B\u0655\u0301. Do not include spaces"),
+      named("Password\u200B\u0323\u0654"),
+      named("Passport number\u200B\u0654\u0327"),
+      named("Passport number\u200B\uFF9E\u0301"),
+      named("IBAN\u2060\u200B\u0655\u0301"),
+      named("Date of birth\u200B\u0655\u0308"),
+    ]),
+    [],
+  );
+});
+
+void test("an Arabic vowel inside an English card's name, a longer Arabic count of a document's digits and an asylum seeker's or a protection seeker's ID are the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("Ca\u064Erd name"),
+      named("Card: Na\u064Eme"),
+      named("Ca\u0654rd: Name"),
+      named("Bank a\u064E/c number"),
+      named("رقم", { placeholder: "جواز السفر (العدد يجب أن يتكون من 9 أرقام)" }),
+      named("الرقم على هوية طالب الحماية الدولية"),
+      named("الرقم على هوية طالبا اللجوء"),
+      named("الرقم على هوية طالبتا اللجوء"),
+      named("الرقم على هوية طالبتين اللجوء"),
+      named("الرقم على هوية طالب للجوء"),
+    ]),
+    [],
+  );
+});
+
+void test("a student's ID, an employee card's name, a count of countries and a held question with a mark in it stay the agent's", () => {
+  const names = [
+    "الرقم على هوية الطالب",
+    "الرقم على هوية طالب",
+    "رقم هوية الطالب",
+    "Employee card: Name",
+  ];
+  assert.deepEqual(agents(names.map((name) => named(name))), names);
+  assert.deepEqual(
+    agents([
+      named("Number", { placeholder: "Number of countries your passport lets you visit" }),
+      named("Do you have\u200B\u0301 a bank account? (select one)", list),
+    ]),
+    ["Number", "Do you have\u200B\u0301 a bank account? (select one)"],
+  );
+});
+
 /** The fewest milliseconds of three the guard takes to read `field`. */
 function timeOf(field: FieldWords): number {
   return Math.min(
@@ -218,6 +293,43 @@ void test("a pile of combining marks split by invisible marks is read about as f
       3 * timeOf(named("Number", { placeholder: letters })) + 20,
     "placeholder",
   );
+});
+
+void test("a long run of unseen characters with no mark after it, in words that hold a mark after one elsewhere, is read about as fast as as many letters", () => {
+  const letters = `Card ${"a".repeat(16_000)} x\u200B\u0301`;
+  for (const before of ["", "a", "a\u0301"]) {
+    const run = `Card ${before}${"\u200B".repeat(16_000)} x\u200B\u0301`;
+    assert.ok(
+      timeOf(named(run)) < 3 * timeOf(named(letters)) + 20,
+      `name ${JSON.stringify(before)}`,
+    );
+    assert.ok(
+      timeOf(named("Number", { groups: [run] })) <
+        3 * timeOf(named("Number", { groups: [letters] })) + 20,
+      `group ${JSON.stringify(before)}`,
+    );
+  }
+});
+
+void test("a name or a group of many marks after unseen characters is read about as fast as as many letters", () => {
+  const letters = `Card ${"a".repeat(16_000)}`;
+  for (const unit of [
+    "\u200B\u0301",
+    "a\u200B\u0301",
+    "\u200B\u200B\u0655\u0301",
+    "\u0301\u0302\u0303\u0304\u0305\u0306",
+  ]) {
+    const marks = `Card ${unit.repeat(16_000 / unit.length)}`;
+    assert.ok(
+      timeOf(named(marks)) < 3 * timeOf(named(letters)) + 20,
+      `name ${JSON.stringify(unit)}`,
+    );
+    assert.ok(
+      timeOf(named("Number", { groups: [marks] })) <
+        3 * timeOf(named("Number", { groups: [letters] })) + 20,
+      `group ${JSON.stringify(unit)}`,
+    );
+  }
 });
 
 void test("a pile of marks that NFKC makes from other characters, or that join a letter, is read about as fast as as many letters", () => {

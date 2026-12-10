@@ -91,8 +91,10 @@ interface Words {
   readonly plain: string;
 }
 
-// Marks a page may put inside a word, as a soft hyphen or a word joiner, that no reader sees.
-const INVISIBLE = /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+// Marks a page may put inside a word, as a soft hyphen or a word joiner, that no reader sees, and
+// U+034F, which joins nothing.
+const INVISIBLE =
+  /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|\u034F/g;
 // A pile of combining marks takes NFKC a time that grows with its square, and a letter carries no
 // more than a few, so a pile reads as its first four and the hamza or madda that would join its
 // letter. The two characters NFKC turns wholly into combining marks count as marks.
@@ -139,6 +141,7 @@ const markedWords = (text: string): string =>
     .toLowerCase()
     .replaceAll(INVISIBLE, "")
     .replaceAll(/[‘’ʼ`]/g, "'")
+    .replaceAll(/[ً-ٰٟـ]/g, "")
     .replaceAll(/\s+/g, " ")
     .trim();
 
@@ -395,7 +398,7 @@ function bracketed({ written }: Words): Words[] {
 // A count, as "Number of countries", and a phone's number, as "رقم الجوال", are another thing's
 // number, but a count of a number's own digits, as "عدد خاناته 9" or "العدد: 9", is none.
 const OTHER_NUMBER =
-  /\bnumber of\b(?! (?:your|the|this|my|digits|characters|letters)\b)|\bhow many\b|(?<!\p{L})(?:[بو]?ال|[بو])?عدد(?!\p{L})(?! (?:(?:[\d٠-٩۰-۹]+|\p{L}+) ){0,3}(?:[بل]?ال|لل|[بل])?(?:خانات|خانه|ارقام|رقم|احرف|حروف|حرف|رموز|محارف)(?:ه|ها|هم|ك|كم|ا)?(?!\p{L}))(?! (?:[\d٠-٩۰-۹]|(?:واحد|اثن|ثلاث|اربع|خمس|ست(?:ه|ين|ون|م)|سبع|ثمان|تسع|عشر)|الرتبي(?!\p{L})))|\b(?:phone|mobile|cell|telephone|contact) (?:number|no\b|#)|رقم (?:ال)?(?:جوال|هاتف|موبايل|محمول|تليفون|تواصل|اتصال)/u;
+  /\bnumber of\b(?! (?:your|the|this|my|digits|characters|letters)\b)|\bhow many\b|(?<!\p{L})(?:[بو]?ال|[بو])?عدد(?!\p{L})(?! (?:(?:[\d٠-٩۰-۹]+|\p{L}+) ){0,6}(?:[بل]?ال|لل|[بل])?(?:خانات|خانه|ارقام|رقم|احرف|حروف|حرف|رموز|محارف)(?:ه|ها|هم|ك|كم|ا)?(?!\p{L}))(?! (?:[\d٠-٩۰-۹]|(?:واحد|اثن|ثلاث|اربع|خمس|ست(?:ه|ين|ون|م)|سبع|ثمان|تسع|عشر)|الرتبي(?!\p{L})))|\b(?:phone|mobile|cell|telephone|contact) (?:number|no\b|#)|رقم (?:ال)?(?:جوال|هاتف|موبايل|محمول|تليفون|تواصل|اتصال)/u;
 
 // A run of marks in a short name, as "Number-----" has, reads as its first mark, so a page cannot
 // make the name long for each of a group's many readings.
@@ -482,14 +485,54 @@ function ownNames(field: FieldWords): Words[] {
   return kept === undefined ? [name] : [name, kept];
 }
 
+// A mark after an invisible character, and a pile of marks, read two ways, since NFKC and pages
+// differ on them: the mark joins the letter before it, or stands apart from it.
+const ODD_MARKS =
+  /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF][\p{M}\uFF9E\uFF9F]|[\p{M}\uFF9E\uFF9F]{5}/u;
+// A run of invisible characters reads as one before the marks after it are found, so a long run
+// with no mark after it is passed once.
+const UNSEEN_RUN =
+  /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]+/gu;
+const BEFORE_MARK =
+  /(\p{sc=Latin}[\p{M}\uFF9E\uFF9F]*)?[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF](?=[\p{M}\uFF9E\uFF9F])/gu;
+
+/**
+ * `text` with each pile of marks cut to four, and the marks after a run of invisible characters
+ * kept from the letter before it: by a space after a Latin letter, as they part two words, else
+ * by U+034F, which joins nothing and drops with the invisible characters, so a word stays whole.
+ */
+const marksApart = (text: string): string =>
+  text
+    .replaceAll(MARK_PILE, "$1")
+    .replaceAll(UNSEEN_RUN, "\u200B")
+    .replaceAll(BEFORE_MARK, (_: string, latin: string | undefined) =>
+      latin === undefined ? "\u034F" : `${latin} `,
+    );
+
 /**
  * Whether `field` asks for a government ID, a date of birth, bank details or a password: by its
- * type or autocomplete, by its own name or placeholder, by a group's name, or by a short name read
- * with a group's. Else no words join across two names.
+ * type or autocomplete, or by its words, read both ways where they hold a mark after an invisible
+ * character or a pile of marks.
  */
 export function isSensitive(field: FieldWords): boolean {
   if (field.type?.toLowerCase() === "password") return true;
   if (field.autocomplete !== undefined && sensitiveToken(field.autocomplete)) return true;
+  if (asksByWords(field)) return true;
+  const { name, placeholder, groups = [] } = field;
+  if (![name, placeholder ?? "", ...groups].some((text) => ODD_MARKS.test(text))) return false;
+  return asksByWords({
+    ...field,
+    name: marksApart(name),
+    ...(placeholder === undefined ? {} : { placeholder: marksApart(placeholder) }),
+    groups: groups.map(marksApart),
+  });
+}
+
+/**
+ * Whether the words of `field` ask for one: its own name or placeholder, a group's name, or a
+ * short name read with a group's. Else no words join across two names.
+ */
+function asksByWords(field: FieldWords): boolean {
   const choice = choosesOnly(field);
   const name = wordsOf(field.name);
   const own = ownNames(field);
