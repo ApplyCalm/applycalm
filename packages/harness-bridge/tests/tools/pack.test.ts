@@ -18,6 +18,7 @@ import { connect } from "../../src/mcp-client.ts";
 import { emailTurn, packTurn } from "../../src/tools/job-task.ts";
 import { startEmailTools, startPackTools } from "../../src/tools/server.ts";
 import { statusWithout } from "./mcp.ts";
+import { parted } from "./person-shapes.ts";
 
 const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
@@ -225,4 +226,25 @@ void test("packTurn hands on no saved answer whose question asks for a field onl
     pictures: [],
   });
   assert.deepEqual(savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [notice]);
+});
+
+void test("packTurn reads the shortest saved questions first, so an answer saved before slower ones is handed on", () => {
+  const start = { question: "Earliest start date", answer: "From 1 March" };
+  const slow = ["g", "h", "i"].map((mark) => ({
+    question: parted(mark),
+    answer: "Kept the books.",
+  }));
+  const { task } = packTurn({
+    job: JOB,
+    cv: "resume.pdf",
+    savedAnswers: [...slow, start],
+    messages: [],
+    newMessages: [],
+    pictures: [],
+  });
+  assert.ok(
+    savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers.some(
+      ({ question }) => question === start.question,
+    ),
+  );
 });

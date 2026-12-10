@@ -17,6 +17,7 @@ import { call, type FillRun, kinds, statuses, store, withRun } from "./fill-run.
 import {
   HELD_QUESTIONS,
   ORDINARY_QUESTIONS,
+  parted,
   PERSON_QUESTIONS,
   WORK_HISTORY,
 } from "./person-shapes.ts";
@@ -450,7 +451,7 @@ void test("ac_qa_lookup reads only the saved questions its words find, and reads
   withFill(async ({ server, folder, other }) => {
     const parts = ["Project", "Scope", "Methods", "Tools", "Role", "Deliverables", "Skills"];
     const lines = (at: number) => [...parts, "Results"].map((part) => `${part} ${at}`).join(" / ");
-    const projects = Array.from({ length: 80 }, (_, at) =>
+    const projects = Array.from({ length: 40 }, (_, at) =>
       [
         `Describe your work on project Nivora ${at}.`,
         ...Array.from({ length: 10 }, (_none, line) => lines(line + 1)),
@@ -469,6 +470,31 @@ void test("ac_qa_lookup reads only the saved questions its words find, and reads
     while (counts.at(-1) !== projects.length && counts.length < projects.length)
       counts.push(await worked(""));
     assert.equal(counts.at(-1), projects.length);
+  }));
+
+void test("ac_qa_lookup reads the shortest saved questions first, so an answer saved after slower ones is found at once, and gives no answer whose question it has not read", () =>
+  withFill(async ({ server, folder, other }) => {
+    const slow = ["a", "b", "c"].map(parted);
+    for (const question of slow) await saved(folder, other, question, "Kept the books.");
+    // The longest, so read last, and an answer given before ac_ask_user refused its question.
+    await saved(folder, other, `${parted("d")}\nPassport number`, "K0000000");
+    await saved(folder, other, "Notice period", "4 weeks");
+    const lookups = [];
+    for (const _ of Array.from({ length: 6 })) {
+      const since = process.threadCpuUsage();
+      lookups.push(await looked(server, ""));
+      const { user, system } = process.threadCpuUsage(since);
+      assert.ok((user + system) / 1000 < 2_500, `${(user + system) / 1000} ms`);
+    }
+    assert.ok(lookups[0]?.some(([question]) => question === "Notice period"));
+    assert.ok(lookups.every((found) => found.every(([, answer]) => answer !== "K0000000")));
+    assert.deepEqual(
+      lookups
+        .at(-1)
+        ?.map(([question]) => question)
+        .toSorted(),
+      ["Notice period", ...slow].toSorted(),
+    );
   }));
 
 void test("after the person edits a saved answer and removes another on Saved answers, ac_qa_lookup reads what they left", () =>

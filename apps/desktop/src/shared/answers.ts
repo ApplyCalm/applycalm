@@ -11,7 +11,7 @@ export const SavedAnswerIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9
 
 export const SavedAnswerSchema = Schema.Struct({
   id: Schema.String,
-  /** The question as a form first asked it. */
+  /** The question as a form last asked it. */
   question: Schema.String,
   answer: Schema.String,
   /** The language of the answer's letters. */
