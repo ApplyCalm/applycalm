@@ -285,6 +285,44 @@ void test("C#, a payment card's industry, a sector named Bank, a contact number,
   );
 });
 
+void test("a no before any words or a mark, a bracket after another or left open, a follow-on question after a colon, and a PIN beside a postal warning are the person's", () => {
+  assert.deepEqual(
+    agents([
+      named("Passport No ✱"),
+      named("Passport No required"),
+      named("ID No of applicant"),
+      named("Account No for payroll"),
+      named("Tax No in your country"),
+      named("Passport No [required]"),
+      named("Account\u2011No"),
+      named("A/C-No."),
+      named("Notes", { tag: "TEXTAREA", placeholder: "A/C No. (do not include spaces)" }),
+      named("PIN No (4 digits; never use your postal code)"),
+      named("Number", { groups: ["Payment method (Card) (required)"] }),
+      named("Do you have a bank account: which bank?", list),
+      named("Do you have a bank account (if yes select your bank?", list),
+      named("OTP: 6-digit code", { autocomplete: "off" }),
+      named("Danish CPR number (needed for course registration)"),
+      named("Payment card processing PIN"),
+      named("رمز البنك"),
+    ]),
+    [],
+  );
+});
+
+void test("a diacritic in an Arabic warning, an employee's ID card in a placeholder, a personal mobile number and advice on the tax code stay the agent's", () => {
+  const theirs = [
+    named("نبذة عنك", { tag: "TEXTAREA", placeholder: "لَا تذكر تاريخ الميلاد هنا" }),
+    named("ID", { placeholder: "Enter the number on your employee ID card" }),
+    named("رقمك الشخصي للجوال", { type: "tel", autocomplete: "tel" }),
+    named("Describe a time you advised a client on the tax code", { tag: "TEXTAREA" }),
+  ];
+  assert.deepEqual(
+    agents(theirs),
+    theirs.map(({ name }) => name),
+  );
+});
+
 void test("a long word in a placeholder is read in time", () => {
   const started = performance.now();
   isSensitive(named("Notes", { tag: "TEXTAREA", placeholder: "ب".repeat(200_000) }));
