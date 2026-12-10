@@ -510,7 +510,12 @@ export function forAgent<Saved extends { readonly question: string }>(
   saved: readonly Saved[],
 ): Saved[] {
   const since = process.threadCpuUsage();
-  const unread = [...new Set(saved.map(({ question }) => question))]
+  const fresh = [...new Set(saved.map(({ question }) => question))].filter(
+    (question) => !savedAsked.has(question),
+  );
+  // A question too long to read is refused unread, as ac_ask_user refuses it, so it ends no read.
+  for (const question of fresh) if (grown(question, QUESTION_MOST)) savedAsked.set(question, false);
+  const unread = fresh
     .filter((question) => !savedAsked.has(question))
     .toSorted((one, other) => one.length - other.length);
   for (const [at, question] of unread.entries()) {
