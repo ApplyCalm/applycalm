@@ -127,6 +127,9 @@ export const PERSON_QUESTIONS = [
   "جواز السفر\n\u2190 الرقم",
   "جواز السفر\n\u25C4 الرقم",
   "جواز السفر\n\u2B05\uFE0F الرقم",
+  "Your card details!\nNumber",
+  "Your card details!\nExpiry date",
+  "Please enter your bank account details below.\nNumber",
 ];
 
 // Made-up questions whether the person holds a bank account, which ask nothing more.

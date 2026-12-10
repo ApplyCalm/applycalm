@@ -196,7 +196,7 @@ void test("a question and draft with so many parts, brackets or marks that readi
     ];
     const cities = ["Austin", "Leeds", "Lyon", "Porto", "Oslo", "Dubai", "Cairo", "Amman"];
     // Each line of a long form's question may end in a mark, as a question or a sentence does.
-    const ends = ["", "?", "؟", ":", "."];
+    const ends = ["", "?", "؟", ":", ".", "!"];
     for (const end of ends) {
       const long = await call(server, "ac_ask_user", {
         question: fitted((at) => `${roles[at % 3] ?? ""} [${at}]${end}`, 1000),
