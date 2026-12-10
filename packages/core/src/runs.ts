@@ -28,18 +28,16 @@ export type StoredRun = typeof StoredRun.Type;
 
 const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
 /**
- * A web page's address with no user name or password, which would make its host read as another,
- * and no dot at its host's end, which the guard reads a page's host without.
+ * Whether `text` is a web page's address with no user name or password, which would make its host
+ * read as another, or why its host may not end in a dot: the guard reads a page's host without one.
  */
 const isWebAddress = (text: string) => {
   const parsed = URL.parse(text);
-  return (
-    parsed !== null &&
-    /^https?:$/.test(parsed.protocol) &&
-    parsed.username === "" &&
-    parsed.password === "" &&
-    !parsed.hostname.endsWith(".")
-  );
+  if (parsed === null || !/^https?:$/.test(parsed.protocol)) return false;
+  if (parsed.username !== "" || parsed.password !== "") return false;
+  if (parsed.hostname.endsWith("."))
+    return "A web address whose host has no dot at its end, such as https://orchard-lane.example/jobs/12.";
+  return true;
 };
 const webAddress = line(2000).check(Schema.makeFilter(isWebAddress));
 const evidence = line(1000);

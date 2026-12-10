@@ -184,78 +184,18 @@ Now: GitHub Actions has run nothing since 2026-12-07 19:15 UTC, so nothing is pu
 170. Fade the Working on list's edge as T3 Code's `scrollFade` does, as its scrollbar is hidden (138).
 171. Say so when the message box cannot read a dropped picture, as one moved after its drop: today it shows no word, and the pictures after it in that drop are not added (council of `t3-sidebar-drop`, older than 138).
 172. Match a confirmed host's scheme and port too: a fill's moves and layer 6 match its name alone (council of `fill-stays-on-site`).
+173. Unconfirm a host when the person answers No to a later site card on it: today the host stays confirmed for typing and the fill (council of `fill-stays-on-site`, older than it).
+174. Fit the browser pane's tab strip and bar to the window's 400 px minimum width, where the design review finds them past their edges (seen on `fill-stays-on-site`).
 
 ## Questions
 
 Each one waits for the owner. An answered one is in [owner-answers](./docs/log/owner-answers.md) unless its line names another place.
 
-1. Answered on 2026-12-07.
-2. Answered on 2026-12-07.
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 4. How does a person with no AI account start? OpenCode's free models were the only free route ([roadmap](./docs/ROADMAP.md), open decisions). The answer is needed before Phase 3.
-5. Answered on 2026-12-07.
-6. Answered on 2026-12-07.
-7. Answered on 2026-12-07.
-8. Answered on 2026-12-07.
-9. Answered on 2026-12-07.
-10. Answered on 2026-12-07.
-11. Answered on 2026-12-07.
-12. Answered on 2026-12-07.
-13. Answered on 2026-12-07.
-14. Answered on 2026-12-07.
-15. Answered on 2026-12-07.
-16. Answered on 2026-12-07.
-17. Answered on 2026-12-07.
-18. Answered on 2026-12-07.
-19. Answered on 2026-12-07.
-20. Answered on 2026-12-07.
-21. Answered on 2026-12-07.
-22. Answered on 2026-12-07.
-23. Answered on 2026-12-07.
-24. Answered on 2026-12-07.
-25. Answered on 2026-12-07.
-26. Answered on 2026-12-07.
-27. Answered on 2026-12-07.
-28. Answered on 2026-12-07.
-29. Answered on 2026-12-07.
-30. Answered on 2026-12-07.
-31. Answered on 2026-12-07.
-32. Answered on 2026-12-04, in §4.4.
-33. Answered on 2026-12-07.
-34. Answered on 2026-12-07.
-35. Answered on 2026-12-07.
-36. Answered on 2026-12-07.
-37. Answered on 2026-12-07.
-38. Answered on 2026-12-06, in ARCHITECTURE §3.2 and §3.4.
-39. Answered on 2026-12-06, in ARCHITECTURE §3.2.
-40. Answered on 2026-12-07.
-41. Answered on 2026-12-07.
-42. Answered on 2026-12-07.
-43. Answered on 2026-12-07.
-44. Answered on 2026-12-08.
-45. Answered on 2026-12-08.
-46. Answered on 2026-12-08.
-47. Answered on 2026-12-08.
-48. Answered on 2026-12-08.
-49. Answered on 2026-12-08.
-50. Answered on 2026-12-08.
-51. Answered on 2026-12-08.
-52. Answered on 2026-12-08.
-53. Answered on 2026-12-08.
-54. Answered on 2026-12-08.
-55. Answered on 2026-12-08.
-56. Answered on 2026-12-08.
-57. Answered on 2026-12-08.
-58. Answered on 2026-12-08.
-59. Answered on 2026-12-08.
-60. Answered on 2026-12-08.
-61. Answered on 2026-12-08.
-62. Answered on 2026-12-08.
-63. Answered on 2026-12-08.
-64. Answered on 2026-12-08.
-65. Answered on 2026-12-08.
-66. Answered on 2026-12-08.
-67. Answered on 2026-12-08.
+
+Questions 1, 2, 5 to 31, 33 to 37 and 40 to 43 were answered on 2026-12-07, 38 and 39 on 2026-12-06 in ARCHITECTURE §3.2 (38 also in §3.4), 32 on 2026-12-04 in §4.4, and 44 to 67 on 2026-12-08.
+
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, by T3 Code and by what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md), Question 68, for the owner to keep or change.
 69. May the design review count a filled rule 1 px tall as ink (`design-facts.ts`, a judge path)? It skips every part under 2 px, so the divider for a change of agent stands 16 px in from each side, where T3 Code's rules run to the timeline's edges (Question 68). With the owner's yes, the review learns the 1 px rule in a commit of its own, and the divider gets T3 Code's rules back.
 70. May the agent picker's button show the provider's logo, as T3 Code's? A vendor's mark is outside the one icon set (rule 25), so it shows none.
@@ -267,4 +207,4 @@ Question 72 is asked on `fit-after-site`.
 
 ## Log
 
-- 2026-12-10 While the agent fills, the tab opens only the job link, the confirmed form and the confirmed site (owner; Questions 60).
+- 2026-12-10 While the agent fills, the tab opens only the job link and the confirmed site (owner; Questions 60).

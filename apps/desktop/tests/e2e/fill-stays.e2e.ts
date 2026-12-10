@@ -4,11 +4,12 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { Schema } from "effect";
+import type { Locator } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import { handoff, read, SUMMARY, tabPage, turnsIn } from "./fill-steps.ts";
-import { heard, untilKind } from "./job-steps.ts";
+import { heard, send, siteCard, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -30,7 +31,7 @@ BOARD.hostname = "localhost";
 const LEFT =
   "The form goes on at a site you have not confirmed. Open it yourself if it is the employer's.";
 const OFF_SITE_REFUSAL =
-  "While you fill, ApplyCalm opens only the job link, the form the person confirmed and pages on the hosts they confirmed. That page is on a host the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
+  "While you fill, ApplyCalm opens only the job link and pages on the hosts the person confirmed. That page is on a host the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
 
 const toJob = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 const toForm = { name: "ac_browser_navigate", arguments: { target: { kind: "confirmed-form" } } };
@@ -131,5 +132,45 @@ void test(
     }
   },
 );
+
+/** The rows of the window, top and bottom, that the part around `part` that scrolls shows. */
+const viewAround = (part: Locator) =>
+  part.evaluate((node) => {
+    let around = node.parentElement;
+    while (around !== null && around.scrollHeight <= around.clientHeight)
+      around = around.parentElement;
+    const { top, bottom } = (around ?? document.documentElement).getBoundingClientRect();
+    return { top, bottom };
+  });
+
+/** The rows of the window, top and bottom, of `part`'s first line. */
+const firstLineOf = (part: Locator) =>
+  part.evaluate((node) => {
+    const { top } = node.getBoundingClientRect();
+    return { top, bottom: top + Number.parseFloat(getComputedStyle(node).lineHeight) };
+  });
+
+void test("the site card shows a long address's host with its buttons", LIMIT, async () => {
+  const form = `${FORM}?state=${"7".repeat(1800)}`;
+  const app = await appWith("fill-stays-long", "en", turnsIn("en", form, []));
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await importCvs(page);
+    await setPageSize(page, { width: 1280, height: 800 });
+    await send(page, say, LINKS);
+    const card = await siteCard(page, say, form);
+    const confirm = card.getByRole("button", { name: say("site.confirm") });
+    await shown(confirm);
+    const view = await viewAround(card);
+    // The address starts with its host, so the host shows when the address's first line does.
+    for (const part of [confirm, card.getByText(new URL(FORM).host)]) {
+      const line = await firstLineOf(part);
+      assert.ok(line.top >= view.top && line.bottom <= view.bottom, JSON.stringify({ line, view }));
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);
