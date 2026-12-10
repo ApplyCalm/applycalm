@@ -146,13 +146,13 @@ void test("an ID an employer gives, a tin in a question and a text area's warnin
       }),
       named("About you", { tag: "TEXTAREA", placeholder: "Don’t share your passport number here" }),
       named("نبذة عنك", { tag: "TEXTAREA", placeholder: "لا تذكر رقم هويتك هنا" }),
-      named("Please do not enter your date of birth", {
-        tag: "TEXTAREA",
-        placeholder: "Please do not enter your date of birth",
-      }),
     ]),
     [],
   );
+  // A text area the read names only by its placeholder keeps that name, as the guard keeps a field
+  // it cannot tell.
+  const warning = "Please do not enter your date of birth";
+  assert.deepEqual(agents([named(warning, { tag: "TEXTAREA", placeholder: warning })]), []);
 });
 
 void test("Arabic names a card's expiry and holder, a civil ID, a bank's name and a birth date's part as English does", () => {

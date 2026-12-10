@@ -305,9 +305,7 @@ function ownNames(field: FieldWords): Words[] {
   if (field.placeholder === undefined) return [name];
   const placeholder = wordsOf(field.placeholder);
   const warns = field.tag?.toLowerCase() === "textarea" && WARNING.test(placeholder.plain);
-  if (!warns) return [name, placeholder];
-  // The read names a text area by its placeholder when nothing else names it.
-  return name.plain === placeholder.plain ? [] : [name];
+  return warns ? [name] : [name, placeholder];
 }
 
 /**
