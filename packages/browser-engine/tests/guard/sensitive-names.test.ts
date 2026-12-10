@@ -298,3 +298,25 @@ void test("other short forms and countries' names of an ID's or an account's num
     [],
   );
 });
+
+void test("a tax code or a credit card the form asks for and a member's account number are the person's, and a job named after a credit card is the agent's", () => {
+  assert.deepEqual(
+    agents([
+      named("Please enter the tax code"),
+      named("Enter the tax code assigned to you"),
+      named("Member account number"),
+      named("User account number"),
+      named("Credit card to charge"),
+      named("Credit card on file for the background check fee"),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    persons([
+      named("Knowledge of the tax code"),
+      named("Name", { groups: ["Credit Card Operations Manager"] }),
+      named("Experience with credit card processing"),
+    ]),
+    [],
+  );
+});
