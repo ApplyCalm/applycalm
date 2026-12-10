@@ -153,6 +153,15 @@ const PERSON_QUESTIONS = [
   "Passport details - Number:",
   "Passport details: Number: *",
   "Passport details: Number!.",
+  "(Passport details: Number)",
+  "Card details [if applicable]: Number",
+  "Info [Passport details: Number)",
+  "Step 2 (Passport details: Number)",
+  "Passport details (section 3: Number)",
+  "Card (Visa: Number)",
+  "جواز السفر (التفاصيل: الرقم)",
+  "Do you have a bank account \u064Eand\u064EIBAN?",
+  "Do you have a bank account \u0650please\u0650enter?",
 ];
 // Made-up questions whether the person holds a bank account, which ask nothing more.
 const HELD_QUESTIONS = [
@@ -168,15 +177,11 @@ const HELD_QUESTIONS = [
   "هل لـديك حساب بنكي؟",
 ];
 
-// Made-up drafts of a work history, whose filled labels name no group of the labels after them.
+// Made-up drafts of a work history, whose labels name no field only the person fills.
 const WORK_HISTORY = [
-  "Passport services: application review\nEmployer: Kestrel Travel\nStart date: February 2032\nTeam size:\nNumber: 4",
-  "Place of birth: Cairo\nDate: 2026-03-01",
-  "Employer: First National Bank: Mobile Team\nBranch: London\nNumber: 4",
+  "Employer: Kestrel Travel\nTitle: Engineer\nStart date: 2030-02\nEnd date: 2032-05",
   "Employer: North Star Bank (https://northstar.example)\nStart date: March 2030\nName: Rana Haddad",
-  "Food bank: City Harvest\nBranch: North London\nCode: TypeScript and Go",
-  "Northwind Bank: 2019–2021\nRole: Teller\nBranch: Riverside",
-  "Account: Contoso (key client)\nNumber: 3 projects delivered",
+  "Project: Atlas\nRole: Lead\nNumber of users: 4,000",
 ];
 
 void test("a question for a government ID, a date of birth, bank details or a password is refused with no card, as is one whether the person holds one that goes on, and a field's name under its group's, while one that asks only whether the person has a bank account is asked", () =>
@@ -208,41 +213,62 @@ void test("a question for a government ID, a date of birth, bank details or a pa
     assert.equal(asked(), 12 + WORK_HISTORY.length);
   }));
 
+// Made-up drafts, each with a line for a field only the person fills.
+const PERSON_DRAFTS = [
+  { question: "Additional details", draft: "Passport number: \nDate of birth: " },
+  { question: "Passport", draft: "Number: " },
+  { question: "Your details", draft: "1: Passport number: " },
+  { question: "Your details", draft: "Yes: IBAN: " },
+  { question: "Your details", draft: "Passport\u00A0number:\u200B " },
+  { question: "Your details", draft: "Name: Rana\rPassport number: " },
+  { question: "Your details", draft: "Name: Rana\u2028Passport number: " },
+  { question: "Your details", draft: "Passport number: ____" },
+  { question: "Your details", draft: "Passport number: K0000000" },
+  { question: "Your details", draft: "Pass\u200B\u0301word: " },
+  { question: "Your details", draft: "Passport details: No.: " },
+  { question: "Additional details", draft: "Passport details:\nNumber: ____" },
+  { question: "Your details", draft: "Card details:\nNumber: \nExpiry date: \nName: " },
+  { question: "Card\nIf applicable", draft: "Expiry date: ____" },
+  { question: "Passport", draft: "Number: format: 9 digits" },
+  { question: "Passport", draft: "1: Number: " },
+  { question: "Your details", draft: "جواز السفر:\nالرقم: " },
+  { question: "Additional details", draft: "Passport details\nNumber: ____" },
+  {
+    question: "Your details",
+    draft:
+      "Passport details:\nFull name: Rana Haddad\nNationality: British\nCountry of issue: United Kingdom\nIssue date: 2021-05-01\nNumber: ",
+  },
+  { question: "Your details", draft: "Passport details:\nNumber?: " },
+  { question: "Your details", draft: "Passport details: Number - 9 digits: " },
+  { question: "Your details", draft: "**Passport details**\nNumber: " },
+  { question: "Your details", draft: "Card details\nNumber: \nExpiry date: \nName: " },
+  { question: "Your details", draft: "Passport: UK\nNumber: " },
+  { question: "Your details", draft: "Passport: UK\nNumber: K0000000" },
+  { question: "Your details", draft: "Card: Visa\nExpiry date: " },
+  { question: "Your details", draft: "Name: Rana (Passport number: )" },
+  { question: "Additional details", draft: "(Passport number: ____)" },
+  {
+    question: "Additional details",
+    draft: "Passport details: As printed on the document\nNumber: ____",
+  },
+  { question: "Additional details", draft: "جواز السفر: كما يظهر في الوثيقة\nالرقم: ____" },
+  { question: "Card\u200B\u0301", draft: "Number: ____" },
+  { question: "Additional details", draft: "Section 1: Passport details\nNumber: " },
+  { question: "معلومات إضافية", draft: "القسم 1: جواز السفر\nالرقم: " },
+  { question: "Passpo\u200B\u0301rt", draft: "Number\uFF1A " },
+  { question: "Additional details", draft: "Passport details: ____\n(Number: ____)" },
+  { question: "Passport", draft: "(Number: ____)" },
+  { question: "Card", draft: "(Expiry date: ____)" },
+  { question: "Additional details", draft: "Passport details: (if applicable)\nNumber: " },
+  {
+    question: "Do you have a bank account in Ireland?",
+    draft: "Yes. Please also type your IBAN here.",
+  },
+];
+
 void test("a draft that asks for a government ID, a date of birth, bank details or a password, or leaves a line for one, is refused with no card, and the agent asks again without it", () =>
   withFill(async ({ server, folder, application, asked }) => {
-    for (const ask of [
-      { question: "Additional details", draft: "Passport number: \nDate of birth: " },
-      { question: "Passport", draft: "Number: " },
-      { question: "Your details", draft: "1: Passport number: " },
-      { question: "Your details", draft: "Yes: IBAN: " },
-      { question: "Your details", draft: "Passport\u00A0number:\u200B " },
-      { question: "Your details", draft: "Name: Rana\rPassport number: " },
-      { question: "Your details", draft: "Name: Rana\u2028Passport number: " },
-      { question: "Your details", draft: "Passport number: ____" },
-      { question: "Your details", draft: "Passport number: K0000000" },
-      { question: "Your details", draft: "Pass\u200B\u0301word: " },
-      { question: "Your details", draft: "Passport details: No.: " },
-      { question: "Additional details", draft: "Passport details:\nNumber: ____" },
-      { question: "Your details", draft: "Card details:\nNumber: \nExpiry date: \nName: " },
-      { question: "Card\nIf applicable", draft: "Expiry date: ____" },
-      { question: "Passport", draft: "Number: format: 9 digits" },
-      { question: "Passport", draft: "1: Number: " },
-      { question: "Your details", draft: "جواز السفر:\nالرقم: " },
-      { question: "Additional details", draft: "Passport details\nNumber: ____" },
-      {
-        question: "Your details",
-        draft:
-          "Passport details:\nFull name: Rana Haddad\nNationality: British\nCountry of issue: United Kingdom\nIssue date: 2021-05-01\nNumber: ",
-      },
-      { question: "Your details", draft: "Passport details:\nNumber?: " },
-      { question: "Your details", draft: "Passport details: Number - 9 digits: " },
-      { question: "Your details", draft: "**Passport details**\nNumber: " },
-      { question: "Your details", draft: "Card details\nNumber: \nExpiry date: \nName: " },
-      {
-        question: "Do you have a bank account in Ireland?",
-        draft: "Yes. Please also type your IBAN here.",
-      },
-    ]) {
+    for (const ask of PERSON_DRAFTS) {
       const result = await call(server, "ac_ask_user", ask);
       assert.equal(result?.isError, true, ask.draft);
       assert.equal(
@@ -256,6 +282,50 @@ void test("a draft that asks for a government ID, a date of birth, bank details 
     }
     assert.deepEqual(await kinds(folder, application), []);
     assert.equal(asked(), 0);
+  }));
+
+/** The lines of `line`, as many as fit in `length` characters. */
+const fitted = (line: (at: number) => string, length: number) =>
+  Array.from({ length }, (_, at) => line(at))
+    .join("\n")
+    .slice(0, length)
+    .replace(/\n[^\n]*$/u, "");
+
+void test("a question and draft with so many parts, brackets or marks that reading them would hold the app are refused in words of their own, while a long form's question and draft are asked", () =>
+  withFill(async ({ server, folder, application, asked }) => {
+    for (const ask of [
+      {
+        question: "(q\u200B\u0301)".repeat(200),
+        draft: fitted((at) => `q\u200B\u0301zz${at.toString(36)}:`, 4000).replaceAll("\n", ""),
+      },
+      {
+        question: Array.from({ length: 8 }, (_, at) => `${at}${"(a)".repeat(40)}`).join("\n"),
+        draft: fitted((at) => `#(${at}):`, 3999).replaceAll("\n", ""),
+      },
+    ]) {
+      const result = await call(server, "ac_ask_user", ask);
+      assert.equal(result?.isError, true, ask.question.slice(0, 40));
+      assert.equal(
+        messageOf(result),
+        JSON.stringify({
+          message:
+            "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
+        }),
+      );
+    }
+    assert.deepEqual(await kinds(folder, application), []);
+    const roles = [
+      "Tell us about each role you held (title, team size, tools used). [part 1]",
+      "Include: dates (from - to), the employer (name, city) and what changed [numbers welcome].",
+      "Answer in under 200 words / use bullet points if you like (optional).",
+    ];
+    const cities = ["Austin", "Leeds", "Lyon", "Porto", "Oslo", "Dubai", "Cairo", "Amman"];
+    const long = await call(server, "ac_ask_user", {
+      question: fitted((at) => `${roles[at % 3] ?? ""} [${at}]`, 1000),
+      draft: fitted((at) => `Field ${at} (${cities[at % 8] ?? ""}): value ${at * 7}`, 4000),
+    });
+    assert.equal(long?.isError, false);
+    assert.equal(asked(), 1);
   }));
 
 void test("after the run ended ac_ask_user keeps nothing", () =>
