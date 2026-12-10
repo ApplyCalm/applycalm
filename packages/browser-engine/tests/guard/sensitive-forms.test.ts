@@ -330,6 +330,23 @@ void test("a long word in a placeholder is read in time", () => {
   assert.ok(performance.now() - started < 2000);
 });
 
+/** The fewest milliseconds of three the guard takes to read "Number" under a group named `group`. */
+function timeUnder(group: string): number {
+  return Math.min(
+    ...[1, 2, 3].map(() => {
+      const started = performance.now();
+      isSensitive(named("Number", { groups: [group] }));
+      return performance.now() - started;
+    }),
+  );
+}
+
+void test("a long bracket in a group's name is read about as fast as its words without the bracket", () => {
+  const words = "w ".repeat(64_000);
+  const plain = timeUnder(`Billing ${words}`);
+  assert.ok(timeUnder(`Billing (${words})`) < 3 * plain);
+});
+
 void test("an answer after a mark, a cover letter's Arabic warning in brackets and Erlang's OTP stay the agent's", () => {
   const theirs = [
     named("Gender identity: No response", { role: "radio" }),
