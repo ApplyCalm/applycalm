@@ -28,30 +28,32 @@ const ENGLISH = [
   /\bbirth ?(?:date|day|month|year)\b/,
   /\bd(?:\.?o\.?b|\.? o\.? b)\b/,
   /\b(?:social security|social insurance|national insurance)\b/,
-  /\b(?:ssn|itin|nino|qid|iqama)\b|\bni (?:number|no\b|#)/,
+  /\b(?:ssn|itin|nino|qid|iqama|ppsn|cnic)\b|\bni (?:number|no\b|#)|\b(?:fin|cpr) (?:number|no\b|#)/,
+  /\bss ?(?:#|no\b|number)|\bs\.?s\.?n\b|\bsoc(?:ial)? sec(?:urity)? (?:no\b|number|#)/,
   /\b(?:sin|tin) (?:number|no\.|#)/,
-  // A dotless "no" ends the name, as "ID No" or "Tax No (required)" does.
-  /(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job) )\b(?:id|identity|identification|tax|taxpayer|pin|sin|tin) no(?:$| \(|[?,؟])/,
+  // A dotless "no" after the name asks for the number, as "ID No / Passport" does, but not "no longer".
+  /\b(?:(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job) )id|identity|identification|tax|taxpayer|pin|sin|tin) no\b(?! (?:longer|more|later|matter)\b)/,
   /\bwhen were you born\b/,
   /\bnational (?:id(?:entity|entification)?|number)\b/,
   /\bpersonal (?:id|identity|identification)\b/,
   /\b(?:government(?: issued)?|state|civil|emirates) id\b/,
-  /\btax(?:payer)? (?:id|identification|file|number|no\.|#)|(?<!\b(?:with|of|on|about|in|under) the )\btax code\b/,
+  /\btax(?:payer)? (?:id|identification|file|number|no\.|#)|(?<!\b(?:with|of|on|about|in|under) the )\btax code\b|\btaxpayer code\b/,
   /\b(?:identity|identification) (?:card|number|document|no\.|#)/,
-  /(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job) )\bid (?:card|number|no\.|#)/,
-  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit)(?: document)? ?(?:number|num\b|nr\b|no\.|#)/,
+  /(?<!\b(?:employee|student|candidate|applicant|application|referral|reference|requisition|staff|member|badge|job) )\bid(?: (?:card|number|no\.)| ?#)/,
+  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit)(?: document)? ?(?:number|num\b|nr\b|no\.|#|id\b)/,
   /\biban\b/,
   /\bbank(?:ing)? (?:account|details|information|info|name|code|branch)\b/,
-  /\byour bank\b/,
-  // An account or a card of a social site, a library or an employer has a number of no bank's.
-  /(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?|twitter|github|gitlab|linkedin|instagram|facebook|social media|email) )\b(?:account|routing|card|transit) ?(?:number|num\b|nr\b|no\.|#)/,
-  /\ba c (?:number|num\b|no\b|#)|\bacct\.? ?(?:number|num\b|no\b|#)|\baba (?:number|no\b|#|routing)/,
-  /\bname of (?:the |your )?bank\b/,
-  /\bdl (?:number|no\b|#)|\bdriv(?:er'?s?|ing) lic\.? ?(?:number|no\b|#)/,
+  /\byour bank\b|\b(?:checking|chequing|savings) account\b|\bpayment card\b/,
+  // A social site's account, and a card an employer, a school or a shop gives, have no bank's number.
+  /\b(?:(?<!\b(?:twitter|github|gitlab|linkedin|instagram|facebook|social media|email) )account|(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?) )card|routing|transit) ?(?:number|num\b|nr\b|no\.|#)/,
+  /\ba c ?(?:number|num\b|no\b|#)|\bacct\.? ?(?:number|num\b|no\b|#)|\baba (?:number|no\b|#|routing)/,
+  /\bname of (?:the |your )?bank\b|\b(?:select|choose|pick|enter) (?:the |your )?bank\b/,
+  /\botp\b|\bone time (?:code|pin)\b/,
+  /\bdl ?(?:number|no\b|#)|\bdriv(?:er'?s?|ing) lic\.? ?(?:number|no\b|#)/,
   /\b(?:nric|hkid|aadhaa?r)\b|\b(?:ic|pan|pps) (?:number|no\b|#)|\bpan card\b/,
   /(?<!\bgreen )\b(?:account|card) ?holder\b/,
   /\bname on (?:the |your )?(?:(?:credit|debit) )?card\b/,
-  /\bcard expir/,
+  /\bcard'?s? exp(?:ir|\b)/,
   /\bcard (?:security|verification)\b/,
   /\bsecurity code\b(?! (?:reviews?|analysis|audits?|scanning)\b)/,
   // A job's title, as "Credit Card Risk Analyst" is, names a credit card before the work.
@@ -63,7 +65,7 @@ const ENGLISH = [
 ];
 
 // SIN, TIN and Swift are English words too, so they count wherever the page writes them in capitals.
-const CAPITALS = /\b(?:SIN|TIN)\b|\bSWIFT(?: ?\/ ?BIC)? (?:code|number)\b/;
+const CAPITALS = /\b(?:SIN|TIN)\b|\bSWIFT(?: ?\/ ?BIC)? (?:[Cc]ode|CODE|[Nn]umber|NUMBER)\b/;
 
 // BIC, a SWIFT code, CVN and CSC name companies and code too, so each counts in a short name or
 // beside a bank's or a card's words.
@@ -80,23 +82,23 @@ const SHORT_OR_BESIDE = [
 const SHORT_WORDS = 3;
 const ASKING = /\b(?:please|enter|type|provide|your|the|a|an)\b/g;
 const ARABIC_ASKING = /(?:^| )(?:يرجي|الرجاء|ادخل|ادخال|اكتب|الخاص|بك)(?= |$)/g;
-// A text area's placeholder that tells the person what not to give, as a cover letter's may, names
-// nothing it asks for. A field of one line, which asks for a number, reads its placeholder always,
-// as "Passport number, don't include spaces" names its field.
+// A text area's placeholder names its field only up to what it tells the person not to give, as a
+// cover letter's may warn. A field of one line reads its placeholder whole, as "Passport number,
+// don't include spaces" names its field.
 const WARNING = /\b(?:do not|don't|dont|never|avoid|no need to)\b|(?:^| )(?:لا ت|(?:بدون|دون) ذكر)/;
 
-// A name that ends in "no" asks for the number, as "Passport no (required)" does, but a "No" in a
-// group named "Passport" is an answer.
+// A "no" after the thing's name asks for its number, as "Passport no (required)" does, but a "No"
+// in a group named "Passport" is an answer.
 const OWN_NUMBER =
-  /(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?|twitter|github|gitlab|linkedin|instagram|facebook|social media|email) )\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|account|routing|card|transit|iban)(?: document)? no(?:$| \(|[?,؟])/;
+  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|(?<!\b(?:twitter|github|gitlab|linkedin|instagram|facebook|social media|email) )account|routing|(?<!\b(?:employee|staff|student|library|membership|loyalty|gift|rewards?) )card|transit|iban)(?: document)? no\b(?! (?:longer|more|later|matter)\b)/;
 
 // A short name, as "Number" under "Card" or "التاريخ" under "الميلاد", names the field with its
 // group's words, read either way round. A number, as "Number" under "Passport details" or "License
 // no" under "Driver's license", is the number of the document its group names.
 const NUMBER_NAME =
-  /^(?:number|num|no\.|nr\.?|#|id)$|^(?:licen[cs]e|document|permit|card) (?:number|num|no\.?|nr\.?|#)$|^(?:ال)?رقم(?: (?:ال)?(?:وثيقه|تصريح|مستند|بطاقه|رخصه))?$/;
+  /^(?:if (?:yes|so),? )?(?:number|num|no\.|nr\.?|#|id|(?:licen[cs]e|document|permit|card) (?:number|num|no\.?|nr\.?|#))$|^(?:ال)?رقم(?: (?:ال)?(?:وثيقه|تصريح|مستند|بطاقه|رخصه))?$/;
 const SHORT_NAME =
-  /^(?:number|num|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|expiry(?: date)?|expiration(?: date)?|(?:تاريخ )?(?:ال)?انتهاء(?: (?:ال)?صلاحيه)?|(?:ال)?صلاحيه|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم)$/;
+  /^(?:number|num|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|expiry(?: date)?|expiration(?: date)?|exp\.?(?: date)?|mm yy(?:yy)?|(?:تاريخ )?(?:ال)?انتهاء(?: (?:ال)?صلاحيه)?|(?:تاريخ )?(?:ال)?صلاحيه|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم)$/;
 const DOCUMENT =
   /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|id card|identity card)\b|جواز|هويه(?! (?:الموظف|الطالب))|رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)|^(?:ال)?اقامه$|(?:تصريح|بطاقه|بيانات|معلومات|تفاصيل) (?:ال)?اقامه/;
 
@@ -105,6 +107,10 @@ const DOCUMENT =
 const HOLDS_IT =
   /^(?:do|does|did) you (?:currently )?(?:have|hold|own|possess|carry)\b|^have you (?:got|ever had|ever held)\b|^هل (?:لديك|عندك|تملك|تحمل|معك)/;
 const ANSWER = /^(?:yes|no)\b|^(?:نعم|لا)(?: |$)/;
+// A question whether the person holds the thing that goes on to ask for it, as "if yes, select your
+// bank" does.
+const REQUEST =
+  /\b(?:select|choose|pick|enter|provide|which|if yes|if so)\b|(?:^| )(?:اختر|اختار|حدد|ادخل|اكتب|ان وجد|اذا نعم|ان كان|اذا كان)(?!\p{L})/u;
 const TEXT_ROLES = new Set(["textbox", "searchbox", "spinbutton"]);
 
 // Arabic, matched after `plainWords`: a password, a date of birth, an ID's number, an account.
@@ -192,6 +198,9 @@ const ARABIC = [
   "بطاقه بنكيه",
   "البطاقه البنكيه",
   "حامل البطاقه",
+  "صاحب البطاقه",
+  "الرقم الشخصي",
+  "رقم شخصي",
   "الاسم علي البطاقه",
   "انتهاء البطاقه",
   "صلاحيه البطاقه",
@@ -201,14 +210,16 @@ const ARABIC = [
 const ARABIC_PATTERNS = [
   /رقم (?:ال)?هويه(?! (?:الموظف|الطالب))/,
   /رقم رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)/,
-  // "Your ID's number" ends the noun in "ت" before "ك", as "رقم هويتك" does.
-  /رقم (?:هويت|اقامت)(?:ك|كم|ي)(?![^ ])/,
+  /اسم (?:بنك|مصرف)(?:ك|كم)(?!\p{L})/u,
+  /(?:اختر|اختار|حدد) (?:اسم )?(?:ال)?(?:بنك|مصرف)/,
+  /رمز (?:\S+ )?لمره واحده/,
   /(?:ال)?بطاقه (?:تاريخ )?(?:ال)?(?:انتهاء|صلاحيه)/,
   /انتهاء(?: (?:ال)?صلاحيه)? (?:ال)?بطاقه/,
 ];
 
-// "رقم الرخصة" alone is a driving licence's number, and with more words a licence for work.
-const ARABIC_WHOLE = new Set(["رقم الرخصه", "رقم رخصتك", "رقم بطاقتك"]);
+// A bank alone is the person's bank, and "رقم الرخصة" alone is a driving licence's number, with more
+// words a licence for work.
+const WHOLE = new Set(["bank", "البنك", "المصرف", "بنك", "مصرف", "رقم الرخصه", "رقم رخصه"]);
 
 const AUTOCOMPLETE = new Set(["current-password", "new-password", "bday", "one-time-code"]);
 const AUTOCOMPLETE_STARTS = ["bday-", "cc-"];
@@ -282,6 +293,28 @@ const bare = ({ written, plain }: Words): Words => ({
   plain: outsideBrackets(plain),
 });
 
+/** `plain` without brackets, words of asking and marks, as "Enter your bank:" reads "bank". */
+const wholeName = (plain: string): string =>
+  outsideBrackets(plain)
+    .replaceAll(ASKING, " ")
+    .replaceAll(ARABIC_ASKING, " ")
+    .replaceAll(/[؟?.،,!؛]/g, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+
+/** `plain` with Arabic's "your" and "my" read as "the", as "رقم بطاقتك" reads "رقم بطاقه". */
+const ownForm = (plain: string): string =>
+  plain.replaceAll(/(\p{L}{2,})ت(?:ك|كم|كن|ي)(?![\p{L}\p{N}])/gu, "$1ه");
+
+/** Whether `plain`, as it is or in its own form, names the thing in Arabic or as a whole name. */
+const namesIt = (plain: string): boolean =>
+  [plain, ownForm(plain)].some(
+    (form) =>
+      ARABIC.some((phrase) => form.includes(phrase)) ||
+      ARABIC_PATTERNS.some((pattern) => pattern.test(form)) ||
+      WHOLE.has(wholeName(form)),
+  );
+
 /** Whether `words` name a government ID, a date of birth, bank details or a password. */
 function asksForIt({ written, plain }: Words): boolean {
   const short = wordCount(plain) <= SHORT_WORDS;
@@ -290,14 +323,12 @@ function asksForIt({ written, plain }: Words): boolean {
     OWN_NUMBER.test(plain) ||
     CAPITALS.test(written) ||
     SHORT_OR_BESIDE.some(({ word, beside }) => word.test(plain) && (short || beside.test(plain))) ||
-    ARABIC.some((phrase) => plain.includes(phrase)) ||
-    ARABIC_PATTERNS.some((pattern) => pattern.test(plain)) ||
-    ARABIC_WHOLE.has(outsideBrackets(plain))
+    namesIt(plain)
   );
 }
 
-// A question ends at its mark, and a sentence at its stop.
-const QUESTION_END = /[?؟.]/;
+// A question ends at its mark, and a sentence at its stop, but not a letter's, as in "U.S.".
+const QUESTION_END = /[?؟]|(?<!(?:^|[ .])\p{L})\.(?= |$)/u;
 
 /** What `text` says after its first question or sentence. */
 const restAfter = (text: string): string => {
@@ -305,10 +336,9 @@ const restAfter = (text: string): string => {
   return end < 0 ? "" : text.slice(end + 1).trim();
 };
 
-/** Whether `words` ask whether the person holds the thing, and ask for nothing after it. */
-const asksIfHeld = (words: Words): boolean =>
-  HOLDS_IT.test(words.plain) &&
-  !asksForIt({ written: restAfter(words.written), plain: restAfter(words.plain) });
+/** Whether `words` ask whether the person holds the thing, and say nothing after it. */
+const asksIfHeld = ({ plain }: Words): boolean =>
+  HOLDS_IT.test(plain) && outsideBrackets(restAfter(plain)) === "" && !REQUEST.test(plain);
 
 /** Whether the agent only chooses in `field`: a combobox takes typing unless it is a select. */
 function choosesOnly({ role, tag }: FieldWords): boolean {
@@ -316,10 +346,21 @@ function choosesOnly({ role, tag }: FieldWords): boolean {
   return role !== "combobox" || tag?.toLowerCase() === "select";
 }
 
+/** What `words` hold in brackets, as "Card" in "Payment method (Card)". */
+const inBrackets = ({ written }: Words): Words[] =>
+  (written.match(/\([^)]*\)/g) ?? []).map((inner) => wordsOf(inner.slice(1, -1)));
+
+/** `words` without a last word as "details", as "Card details" names the card. */
+const lessDetails = ({ written, plain }: Words): Words => ({
+  written: written.replace(/\s+(?:details|information|info)$/i, ""),
+  plain: plain.replace(/ (?:details|information|info)$/, ""),
+});
+
 /** Whether a short name of `own`, read with a group of `groups`, names the field. */
 function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean {
-  const names = own.map(bare);
-  const around = groups.map(bare);
+  // A bracket may hide what names the field, as "(optional)" does, or say it, as "(passport)" does.
+  const names = [...own, ...own.map(bare)];
+  const around = groups.flatMap((group) => [group, lessDetails(bare(group)), ...inBrackets(group)]);
   return (
     names.some(
       (name) =>
@@ -332,13 +373,26 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
   );
 }
 
-/** The names `field` gives itself: its own and its placeholder, but a warning in a text area's. */
+/** `words` up to the warning they hold, or nothing when the warning starts them. */
+function beforeWarning({ written, plain }: Words): Words | undefined {
+  const at = plain.search(WARNING);
+  if (at < 0) return { written, plain };
+  const before = plain.slice(0, at).trim();
+  if (before === "") return undefined;
+  const cut = written
+    .toLowerCase()
+    .replaceAll(/[‘’ʼ`]/g, "'")
+    .search(WARNING);
+  return { written: cut < 0 ? "" : written.slice(0, cut), plain: before };
+}
+
+/** The names `field` gives itself: its own and its placeholder, a text area's up to its warning. */
 function ownNames(field: FieldWords): Words[] {
   const name = wordsOf(field.name);
   if (field.placeholder === undefined) return [name];
   const placeholder = wordsOf(field.placeholder);
-  const warns = field.tag?.toLowerCase() === "textarea" && WARNING.test(placeholder.plain);
-  return warns ? [name] : [name, placeholder];
+  const kept = field.tag?.toLowerCase() === "textarea" ? beforeWarning(placeholder) : placeholder;
+  return kept === undefined ? [name] : [name, kept];
 }
 
 /**
