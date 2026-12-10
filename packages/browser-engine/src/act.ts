@@ -94,10 +94,15 @@ async function resolve(act: Act, folder: string): Promise<Resolved | Unresolved>
  * The parts of an element the engine reads on the page. The engine compiles without the page's
  * types, and the tests with them, so every node has the name this asks for.
  */
-interface PageNode {
+interface FocusNode {
+  /** The open shadow root the node hosts, which may hold the element that has the focus. */
+  readonly shadowRoot?: { readonly activeElement: FocusNode | null } | null;
+}
+
+interface PageNode extends FocusNode {
   readonly nodeName: string;
-  /** The document or shadow root the node is in, which tells the element that has the focus. */
-  readonly getRootNode: () => object;
+  /** The page the node is in, whose focus the engine follows down through open shadow roots. */
+  readonly ownerDocument: { readonly activeElement: FocusNode | null } | null;
   readonly form?: unknown;
   readonly options?: ArrayLike<{ readonly value: string; readonly label: string }>;
 }
@@ -165,13 +170,17 @@ async function perform(
   else if (act.kind === "check") await element.setChecked(act.checked, timeout);
   else if (act.kind === "press") {
     // A key goes where the focus is, so one on an element that takes no focus would reach the
-    // element that has it, perhaps a field only the person fills.
+    // element that has it, perhaps a field only the person fills. A frame takes the key into its
+    // own page, and a shadow host may hand it to a field in its root.
     await element.focus();
     const focused = await element.evaluate((node: PageNode) => {
-      const root = node.getRootNode();
-      return "activeElement" in root && root.activeElement === node;
+      if (["IFRAME", "FRAME", "OBJECT", "EMBED"].includes(node.nodeName)) return false;
+      let active = node.ownerDocument?.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      return active === node;
     });
     if (!focused) return { refused: "not_focusable" };
+    stillAtWork(ended);
     await element.press(act.key, timeout);
   } else if (act.kind === "upload") await element.setInputFiles(act.path, timeout);
   // ApplyCalm reads no playbook yet, so the guard allows no click.

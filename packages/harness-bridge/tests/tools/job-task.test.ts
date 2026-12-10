@@ -273,6 +273,8 @@ void test("the fill prompt fills the other fields and asks its questions before 
   const handedOver = [...prompt.matchAll(/sensitive_field/g)].map(({ index }) => index);
   assert.equal(handedOver.length, 1);
   assert.ok((handedOver[0] ?? -1) > prompt.indexOf("8. When every field you can fill is filled"));
+  assert.match(prompt, /7\. When a required field other than the person's own is still empty, ask/);
+  assert.match(prompt, /and the CV is attached where the form takes one, call ac_handoff/);
 });
 
 void test("the fill prompt asks for the form's playbook once it read the tab, and its own steps hold over it", () => {

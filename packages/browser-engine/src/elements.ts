@@ -42,10 +42,20 @@ function elementOf(line: string): { readonly ref?: string; readonly seen: Seen }
   return ref === undefined ? { seen } : { ref, seen };
 }
 
-// A group the read names, such as a fieldset's legend, a list or a region, names the elements under
-// it too, as "Day" under "Date of birth", with a ref or none. A line's depth is the spaces before
-// its dash.
-const GROUP_ROLES = new Set(["group", "radiogroup", "listbox", "region", "form"]);
+// A group the read names, such as a fieldset's legend, a list, a region, a dialog, a table or a
+// combobox drawn of parts, names the elements under it too, as "Day" under "Date of birth", with a
+// ref or none. A line's depth is the spaces before its dash.
+const GROUP_ROLES = new Set([
+  "group",
+  "radiogroup",
+  "list",
+  "listbox",
+  "region",
+  "form",
+  "dialog",
+  "table",
+  "combobox",
+]);
 
 interface OpenGroup {
   readonly depth: number;

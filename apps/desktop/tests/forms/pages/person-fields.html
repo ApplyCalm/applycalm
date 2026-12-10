@@ -2,7 +2,8 @@
 <!-- A made-up form that asks for a first name, then for what only the person fills: a date of
      birth in a number and a list, a password with a plain label, a passport's number in a group of
      its own, and a card's number known by its autocomplete alone (README). A line of text, which
-     takes no focus, comes first. -->
+     takes no focus, comes first. A last name comes before a group whose shadow root hands its focus
+     to a birth month, and a city before a frame that asks for one. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -30,6 +31,21 @@
       </fieldset>
       <label for="card">Card</label>
       <input id="card" name="card" autocomplete="cc-number" />
+      <label for="last">Last name</label>
+      <input id="last" name="last" autocomplete="family-name" />
+      <div id="extra" role="group" aria-label="Extra">
+        <template shadowrootmode="open" shadowrootdelegatesfocus>
+          <fieldset>
+            <legend>Date of birth</legend>
+            <input name="month" type="number" aria-label="Month" />
+          </fieldset>
+        </template>
+      </div>
+      <label for="city">City</label>
+      <input id="city" name="city" autocomplete="address-level2" />
+      <iframe
+        srcdoc="<fieldset><legend>Date of birth</legend><input name='month' type='number' aria-label='Month'></fieldset>"
+      ></iframe>
       <button>Send</button>
     </form>
   </body>

@@ -83,7 +83,7 @@ void test("an element in a named group or radio group carries the names of the g
   });
 });
 
-void test("a named group with no ref, a list, a region or a form names the elements under it, past a blank line", () => {
+void test("a named group with no ref, a list, a region, a form, a dialog, a table or a combobox names the elements under it, past a blank line", () => {
   const tree = [
     '- group "Date of birth":',
     '  - combobox "Day" [ref=e2]',
@@ -95,6 +95,18 @@ void test("a named group with no ref, a list, a region or a form names the eleme
     '  - form "Payment" [ref=e7]:',
     '    - textbox "Holder" [ref=e8]',
     '- textbox "Email" [ref=e9]',
+    '- list "Date of birth":',
+    "  - listitem:",
+    '    - spinbutton "Year" [ref=e10]',
+    '- dialog "Bank details" [ref=e11]:',
+    '  - textbox "Holder" [ref=e12]',
+    '- table "Passport":',
+    "  - row:",
+    '    - textbox "Number" [ref=e13]',
+    '- combobox "Year of birth" [ref=e14]:',
+    '  - textbox "Select..." [ref=e15]',
+    "  - listbox:",
+    '    - option "1990" [ref=e16]',
   ].join("\n");
   assert.deepEqual(seen(tree), {
     e2: { role: "combobox", name: "Day", groups: ["Date of birth"] },
@@ -105,5 +117,12 @@ void test("a named group with no ref, a list, a region or a form names the eleme
     e7: { role: "form", name: "Payment", groups: ["Bank details"] },
     e8: { role: "textbox", name: "Holder", groups: ["Bank details", "Payment"] },
     e9: { role: "textbox", name: "Email" },
+    e10: { role: "spinbutton", name: "Year", groups: ["Date of birth"] },
+    e11: { role: "dialog", name: "Bank details" },
+    e12: { role: "textbox", name: "Holder", groups: ["Bank details"] },
+    e13: { role: "textbox", name: "Number", groups: ["Passport"] },
+    e14: { role: "combobox", name: "Year of birth" },
+    e15: { role: "textbox", name: "Select...", groups: ["Year of birth"] },
+    e16: { role: "option", name: "1990", groups: ["Year of birth"] },
   });
 });
