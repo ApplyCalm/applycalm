@@ -11,6 +11,7 @@ import { withElement } from "./links.ts";
 import { postsRefused } from "./posts.ts";
 import { asAgent } from "./presses.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
+import { keyOf } from "./values.ts";
 
 /** What one application allows its acts. */
 export interface ActScope {
@@ -175,6 +176,8 @@ function failedAct(cause: unknown, folder: string): ActResult {
 interface OnElement {
   readonly act: ElementAct;
   readonly seen: Seen;
+  /** Whether a read of the document found the element the person's. */
+  readonly persons: boolean;
   readonly confirmedSites: readonly string[];
   readonly folder: string;
   readonly ended: AbortSignal;
@@ -183,7 +186,7 @@ interface OnElement {
 async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActResult> {
   const frame = await element.ownerFrame();
   if (frame === null) return { refused: "unknown_element" };
-  const control = await controlOf(element, on.seen);
+  const control = { ...(await controlOf(element, on.seen)), persons: on.persons };
   // Layer 6 reads the site of the frame that holds the element, not the tab's (§4.5).
   const decision = decideAct(on.act, control, {
     page: frame.url(),
@@ -223,7 +226,7 @@ const PAGE_POSTED: ActResult = { handoff: "button_needs_human", pagePosted: true
  * it, so the agent's text never reaches a locator (§4.5). An upload reads the file's real path.
  */
 export async function actTab(reader: PageReader, scope: ActScope, asked: Act): Promise<ActResult> {
-  const done = await reader.inRead(async (tab, seen, page) => {
+  const done = await reader.inRead(async (tab, seen, page, guarded) => {
     // The file is resolved in the act's own turn, so little time passes before Chromium opens it.
     const resolved = await resolve(asked, scope.folder);
     if ("refused" in resolved) return resolved;
@@ -243,6 +246,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     const on = {
       act,
       seen: shown,
+      persons: guarded.get(act.ref) === keyOf(shown),
       confirmedSites: scope.confirmedSites,
       folder,
       ended: scope.ended,

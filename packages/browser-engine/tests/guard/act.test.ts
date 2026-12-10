@@ -402,6 +402,22 @@ void test("a field only the person fills is refused, and the tab stays the agent
     assert.equal(verdictOf(act, element), "refuse:sensitive_field", `${act.kind} ${element.name}`);
 });
 
+void test("a field a read found the person's takes no text or key, though it now reads as the agent's", () => {
+  // A password field the person shows as text, which a read found theirs while it was a password.
+  const shownAsText: Element = { ...SECRET, type: "text" };
+  const found: Element = { ...shownAsText, persons: true };
+  const type: Act = { kind: "type", ref: "e1", text: "orchard-42" };
+  assert.equal(verdictOf(type, shownAsText), "allow");
+  assert.equal(verdictOf(type, found), "refuse:sensitive_field");
+  assert.equal(
+    verdictOf({ kind: "press", ref: "e1", key: "Tab" }, found),
+    "refuse:sensitive_field",
+  );
+  // A click keeps the rules of a click.
+  const click: Act = { kind: "click", ref: "e1" };
+  assert.equal(verdictOf(click, found), verdictOf(click, shownAsText));
+});
+
 void test("a sensitive field is refused before the site is asked, and Enter still goes to the person", () => {
   const unconfirmed = { ...CONTEXT, confirmedSites: ["https://orchard-lane.example/apply"] };
   const type: Act = { kind: "type", ref: "e1", text: "orchard-42" };
