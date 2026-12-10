@@ -2,7 +2,7 @@
 // ARCHITECTURE §3.6): the person's saved answers, and a question card. A change here is the
 // owner's to read line by line (AGENTS.md, rule 28). Claude chose their words while the owner was
 // away (PROGRESS, Questions 15).
-import { isSensitive } from "@applycalm/browser-engine/guard/sensitive";
+import { type FieldWords, isSensitive } from "@applycalm/browser-engine/guard/sensitive";
 import {
   AlreadyAnswered,
   AlreadyAsked,
@@ -210,16 +210,23 @@ function partsOf(line: string): (readonly [string, readonly string[]])[] {
 
 /** Whether the guard reads a field with `name`, under any of `groups`, as the person's. */
 type Reader = (name: string, groups: readonly string[]) => boolean;
-/** A reader, and whether it read past its limit. */
-type Reading = { readonly read: Reader; readonly over: () => boolean };
+/** A reader, a check of one field's words, and whether they read past their limit. */
+type Reading = {
+  readonly read: Reader;
+  readonly check: (field: FieldWords) => boolean;
+  readonly over: () => boolean;
+};
 
 // What one reading costs the guard: 300 for each text and each of its characters, and that again
 // for each bracket it holds, as the guard reads each bracket's words too.
 const CALL = 15_000;
 const weightOf = (text: string): number =>
-  (300 + text.length) *
-  (1 + (text.match(/[([{]/gu)?.length ?? 0)) *
-  (/\p{Cf}\p{M}|\p{M}{5}/u.test(text) ? 2 : 1);
+  (300 + text.length) * (1 + (text.match(/[([{]/gu)?.length ?? 0));
+// A mark after an invisible character, or a pile of marks, in any text of a field has the guard
+// read all of the field's texts twice (sensitive.ts, `ODD_MARKS`).
+const REREAD = /\p{Cf}[\p{M}\uFF9E\uFF9F]|[\p{M}\uFF9E\uFF9F]{5}/u;
+const timesOf = (texts: readonly string[]): number =>
+  texts.some((text) => REREAD.test(text)) ? 2 : 1;
 
 /**
  * A reader that reads a name under the groups it has not read it under, with and without their
@@ -239,13 +246,18 @@ function readerOf(limit: number): Reading {
     const unread = fresh.filter((group) => !under.has(group));
     if (unread.length === 0) return false;
     const own = weightOf(name);
-    spent += unread.reduce((sum, group) => sum + weightOf(group) + own, CALL);
+    spent +=
+      timesOf([name, ...unread]) * unread.reduce((sum, group) => sum + weightOf(group) + own, CALL);
     if (spent > limit) return true;
     if (isSensitive({ name, groups: unread.filter((group) => group !== "") })) return true;
     for (const group of unread) under.add(group);
     return false;
   };
-  return { read: reader, over: () => spent > limit };
+  const check = (field: FieldWords): boolean => {
+    spent += timesOf([field.name]) * (CALL + weightOf(field.name));
+    return spent > limit || isSensitive(field);
+  };
+  return { read: reader, check, over: () => spent > limit };
 }
 
 /** Whether the guard reads `line` as a field only the person fills: under `groups`, or by its parts. */
@@ -258,9 +270,9 @@ const readsSensitive = (line: string, groups: readonly string[], read: Reader): 
 
 // The guard reads the question as the name of a list, and each line under the lines before it,
 // unless the question is held, as a field's name.
-function questionAsks(lines: readonly string[], held: boolean, read: Reader): boolean {
+function questionAsks(lines: readonly string[], held: boolean, { read, check }: Reading): boolean {
   const text = lines.join("\n");
-  if (isSensitive({ role: "combobox", tag: "select", name: text })) return true;
+  if (check({ role: "combobox", tag: "select", name: text })) return true;
   return (
     !held &&
     (read(text, []) || lines.some((line, at) => readsSensitive(line, before(lines, at), read)))
@@ -308,17 +320,18 @@ function draftAsks(lines: readonly string[], question: readonly string[], read: 
 
 // A held question's whole draft is read too, as "Yes. Please also type your IBAN here." asks.
 function personOnly({ question, draft }: QuestionAsk): keyof typeof REFUSALS | undefined {
-  const { read, over } = readerOf(READ_LIMIT);
+  const reading = readerOf(READ_LIMIT);
+  const { read, check, over } = reading;
   const questions = formsOf(question);
   const [clean = []] = questions;
   const held = clean.length === 1 && HELD.test((clean[0] ?? "").replaceAll(ARABIC_MARKS, ""));
-  if (questions.some((lines) => questionAsks(lines, held, read)))
+  if (questions.some((lines) => questionAsks(lines, held, reading)))
     return over() ? "long" : "question";
   const drafts = formsOf(draft ?? "");
   const asks = drafts.some(
     (lines) =>
       questions.some((asked) => draftAsks(lines, asked, read)) ||
-      (held && lines.length > 0 && isSensitive({ name: lines.join("\n") })),
+      (held && lines.length > 0 && check({ name: lines.join("\n") })),
   );
   if (!asks) return undefined;
   return over() ? "long" : "draft";

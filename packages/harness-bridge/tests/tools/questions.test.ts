@@ -291,6 +291,13 @@ const fitted = (line: (at: number) => string, length: number) =>
     .slice(0, length)
     .replace(/\n[^\n]*$/u, "");
 
+/** "number" with the letters that bit `at` sets in capitals, as each form is read on its own. */
+const casesOf = (at: number) =>
+  "number"
+    .split("")
+    .map((letter, place) => ((at >> place) & 1 ? letter.toUpperCase() : letter))
+    .join("");
+
 void test("a question and draft with so many parts, brackets or marks that reading them would hold the app are refused in words of their own, while a long form's question and draft are asked", () =>
   withFill(async ({ server, folder, application, asked }) => {
     for (const ask of [
@@ -301,6 +308,16 @@ void test("a question and draft with so many parts, brackets or marks that readi
       {
         question: Array.from({ length: 8 }, (_, at) => `${at}${"(a)".repeat(40)}`).join("\n"),
         draft: fitted((at) => `#(${at}):`, 3999).replaceAll("\n", ""),
+      },
+      {
+        question: Array.from({ length: 9 }, () => "(a)".repeat(36))
+          .join("\n")
+          .replace("(a)", "(a\u200B)"),
+        draft: [
+          `(a\u200B)${"(a)".repeat(100)}`,
+          `x${"\u0335".repeat(5)}`,
+          Array.from({ length: 30 }, (_, at) => `${casesOf(at)}:\u200B`).join(" "),
+        ].join("\n"),
       },
     ]) {
       const result = await call(server, "ac_ask_user", ask);
