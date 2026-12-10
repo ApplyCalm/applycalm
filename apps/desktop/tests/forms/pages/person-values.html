@@ -1,8 +1,10 @@
 <!doctype html>
 <!-- A made-up form whose fields only the person fills show their values in ways a read can
      miss (README): a passport's number whose label holds the field, so its name holds the
-     number, a password field the page gives the role of a group, and a password field with a
-     button that shows it as plain text. A city is the agent's. -->
+     number, a password field the page gives the role of a group, a password field with a
+     button that shows it as plain text, a password field named by a label that holds only it, so
+     its name is all its value, and a day's list whose first option is its word for no day yet.
+     A city is the agent's, and the job's description is a download. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -27,6 +29,18 @@
       >
         Show secret
       </button>
+      <label id="pin-label"
+        ><input name="pin" type="password" placeholder="Password" aria-labelledby="pin-label"
+      /></label>
+      <fieldset>
+        <legend>Date of birth</legend>
+        <label for="day">Day *</label>
+        <select id="day" name="day">
+          <option value="">Day</option>
+          <option>14</option>
+        </select>
+      </fieldset>
+      <a href="/cv.pdf">Job description</a>
       <button>Send</button>
     </form>
   </body>

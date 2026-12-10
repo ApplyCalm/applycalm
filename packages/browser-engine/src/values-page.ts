@@ -1,0 +1,129 @@
+// What the person put in a field only they fill stays out of the agent's reads (README; ARCHITECTURE
+// §4.4). This part asks the page what a read does not say. A change here is the owner's to read
+// line by line (AGENTS.md, rule 28).
+import type { Page } from "playwright-core";
+import { controlOf } from "./control.ts";
+import { isSensitive } from "./guard/sensitive.ts";
+import { BATCH, withElement } from "./links.ts";
+import {
+  type Field,
+  fieldsOf,
+  fromRead,
+  hiddenIn,
+  keyOf,
+  possibleInputsOf,
+  valueNamesOf,
+} from "./values.ts";
+
+// The tags whose value Playwright writes as their text, whatever role the page gives them.
+const INPUTS = new Set(["INPUT", "TEXTAREA"]);
+// The types of an input the person types no value into, whose value is no field's of theirs.
+const UNTYPED = ["checkbox", "radio", "file", "submit", "button", "reset", "image", "hidden"];
+
+/** Whether `field` is one only the person fills, or nothing when its element went while it was read. */
+async function isPersons(
+  tab: Page,
+  field: Field,
+  found: ReadonlyMap<string, string>,
+): Promise<boolean | undefined> {
+  const read = fromRead(field, found);
+  if (typeof read === "boolean") return read;
+  const lookup = await withElement(tab, read.ask, (element) => controlOf(element, field.seen));
+  if (lookup.gone) return undefined;
+  if (field.asInput === true && !INPUTS.has(lookup.value.tag)) return false;
+  return isSensitive(lookup.value);
+}
+
+/** What a frame shows of an input, a text area or a list of options. */
+interface FieldNode {
+  readonly tagName: string;
+  readonly type?: string;
+  readonly value?: string;
+  readonly selectedOptions?: ArrayLike<{
+    readonly value: string;
+    readonly disabled: boolean;
+    readonly label: string;
+    readonly textContent: string | null;
+  }>;
+  readonly getAttribute: (name: string) => string | null;
+}
+
+/** What the page says of its fields that a read does not. */
+interface PageFields {
+  /** The roles the page gives its inputs and text areas that take a typed value. */
+  readonly roles: ReadonlySet<string>;
+  /** What is in those inputs and text areas, as Playwright writes a name. */
+  readonly values: ReadonlySet<string>;
+  /** The text of each list's chosen option that the page says is no choice: empty or disabled. */
+  readonly unchosen: ReadonlySet<string>;
+}
+
+/** `text` with its spaces run together, as Playwright writes a name (Playwright 1.65). */
+const asName = (text: string) =>
+  text
+    .replaceAll(/[\u200b\u00ad]/g, "")
+    .trim()
+    .replaceAll(/\s+/g, " ");
+
+/** `texts` as Playwright writes names, each once, with no empty one. */
+const named = (texts: readonly string[]) =>
+  new Set(texts.map(asName).filter((text) => text !== ""));
+
+/** What every frame of `tab` says of its inputs, text areas and lists, in one call per frame. */
+async function pageFieldsOf(tab: Page): Promise<PageFields> {
+  const frames = await Promise.all(
+    tab.frames().map((frame) =>
+      frame
+        .locator("input, textarea, select")
+        .evaluateAll((nodes: FieldNode[], untyped: string[]) => {
+          const typed = nodes.filter(
+            (node) => node.tagName !== "SELECT" && !untyped.includes(node.type ?? ""),
+          );
+          const chosen = nodes.flatMap((node) => Array.from(node.selectedOptions ?? []));
+          return {
+            roles: typed.map((node) => node.getAttribute("role") ?? ""),
+            values: typed.map((node) => node.value ?? ""),
+            unchosen: chosen
+              .filter((option) => option.value === "" || option.disabled)
+              .flatMap((option) => [option.label, option.textContent ?? ""]),
+          };
+        }, UNTYPED),
+    ),
+  );
+  return {
+    roles: new Set(
+      frames
+        .flatMap((frame) => frame.roles.flatMap((role) => role.toLowerCase().split(/\s+/)))
+        .filter((role) => role !== ""),
+    ),
+    values: named(frames.flatMap((frame) => frame.values)),
+    unchosen: named(frames.flatMap((frame) => frame.unchosen)),
+  };
+}
+
+/**
+ * `tree`, read from `tab`, with what the person put in each field only they fill hidden, or nothing
+ * when one of its fields went while it was read. `found` holds the refs of the fields found theirs
+ * in the document, each with its role and name, and gains those found now.
+ */
+export async function hideValues(
+  tab: Page,
+  tree: string,
+  found: Map<string, string>,
+): Promise<string | undefined> {
+  const page = await pageFieldsOf(tab);
+  const fields = [
+    ...fieldsOf(tree),
+    ...possibleInputsOf(tree, page.roles),
+    ...valueNamesOf(tree, page.values),
+  ];
+  const theirs: Field[] = [];
+  for (let start = 0; start < fields.length; start += BATCH) {
+    const batch = fields.slice(start, start + BATCH);
+    const persons = await Promise.all(batch.map((field) => isPersons(tab, field, found)));
+    if (persons.includes(undefined)) return undefined;
+    theirs.push(...batch.filter((_, index) => persons[index] === true));
+  }
+  for (const { ref, seen } of theirs) if (ref !== undefined) found.set(ref, keyOf(seen));
+  return hiddenIn(tree, theirs, page.unchosen);
+}

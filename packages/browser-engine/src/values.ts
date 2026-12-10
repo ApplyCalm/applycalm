@@ -1,8 +1,6 @@
 // What the person put in a field only they fill stays out of the agent's reads (README; ARCHITECTURE
 // §4.4): a read shows each field's value, a password's too. A change here is the owner's to read
 // line by line (AGENTS.md, rule 28).
-import type { Page } from "playwright-core";
-import { controlOf } from "./control.ts";
 import {
   type ElementLine,
   elementLinesOf,
@@ -13,7 +11,6 @@ import {
   type Seen,
 } from "./elements.ts";
 import { isSensitive } from "./guard/sensitive.ts";
-import { BATCH, withElement } from "./links.ts";
 
 // The roles of a field whose value the read writes as its text.
 const VALUE_ROLES = new Set([
@@ -55,8 +52,6 @@ const EMPTY = ': ""';
 // What a read shows for the value of a field of the person's. Playwright quotes a page's own text
 // when it starts with "[", so no page writes it.
 const HIDDEN = "[hidden]";
-// The tags whose value Playwright writes as their text, whatever role the page gives them.
-const INPUTS = new Set(["INPUT", "TEXTAREA"]);
 
 /** A field of a read that holds a value or a choice, and the index past the last line under it. */
 export interface Field extends ElementLine {
@@ -67,6 +62,8 @@ export interface Field extends ElementLine {
   readonly choices: readonly Seen[];
   /** True for a line that is a field only when the page's element is an input or a text area. */
   readonly asInput?: true;
+  /** True for a field whose name is all its value, as a label that holds only it and names it gives. */
+  readonly named?: true;
 }
 
 /** Whether `key` shows a choice made: a mark, or the focus on a choice. */
@@ -124,8 +121,8 @@ function holdsOf(role: string, inside: boolean): Field["holds"] | undefined {
 
 /**
  * Each field of `tree` that holds a value or a choice made: one that takes a value and shows one,
- * or a choice marked chosen. Each field that takes a value keeps what the read
- * showed of each choice inside it.
+ * or a choice marked chosen. Each field that takes a value keeps what the read showed of each
+ * choice chosen inside it, since one left unchosen tells nothing of the person.
  */
 export function fieldsOf(tree: string): Field[] {
   const lines = tree.split("\n");
@@ -135,12 +132,14 @@ export function fieldsOf(tree: string): Field[] {
   const fields: Field[] = [];
   // The fields that take a value whose lines are open, each with the choices found inside it.
   let open: { readonly end: number; readonly choices: Seen[] }[] = [];
-  // The index past the lines of the outermost field found, so a line before it is inside one.
+  // The index past the lines of the outermost field that takes a value, so a line before it is
+  // inside one. A choice inside a chosen row, cell, tab or button is a field of its own.
   let outer = 0;
   for (const element of elementLinesOf(tree)) {
     const { index, seen } = element;
     open = open.filter((field) => field.end > index);
-    if (isChoice(seen.role)) for (const field of open) field.choices.push(seen);
+    if (isChoice(seen.role) && chosenIn(lines[index] ?? ""))
+      for (const field of open) field.choices.push(seen);
     const holds = holdsOf(seen.role, index < outer);
     const end = ends[index] ?? lines.length;
     // A choice is one on its own line, so a row around a chosen day is none.
@@ -149,7 +148,7 @@ export function fieldsOf(tree: string): Field[] {
     const choices: Seen[] = [];
     fields.push({ ...element, end, holds, choices });
     if (holds === "value") open.push({ end, choices });
-    if (index >= outer) outer = end;
+    if (holds === "value" && index >= outer) outer = end;
   }
   return fields;
 }
@@ -210,8 +209,11 @@ function textOf(written: string): string {
   return text.replaceAll(/\s+/g, " ").trim();
 }
 
-/** What `line`, under the field of the person's named `own` that takes a value, shows of it. */
-function secretsOf(line: string, own: string): string[] {
+/**
+ * What `line`, under the field of the person's named `own` that takes a value, shows of it. A
+ * choice in `unchosen` is one a list of the page's says is no choice yet.
+ */
+function secretsOf(line: string, own: string, unchosen: ReadonlySet<string>): string[] {
   const parts = partsOf(line);
   if (parts === undefined) return [textOf(line)];
   if (parts.key.startsWith("/")) return [];
@@ -220,7 +222,8 @@ function secretsOf(line: string, own: string): string[] {
   const choice = key !== undefined && isChosen(key) ? textOf(key.written ?? "") : "";
   // A choice that reads as its field's own name, as a first option "Day" in a list named "Day", is
   // the list's word for no choice yet.
-  return [text, choice === own.replaceAll(/\s+/g, " ").trim() ? "" : choice];
+  const none = choice === own.replaceAll(/\s+/g, " ").trim() || unchosen.has(choice);
+  return [text, none ? "" : choice];
 }
 
 // A letter, a mark or a digit, which a word of the person's in a name has on neither side.
@@ -264,9 +267,14 @@ function cutNames(tree: string, theirs: readonly Field[], secrets: readonly stri
 
 /**
  * `tree` with the values and choices of `theirs` hidden, every line and element kept. A name
- * that holds what the person put in a field of theirs ends in [hidden] where that starts.
+ * that holds what the person put in a field of theirs ends in [hidden] where that starts. A chosen
+ * option in `unchosen` is one the page's list says is no choice yet, as its first "Day" is.
  */
-export function hiddenIn(tree: string, theirs: readonly Field[]): string {
+export function hiddenIn(
+  tree: string,
+  theirs: readonly Field[],
+  unchosen: ReadonlySet<string> = new Set(),
+): string {
   const lines = tree.split("\n");
   const hide: (Hide | undefined)[] = lines.map(() => undefined);
   for (const field of theirs)
@@ -279,8 +287,9 @@ export function hiddenIn(tree: string, theirs: readonly Field[]): string {
     if (field.holds === "value") owners.fill(field.seen.name, field.index, field.end);
   const secrets = lines.flatMap((line, index) => {
     const own = owners[index];
-    return own === undefined ? [] : secretsOf(line, own);
+    return own === undefined ? [] : secretsOf(line, own, unchosen);
   });
+  for (const field of theirs) if (field.named === true) secrets.push(field.seen.name);
   const names = cutNames(
     tree,
     theirs,
@@ -297,9 +306,10 @@ export function hiddenIn(tree: string, theirs: readonly Field[]): string {
 /**
  * Each line of `tree` with a ref that shows a text and has nothing under it, in a role that takes
  * no value: Playwright writes an input's or a text area's value as its text whatever role the page
- * gives it (Playwright 1.65), so each is a field when the page's element is one of those.
+ * gives it (Playwright 1.65), so each is a field when the page's element is one of those. Only a
+ * line in one of `roles`, the roles the page gives its inputs and text areas, may be one.
  */
-export function possibleInputsOf(tree: string): Field[] {
+export function possibleInputsOf(tree: string, roles: ReadonlySet<string>): Field[] {
   const lines = tree.split("\n");
   const ends = endsOf(lines);
   return elementLinesOf(tree).flatMap((element): Field[] => {
@@ -307,93 +317,48 @@ export function possibleInputsOf(tree: string): Field[] {
     const tail = partsOf(lines[index] ?? "")?.tail ?? "";
     const alone = (ends[index] ?? lines.length) === index + 1;
     const shows = tail.startsWith(": ") && tail !== EMPTY;
-    if (ref === undefined || VALUE_ROLES.has(seen.role) || !alone || !shows) return [];
+    const other = !VALUE_ROLES.has(seen.role) && roles.has(seen.role);
+    if (ref === undefined || !other || !alone || !shows) return [];
     return [{ ...element, end: index + 1, holds: "value", choices: [], asInput: true }];
   });
 }
 
 /**
+ * Each line of `tree` in a role that takes a value that shows none and is named one of `values`,
+ * the values in the page's inputs and text areas. Playwright writes no value for a field whose name
+ * is all of it (Playwright 1.65), as a label that holds only the field and names it gives.
+ */
+export function valueNamesOf(tree: string, values: ReadonlySet<string>): Field[] {
+  const lines = tree.split("\n");
+  const ends = endsOf(lines);
+  const shown = countsOf(lines, showsValue);
+  return elementLinesOf(tree).flatMap((element): Field[] => {
+    const { index, seen } = element;
+    const end = ends[index] ?? lines.length;
+    const empty = (shown[end] ?? 0) === (shown[index] ?? 0);
+    if (!VALUE_ROLES.has(seen.role) || !empty || !values.has(seen.name)) return [];
+    return [{ ...element, end, holds: "value", choices: [], named: true }];
+  });
+}
+
+/** What a ref found the person's names: Playwright keeps a ref while its role and name stay. */
+export const keyOf = (seen: Seen) => `${seen.role}\n${seen.name}`;
+
+/**
  * Whether the read alone shows that `field` is the person's, or the ref to ask the page about.
- * A field found theirs before in the document stays theirs, as a password the page then shows as
- * text does. A field the read gives no ref, as one the pointer cannot reach, hides its value, which
- * may be a password's. A list with no name may be one a box of theirs shows apart from itself.
+ * A field found theirs before in the document stays theirs while its ref names the same role and
+ * name, as a password the page then shows as text does. A field the read gives no ref, as one the
+ * pointer cannot reach, hides its value, which may be a password's. A list with no name may be one
+ * a box of theirs shows apart from itself.
  */
 export function fromRead(
   field: Field,
-  found: ReadonlySet<string>,
+  found: ReadonlyMap<string, string>,
 ): boolean | { readonly ask: string } {
   const { ref, seen } = field;
   if (field.choices.some((choice) => isSensitive(choice))) return true;
   if (ref === undefined) return field.holds === "value" || isSensitive(seen);
-  if (found.has(ref)) return true;
+  if (found.get(ref) === keyOf(seen)) return true;
   if (seen.role === "listbox" && seen.name === "") return true;
   return { ask: ref };
-}
-
-/** Whether `field` is one only the person fills, or nothing when its element went while it was read. */
-async function isPersons(
-  tab: Page,
-  field: Field,
-  found: ReadonlySet<string>,
-): Promise<boolean | undefined> {
-  const read = fromRead(field, found);
-  if (typeof read === "boolean") return read;
-  const lookup = await withElement(tab, read.ask, (element) => controlOf(element, field.seen));
-  if (lookup.gone) return undefined;
-  if (field.asInput === true && !INPUTS.has(lookup.value.tag)) return false;
-  return isSensitive(lookup.value);
-}
-
-/** What the page shows of an input or a text area, which each have a type. */
-interface InputNode {
-  readonly type?: string;
-  readonly getAttribute: (name: string) => string | null;
-}
-
-/**
- * Whether a frame of `tab` holds an input or a text area whose role attribute names a role that
- * takes no value, as role="group" does. Only then may a line of another role be one.
- */
-async function rolesOverInputs(tab: Page): Promise<boolean> {
-  const found = await Promise.all(
-    tab
-      .frames()
-      .map((frame) =>
-        frame
-          .locator("input[role], textarea[role]")
-          .evaluateAll(
-            (nodes: InputNode[], roles: string[]) =>
-              nodes.some(
-                (node) =>
-                  !["checkbox", "radio", "file"].includes(node.type ?? "") &&
-                  !roles.includes((node.getAttribute("role") ?? "").trim().toLowerCase()),
-              ),
-            [...VALUE_ROLES],
-          ),
-      ),
-  );
-  return found.includes(true);
-}
-
-/**
- * `tree`, read from `tab`, with what the person put in each field only they fill hidden, or nothing
- * when one of its fields went while it was read. `found` holds the refs of the fields found theirs
- * in the document, and gains those found now.
- */
-export async function hideValues(
-  tab: Page,
-  tree: string,
-  found: Set<string>,
-): Promise<string | undefined> {
-  const inputs = (await rolesOverInputs(tab)) ? possibleInputsOf(tree) : [];
-  const fields = [...fieldsOf(tree), ...inputs];
-  const theirs: Field[] = [];
-  for (let start = 0; start < fields.length; start += BATCH) {
-    const batch = fields.slice(start, start + BATCH);
-    const persons = await Promise.all(batch.map((field) => isPersons(tab, field, found)));
-    if (persons.includes(undefined)) return undefined;
-    theirs.push(...batch.filter((_, index) => persons[index] === true));
-  }
-  for (const { ref } of theirs) if (ref !== undefined) found.add(ref);
-  return hiddenIn(tree, theirs);
 }

@@ -10,7 +10,7 @@ import { childrenOf } from "./child-tabs.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
 import { resolverOf } from "./resolver.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
-import { hideValues } from "./values.ts";
+import { hideValues } from "./values-page.ts";
 
 export interface Snapshot {
   readonly address: string;
@@ -70,9 +70,10 @@ const ABORTED = -3;
  * Follows whether the tab's document is there to read: from a new page's start until its document
  * is parsed, its load fails or the tab stops loading. Playwright that connects while a document
  * commits waits on a world the page discarded, as T3 Code found. A page whose picture never
- * answers never stops loading, so the wait ends at its document. Returns the wait and its end.
+ * answers never stops loading, so the wait ends at its document. `onCommit` runs once a new
+ * document is in, which a download or an empty answer never brings. Returns the wait and its end.
  */
-function followDocument(page: WebContents, onNewDocument: () => void) {
+function followDocument(page: WebContents, onNewDocument: () => void, onCommit: () => void) {
   // A page whose main response is in has committed its document, or does so at once.
   let ready = !page.isLoading() || !page.isWaitingForResponse();
   const waiting: (() => void)[] = [];
@@ -90,6 +91,7 @@ function followDocument(page: WebContents, onNewDocument: () => void) {
     if (isMainFrame && code !== ABORTED) there();
   };
   page.on("did-start-navigation", started);
+  page.on("did-navigate", onCommit);
   page.on("dom-ready", there);
   page.on("did-stop-loading", there);
   page.on("did-fail-load", failed);
@@ -98,6 +100,7 @@ function followDocument(page: WebContents, onNewDocument: () => void) {
   const wait = () => (ready ? Promise.resolve() : new Promise<void>((wake) => waiting.push(wake)));
   const stop = () => {
     page.off("did-start-navigation", started);
+    page.off("did-navigate", onCommit);
     page.off("dom-ready", there);
     page.off("did-stop-loading", there);
     page.off("did-fail-load", failed);
@@ -230,7 +233,7 @@ function framesGoing(tab: Page) {
  */
 async function readOnce(
   tab: Page,
-  theirs: Set<string>,
+  theirs: Map<string, string>,
   watching: Watching,
   went: () => boolean,
 ): Promise<Read | undefined> {
@@ -283,7 +286,7 @@ const READS = 3;
 
 async function readStill(
   tab: Page,
-  theirs: Set<string>,
+  theirs: Map<string, string>,
   watching: Watching,
   left: number,
 ): Promise<Read> {
@@ -337,8 +340,11 @@ interface ReaderState {
   links: ReadonlyMap<string, string>;
   seen: ReadonlyMap<string, Seen> | undefined;
   documents: number;
-  /** The refs of the fields found the person's in the document, which stay theirs until it goes. */
-  readonly theirs: Set<string>;
+  /**
+   * The refs of the fields found the person's in the document, each with its role and name, which
+   * stay theirs until another document comes.
+   */
+  readonly theirs: Map<string, string>;
 }
 
 function resetSnapshot(state: ReaderState): void {
@@ -368,13 +374,16 @@ export function pageReaderFor(
   initialHosts: Iterable<string> = [],
   application?: number,
 ): PageReader {
-  const state: ReaderState = { links: new Map(), seen: undefined, documents: 0, theirs: new Set() };
+  const state: ReaderState = { links: new Map(), seen: undefined, documents: 0, theirs: new Map() };
   const named = new Set<string>(initialHosts);
-  const document = followDocument(page, () => {
-    state.documents += 1;
-    state.theirs.clear();
-    resetSnapshot(state);
-  });
+  const document = followDocument(
+    page,
+    () => {
+      state.documents += 1;
+      resetSnapshot(state);
+    },
+    () => state.theirs.clear(),
+  );
   const frames = frameWatchOf(page);
   const closing = new AbortController();
   const closed = () => closing.signal.aborted;
