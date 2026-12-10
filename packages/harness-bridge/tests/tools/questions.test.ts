@@ -13,7 +13,13 @@ import {
 } from "@applycalm/core/saved-answers";
 import { Schema } from "effect";
 import { call, type FillRun, kinds, statuses, store, withRun } from "./fill-run.ts";
-import { HELD_QUESTIONS, PERSON_DRAFTS, PERSON_QUESTIONS, WORK_HISTORY } from "./person-shapes.ts";
+import {
+  HELD_QUESTIONS,
+  ORDINARY_QUESTIONS,
+  PERSON_DRAFTS,
+  PERSON_QUESTIONS,
+  WORK_HISTORY,
+} from "./person-shapes.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const WHY = {
@@ -111,6 +117,7 @@ void test("a question for a government ID, a date of birth, bank details or a pa
     assert.equal(asked(), 0);
     for (const ask of [
       ...HELD_QUESTIONS.map((question) => ({ question })),
+      ...ORDINARY_QUESTIONS.map((question) => ({ question })),
       {
         question: "What did you build in your last role?",
         draft: "Highlights:\n- Built the bank account checks for new customers",
@@ -121,7 +128,8 @@ void test("a question for a government ID, a date of birth, bank details or a pa
       const held = await call(server, "ac_ask_user", ask);
       assert.equal(held?.isError, false, ask.question);
     }
-    assert.equal(asked(), HELD_QUESTIONS.length + 2 + WORK_HISTORY.length);
+    const ordinary = HELD_QUESTIONS.length + ORDINARY_QUESTIONS.length;
+    assert.equal(asked(), ordinary + 2 + WORK_HISTORY.length);
   }));
 
 void test("a draft that asks for a government ID, a date of birth, bank details or a password, or leaves a line for one, is refused with no card, and the agent asks again without it", () =>
@@ -148,6 +156,10 @@ const fitted = (line: (at: number) => string, length: number) =>
     .join("\n")
     .slice(0, length)
     .replace(/\n[^\n]*$/u, "");
+
+/** `count` lines, each `line` of its index. */
+const lines = (count: number, line: (at: number) => string) =>
+  Array.from({ length: count }, (_, at) => line(at)).join("\n");
 
 /** "number" with the letters that bit `at` sets in capitals, as each form is read on its own. */
 const casesOf = (at: number) =>
@@ -209,7 +221,35 @@ void test("a long form's question and draft are asked, whatever mark ends each l
       });
       assert.equal(long?.isError, false, end);
     }
-    assert.equal(asked(), ends.length);
+    // Forms of the councils' rounds, each with a label before a colon on every line of its draft.
+    const forms = [
+      {
+        question: lines(
+          16,
+          (n) => `Role ${n} (Design / UX) - task ${n} (review / planning) - topic ${n}`,
+        ),
+        draft: lines(
+          120,
+          (n) => `Project ${n} (design): role ${n}${n < 35 ? "; tags: design" : ""}`,
+        ),
+      },
+      {
+        question: fitted((at) => `${roles[at % 3] ?? ""} [${at + 1}]`, 1000),
+        draft: fitted((at) => `Task ${at} (${cities[at % 8] ?? ""}): done ${at}`, 4000),
+      },
+      {
+        question: fitted((at) => `Project ${at} (${cities[at % 8] ?? ""}) overview`, 980),
+        draft: fitted((at) => `Entry ${at} (${cities[at % 8] ?? ""}): yes`, 3990),
+      },
+    ];
+    for (const { question, draft } of forms) {
+      const long = await call(server, "ac_ask_user", {
+        question: question.padEnd(1000),
+        draft: draft.padEnd(4000),
+      });
+      assert.equal(long?.isError, false, question.slice(0, 40));
+    }
+    assert.equal(asked(), ends.length + forms.length);
   }));
 
 void test("a question whose lines lead to their answers with dots is asked", () =>
