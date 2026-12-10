@@ -94,13 +94,17 @@ interface Words {
 // Marks a page may put inside a word, as a soft hyphen or a word joiner, that no reader sees.
 const INVISIBLE = /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
 // A pile of combining marks takes NFKC a time that grows with its square, and a letter carries no
-// more than a few, so a pile reads as its first four. The two characters NFKC turns wholly into
-// combining marks count as marks.
-const MARK_PILE = /([\p{M}\uFF9E\uFF9F]{4})[\p{M}\uFF9E\uFF9F]+/gu;
+// more than a few, so a pile reads as its first four and the hamza or madda that would join its
+// letter. The two characters NFKC turns wholly into combining marks count as marks.
+const MARK_PILE = /([\p{M}\uFF9E\uFF9F]{4})([\p{M}\uFF9E\uFF9F]+)/gu;
+
+/** A pile's first four marks and one of each hamza or madda after them, as "ي" needs to read "ئ". */
+const fewMarks = (_pile: string, first: string, rest: string): string =>
+  first + [...new Set(rest.match(/[\u0653-\u0655]/gu))].join("");
 
 /** `text` with no invisible mark, no pile of combining marks, and one form of each letter. */
 const readable = (text: string): string =>
-  text.replaceAll(INVISIBLE, "").replaceAll(MARK_PILE, "$1").normalize("NFKC");
+  text.replaceAll(INVISIBLE, "").replaceAll(MARK_PILE, fewMarks).normalize("NFKC");
 
 /**
  * `text` in lower case, with one space between words, one kind of apostrophe, no marks of
@@ -383,9 +387,10 @@ function bracketed({ written }: Words): Words[] {
   return found;
 }
 
-// A count, as "Number of countries", and a phone's number, as "رقم الجوال", are another thing's number.
+// A count, as "Number of countries", and a phone's number, as "رقم الجوال", are another thing's
+// number, but a count of a number's own digits, as "عدد خاناته 9" or "العدد: 9", is none.
 const OTHER_NUMBER =
-  /\bnumber of\b(?! (?:your|the|this|my|digits|characters|letters)\b)|\bhow many\b|(?<!\p{L})(?:[بو]?ال|[بو])?عدد(?!\p{L})(?! (?:(?:[\d٠-٩۰-۹]+|\p{L}+) ){0,2}(?:ال)?(?:خانات|خانه|ارقام|رقم|احرف|حروف|حرف|رموز|محارف)(?!\p{L}))|\b(?:phone|mobile|cell|telephone|contact) (?:number|no\b|#)|رقم (?:ال)?(?:جوال|هاتف|موبايل|محمول|تليفون|تواصل|اتصال)/u;
+  /\bnumber of\b(?! (?:your|the|this|my|digits|characters|letters)\b)|\bhow many\b|(?<!\p{L})(?:[بو]?ال|[بو])?عدد(?!\p{L})(?! (?:(?:[\d٠-٩۰-۹]+|\p{L}+) ){0,3}(?:[بل]?ال|لل|[بل])?(?:خانات|خانه|ارقام|رقم|احرف|حروف|حرف|رموز|محارف)(?:ه|ها|هم|ك|كم|ا)?(?!\p{L}))(?! (?:[\d٠-٩۰-۹]|(?:واحد|اثن|ثلاث|اربع|خمس|ست(?:ه|ين|ون|م)|سبع|ثمان|تسع|عشر)|الرتبي(?!\p{L})))|\b(?:phone|mobile|cell|telephone|contact) (?:number|no\b|#)|رقم (?:ال)?(?:جوال|هاتف|موبايل|محمول|تليفون|تواصل|اتصال)/u;
 
 // A run of marks in a short name, as "Number-----" has, reads as its first mark, so a page cannot
 // make the name long for each of a group's many readings.
@@ -430,7 +435,7 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
     lessDetails(bare(group)),
     ...unwrapped(lessStatus(group)).map(lessDetails),
     ...(leavesOpen(group.plain) ? [openAsNone(group), lessDetails(openAsNone(group))] : []),
-    ...bracketed(group),
+    ...bracketed(group).flatMap((words) => [words, lessDetails(words)]),
   ]);
   return (
     names.some(
@@ -450,8 +455,9 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
 
 /** `text` up to the warning it holds, or nothing when the warning starts it. */
 function beforeWarning(text: string): Words | undefined {
-  // Cut once, in the page's own letters, so the plain words and the written ones end together.
-  const flat = readable(text)
+  // Cut once, in the page's own letters, so the plain words and the written ones end together. A
+  // mark goes before NFKC too, or one after an unseen character joins the letter before it.
+  const flat = readable(text.replaceAll(/\p{Mn}/gu, ""))
     .replaceAll(/\p{Mn}/gu, "")
     .replaceAll(/[‘’ʼ`]/g, "'")
     .replaceAll(/[-‐‑‒–—_:*\s]+/g, " ");
