@@ -240,4 +240,5 @@ export const PERSON_DRAFTS = [
   { question: '"Card details"', draft: "Expiry date: " },
   { question: "«البطاقة»: Visa", draft: "الرقم: " },
   { question: "Your details", draft: '"Card": Visa\nNumber: ' },
+  { question: "Your details", draft: "D. O. B.\nDay: " },
 ];
