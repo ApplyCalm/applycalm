@@ -9,7 +9,7 @@ export type Refusal = "question" | "draft" | "long";
 
 // The marks a form puts by a label to say it must be filled, which say nothing of the field.
 const STATUS =
-  /\*|[([{]\s*(?:required|optional|select one|choose one|yes\s*\/\s*no|yes or no|مطلوب|اختياري|إلزامي|الزامي)\s*[)\]}]/giu;
+  /\*|[([{]\s*(?:required|optional|mandatory|if applicable|if any|select one|choose one|yes\s*\/\s*no|yes or no|مطلوب|اختياري|إلزامي|الزامي)\s*[)\]}]/giu;
 
 // A list's mark before a line, a bullet, a number, a letter or i to x, as "• Number", "1. Number"
 // and "أ- الرقم" name a list's "Number". "CVV." and "DL)" are no such mark, as they name the field.
@@ -85,8 +85,9 @@ const OPENER = new Map([
 ]);
 const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/gu;
 const ENDING = /[\s?؟.!:;,،؛]+$/u;
-// An end mark of a heading, or a quote or a space beside one, as each of '"Card details?" .'.
-const HEADING_MARK = /[\s?؟.!:;,،؛…"'`´‘’‚‛“”„‟«»‹›「」『』]/u;
+// An end mark of a heading, a parting dash or slash, or a quote or a space beside one, as each
+// of '"Card details?" .' and "Card details. -".
+const HEADING_MARK = /[\s?؟.!:;,،؛…\-‐-―⁃/"'`´‘’‚‛“”„‟«»‹›「」『』]/u;
 const BESIDE = /[\s"'`´‘’‚‛“”„‟«»‹›「」『』]/gu;
 /** `text` before the end marks, quotes and spaces at its end, and those end marks alone. */
 function endOf(text: string): readonly [string, string] {
@@ -206,11 +207,15 @@ function partsOf(line: string): (readonly [string, readonly string[]])[] {
     ...parts.map(
       (part, at) => [part, [...before(parts, at), ...parts.slice(at + 1, at + 1 + BACK)]] as const,
     ),
-    [line.slice(last[1]), [line.slice(0, last[0])]],
-    [line.slice(first[1]), [line.slice(0, first[0])]],
+    [line.slice(last[1]), [headBefore(line, last)]],
+    [line.slice(first[1]), [headBefore(line, first)]],
     ...inside,
   ];
 }
+
+/** `line` before `cut`, with the cut's mark unless it is a bracket, so "Card details.: " heads. */
+const headBefore = (line: string, [from, to]: readonly [number, number]): string =>
+  /^[([{)\]}]$/u.test(line.slice(from, to)) ? line.slice(0, from) : line.slice(0, to).trim();
 
 /** Whether the guard reads a field with `name`, under any of `groups`, as the person's. */
 type Reader = (name: string, groups: readonly string[]) => boolean;
@@ -263,7 +268,7 @@ function workedSince(since: NodeJS.CpuUsage): number {
 /** `group` as a heading without its end marks and quotes, when it has as few words as one. */
 function headingOf(group: string): string[] {
   const [rest, marks] = endOf(group);
-  const heading = rest.replaceAll(QUOTED, "");
+  const heading = unlisted(rest.replaceAll(QUOTED, ""));
   const words = heading.split(/\s+/u).length;
   // A full stop alone ends a sentence, so it ends a heading only of a name's few words; any other
   // end, as "Card details?", "Your card details…" or "Your card details? (required).", heads.
@@ -417,7 +422,9 @@ type Drafted = {
 function labelOf(line: string): Drafted {
   const found = [...labelAt(line, true), ...labelAt(line, false)];
   const [label, value] = found[0] ?? [line, ""];
-  const heading = NUMBERED.test(label.trim()) ? [label, value] : [label];
+  // A label heads with its colon, which the guard reads as none, so "Your card details.:" heads.
+  const head = found[0] === undefined ? line : `${label.trimEnd()}:`;
+  const heading = NUMBERED.test(label.trim()) ? [head, value] : [head];
   const pieces = piecesOf(line);
   return {
     labels: [...new Set(found.map(([text]) => text))],
