@@ -319,7 +319,26 @@ void test("a line in a role the page gives an input that shows a text and holds 
   // The page gives its inputs no role of a paragraph, so no paragraph is one.
   const roles = new Set(["generic", "button", "checkbox", "textbox"]);
   assert.deepEqual(
-    possibleInputsOf(tree, roles).map(({ ref, holds, asInput }) => ({ ref, holds, asInput })),
+    possibleInputsOf(tree, roles, new Map()).map(({ ref, holds, asInput }) => ({
+      ref,
+      holds,
+      asInput,
+    })),
     ["e1", "e5", "e6"].map((ref) => ({ ref, holds: "value", asInput: true })),
+  );
+});
+
+void test("a line found the person's field before stays a field while its ref names the same role and name, whatever role the page gives its inputs now", () => {
+  // A password field read as a group, which the page then turned into a button.
+  const tree = ['- group "Code word" [ref=e8]: maple-204', '- group "Notes" [ref=e9]: Leeds'].join(
+    "\n",
+  );
+  const found = new Map([
+    ["e8", keyOf({ role: "group", name: "Code word" })],
+    ["e9", keyOf({ role: "group", name: "Other" })],
+  ]);
+  assert.deepEqual(
+    possibleInputsOf(tree, new Set(), found).map(({ ref }) => ref),
+    ["e8"],
   );
 });

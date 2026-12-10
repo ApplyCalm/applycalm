@@ -3,8 +3,10 @@
      miss (README): a passport's number whose label holds the field, so its name holds the
      number, a password field the page gives the role of a group, a password field with a
      button that shows it as plain text, a password field named by a label that holds only it, so
-     its name is all its value, and a day's list whose first option is its word for no day yet.
-     A city is the agent's, and the job's description is a download. -->
+     its name is all its value, a bank's list named by a label that holds it, so its name holds the
+     bank chosen, which the page greys out once chosen, a password field the
+     person leaves empty, and a day's list whose first option is its word for no day yet. A city
+     and a box that searches the help are the agent's, and the job's description is a download. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -14,6 +16,7 @@
     <form method="post" action="/applications">
       <label for="city">City</label>
       <input id="city" name="city" autocomplete="address-level2" />
+      <input name="help" aria-label="Search help" />
       <label id="pass-label"
         >Passport number <input name="pass" aria-labelledby="pass-label"
       /></label>
@@ -29,6 +32,19 @@
       >
         Show secret
       </button>
+      <label id="bank-label"
+        >Bank name
+        <select
+          name="bank"
+          aria-labelledby="bank-label"
+          onchange="this.selectedOptions[0].disabled = true"
+        >
+          <option value="">Choose a bank</option>
+          <option value="cedar">Cedar Trust</option>
+        </select></label
+      >
+      <label for="later">Password</label>
+      <input id="later" name="later" type="password" />
       <label id="pin-label"
         ><input name="pin" type="password" placeholder="Password" aria-labelledby="pin-label"
       /></label>
