@@ -11,10 +11,10 @@ export type Refusal = "question" | "draft" | "long";
 const STATUS =
   /\*|[([{]\s*(?:required|optional|select one|choose one|yes\s*\/\s*no|yes or no|مطلوب|اختياري|إلزامي|الزامي)\s*[)\]}]/giu;
 
-// A list's mark before a line, a bullet or a number, as "• Number" and "1. Number" name a list's
-// "Number": the agent's way of writing a list, which says nothing of the field.
+// A list's mark before a line, a bullet, a number, a letter or i to x, as "• Number" and "1. Number"
+// name a list's "Number". "CVV." and "DL)" are no such mark, as they name the field.
 const LISTED =
-  /^(?:[-–—‐‑‒―•◦▪▫●○■□►▸▹‣⁃∙·➤➢→⇒✓✔✗✘☐☑☒+~>]+\s*|(?:(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p{Nd}+)*[.):\-–]?|\p{Nd}+(?:\.\p{Nd}+)+[.):\-–]?|\p{Nd}+[.):\-–]|(?:[ivxlcdm]{1,6}|\p{L})[.)])\s+)/iu;
+  /^(?:[-–—‐‑‒―•◦▪▫●○■□►▸▹‣⁃∙·➤➢→⇒✓✔✗✘☐☑☒+~>]+\s*|(?:(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p{Nd}+)*[.):\-–]?|\p{Nd}+(?:\.\p{Nd}+)+[.):\-–]?|\p{Nd}+[.):\-–]|(?:i{1,3}|iv|vi{0,3}|ix|x|\p{L})[.)])\s+)/iu;
 const unlisted = (line: string): string =>
   [1, 2, 3].reduce((rest) => rest.replace(LISTED, ""), line);
 

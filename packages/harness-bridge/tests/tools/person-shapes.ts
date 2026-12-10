@@ -96,6 +96,10 @@ export const PERSON_QUESTIONS = [
   "بيانات جواز السفر: «الرقم»",
   "بيانات جواز السفر:\n• الرقم\n• تاريخ الانتهاء",
   "جواز السفر\n١- الرقم",
+  "CVV) code",
+  "CVC. Number",
+  "DL) number",
+  "ID. number",
 ];
 
 // Made-up questions whether the person holds a bank account, which ask nothing more.
@@ -209,4 +213,6 @@ export const PERSON_DRAFTS = [
   { question: "Your details", draft: "Card details\n• Holder: " },
   { question: "Your details", draft: '1. Passport details\n2. "Number": ' },
   { question: "أكمل قسم جواز السفر", draft: "١. الرقم: \n٢. تاريخ الانتهاء: " },
+  { question: "Your details", draft: "DL) number: " },
+  { question: "Card details", draft: "CVV) code: " },
 ];
