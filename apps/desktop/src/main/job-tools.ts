@@ -74,11 +74,13 @@ export async function tookControl(runs: Runs, application: number, driven: Drive
 async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServer> {
   const { options } = runs;
   const { application, run } = scope;
+  // A turn that drives the tab moves it only while the tab is still the agent's.
+  const mayDrive = () => made.owner?.owner.agentMay();
   // A turn that uses the tab drops every form still held, as each keeps the tab loading and holds
   // its reads (§4.4).
   const browser = async () => {
     dropForms();
-    return browserRun(options, await runs.readerFor(application), scope);
+    return browserRun(options, await runs.readerFor(application), scope, mayDrive);
   };
   if (scope.tools === undefined) {
     return startRunTools({ folder: options.folder, application, run }, await browser(), () =>

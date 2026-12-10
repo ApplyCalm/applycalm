@@ -3,7 +3,7 @@
 // records nothing after the end.
 import { join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
-import { LOAD_LIMIT_MS, navigateTab, navigateWithin } from "@applycalm/browser-engine/navigate";
+import { LOAD_LIMIT_MS, navigateWithin } from "@applycalm/browser-engine/navigate";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { applicationFolder } from "@applycalm/core/applications";
 import { addRunEvent, confirmedHosts } from "@applycalm/core/runs";
@@ -27,8 +27,16 @@ const shown = (address: string) => {
   return `${url.host}${url.pathname}`;
 };
 
-/** The tab's tools for the turn `scope`, through `reader`, the application's own. */
-export function browserRun(options: JobRunOptions, reader: PageReader, scope: TurnRun): BrowserRun {
+/**
+ * The tab's tools for the turn `scope`, through `reader`, the application's own. `mayDrive`
+ * throws once the tab the turn drives is the person's.
+ */
+export function browserRun(
+  options: JobRunOptions,
+  reader: PageReader,
+  scope: TurnRun,
+  mayDrive: () => void,
+): BrowserRun {
   const { workspace, folder, changed } = options;
   const { application, link, run, cwd, ended } = scope;
   const atWork = () => {
@@ -45,12 +53,18 @@ export function browserRun(options: JobRunOptions, reader: PageReader, scope: Tu
     },
     navigate: async (target) => {
       atWork();
-      const navigate =
-        scope.staysOnSite === true
-          ? navigateWithin(LOAD_LIMIT_MS, await workspace(confirmedHosts(application)))
-          : navigateTab;
-      atWork();
-      const result = await navigate(options.tab(), reader, link, target);
+      const filling = scope.fillSite === undefined ? undefined : await scope.fillSite();
+      // Asked in the reader's turn, just before the load: a move that waited while its turn ended
+      // or its tab went to the person opens nothing.
+      const mayMove = () => {
+        atWork();
+        mayDrive();
+      };
+      const move = navigateWithin(LOAD_LIMIT_MS, {
+        mayMove,
+        ...(filling === undefined ? {} : { filling }),
+      });
+      const result = await move(options.tab(), reader, link, target);
       atWork();
       if (target.kind === "job-link" && "opened" in result) {
         const detail = shown(result.opened.address);

@@ -9,7 +9,7 @@ import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { toldAfterSite } from "@applycalm/core/attachments";
 import { givenAnswers } from "@applycalm/core/questions";
-import { runsOf } from "@applycalm/core/runs";
+import { confirmedHosts, runsOf } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFillTools } from "@applycalm/harness-bridge/tools/server";
@@ -26,14 +26,27 @@ const fillData = (folder: string, application: number) =>
   Effect.gen(function* () {
     const job = yield* recordedJob(folder, application);
     const events = (yield* runsOf(application)).flatMap((run) => run.events);
-    const site = events.findLast((event) => event.kind === "site");
     const approved = events.findLast((event) => event.kind === "tailorApproved");
-    if (site?.kind !== "site" || approved?.kind !== "tailorApproved")
-      return yield* Effect.die(new Error(`Application ${application} has no form to fill.`));
+    if (approved?.kind !== "tailorApproved")
+      return yield* Effect.die(new Error(`Application ${application} has no CV to send.`));
     const answers = yield* givenAnswers(application);
     const told = yield* toldAfterSite(folder, application);
-    return { job, form: site.address, cv: approved.file, answers, ...told };
+    return { job, form: yield* formOf(application), cv: approved.file, answers, ...told };
   });
+
+/** The address of the form the site card of `application` showed the person. */
+const formOf = (application: number) =>
+  Effect.gen(function* () {
+    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    const site = events.findLast((event) => event.kind === "site");
+    if (site?.kind !== "site")
+      return yield* Effect.die(new Error(`Application ${application} has no form to fill.`));
+    return site.address;
+  });
+
+/** The fill turn's site: the hosts the person confirmed, and the form their site card showed. */
+const fillSite = (application: number) =>
+  Effect.all({ hosts: confirmedHosts(application), form: formOf(application) });
 
 /** What an act the agent made filled, as the run keeps it, if it filled anything. */
 function keptOf(run: number, action: Act, field: string) {
@@ -90,7 +103,8 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwne
         } catch (cause) {
           return personsTab(cause);
         }
-        return base.navigate(target);
+        // The move asks again as it loads, and the tab may be the person's by then.
+        return base.navigate(target).catch(personsTab);
       }),
     act: (action) => steps.inTurn(() => actFor(action)),
   };
@@ -126,7 +140,7 @@ export async function fillingTurn(
     application,
     link,
     turn: fillTurn(data),
-    staysOnSite: true,
+    fillSite: () => next.workspace(fillSite(application)),
     tools: async ({ run, browser, drive }) => {
       const owner = drive();
       const scope = { folder: next.folder, application, run };

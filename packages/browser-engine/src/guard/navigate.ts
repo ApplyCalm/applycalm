@@ -1,9 +1,12 @@
 // Layer 1 of the action guard for moving between pages (ARCHITECTURE §4.4). The agent names a
-// target, never an address it wrote, so it cannot send profile data out inside a link.
+// target, never an address it writes in that turn, so it cannot send profile data out inside a link.
+// The confirmed form's address was written by the first turn, which has no profile (Questions 60).
 
 export type Target =
   /** The job link the person gave for this application. */
   | { readonly kind: "job-link" }
+  /** While the agent fills, the form the person confirmed, at the address their site card showed. */
+  | { readonly kind: "confirmed-form" }
   /** A link of the current snapshot, by its reference. ApplyCalm loads it, never clicks it. */
   | { readonly kind: "snapshot-link"; readonly ref: string }
   /** A site's home address, with no path, query or fragment. */
@@ -15,11 +18,14 @@ export interface PageLinks {
   readonly links: ReadonlyMap<string, string>;
   /** The hosts that a link of an earlier snapshot of this application, or a confirmed site, named. */
   readonly namedHosts: readonly string[];
-  /**
-   * While the agent fills a form, the hosts the person confirmed for the application: the tab
-   * opens the job link and pages on these hosts, matched exactly, and no other (§4.4).
-   */
-  readonly filling?: readonly string[];
+  /** While the agent fills a form: the tab opens the job link and pages on its hosts, and no other. */
+  readonly filling?: Filling;
+}
+
+/** The site of a fill (§4.4): the hosts the person confirmed, matched exactly, and the form's address. */
+export interface Filling {
+  readonly hosts: readonly string[];
+  readonly form: string;
 }
 
 export type NavigateRefusal =
@@ -27,7 +33,9 @@ export type NavigateRefusal =
   | "not_web"
   | "not_a_home_address"
   | "unnamed_host"
-  | "unconfirmed_host";
+  | "unconfirmed_host"
+  /** The confirmed form opens only while the agent fills it. */
+  | "not_filling";
 
 export type NavigateDecision =
   | { readonly verdict: "allow"; readonly address: string }
@@ -51,6 +59,10 @@ function isHome(url: URL, written: string): boolean {
 
 function addressOf(target: Target, page: PageLinks): NavigateDecision {
   if (target.kind === "job-link") return { verdict: "allow", address: page.jobLink };
+  if (target.kind === "confirmed-form")
+    return page.filling === undefined
+      ? refuse("not_filling")
+      : { verdict: "allow", address: page.filling.form };
   if (target.kind === "snapshot-link") {
     const address = page.links.get(target.ref);
     return address === undefined ? refuse("unknown_link") : { verdict: "allow", address };
@@ -82,9 +94,12 @@ export function decideNavigate(target: Target, page: PageLinks): NavigateDecisio
   const url = parsed(found.address);
   if (url === undefined || !isWeb(url)) return refuse("not_web");
   const host = url.hostname.replace(/\.$/, "");
-  if (target.kind === "site-home" && !isNamed(host, page)) return refuse("unnamed_host");
-  // The fill turn holds the profile, so it follows no link off the site the person confirmed.
-  if (target.kind !== "job-link" && page.filling !== undefined && !page.filling.includes(host))
-    return refuse("unconfirmed_host");
-  return { verdict: "allow", address: url.href };
+  const allow: NavigateDecision = { verdict: "allow", address: url.href };
+  // The fill turn holds the profile, so it opens nothing off the hosts the person confirmed but the
+  // job link. A confirmed host is no name the agent made up, so it needs no page to name it.
+  if (page.filling !== undefined)
+    return target.kind === "job-link" || page.filling.hosts.includes(host)
+      ? allow
+      : refuse("unconfirmed_host");
+  return target.kind === "site-home" && !isNamed(host, page) ? refuse("unnamed_host") : allow;
 }

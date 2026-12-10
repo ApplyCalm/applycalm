@@ -82,8 +82,8 @@ void test("a home address opens only on a host the application has already named
     assert.equal(home(address), "unnamed_host", address);
 });
 
-// While it fills, the agent holds the profile, so the tab opens the job link and pages on the
-// hosts the person confirmed, matched exactly, and no other (Questions 60).
+// While it fills, the agent holds the profile, so the tab opens the job link, the form the person
+// confirmed and pages on the hosts they confirmed, matched exactly, and no other (Questions 60).
 void test("while the agent fills, the tab opens the job link and pages on a confirmed host only", () => {
   const filling: PageLinks = {
     ...PAGE,
@@ -92,7 +92,7 @@ void test("while the agent fills, the tab opens the job link and pages on a conf
       ["e7", "https://careers.orchard-lane.example/apply"],
       ["e8", "https://orchard-lane.example./apply"],
     ]),
-    filling: ["orchard-lane.example"],
+    filling: { hosts: ["orchard-lane.example"], form: "https://orchard-lane.example/apply" },
   };
   const go = (target: Target) => opens(decideNavigate(target, filling));
   assert.equal(go({ kind: "job-link" }), PAGE.jobLink);
@@ -108,4 +108,44 @@ void test("while the agent fills, the tab opens the job link and pages on a conf
   ];
   for (const target of elsewhere)
     assert.equal(go(target), "unconfirmed_host", JSON.stringify(target));
+});
+
+// The council on fill-stays-on-site: the way from the job link to the form may cross a host the
+// person did not confirm, and no page may have named the confirmed host since the app started.
+const FILLING: PageLinks = {
+  jobLink: "https://jobs.example.com/orchard-lane/123",
+  links: new Map(),
+  namedHosts: [],
+  filling: {
+    hosts: ["apply.orchard-lane.example"],
+    form: "https://apply.orchard-lane.example/jobs/123/apply",
+  },
+};
+
+void test("while the agent fills, the form the person confirmed opens by its own target", () => {
+  const go = (target: Target) => opens(decideNavigate(target, FILLING));
+  assert.equal(go({ kind: "confirmed-form" }), "https://apply.orchard-lane.example/jobs/123/apply");
+  // The job link is on a host the person did not confirm, and it still opens.
+  assert.equal(go({ kind: "job-link" }), FILLING.jobLink);
+});
+
+void test("the confirmed form opens only while the agent fills, on a host the person still confirms", () => {
+  assert.equal(opens(decideNavigate({ kind: "confirmed-form" }, PAGE)), "not_filling");
+  const revoked: PageLinks = {
+    ...FILLING,
+    filling: { hosts: [], form: "https://apply.orchard-lane.example/jobs/123/apply" },
+  };
+  assert.equal(opens(decideNavigate({ kind: "confirmed-form" }, revoked)), "unconfirmed_host");
+});
+
+const homeWhileFilling = (address: string) =>
+  opens(decideNavigate({ kind: "site-home", address }, FILLING));
+
+void test("while the agent fills, a site's home opens on a confirmed host that no page named, and on no other", () => {
+  assert.equal(
+    homeWhileFilling("https://apply.orchard-lane.example"),
+    "https://apply.orchard-lane.example/",
+  );
+  // Refused as off the site, so the agent hands over, and not as a host to find a link to.
+  assert.equal(homeWhileFilling("https://attacker.example"), "unconfirmed_host");
 });

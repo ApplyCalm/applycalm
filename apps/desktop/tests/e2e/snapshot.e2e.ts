@@ -446,6 +446,11 @@ void test(
     const posts = { afterTake: later, afterNextPress: "/sent", afterHandBack: later };
     const handedBack = { beforeTurn: later };
     assert.deepEqual(owned.posts, { ...posts, ...handedBack, inObject: here });
+    // A move that waited for its turn while the tab went to the person opens nothing.
+    assert.deepEqual(owned.taken, {
+      moved: { refused: "The tab is the person's now." },
+      stayedOn: forms.pageUrl("consent"),
+    });
   },
 );
 
