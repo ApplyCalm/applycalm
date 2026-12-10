@@ -395,10 +395,9 @@ function labelOf(line: string): Drafted {
   };
 }
 
-// Each label of the draft is read under the question, its last lines and their pieces, as "Card"
-// of "Card: Visa", the headings of the lines above it, as "Passport: UK" is above "Number: ", and
-// itself; each piece under the rest. A line that had a list's mark is read with it too: as a label
-// when the mark held its only colon, as "1: Passport number", else each label as a name, as "D. O. B.".
+// Each label is read under the question, its last lines, the headings above it, as "Passport: UK"
+// heads "Number: ", and itself; each piece under the rest. A line is read with its list's mark too,
+// as "D. O. B.: " asks, and a line with no label heads with it, as "D. O. B." over "Day: ".
 function draftAsks(
   lines: readonly MarkedLine[],
   question: readonly string[],
@@ -414,7 +413,11 @@ function draftAsks(
     labels.some((label) => readsSensitive(label, groups, read)) ||
     piecesAsk(named, pieces, groups, read);
   return drafted.some(({ own, kept }, at) => {
-    const groups = [...asked, ...before(drafted, at).flatMap(({ own: { headings } }) => headings)];
+    const heads = before(drafted, at).flatMap((line) => [
+      ...line.own.headings,
+      ...(line.own.labels.length === 0 ? (line.kept?.headings.slice(0, 1) ?? []) : []),
+    ]);
+    const groups = [...new Set([...asked, ...heads])];
     if (labelsAsk(own, groups)) return true;
     if (kept === undefined) return false;
     if (own.labels.length === 0) return labelsAsk(kept, groups);
