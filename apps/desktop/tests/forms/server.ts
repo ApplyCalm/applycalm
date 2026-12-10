@@ -59,6 +59,7 @@ const PAGES = {
   "wheel-posts": { action: "/applications" },
   "drawn-list": { action: "/applications" },
   "person-fields": { action: "/applications" },
+  "person-fields-frame": {},
   "frame-forms": { action: "/applications" },
   "stops-nothing": { action: "/applications" },
   "choice-posts-unanswered": { action: "/unanswered" },

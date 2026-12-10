@@ -169,12 +169,10 @@ async function perform(
   if (act.kind === "type") await element.fill(act.text, timeout);
   else if (act.kind === "check") await element.setChecked(act.checked, timeout);
   else if (act.kind === "press") {
-    // A key goes where the focus is, so one on an element that takes no focus would reach the
-    // element that has it, perhaps a field only the person fills. A frame takes the key into its
-    // own page, and a shadow host may hand it to a field in its root.
+    // A key goes where the focus is, so one on a field that takes no focus, such as a disabled
+    // one, would reach the element that has it, perhaps a field only the person fills.
     await element.focus();
     const focused = await element.evaluate((node: PageNode) => {
-      if (["IFRAME", "FRAME", "OBJECT", "EMBED"].includes(node.nodeName)) return false;
       let active = node.ownerDocument?.activeElement;
       while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
       return active === node;
