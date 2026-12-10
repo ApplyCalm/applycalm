@@ -2,6 +2,7 @@
 // ARCHITECTURE §3.6): the person's saved answers, and a question card. A change here is the
 // owner's to read line by line (AGENTS.md, rule 28). Claude chose their words while the owner was
 // away (PROGRESS, Questions 15).
+import { isSensitive } from "@applycalm/browser-engine/guard/sensitive";
 import {
   AlreadyAnswered,
   AlreadyAsked,
@@ -51,6 +52,15 @@ export const QuestionToolkit = Toolkit.make(QaLookup, AskUser);
 
 const ASKED: { readonly asked: true } = { asked: true };
 
+const PERSON_ONLY =
+  "ApplyCalm asks no question for a government ID, a date of birth, bank details or a password: only the person fills those fields. Ask your other questions first, then name those fields in ac_handoff with sensitive_field.";
+
+// The guard reads the question as a field's name, and as the group of a "Yes", so a question
+// whether the person holds one, such as a bank account, is still asked.
+const personOnly = (question: string): boolean =>
+  isSensitive({ name: question }) &&
+  isSensitive({ role: "radio", tag: "input", name: "Yes", groups: [question] });
+
 const WAITING =
   "The person has not answered this question yet. End your turn: their answer starts the next one.";
 const answered = (answer: string) =>
@@ -97,12 +107,14 @@ export const questionHandlers = (run: number, asked: () => void) =>
             Effect.orDie,
           ),
         ac_ask_user: (question) =>
-          askQuestion(run, question).pipe(
-            Effect.provideService(SqlClient.SqlClient, sql),
-            Effect.tap(() => Effect.sync(asked)),
-            Effect.as(ASKED),
-            Effect.catch(refusal),
-          ),
+          personOnly(question.question)
+            ? Effect.fail({ message: PERSON_ONLY })
+            : askQuestion(run, question).pipe(
+                Effect.provideService(SqlClient.SqlClient, sql),
+                Effect.tap(() => Effect.sync(asked)),
+                Effect.as(ASKED),
+                Effect.catch(refusal),
+              ),
       };
     }),
   );

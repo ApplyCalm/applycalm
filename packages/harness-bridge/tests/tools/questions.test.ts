@@ -94,6 +94,27 @@ void test("a question with no words, too many, or a draft that is not text is re
     assert.equal(asked(), 0);
   }));
 
+void test("a question for a government ID, a date of birth, bank details or a password is refused with no card, while one whether the person has a bank account is asked", () =>
+  withFill(async ({ server, folder, application, asked }) => {
+    for (const question of [
+      "What is your passport number?",
+      "Could you confirm your date of birth?",
+      "ما رقم حسابك البنكي (IBAN)؟",
+      "Please choose a password for your candidate account",
+    ]) {
+      const result = await call(server, "ac_ask_user", { question });
+      assert.equal(result?.isError, true, question);
+      assert.match(messageOf(result), /only the person fills.*sensitive_field/, question);
+    }
+    assert.deepEqual(await kinds(folder, application), []);
+    assert.equal(asked(), 0);
+    const held = await call(server, "ac_ask_user", {
+      question: "Do you have a bank account in the UK?",
+    });
+    assert.equal(held?.isError, false);
+    assert.equal(asked(), 1);
+  }));
+
 void test("after the run ended ac_ask_user keeps nothing", () =>
   withFill(async ({ server, folder, application, run, asked }) => {
     await store(folder, endRun(run, "ended", { kind: "ended", reason: "byPerson" }));
