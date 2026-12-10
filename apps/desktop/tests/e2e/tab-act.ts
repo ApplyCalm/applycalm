@@ -233,9 +233,10 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
  * Acts on the consent page that Playwright would put into another element than the one named: a
  * box drawn in a password field's label, an editable inside another, boxes and fields drawn as
  * forms whose fields hide the form's own methods or editing, and an unknown element whose tag reads
- * "INPUT" in a file field's label, and a text area made with a prefix inside an editable, then
- * what the fields they could reach hold, and a fill on an input inside an editable, which stays on
- * it. An act that fails gives its error.
+ * "INPUT" in a file field's label, a text area made with a prefix inside an editable, and an
+ * editable whose parent form hides its own editing, inside another editable, then what the fields
+ * they could reach hold, and a fill on an input inside an editable, which stays on it. An act that
+ * fails gives its error.
  */
 const MOVE_DIGEST =
   "document.querySelector('[role=listbox]').append(document.querySelector('[aria-label=\"Weekly digest\"]'))";
@@ -270,6 +271,7 @@ async function onElsewhere(reader: PageReader, tab: WebContents, page: string, f
     await typed("Notes", "Rana"),
     await typed("Alert words", "Rana"),
     await typed("Memo", "Rana"),
+    await typed("Middle name", "Rana"),
     await movedTick(),
   ];
   const after = [
@@ -281,6 +283,9 @@ async function onElsewhere(reader: PageReader, tab: WebContents, page: string, f
     ),
     await inPage(
       "document.querySelector(\"[aria-label='National ID number']\").textContent.trim()",
+    ),
+    await inPage(
+      "document.querySelector(\"[aria-label='Social security number']\").textContent.trim()",
     ),
     await typed("City", "Cairo"),
     await inPage('document.querySelector("[name=city]").value'),

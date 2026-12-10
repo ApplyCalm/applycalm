@@ -4,7 +4,8 @@
      that list, a box the page draws inside the label of a password field, an editable inside
      another, boxes and fields drawn as forms whose fields hide the form's own methods or
      editing, an unknown element whose tag reads "INPUT" in the label of a file field, an input
-     inside an editable, a text area made with a prefix inside an editable, and room below to
+     inside an editable, a text area made with a prefix inside an editable, an editable inside a
+     form whose field hides the form's editing, inside another editable, and room below to
      scroll. -->
 <html lang="en">
   <head>
@@ -112,6 +113,22 @@
       memo.setAttribute("aria-label", "Memo");
       document.querySelector("[aria-label='National ID number']").append(memo);
     </script>
+    <div
+      class="drawn-box"
+      contenteditable="true"
+      role="textbox"
+      aria-label="Social security number"
+    >
+      <form contenteditable="false">
+        <input type="hidden" name="isContentEditable" />
+        <span
+          class="drawn-box"
+          contenteditable="true"
+          role="textbox"
+          aria-label="Middle name"
+        ></span>
+      </form>
+    </div>
     <form class="drawn-box" role="checkbox" aria-checked="false" aria-label="Weekly digest">
       <input type="hidden" name="isContentEditable" />
     </form>

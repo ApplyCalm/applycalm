@@ -396,12 +396,13 @@ void test(
       /(?:option "(?:Arabic|French)"|checkbox "(?:English|German)") \[checked/,
     );
     // A fill Playwright would pass from the box the agent named to a label's control is refused,
-    // as is one it would focus on the editable around it, from a text area made with a prefix too,
-    // an act on a form whose fields hide its methods or editing, but for a box moved into a list,
-    // and an upload from an unknown element whose tag reads "INPUT" to its label's file field,
-    // while a fill on an input inside an editable stays on the input.
-    const elsewhere = Array.from({ length: 7 }, () => ({ refused: "acts_elsewhere" }));
-    const held = ["", "", "", "", "", ACTED, "Cairo"];
+    // as is one it would focus on the editable around it, from a text area made with a prefix or
+    // through a form that hides its editing too, an act on a form whose fields hide its methods or
+    // editing, but for a box moved into a list, and an upload from an unknown element whose tag
+    // reads "INPUT" to its label's file field, while a fill on an input inside an editable stays on
+    // the input.
+    const elsewhere = Array.from({ length: 8 }, () => ({ refused: "acts_elsewhere" }));
+    const held = ["", "", "", "", "", "", ACTED, "Cairo"];
     assert.deepEqual([consent["elsewhere"], consent["after"]], [[...elsewhere, listed], held]);
     // The choice is made, and the form the page then sends is the person's to send (§4.4).
     const posted = { handoff: "button_needs_human", pagePosted: true };
