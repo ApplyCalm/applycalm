@@ -85,14 +85,16 @@ const OPENER = new Map([
 ]);
 const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/gu;
 const ENDING = /[\s?؟.!:;,،؛]+$/u;
-/** `text` with no end mark, as "Number" of "Number?". */
-const unended = (text: string): string => text.replace(ENDING, "");
-// A heading's end mark, as "Card details?" or "Your card details…", heads the lines below. A full
-// stop ends a sentence, so it ends a heading only of a name's few words or after "?", "!" or ":".
-// Each dot has one way to match, so a line of dot leaders is read in one pass.
-const HEADING_END = /(?:[\s?؟:!,;،؛]|\.{2,}(?!\.)|(?<=[?؟!:])\.(?!\.))+$/u;
-/** `text` with no heading's end mark, as "Card details" of "Card details?". */
-const unheaded = (text: string): string => text.replace(HEADING_END, "");
+// An end mark of a heading, or a quote or a space beside one, as each of '"Card details?" .'.
+const HEADING_MARK = /[\s?؟.!:;,،؛…"'`´‘’‚‛“”„‟«»‹›「」『』]/u;
+const BESIDE = /[\s"'`´‘’‚‛“”„‟«»‹›「」『』]/gu;
+/** `text` before the end marks, quotes and spaces at its end, and those end marks alone. */
+function endOf(text: string): readonly [string, string] {
+  // Read from the end one sign at a time, so a long run of marks takes one pass.
+  let at = text.length;
+  while (at > 0 && HEADING_MARK.test(text.charAt(at - 1))) at -= 1;
+  return [text.slice(0, at), text.slice(at).replaceAll(BESIDE, "")];
+}
 // How many words a heading has at most, as a long line asks or tells and names no group, and how
 // many a heading ended by a full stop has, as "Card details." does.
 const HEADING_WORDS = 6;
@@ -258,12 +260,14 @@ function workedSince(since: NodeJS.CpuUsage): number {
   return (user + system) / 1000;
 }
 
-/** `group` as a heading without its end mark and quotes, when it has as few words as one. */
+/** `group` as a heading without its end marks and quotes, when it has as few words as one. */
 function headingOf(group: string): string[] {
-  // A quote mark is no word, as "« Card details. »" has the two of "«Card details.»".
-  const words = unended(group).replaceAll(QUOTED, "").trim().split(/\s+/u).length;
-  const end = words > NAME_WORDS ? unheaded : unended;
-  return words > HEADING_WORDS ? [] : [end(end(group).replaceAll(QUOTED, ""))];
+  const [rest, marks] = endOf(group);
+  const heading = rest.replaceAll(QUOTED, "");
+  const words = heading.split(/\s+/u).length;
+  // A full stop alone ends a sentence, so it ends a heading only of a name's few words; any other
+  // end, as "Card details?", "Your card details…" or "Your card details? (required).", heads.
+  return words > HEADING_WORDS || (words > NAME_WORDS && marks === ".") ? [] : [heading];
 }
 
 /**
