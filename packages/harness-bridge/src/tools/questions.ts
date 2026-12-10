@@ -55,21 +55,40 @@ const ASKED: { readonly asked: true } = { asked: true };
 const PERSON_ONLY =
   "ApplyCalm asks no question that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. A question whether the person holds one is asked when it asks nothing more. Go on with the form's other fields. Ask every question still to ask, and end your turn when you asked any this turn. When you asked none, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
 const DRAFT_ONLY =
-  "ApplyCalm shows no draft that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. Ask this question again with a draft that leaves out those parts, or with no draft. Name those fields in ac_handoff with sensitive_field once no question is still to ask.";
+  "ApplyCalm shows no draft that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. Ask this question again with a draft that leaves out those parts, or with no draft. Ask every question still to ask, and end your turn when you asked any this turn.";
 
 // The marks a form puts by a label to say it must be filled, which say nothing of the field.
 const STATUS =
   /\*|[([{]\s*(?:required|optional|select one|choose one|yes\s*\/\s*no|yes or no|مطلوب|اختياري|إلزامي|الزامي)\s*[)\]}]/giu;
 
-/** The lines of `text` as the guard reads them: one form of each letter and no invisible mark. */
-const clean = (text: string): string[] =>
+/** The lines of `text`, with a form's marks of need left out and each run of spaces as one. */
+const linesOf = (text: string): string[] =>
   text
-    .normalize("NFKC")
-    .replaceAll(/\p{Cf}/gu, "")
     .replaceAll(STATUS, " ")
     .split(/\r\n?|[\n\u0085\u2028\u2029]/u)
     .map((line) => line.replaceAll(/\s+/gu, " ").trim())
     .filter((line) => line !== "");
+
+/** The lines of `text` with one form of each letter and no invisible mark. */
+const cleanLines = (text: string): string[] =>
+  linesOf(text.normalize("NFKC").replaceAll(/\p{Cf}/gu, ""));
+
+/**
+ * The lines of `text` as written and as clean, as the guard reads an invisible mark inside a word
+ * its own way, which the clean lines lose.
+ */
+function formsOf(text: string): string[][] {
+  const written = linesOf(text);
+  const clean = cleanLines(text);
+  return written.join("\n") === clean.join("\n") ? [clean] : [clean, written];
+}
+
+/** `line` with no mark and no tatweel, so "هل لديك حسابٌ بنكيّ؟" reads as its plain words. */
+const plainOf = (line: string): string =>
+  line
+    .normalize("NFD")
+    .replaceAll(/[\p{M}ـ]/gu, "")
+    .normalize("NFC");
 
 // A card's answer is free text, so only a question that asks whether the person holds a thing, in
 // a few words that ask nothing more, is held: "Do you have a bank account in the UK?".
@@ -80,45 +99,85 @@ const HELD = new RegExp(
 );
 // "Passport details: Number" names a field under a group, as a form's label does. The last mark of
 // a line parts them, and a mark at the end of the name says nothing of the field.
-const PART = /^(.*[^\s:])\s*(?::|\s[-‐-―/]\s)\s*(.*?)[\s?؟.!:]*$/u;
+const PART = /^(.*[^\s:])\s*(?::|\s[-‐-―/]\s)\s*(.*?)[\s?؟!:]*$/u;
+const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/gu;
+// How many lines back a line is read under, as a form's heading stands a few lines above.
+const BACK = 8;
 
-/** Whether the guard reads `line` as a field only the person fills: alone, under `group`, or as "group: name". */
-function readsSensitive(line: string, group?: string): boolean {
-  const [, partGroup, partName] = PART.exec(line) ?? [];
+/**
+ * The group and the name `line` parts into, with and without what it says in brackets, as in
+ * "Number (format: 9 digits)", and with and without a dot after the name, as "No." says a number.
+ */
+function partsOf(line: string): (readonly [string, string])[] {
+  const bare = line.replaceAll(BRACKETED, " ").replaceAll(/\s+/gu, " ").trim();
+  return [line, bare].flatMap((text) => {
+    const [, group, name = ""] = PART.exec(text) ?? [];
+    const short = name.replace(/\.+$/u, "");
+    return group === undefined
+      ? []
+      : [...new Set([name, short])].map((each) => [group, each] as const);
+  });
+}
+
+/** Whether the guard reads `line` as a field only the person fills: under `groups`, or as "group: name". */
+const readsSensitive = (line: string, groups: readonly string[] = []): boolean =>
+  isSensitive({ name: line, groups }) ||
+  partsOf(line).some(
+    ([group, name]) => name !== "" && isSensitive({ name, groups: [...groups, group] }),
+  );
+
+/** The lines before `at`, as far back as a heading stands. */
+const before = (lines: readonly string[], at: number): string[] =>
+  lines.slice(Math.max(0, at - BACK), at);
+
+// The guard reads the question as the name of a list, and each line under the lines before it,
+// unless the question is held, as a field's name.
+function questionAsks(lines: readonly string[], held: boolean): boolean {
+  const text = lines.join("\n");
+  if (isSensitive({ role: "combobox", tag: "select", name: text })) return true;
   return (
-    isSensitive({ name: line }) ||
-    (group !== undefined && isSensitive({ name: line, groups: [group] })) ||
-    (partGroup !== undefined &&
-      partName !== undefined &&
-      partName !== "" &&
-      isSensitive({ name: partName, groups: [partGroup] }))
+    !held &&
+    (isSensitive({ name: text }) ||
+      lines.some((line, at) => readsSensitive(line, before(lines, at))))
   );
 }
 
-// The guard reads the question as the name of a list, each line under the one before, and each
-// line as a field's name unless the question is held. It reads each label of the draft, under the
-// question too, and the whole draft to a held question.
-function personOnly({ question, draft }: QuestionAsk): "question" | "draft" | undefined {
-  const lines = clean(question);
-  const text = lines.join("\n");
-  const held = lines.length === 1 && HELD.test(text);
-  if (
-    isSensitive({ role: "combobox", tag: "select", name: text }) ||
-    (!held && (isSensitive({ name: text }) || lines.some((line) => readsSensitive(line)))) ||
-    lines.some((line, at) => at > 0 && isSensitive({ name: line, groups: [lines[at - 1] ?? ""] }))
-  )
-    return "question";
-  const drafted = clean(draft ?? "");
-  const labels = drafted.flatMap((line) => {
-    const colon = line.lastIndexOf(":");
-    return colon > 0 ? [line.slice(0, colon).trim()] : [];
+// The draft's labels are each text before a colon, as "1: Number: " holds "1" and "Number", and
+// each is read under the question, its lines and the labels before it.
+function draftAsks(lines: readonly string[], question: readonly string[]): boolean {
+  const labels = lines.flatMap((line) => {
+    const parts = line.split(":").map((part) => part.trim());
+    return [parts.slice(0, -1).join(": "), ...parts.slice(0, -1)].filter((label) => label !== "");
   });
-  if (
-    labels.some((label) => readsSensitive(label, text)) ||
-    (held && drafted.length > 0 && isSensitive({ name: drafted.join("\n") }))
-  )
-    return "draft";
-  return undefined;
+  const read = new Set<string>();
+  return labels.some((label, at) => {
+    const groups = [
+      ...new Set([
+        question.join("\n"),
+        ...before(question, question.length),
+        ...before(labels, at),
+      ]),
+    ];
+    const key = [label, ...groups].join("\u0000");
+    if (read.has(key)) return false;
+    read.add(key);
+    return readsSensitive(label, groups);
+  });
+}
+
+// A held question's whole draft is read too, as "Yes. Please also type your IBAN here." asks.
+function personOnly({ question, draft }: QuestionAsk): "question" | "draft" | undefined {
+  const questions = formsOf(question);
+  const [clean = []] = questions;
+  const held = clean.length === 1 && HELD.test(plainOf(clean[0] ?? ""));
+  if (questions.some((lines) => questionAsks(lines, held))) return "question";
+  const drafts = formsOf(draft ?? "");
+  const asks = drafts.some(
+    (lines) =>
+      questions.some((asked) => draftAsks(lines, asked)) ||
+      (held && lines.length > 0 && isSensitive({ name: lines.join("\n") })),
+  );
+  return asks ? "draft" : undefined;
 }
 
 const WAITING =
