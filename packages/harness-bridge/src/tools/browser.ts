@@ -56,7 +56,7 @@ const BrowserAction = Schema.Union([
 // The page changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserAct = Tool.make("ac_browser_act", {
   description:
-    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a list by its value or label; check, a box or a choice, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button; press, a key that moves between fields or options on an element that takes focus: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: a click, and a key that can press a button, such as Enter or Space, go to the person. ApplyCalm does not choose in a list the page draws itself: fill the other fields, and name that list when you hand over. ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: fill the other fields, and leave those to the person. Acts on a field happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a ref the latest read does not show, and on an element that does not take that act.",
+    "Act on an element of the latest read of the application's tab, named by its ref, such as e12 or f1e3. The action is one of: type, text into a field; select, an option of a list by its value or label; check, a box or a choice, checked or not; upload, a file of the application's folder by its path in it, such as cv.pdf; scroll, the page up or down; click, a button; press, a key that moves between fields or options, on a text field, a list, a box or a choice of the form: Tab, an arrow key, Home, End or Escape. Text goes in with no key pressed. ApplyCalm never submits a form: a click, and a key that can press a button, such as Enter or Space, go to the person. ApplyCalm does not choose in a list the page draws itself: fill the other fields, and name that list when you hand over. ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: fill the other fields, and leave those to the person. Acts on a field happen only on a site the person confirmed for this application. Read the page again after an act. Fails on a ref the latest read does not show, and on an element that does not take that act.",
   parameters: Schema.Struct({ action: BrowserAction }),
   success: Schema.Struct({ acted: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -134,7 +134,7 @@ const ACT_REFUSALS = {
   sensitive_field:
     "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields. When a question is still to ask, ask it and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.",
   not_focusable:
-    "That element takes no keyboard focus, so a key pressed on it would reach another element. Press keys only on a field, a list or a choice of the latest read.",
+    "Keys go only to a field of the form that holds the focus itself: a text field, a list, a box or a choice. A key on any other element can pass to a field it does not show. Press keys only on such a field of the latest read.",
   persons_tab: PERSONS_TAB,
 } as const;
 

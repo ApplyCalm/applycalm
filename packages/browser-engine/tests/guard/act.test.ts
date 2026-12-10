@@ -209,6 +209,27 @@ void test("Enter in a form hands the tab over, and only moving keys are pressed"
 
 const keys = (key: string) => verdictOf({ kind: "press", ref: "e1", key }, FIELD);
 
+void test("a key goes only to a field, a list or a box the page builds in, so none passes through another element", () => {
+  // A frame, a body, a shadow host or a line of text can pass a key to a field it does not show.
+  const arrowOn = (element: Element) =>
+    verdictOf({ kind: "press", ref: "e1", key: "ArrowUp" }, element);
+  for (const element of [
+    { role: "paragraph", name: "", tag: "p", inForm: true },
+    { role: "group", name: "Extra", tag: "DIV", inForm: true },
+    { role: "iframe", name: "", tag: "iframe", inForm: true },
+    { role: "group", name: "Frame", tag: "body", inForm: false },
+    { role: "listbox", name: "Year", tag: "div", inForm: true },
+    { role: "spinbutton", name: "Year", tag: "year-field", inForm: true },
+    { ...REVEAL, name: "Next" },
+  ])
+    assert.equal(arrowOn(element), "refuse:not_focusable", element.tag);
+  for (const element of [FIELD, CHOICE, BOX]) assert.equal(arrowOn(element), "allow");
+  assert.equal(
+    verdictOf({ kind: "press", ref: "e1", key: " " }, REVEAL),
+    "handoff:button_needs_human",
+  );
+});
+
 void test("a key that can press a button hands the tab over, and any other key is refused", () => {
   // Enter and Space press a button, and so can an access key with Alt, Control or Meta. Any other
   // key presses none, so the tab stays the agent's, as the owner chose on 2026-12-04 (council on 115).

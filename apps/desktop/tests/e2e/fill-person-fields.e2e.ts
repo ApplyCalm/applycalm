@@ -25,8 +25,8 @@ const PASSPORT = "K7731905";
 const CARD = "4111 1111 1111 1111";
 const LEFT = "Please fill your date of birth, your password, your passport number and your card.";
 const UNFOCUSED =
-  "That element takes no keyboard focus, so a key pressed on it would reach another element. Press keys only on a field, a list or a choice of the latest read.";
-/** A key on the element the latest read names `name` with `role`, which takes no focus itself. */
+  "Keys go only to a field of the form that holds the focus itself: a text field, a list, a box or a choice. A key on any other element can pass to a field it does not show. Press keys only on such a field of the latest read.";
+/** A key on the element the latest read names `name` with `role`, which is no field of the form. */
 const arrowOn = (role: string, name: string) => ({
   name: "ac_browser_act",
   arguments: { action: { kind: "press", ref: { refOf: { role, name } }, key: "ArrowUp" } },
@@ -51,9 +51,11 @@ const TURN = {
     read,
     type("First name", "Rana"),
     // Each Tab puts the focus in a field of the date of birth: the year, then a month in a shadow
-    // root, then a month in a frame. The key after it lands on what does not hold the focus.
+    // root, a month in a frame and a month in a closed shadow root. The keys after it land on
+    // what does not hold the focus: a line of text, the frame's body, the host and the frame.
     press("First name", "Tab"),
     arrowOn("paragraph", ""),
+    arrowOn("group", "Frame"),
     choose("Day", "14"),
     type("Secret", SECRET),
     type("Number", PASSPORT),
@@ -62,6 +64,8 @@ const TURN = {
     arrowOn("group", "Extra"),
     press("City", "Tab"),
     arrowOn("iframe", ""),
+    press("Zip", "Tab"),
+    arrowOn("group", "Closed"),
     handoff("sensitive_field", LEFT),
   ],
 };
@@ -75,7 +79,7 @@ const filesUnder = (folder: string, except: string): string[] =>
   });
 
 void test(
-  "while it fills, the agent types a first name, and a date of birth, a password, a passport's number, a card's number and keys that would reach a field past a line of text, a shadow root or a frame are refused",
+  "while it fills, the agent types a first name, and a date of birth, a password, a passport's number, a card's number and keys that would reach a field past a line of text, a frame's body, a shadow root or a frame are refused",
   LIMIT,
   async () => {
     const app = await appWith("fill-person-fields", "en", turnsIn("en", FORM, [TURN]));
@@ -90,16 +94,20 @@ void test(
         ),
         document.querySelector("#extra")?.shadowRoot?.querySelector("input")?.value,
         document.querySelector("iframe")?.contentDocument?.querySelector("input")?.value,
+        document.querySelector<HTMLElement>("#closed")?.dataset["month"],
       ]);
-      assert.deepEqual(values, ["Rana", "", "", "", "", "", "", ""]);
+      assert.deepEqual(values, ["Rana", "", "", "", "", "", "", "", undefined]);
       assert.deepEqual(heard(app.userData, "ac_browser_act").map(outcomeOf), [
         "acted",
         "acted",
+        UNFOCUSED,
         UNFOCUSED,
         REFUSAL,
         REFUSAL,
         REFUSAL,
         REFUSAL,
+        "acted",
+        UNFOCUSED,
         "acted",
         UNFOCUSED,
         "acted",

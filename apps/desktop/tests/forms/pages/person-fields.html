@@ -3,7 +3,8 @@
      birth in a number and a list, a password with a plain label, a passport's number in a group of
      its own, and a card's number known by its autocomplete alone (README). A line of text, which
      takes no focus, comes first. A last name comes before a group whose shadow root hands its focus
-     to a birth month, and a city before a frame that asks for one. -->
+     to a birth month, a city before a frame that asks for one, and a zip before a group whose closed
+     shadow root does, which notes on the group what the month holds. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -43,9 +44,22 @@
       </div>
       <label for="city">City</label>
       <input id="city" name="city" autocomplete="address-level2" />
-      <iframe
-        srcdoc="<fieldset><legend>Date of birth</legend><input name='month' type='number' aria-label='Month'></fieldset>"
-      ></iframe>
+      <iframe src="/person-fields-frame"></iframe>
+      <label for="zip">Zip</label>
+      <input id="zip" name="zip" autocomplete="postal-code" />
+      <div id="closed" role="group" aria-label="Closed">
+        <template shadowrootmode="closed" shadowrootdelegatesfocus>
+          <fieldset>
+            <legend>Date of birth</legend>
+            <input
+              name="month"
+              type="number"
+              aria-label="Month"
+              oninput="this.getRootNode().host.dataset.month = this.value"
+            />
+          </fieldset>
+        </template>
+      </div>
       <button>Send</button>
     </form>
   </body>
