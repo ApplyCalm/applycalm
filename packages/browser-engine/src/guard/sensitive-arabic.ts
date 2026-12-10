@@ -138,9 +138,10 @@ export const ARABIC = [
   "صلاحيه البطاقه",
 ];
 
-// An ID's number, but for one an employer or a school gives, as "رقم هوية الموظف" is.
+// An ID's number, but for one an employer or a school gives, as "رقم هوية الموظف" is, and a
+// licence's alone or a driving licence's, as a licence for work is the agent's.
 export const ARABIC_PATTERNS = [
-  /(?:ال)?رقم (?:(?:ال)?(?:موجود|مكتوب|مطبوع|ظاهر|مدون|مذكور) )?(?:في|علي) (?:ال)?(?:جواز|هويه|بطاقه (?:ال)?هويه|رخصه|اقامه)/,
+  /(?:ال)?رقم (?:(?:ال)?(?:موجود|مكتوب|مطبوع|ظاهر|مدون|مذكور) )?(?:في|علي) (?:ال)?(?:جواز|(?:بطاقه (?:ال)?)?هويه(?! (?:ال)?(?:موظف|طالب))|رخصه(?: (?:ال)?(?:قياده|سياقه|سواقه|سائق)|(?! \p{L}))|اقامه)/u,
   /رقم (?:ال)?بطاقه(?! (?:ال)?(?:طالب|طلابيه|موظف|مكتبه|عضويه|ولاء|هدايا|هديه|مكافات))/,
   /رقم (?:ال)?هويه(?! (?:الموظف|الطالب))/,
   /رقم رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)/,
@@ -167,13 +168,15 @@ const ending = (stem: string, own: string | undefined): string => {
  * `plain` with Arabic's "your" and "my" read as "the", as "رقم بطاقتك" reads "رقم البطاقه" and
  * "حسابك" reads "الحساب". "My" counts after ت, on a number, an account, a code, a register or an
  * insurance before its adjective, as "رقمي الوطني" reads "الرقم الوطني", since "رقمي" alone is
- * "digital", and on an account, a bank or a password at a phrase's end, as "صاحب حسابي" reads "صاحب
- * الحساب". A word is read from its start only, so a long one takes one pass.
+ * "digital", and on an account, a bank or a password at a phrase's end, as "صاحب حسابي" reads
+ * "صاحب الحساب", but not on a bank after an account, as in "حسابك بنكي". A word is read from its
+ * start only, so a long one takes one pass.
  */
 export const ownForm = (plain: string): string =>
   plain
     .replaceAll(/(?<![\p{L}\p{N}])(رقم|حساب|رمز|سجل|ضمان|تامين)ي(?= ال)/gu, "ال$1")
-    .replaceAll(/(?<![\p{L}\p{N}])(حساب|مرور|بنك)ي(?![\p{L}\p{N}])/gu, "ال$1")
+    .replaceAll(/(?<![\p{L}\p{N}])(حساب|مرور)ي(?![\p{L}\p{N}])/gu, "ال$1")
+    .replaceAll(/(?<![\p{L}\p{N}])(?<!حساب\p{L}{0,3} )بنكي(?![\p{L}\p{N}])/gu, "البنك")
     .replaceAll(
       /(?<![\p{L}\p{N}])(?!ال)(\p{L}{2,}?)(?:(ت)(?:ي|ك|كم|كن)|ك|كم|كن)(?![\p{L}\p{N}])/gu,
       (_word: string, stem: string, own: string | undefined) => `ال${stem}${ending(stem, own)}`,

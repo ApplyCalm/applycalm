@@ -48,7 +48,7 @@ const ACCOUNT_SHORT =
 const NUMBER_NAME =
   /^(?:if (?:yes|so),? )?(?:number|num|no\.|nr\.?|#|id|(?:licen[cs]e|(?:travel )?document|permit|card) (?:number|num|no\.?|nr\.?|#))$|^(?:(?:اذا نعم|ان وجد|ان كان|اذا كان)[،,]? ?)?(?:ال)?رقم(?: (?:ال)?(?:وثيقه|تصريح|مستند|بطاقه|رخصه))?$/;
 const SHORT_NAME =
-  /^(?:number|num|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|routing|account|answer|branch(?: (?:code|number))?|dd|mm|yy(?:yy)?|expiry(?: date)?|expiration(?: date)?|exp\.?(?: date)?|mm yy(?:yy)?|(?:تاريخ )?(?:ال)?انتهاء(?: (?:ال)?صلاحيه)?|(?:تاريخ )?(?:ال)?صلاحيه|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم|اجابه|الاجابه)$/;
+  /^(?:number|num|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|routing|account|answer|branch(?: (?:code|number))?|dd|mm|yy(?:yy)?|expiry(?: date)?|expiration(?: date)?|exp\.?(?: date)?|valid (?:thru|through|until)|mm yy(?:yy)?|(?:تاريخ )?(?:ال)?انتهاء(?: (?:ال)?صلاحيه)?|(?:تاريخ )?(?:ال)?صلاحيه|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم|اجابه|الاجابه)$/;
 const DOCUMENT =
   /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|travel document|(?<!\b(?:employee|staff|student|member|badge|library) )(?:id|identity) (?:card|document))\b|جواز|هويه(?! (?:الموظف|الطالب))|رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)|^(?:ال)?اقامه$|(?:تصريح|بطاقه|بيانات|معلومات|تفاصيل) (?:ال)?اقامه/;
 
@@ -125,10 +125,13 @@ const markedWords = (text: string): string =>
     .replaceAll(/\s+/g, " ")
     .trim();
 
-const wordsOf = (text: string): Words => ({
-  written: text.normalize("NFKC").replaceAll(INVISIBLE, ""),
-  plain: plainWords(text),
-});
+// An empty bracket, as "Residence ()" has, holds no word, so it reads as none.
+const EMPTY_BRACKET = /\(\s*\)/g;
+
+const wordsOf = (text: string): Words => {
+  const written = text.normalize("NFKC").replaceAll(INVISIBLE, "").replaceAll(EMPTY_BRACKET, " ");
+  return { written, plain: plainWords(written) };
+};
 
 /** `first` and `second` read as one name, with a space between them. */
 const joined = (first: Words, second: Words): Words => ({
@@ -286,7 +289,7 @@ function asksIfHeld({ written, plain }: Words): boolean {
   return (
     HOLDS_IT.test(plain) &&
     outsideBrackets(rest.plain) === "" &&
-    !REQUEST.test(plain.replaceAll(HOW_TO_ANSWER, " ")) &&
+    !bothForms(plain.replaceAll(HOW_TO_ANSWER, " ")).some((form) => REQUEST.test(form)) &&
     !FOLLOW_ON.test(outsideBrackets(marked)) &&
     !asksForIt(rest)
   );
@@ -305,14 +308,21 @@ const STATUS =
 /** `words` without a bracket that says only whether the field must be filled. */
 const lessStatus = ({ written }: Words): Words => wordsOf(written.replaceAll(STATUS, " "));
 
-/** `words` with their brackets' words in line, as "Payment method (Card)" reads "Payment method Card". */
-const unwrapped = ({ written }: Words): Words => wordsOf(keptTo(closedAtEnd(written), 1));
+/**
+ * `words` with their brackets' words in line, as "Payment method (Card)" reads "Payment method
+ * Card", each bracket left open read both as closed at the end and as none.
+ */
+const unwrapped = ({ written }: Words): Words[] =>
+  [...new Set([keptTo(closedAtEnd(written), 1), keptTo(written, 1)])].map(wordsOf);
 
-/** `words` without a last word as "details" or a first as "تفاصيل", as "Card details" names the card. */
+/** `words` without a last word as "details" or a first as "تفاصيل", as "Card/details" names the card. */
 const lessDetails = ({ written, plain }: Words): Words => ({
   written: written
-    .replace(/\s+(?:details|information|info)$/i, "")
-    .replace(/^(?:تفاصيل|بيانات|معلومات)\s+/, ""),
+    .replace(
+      /(?:^|(?<=[\p{L}\p{N}()]))[^\p{L}\p{N}()]+(?:details|information|info)[^\p{L}\p{N}()]*$/iu,
+      "",
+    )
+    .replace(/^(?:تفاصيل|بيانات|معلومات)[^\p{L}\p{N}()]+/u, ""),
   plain: plain
     .replace(/ (?:details|information|info)$/, "")
     .replace(/^(?:تفاصيل|بيانات|معلومات) /, ""),
@@ -340,7 +350,24 @@ function bracketed({ written }: Words): Words[] {
 
 // A count, as "Number of countries", and a phone's number, as "رقم الجوال", are another thing's number.
 const OTHER_NUMBER =
-  /\bnumber of\b(?! (?:your|the|this|my|digits|characters)\b)|\bhow many\b|عدد(?! (?:ال)?(?:خانات|ارقام|حروف))|\b(?:phone|mobile|cell|telephone|contact) (?:number|no\b|#)|رقم (?:ال)?(?:جوال|هاتف|موبايل|محمول|تليفون|تواصل|اتصال)/;
+  /\bnumber of\b(?! (?:your|the|this|my|digits|characters)\b)|\bhow many\b|(?<!\p{L})عدد(?!\p{L})(?! (?:[\d٠-٩۰-۹]+ )?(?:ال)?(?:خانات|ارقام|حروف))|\b(?:phone|mobile|cell|telephone|contact) (?:number|no\b|#)|رقم (?:ال)?(?:جوال|هاتف|موبايل|محمول|تليفون|تواصل|اتصال)/u;
+
+// A run of marks in a short name, as "Number-----" has, reads as its first mark, so a page cannot
+// make the name long for each of a group's many readings.
+const MARK_RUN = /(?:[^\p{L}\p{N}()]|\u0640)+/gu;
+
+/** `run` as its first mark, with a space before and after it where the run has one. */
+function firstMark(run: string): string {
+  const [mark] = Array.from(run.replaceAll(/[\s\u0640]/gu, ""));
+  if (mark === undefined) return /\s/u.test(run) ? " " : "";
+  return `${/^\s/u.test(run) ? " " : ""}${mark}${/\s$/u.test(run) ? " " : ""}`;
+}
+
+/** `words` with each run of marks read as one. */
+const lessRuns = ({ written, plain }: Words): Words => ({
+  written: written.replaceAll(MARK_RUN, firstMark),
+  plain,
+});
 
 /** Whether `words` name no count and no other thing's number, as "Passport - 9-digit number" does. */
 const namesNoOtherNumber = ({ plain }: Words): boolean => !OTHER_NUMBER.test(plain);
@@ -358,12 +385,13 @@ function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean
   // A bracket may hide what names the field, as "(optional)" does, or say it, as "(passport)" does,
   // and one left open may stand before it, as in "Licence (no.".
   const open = own.filter(({ plain }) => leavesOpen(plain)).map(openAsNone);
-  const names = [...own, ...own.map(bare), ...open];
+  const names = [...own, ...own.map(bare), ...open].map(lessRuns);
   const around = groups.flatMap((group) => [
     group,
     bare(group),
     lessDetails(bare(group)),
-    lessDetails(unwrapped(lessStatus(group))),
+    ...unwrapped(lessStatus(group)).map(lessDetails),
+    ...(leavesOpen(group.plain) ? [openAsNone(group), lessDetails(openAsNone(group))] : []),
     ...bracketed(group),
   ]);
   return (
