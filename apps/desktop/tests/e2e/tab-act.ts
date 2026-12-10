@@ -87,11 +87,18 @@ async function uploadedName(tab: WebContents): Promise<unknown> {
   return frame?.executeJavaScript('document.getElementById("resume").files[0]?.name ?? ""');
 }
 
+/** The board's frame's page: the form server's, under the name localhost. */
+function boardOf(page: string): string {
+  const board = new URL(page);
+  board.hostname = "localhost";
+  return board.href;
+}
+
 /** What an act on the board answers when its turn has ended: the error it fails with. */
-const lateAct = (reader: PageReader, folder: string, ref: string) =>
+const lateAct = (reader: PageReader, folder: string, ref: string, board: string) =>
   actTab(
     reader,
-    { folder, confirmedHosts: ["localhost"], ended: AbortSignal.abort() },
+    { folder, confirmedSites: [board], ended: AbortSignal.abort() },
     { kind: "type", ref, text: "Late" },
   ).then(
     () => "acted",
@@ -104,18 +111,18 @@ const lateAct = (reader: PageReader, folder: string, ref: string) =>
  */
 async function onBoard(reader: PageReader, tab: WebContents, page: string, folder: string) {
   const opened = await open(reader, tab, page);
-  const act = (confirmedHosts: readonly string[], step: Act) =>
-    actTab(reader, { folder, confirmedHosts, ended: new AbortController().signal }, step);
-  const board = (step: Act) => act(["localhost"], step);
+  const act = (confirmedSites: readonly string[], step: Act) =>
+    actTab(reader, { folder, confirmedSites, ended: new AbortController().signal }, step);
+  const board = (step: Act) => act([boardOf(page)], step);
   const first = await refOf(reader, "textbox", "First name *");
   const question = "Are you legally authorised to work in the country where you would work? *";
   return {
     opened,
     // Layer 6: the employer's own site is confirmed, and the form's frame is another site.
-    notConfirmed: await act(["127.0.0.1"], { kind: "type", ref: first, text: "Rana" }),
+    notConfirmed: await act([page], { kind: "type", ref: first, text: "Rana" }),
     afterNotConfirmed: await treeOf(reader),
     firstName: await board({ kind: "type", ref: first, text: "Rana" }),
-    late: await lateAct(reader, folder, first),
+    late: await lateAct(reader, folder, first, boardOf(page)),
     lastName: await board({
       kind: "type",
       ref: await refOf(reader, "textbox", "Last name *"),
@@ -161,7 +168,7 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
   const act = (step: Act) =>
     actTab(
       reader,
-      { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal },
+      { folder: "", confirmedSites: [page], ended: new AbortController().signal },
       step,
     );
   // The board's ref, once the tab has left the board: before a read of the new page, and after it.
@@ -170,7 +177,7 @@ async function onConsent(reader: PageReader, tab: WebContents, page: string, boa
   const stale = await act({ kind: "type", ref: boardRef, text: "x" });
   // An arrow key on a radio would tick the next one, here on a site nobody confirmed.
   const email = await refOf(reader, "radio", "Email");
-  const nowhere = { folder: "", confirmedHosts: [], ended: new AbortController().signal };
+  const nowhere = { folder: "", confirmedSites: [], ended: new AbortController().signal };
   const arrow = await actTab(reader, nowhere, { kind: "press", ref: email, key: "ArrowDown" });
   const afterArrow = await treeOf(reader);
   const scrolled: Promise<unknown> = tab.executeJavaScript(SCROLLED);
@@ -202,7 +209,7 @@ async function onPostingChoice(reader: PageReader, tab: WebContents, page: strin
   const choose = async (option: string) =>
     actTab(
       reader,
-      { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal },
+      { folder: "", confirmedSites: [page], ended: new AbortController().signal },
       { kind: "select", ref: await refOf(reader, "combobox", "Start date"), option },
     );
   const posting = await choose("March");
@@ -232,7 +239,7 @@ async function onPressThenChoice(reader: PageReader, tab: WebContents, page: str
     .then(() => "sent");
   tab.sendInputEvent({ type: "keyDown", keyCode: "a" });
   tab.sendInputEvent({ type: "keyUp", keyCode: "a" });
-  const scope = { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal };
+  const scope = { folder: "", confirmedSites: [page], ended: new AbortController().signal };
   const chose = await actTab(reader, scope, { kind: "select", ref, option: "March" });
   await tab.mainFrame.executeJavaScript('document.querySelector("form").requestSubmit()');
   return { afterPressChose: chose, afterPressPost: await Promise.race([post, sent]) };
@@ -272,7 +279,7 @@ async function onPopupChoice(reader: PageReader, tab: WebContents, page: string)
   await open(reader, tab, new URL("/choice-posts-popup", page).href);
   const chosen = await pressedHelper(tab, "chooser");
   const ref = await refOf(reader, "combobox", "Start date");
-  const scope = { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal };
+  const scope = { folder: "", confirmedSites: [page], ended: new AbortController().signal };
   const chose = await actTab(reader, scope, { kind: "select", ref, option: "March" });
   const popupPath = await chosen.path;
   chosen.helper.close();
@@ -339,7 +346,7 @@ async function onWheel(reader: PageReader, tab: WebContents, page: string) {
   await open(reader, tab, new URL("/wheel-posts", page).href);
   // The agent acts only on a page it has read.
   await reader.snapshot();
-  const scope = { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal };
+  const scope = { folder: "", confirmedSites: [page], ended: new AbortController().signal };
   return { wheelPosted: await actTab(reader, scope, { kind: "scroll", direction: "down" }) };
 }
 

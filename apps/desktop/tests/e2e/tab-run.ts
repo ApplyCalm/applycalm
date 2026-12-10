@@ -59,6 +59,9 @@ const refIn = (tree: string, role: string, name: string) =>
  * board's form, whose site is confirmed.
  */
 async function askAsAgent(reader: PageReader, tab: WebContents, account: string, page: string) {
+  // The board's frame is the form server's page under the name localhost.
+  const board = new URL(page);
+  board.hostname = "localhost";
   const server = await serveTools(
     browserTools({
       handsOver: false,
@@ -67,7 +70,7 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string,
       act: (action) =>
         actTab(
           reader,
-          { folder: "", confirmedHosts: ["localhost"], ended: new AbortController().signal },
+          { folder: "", confirmedSites: [board.href], ended: new AbortController().signal },
           action,
         ),
     }),
@@ -370,7 +373,7 @@ async function navigateDuringAct(reader: PageReader, tab: WebContents, page: str
   await tab.executeJavaScript(LATE_FIELD, true);
   const scope = {
     folder: "",
-    confirmedHosts: [new URL(page).hostname],
+    confirmedSites: [page],
     ended: new AbortController().signal,
   };
   const [acted, moved] = await Promise.all([

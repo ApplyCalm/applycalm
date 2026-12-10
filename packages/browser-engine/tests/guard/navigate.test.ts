@@ -92,7 +92,10 @@ void test("while the agent fills, the tab opens the job link and pages on a conf
       ["e7", "https://careers.orchard-lane.example/apply"],
       ["e8", "https://orchard-lane.example./apply"],
     ]),
-    filling: { hosts: ["orchard-lane.example"], form: "https://orchard-lane.example/apply" },
+    filling: {
+      sites: ["https://orchard-lane.example/apply"],
+      form: "https://orchard-lane.example/apply",
+    },
   };
   const go = (target: Target) => opens(decideNavigate(target, filling));
   assert.equal(go({ kind: "job-link" }), PAGE.jobLink);
@@ -117,7 +120,7 @@ const FILLING: PageLinks = {
   links: new Map(),
   namedHosts: [],
   filling: {
-    hosts: ["apply.orchard-lane.example"],
+    sites: ["https://apply.orchard-lane.example/jobs/123/apply"],
     form: "https://apply.orchard-lane.example/jobs/123/apply",
   },
 };
@@ -133,7 +136,7 @@ void test("the confirmed form opens only while the agent fills, on a host the pe
   assert.equal(opens(decideNavigate({ kind: "confirmed-form" }, PAGE)), "not_filling");
   const revoked: PageLinks = {
     ...FILLING,
-    filling: { hosts: [], form: "https://apply.orchard-lane.example/jobs/123/apply" },
+    filling: { sites: [], form: "https://apply.orchard-lane.example/jobs/123/apply" },
   };
   assert.equal(opens(decideNavigate({ kind: "confirmed-form" }, revoked)), "unconfirmed_host");
 });
@@ -148,4 +151,18 @@ void test("while the agent fills, a site's home opens on a confirmed host that n
   );
   // Refused as off the site, so the agent hands over, and not as a host to find a link to.
   assert.equal(homeWhileFilling("https://attacker.example"), "unconfirmed_host");
+  assert.equal(homeWhileFilling("http://apply.orchard-lane.example"), "unconfirmed_host");
+});
+
+void test("while the agent fills, a link to the confirmed host on another port or over plain http is refused", () => {
+  const links = new Map([
+    ["e1", "https://apply.orchard-lane.example:8443/jobs/123/apply"],
+    ["e2", "http://apply.orchard-lane.example/jobs/123/apply"],
+    ["e3", "https://apply.orchard-lane.example:443/jobs/123/apply?step=2"],
+  ]);
+  const go = (ref: string) =>
+    opens(decideNavigate({ kind: "snapshot-link", ref }, { ...FILLING, links }));
+  assert.equal(go("e1"), "unconfirmed_host");
+  assert.equal(go("e2"), "unconfirmed_host");
+  assert.equal(go("e3"), "https://apply.orchard-lane.example/jobs/123/apply?step=2");
 });

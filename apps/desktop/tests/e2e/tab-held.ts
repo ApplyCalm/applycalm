@@ -72,11 +72,11 @@ async function refOf(reader: PageReader, role: string, name: string): Promise<st
 }
 
 /** Chooses March in the page's list, as the agent, and how long the act took to answer. */
-async function chooseMarch(reader: PageReader) {
-  const ref = await refOf(reader, "combobox", "Start date");
-  const scope = { folder: "", confirmedHosts: ["127.0.0.1"], ended: new AbortController().signal };
+async function chooseMarch(tab: Tab) {
+  const ref = await refOf(tab.reader, "combobox", "Start date");
+  const scope = { folder: "", confirmedSites: [tab.server], ended: new AbortController().signal };
   const started = Date.now();
-  const answer = await actTab(reader, scope, { kind: "select", ref, option: "March" });
+  const answer = await actTab(tab.reader, scope, { kind: "select", ref, option: "March" });
   return { answer, actMs: Date.now() - started };
 }
 
@@ -99,7 +99,7 @@ const committed = (page: WebContents) => ({
 async function sameWindow(tab: Tab) {
   await openPage(tab, "/choice-posts-here");
   const held = nextHeld(tab.heard);
-  const chose = await chooseMarch(tab.reader);
+  const chose = await chooseMarch(tab);
   const form = await held;
   const heldTitle: unknown = await tab.page.mainFrame.executeJavaScript("document.title");
   const loaded = await afterLoad(tab.page, () => sendForm(form.id));
@@ -110,7 +110,7 @@ async function sameWindow(tab: Tab) {
 async function dropped(tab: Tab) {
   await openPage(tab, "/choice-posts-here");
   const held = nextHeld(tab.heard);
-  await chooseMarch(tab.reader);
+  await chooseMarch(tab);
   const form = await held;
   dropForms();
   const value: unknown = await tab.page.mainFrame.executeJavaScript(
@@ -132,7 +132,7 @@ async function opening(tab: Tab) {
     app.once("web-contents-created", (_event, opened) => resolve(opened));
   });
   const held = nextHeld(tab.heard);
-  const chose = await chooseMarch(tab.reader);
+  const chose = await chooseMarch(tab);
   const opened = await made;
   const form = await held;
   return { chose, opened, form, committed: committed(opened) };

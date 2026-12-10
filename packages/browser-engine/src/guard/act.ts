@@ -2,6 +2,7 @@
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
 import { isAbsolute, join, relative, sep } from "node:path";
 import { isSensitive } from "./sensitive.ts";
+import { onConfirmedSite } from "./site.ts";
 
 /** What the page says about the element an act names, from the snapshot and the page itself. */
 export interface Element {
@@ -30,10 +31,10 @@ export interface GuardPlaybook {
 }
 
 export interface ActContext {
-  /** The host of the page the tab shows. */
-  readonly host: string;
-  /** The hosts the person confirmed as the employer's for this application. */
-  readonly confirmedHosts: readonly string[];
+  /** The address of the page the tab shows, or of the frame that holds the element. */
+  readonly page: string;
+  /** The addresses of the site cards the person confirmed for this application (site.ts). */
+  readonly confirmedSites: readonly string[];
   readonly playbook: GuardPlaybook | undefined;
   /** The application's own folder, the one place a file may be uploaded from, less `downloads`. */
   readonly applicationFolder: string;
@@ -218,9 +219,9 @@ function decideOnElement(
   // A file a page saved there came from the site, not from the person (§4.5).
   if (act.kind === "upload" && insideFolder(act.path, join(context.applicationFolder, "downloads")))
     return refuse("in_downloads");
-  // Layer 6: what the agent puts in a field goes only to a host the person confirmed. A moving
+  // Layer 6: what the agent puts in a field goes only to a site the person confirmed. A moving
   // key can change a radio or a number, so it asks too, as the owner chose on 2026-12-02.
-  return context.confirmedHosts.includes(context.host) ? ALLOW : NOT_CONFIRMED;
+  return onConfirmedSite(context.page, context.confirmedSites) ? ALLOW : NOT_CONFIRMED;
 }
 
 /** Whether the agent may take this act on this element of the page. */

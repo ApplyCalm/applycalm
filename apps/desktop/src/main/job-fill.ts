@@ -9,7 +9,7 @@ import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { toldAfterSite } from "@applycalm/core/attachments";
 import { givenAnswers } from "@applycalm/core/questions";
-import { confirmedForm, confirmedHosts, runsOf } from "@applycalm/core/runs";
+import { confirmedSite, runsOf } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFillTools } from "@applycalm/harness-bridge/tools/server";
@@ -31,21 +31,18 @@ const fillData = (folder: string, application: number) =>
       return yield* Effect.die(new Error(`Application ${application} has no CV to send.`));
     const answers = yield* givenAnswers(application);
     const told = yield* toldAfterSite(folder, application);
-    return { job, form: yield* formOf(application), cv: approved.file, answers, ...told };
+    const { form } = yield* fillSite(application);
+    return { job, form, cv: approved.file, answers, ...told };
   });
 
-/** The address of the form whose site card the person confirmed. */
-const formOf = (application: number) =>
+/** The fill turn's site, in one read: the cards the person confirmed, and the form it starts on. */
+const fillSite = (application: number) =>
   Effect.gen(function* () {
-    const form = yield* confirmedForm(application);
+    const { form, sites } = yield* confirmedSite(application);
     if (form === undefined)
       return yield* Effect.die(new Error(`Application ${application} has no form to fill.`));
-    return form;
+    return { sites, form };
   });
-
-/** The fill turn's site: the hosts the person confirmed, and the form their site card showed. */
-const fillSite = (application: number) =>
-  Effect.all({ hosts: confirmedHosts(application), form: formOf(application) });
 
 /** What an act the agent made filled, as the run keeps it, if it filled anything. */
 function keptOf(run: number, action: Act, field: string) {
