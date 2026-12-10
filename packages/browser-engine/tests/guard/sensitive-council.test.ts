@@ -349,6 +349,31 @@ void test("a short name whose bracket is left open before its own words, a numbe
   );
 });
 
+void test("a card's name after a colon, a slash or a spaced dash, a document's number whose placeholder counts its digits, a date of birth as the Maghreb words it and a bank's code by مصرف are the person's, while a gift card's name and a count of countries stay the agent's", () => {
+  assert.deepEqual(
+    agents([
+      named("Card: Name"),
+      named("Card / Name"),
+      named("Card - Name"),
+      named("رقم", { placeholder: "حسب جواز السفر (عدد الخانات سبع)" }),
+      named("Number", { placeholder: "Passport, number of digits: 9" }),
+      named("تاريخ الازدياد"),
+      named("تاريخ ازديادك"),
+      named("رمز المصرف"),
+    ]),
+    [],
+  );
+  const theirs = [
+    named("Employee card: Name"),
+    named("Gift card / Name"),
+    named("رقم", { placeholder: "عدد الدول التي يسمح لك جواز سفرك بدخولها" }),
+  ];
+  assert.deepEqual(
+    agents(theirs),
+    theirs.map(({ name }) => name),
+  );
+});
+
 /** The fewest milliseconds of three the guard takes to read "Number" under a group named `group`. */
 function timeUnder(group: string): number {
   return Math.min(
