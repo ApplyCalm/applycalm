@@ -16,10 +16,10 @@ import { call, type FillRun, kinds, statuses, store, withRun } from "./fill-run.
 import {
   HELD_QUESTIONS,
   ORDINARY_QUESTIONS,
-  PERSON_DRAFTS,
   PERSON_QUESTIONS,
   WORK_HISTORY,
 } from "./person-shapes.ts";
+import { PERSON_DRAFTS } from "./person-drafts.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const WHY = {
@@ -203,54 +203,97 @@ void test("a question and draft with so many parts, brackets or marks that readi
     assert.deepEqual(await kinds(folder, application), []);
   }));
 
-// Each read of a long form takes most of a second, so they have a test of their own.
-void test("a long form's question and draft are asked, whatever mark ends each line of its question", () =>
+const ROLES = [
+  "Tell us about each role you held (title, team size, tools used). [part 1]",
+  "Include: dates (from - to), the employer (name, city) and what changed [numbers welcome].",
+  "Answer in under 200 words / use bullet points if you like (optional).",
+];
+const CITIES = ["Austin", "Leeds", "Lyon", "Porto", "Oslo", "Dubai", "Cairo", "Amman"];
+// Forms of the councils' rounds, each with a label before a colon on every line of its draft.
+const COUNCIL_FORMS = [
+  {
+    question: lines(
+      16,
+      (n) => `Role ${n} (Design / UX) - task ${n} (review / planning) - topic ${n}`,
+    ),
+    draft: lines(120, (n) => `Project ${n} (design): role ${n}${n < 35 ? "; tags: design" : ""}`),
+  },
+  {
+    question: fitted((at) => `${ROLES[at % 3] ?? ""} [${at + 1}]`, 1000),
+    draft: fitted((at) => `Task ${at} (${CITIES[at % 8] ?? ""}): done ${at}`, 4000),
+  },
+  {
+    question: fitted((at) => `Project ${at} (${CITIES[at % 8] ?? ""}) overview`, 980),
+    draft: fitted((at) => `Entry ${at} (${CITIES[at % 8] ?? ""}): yes`, 3990),
+  },
+];
+// Forms with a star or a bracketed status on each line, as a form marks what the person must fill.
+const STATUS_FORMS = [
+  {
+    question: lines(
+      14,
+      (at) =>
+        `Project ${at + 1} (optional) / Output ${at + 1} (design) - Test ${at + 1} (optional): result`,
+    ),
+    draft: lines(110, (at) => `Task ${at + 1} / stage ${at + 1} (optional): done`),
+  },
+  {
+    question: fitted((at) => `Role ${at} (${CITIES[at % 8] ?? ""}) (required)`, 1000),
+    draft: fitted((at) => `Task ${at} (${CITIES[at % 8] ?? ""}) (required): done ${at}`, 4000),
+  },
+  {
+    question: fitted((at) => `Project ${at} (${CITIES[at % 8] ?? ""}) overview *`, 1000),
+    draft: fitted((at) => `Entry ${at} (${CITIES[at % 8] ?? ""}) *: yes`, 4000),
+  },
+  {
+    question: fitted((at) => `Engineer [${at + 1}]`, 1000),
+    draft: fitted((at) => `Task ${at} (${CITIES[at % 8] ?? ""}) (optional): done ${at}`, 4000),
+  },
+  {
+    question: fitted((at) => `مشروع ${at + 1} (${CITIES[at % 8] ?? ""}) (مطلوب)`, 1000),
+    draft: fitted((at) => `مهمة ${at + 1} (${CITIES[at % 8] ?? ""}) (مطلوب): تم`, 4000),
+  },
+  {
+    question: fitted((at) => `${ROLES[at % 3] ?? ""} (${at})`, 1000),
+    draft: fitted((at) => `Field ${at} (${CITIES[at % 8] ?? ""})*: value ${at * 7}`, 4000),
+  },
+  {
+    question: fitted((at) => `${ROLES[at % 3] ?? ""} [${at}] (required)`, 1000),
+    draft: fitted(
+      (at) => `Field ${at} (${CITIES[at % 8] ?? ""}) (required): value ${at * 7}`,
+      4000,
+    ),
+  },
+];
+
+/** Asks each long form of `forms`, padded to the most the schema allows, and sees each card shown. */
+const asksLong = (forms: readonly { question: string; draft: string }[]) =>
   withFill(async ({ server, asked }) => {
-    const roles = [
-      "Tell us about each role you held (title, team size, tools used). [part 1]",
-      "Include: dates (from - to), the employer (name, city) and what changed [numbers welcome].",
-      "Answer in under 200 words / use bullet points if you like (optional).",
-    ];
-    const cities = ["Austin", "Leeds", "Lyon", "Porto", "Oslo", "Dubai", "Cairo", "Amman"];
-    // Each line of a long form's question may end in a mark, as a question or a sentence does.
-    const ends = ["", "?", "؟", ":", ".", "!"];
-    for (const end of ends) {
-      const long = await call(server, "ac_ask_user", {
-        question: fitted((at) => `${roles[at % 3] ?? ""} [${at}]${end}`, 1000),
-        draft: fitted((at) => `Field ${at} (${cities[at % 8] ?? ""}): value ${at * 7}`, 4000),
-      });
-      assert.equal(long?.isError, false, end);
-    }
-    // Forms of the councils' rounds, each with a label before a colon on every line of its draft.
-    const forms = [
-      {
-        question: lines(
-          16,
-          (n) => `Role ${n} (Design / UX) - task ${n} (review / planning) - topic ${n}`,
-        ),
-        draft: lines(
-          120,
-          (n) => `Project ${n} (design): role ${n}${n < 35 ? "; tags: design" : ""}`,
-        ),
-      },
-      {
-        question: fitted((at) => `${roles[at % 3] ?? ""} [${at + 1}]`, 1000),
-        draft: fitted((at) => `Task ${at} (${cities[at % 8] ?? ""}): done ${at}`, 4000),
-      },
-      {
-        question: fitted((at) => `Project ${at} (${cities[at % 8] ?? ""}) overview`, 980),
-        draft: fitted((at) => `Entry ${at} (${cities[at % 8] ?? ""}): yes`, 3990),
-      },
-    ];
-    for (const { question, draft } of forms) {
+    for (const [at, { question, draft }] of forms.entries()) {
       const long = await call(server, "ac_ask_user", {
         question: question.padEnd(1000),
         draft: draft.padEnd(4000),
       });
-      assert.equal(long?.isError, false, question.slice(0, 40));
+      assert.equal(long?.isError, false, `${at}: ${question.slice(0, 40)}`);
     }
-    assert.equal(asked(), ends.length + forms.length);
-  }));
+    assert.equal(asked(), forms.length);
+  });
+
+// Each read of a long form takes most of a second, so the forms are parted among tests, each well
+// inside the 10 s the suite gives a test.
+void test("a long form's question and draft are asked, whatever mark ends each line of its question", () =>
+  // Each line of a long form's question may end in a mark, as a question or a sentence does.
+  asksLong(
+    ["", "?", "؟", ":", ".", "!"].map((end) => ({
+      question: fitted((at) => `${ROLES[at % 3] ?? ""} [${at}]${end}`, 1000),
+      draft: fitted((at) => `Field ${at} (${CITIES[at % 8] ?? ""}): value ${at * 7}`, 4000),
+    })),
+  ));
+
+void test("a long form of the councils' rounds is asked", () => asksLong(COUNCIL_FORMS));
+
+void test("a long form with a star or a bracketed status on each line is asked", () =>
+  asksLong(STATUS_FORMS));
 
 void test("a question whose lines lead to their answers with dots is asked", () =>
   withFill(async ({ server, asked }) => {
