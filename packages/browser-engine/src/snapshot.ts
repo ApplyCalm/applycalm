@@ -168,35 +168,43 @@ const framesOf = (tab: Page) =>
 /**
  * One read of `tab`, or nothing when a frame moved, went or came while it ran. Playwright meets
  * each frame of a page it has just connected to during its first read, so that read changes the
- * frames it knows.
+ * frames it knows. `theirs` holds the refs of the fields found the person's in the document.
  */
-async function readOnce(tab: Page): Promise<Read | undefined> {
+async function readOnce(tab: Page, theirs: Set<string>): Promise<Read | undefined> {
   const frames = framesOf(tab);
   const shown = await tab.ariaSnapshot({ mode: "ai" });
   if (framesOf(tab) !== frames) return undefined;
+  // A lookup in a frame that went fails, and then the page is read again.
+  const moved = (cause: unknown) => {
+    if (framesOf(tab) !== frames) return undefined;
+    throw cause;
+  };
   // What the person put in a field only they fill is hidden before anything uses the read.
-  const tree = await hideValues(tab, shown);
+  const tree = await hideValues(tab, shown, theirs).catch(moved);
   if (tree === undefined) return undefined;
-  const links = await linksOf(tab, tree);
+  const links = await linksOf(tab, tree).catch(moved);
   // The tab may have left its page while it was read.
   const address = tab.url();
   const after = refusalAt(address);
   if (after !== undefined) return { result: { refused: after }, links: new Map() };
   if (links === undefined || framesOf(tab) !== frames) return undefined;
-  return { result: { read: { address, title: await tab.title(), tree } }, links };
+  const title = await tab.title();
+  return { result: { read: { address, title, tree } }, links, seen: elementsOf(shown) };
 }
 
 interface Read {
   readonly result: SnapshotResult;
   readonly links: ReadonlyMap<string, string>;
+  /** Each element of a read by its ref, with its name as the page gave it, for the guard. */
+  readonly seen?: ReadonlyMap<string, Seen>;
 }
 
 /** Reads until the frames hold still, at most this many times. */
 const READS = 3;
 
-async function readStill(tab: Page, left: number): Promise<Read> {
+async function readStill(tab: Page, theirs: Set<string>, left: number): Promise<Read> {
   if (left === 0) return { result: { refused: "page_changed" }, links: new Map() };
-  return (await readOnce(tab)) ?? readStill(tab, left - 1);
+  return (await readOnce(tab, theirs)) ?? readStill(tab, theirs, left - 1);
 }
 
 /** How long a read waits for the page, as T3 Code's snapshot waits 10 s (Questions 29). */
@@ -243,6 +251,8 @@ interface ReaderState {
   links: ReadonlyMap<string, string>;
   seen: ReadonlyMap<string, Seen> | undefined;
   documents: number;
+  /** The refs of the fields found the person's in the document, which stay theirs until it goes. */
+  readonly theirs: Set<string>;
 }
 
 function resetSnapshot(state: ReaderState): void {
@@ -257,7 +267,7 @@ function applyRead(
   found: Read,
 ): SnapshotResult {
   state.links = kept ? found.links : new Map();
-  state.seen = kept && "read" in found.result ? elementsOf(found.result.read.tree) : undefined;
+  state.seen = kept ? found.seen : undefined;
   collectHosts(named, state.links);
   return found.result;
 }
@@ -272,10 +282,11 @@ export function pageReaderFor(
   initialHosts: Iterable<string> = [],
   application?: number,
 ): PageReader {
-  const state: ReaderState = { links: new Map(), seen: undefined, documents: 0 };
+  const state: ReaderState = { links: new Map(), seen: undefined, documents: 0, theirs: new Set() };
   const named = new Set<string>(initialHosts);
   const document = followDocument(page, () => {
     state.documents += 1;
+    state.theirs.clear();
     resetSnapshot(state);
   });
   const frames = frameWatchOf(page);
@@ -291,7 +302,7 @@ export function pageReaderFor(
     if (before !== undefined) return { refused: before };
     const { tab } = await playwright.open();
     const reading = state.documents;
-    const found = await readStill(tab, READS);
+    const found = await readStill(tab, state.theirs, READS);
     if (late.over) return undefined;
     return applyRead(state, named, state.documents === reading, found);
   };

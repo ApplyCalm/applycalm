@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { elementsOf } from "../src/elements.ts";
 import { linkRefsOf } from "../src/links.ts";
-import { fieldsOf, hiddenIn } from "../src/values.ts";
+import { fieldsOf, fromRead, hiddenIn, possibleInputsOf } from "../src/values.ts";
 
 // A made-up read of a form the person has filled, as Playwright writes it.
 const FILLED = [
@@ -120,4 +120,204 @@ void test("under a field of the person's, a line that names no element shows [hi
     ].join("\n"),
   );
   assert.deepEqual(elementsOf(hidden), elementsOf(tree));
+});
+
+/** A made-up read whose names hold what the person put in their fields, as a label around them does. */
+const born = (day: string, month: string, secret: string, card: string) =>
+  [
+    `- group "Born ${day} ${month}, so check" [ref=e1]:`,
+    `  - combobox "Day ${day} ${month}" [ref=e2]:`,
+    `    - option "1"${day === "1" ? " [selected]" : ""}`,
+    `    - option "14"${day === "14" ? " [selected]" : ""}`,
+    `  - textbox "Month" [ref=e3]: ${month}`,
+    `  - textbox "Secret ${secret}" [ref=e4]: ${secret}`,
+    `  - 'textbox "Card: ${card}" [ref=e5]': ${card}`,
+    '  - textbox "City" [ref=e6]: Leeds',
+  ].join("\n");
+/** `tree` with every field but the city the person's. */
+const bornHidden = (tree: string) =>
+  hiddenIn(
+    tree,
+    fieldsOf(tree).filter((field) => field.ref !== "e6"),
+  );
+
+void test("a name that holds what the person put in a field ends in [hidden] where it starts, so two values read the same", () => {
+  const hidden = [
+    '- group "Born [hidden]" [ref=e1]:',
+    '  - combobox "Day [hidden]" [ref=e2]:',
+    '    - option "1"',
+    '    - option "14"',
+    '  - textbox "Month" [ref=e3]: [hidden]',
+    '  - textbox "Secret [hidden]" [ref=e4]: [hidden]',
+    "  - 'textbox \"Card: [hidden]\" [ref=e5]': [hidden]",
+    '  - textbox "City" [ref=e6]: Leeds',
+  ].join("\n");
+  assert.equal(bornHidden(born("1", "May", "lantern91", "4111 1111 1111 1111")), hidden);
+  assert.equal(bornHidden(born("14", "June", "paper 27 lane", "5500 0000 0000 0004")), hidden);
+});
+
+void test("a value inside a longer word or number in a name is no value of the person's", () => {
+  const tree = [
+    '- group "Form 140, Day 14 of 2014" [ref=e1]:',
+    '  - spinbutton "Day" [ref=e2]: "14"',
+  ].join("\n");
+  assert.equal(
+    hiddenIn(tree, fieldsOf(tree)),
+    ['- group "Form 140, Day [hidden]" [ref=e1]:', '  - spinbutton "Day" [ref=e2]: [hidden]'].join(
+      "\n",
+    ),
+  );
+});
+
+void test('a list\'s chosen option that reads as the list\'s own name, as a first option "Day" in a list named "Day", is no word of the person\'s', () => {
+  const tree = [
+    '- group "Date of birth" [ref=e1]:',
+    '  - combobox "Day" [ref=e2]:',
+    '    - option "Day" [selected]',
+    '    - option "14"',
+  ].join("\n");
+  assert.equal(
+    hiddenIn(tree, fieldsOf(tree)),
+    [
+      '- group "Date of birth" [ref=e1]:',
+      '  - combobox "Day" [ref=e2]:',
+      '    - option "Day"',
+      '    - option "14"',
+    ].join("\n"),
+  );
+  // A value of the person's in another field that reads the same still ends the name.
+  const typed = `${tree}\n- textbox "Code" [ref=e3]: Day`;
+  assert.equal(
+    hiddenIn(typed, fieldsOf(typed)),
+    [
+      '- group "Date of birth" [ref=e1]:',
+      '  - combobox "[hidden]" [ref=e2]:',
+      '    - option "Day"',
+      '    - option "14"',
+      '- textbox "Code" [ref=e3]: [hidden]',
+    ].join("\n"),
+  );
+});
+
+void test("a calendar's day, a tab, a row, a tree's item or a toggle button is a field while it is marked chosen", () => {
+  const tree = [
+    '- grid "Date of birth" [ref=e1]:',
+    '  - row "13 14" [ref=e2]:',
+    '    - gridcell "13" [ref=e3]',
+    '    - gridcell "14" [selected] [ref=e4]',
+    '- group "Bank" [ref=e5]:',
+    '  - button "Chase" [pressed] [ref=e6]',
+    '  - button "Barclays" [ref=e7]',
+    '  - tab "Savings" [selected] [ref=e8]',
+    '  - treeitem "Current" [checked] [ref=e9]',
+    '  - row "Joint" [selected] [ref=e10]:',
+    '    - gridcell "Joint" [selected] [ref=e11]',
+    '- listbox "Month" [ref=e12]:',
+    '  - option "March" [ref=e13]',
+    '  - option "April" [active] [ref=e14]',
+    '- radio "Monthly" [active] [ref=e15]',
+    '- textbox "Card" [active] [ref=e16]: "4111"',
+    '- button "Send" [active] [ref=e17]',
+  ].join("\n");
+  assert.deepEqual(refsOf(tree), ["e4", "e6", "e8", "e9", "e10", "e12", "e15", "e16"]);
+  assert.equal(
+    hiddenIn(tree, fieldsOf(tree)),
+    [
+      '- grid "Date of birth" [ref=e1]:',
+      '  - row "13 14" [ref=e2]:',
+      '    - gridcell "13" [ref=e3]',
+      '    - gridcell "14" [ref=e4]',
+      '- group "Bank" [ref=e5]:',
+      '  - button "Chase" [ref=e6]',
+      '  - button "Barclays" [ref=e7]',
+      '  - tab "Savings" [ref=e8]',
+      '  - treeitem "Current" [ref=e9]',
+      '  - row "Joint" [ref=e10]:',
+      '    - gridcell "Joint" [ref=e11]',
+      '- listbox "Month" [ref=e12]:',
+      '  - option "March" [ref=e13]',
+      '  - option "April" [ref=e14]',
+      '- radio "Monthly" [ref=e15]',
+      '- textbox "Card" [active] [ref=e16]: [hidden]',
+      '- button "Send" [active] [ref=e17]',
+    ].join("\n"),
+  );
+});
+
+void test("a choice keeps the text under it, so no gap among the choices tells the one chosen", () => {
+  const tree = [
+    '- radiogroup "Bank" [ref=e1]:',
+    '  - radio "Chase" [checked] [ref=e2]:',
+    "    - text: Chase Bank",
+    '  - radio "Barclays" [ref=e3]:',
+    "    - text: Barclays Bank",
+  ].join("\n");
+  assert.equal(hiddenIn(tree, fieldsOf(tree)), tree.replace(" [checked]", ""));
+});
+
+const born1990 = { role: "option", name: "1990", groups: ["Details", "Date of birth"] };
+
+void test("the read alone tells a field theirs by a ref found theirs, a choice of theirs inside or a list with no name", () => {
+  const tree = [
+    '- combobox "Details" [ref=e1]:',
+    '  - group "Date of birth" [ref=e2]:',
+    '    - option "1989"',
+    '    - option "1990" [selected]',
+    "- listbox [ref=e3]:",
+    '  - option "April" [selected] [ref=e4]',
+    '- textbox "Notes" [ref=e5]: Pending',
+    "- generic:",
+    '  - textbox "Secret": lantern91',
+    '- group "Bank":',
+    '  - radio "Chase" [checked]',
+    '- radio "Monthly" [checked]',
+  ].join("\n");
+  const fields = fieldsOf(tree);
+  assert.deepEqual(
+    fields.map(({ ref, seen, holds, choices }) => ({ ref, name: seen.name, holds, choices })),
+    [
+      {
+        ref: "e1",
+        name: "Details",
+        holds: "value",
+        choices: [{ role: "option", name: "1989", groups: ["Details", "Date of birth"] }, born1990],
+      },
+      {
+        ref: "e3",
+        name: "",
+        holds: "value",
+        choices: [{ role: "option", name: "April" }],
+      },
+      { ref: "e5", name: "Notes", holds: "value", choices: [] },
+      { ref: undefined, name: "Secret", holds: "value", choices: [] },
+      { ref: undefined, name: "Chase", holds: "choice", choices: [] },
+      { ref: undefined, name: "Monthly", holds: "choice", choices: [] },
+    ],
+  );
+  const found = new Set(["e5"]);
+  assert.deepEqual(
+    fields.map((field) => fromRead(field, found)),
+    [true, true, true, true, true, false],
+  );
+  const notes = fields.find((field) => field.ref === "e5");
+  assert.ok(notes !== undefined);
+  assert.deepEqual(fromRead({ ...notes, ref: "e6" }, found), { ask: "e6" });
+});
+
+void test("a line of another role that shows a text and holds nothing may be an input a role names otherwise", () => {
+  const tree = [
+    "- generic [ref=e1]: lantern91",
+    "- paragraph [ref=e2]: Every field here is needed.",
+    "- generic [ref=e3]:",
+    "  - text: Help",
+    '- textbox "Name" [ref=e4]: Rana',
+    "- generic: no ref",
+    '- button "Date of birth" [ref=e5]: 14/05/1990',
+    '- checkbox "Held" [ref=e6]: "yes"',
+    '- paragraph [ref=e7]: ""',
+  ].join("\n");
+  assert.deepEqual(
+    possibleInputsOf(tree).map(({ ref, holds, asInput }) => ({ ref, holds, asInput })),
+    ["e1", "e2", "e5", "e6"].map((ref) => ({ ref, holds: "value", asInput: true })),
+  );
 });
