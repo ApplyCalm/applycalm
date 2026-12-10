@@ -258,10 +258,10 @@ function headingOf(group: string): string[] {
  * A reader that reads a name under the groups it has not read it under, with and without their
  * brackets, in runs, as the guard reads each group of a field on its own (sensitive.ts,
  * `asksByWords`), each run with a group that has the guard read all twice when one has. Past
- * `limit` units, or 2 s of the thread's work, it reads every field as the person's, and `over`
+ * `limit` units, or `ms` of the thread's work, it reads every field as the person's, and `over`
  * says so.
  */
-function readerOf(limit: number): Reading {
+function readerOf(limit: number, ms: number): Reading {
   const read = new Map<string, Set<string>>();
   const kept = new Map<string, readonly string[]>();
   const groupForms = (group: string): readonly string[] =>
@@ -274,7 +274,7 @@ function readerOf(limit: number): Reading {
     weights.get(text) ?? weights.set(text, weightOf(text)).get(text) ?? 0;
   const since = process.threadCpuUsage();
   let spent = 0;
-  const over = (): boolean => spent > limit || workedSince(since) > READ_MS;
+  const over = (): boolean => spent > limit || workedSince(since) > ms;
   const reader: Reader = (name, groups) => {
     const under = read.get(name) ?? new Set<string>();
     read.set(name, under);
@@ -469,9 +469,9 @@ function draftAsks(
 }
 
 // A held question's whole draft is read too, as "Yes. Please also type your IBAN here." asks.
-export function personOnly({ question, draft }: QuestionAsk): Refusal | undefined {
+export function personOnly({ question, draft }: QuestionAsk, ms = READ_MS): Refusal | undefined {
   if (grown(question, QUESTION_MOST) || grown(draft ?? "", DRAFT_MOST)) return "long";
-  const reading = readerOf(READ_LIMIT);
+  const reading = readerOf(READ_LIMIT, ms);
   const { read, check, over } = reading;
   const questions = formsOf(question);
   // A held question may wrap inside a mark, as "Do you have a bank account (\nrequired) in the UK?",
@@ -502,17 +502,22 @@ const SAVED_MS = 1_000;
 /**
  * `saved` without an answer whose question asks for a field only the person fills, as one saved
  * before ac_ask_user refused such a question, or under an older reading, may; and without each
- * whose question is still unread after 1 s of the thread's work, which a later read reads.
+ * whose question is still unread, shortest first, after 1 s of the thread's work, which a later
+ * read reads first. The first question read has the 2 s ac_ask_user gives one, so each is read
+ * in full once.
  */
 export function forAgent<Saved extends { readonly question: string }>(
   saved: readonly Saved[],
 ): Saved[] {
   const since = process.threadCpuUsage();
-  return saved.filter(({ question }) => {
-    const known = savedAsked.get(question);
-    if (known !== undefined || workedSince(since) > SAVED_MS) return known === true;
-    const asked = personOnly({ question }) === undefined;
-    savedAsked.set(question, asked);
-    return asked;
-  });
+  const unread = [...new Set(saved.map(({ question }) => question))]
+    .filter((question) => !savedAsked.has(question))
+    .toSorted((one, other) => one.length - other.length);
+  for (const [at, question] of unread.entries()) {
+    const left = at === 0 ? READ_MS : SAVED_MS - workedSince(since);
+    const refusal = left > 0 ? personOnly({ question }, left) : "long";
+    if (refusal === "long" && at > 0) break;
+    savedAsked.set(question, refusal === undefined);
+  }
+  return saved.filter(({ question }) => savedAsked.get(question) === true);
 }

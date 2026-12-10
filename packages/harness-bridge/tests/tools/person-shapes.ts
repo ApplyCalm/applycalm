@@ -286,3 +286,16 @@ export const WORK_HISTORY = [
   "Focus: Q1 Swift code migration\nNotes: done",
   "العنوان: ش. البنك\nالدور: مهندس",
 ];
+
+const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code"];
+/**
+ * A made-up question of 899 characters, nine lines of parts named with `mark` in brackets, which
+ * ac_ask_user asks and which takes about half a second to read on the owner's computer.
+ */
+export const parted = (mark: string): string =>
+  Array.from({ length: 9 }, (_, line) =>
+    Array.from(
+      { length: 8 },
+      (_none, at) => `${PARTS[(line * 8 + at) % 8] ?? ""}(${mark}x${line}y${at})`,
+    ).join(":"),
+  ).join("\n");
