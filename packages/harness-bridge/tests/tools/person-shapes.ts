@@ -81,6 +81,21 @@ export const PERSON_QUESTIONS = [
   "Step 2: Payment method (Card): Number [format: 16 digits])",
   "Passpor\u200B\u0301t details\uFF1A Number",
   "Step 2 \uFF08Passpor\u200B\u0301t details\uFF1A Number\uFF09",
+  "Passport details\n1. Number",
+  "Passport details:\n• Number\n• Expiry date\n• Issuing country",
+  "Card details\n1. Holder\n2. Number\n3. Expiry date",
+  "1. Passport details\n2. Number",
+  "Passport details\nQ1. Number",
+  "Passport details\nStep 1. Number",
+  "Passport details\n#1 Number",
+  "Passport details\n1.1 Number",
+  "Passport details\nii. Number",
+  "Passport details\n► Number",
+  'Passport details: "Number"',
+  "Passport details: `Number`",
+  "بيانات جواز السفر: «الرقم»",
+  "بيانات جواز السفر:\n• الرقم\n• تاريخ الانتهاء",
+  "جواز السفر\n١- الرقم",
 ];
 
 // Made-up questions whether the person holds a bank account, which ask nothing more.
@@ -95,12 +110,14 @@ export const HELD_QUESTIONS = [
   "Do you have a bank account? (select one)",
   "هل لديك حسابٌ بنكيّ؟",
   "هل لـديك حساب بنكي؟",
+  "1. Do you have a bank account in the UK?",
 ];
 
 // Made-up drafts of a work history, whose labels name no field only the person fills.
 export const WORK_HISTORY = [
   "Employer: Kestrel Travel\nTitle: Engineer\nStart date: 2030-02\nEnd date: 2032-05",
   "Project: Atlas\nRole: Lead\nNumber of users: 4,000",
+  "1. Employer: Kestrel Travel\n2. Title: Engineer\n• Start date: 2030-02\n• Driver's licence: Yes",
 ];
 
 // Made-up drafts, each with a line for a field only the person fills.
@@ -184,4 +201,12 @@ export const PERSON_DRAFTS = [
     question: "Do you have a bank account in Ireland?",
     draft: "Yes. Please also type your IBAN here.",
   },
+  {
+    question: "Please answer the Passport details section",
+    draft: "1. Number: \n2. Expiry date: \n3. Issuing country: ",
+  },
+  { question: "Your details", draft: "Passport\n• Number: \n• Expiry date: " },
+  { question: "Your details", draft: "Card details\n• Holder: " },
+  { question: "Your details", draft: '1. Passport details\n2. "Number": ' },
+  { question: "أكمل قسم جواز السفر", draft: "١. الرقم: \n٢. تاريخ الانتهاء: " },
 ];
