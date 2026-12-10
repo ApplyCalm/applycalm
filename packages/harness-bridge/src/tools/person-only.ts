@@ -146,19 +146,24 @@ function insidesOf(line: string): string[] {
 const WRAPPED = /^[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]+|[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]+$/gu;
 // A quote at either end of a group, as in '"Card details"'.
 const QUOTED = /^[\s"'`´‘’‚‛“”„‟«»‹›「」『』]+|[\s"'`´‘’‚‛“”„‟«»‹›「」『』]+$/gu;
+/** `name` with no end mark, and with no end mark but a dot, as "No" and "No." of "No.?". */
+function endsOf(name: string): [string, string] {
+  const end = ENDING.exec(name)?.[0] ?? "";
+  const short = name.slice(0, name.length - end.length);
+  return [short, end.startsWith(".") ? `${short}.` : short];
+}
+
 /**
  * The names `text` gives: as written, unbracketed and unwrapped, each with no end mark but a dot,
- * and unwrapped again, with its end mark and without, as '"Number."?' names "Number".
+ * and unwrapped again, as written and so, as '"Number."?' names "Number" and '"No.?"?' "No.".
  */
 function namesOf(text: string): string[] {
   return [
     ...new Set(
       [text, bareOf(text), text.replaceAll(WRAPPED, "")].flatMap((name) => {
-        const end = ENDING.exec(name)?.[0] ?? "";
-        const short = name.slice(0, name.length - end.length);
-        const dotted = end.startsWith(".") ? `${short}.` : short;
+        const [short, dotted] = endsOf(name);
         const unwrapped = short.replaceAll(WRAPPED, "");
-        return [name, short, dotted, unwrapped, unended(unwrapped)];
+        return [name, short, dotted, unwrapped, ...endsOf(unwrapped)];
       }),
     ),
   ].filter((name) => name !== "");
