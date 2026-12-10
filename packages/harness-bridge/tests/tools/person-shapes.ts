@@ -111,6 +111,16 @@ export const PERSON_QUESTIONS = [
   "CVC. Number",
   "DL) number",
   "ID. number",
+  'Passport details: "Number."?',
+  'Passport details\n"Number?".',
+  'Card details\n"Expiry date."?',
+  "بيانات جواز السفر: «الرقم.»؟",
+  '"Card details"?\nExpiry date',
+  "Card details.\nExpiry date",
+  "Passport details\na— Number",
+  "Passport details\n1— Number",
+  "Passport details\n1‐ Number",
+  "جواز السفر\nأ— الرقم",
 ];
 
 // Made-up questions whether the person holds a bank account, which ask nothing more.
@@ -241,4 +251,11 @@ export const PERSON_DRAFTS = [
   { question: "«البطاقة»: Visa", draft: "الرقم: " },
   { question: "Your details", draft: '"Card": Visa\nNumber: ' },
   { question: "Your details", draft: "D. O. B.\nDay: " },
+  { question: "Your details", draft: 'Passport\n"Number."?: ' },
+  { question: "Your details", draft: 'Card details\n"Expiry date?"?: ' },
+  { question: '"Card details"?', draft: "Expiry date: " },
+  { question: "Card details?", draft: "Expiry date: " },
+  { question: "Your details", draft: '"Card details".\nExpiry date: ' },
+  { question: "Your details", draft: "جواز السفر\nأ— الرقم: " },
+  { question: "Your details", draft: "Passport details\n1— Number: " },
 ];

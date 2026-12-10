@@ -14,7 +14,7 @@ const STATUS =
 // A list's mark before a line, a bullet, a number, a letter or i to x, as "• Number", "1. Number"
 // and "أ- الرقم" name a list's "Number". "CVV." and "DL)" are no such mark, as they name the field.
 const LISTED =
-  /^(?:[-–—‐‑‒―•◦▪▫●○■□►▸▹‣⁃∙·➤➢→⇒✓✔✗✘☐☑☒+~>]+\s*|(?:(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p{Nd}+)*[.):\-–]?|\p{Nd}+(?:\.\p{Nd}+)+[.):\-–]?|\p{Nd}+[.):\-–]|(?:i{1,3}|iv|vi{0,3}|ix|x|\p{L})[.)]|\p{L}[-–])\s+)/iu;
+  /^(?:[-–—‐‑‒―•◦▪▫●○■□►▸▹‣⁃∙·➤➢→⇒✓✔✗✘☐☑☒+~>]+\s*|(?:(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p{Nd}+)*[.):\-–—‐‑‒―]?|\p{Nd}+(?:\.\p{Nd}+)+[.):\-–—‐‑‒―]?|\p{Nd}+[.):\-–—‐‑‒―]|(?:i{1,3}|iv|vi{0,3}|ix|x|\p{L})[.)]|\p{L}[-–—‐‑‒―])\s+)/iu;
 const unlisted = (line: string): string =>
   [1, 2, 3].reduce((rest) => rest.replace(LISTED, ""), line);
 
@@ -85,6 +85,8 @@ const OPENER = new Map([
 ]);
 const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/gu;
 const ENDING = /[\s?؟.!:;,،؛]+$/u;
+/** `text` with no end mark, as "Card details" of "Card details?". */
+const unended = (text: string): string => text.replace(ENDING, "");
 // How many lines back a line is read under, as a form's heading stands a few lines above.
 const BACK = 8;
 
@@ -136,7 +138,7 @@ const WRAPPED = /^[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]
 const QUOTED = /^[\s"'`´‘’‚‛“”„‟«»‹›「」『』]+|[\s"'`´‘’‚‛“”„‟«»‹›「」『』]+$/gu;
 /**
  * The names `text` gives: as written, unbracketed and unwrapped, each with no end mark but a dot,
- * and unwrapped again, as '"Number"?' names "Number".
+ * and unwrapped again, with its end mark and without, as '"Number."?' names "Number".
  */
 function namesOf(text: string): string[] {
   return [
@@ -145,7 +147,8 @@ function namesOf(text: string): string[] {
         const end = ENDING.exec(name)?.[0] ?? "";
         const short = name.slice(0, name.length - end.length);
         const dotted = end.startsWith(".") ? `${short}.` : short;
-        return [name, short, dotted, short.replaceAll(WRAPPED, "")];
+        const unwrapped = short.replaceAll(WRAPPED, "");
+        return [name, short, dotted, unwrapped, unended(unwrapped)];
       }),
     ),
   ].filter((name) => name !== "");
@@ -252,7 +255,14 @@ function readerOf(limit: number): Reading {
   const kept = new Map<string, readonly string[]>();
   const groupForms = (group: string): readonly string[] =>
     kept.get(group) ??
-    kept.set(group, [group, bareOf(group), group.replaceAll(QUOTED, "")]).get(group) ?? [group];
+    kept
+      .set(group, [
+        group,
+        bareOf(group),
+        group.replaceAll(QUOTED, ""),
+        unended(unended(group).replaceAll(QUOTED, "")),
+      ])
+      .get(group) ?? [group];
   const weights = new Map<string, number>();
   const weighed = (text: string): number =>
     weights.get(text) ?? weights.set(text, weightOf(text)).get(text) ?? 0;
