@@ -15,6 +15,8 @@ export interface Element {
   readonly autocomplete?: string;
   /** The names of the groups the read shows around it, outermost first. */
   readonly groups?: readonly string[];
+  /** The `placeholder` attribute, when the element has one. */
+  readonly placeholder?: string;
   readonly inForm: boolean;
 }
 
@@ -59,7 +61,9 @@ export type ActRefusal =
   /** The key neither moves between fields nor can press a button, such as Backspace or a letter. */
   | "not_a_moving_key"
   /** A field only the person fills: a government ID, a date of birth, bank details or a password. */
-  | "sensitive_field";
+  | "sensitive_field"
+  /** A key on an element that takes no focus, which would reach the element that has it. */
+  | "not_focusable";
 
 export type ActDecision =
   | { readonly verdict: "allow" }

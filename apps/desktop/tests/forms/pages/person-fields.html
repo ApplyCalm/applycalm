@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- A made-up form that asks for a first name, then for what only the person fills: a date of
-     birth in lists, a password with a plain label, a passport's number in a group of its own, and
-     a card's number known by its autocomplete alone (README). -->
+     birth in a number and a list, a password with a plain label, a passport's number in a group of
+     its own, and a card's number known by its autocomplete alone (README). A line of text, which
+     takes no focus, comes first. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -9,10 +10,12 @@
   </head>
   <body>
     <form method="post" action="/applications">
+      <p>Every field here is needed.</p>
       <label for="first">First name</label>
       <input id="first" name="first" autocomplete="given-name" />
       <fieldset>
         <legend>Date of birth</legend>
+        <input name="year" type="number" aria-label="Year" />
         <select name="day" aria-label="Day">
           <option value="">Day</option>
           <option>14</option>
