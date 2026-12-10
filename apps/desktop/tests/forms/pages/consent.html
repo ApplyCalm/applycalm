@@ -3,8 +3,9 @@
      <select>, an open list it draws with options and a box to tick, a box the test moves into
      that list, a box the page draws inside the label of a password field, an editable inside
      another, boxes and fields drawn as forms whose fields hide the form's own methods or
-     editing, an unknown element whose tag reads "INPUT" in the label of a file field, an input inside
-     an editable, and room below to scroll. -->
+     editing, an unknown element whose tag reads "INPUT" in the label of a file field, an input
+     inside an editable, a text area made with a prefix inside an editable, and room below to
+     scroll. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -96,6 +97,24 @@
     <div class="drawn-box" contenteditable="true" role="textbox" aria-label="About you">
       <input name="city" aria-label="City" />
     </div>
+    <div
+      class="drawn-box"
+      contenteditable="true"
+      role="textbox"
+      aria-label="National ID number"
+    ></div>
+    <script>
+      // A text area made with a prefix and given a text box's role, which the browser's selectors
+      // take for a text area by its local name, while Playwright's fill reads its tag "H:TEXTAREA"
+      // as no text area.
+      const memo = document.createElementNS("http://www.w3.org/1999/xhtml", "h:textarea");
+      memo.setAttribute("role", "textbox");
+      memo.setAttribute("aria-label", "Memo");
+      document.querySelector("[aria-label='National ID number']").append(memo);
+    </script>
+    <form class="drawn-box" role="checkbox" aria-checked="false" aria-label="Weekly digest">
+      <input type="hidden" name="isContentEditable" />
+    </form>
     <div class="room"></div>
   </body>
 </html>

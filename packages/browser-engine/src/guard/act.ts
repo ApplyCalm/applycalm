@@ -236,14 +236,18 @@ function decideOnElement(
   // upload sends a file of the folder and writes none of the agent's words, so its rules suffice.
   if (act.kind !== "upload" && (element.persons === true || isSensitive(element)))
     return refuse("sensitive_field");
-  // The guard read this element, so an act Playwright would put into another is no act on it. A key
-  // goes to the element itself, and only while it holds the focus.
-  if (act.kind !== "press" && element.actsElsewhere === true) return refuse("acts_elsewhere");
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
   // A file a page saved there came from the site, not from the person (§4.5).
   if (act.kind === "upload" && insideFolder(act.path, join(context.applicationFolder, "downloads")))
     return refuse("in_downloads");
+  // The guard read this element, so an act Playwright would put into another is no act on it. A key
+  // goes to the element itself, and only while it holds the focus. A choice in a list the page
+  // draws, and not a <select>, is refused as `choose` refuses it, so the agent hears that.
+  if (act.kind !== "press" && element.actsElsewhere === true)
+    return refuse(
+      act.kind === "select" && tagOf(element) !== "select" ? "drawn_list" : "acts_elsewhere",
+    );
   // Layer 6: what the agent puts in a field goes only to a site the person confirmed. A moving
   // key can change a radio or a number, so it asks too, as the owner chose on 2026-12-02.
   return onConfirmedSite(context.page, context.confirmedSites) ? ALLOW : NOT_CONFIRMED;

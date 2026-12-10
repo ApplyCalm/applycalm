@@ -17,7 +17,7 @@ const verdictOf = (act: Act, element: Element) => {
 
 // Playwright's fill or tick on an element that is no control itself goes to the control of a label
 // around it, or to a box, a radio or a button around it, which the guard never read (Next 179).
-void test("typing, ticking or choosing on an element whose act Playwright passes to another is refused", () => {
+void test("typing or ticking on an element whose act Playwright passes to another is refused", () => {
   const span: Element = {
     role: "textbox",
     name: "Display name",
@@ -35,10 +35,6 @@ void test("typing, ticking or choosing on an element whose act Playwright passes
   assert.equal(verdictOf({ kind: "type", ref: "e1", text: "Rana" }, span), "refuse:acts_elsewhere");
   assert.equal(
     verdictOf({ kind: "check", ref: "e2", checked: true }, toggle),
-    "refuse:acts_elsewhere",
-  );
-  assert.equal(
-    verdictOf({ kind: "select", ref: "e2", option: "Yes" }, toggle),
     "refuse:acts_elsewhere",
   );
   // The same elements, when the act stays on them, are allowed as before.
@@ -97,4 +93,28 @@ void test("an upload Playwright passes to another element is refused", () => {
   const upload: Act = { kind: "upload", ref: "e4", path: `${CONTEXT.applicationFolder}/cv.pdf` };
   assert.equal(verdictOf(upload, drawn), "refuse:acts_elsewhere");
   assert.equal(verdictOf(upload, { ...drawn, actsElsewhere: false }), "allow");
+});
+
+// A file from the folder's downloads or from outside it, and a choice in a list the page draws, are
+// refused for what they are, so the agent hears what to do next (council of label-control).
+void test("an upload's own refusals and a choice in a list the page draws come before the act going elsewhere", () => {
+  const drawn: Element = {
+    role: "img",
+    name: "Portfolio file",
+    tag: "INPUT",
+    type: "file",
+    inForm: false,
+    actsElsewhere: true,
+  };
+  const path = `${CONTEXT.applicationFolder}/downloads/offer.pdf`;
+  assert.equal(verdictOf({ kind: "upload", ref: "e4", path }, drawn), "refuse:in_downloads");
+  assert.equal(
+    verdictOf({ kind: "upload", ref: "e4", path: "/workspace/elsewhere/cv.pdf" }, drawn),
+    "refuse:outside_application_folder",
+  );
+  const office: Element = { role: "combobox", name: "Office", tag: "DIV", inForm: true };
+  const choice: Act = { kind: "select", ref: "e5", option: "East" };
+  assert.equal(verdictOf(choice, { ...office, actsElsewhere: true }), "refuse:drawn_list");
+  const toggle: Element = { role: "switch", name: "Share my details", tag: "SPAN", inForm: true };
+  assert.equal(verdictOf(choice, { ...toggle, actsElsewhere: true }), "refuse:drawn_list");
 });

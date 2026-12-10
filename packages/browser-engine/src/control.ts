@@ -19,11 +19,15 @@ interface ControlNode {
   readonly closest?: unknown;
 }
 
+/** A node whose own `closest` the page has not hidden. */
+interface Closing extends ControlNode {
+  readonly closest: (selectors: string) => ControlNode | null;
+}
+
 /** A node whose own `matches`, `closest` and `isContentEditable` the page has not hidden. */
-interface Querying extends ControlNode {
+interface Querying extends Closing {
   readonly isContentEditable?: boolean;
   readonly matches: (selectors: string) => boolean;
-  readonly closest: (selectors: string) => ControlNode | null;
 }
 
 /** What the page tells of an element besides its attributes. */
@@ -40,23 +44,25 @@ interface OnPage {
  * nothing outside.
  */
 function onPage(node: ControlNode): OnPage {
+  const closing = (each: ControlNode): each is Closing => typeof each.closest === "function";
   const querying = (each: ControlNode): each is Querying =>
+    closing(each) &&
     typeof each.matches === "function" &&
-    typeof each.closest === "function" &&
     ["undefined", "boolean"].includes(typeof each.isContentEditable);
   // The form a control belongs to, by its form attribute or the form around it.
   const known = { tag: node.nodeName, inForm: node.form !== undefined && node.form !== null };
+  // A list it stands in now, as the page may move it into one after the read.
+  const listed =
+    closing(node) && node.closest("[role=listbox], [role=combobox], [role=option]") !== null;
   // A node whose own methods or editing the page hides cannot be followed, so the act is taken to
   // go elsewhere.
-  if (!querying(node)) return { ...known, actsElsewhere: true, listed: false };
+  if (!querying(node)) return { ...known, actsElsewhere: true, listed };
   // An element that is no control itself passes the act to a button, a box or a radio around it,
   // or to a label's control.
   const own = node.matches("input, textarea, select") || node.isContentEditable === true;
   const around = own
     ? node
     : (node.closest("button, [role=button], [role=checkbox], [role=radio]") ?? node);
-  // A list it stands in now, as the page may move it into one after the read.
-  const listed = node.closest("[role=listbox], [role=combobox], [role=option]") !== null;
   if (!querying(around)) return { ...known, actsElsewhere: true, listed };
   const named =
     around.isContentEditable === true ||
@@ -66,9 +72,10 @@ function onPage(node: ControlNode): OnPage {
   const control = named ? undefined : around.closest("label")?.control;
   const target = control === undefined || control === null ? around : control;
   // A fill on an editable inside another focuses the outermost editable, which then takes the
-  // text as its own. Playwright's fill takes an input or a text area itself. The browser answers
-  // it, as a form's field can hide the form's parent.
-  const nested = node.matches(":read-write > :read-write:not(input, textarea)");
+  // text, but for an input or a text area, which Playwright's fill knows by its tag's name. The
+  // browser answers it, as a form's field can hide the form's parent.
+  const plain = ["input", "textarea"].includes(node.nodeName.toLowerCase());
+  const nested = !plain && node.matches(":read-write > :read-write");
   return { ...known, actsElsewhere: nested || target !== node, listed };
 }
 
