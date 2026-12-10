@@ -493,3 +493,11 @@ export function personOnly({ question, draft }: QuestionAsk): Refusal | undefine
   if (!asks) return undefined;
   return over() ? "long" : "draft";
 }
+
+/**
+ * `saved` without an answer whose question asks for a field only the person fills, as one saved
+ * before ac_ask_user refused such a question, or under an older reading, may.
+ */
+export const forAgent = <Saved extends { readonly question: string }>(
+  saved: readonly Saved[],
+): Saved[] => saved.filter(({ question }) => personOnly({ question }) === undefined);

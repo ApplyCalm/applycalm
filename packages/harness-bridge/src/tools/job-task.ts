@@ -4,6 +4,7 @@
 import type { JobRecord } from "@applycalm/core/applications";
 import type { ToldPicture } from "@applycalm/core/attachments";
 import type { StoredEntry } from "@applycalm/core/profile";
+import { forAgent } from "./person-only.ts";
 
 // Every turn reads what the person wrote to the agent in the message box (PROGRESS, Questions 19).
 const MESSAGES =
@@ -234,8 +235,10 @@ export interface PackData extends ToldAfterSite {
 }
 
 /** The turn after Approve CV on a job-board-only route (PRD, Journey C1). */
-export function packTurn({ pictures, ...data }: PackData) {
-  const turn = askedWith(data, pictures, ["Prepare the application pack for this job-board role."]);
+export function packTurn({ pictures, savedAnswers, ...data }: PackData) {
+  const turn = askedWith({ ...data, savedAnswers: forAgent(savedAnswers) }, pictures, [
+    "Prepare the application pack for this job-board role.",
+  ]);
   return { prompt: PACK_PROMPT, compactPrompt: PACK_COMPACT_PROMPT, ...turn };
 }
 

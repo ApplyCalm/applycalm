@@ -13,7 +13,7 @@ import {
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
-import { personOnly, type Refusal } from "./person-only.ts";
+import { forAgent, personOnly, type Refusal } from "./person-only.ts";
 
 /** Why the tool did nothing, in words the agent can act on. */
 const ToolFailure = Schema.Struct({ message: Schema.String });
@@ -105,7 +105,7 @@ export const questionHandlers = (run: number, asked: () => void) =>
       return {
         ac_qa_lookup: ({ question }) =>
           savedAnswers.pipe(
-            Effect.map((saved) => ({ answers: lookup(saved, question) })),
+            Effect.map((saved) => ({ answers: lookup(forAgent(saved), question) })),
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.orDie,
           ),
