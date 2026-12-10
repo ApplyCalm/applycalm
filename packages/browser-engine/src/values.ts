@@ -63,7 +63,10 @@ function endsOf(lines: readonly string[]): number[] {
   return ends;
 }
 
-/** Each field of `tree` that holds a value or a choice, but one inside another such field. */
+/**
+ * Each field of `tree` that holds a value or a choice. A choice inside such a field is that field's,
+ * as an option is its list's, but a field that takes a value is read on its own anywhere.
+ */
 export function fieldsOf(tree: string): Field[] {
   const lines = tree.split("\n");
   const ends = endsOf(lines);
@@ -71,12 +74,16 @@ export function fieldsOf(tree: string): Field[] {
   const before = [0];
   for (const line of lines) before.push((before.at(-1) ?? 0) + (showsValue(line) ? 1 : 0));
   const fields: Field[] = [];
+  // The index past the lines of the outermost field found, so a line before it is inside one.
+  let outer = 0;
   for (const element of elementLinesOf(tree)) {
     const { role } = element.seen;
-    const inside = element.index < (fields.at(-1)?.end ?? 0);
-    if (inside || !(VALUE_ROLES.has(role) || CHOICE_ROLES.has(role))) continue;
+    const inside = element.index < outer;
+    if (!VALUE_ROLES.has(role) && (inside || !CHOICE_ROLES.has(role))) continue;
     const end = ends[element.index] ?? lines.length;
-    if ((before[end] ?? 0) > (before[element.index] ?? 0)) fields.push({ ...element, end });
+    if ((before[end] ?? 0) === (before[element.index] ?? 0)) continue;
+    fields.push({ ...element, end });
+    if (!inside) outer = end;
   }
   return fields;
 }

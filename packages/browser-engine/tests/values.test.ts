@@ -64,7 +64,7 @@ void test("a field of the person's shows [hidden] for its value and no choice, a
   assert.deepEqual(linkRefsOf(hidden), linkRefsOf(FILLED));
 });
 
-void test("a field inside a field follows it, and an empty value, a clear box or no choice holds nothing", () => {
+void test("a choice inside a field follows it, and an empty value, a clear box or no choice holds nothing", () => {
   const tree = [
     '- textbox "Notes" [ref=e1]:',
     "  - /placeholder: Anything else",
@@ -78,6 +78,24 @@ void test("a field inside a field follows it, and an empty value, a clear box or
     '  - option "Month"',
   ].join("\n");
   assert.deepEqual(refsOf(tree), ["e3", "e6"]);
+});
+
+void test("a field that takes a value inside another field is found on its own, as a password in a search box is", () => {
+  const tree = [
+    '- combobox "Search" [ref=e1]:',
+    '  - textbox "Secret" [ref=e2]: lantern91',
+    '  - option "Spain" [selected] [ref=e3]',
+  ].join("\n");
+  assert.deepEqual(refsOf(tree), ["e1", "e2"]);
+  const [, secret] = fieldsOf(tree);
+  assert.equal(
+    hiddenIn(tree, secret === undefined ? [] : [secret]),
+    [
+      '- combobox "Search" [ref=e1]:',
+      '  - textbox "Secret" [ref=e2]: [hidden]',
+      '  - option "Spain" [selected] [ref=e3]',
+    ].join("\n"),
+  );
 });
 
 void test("under a field of the person's, a line that names no element shows [hidden] alone", () => {
