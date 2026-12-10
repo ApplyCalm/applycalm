@@ -384,6 +384,10 @@ void test(
     // A dropdown that is not a <select> needs clicks, so the act is refused and the tab stays the
     // agent's, as the owner chose on 2026-12-04.
     assert.deepEqual(consent["country"], { refused: "drawn_list" });
+    // A tick on an option of a list the page draws, or on a box in one, chooses in it too.
+    const drawn = { refused: "drawn_list" };
+    assert.deepEqual([consent["optionTicked"], consent["boxInList"]], [drawn, drawn]);
+    assert.doesNotMatch(text(consent["tree"]), /(?:option "Arabic"|checkbox "English") \[checked/);
     // The choice is made, and the form the page then sends is the person's to send (§4.4).
     const posted = { handoff: "button_needs_human", pagePosted: true };
     assert.deepEqual([consent["posting"], consent["chose"]], [posted, "March"]);

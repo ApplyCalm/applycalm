@@ -255,7 +255,12 @@ void test("a choice keeps the text under it, so no gap among the choices tells t
   assert.equal(hiddenIn(tree, fieldsOf(tree)), tree.replace(" [checked]", ""));
 });
 
-const born1990 = { role: "option", name: "1990", groups: ["Details", "Date of birth"] };
+const born1990 = {
+  role: "option",
+  name: "1990",
+  groups: ["Details", "Date of birth"],
+  inList: true,
+};
 
 void test("the read alone tells a field theirs by a ref found theirs, and one by a choice of theirs chosen inside or as a list with no name, whose element the page is still asked about", () => {
   const tree = [
@@ -286,7 +291,7 @@ void test("the read alone tells a field theirs by a ref found theirs, and one by
         ref: "e3",
         name: "",
         holds: "value",
-        choices: [{ role: "option", name: "April" }],
+        choices: [{ role: "option", name: "April", inList: true }],
       },
       { ref: "e5", name: "Notes", holds: "value", choices: [] },
       { ref: undefined, name: "Secret", holds: "value", choices: [] },

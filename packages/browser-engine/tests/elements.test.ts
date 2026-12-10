@@ -112,7 +112,7 @@ void test("a named group with no ref, a list, a region, a form, a dialog, a tabl
     e2: { role: "combobox", name: "Day", groups: ["Date of birth"] },
     e3: { role: "spinbutton", name: "Year", groups: ["Date of birth"] },
     e4: { role: "listbox", name: "Year of birth" },
-    e5: { role: "option", name: "1990", groups: ["Year of birth"] },
+    e5: { role: "option", name: "1990", groups: ["Year of birth"], inList: true },
     e6: { role: "region", name: "Bank details" },
     e7: { role: "form", name: "Payment", groups: ["Bank details"] },
     e8: { role: "textbox", name: "Holder", groups: ["Bank details", "Payment"] },
@@ -122,8 +122,39 @@ void test("a named group with no ref, a list, a region, a form, a dialog, a tabl
     e12: { role: "textbox", name: "Holder", groups: ["Bank details"] },
     e13: { role: "textbox", name: "Number", groups: ["Passport"] },
     e14: { role: "combobox", name: "Year of birth" },
-    e15: { role: "textbox", name: "Select...", groups: ["Year of birth"] },
-    e16: { role: "option", name: "1990", groups: ["Year of birth"] },
+    e15: { role: "textbox", name: "Select...", groups: ["Year of birth"], inList: true },
+    e16: { role: "option", name: "1990", groups: ["Year of birth"], inList: true },
+  });
+});
+
+void test("an element the read shows under a list box, a combobox or an option, named or not, is in a list", () => {
+  const tree = [
+    '- listbox "Languages" [ref=e1]:',
+    '  - option "Arabic" [ref=e2]',
+    '  - checkbox "English" [ref=e3]',
+    "- listbox [ref=e4]:",
+    '  - group "More":',
+    '    - checkbox "French" [ref=e5]',
+    '- combobox "Country" [ref=e6]:',
+    '  - option "Spain" [ref=e7]',
+    '- option "Other" [ref=e8]:',
+    '  - checkbox "Other language" [ref=e9]',
+    '- list "Skills":',
+    '  - checkbox "Go" [ref=e10]',
+    '- checkbox "I agree" [ref=e11]',
+  ].join("\n");
+  assert.deepEqual(seen(tree), {
+    e1: { role: "listbox", name: "Languages" },
+    e2: { role: "option", name: "Arabic", groups: ["Languages"], inList: true },
+    e3: { role: "checkbox", name: "English", groups: ["Languages"], inList: true },
+    e4: { role: "listbox", name: "" },
+    e5: { role: "checkbox", name: "French", groups: ["More"], inList: true },
+    e6: { role: "combobox", name: "Country" },
+    e7: { role: "option", name: "Spain", groups: ["Country"], inList: true },
+    e8: { role: "option", name: "Other" },
+    e9: { role: "checkbox", name: "Other language", inList: true },
+    e10: { role: "checkbox", name: "Go", groups: ["Skills"] },
+    e11: { role: "checkbox", name: "I agree" },
   });
 });
 
