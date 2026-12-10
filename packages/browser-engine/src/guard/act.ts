@@ -24,8 +24,8 @@ export interface Element {
   /** Whether the read shows it under a list box, a combobox or an option. */
   readonly inList?: boolean;
   /**
-   * Whether Playwright puts a fill, a choice or a tick on it into another element, as a fill on a
-   * label goes to its control.
+   * Whether Playwright puts a fill, a choice, a tick or an upload on it into another element, as a
+   * fill on a label goes to its control, or cannot be followed on the page.
    */
   readonly actsElsewhere?: boolean;
 }
@@ -72,6 +72,11 @@ export type ActRefusal =
   | "not_a_moving_key"
   /** A field only the person fills: a government ID, a date of birth, bank details or a password. */
   | "sensitive_field"
+  /**
+   * Playwright would put the act into another element than the one the read named, as typing into
+   * a box drawn inside a label goes into the label's field.
+   */
+  | "acts_elsewhere"
   /**
    * A key on an element other than a field, a list or a box the page builds in, or on one that does
    * not hold the focus, which would pass the key to another element.
@@ -201,11 +206,8 @@ function fieldRefusal(
   act: Exclude<Act, { kind: "scroll" | "click" | "press" }>,
   element: Element,
 ): ActDecision | undefined {
-  // The guard read this element, so an act Playwright would put into another is no act on it.
-  const elsewhere = element.actsElsewhere === true;
   if (act.kind === "type") {
-    if (!FIELD_ROLES.has(element.role) || pressable(element) || elsewhere)
-      return refuse("not_a_field");
+    if (!FIELD_ROLES.has(element.role) || pressable(element)) return refuse("not_a_field");
     return tagOf(element) !== "textarea" && LINE_BREAK.test(act.text)
       ? refuse("line_break_in_field")
       : undefined;
@@ -214,8 +216,7 @@ function fieldRefusal(
     return tagOf(element) === "input" && typeOf(element) === "file"
       ? undefined
       : refuse("not_a_file_field");
-  if (!CHOICE_ROLES.has(element.role) || pressable(element) || elsewhere)
-    return refuse("not_a_choice");
+  if (!CHOICE_ROLES.has(element.role) || pressable(element)) return refuse("not_a_choice");
   // A tick is a click, so one in a list the page draws chooses in it.
   return act.kind === "check" && inAList(element) ? refuse("drawn_list") : undefined;
 }
@@ -235,6 +236,9 @@ function decideOnElement(
   // upload sends a file of the folder and writes none of the agent's words, so its rules suffice.
   if (act.kind !== "upload" && (element.persons === true || isSensitive(element)))
     return refuse("sensitive_field");
+  // The guard read this element, so an act Playwright would put into another is no act on it. A key
+  // goes to the element itself, and only while it holds the focus.
+  if (act.kind !== "press" && element.actsElsewhere === true) return refuse("acts_elsewhere");
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
   // A file a page saved there came from the site, not from the person (§4.5).

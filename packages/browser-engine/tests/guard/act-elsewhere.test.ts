@@ -32,18 +32,69 @@ void test("typing, ticking or choosing on an element whose act Playwright passes
     inForm: true,
     actsElsewhere: true,
   };
-  assert.equal(verdictOf({ kind: "type", ref: "e1", text: "Rana" }, span), "refuse:not_a_field");
+  assert.equal(verdictOf({ kind: "type", ref: "e1", text: "Rana" }, span), "refuse:acts_elsewhere");
   assert.equal(
     verdictOf({ kind: "check", ref: "e2", checked: true }, toggle),
-    "refuse:not_a_choice",
+    "refuse:acts_elsewhere",
   );
   assert.equal(
     verdictOf({ kind: "select", ref: "e2", option: "Yes" }, toggle),
-    "refuse:not_a_choice",
+    "refuse:acts_elsewhere",
   );
   // The same elements, when the act stays on them, are allowed as before.
   const typed = { ...span, actsElsewhere: false };
   const ticked = { ...toggle, actsElsewhere: false };
   assert.equal(verdictOf({ kind: "type", ref: "e1", text: "Rana" }, typed), "allow");
   assert.equal(verdictOf({ kind: "check", ref: "e2", checked: true }, ticked), "allow");
+});
+
+// The act's own refusals and the person's fields come first, so the agent hears why it may not act
+// on the field at all, and leaves it to the person (council of label-control).
+void test("a field of the person's, a list's box and a line break keep their own refusal when the act goes elsewhere", () => {
+  const passport: Element = {
+    role: "textbox",
+    name: "Passport number",
+    tag: "SPAN",
+    inForm: true,
+    actsElsewhere: true,
+  };
+  const listed: Element = {
+    role: "checkbox",
+    name: "English",
+    tag: "SPAN",
+    inForm: true,
+    inList: true,
+    actsElsewhere: true,
+  };
+  const button: Element = { role: "button", name: "Next", tag: "BUTTON", inForm: true };
+  assert.equal(
+    verdictOf({ kind: "type", ref: "e1", text: "Rana" }, passport),
+    "refuse:sensitive_field",
+  );
+  assert.equal(verdictOf({ kind: "check", ref: "e2", checked: true }, listed), "refuse:drawn_list");
+  assert.equal(
+    verdictOf({ kind: "type", ref: "e3", text: "x" }, { ...button, actsElsewhere: true }),
+    "refuse:not_a_field",
+  );
+  const span: Element = { ...passport, name: "Display name" };
+  assert.equal(
+    verdictOf({ kind: "type", ref: "e1", text: "Rana\nX" }, span),
+    "refuse:line_break_in_field",
+  );
+});
+
+// Playwright's upload passes from an unknown element made with the tag "INPUT" in capitals to the
+// file field of the label around it, which the guard never read.
+void test("an upload Playwright passes to another element is refused", () => {
+  const drawn: Element = {
+    role: "img",
+    name: "Portfolio file",
+    tag: "INPUT",
+    type: "file",
+    inForm: false,
+    actsElsewhere: true,
+  };
+  const upload: Act = { kind: "upload", ref: "e4", path: `${CONTEXT.applicationFolder}/cv.pdf` };
+  assert.equal(verdictOf(upload, drawn), "refuse:acts_elsewhere");
+  assert.equal(verdictOf(upload, { ...drawn, actsElsewhere: false }), "allow");
 });

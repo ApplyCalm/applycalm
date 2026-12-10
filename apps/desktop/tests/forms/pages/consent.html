@@ -1,8 +1,9 @@
 <!doctype html>
 <!-- A made-up page with a box to tick, a choice of two, a dropdown drawn by the page, not a
      <select>, an open list it draws with options and a box to tick, a box the test moves into
-     that list, a box the page draws inside the label of a password field, and room below to
-     scroll. -->
+     that list, a box the page draws inside the label of a password field, an editable inside
+     another, a box drawn as a form whose fields hide its own methods, an unknown element
+     whose tag reads "INPUT" in the label of a file field, and room below to scroll. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -49,6 +50,39 @@
       <input type="password" name="pin" />
       <span class="drawn-box" role="textbox" aria-label="Display name" tabindex="0"></span>
     </label>
+    <div class="drawn-box" contenteditable="true" role="textbox" aria-label="Passport number">
+      <span
+        class="drawn-box"
+        contenteditable="true"
+        role="textbox"
+        aria-label="Preferred name"
+      ></span>
+    </div>
+    <form
+      class="drawn-box"
+      role="checkbox"
+      aria-checked="true"
+      aria-label="Send me job alerts"
+      tabindex="0"
+    >
+      <input type="hidden" name="matches" />
+      <input type="hidden" name="closest" />
+    </form>
+    <label>
+      Portfolio
+      <input type="file" name="portfolio" />
+      <span id="portfolio-box"></span>
+    </label>
+    <script>
+      // An element made with its tag in capitals, which HTML takes for an unknown one, so no input
+      // selector matches it though its tag reads "INPUT".
+      const box = document.createElementNS("http://www.w3.org/1999/xhtml", "INPUT");
+      box.setAttribute("type", "file");
+      box.setAttribute("role", "img");
+      box.setAttribute("aria-label", "Portfolio file");
+      box.textContent = "Choose a file";
+      document.getElementById("portfolio-box").append(box);
+    </script>
     <div class="room"></div>
   </body>
 </html>

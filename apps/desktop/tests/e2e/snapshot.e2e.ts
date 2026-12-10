@@ -397,8 +397,13 @@ void test(
       text(consent["tree"]),
       /(?:option "(?:Arabic|French)"|checkbox "(?:English|German)") \[checked/,
     );
-    // A fill Playwright would pass from the box the agent named to a label's control is refused.
-    assert.deepEqual([consent["labelled"], consent["pin"]], [{ refused: "not_a_field" }, ""]);
+    // A fill Playwright would pass from the box the agent named to a label's control is refused,
+    // as is one it would focus on the editable around it, a tick on a form whose fields hide its
+    // methods, and an upload from an unknown element whose tag reads "INPUT" to its label's file
+    // field.
+    const refused = { refused: "acts_elsewhere" };
+    assert.deepEqual([consent["labelled"], consent["pin"]], [refused, ""]);
+    assert.deepEqual(consent["elsewhere"], [refused, "", refused, refused, ""]);
     // The choice is made, and the form the page then sends is the person's to send (§4.4).
     const posted = { handoff: "button_needs_human", pagePosted: true };
     assert.deepEqual([consent["posting"], consent["chose"]], [posted, "March"]);
