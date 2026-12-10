@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { Effect, Exit, References, Schema } from "effect";
 import { addApplication, type ApplicationStatus, recordJob } from "../src/applications.ts";
@@ -16,7 +17,7 @@ import {
   RouteProposal,
   startRun,
 } from "../src/runs.ts";
-import { backupDatabase, storageLayer } from "../src/storage.ts";
+import { backupDatabase, DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { inFolder, run } from "./folder.ts";
 
@@ -244,6 +245,26 @@ void test("the confirmed form read beside a yes to a revoked host's new card is 
       }),
     );
     assert.ok(form === larkspur || form === fresh, String(form));
+  }));
+
+void test("the confirmed form is read while the tool server's connection holds a write", () =>
+  inFolder(async (folder) => {
+    const larkspur = "https://apply.larkspur.example/form";
+    const form = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const job = "https://jobs.example.com/11";
+        const appId = yield* confirmApplicationSite(job, "apply.larkspur.example", larkspur);
+        const other = new DatabaseSync(join(folder, DATABASE_FILE));
+        other.exec("BEGIN IMMEDIATE");
+        const done = Effect.sync(() => {
+          other.exec("ROLLBACK");
+          other.close();
+        });
+        return yield* confirmedForm(appId).pipe(Effect.ensuring(done));
+      }),
+    );
+    assert.equal(form, larkspur);
   }));
 
 void test("an application whose card the person never confirmed has no confirmed form", () =>

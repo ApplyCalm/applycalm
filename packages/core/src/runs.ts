@@ -391,10 +391,11 @@ export const confirmedHosts = (application: number) =>
 export const confirmedForm = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    // One transaction, so a yes between the two reads cannot pair old events with new hosts.
-    const [runs, hosts] = yield* sql.withTransaction(
-      Effect.all([runsOf(application), confirmedHosts(application)]),
-    );
+    // One transaction, so a yes between the two reads cannot pair old events with new hosts. A plain
+    // BEGIN only reads, so a write held on the tool server's connection does not stall it.
+    const [runs, hosts] = yield* sql
+      .withTransaction(Effect.all([runsOf(application), confirmedHosts(application)]))
+      .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
     const held = new Set(hosts);
     let shown: { readonly domain: string; readonly address: string } | undefined;
     const confirmed = new Map<string, string>();
