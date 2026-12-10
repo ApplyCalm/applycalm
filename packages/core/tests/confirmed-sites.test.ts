@@ -161,6 +161,61 @@ void test("the confirmed form is the last card confirmed on a host the person ha
     ]);
   }));
 
+void test("a host the person revoked in Settings gives the form of a host still confirmed, and with none left the last card's", () =>
+  inFolder(async (folder) => {
+    const forms = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const appId = yield* confirmApplicationSite(
+          "https://jobs.example.com/6",
+          "apply.orchard-lane.example",
+          ORCHARD_FORM,
+        );
+        const birch = "https://careers.birch-mill.example/apply/7";
+        const confirmed = [yield* askAndAnswer(appId, birch, true)];
+        const revoke = (domain: string) =>
+          Effect.gen(function* () {
+            const rows = yield* listConfirmedSites;
+            const row = rows.find((each) => each.applicationId === appId && each.domain === domain);
+            if (row !== undefined) yield* revokeConfirmedSite(row.id);
+            return yield* confirmedForm(appId);
+          });
+        confirmed.push(yield* revoke("careers.birch-mill.example"));
+        confirmed.push(yield* revoke("apply.orchard-lane.example"));
+        return confirmed;
+      }),
+    );
+    // With no host left, the guard refuses the form's host and the agent hands the tab over.
+    assert.deepEqual(forms, [
+      "https://careers.birch-mill.example/apply/7",
+      ORCHARD_FORM,
+      "https://careers.birch-mill.example/apply/7",
+    ]);
+  }));
+
+void test("a no to a card left waiting after the move to Applied keeps the site of the sent application's record", () =>
+  inFolder(async (folder) => {
+    const hosts = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const host = "apply.orchard-lane.example";
+        const appId = yield* confirmApplicationSite(
+          "https://jobs.example.com/8",
+          host,
+          ORCHARD_FORM,
+        );
+        const runId = yield* startRun(appId, "codex");
+        const other = "https://apply.orchard-lane.example/jobs/98/apply";
+        yield* proposeRoute(runId, { kind: "employer_site", url: other, evidence: "Another." });
+        yield* askSite(runId, host);
+        yield* moveApplication(appId, "applied");
+        yield* answerSite(appId, { domain: host, confirmed: false });
+        return yield* confirmedHosts(appId);
+      }),
+    );
+    assert.deepEqual(hosts, ["apply.orchard-lane.example"]);
+  }));
+
 void test("an application whose card the person never confirmed has no confirmed form", () =>
   inFolder(async (folder) => {
     const form = await run(
