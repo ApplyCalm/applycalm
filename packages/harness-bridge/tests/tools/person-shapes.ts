@@ -121,6 +121,12 @@ export const PERSON_QUESTIONS = [
   "Passport details\n1— Number",
   "Passport details\n1‐ Number",
   "جواز السفر\nأ— الرقم",
+  "Passport details\n1\u2043 Number",
+  "Passport details\n\u25AA\uFE0F Number",
+  "Passport details\n\u2611\uFE0F Number",
+  "جواز السفر\n\u2190 الرقم",
+  "جواز السفر\n\u25C4 الرقم",
+  "جواز السفر\n\u2B05\uFE0F الرقم",
 ];
 
 // Made-up questions whether the person holds a bank account, which ask nothing more.
@@ -143,6 +149,7 @@ export const WORK_HISTORY = [
   "Employer: Kestrel Travel\nTitle: Engineer\nStart date: 2030-02\nEnd date: 2032-05",
   "Project: Atlas\nRole: Lead\nNumber of users: 4,000",
   "1. Employer: Kestrel Travel\n2. Title: Engineer\n• Start date: 2030-02\n• Driver's licence: Yes",
+  "Managed the client's account.\nNumber: 12",
 ];
 
 // Made-up drafts, each with a line for a field only the person fills.
