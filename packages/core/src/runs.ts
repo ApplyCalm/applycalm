@@ -341,7 +341,8 @@ const askShown = (application: number, domain: string) =>
 /**
  * Keeps the person's answer to the waiting site ask of `application`, about `domain`, the host its
  * card showed. Only a yes confirms the host, for this application only. A no withdraws the route
- * that named it, since the agent looks again. Either way the agent works on (ARCHITECTURE §5).
+ * that named it, since the agent looks again, and the host if a yes confirmed it before, as the
+ * person's last word on a site counts. Either way the agent works on (ARCHITECTURE §5).
  */
 export const answerSite = (
   application: number,
@@ -359,6 +360,11 @@ export const answerSite = (
           confirmed_at: happened,
         };
         yield* sql`INSERT OR IGNORE INTO confirmed_sites ${sql.insert(row)}`;
+      } else {
+        yield* sql`
+          DELETE FROM confirmed_sites
+          WHERE application_id = ${application} AND domain = ${open.ask.domain}
+        `;
       }
       yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);
       if (!confirmed) yield* changeApplication(application, { route: null, apply_url: null });

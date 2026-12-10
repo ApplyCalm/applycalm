@@ -280,6 +280,22 @@ void test("Not this site keeps the answer, confirms nothing and withdraws the ro
     });
   }));
 
+void test("Not this site on a host the person confirmed before unconfirms it for that application only", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await started(folder);
+    const other = await started(folder);
+    for (const each of [{ application, runId }, other]) {
+      await atTime(folder, NOW, proposeRoute(each.runId, ON_SITE));
+      await atTime(folder, NOW, askSite(each.runId, HOST));
+      await atTime(folder, NOW, answerSite(each.application, { domain: HOST, confirmed: true }));
+    }
+    await atTime(folder, NOW + MINUTE, proposeRoute(runId, ON_SITE));
+    await atTime(folder, NOW + MINUTE, askSite(runId, HOST));
+    await atTime(folder, NOW + MINUTE, answerSite(application, { domain: HOST, confirmed: false }));
+    assert.deepEqual(await run(storageLayer(folder), confirmedHosts(application)), []);
+    assert.deepEqual(await run(storageLayer(folder), confirmedHosts(other.application)), [HOST]);
+  }));
+
 void test("Not this site after the person moved the application out of work withdraws the route, and the move stays", () =>
   inFolder(async (folder) => {
     const { application, runId } = await started(folder);
