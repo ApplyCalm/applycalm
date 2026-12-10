@@ -130,6 +130,8 @@ export const PERSON_QUESTIONS = [
   "Your card details!\nNumber",
   "Your card details!\nExpiry date",
   "Please enter your bank account details below.\nNumber",
+  'Passport details: "No.?"?',
+  'Passport details\n"No.?".',
 ];
 
 // Made-up questions whether the person holds a bank account, which ask nothing more.
@@ -268,4 +270,6 @@ export const PERSON_DRAFTS = [
   { question: "Your details", draft: '"Card details".\nExpiry date: ' },
   { question: "Your details", draft: "جواز السفر\nأ— الرقم: " },
   { question: "Your details", draft: "Passport details\n1— Number: " },
+  { question: "Your details", draft: 'Passport\n"No.?"?: ' },
+  { question: "Your details", draft: 'Driver\'s license\n"No.?"?: ' },
 ];
