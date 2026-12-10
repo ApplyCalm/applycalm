@@ -131,6 +131,28 @@ const PERSON_QUESTIONS = [
   "Card details: Expiry date (format: MM - YY)",
   "Passport details\nPlease enter as shown\nNumber",
   "جواز السفر\nكما يظهر في الوثيقة\nالرقم",
+  "Passport details: Number?.",
+  "جواز السفر: الرقم؟.",
+  "Passport details: Number (format: 9 digits (letters allowed))",
+  "Passport details: Number (format: (9) digits)",
+  "Passport details: Number: ____",
+  "Payment method (Card): Number (format: 16 digits)",
+  "طريقة الدفع (البطاقة): الرقم (الصيغة: 16 رقم)",
+  "Do you have a bank account\u0301and\u0301IBAN?",
+  "Do you have a bank account \u0301IBAN?",
+  "Passport details\nNumber?",
+  "Passport details\nNumber [9 digits]",
+  "Card details\nExpiry date?",
+  "Passport details: Number / Issuing country",
+  "Passport details: Number - 9 digits",
+  "جواز السفر: الرقم / تاريخ الإصدار",
+  "Passport details: Number:",
+  "Card details: Expiry date:",
+  "جواز السفر: الرقم:",
+  "Passport details: No.:",
+  "Passport details - Number:",
+  "Passport details: Number: *",
+  "Passport details: Number!.",
 ];
 // Made-up questions whether the person holds a bank account, which ask nothing more.
 const HELD_QUESTIONS = [
@@ -144,6 +166,17 @@ const HELD_QUESTIONS = [
   "Do you have a bank account? (select one)",
   "هل لديك حسابٌ بنكيّ؟",
   "هل لـديك حساب بنكي؟",
+];
+
+// Made-up drafts of a work history, whose filled labels name no group of the labels after them.
+const WORK_HISTORY = [
+  "Passport services: application review\nEmployer: Kestrel Travel\nStart date: February 2032\nTeam size:\nNumber: 4",
+  "Place of birth: Cairo\nDate: 2026-03-01",
+  "Employer: First National Bank: Mobile Team\nBranch: London\nNumber: 4",
+  "Employer: North Star Bank (https://northstar.example)\nStart date: March 2030\nName: Rana Haddad",
+  "Food bank: City Harvest\nBranch: North London\nCode: TypeScript and Go",
+  "Northwind Bank: 2019–2021\nRole: Teller\nBranch: Riverside",
+  "Account: Contoso (key client)\nNumber: 3 projects delivered",
 ];
 
 void test("a question for a government ID, a date of birth, bank details or a password is refused with no card, as is one whether the person holds one that goes on, and a field's name under its group's, while one that asks only whether the person has a bank account is asked", () =>
@@ -167,11 +200,12 @@ void test("a question for a government ID, a date of birth, bank details or a pa
         draft: "Highlights:\n- Built the bank account checks for new customers",
       },
       { question: "Do you have a bank account in Ireland?", draft: "Yes, with Monzo" },
+      ...WORK_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
     ]) {
       const held = await call(server, "ac_ask_user", ask);
       assert.equal(held?.isError, false, ask.question);
     }
-    assert.equal(asked(), 12);
+    assert.equal(asked(), 12 + WORK_HISTORY.length);
   }));
 
 void test("a draft that asks for a government ID, a date of birth, bank details or a password, or leaves a line for one, is refused with no card, and the agent asks again without it", () =>
@@ -194,6 +228,16 @@ void test("a draft that asks for a government ID, a date of birth, bank details 
       { question: "Passport", draft: "Number: format: 9 digits" },
       { question: "Passport", draft: "1: Number: " },
       { question: "Your details", draft: "جواز السفر:\nالرقم: " },
+      { question: "Additional details", draft: "Passport details\nNumber: ____" },
+      {
+        question: "Your details",
+        draft:
+          "Passport details:\nFull name: Rana Haddad\nNationality: British\nCountry of issue: United Kingdom\nIssue date: 2021-05-01\nNumber: ",
+      },
+      { question: "Your details", draft: "Passport details:\nNumber?: " },
+      { question: "Your details", draft: "Passport details: Number - 9 digits: " },
+      { question: "Your details", draft: "**Passport details**\nNumber: " },
+      { question: "Your details", draft: "Card details\nNumber: \nExpiry date: \nName: " },
       {
         question: "Do you have a bank account in Ireland?",
         draft: "Yes. Please also type your IBAN here.",
