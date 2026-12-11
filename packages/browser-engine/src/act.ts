@@ -3,10 +3,11 @@
 // rule 28).
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
-import type { ElementHandle, Page } from "playwright-core";
+import type { ElementHandle, Frame, Page } from "playwright-core";
 import { controlOf } from "./control.ts";
 import type { Seen } from "./elements.ts";
 import { type Act, type ActRefusal, decideAct, type Element as Control } from "./guard/act.ts";
+import { onConfirmedSite } from "./guard/site.ts";
 import { withElement } from "./links.ts";
 import { postsRefused } from "./posts.ts";
 import { asAgent } from "./presses.ts";
@@ -43,6 +44,8 @@ export type ActResult =
   | { readonly refused: ActRefusal | EngineRefusal | "persons_tab" }
   /** The tab goes to the person, with the reason of ARCHITECTURE §4.3. */
   | { readonly handoff: "button_needs_human" | "site_not_confirmed" }
+  /** A field in a frame off the site goes to the person, and the page holding the frame is on it. */
+  | { readonly handoff: "site_not_confirmed"; readonly pageConfirmed: true }
   /** The act happened, and its page then sent its form to a new window, which the tab refused. */
   | { readonly handoff: "button_needs_human"; readonly pagePosted: true }
   /** Playwright's words for why the act did not happen, such as a field that never showed. */
@@ -183,6 +186,21 @@ interface OnElement {
   readonly ended: AbortSignal;
 }
 
+/**
+ * The tab goes to the person for `reason`. A field refused in a frame says when the page holding
+ * the frame is on a confirmed site, as the agent may then ask about that page's own fields.
+ */
+function handedOver(
+  reason: "button_needs_human" | "site_not_confirmed",
+  frame: Frame,
+  confirmedSites: readonly string[],
+): ActResult {
+  const framed = reason === "site_not_confirmed" && frame.parentFrame() !== null;
+  return framed && onConfirmedSite(frame.page().url(), confirmedSites)
+    ? { handoff: reason, pageConfirmed: true }
+    : { handoff: reason };
+}
+
 async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActResult> {
   const frame = await element.ownerFrame();
   if (frame === null) return { refused: "unknown_element" };
@@ -195,7 +213,7 @@ async function actOnElement(element: ElementHandle, on: OnElement): Promise<ActR
     applicationFolder: on.folder,
   });
   if (decision.verdict === "refuse") return { refused: decision.reason };
-  if (decision.verdict === "handoff") return { handoff: decision.reason };
+  if (decision.verdict === "handoff") return handedOver(decision.reason, frame, on.confirmedSites);
   stillAtWork(on.ended);
   return perform(element, control, on.act, on.ended).catch((cause: unknown) =>
     failedAct(cause, on.folder),

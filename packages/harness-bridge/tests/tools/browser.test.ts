@@ -6,6 +6,7 @@ import {
   actHandoff,
   actRefusal,
   BrowserToolkit,
+  frameHandoff,
   moveRefusal,
   readRefusal,
 } from "../../src/tools/browser.ts";
@@ -22,14 +23,20 @@ void test("a field only the person fills names ac_handoff only to a turn that ha
 });
 
 // A fill turn has no site card to ask with, so the fields of a page or frame on a site the person
-// has not confirmed are kept empty and asked nothing of, and the tab goes to the person once the
+// has not confirmed get nothing and are asked nothing of, and the tab goes to the person once the
 // rest is filled (§4.4).
 void test("an act given to the person names ac_handoff only to a turn that has it", () => {
-  // The agent reads no frame's address, so it names the fields, and fills the others first.
+  // The agent reads no site, so it asks of a page only once a value of its went in there.
   assert.match(
     actHandoff("site_not_confirmed", true),
-    /^That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it\. Leave every field of that page or frame empty and ask no question for any of them\. A read does not show a frame's site, so ask none either for a field in any other frame\. Go on filling the application form outside that page or frame as your task says\. ApplyCalm checks each field's site as you fill it\. When that field is in a frame, ask every question still to ask about the fields in no frame, and end your turn when you asked any this turn\. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and that the fields of that page or frame are on a site they have not confirmed\. When another of those fields is in a frame, tell the person it may be on such a site too\. Then end your turn\.$/,
+    /^That field is on a page of a site the person has not confirmed for the application, or in a frame of such a page, so ApplyCalm puts nothing in it\. Put nothing in any field of that page or its frames, and ask no question for any of them\. Go on filling the application form outside that page as your task says\. ApplyCalm checks each field's site as you fill it\. Ask every question still to ask about the fields in no frame of another page, once ApplyCalm has put a value of yours in a field of that page after this refusal\. A read does not show a frame's site, so ask none for a field in a frame\. End your turn when you asked any question this turn\. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and that ApplyCalm refused that page as on a site they have not confirmed\. When a field you leave to them is in a frame of another page, tell them it may be on such a site too\. Then end your turn\.$/,
   );
+  // A field in a frame of a page on the site: the agent may ask of that page's own fields.
+  assert.match(
+    frameHandoff(true),
+    /^That field is in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it\. The page that holds that frame is on a site they confirmed\. Put nothing in any field of that frame\. A read does not show a frame's site, so ask no question for a field in any frame\. Go on filling the application form outside that frame as your task says\. ApplyCalm checks each field's site as you fill it\. Ask every question still to ask about the page's fields in no frame\. End your turn when you asked any question this turn\. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and that ApplyCalm refused the fields of that frame as on a site they have not confirmed\. When a field you leave to them is in a different frame, tell them it may be on such a site too\. Then end your turn\.$/,
+  );
+  assert.equal(frameHandoff(false), actHandoff("site_not_confirmed", false));
   assert.doesNotMatch(actHandoff("site_not_confirmed", false), /ac_handoff/);
   assert.match(actHandoff("button_needs_human", true), /Call ac_handoff with button_needs_human/);
   assert.doesNotMatch(actHandoff("button_needs_human", false), /ac_handoff/);
