@@ -91,6 +91,11 @@ void test("a downloads folder whose files or bytes are taken, or a disk left too
       await noRoom(file, application, { ...roomier, free: Number.MAX_SAFE_INTEGER }),
       "disk",
     );
+    // The bytes the downloads still coming may yet take count against the disk too.
+    assert.equal(
+      await noRoom(file, application, { ...roomier, free: 0 }, Number.MAX_SAFE_INTEGER),
+      "disk",
+    );
   }));
 
 void test("a page's name for a file keeps only its last part, so the file stays in downloads", () => {
