@@ -283,4 +283,52 @@ void test("a file opened in the tab before any turn used it is not kept", LIMIT,
   }
 });
 
+/** The page a tab of `app` shows at `address`, as the DevTools connection sees it. */
+function pageAt(app: { readonly page: Page }, address: string): Page {
+  const pages = app.page
+    .context()
+    .browser()
+    ?.contexts()
+    .flatMap((context) => context.pages());
+  const tab = pages?.find((candidate) => candidate.url() === address);
+  if (tab === undefined) throw new Error(`No page of the app shows ${address}`);
+  return tab;
+}
+
+void test(
+  "a download whose tab closed before it came is cancelled, with nothing logged and nothing left coming",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("downloads-tab-gone");
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    try {
+      const { page } = app;
+      const links = forms.pageUrl("popups");
+      await openInTab(page, say, links);
+      await shown(page.getByRole("button", { name: "Orchard Lane links" }), { timeout: STEP_MS });
+      const tab = pageAt(app, links);
+      const opened = tab.waitForEvent("popup", { timeout: STEP_MS });
+      await tab.evaluate(() => window.open("/account") !== null);
+      const child = await opened;
+      await child.waitForLoadState("domcontentloaded", { timeout: STEP_MS });
+      await child.evaluate(() => {
+        const link = Object.assign(document.createElement("a"), {
+          href: "/held.bin",
+          download: "",
+        });
+        document.body.append(link);
+        link.click();
+      });
+      await forms.heldAsked;
+      const closed = child.waitForEvent("close", { timeout: STEP_MS });
+      await child.evaluate(() => window.close());
+      await closed;
+      await forms.letHeldGo();
+      assert.deepEqual(stillComing(userData), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

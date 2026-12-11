@@ -26,6 +26,10 @@ export interface FormServer {
   readonly requests: readonly FormRequest[];
   /** Makes the page at `address`, its query too, answer 410 from now on, as a closed posting. */
   readonly closePosting: (address: string) => void;
+  /** Gives when a page asked for /held.bin, whose answer waits for `letHeldGo`. */
+  readonly heldAsked: Promise<void>;
+  /** Starts the held /held.bin as a file it never ends, and gives when its connection closed. */
+  readonly letHeldGo: () => Promise<void>;
   readonly close: () => Promise<void>;
 }
 
@@ -213,6 +217,27 @@ function sendLarge(response: ServerResponse): void {
   more();
 }
 
+/** A download whose answer waits for the test, which then starts a file it never ends. */
+function heldDownload() {
+  const asked = Promise.withResolvers<ServerResponse>();
+  return {
+    /** Holds `response` when `path` is /held.bin, and gives whether it is. */
+    answers: (path: string, response: ServerResponse): boolean => {
+      if (path === "/held.bin") asked.resolve(response);
+      return path === "/held.bin";
+    },
+    heldAsked: asked.promise.then(() => undefined),
+    letHeldGo: async () => {
+      const answer = await asked.promise;
+      const closed = new Promise<void>((resolve) => answer.once("close", () => resolve()));
+      const attachment = { "content-disposition": 'attachment; filename="held.bin"' };
+      answer.writeHead(200, { "content-type": "application/octet-stream", ...attachment });
+      answer.write(Buffer.alloc(1000));
+      await closed;
+    },
+  };
+}
+
 /**
  * Answers a form sent to /unanswered or /moved-unanswered, once its body has come, with bytes that
  * are not HTTP, which Chromium refuses without asking again, so the tab hears no answer. Gives
@@ -293,9 +318,10 @@ const sitesAt = (port: number) => ({
 export async function startFormServer(): Promise<FormServer> {
   const pages = await readPages();
   const requests: FormRequest[] = [];
-  const held: { parsing?: ServerResponse; next?: ServerResponse } = {};
+  const parsed: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const closed = new Set<string>();
   const gone = await movesThenGone();
+  const held = heldDownload();
   // Each place gets its address once the servers listen, before any page is asked for.
   const places = { ...sitesAt(0), nowhere: "", advert: "", gone: gone.address };
   const server = createServer((request, response) => {
@@ -307,21 +333,22 @@ export async function startFormServer(): Promise<FormServer> {
     const page = method === "GET" ? pages.get(path) : undefined;
     if (answerAlike(path, response, port) || answerLate(path, response, pages)) return;
     if (answerNothing(path, request) || answerMovesNowhere(path, response, places.nowhere)) return;
+    if (held.answers(path, response)) return;
     // The old page ends once the next one is asked for, and the next one is answered only once
     // the old page is parsed, so the old page's events come while the next page loads.
     if (path === "/parsing") {
-      held.parsing = response.writeHead(200, HTML);
-      held.parsing.write(PARSING);
+      parsed.parsing = response.writeHead(200, HTML);
+      parsed.parsing.write(PARSING);
       return;
     }
     if (path === "/after-parsing") {
-      held.next = response;
-      held.parsing?.end("</p>");
+      parsed.next = response;
+      parsed.parsing?.end("</p>");
       return;
     }
     if (path === "/parsed") {
       response.writeHead(204).end();
-      held.next?.writeHead(200, HTML).end(AFTER_PARSING);
+      parsed.next?.writeHead(200, HTML).end(AFTER_PARSING);
       return;
     }
     if (closed.has(path + search)) response.writeHead(410).end();
@@ -342,6 +369,8 @@ export async function startFormServer(): Promise<FormServer> {
       const posting = new URL(address);
       closed.add(posting.pathname + posting.search);
     },
+    heldAsked: held.heldAsked,
+    letHeldGo: held.letHeldGo,
     close: () =>
       new Promise((resolve) => {
         if (gone.server.listening) gone.server.close();

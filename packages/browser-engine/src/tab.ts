@@ -133,17 +133,18 @@ const watching = new WeakMap<WebContents, FormWatch>();
  * Saves the download `item` of `from` where its tab places it (ARCHITECTURE §4.5). Any other
  * download is cancelled, so no Save dialog opens. A placement that throws cancels it too.
  */
-function place(event: Event, item: DownloadItem, from: WebContents): void {
+function place(event: Event, item: DownloadItem, from: WebContents | null): void {
   let placed: DownloadPlace | undefined;
   try {
     const stop = () => item.cancel();
-    const download = {
-      name: item.getFilename(),
-      tabId: from.id,
-      total: item.getTotalBytes(),
-      stop,
-    };
-    placed = placing.get(from)?.(download);
+    // A download whose tab closed before it came has no tab (Electron's Session::OnDownloadCreated).
+    if (from !== null)
+      placed = placing.get(from)?.({
+        name: item.getFilename(),
+        tabId: from.id,
+        total: item.getTotalBytes(),
+        stop,
+      });
   } finally {
     if (placed === undefined) event.preventDefault();
   }
