@@ -3,7 +3,7 @@
 import type { WebContents } from "electron";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { elementsOf, type Seen } from "./elements.ts";
-import { frameWatchOf } from "./frames.ts";
+import { type FrameWatch, frameWatchOf } from "./frames.ts";
 import { lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { linksOf } from "./links.ts";
 import { childrenOf } from "./child-tabs.ts";
@@ -181,7 +181,9 @@ const unfound = (cause: unknown) => {
  * though a page cannot read a frame from another site.
  */
 async function offWeb(addresses: readonly string[], resolve: Resolve): Promise<boolean> {
-  const judged = addresses.map((address) => onPublicWeb(address, resolve).catch(unfound));
+  const judged = [...new Set(addresses)].map((address) =>
+    onPublicWeb(address, resolve).catch(unfound),
+  );
   return (await Promise.all(judged)).includes(false);
 }
 
@@ -192,10 +194,30 @@ const framesOf = (tab: Page) =>
     .map((frame) => frame.url())
     .join("\n");
 
-/** What a read judges the page's frames by: where their hosts lead, and the documents they commit. */
+/**
+ * What a read judges the page's frames by: where their hosts lead, the documents they commit, and
+ * the tab's own address, which is where its load failed while Chromium shows its page for that.
+ */
 interface Watching {
   readonly resolve: Resolve;
   readonly commits: () => number;
+  readonly address: () => string;
+}
+
+const watchingOf = (page: WebContents, frames: FrameWatch): Watching => ({
+  resolve: resolverOf(page.session),
+  commits: frames.commits,
+  address: () => page.getURL(),
+});
+
+/** Tells whether a frame of `tab` went from now, which may leave its address list as it was. */
+function framesGoing(tab: Page) {
+  let went = false;
+  const go = () => {
+    went = true;
+  };
+  tab.on("framedetached", go);
+  return { went: () => went, stop: () => tab.off("framedetached", go) };
 }
 
 /**
@@ -207,14 +229,17 @@ async function readOnce(
   tab: Page,
   theirs: Set<string>,
   watching: Watching,
+  went: () => boolean,
 ): Promise<Read | undefined> {
   const frames = framesOf(tab);
   const commits = watching.commits();
   // A frame may leave and come back while the page is read, which its address alone hides.
-  const changed = () => framesOf(tab) !== frames || watching.commits() !== commits;
-  // No frame moves or commits a document by the read's end, so it held only those judged here.
-  if (await offWeb(frames.split("\n"), watching.resolve))
-    return { result: { refused: "not_public" }, links: new Map() };
+  const changed = () => framesOf(tab) !== frames || watching.commits() !== commits || went();
+  // No frame moves, goes or commits a document by the read's end, so it held only those judged.
+  const off = await offWeb([...frames.split("\n"), watching.address()], watching.resolve);
+  // A frame that moved meanwhile may be the one whose lookup failed, so the page is read again.
+  if (changed()) return undefined;
+  if (off) return { result: { refused: "not_public" }, links: new Map() };
   const shown = await tab.ariaSnapshot({ mode: "ai" });
   if (changed()) return undefined;
   // A lookup in a frame that went fails, and then the page is read again.
@@ -254,7 +279,9 @@ async function readStill(
   left: number,
 ): Promise<Read> {
   if (left === 0) return { result: { refused: "page_changed" }, links: new Map() };
-  return (await readOnce(tab, theirs, watching)) ?? readStill(tab, theirs, watching, left - 1);
+  const going = framesGoing(tab);
+  const read = await readOnce(tab, theirs, watching, going.went).finally(going.stop);
+  return read ?? readStill(tab, theirs, watching, left - 1);
 }
 
 /** How long a read waits for the page, as T3 Code's snapshot waits 10 s (Questions 29). */
@@ -344,7 +371,7 @@ export function pageReaderFor(
   const closed = () => closing.signal.aborted;
   const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
-  const watching = { resolve: resolverOf(page.session), commits: frames.commits };
+  const watching = watchingOf(page, frames);
   const read = async (late: Late): Promise<SnapshotResult | undefined> => {
     await document.wait();
     await frames.wait(limit, closing.signal);

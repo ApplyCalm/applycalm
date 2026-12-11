@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- A made-up employer's careers page whose own script sends the tab on as it loads, to an address
+     of this computer where nothing listens, before the page is parsed, as a script that never
+     comes holds it. The server writes that address in place of {{nowhere}}. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Careers at Orchard Lane, moving</title>
+    <script>
+      location.href = "{{nowhere}}";
+    </script>
+    <script src="/never"></script>
+  </head>
+  <body>
+    <h1>Careers at Orchard Lane</h1>
+  </body>
+</html>

@@ -40,6 +40,7 @@ const PAGES = {
   employer: {},
   "employer-inside": {},
   "employer-quiet": {},
+  "employer-leaves": {},
   "employer-proxied": {},
   slow: {},
   links: {},
@@ -140,6 +141,9 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A link that leads on to a host of the person's own network, which tests map to this server.
   else if (path === "/to-intranet")
     response.writeHead(302, { location: `http://intranet.example:${port}/greenhouse` }).end();
+  // A link that leads on to an address of a scheme the tab does not open.
+  else if (path === "/to-mail")
+    response.writeHead(302, { location: "mailto:jobs@orchard-lane.example" }).end();
   // A form's site that moves it on, which Chromium sends again, body and all, to the new address.
   else if (path === "/moves") response.writeHead(307, { location: "/moved-unanswered" }).end();
   else if (path === "/moves-on") response.writeHead(307, { location: "/applications" }).end();
