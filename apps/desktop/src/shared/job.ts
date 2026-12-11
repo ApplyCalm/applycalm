@@ -1,5 +1,6 @@
 // The run a job link starts, as the page shows it, and what the page sends about it (ARCHITECTURE
 // §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
+import { DownloadWhy } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
 import { SENT_MAX } from "./sent-job.ts";
@@ -245,6 +246,7 @@ export const FeedEventSchema = Schema.Union([
     kind: Schema.Literal("download"),
     file: Schema.String,
     kept: Schema.Boolean,
+    why: Schema.optionalKey(DownloadWhy),
     ...at,
   }),
   /**

@@ -1,4 +1,5 @@
 // The shapes of the preview's made-up data. Step 7 replaces them with the app's own records.
+import type { DownloadWhy } from "@applycalm/core/run-events";
 import type { Money } from "../format.ts";
 
 /** Text the agent wrote, in the person's language. */
@@ -175,9 +176,16 @@ export type FeedItem =
     }
   /**
    * A file a page of the tab downloaded: the name it was kept under in the application's
-   * `downloads` folder, or the page's name for it when it was not kept (ARCHITECTURE §4.5).
+   * `downloads` folder, or the page's name for it when it was not kept, with why when a limit
+   * stopped it (ARCHITECTURE §4.5).
    */
-  | { readonly kind: "download"; readonly at: Date; readonly file: string; readonly kept: boolean }
+  | {
+      readonly kind: "download";
+      readonly at: Date;
+      readonly file: string;
+      readonly kept: boolean;
+      readonly why?: DownloadWhy;
+    }
   /** The run ended before its work was done. */
   | { readonly kind: "ended"; readonly at: Date; readonly reason: RunEnd }
   /**

@@ -1,6 +1,13 @@
 import { ChevronDown, CircleSlash, FileDown, FileX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { DownloadWhy } from "@applycalm/core/run-events";
+import {
+  DOWNLOAD_MEGABYTES,
+  DOWNLOADS_A_LAUNCH,
+  DOWNLOADS_AT_ONCE,
+} from "../../shared/download-limits.ts";
+import { count, megabytes } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { Application, FeedItem } from "../preview/model.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
@@ -36,16 +43,26 @@ function Closed({ item }: { readonly item: Extract<FeedItem, { kind: "closed" }>
   );
 }
 
-/** A file a page of the tab downloaded, kept in the application's folder or not. */
+/** A file a page of the tab downloaded, kept in the application's folder or not, and why not. */
 function Downloaded({ item }: { readonly item: Extract<FeedItem, { kind: "download" }> }) {
   const { t } = useTranslation();
+  const language = useLanguage();
+  // The words for a download a limit stopped, by the limit (ARCHITECTURE §4.5).
+  const stopped: Record<DownloadWhy, string> = {
+    tooLarge: t("feed.downloadTooLarge", { size: megabytes(DOWNLOAD_MEGABYTES, language) }),
+    displaced: t("feed.downloadDisplaced", { atOnce: count(DOWNLOADS_AT_ONCE, language) }),
+    full: t("feed.downloadsFull"),
+    disk: t("feed.downloadDiskFull"),
+    tooMany: t("feed.downloadsTooMany", { most: count(DOWNLOADS_A_LAUNCH, language) }),
+  };
+  const notKept = item.why === undefined ? t("feed.notDownloaded") : stopped[item.why];
   return (
     <p className="flex items-baseline gap-2 text-small">
       <When at={item.at} />
       <Icon icon={item.kept ? FileDown : FileX} className="mt-0.5 self-start text-ink-muted" />
       {/* The name goes to its own line before it is cut, as it is what the person looks for. */}
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-        <span>{item.kept ? t("feed.downloaded") : t("feed.notDownloaded")}</span>
+        <span>{item.kept ? t("feed.downloaded") : notKept}</span>
         <bdi className="min-w-0 break-words text-ink-muted">{item.file}</bdi>
       </span>
     </p>
