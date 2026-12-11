@@ -16,8 +16,8 @@ import {
   type ExportResult,
   SiteIdSchema,
 } from "../shared/settings-info.ts";
-import { accountUse, envFor } from "./codex-accounts.ts";
-import { probeCodexOverview, runCodexSignIn } from "./codex-settings.ts";
+import { accountEnv } from "./codex-accounts.ts";
+import { homeChangedOverview, probeCodexOverview, runCodexSignIn } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
@@ -42,10 +42,9 @@ export interface SettingsInfoServices {
   readonly signIns: CodexSignIns;
 }
 
-/** Codex's environment in `account`'s home, or in the person's own when null. */
-function envOf(services: SettingsInfoServices, account: CodexAccountRef) {
-  return envFor(services.codexEnv, accountUse(services.data, services.settings(), account).home);
-}
+/** Codex's environment in `account`'s home, the person's own when null, checked just before use. */
+const envOf = (services: SettingsInfoServices, account: CodexAccountRef) =>
+  accountEnv(services.data, services.settings(), account, services.codexEnv);
 
 /** The Codex Settings and the runs use: the path the person set, or the one ApplyCalm finds. */
 function codexConfig(services: SettingsInfoServices) {
@@ -91,10 +90,13 @@ function serveCodexSignIn(
   window.once("closed", signIns.cancel);
   handle(window, CHANNELS.cancelCodexSignIn, Schema.Undefined, signIns.cancel);
   handle(window, CHANNELS.signInCodex, CodexAccountRefSchema, async (account) => {
-    const outcome = await signIns.run(account, (signal, offer) =>
-      runCodexSignIn({
+    const outcome = await signIns.run(account, async (signal, offer) => {
+      // A home that changed since it was added gets no sign-in, and its page says why.
+      const env = await envOf(services, account);
+      if (env === undefined) return "failed";
+      return runCodexSignIn({
         binaryPath: codexConfig(services).binaryPath,
-        env: envOf(services, account),
+        env,
         runsDir: services.runsDir,
         // A page that did not open leaves the sign-in waiting, for the person to copy its link.
         openBrowser: (link) =>
@@ -108,8 +110,8 @@ function serveCodexSignIn(
             },
           }),
         signal,
-      }),
-    );
+      });
+    });
     if (outcome !== "signedIn") return { kind: outcome } satisfies CodexSignInResult;
     return { kind: "signedIn", overview: await overview(account) } satisfies CodexSignInResult;
   });
@@ -118,9 +120,10 @@ function serveCodexSignIn(
 function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices): void {
   const inspecting = oneAtATime();
   const overview = (account: CodexAccountRef) =>
-    inspecting.inTurn(() => {
+    inspecting.inTurn(async () => {
       const cfg = codexConfig(services);
-      const env = envOf(services, account);
+      const env = await envOf(services, account);
+      if (env === undefined) return homeChangedOverview(cfg);
       return probeCodexOverview({ ...cfg, env, runsDir: services.runsDir });
     });
 

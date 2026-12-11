@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { chmod, mkdir, realpath, rm, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
+import { Data } from "effect";
 import {
   type CodexAccount,
   type CodexAccountAdd,
@@ -13,8 +14,10 @@ import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { isMissing, isNotFolder } from "./file-errors.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 
+const accountsFolder = (data: string) => join(data, "codex-accounts");
+
 /** One folder per account in ApplyCalm's data folder: the home it made, and the provider confirmed. */
-const accountFolder = (data: string, id: string) => join(data, "codex-accounts", id);
+const accountFolder = (data: string, id: string) => join(accountsFolder(data), id);
 
 const madeHome = (data: string, id: string) => join(accountFolder(data, id), "home");
 
@@ -68,6 +71,17 @@ export function envFor(
   return home === undefined ? env : { ...env, CODEX_HOME: home };
 }
 
+/** Codex's environment in the home of the account `id`, or undefined when that home no longer holds. */
+export async function accountEnv(
+  data: string,
+  settings: Settings,
+  id: string | null,
+  env: Readonly<Record<string, string>>,
+): Promise<Readonly<Record<string, string>> | undefined> {
+  const { home } = accountUse(data, settings, id);
+  return (await homeHolds(data, home)) ? envFor(env, home) : undefined;
+}
+
 /** Makes `folder` readable by the person alone, as mkdir's mode reaches only a folder it makes. */
 async function makePrivate(folder: string): Promise<void> {
   await mkdir(folder, { recursive: true, mode: 0o700 });
@@ -90,30 +104,83 @@ const within = (folder: string, path: string) => {
   return rest === "" || !(rest === ".." || rest.startsWith(`..${sep}`) || isAbsolute(rest));
 };
 
+/** Who runs ApplyCalm. Windows gives no owner or mode here, so `personal` passes its folders. */
+export interface Person {
+  readonly platform: NodeJS.Platform;
+  readonly uid: number;
+  readonly gid: number;
+}
+
+const personNow = (): Person => ({
+  platform: process.platform,
+  uid: process.getuid?.() ?? -1,
+  gid: process.getgid?.() ?? -1,
+});
+
+/** Whether a folder is the person's alone: theirs, and no one else may write in it. */
+export function personal(
+  folder: { readonly mode: number; readonly uid: number; readonly gid: number },
+  person: Person,
+): boolean {
+  if (person.platform === "win32") return true;
+  if (folder.uid !== person.uid || (folder.mode & 0o002) !== 0) return false;
+  // Every person on a Mac is in the group staff, so a folder that group may write in is shared.
+  const groupWrites = (folder.mode & 0o020) !== 0;
+  return !groupWrites || (person.platform !== "darwin" && folder.gid === person.gid);
+}
+
+type HomeProblem = "noFolder" | "inData" | "shared";
+
+/** The real path of the folder `path` names as a home, or what keeps it from being one. */
+async function namedHome(
+  data: string,
+  path: string,
+): Promise<{ readonly real: string } | { readonly problem: HomeProblem }> {
+  const real = isAbsolute(path) ? await realFolder(path) : undefined;
+  if (real === undefined) return { problem: "noFolder" };
+  if (within(await realpath(data), real)) return { problem: "inData" };
+  if (!personal(await stat(real), personNow())) return { problem: "shared" };
+  return { real };
+}
+
+/** A named home is no longer the private folder added, so Codex did not start in it. */
+export class CodexHomeChanged extends Data.TaggedError("CodexHomeChanged")<{
+  readonly home: string;
+}> {}
+
+/**
+ * Whether Codex may start in `home` now. A home the person named must still be the folder added:
+ * its real path, outside ApplyCalm's data folder, and theirs alone. The homes ApplyCalm made, in
+ * its own data folder, and the person's own Codex need no check.
+ */
+export async function homeHolds(data: string, home: string | undefined): Promise<boolean> {
+  if (home === undefined || within(accountsFolder(data), home)) return true;
+  // A home that cannot be read cannot be shown to hold, so Codex does not start in it.
+  const named = await namedHome(data, home).catch(() => undefined);
+  return named !== undefined && "real" in named && named.real === home;
+}
+
 export type MadeAccount =
   | { readonly kind: "made"; readonly account: CodexAccount }
-  | { readonly kind: "noFolder" }
-  | { readonly kind: "inData" };
+  | { readonly kind: HomeProblem };
 
 /**
  * Makes an account's folder in ApplyCalm's data folder. With no home named, ApplyCalm makes it one
  * there, readable by the person alone. A named home must be a folder already, used as it is,
- * outside ApplyCalm's data folder, where Remove deletes account folders and Export copies files.
+ * outside ApplyCalm's data folder, where Remove deletes account folders and Export copies files,
+ * and the person's alone, as Codex keeps the account's sign-in there. It is kept by its real path.
  */
 export async function makeAccount(data: string, request: CodexAccountAdd): Promise<MadeAccount> {
-  const home = request.home?.trim();
-  if (home !== undefined) {
-    const real = isAbsolute(home) ? await realFolder(home) : undefined;
-    if (real === undefined) return { kind: "noFolder" };
-    if (within(await realpath(data), real)) return { kind: "inData" };
-  }
+  const typed = request.home?.trim();
+  const named = typed === undefined ? undefined : await namedHome(data, typed);
+  if (named !== undefined && "problem" in named) return { kind: named.problem };
   const id = `codex-${randomUUID()}`;
   await makePrivate(accountFolder(data, id));
-  if (home === undefined) await makePrivate(madeHome(data, id));
+  if (named === undefined) await makePrivate(madeHome(data, id));
   const account: CodexAccount = {
     id,
     name: request.name.trim(),
-    ...(home === undefined ? {} : { home }),
+    ...(named === undefined ? {} : { home: named.real }),
   };
   return { kind: "made", account };
 }

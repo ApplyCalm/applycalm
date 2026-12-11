@@ -85,8 +85,8 @@ export interface ProbeOverviewInput {
 }
 
 function emptyOverview(
-  input: ProbeOverviewInput,
-  state: "missing" | "error",
+  input: Pick<ProbeOverviewInput, "configuredPath" | "selectedModel">,
+  state: "missing" | "error" | "homeChanged",
   binaryPath: string | null,
   version: string,
 ): CodexOverview {
@@ -136,6 +136,11 @@ async function readVersionLine(
 }
 
 /** Runs a live Codex probe (binary path, version, sign-in status, and models) for Settings. */
+/** The overview of an account whose named home changed since it was added, read with no Codex. */
+export const homeChangedOverview = (
+  input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
+) => emptyOverview(input, "homeChanged", input.binaryPath, "");
+
 export async function probeCodexOverview(input: ProbeOverviewInput): Promise<CodexOverview> {
   const { binaryPath } = input;
   if (binaryPath === null) return emptyOverview(input, "missing", null, "");

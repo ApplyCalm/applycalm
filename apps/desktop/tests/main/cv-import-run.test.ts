@@ -9,6 +9,7 @@ import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/p
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
+import { CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { findEntries, reasonOf } from "../../src/main/cv-import-run.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -146,6 +147,7 @@ void test("each way Codex can refuse a run has a reason the page can show", () =
   assert.equal(reasonOf(new ProviderNotConfirmed({ name: null, address: "x" })), "provider");
   assert.equal(reasonOf(new ServerNameTaken({ name: "applycalm" })), "serverName");
   assert.equal(reasonOf(new CodexGone({ message: "Codex stopped" })), "stopped");
+  assert.equal(reasonOf(new CodexHomeChanged({ home: "/made-up/side" })), "homeChanged");
 });
 
 void test("an error that is not Codex's is the app's own, and rises", () => {

@@ -17,6 +17,7 @@ import { type ImportFileText, importTurn } from "@applycalm/harness-bridge/tools
 import { startImportTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Exit, Fiber, Result } from "effect";
 import type { RefusedReason } from "../shared/import.ts";
+import { CodexHomeChanged } from "./codex-accounts.ts";
 
 export type FindOutcome =
   | { readonly kind: "found"; readonly proposal: ImportProposal }
@@ -35,6 +36,7 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
   [CodexSignedOut, "signedOut"],
   [ProviderNotConfirmed, "provider"],
   [ServerNameTaken, "serverName"],
+  [CodexHomeChanged, "homeChanged"],
   [CodexGone, "stopped"],
   [CodexRefused, "stopped"],
   [CatalogUnread, "stopped"],

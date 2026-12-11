@@ -66,7 +66,7 @@ export const LoadedSettingsSchema = Schema.Struct({
   setAside: Schema.optionalKey(Schema.String),
 });
 
-/** What Add account made: the account and the settings that list it, or no folder at the home named. */
+/** What Add account made: the account and the settings that list it, or why the home named is none. */
 export const CodexAccountAddedSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("added"),
@@ -75,6 +75,7 @@ export const CodexAccountAddedSchema = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("noFolder") }),
   Schema.Struct({ kind: Schema.Literal("inData") }),
+  Schema.Struct({ kind: Schema.Literal("shared") }),
 ]);
 export type CodexAccountAdded = typeof CodexAccountAddedSchema.Type;
 export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAddedSchema);

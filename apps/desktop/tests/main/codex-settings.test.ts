@@ -18,6 +18,7 @@ import { Effect, Fiber } from "effect";
 import {
   bundledCatalog,
   chooseActiveModel,
+  homeChangedOverview,
   probeCodexOverview,
   runCodexSignIn,
   runnableModels,
@@ -98,6 +99,19 @@ function plantFailingCodex(name: string, stderr: string): string {
   chmodSync(path, 0o755);
   return path;
 }
+
+void test("an account whose named home changed shows so, with no sign-in and no models", () => {
+  const changed = homeChangedOverview({
+    binaryPath: "/made-up/bin/codex",
+    configuredPath: null,
+    selectedModel: "gpt-6.2-sol",
+  });
+  assert.equal(changed.state, "homeChanged");
+  assert.equal(changed.binaryPath, "/made-up/bin/codex");
+  assert.equal(changed.signedIn, false);
+  assert.equal(changed.accountKind, null);
+  assert.deepEqual(changed.models, []);
+});
 
 void test("probeCodexOverview says files are missing when Codex says its platform package is", async () => {
   const runsDir = join(root, "runs");

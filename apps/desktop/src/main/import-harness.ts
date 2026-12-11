@@ -14,7 +14,7 @@ import {
 } from "@applycalm/harness-bridge/fake-harness";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { Effect, Schema } from "effect";
-import { envFor } from "./codex-accounts.ts";
+import { CodexHomeChanged, envFor } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 
 const Calls = Schema.Array(FakeCallSchema);
@@ -185,13 +185,51 @@ export interface HarnessCallbacks {
   readonly quitting?: AbortSignal | undefined;
   /** Reads Settings' Codex choice for each run. */
   readonly codex?: (() => CodexChoice) | undefined;
+  /** Whether Codex may start in an account's home now, asked before each turn (§3.4). */
+  readonly homeHolds?: ((home: string) => Promise<boolean>) | undefined;
+}
+
+/** Starts no turn, Codex's or a test build's scripted one, in a home that no longer holds. */
+function homeChecked(
+  harness: Harness<unknown>,
+  home: string | undefined,
+  holds: HarnessCallbacks["homeHolds"],
+): Harness<unknown> {
+  if (home === undefined || holds === undefined) return harness;
+  const first = <A>(run: () => Effect.Effect<A, unknown>) =>
+    Effect.flatMap(
+      Effect.promise(() => holds(home)),
+      (held) => (held ? run() : Effect.fail(new CodexHomeChanged({ home }))),
+    );
+  return {
+    runTurn: (turn) => first(() => harness.runTurn(turn)),
+    runSearch: (turn) => first(() => harness.runSearch(turn)),
+  };
+}
+
+/** The Codex `choice` names, in the home it names, or none when it names no program. */
+function codexOf(
+  env: Readonly<Record<string, string>>,
+  choice: CodexChoice | undefined,
+  confirmed: ConfirmedProvider | undefined,
+  ownSetup: boolean,
+): Harness<unknown> {
+  const program = choice?.program?.trim() ?? "";
+  if (choice === undefined || program === "") return noCodex;
+  return codexHarness({
+    program,
+    env: envFor(env, choice.home),
+    ownSetup,
+    ...chosenSetup(choice),
+    ...(confirmed === undefined ? {} : { confirmedProvider: confirmed }),
+  });
 }
 
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
  * `told` and each call's reply to `heard`, otherwise the Codex Settings finds, and none when it
- * finds none, with the home and traits `picked` names when given. `ownSetup` defaults to false so
- * callers such as CV import always stay locked down.
+ * finds none, with the home and traits `picked` names when given, and none in a home that no
+ * longer holds. `ownSetup` defaults to false so callers such as CV import always stay locked down.
  */
 export function importHarness(
   turns: readonly [FakeTurn, ...FakeTurn[]] | undefined,
@@ -203,35 +241,27 @@ export function importHarness(
   picked?: PickedCodex,
 ) => Harness<unknown> {
   let made = 0;
+  const nextFake = (fakes: readonly [FakeTurn, ...FakeTurn[]]) => {
+    const turn = fakes[Math.min(made, fakes.length - 1)] ?? fakes[0];
+    made += 1;
+    const { calls, endsWhen, stopsWhen, ...end } = turn;
+    const cue =
+      endsWhen === undefined
+        ? {}
+        : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
+    const hold =
+      stopsWhen === undefined ? {} : { halted: () => fileOrQuit(stopsWhen, callbacks.quitting) };
+    return fakeHarness(calls, { ...end, ...cue, ...hold }, callbacks.told, callbacks.heard);
+  };
   return (confirmed, ownSetup = false, picked) => {
-    if (turns !== undefined) {
-      const turn = turns[Math.min(made, turns.length - 1)] ?? turns[0];
-      made += 1;
-      const { calls, endsWhen, stopsWhen, ...end } = turn;
-      const cue =
-        endsWhen === undefined
-          ? {}
-          : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
-      const hold =
-        stopsWhen === undefined ? {} : { halted: () => fileOrQuit(stopsWhen, callbacks.quitting) };
-      return fakeHarness(calls, { ...end, ...cue, ...hold }, callbacks.told, callbacks.heard);
-    }
-    const provider = confirmed === undefined ? {} : { confirmedProvider: confirmed };
     const settings = callbacks.codex?.();
     // An application's pick names its own home, undefined for the person's own, and its traits.
-    const overrides =
+    const choice =
       settings === undefined || picked === undefined
         ? settings
         : { ...picked, program: settings.program };
-    const program = overrides?.program?.trim() ?? "";
-    if (overrides === undefined || program === "") return noCodex;
-    const accountEnv = envFor(env, overrides.home);
-    return codexHarness({
-      program,
-      env: accountEnv,
-      ownSetup,
-      ...chosenSetup(overrides),
-      ...provider,
-    });
+    const harness =
+      turns === undefined ? codexOf(env, choice, confirmed, ownSetup) : nextFake(turns);
+    return homeChecked(harness, choice?.home, callbacks.homeHolds);
   };
 }
