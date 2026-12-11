@@ -3,11 +3,12 @@
 // page sends on there and a read of the page it reached, a move sent on to an address there where
 // nothing answers and a read of the page Chromium shows for it, a move a page's own script sends
 // on there, to an address where nothing listens and to one that answers with no page, a page that
-// sends the tab on 150 times and one that first sends it there, a page reached through 19
-// redirects that sends the tab through 19 more, a redirect the tab stops, a move to the public web from a page there still loading,
-// a read of a page that frames a page from there, and a read of a page that frames one from a host
-// only a proxy reaches. The form server's own sites are the local ones allowed, and it is the
-// proxy. A page whose frames reached no host at all is read.
+// sends the tab on 150 times, one that first sends it there and one that last does, a page
+// reached through 19 redirects that sends the tab through 19 more, a redirect the tab stops, a
+// move to the public web from a page there still loading, a read of a page that frames a page
+// from there, and a read of a page that frames one from a host only a proxy reaches. The form
+// server's own sites are the local ones allowed, and it is the proxy. A page whose frames reached
+// no host at all is read.
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
@@ -51,10 +52,12 @@ async function sentOff(reader: PageReader, tab: WebContents, page: string) {
   moved.push(await move(new URL("/employer-sends-on", page).href));
   const keptOn = new URL(tab.getURL()).pathname;
   // A page that sends the tab on more times than a move notes fails as a load sent on too often
-  // does, unless a time it noted was off the public web.
+  // does, unless a time it noted was off the public web, wherever the times it did not note led.
   const bounced = [await move(new URL("/employer-bounces", page).href)];
   await loaded(tab);
   bounced.push(await move(new URL("/employer-bounces-inside", page).href));
+  await loaded(tab);
+  bounced.push(await move(new URL("/employer-bounces-late", page).href));
   await loaded(tab);
   // A page reached through as many redirects as one load may follow, whose script sends the tab
   // through as many more, is opened.
