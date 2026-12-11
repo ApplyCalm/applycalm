@@ -21,7 +21,15 @@ import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { registerChildTab } from "./child-tabs.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { frameWatchOf } from "./frames.ts";
-import { type Answer, cancelForm, type FormWatch, followForms, holdForm, passes } from "./held.ts";
+import {
+  type Answer,
+  cancelForm,
+  type FormWatch,
+  followForms,
+  holdForm,
+  movedOff,
+  passes,
+} from "./held.ts";
 import { refusePost } from "./posts.ts";
 import { carryPress, mayPost, watchPresses } from "./presses.ts";
 import { tabOwners } from "./tab-owners.ts";
@@ -188,11 +196,13 @@ const FORM_PLACES: readonly string[] = ["mainFrame", "subFrame", "object"];
  */
 function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   const form = details.method === "POST" && FORM_PLACES.includes(details.resourceType);
-  if (!form || passes(details.id)) return answer({ cancel: false });
+  if (!form || passes(details.id, details.url)) return answer({ cancel: false });
+  // A form Send it let go that its site moves to another site goes there only on a Send it for it.
+  const moved = movedOff(details.id);
   const page = details.webContents;
   if (page === undefined) return answer({ cancel: true });
   const sender = senderOf(page, details);
-  const pressed = sender !== undefined && mayPost(sender, Date.now());
+  const pressed = !moved && sender !== undefined && mayPost(sender, Date.now());
   if (!refusedOpening(page, details) && pressed) return answer({ cancel: false });
   refusePost(sender ?? page);
   const watch = watching.get(page);
