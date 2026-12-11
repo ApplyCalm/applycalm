@@ -1,37 +1,53 @@
-// Another connection to the store in the same process, as the app's main process holds several.
+// Other connections to the store in the same process, as the app's main process holds several.
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { Effect, Exit } from "effect";
+import { Effect, Exit, Fiber, Scheduler } from "effect";
 import { keepPictures, type SentPicture } from "../src/attachments.ts";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { run } from "./folder.ts";
 
-/** What the other connection's writes did while it wrote. */
+/** What another connection's writes did while it wrote. */
 export interface Alongside {
   readonly writes: number;
   readonly failed: readonly unknown[];
 }
 
 /**
- * Writes to `application` from another connection at each turn of the event loop, with no wait,
- * so a write that meets the store held fails at once, where the app's own would hold the process
- * for 5 s. The stop it gives ends the writing after one more turn and says what the writes did.
+ * A connection that writes to `application` with no wait, so a write that meets the store held
+ * fails at once, where the app's own would hold the process for 5 s.
  */
-const writingAlongside = (folder: string, application: number) => {
+const otherConnection = (folder: string, application: number) => {
   const other = new DatabaseSync(join(folder, DATABASE_FILE));
   other.exec("PRAGMA busy_timeout = 0");
   const update = other.prepare("UPDATE applications SET location = ? WHERE id = ?");
   const failed: unknown[] = [];
   let writes = 0;
+  return {
+    write: () => {
+      try {
+        update.run("Lisbon", application);
+        writes += 1;
+      } catch (error) {
+        failed.push(error);
+      }
+    },
+    close: (): Alongside => {
+      other.close();
+      return { writes, failed };
+    },
+  };
+};
+
+/**
+ * Writes to `application` from another connection at each turn of the event loop. The stop it
+ * gives ends the writing after one more turn and says what the writes did.
+ */
+const writingAlongside = (folder: string, application: number) => {
+  const other = otherConnection(folder, application);
   let writing = true;
   const turn = () => {
     if (!writing) return;
-    try {
-      update.run("Lisbon", application);
-      writes += 1;
-    } catch (error) {
-      failed.push(error);
-    }
+    other.write();
     setImmediate(turn);
   };
   setImmediate(turn);
@@ -39,15 +55,15 @@ const writingAlongside = (folder: string, application: number) => {
     new Promise<Alongside>((done) => {
       setImmediate(() => {
         writing = false;
-        other.close();
-        done({ writes, failed });
+        done(other.close());
       });
     });
 };
 
 /**
- * Keeps `text` with `pictures` for `application` while another connection writes, and says
- * whether they were kept and what the writes did.
+ * Keeps `text` with `pictures` for `application` while another connection writes at each turn of
+ * the event loop and another at each turn of a second fiber, and says whether they were kept and
+ * what each one's writes did.
  */
 export const keptAlongside = (
   folder: string,
@@ -59,7 +75,18 @@ export const keptAlongside = (
     storageLayer(folder),
     Effect.gen(function* () {
       const stop = writingAlongside(folder, application);
-      const kept = yield* Effect.exit(keepPictures(folder, application, text, pictures));
-      return { kept: Exit.isSuccess(kept), ...(yield* Effect.promise(stop)) };
+      const other = otherConnection(folder, application);
+      const writer = yield* Effect.forkChild(
+        Effect.forever(Effect.andThen(Effect.sync(other.write), Effect.yieldNow)),
+      );
+      // The keeping fiber lets the others in at each step it may, as one that spent its budget of
+      // steps before the transaction would.
+      const keeping = keepPictures(folder, application, text, pictures).pipe(
+        Effect.provideService(Scheduler.MaxOpsBeforeYield, 1),
+      );
+      const kept = yield* Effect.exit(keeping);
+      yield* Fiber.interrupt(writer);
+      const loop = yield* Effect.promise(stop);
+      return { kept: Exit.isSuccess(kept), loop, fiber: other.close() };
     }),
   );

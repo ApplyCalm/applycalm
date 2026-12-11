@@ -2,10 +2,10 @@
 // composer takes them (docs/T3_FEATURES.md §3). A picture goes to the AI provider, so one is kept,
 // and a turn is told of one, only once the job, its route and its site are ready: no turn before
 // the person confirmed the site reads one (PROGRESS, Questions 68).
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Data, Effect, Option, Schema } from "effect";
+import { Data, Effect, Option, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { statusOf } from "./applications.ts";
 import { readyForCv } from "./fit.ts";
@@ -18,7 +18,7 @@ import {
   PICTURES_BYTES_MAX,
   PICTURES_MAX,
 } from "./picture-kind.ts";
-import { isMissing, writePrivateFileSync } from "./private-file.ts";
+import { isMissing, removeFilesSync, writePrivateFileSync } from "./private-file.ts";
 
 /** A picture as the person sent it. Its name says nothing of what it is. */
 export interface SentPicture {
@@ -135,10 +135,12 @@ export const keepPictures = (
     });
     // A message that is not kept leaves no file of its pictures. They go while the transaction
     // still holds the store, so the next message, which takes the same ids, writes after them.
-    const undo = Effect.sync(() => {
-      for (const file of written) rmSync(file, { force: true });
-    });
-    return yield* sql.withTransaction(keeping.pipe(Effect.onError(() => undo)));
+    const undo = Effect.sync(() => removeFilesSync(written));
+    // No other fiber runs from its start to its end, as one let in once this fiber's budget of
+    // steps ran out could write on another connection.
+    return yield* sql
+      .withTransaction(keeping.pipe(Effect.onError(() => undo)))
+      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
   });
 
 const Row = Schema.Struct({ id: Schema.Int, name: Schema.String, kind: PictureKind });
