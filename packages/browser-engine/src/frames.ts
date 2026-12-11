@@ -12,6 +12,8 @@ interface Start {
 export interface FrameWatch {
   /** Waits until no frame is on its way, for `limit` milliseconds at most, or until `cancel`. */
   readonly wait: (limit: number, cancel: AbortSignal) => Promise<void>;
+  /** How many documents the page's frames have committed since the watch began. */
+  readonly commits: () => number;
 }
 
 const watches = new WeakMap<WebContents, FrameWatch>();
@@ -41,6 +43,7 @@ function forgetRemoved(page: WebContents, coming: Set<number>): void {
 function followFrames(page: WebContents): FrameWatch {
   const coming = new Set<number>();
   const waiting = new Set<() => void>();
+  let commits = 0;
   const settle = () => {
     forgetRemoved(page, coming);
     if (coming.size > 0) return;
@@ -62,8 +65,10 @@ function followFrames(page: WebContents): FrameWatch {
   });
   page.on(
     "did-frame-navigate",
-    (...navigated: [unknown, string, number, string, boolean, number, number]) =>
-      ended(navigated[4], navigated[5], navigated[6]),
+    (...navigated: [unknown, string, number, string, boolean, number, number]) => {
+      commits += 1;
+      ended(navigated[4], navigated[5], navigated[6]);
+    },
   );
   page.on(
     "did-fail-load",
@@ -76,6 +81,7 @@ function followFrames(page: WebContents): FrameWatch {
     settle();
   });
   return {
+    commits: () => commits,
     wait: async (limit, cancel) => {
       settle();
       if (coming.size === 0 || cancel.aborted) return;

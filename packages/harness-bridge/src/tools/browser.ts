@@ -108,7 +108,7 @@ const NAVIGATE_REFUSALS = {
     "The page asks to stay, as a page with changes not yet saved does, so the tab stays on it.",
   persons_tab: PERSONS_TAB,
   not_public:
-    "That address, or the page it led to, is on this computer or on the person's own network, so ApplyCalm neither opens nor reads it for you. Open the job link or another page.",
+    "That address, or the page it led to, is on this computer or on the person's own network, so ApplyCalm neither opens nor reads it for you. When it was the job link, tell the person so and end your turn. Otherwise open the job link or another page.",
 } as const;
 
 const ACT_REFUSALS = {
