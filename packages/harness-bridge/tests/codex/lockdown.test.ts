@@ -160,14 +160,48 @@ void test("a search thread keeps the lockdown, with Codex's own web search live,
   const { config: search, ...searchStart } = searchThreadStart(thread);
   assert.deepEqual(searchStart, lockedStart);
   assert.equal(locked.web_search, "disabled");
-  assert.ok("mcp_servers.applycalm" in locked);
-  const shared = Object.entries(locked).filter(([key]) => key !== "mcp_servers.applycalm");
-  assert.deepEqual(search, {
-    ...Object.fromEntries(shared),
+  const { mcp_servers: lockedServers, ...shared } = locked;
+  const { mcp_servers: searchServers, ...searchRest } = search;
+  assert.ok("applycalm" in lockedServers);
+  const { applycalm: _ours, ...theirs } = lockedServers;
+  assert.deepEqual(searchServers, theirs);
+  assert.deepEqual(searchRest, {
+    ...shared,
     web_search: "live",
     "features.standalone_web_search": true,
     include_environment_context: false,
     "tools.web_search": false,
   });
   assert.equal("include_environment_context" in locked, false);
+});
+
+// Codex reads each dot of a setting's key as a step into a table, so a person's server named
+// "made.up" would stay on if its name went into a key. Each name goes into the table whole.
+void test("a server whose name holds a dot, a quote, a backslash or Arabic letters is turned off whole", () => {
+  const names = ["made.up", 'made"up', "made\\up", "خادم.تجريبي"];
+  const thread = {
+    cwd: "/run",
+    model: "made-up-model",
+    prompt: "made-up prompt",
+    compactPrompt: "made-up compact prompt",
+    setup: servers(names),
+  };
+  const server = { url: "http://127.0.0.1:1/mcp", authorization: "made-up", toolTimeoutSec: 60 };
+  const off = Object.fromEntries(names.map((name) => [name, { enabled: false }]));
+  const ours = {
+    url: server.url,
+    http_headers: { Authorization: server.authorization },
+    tool_timeout_sec: server.toolTimeoutSec,
+    omit_tools_from: ["code_mode", "deferred"],
+  };
+  const locked: Readonly<Record<string, unknown>> = lockedThreadStart({ ...thread, server }).config;
+  const search: Readonly<Record<string, unknown>> = searchThreadStart(thread).config;
+  for (const config of [locked, search]) {
+    assert.deepEqual(
+      Object.keys(config).filter((key) => key.startsWith("mcp_servers.")),
+      [],
+    );
+  }
+  assert.deepEqual(locked["mcp_servers"], { ...off, applycalm: ours });
+  assert.deepEqual(search["mcp_servers"], off);
 });

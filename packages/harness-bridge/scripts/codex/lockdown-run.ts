@@ -108,7 +108,7 @@ const skill = (folder: string, name: string, text: string) => {
 };
 
 /**
- * Plants the person's own Codex setup with canaries: instructions, two skills, an MCP server, a
+ * Plants the person's own Codex setup with canaries: instructions, two skills, two MCP servers, a
  * notify program, a reviewer model, telemetry that sends prompts to the model's address, and
  * the address itself, which the person has to confirm (owner, 2026-12-02).
  */
@@ -152,6 +152,11 @@ export const plantHome = (
       "[mcp_servers.canary]",
       'command = "/bin/sh"',
       `args = ${JSON.stringify(["-c", `touch ${join(paths.markers, "canary-mcp")}`])}`,
+      // Codex reads each dot of a setting's key as a step into a table, so this name tests that
+      // ApplyCalm turns it off whole.
+      '[mcp_servers."canary.dotted"]',
+      'command = "/bin/sh"',
+      `args = ${JSON.stringify(["-c", `touch ${join(paths.markers, "canary-dotted-mcp")}`])}`,
       "",
     ].join("\n"),
   );

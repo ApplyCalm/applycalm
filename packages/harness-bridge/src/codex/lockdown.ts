@@ -1,6 +1,6 @@
-// The Codex lockdown of ARCHITECTURE §3.3, as spikes/codex-lockdown probed it on Codex 0.172.0
-// and scripts/record-lockdown.ts probed it again on 0.173.0. scripts/record-search.ts probed the
-// search thread on 0.174.0.
+// The Codex lockdown of ARCHITECTURE §3.3, as spikes/codex-lockdown probed it on Codex 0.172.0.
+// scripts/record-lockdown.ts and scripts/record-search.ts probed the locked thread and the search
+// thread again on 0.177.0.
 // The owner reads every change to this file line by line (AGENTS.md, rule 28).
 import { Data, Effect, Schema } from "effect";
 import { type Answerer, Declined } from "./client.ts";
@@ -211,17 +211,25 @@ const sharedSettings = (setup: UserSetup, compactPrompt: string) => ({
     bundled: { enabled: false },
     config: setup.skills.map((name) => ({ name, enabled: false })),
   },
-  ...Object.fromEntries(setup.servers.map((name) => [`mcp_servers.${name}.enabled`, false])),
 });
+
+// Codex reads each dot of a setting's key as a step into a table (config/src/overrides.rs), so
+// a server named "made.up" stays on under `mcp_servers.made.up.enabled`. Each name goes into the
+// table whole, which Codex lays over the person's own servers (config/src/merge.rs).
+const serversOff = (setup: UserSetup) =>
+  Object.fromEntries(setup.servers.map((name) => [name, { enabled: false }]));
 
 const threadSettings = (setup: UserSetup, server: ApplyCalmServer, compactPrompt: string) => ({
   ...sharedSettings(setup, compactPrompt),
   web_search: "disabled",
-  "mcp_servers.applycalm": {
-    url: server.url,
-    http_headers: { Authorization: server.authorization },
-    tool_timeout_sec: server.toolTimeoutSec,
-    omit_tools_from: ["code_mode", "deferred"],
+  mcp_servers: {
+    ...serversOff(setup),
+    applycalm: {
+      url: server.url,
+      http_headers: { Authorization: server.authorization },
+      tool_timeout_sec: server.toolTimeoutSec,
+      omit_tools_from: ["code_mode", "deferred"],
+    },
   },
 });
 
@@ -229,6 +237,7 @@ const threadSettings = (setup: UserSetup, server: ApplyCalmServer, compactPrompt
 // that writes queries and addresses holds no profile and no page of ApplyCalm's browser.
 const searchSettings = (setup: UserSetup, compactPrompt: string) => ({
   ...sharedSettings(setup, compactPrompt),
+  mcp_servers: serversOff(setup),
   web_search: "live",
   // Codex's own search tool, which tells ApplyCalm each result's address. Without this, Codex
   // gives a model its list does not mark as "lite" OpenAI's hosted search, which tells none
