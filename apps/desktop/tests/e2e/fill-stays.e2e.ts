@@ -8,7 +8,7 @@ import type { Locator } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
-import { handoff, read, SUMMARY, tabPage, turnsIn } from "./fill-steps.ts";
+import { handoff, read, SUMMARY, tabPage, turnsIn, type } from "./fill-steps.ts";
 import { closed, counted, fieldOf, openFind } from "./find-steps.ts";
 import { heard, send, siteCard, untilKind } from "./job-steps.ts";
 import { axeFindings } from "./measure.ts";
@@ -34,6 +34,12 @@ const LEFT =
   "The form goes on at a site you have not confirmed. Open it yourself if it is the employer's.";
 const OFF_SITE_REFUSAL =
   "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
+
+// The employer's careers page frames the board's form from localhost, a host the person does not
+// confirm, so a field there is the person's (layer 6).
+const EMPLOYER = forms.pageUrl("employer");
+const FRAME_REFUSAL =
+  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Go on with the other fields. When questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and end your turn.";
 
 const toJob = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 const toForm = { name: "ac_browser_navigate", arguments: { target: { kind: "confirmed-form" } } };
@@ -129,6 +135,36 @@ void test(
       assert.equal(refusedWith(offSite), OFF_SITE_REFUSAL);
       assert.equal(openedAt(confirmed), FORM);
       assert.equal(tabPage(app, FORM).url(), FORM);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "while it fills, a field in a frame from a site the person has not confirmed is left to the person",
+  LIMIT,
+  async () => {
+    const turn = {
+      calls: [toJob, read, type("First name *", "Rana"), handoff("site_not_confirmed", LEFT)],
+    };
+    const app = await appWith("fill-stays-frame", "en", turnsIn("en", FORM, [turn]));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      const fit = await toFitCard(page, say, { link: EMPLOYER, form: FORM });
+      await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+      await page
+        .locator("header")
+        .getByRole("button", { name: say("workspace.approveCv") })
+        .click();
+      await untilKind(page, "handoff");
+      const [typed, ...more] = heard(app.userData, "ac_browser_act");
+      assert.deepEqual(more, []);
+      assert.equal(refusedWith(typed), FRAME_REFUSAL);
+      assert.equal(tabPage(app, EMPLOYER).url(), EMPLOYER);
     } finally {
       await app.close();
     }

@@ -18,8 +18,11 @@ void test("a field only the person fills names ac_handoff only to a turn that ha
 // A fill turn has no site card to ask with, so an act on a site the person has not confirmed
 // hands the tab over, as a move there does (ARCHITECTURE §4.4).
 void test("an act given to the person names ac_handoff only to a turn that has it", () => {
-  assert.match(actHandoff("site_not_confirmed", true), /Call ac_handoff with site_not_confirmed/);
-  assert.match(actHandoff("site_not_confirmed", true), /end your turn/);
+  // The agent reads no frame's address, so it names the fields, and fills the others first.
+  assert.match(
+    actHandoff("site_not_confirmed", true),
+    /Go on with the other fields\..*When none is, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and end your turn\./,
+  );
   assert.doesNotMatch(actHandoff("site_not_confirmed", false), /ac_handoff/);
   assert.match(actHandoff("button_needs_human", true), /Call ac_handoff with button_needs_human/);
   assert.doesNotMatch(actHandoff("button_needs_human", false), /ac_handoff/);
