@@ -43,6 +43,8 @@ const PAGES = {
   "employer-leaves": {},
   "employer-sends-on": {},
   "employer-bounces": {},
+  "employer-bounces-inside": {},
+  "employer-hops": {},
   "employer-proxied": {},
   slow: {},
   links: {},
@@ -126,8 +128,21 @@ function listen(server: Server): Promise<number> {
   });
 }
 
+/** A chain of redirects: how many are left, then the page it ends at, the form when it names none. */
+const CHAIN = /^\/redirects\/(\d+)(\/[\w-]+)?$/;
+
+/** Where a chain under /redirects/N sends a load on: to /redirects/N-1, and from 1 to its end. */
+function nextHop(path: string): string | undefined {
+  const [, left, end = "/greenhouse"] = CHAIN.exec(path) ?? [];
+  if (left === undefined) return undefined;
+  return Number(left) > 1
+    ? `/redirects/${Number(left) - 1}${end === "/greenhouse" ? "" : end}`
+    : end;
+}
+
 /** Answers a path whose answer is the same each time, and gives whether `path` is one. */
 function answerAlike(path: string, response: ServerResponse, port: number): boolean {
+  const hop = nextHop(path);
   // The slow page's picture and the never page's form are never answered, so the page never ends
   // loading. The server's close ends the request.
   if (path === "/never") return true;
@@ -146,6 +161,8 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // One that leads on to a page there that never ends loading.
   else if (path === "/to-intranet-news")
     response.writeHead(302, { location: `http://intranet.example:${port}/slow` }).end();
+  // A chain of redirects within the site, as many as its number, that ends at the page it names.
+  else if (hop !== undefined) response.writeHead(302, { location: hop }).end();
   // A link that leads on to an address of a scheme the tab does not open.
   else if (path === "/to-mail")
     response.writeHead(302, { location: "mailto:jobs@orchard-lane.example" }).end();

@@ -46,6 +46,78 @@ void test("an address in a network of this computer's own interfaces is on the p
   for (const ip of outside) assert.equal(inNetworkOf(ip, own), false, ip);
 });
 
+// A tunnel that names every address its own, one wider than a /8, and an address of no network.
+const odd: ReturnType<typeof networkInterfaces> = {
+  tun0: [
+    {
+      address: "10.8.0.2",
+      netmask: "0.0.0.0",
+      family: "IPv4",
+      mac: "02:00:00:00:00:02",
+      internal: false,
+      cidr: "10.8.0.2/0",
+    },
+    {
+      address: "fe80::2",
+      netmask: "::",
+      family: "IPv6",
+      mac: "02:00:00:00:00:02",
+      internal: false,
+      cidr: "fe80::2/0",
+      scopeid: 0,
+    },
+    {
+      address: "100.70.0.9",
+      netmask: "240.0.0.0",
+      family: "IPv4",
+      mac: "02:00:00:00:00:02",
+      internal: false,
+      cidr: "100.70.0.9/4",
+    },
+  ],
+  en1: [
+    {
+      address: "2001:db8:77::5",
+      netmask: "ffff:0:ffff::",
+      family: "IPv6",
+      mac: "02:00:00:00:00:03",
+      internal: false,
+      cidr: null,
+      scopeid: 0,
+    },
+    {
+      address: "198.51.100.37",
+      netmask: "255.255.255.0",
+      family: "IPv4",
+      mac: "02:00:00:00:00:03",
+      internal: false,
+      cidr: "198.51.100.37/24",
+    },
+  ],
+};
+
+void test("an interface's own address counts though its network is unknown or wider than a /8, and an IPv4 network counts by its NAT64 addresses too", () => {
+  const inside = [
+    "10.8.0.2",
+    "fe80::2",
+    "100.70.0.9",
+    "2001:db8:77::5",
+    "198.51.100.80",
+    "64:ff9b::198.51.100.80",
+    "64:ff9b::c633:6425",
+  ];
+  for (const ip of inside) assert.equal(inNetworkOf(ip, odd), true, ip);
+  const outside = [
+    "192.0.2.7",
+    "2001:db8:99::1",
+    "2001:db8:77::6",
+    "100.71.0.9",
+    "64:ff9b::198.51.101.80",
+    "64:ff9b::192.0.2.7",
+  ];
+  for (const ip of outside) assert.equal(inNetworkOf(ip, odd), false, ip);
+});
+
 void test("no address of this computer's own interfaces is public", () => {
   // Each is named by its interface alone, as the address is this computer's own.
   for (const [name, list] of Object.entries(networkInterfaces()))

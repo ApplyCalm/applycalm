@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- A made-up employer's careers page whose own script sends the tab on as it loads, first to a
+     page of the person's own network, then 150 times to pages of the board's site. The server
+     writes those addresses in place of {{inside}} and {{board}}. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Careers at Orchard Lane, bouncing inside</title>
+    <script>
+      location.href = "{{inside}}/greenhouse";
+      for (let time = 1; time <= 150; time += 1)
+        location.href = `{{board}}/greenhouse?time=${time}`;
+    </script>
+  </head>
+  <body>
+    <h1>Careers at Orchard Lane</h1>
+  </body>
+</html>
