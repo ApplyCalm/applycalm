@@ -196,6 +196,7 @@ Now: GitHub Actions has run nothing since 2026-12-07 19:15 UTC, so nothing is pu
 182. Mark in a read each frame on a site not confirmed, and refuse in `ac_ask_user` a question for a field there (rule 28; `site-origin`).
 183. Keep the person's tab when they answer a card after a handover (`site-origin`).
 184. End a move to a part of the same page, such as `#benefits`, when the tab gets there, not at its time limit.
+185. Catch the last step a read's time limit leaves running, and give no tree from a read whose page's document changed meanwhile (`public-only`).
 
 ## Questions
 

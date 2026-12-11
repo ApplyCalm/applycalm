@@ -1,15 +1,57 @@
 // Layer 1 keeps the agent on the public web: no page of this computer or the person's own network.
 import assert from "node:assert/strict";
 import { lookup } from "node:dns/promises";
+import { networkInterfaces } from "node:os";
 import { test } from "node:test";
 import {
   allPublic,
   allowLocalSites,
+  inNetworkOf,
   judgeAddress,
   lookupFailure,
   onPublicWeb,
   publicIp,
 } from "../../src/guard/public.ts";
+
+void test("an address in a network of this computer's own interfaces is on the person's own network", () => {
+  const own: ReturnType<typeof networkInterfaces> = {
+    en0: [
+      {
+        address: "2001:db8:1234:5600::17",
+        netmask: "ffff:ffff:ffff:ffff::",
+        family: "IPv6",
+        mac: "02:00:00:00:00:01",
+        internal: false,
+        cidr: "2001:db8:1234:5600::17/64",
+        scopeid: 0,
+      },
+      {
+        address: "203.0.113.165",
+        netmask: "255.255.255.240",
+        family: "IPv4",
+        mac: "02:00:00:00:00:01",
+        internal: false,
+        cidr: "203.0.113.165/28",
+      },
+    ],
+  };
+  const inside = [
+    "2001:db8:1234:5600::17",
+    "2001:db8:1234:5600::99",
+    "203.0.113.160",
+    "203.0.113.175",
+  ];
+  for (const ip of inside) assert.equal(inNetworkOf(ip, own), true, ip);
+  const outside = ["2001:db8:1234:5601::1", "203.0.113.176", "203.0.113.159", "2001:db8::1"];
+  for (const ip of outside) assert.equal(inNetworkOf(ip, own), false, ip);
+});
+
+void test("no address of this computer's own interfaces is public", () => {
+  // Each is named by its interface alone, as the address is this computer's own.
+  for (const [name, list] of Object.entries(networkInterfaces()))
+    for (const info of list ?? [])
+      assert.equal(publicIp(info.address), false, `${name} ${info.family}`);
+});
 
 void test("an IPv4 address is public unless a special-purpose or multicast block holds it", () => {
   const notPublic = [

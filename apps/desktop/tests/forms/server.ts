@@ -42,6 +42,7 @@ const PAGES = {
   "employer-quiet": {},
   "employer-leaves": {},
   "employer-sends-on": {},
+  "employer-bounces": {},
   "employer-proxied": {},
   slow: {},
   links: {},
@@ -142,6 +143,9 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A link that leads on to a host of the person's own network, which tests map to this server.
   else if (path === "/to-intranet")
     response.writeHead(302, { location: `http://intranet.example:${port}/greenhouse` }).end();
+  // One that leads on to a page there that never ends loading.
+  else if (path === "/to-intranet-news")
+    response.writeHead(302, { location: `http://intranet.example:${port}/slow` }).end();
   // A link that leads on to an address of a scheme the tab does not open.
   else if (path === "/to-mail")
     response.writeHead(302, { location: "mailto:jobs@orchard-lane.example" }).end();

@@ -2,10 +2,11 @@
 // network, by its number and by a name that leads there, a move a page sends on there and a read
 // of the page it reached, a move sent on to an address there where nothing answers and a read of
 // the page Chromium shows for it, a move a page's own script sends on there, to an address where
-// nothing listens and to one that answers with no page, a redirect the tab
-// stops, a read of a page that frames a page from there, and a read of a page that frames one
-// from a host only a proxy reaches. The form server's own sites are the local
-// ones allowed, and it is the proxy. A page whose frames reached no host at all is read.
+// nothing listens and to one that answers with no page, a page that sends the tab on thirty times,
+// a redirect the tab stops, a move to the public web from a page there still loading, a read of a
+// page that frames a page from there, and a read of a page that frames one from a host only a
+// proxy reaches. The form server's own sites are the local ones allowed, and it is the proxy. A
+// page whose frames reached no host at all is read.
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
@@ -42,12 +43,20 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
   moved.push(await move(new URL("/employer-leaves", page).href));
   // Or sends it to an address there that answers with no page, so no load fails.
   moved.push(await move(new URL("/employer-sends-on", page).href));
+  // A page that sends the tab on more times than a load may be sent on fails as that load does.
+  const bounced = await move(new URL("/employer-bounces", page).href);
+  await loaded(tab);
   // A redirect the tab stops sends it nowhere, so the move fails as a stopped one does.
   const stopped = await move(new URL("/to-mail", page).href);
   const sent = await move(new URL("/to-intranet", page).href);
   await loaded(tab);
   const sentTo = tab.getURL();
   const sentRead = await reader.snapshot();
+  // The page there still loads when the agent opens a page of the public web in its place.
+  const away = await move(new URL("/to-intranet-news", page).href);
+  const back = await move(new URL("/greenhouse", page).href);
+  const left = [away, "opened" in back ? new URL(back.opened.address).pathname : back];
+  await loaded(tab);
   await tab.loadURL(new URL("/employer-inside", page).href);
   const framed = [new URL(tab.getURL()).pathname, await reader.snapshot()];
   // The frame's document came, though this computer cannot look up the host it came from.
@@ -63,13 +72,15 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
   return {
     moved,
     failedRead,
+    bounced,
     // Chromium's word for a stopped load depends on which of its events comes first.
     stopped: "failed" in stopped && STOPPED.includes(stopped.failed) ? "failed" : stopped,
     sent: [sent, sentRead],
     sentTo,
+    left,
     framed,
     quiet: "read" in quiet ? quiet.read.title : quiet,
-    // Chromium's page for each failed frame names its host and why it failed, which stay unread.
+    // Electron shows a failed frame as a blank page, so the read names no host that failed.
     quietSays: ["ERR_", "adverts.example", "survey.invalid"].filter(
       (word) => "read" in quiet && quiet.read.tree.includes(word),
     ),
