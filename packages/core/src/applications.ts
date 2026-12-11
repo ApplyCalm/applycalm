@@ -1,8 +1,8 @@
 // The person's applications, one for each job (ARCHITECTURE §6.2; PRD, Journey B).
-import { mkdirSync, renameSync } from "node:fs";
+import { mkdirSync, renameSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { removeFilesSync, writePrivateFileSync } from "./private-file.ts";
-import { Clock, Data, Effect, Option, Schema } from "effect";
+import { Clock, Data, Effect, Option, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 /** Where an application stands, as the PRD's Applications screen names the statuses. */
@@ -192,10 +192,18 @@ const Kept = Schema.Struct({
  * the person typed, as the owner chose on 2026-12-02: its company and role
  * in the table, and its description in job.md in the application's folder in `workspace`, made
  * at the first record. A fit kept before stays. Answers with that folder's path in the workspace.
+ * The row and the files are written in one transaction that waits for nothing (record-job.ts).
  */
 export const recordJob = (workspace: string, id: number, job: JobRecord) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    return yield* sql
+      .withTransaction(keepJob(sql, workspace, id, job))
+      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+  });
+
+const keepJob = (sql: SqlClient.SqlClient, workspace: string, id: number, job: JobRecord) =>
+  Effect.gen(function* () {
     const find = SqlSchema.findOneOption({
       Request: Schema.Int,
       Result: Kept,
@@ -207,8 +215,8 @@ export const recordJob = (workspace: string, id: number, job: JobRecord) =>
     const found = yield* find(id);
     if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
     const { workspaceDir, createdAt } = found.value;
-    // The files are written without a turn of the event loop, so a run's record holds its
-    // transaction for none (record-job.ts).
+    // The files are written without a turn of the event loop, so the transaction holds the
+    // store for none.
     const dir =
       workspaceDir ??
       (yield* Effect.sync(() => makeFolder(workspace, folderName(createdAt, job), id)));
@@ -220,11 +228,20 @@ export const recordJob = (workspace: string, id: number, job: JobRecord) =>
       workspace_dir: dir,
       updated_at: yield* now,
     };
-    // The new job.md takes the old one's place last, so a record that fails leaves it whole.
-    yield* Effect.sync(() => writePrivateFileSync(staged, Buffer.from(jobFile(job)))).pipe(
+    // A folder this record made goes with a failure, so the next record takes its name.
+    const undo = () => {
+      removeFilesSync([staged]);
+      if (workspaceDir === null) rmdirSync(join(workspace, dir));
+    };
+    // A file or a link left at the staged name goes, so the new file is made anew. It takes
+    // job.md's place after the row changes, so a failure before then leaves both as they were.
+    yield* Effect.sync(() => {
+      removeFilesSync([staged]);
+      writePrivateFileSync(staged, Buffer.from(jobFile(job)), "wx");
+    }).pipe(
       Effect.andThen(sql`UPDATE applications SET ${sql.update(columns)} WHERE id = ${id}`),
       Effect.andThen(Effect.sync(() => renameSync(staged, file))),
-      Effect.onError(() => Effect.sync(() => removeFilesSync([staged]))),
+      Effect.onError(() => Effect.sync(undo)),
     );
     return dir;
   });

@@ -34,9 +34,10 @@ export async function writePrivateFile(
 /**
  * As `writePrivateFile`, without leaving the thread, for a write inside a store's transaction:
  * another connection of the process would meet the store held at any turn of the event loop.
+ * With `flag` "wx" it makes `file` new, and fails on any file or link already there.
  */
-export function writePrivateFileSync(file: string, data: Uint8Array): void {
-  const descriptor = openSync(file, "w", PRIVATE_FILE_MODE);
+export function writePrivateFileSync(file: string, data: Uint8Array, flag: "w" | "wx" = "w"): void {
+  const descriptor = openSync(file, flag, PRIVATE_FILE_MODE);
   try {
     fchmodSync(descriptor, PRIVATE_FILE_MODE);
     writeFileSync(descriptor, data);

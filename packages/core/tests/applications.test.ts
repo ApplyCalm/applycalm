@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { inspect } from "node:util";
@@ -205,4 +205,19 @@ void test("a link a search found becomes the link of an application that had non
     assert.deepEqual([links.get(named), links.get(pasted)], [found, KESTREL.sourceUrl]);
     const missing = run(layer, Effect.flip(keepFoundLink(pasted + 1, found)));
     assert.ok((await missing) instanceof ApplicationNotFound);
+  }));
+
+void test("a record whose job file cannot take its place keeps the row as it was", () =>
+  inFolder(async (folder) => {
+    const id = await run(storageLayer(folder), addApplication(UNREAD));
+    const dir = await run(storageLayer(folder), recordJob(folder, id, JOB));
+    // A folder with a file in it, which no file can take the place of.
+    const file = join(folder, dir, "job.md");
+    rmSync(file);
+    mkdirSync(file);
+    writeFileSync(join(file, "notes.md"), "The person's notes");
+    const again = { ...JOB, company: "Willow Row" };
+    await assert.rejects(run(storageLayer(folder), recordJob(folder, id, again)));
+    const [saved] = await run(storageLayer(folder), listApplications);
+    assert.equal(saved?.company, JOB.company);
   }));
