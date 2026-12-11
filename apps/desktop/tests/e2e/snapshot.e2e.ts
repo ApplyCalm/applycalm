@@ -336,6 +336,8 @@ void test(
     assert.deepEqual(board["noSite"], { handoff: "site_not_confirmed" });
     // A card on the employer's host at another port confirms neither the page nor the frame.
     assert.deepEqual(board["otherPort"], { handoff: "site_not_confirmed" });
+    // The form in a frame of a confirmed site's frame, in a page off the site: the page is off it.
+    assert.deepEqual(board["nestedFrame"], { handoff: "site_not_confirmed" });
     assert.match(
       text(board["afterNotConfirmed"]),
       /textbox "First name \*"(?: \[[a-z]+\])* \[ref=f\d+e\d+\]$/m,

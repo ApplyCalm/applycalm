@@ -51,6 +51,8 @@ const PAGES = {
   "employer-bounces-late": {},
   "employer-hops": {},
   "employer-proxied": {},
+  "employer-nested": {},
+  "board-frames": {},
   slow: {},
   links: {},
   based: {},

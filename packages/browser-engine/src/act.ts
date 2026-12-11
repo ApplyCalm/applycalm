@@ -42,7 +42,10 @@ export type ActResult =
   | { readonly acted: true }
   /** `persons_tab`: the tab is the person's, so the act did not run (ARCHITECTURE §4.3). */
   | { readonly refused: ActRefusal | EngineRefusal | "persons_tab" }
-  /** The tab goes to the person, with the reason of ARCHITECTURE §4.3. */
+  /**
+   * The act is the person's, for the reason of ARCHITECTURE §4.3. A fill turn gives them the tab
+   * at once for a button, and at the agent's ac_handoff for a field off the site.
+   */
   | { readonly handoff: "button_needs_human" | "site_not_confirmed" }
   /** A field in a frame off the site goes to the person, and the page holding the frame is on it. */
   | { readonly handoff: "site_not_confirmed"; readonly pageConfirmed: true }
@@ -187,7 +190,7 @@ interface OnElement {
 }
 
 /**
- * The tab goes to the person for `reason`. A field refused in a frame says when the page holding
+ * The act is the person's, for `reason`. A field refused in a frame says when the page holding
  * the frame is on a confirmed site, as the agent may then ask about that page's own fields.
  */
 function handedOver(

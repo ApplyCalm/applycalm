@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: pull request 228 to merge; `site-origin` (Question 76; 2 of 4 ported); and Next 215 to 217 (Questions 72, 74, 75). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: `site-origin` (Question 76; 3 of 4 ported); and Next 215 to 217 (Questions 72, 74, 75). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -193,7 +193,7 @@ Now, each in its own PR: pull request 228 to merge; `site-origin` (Question 76; 
 179. Keep the guard's readings of a group between calls, to read a long question faster (rule 28; `ask-sensitive`).
 180. Done.
 181. Route a fill's first turn to a form framed from another site, and let a confirmed page's about:blank or srcdoc frame take typing (rule 28; `site-origin`).
-182. Mark in a read each page and frame on a site not confirmed, and refuse in `ac_ask_user` a question for a field there (rule 28; `site-origin`).
+182. Mark in a read each page and frame on a site not confirmed, and refuse in `ac_ask_user` a question for a field there, as its words then say (rule 28; `site-origin`).
 183. Keep the person's tab when they answer a card after a handover (`site-origin`).
 184. End a move to a part of the same page, such as `#benefits`, when the tab gets there, not at its time limit.
 185. Catch the last step a read's time limit leaves running, and give no tree from a read whose page's document changed meanwhile (`public-only`).

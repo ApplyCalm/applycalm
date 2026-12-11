@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- A made-up page of the application system's site that frames the form from the employer's own
+     host, 127.0.0.1 on this same port, so the form sits in a frame of another site's frame. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane on the application system</title>
+  </head>
+  <body>
+    <iframe title="Application form" id="form"></iframe>
+    <script>
+      document.getElementById("form").src = `http://127.0.0.1:${location.port}/greenhouse`;
+    </script>
+  </body>
+</html>
