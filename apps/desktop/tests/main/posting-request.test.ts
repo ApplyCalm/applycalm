@@ -2,6 +2,7 @@
 // answer of a real local server counts as. Claude chose these while the owner was away (PROGRESS,
 // Questions 24).
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { createServer as createRawServer } from "node:net";
 import { after, test } from "node:test";
@@ -11,6 +12,8 @@ import { answerOf, publicLookup, requestable } from "../../src/main/posting-requ
 // Made-up data only (AGENTS.md, rule 8).
 const asked: string[] = [];
 const heard: Record<string, unknown>[] = [];
+// When the connection of the last request for each path closed.
+const gone = new Map<string, Promise<unknown>>();
 const ANSWERS: Readonly<Record<string, number>> = {
   "/open": 200,
   "/removed": 404,
@@ -38,6 +41,7 @@ const server = createServer((request, response) => {
   const path = request.url ?? "/";
   asked.push(path);
   heard.push({ ...request.headers });
+  gone.set(path, once(request.socket, "close"));
   // A page that never ends, as a site that streams.
   if (path === "/endless") {
     response.writeHead(200).write("<!doctype html>");
@@ -178,9 +182,14 @@ void test("a 404 or a 410 counts as closed, and a page that opens as open", asyn
   assert.equal(await answerOf(at("/open")), "open");
 });
 
-void test("a page is not read to its end, as its status is the answer", async () => {
-  assert.equal(await answerOf(at("/endless")), "open");
-});
+void test(
+  "a page is not read to its end, as its status is the answer, and its connection closes",
+  { timeout: 5000 },
+  async () => {
+    assert.equal(await answerOf(at("/endless")), "open");
+    await gone.get("/endless");
+  },
+);
 
 void test("any other answer counts as no answer, and a redirect is not followed", async () => {
   const before = asked.length;
