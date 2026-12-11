@@ -26,8 +26,8 @@ import {
   withRun,
 } from "./fill-run.ts";
 import { HELD_QUESTIONS } from "./held-shapes.ts";
-import { ORDINARY_QUESTIONS, PERSON_QUESTIONS, WORK_HISTORY } from "./person-shapes.ts";
-import { PERSON_DRAFTS } from "./person-drafts.ts";
+import { ORDINARY_QUESTIONS, PERSON_QUESTIONS } from "./person-shapes.ts";
+import { ORDINARY_DRAFTS, PERSON_DRAFTS, WORK_HISTORY } from "./person-drafts.ts";
 import {
   CITIES,
   casesOf,
@@ -35,8 +35,10 @@ import {
   fitted,
   MID_STATUS_FORMS,
   NAMED_STATUS_FORMS,
+  PAST_LIMIT_FORMS,
   ROLES,
   STATUS_FORMS,
+  WORDED_STATUS_FORMS,
 } from "./long-forms.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -128,12 +130,13 @@ void slowTest(
         { question: "Do you have a BIC handy?", draft: "Yes" },
         { question: "Do you hold a valid passport? (optional).", draft: "Yes." },
         ...WORK_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
+        ...ORDINARY_DRAFTS,
       ]) {
         const held = await call(server, "ac_ask_user", ask);
         assert.equal(held?.isError, false, ask.question);
       }
       const ordinary = HELD_QUESTIONS.length + ORDINARY_QUESTIONS.length;
-      assert.equal(asked(), ordinary + 4 + WORK_HISTORY.length);
+      assert.equal(asked(), ordinary + 4 + WORK_HISTORY.length + ORDINARY_DRAFTS.length);
     }),
 );
 
@@ -260,6 +263,32 @@ void test("a long form with a bracketed status after a name on each line is aske
 void test("a long form with a status inside each line's label is asked", () =>
   asksLong(MID_STATUS_FORMS));
 
+void test("a long form with words after a status on each line is asked", () =>
+  asksLong(WORDED_STATUS_FORMS));
+
+void test("a draft with many statuses in a row is read in well under a second of the app's own work", () =>
+  withFill(async ({ server, asked }) => {
+    const forms = [
+      {
+        question: "Tell us about ro\u00ADle 1",
+        draft: `${"a".repeat(2640)} b${"(required)".repeat(134)}\u00AD\nx (\nrequired) y`,
+      },
+      {
+        question: "Tell us about role 2",
+        draft: `${"\u3316".repeat(885)} b${"(مطلوب)".repeat(381)}\nx (\nrequired) y`,
+      },
+      { question: "Tell us about role 3", draft: "*".repeat(4000) },
+    ];
+    for (const ask of forms) {
+      const since = process.cpuUsage();
+      const result = await call(server, "ac_ask_user", ask);
+      const { user, system } = process.cpuUsage(since);
+      assert.equal(result?.isError, false, ask.question);
+      assert.ok((user + system) / 1000 < 1_000, `${ask.question}: ${(user + system) / 1000} ms`);
+    }
+    assert.equal(asked(), forms.length);
+  }));
+
 void test("a question whose lines lead to their answers with dots is asked", () =>
   withFill(async ({ server, asked }) => {
     const dots = ".".repeat(60);
@@ -292,6 +321,19 @@ void slowTest(
       assert.equal(asked(), 0);
     }),
 );
+
+void test("a long form with a status on each line that reads past the limit is refused in words of its own", () =>
+  withFill(async ({ server, asked }) => {
+    for (const { question, draft } of PAST_LIMIT_FORMS) {
+      const result = await call(server, "ac_ask_user", {
+        question: question.padEnd(1000),
+        draft: draft.padEnd(4000),
+      });
+      assert.equal(result?.isError, true, question.slice(0, 40));
+      assert.equal(messageOf(result), LONG);
+    }
+    assert.equal(asked(), 0);
+  }));
 
 void test("a question or draft that grows past twice the tool's limits once each letter takes its one form is refused in words of its own", () =>
   withFill(async ({ server, folder, application, asked }) => {

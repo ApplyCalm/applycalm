@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: the later commits of `person-fields` (5 of 5) and `ask-sensitive` (1 of 5), on `person-words`; those of `person-values` with `act-found-fields`, `drawn-check` and `label-control` (reusing Next 178 to 182); and those of `site-origin`. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: the later commits of `person-fields` (5 of 5) and `ask-sensitive` ((2 of 5)), on `person-words`; those of `person-values` with `act-found-fields`, `drawn-check` and `label-control` (reusing Next 178 to 182); and those of `site-origin`. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 

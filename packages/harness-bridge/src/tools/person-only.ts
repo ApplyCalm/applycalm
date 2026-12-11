@@ -1,7 +1,6 @@
 // Whether a question of ac_ask_user, or its draft, asks for a field only the person fills, read
 // as the guard reads a field's words (ARCHITECTURE §3.6). A change here is the owner's to read line
 // by line (AGENTS.md, rule 28).
-import { type FieldWords, isSensitive, ODD_MARKS } from "@applycalm/browser-engine/guard/sensitive";
 import type { QuestionAsk } from "@applycalm/core/questions";
 import { heldOnly, holdsField, opensHeld, type Reader } from "./person-held.ts";
 import {
@@ -16,6 +15,7 @@ import {
   unlisted,
 } from "./person-lines.ts";
 import { bareOf, cutsOf, insidesOf, openAt } from "./person-marks.ts";
+import { type Reading, READ_MS, readerOf, workedSince } from "./person-reading.ts";
 
 /** Why a question is refused: it asks for such a field, its draft does, or it is too long to read. */
 export type Refusal = "question" | "draft" | "long";
@@ -122,51 +122,26 @@ function headsBefore(line: string, [from, to]: readonly [number, number]): strin
   return headingOf(bare).length > 0 ? [bare] : [bare, ...headingOf(line.slice(0, to).trim())];
 }
 
-/** A reader, a check of one field's words, and whether they read past their limit. */
-type Reading = {
-  readonly read: Reader;
-  readonly check: (field: FieldWords) => boolean;
-  readonly over: () => boolean;
-};
-
-// What one reading costs the guard: 300 for each text and each of its characters, and that again
-// for each bracket it holds, as the guard reads each bracket's words too, in the form NFKC gives
-// each sign, as the guard reads "⒜" as "(a)".
-const CALL = 15_000;
-const weightOf = (text: string): number => {
-  const read = text.normalize("NFKC");
-  return (300 + read.length) * (1 + (read.match(/[([{]/gu)?.length ?? 0));
-};
-// The guard reads all of a field's texts twice when one has such marks (sensitive.ts).
-const timesOf = (texts: readonly string[]): number =>
-  texts.some((text) => ODD_MARKS.test(text)) ? 2 : 1;
-// The most units one reading of the guard takes, so the time is read again between readings.
-const RUN_MOST = 2_000_000;
-
-/** `groups` in runs of at most RUN_MOST units by `costOf`, or of one group that costs more. */
-function runsOf(groups: readonly string[], costOf: (group: string) => number): string[][] {
-  const runs: string[][] = [];
-  let run: string[] = [];
-  let units = 0;
-  for (const group of groups) {
-    if (run.length > 0 && units + costOf(group) > RUN_MOST) {
-      runs.push(run);
-      [run, units] = [[], 0];
-    }
-    run.push(group);
-    units += costOf(group);
-  }
-  return run.length === 0 ? runs : [...runs, run];
-}
-// How long a question and its draft are read for, in the work of the thread that reads them
-// (person-read.ts), as the units above miss some ways the guard's work grows.
-const READ_MS = 10_000;
-
-/** The milliseconds this thread worked since `since`. */
-function workedSince(since: NodeJS.CpuUsage): number {
-  const { user, system } = process.threadCpuUsage(since);
-  return (user + system) / 1000;
-}
+// The guard reads a bracket's words only beside a short name, as "Number" under "تفاصيل هذه البطاقة
+// (if any)" (sensitive.ts, `shortNameAsks`), the longest of five words, as "if yes, travel document
+// number", read without its brackets and with a hyphen, a slash, a colon or a star as a space.
+const SHORT_WORDS = 6;
+const isShort = (name: string): boolean =>
+  bareOf(name)
+    .split(/[\s\-‐‑‒–—_/:*]+/u)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word.replaceAll("\u0640", ""))).length <= SHORT_WORDS;
+/** `group` as written, without its brackets or quotes, and as a heading, the forms a group is read in. */
+const groupFormsOf = (group: string): string[] => [
+  group,
+  bareOf(group),
+  group.replaceAll(QUOTED, ""),
+  ...headingOf(group),
+];
+/** The reader of `reading` with the lines `stated` among a short name's groups. */
+const withStated = ({ read, short }: Reading, stated: readonly string[]): Reader =>
+  stated.length === 0
+    ? read
+    : (name, groups) => read(name, short(name) ? [...groups, ...stated] : groups);
 
 /** `group` as a heading without its end marks and quotes, when it has as few words as one. */
 function headingOf(group: string): string[] {
@@ -180,53 +155,6 @@ function headingOf(group: string): string[] {
   // A full stop alone ends a sentence, so it ends a heading only of a name's few words; any other
   // end, as "Card details?", "Your card details…" or "Your card details? (required).", heads.
   return words > HEADING_WORDS || (words > NAME_WORDS && marks === ".") ? [] : [heading];
-}
-
-/**
- * A reader that reads a name under the groups it has not read it under, with and without their
- * brackets, in runs, as the guard reads each group of a field on its own (sensitive.ts,
- * `asksByWords`), each run with a group that has the guard read all twice when one has. Past
- * `limit` units, or `ms` of the thread's work, it reads every field as the person's, and `over`
- * says so.
- */
-function readerOf(limit: number, ms: number): Reading {
-  const read = new Map<string, Set<string>>();
-  const kept = new Map<string, readonly string[]>();
-  const groupForms = (group: string): readonly string[] =>
-    kept.get(group) ??
-    kept
-      .set(group, [group, bareOf(group), group.replaceAll(QUOTED, ""), ...headingOf(group)])
-      .get(group) ?? [group];
-  const weights = new Map<string, number>();
-  const weighed = (text: string): number =>
-    weights.get(text) ?? weights.set(text, weightOf(text)).get(text) ?? 0;
-  const since = process.threadCpuUsage();
-  let spent = 0;
-  const over = (): boolean => spent > limit || workedSince(since) > ms;
-  const reader: Reader = (name, groups) => {
-    const under = read.get(name) ?? new Set<string>();
-    read.set(name, under);
-    const fresh = [...new Set(["", ...groups.flatMap(groupForms)])];
-    const unread = fresh.filter((group) => !under.has(group));
-    // The time is read here too, as the work between two readings may be long, as a deep bracket's.
-    if (unread.length === 0) return over();
-    const own = weighed(name);
-    const twice = unread.find((group) => ODD_MARKS.test(group));
-    for (const run of runsOf(unread, (group) => weighed(group) + own)) {
-      const texts = twice === undefined || run.includes(twice) ? run : [...run, twice];
-      spent +=
-        timesOf([name, ...texts]) * texts.reduce((sum, group) => sum + weighed(group) + own, CALL);
-      if (over()) return true;
-      if (isSensitive({ name, groups: texts.filter((group) => group !== "") })) return true;
-    }
-    for (const group of unread) under.add(group);
-    return false;
-  };
-  const check = (field: FieldWords): boolean => {
-    spent += timesOf([field.name]) * (CALL + weighed(field.name));
-    return over() || isSensitive(field);
-  };
-  return { read: reader, check, over };
 }
 
 /** Whether the guard reads `line` as a field only the person fills: under `groups`, or by its parts. */
@@ -248,6 +176,13 @@ const piecesOf = (line: string): string[] =>
     .split(PIECE)
     .map((piece) => piece.trim())
     .filter((piece) => piece !== "");
+
+/** `pieces` but for each that is a form's mark alone, as "required" of "Number (required) Format". */
+const lessStatuses = (pieces: readonly string[]): string[] =>
+  pieces.filter((piece) => !statusesOnly(`(${piece})`));
+/** The pieces of `line` with its statuses, as "Number" of "Number (required) Format: AB1234567". */
+const statedPieces = ({ text, stated }: MarkedLine): string[] =>
+  stated === text ? [] : lessStatuses(piecesOf(stated));
 
 /** Whether the guard reads any of `names` as such a field, under the other `pieces` of its line or `groups`. */
 const piecesAsk = (
@@ -287,14 +222,16 @@ function questionAsks(lines: readonly MarkedLine[], held: boolean, reading: Read
   const linesAsk = (line: string, at: number): boolean => {
     const above = [
       ...before(texts, at),
-      ...statedOf(lines.slice(Math.max(0, at - BACK), at + 1)),
       ...before(texts, at).flatMap(headsOf),
       ...before(texts, at).flatMap(colonHeads),
     ];
-    const pieces = piecesOf(line);
+    const stated = withStated(reading, statedOf(lines.slice(Math.max(0, at - BACK), at + 1)));
+    const pieces = [
+      ...new Set([...piecesOf(line), ...lines.slice(at, at + 1).flatMap(statedPieces)]),
+    ];
     return (
-      readsSensitive(line, above, read) ||
-      piecesAsk(pieces, pieces, [...above, ...above.flatMap(piecesOf)], read)
+      readsSensitive(line, above, stated) ||
+      piecesAsk(pieces, pieces, [...above, ...above.flatMap(piecesOf)], stated)
     );
   };
   if (held) return lines.some((line) => markOf(line) !== "" && read(markOf(line), []));
@@ -374,8 +311,29 @@ function saidAsks(
   const labels = (said?.labels ?? []).filter(
     (label) => !own.labels.some((alone) => endsInStatus(label, alone)),
   );
-  return piecesAsk(labels.flatMap(piecesOf), said?.pieces ?? [], groups, read);
+  return piecesAsk(
+    lessStatuses(labels.flatMap(piecesOf)),
+    lessStatuses(said?.pieces ?? []),
+    groups,
+    read,
+  );
 }
+
+/**
+ * A draft line's labels, where one that is a form's mark alone names its field after the colon, as
+ * "*: IBAN" does; its headings are those after the mark where they hold a label or end a sentence,
+ * as "*: Managed the client's account." heads no field below, but "*: Card details" heads "Number".
+ */
+function ownOf(text: string): Drafted {
+  if (!text.startsWith(":")) return labelOf(text);
+  const rest = text.slice(1).trim();
+  const named = labelOf(`${rest}:`);
+  return rest.includes(":") || /[.!?؟]$/u.test(rest)
+    ? { ...named, headings: labelOf(rest).headings }
+    : named;
+}
+// A label that is a form's mark alone inside a bracket, as "(*: IBAN)" and "((optional): Number)".
+const FREED = /[([{]\s*:\s*([^:()[\]{}]+)/gu;
 
 // Each label is read under the question, its last lines, the headings above it, as "Passport: UK"
 // heads "Number: ", and itself; each piece under the rest. A line is read with its list's mark too,
@@ -383,7 +341,7 @@ function saidAsks(
 function draftAsks(
   lines: readonly MarkedLine[],
   questioned: readonly MarkedLine[],
-  read: Reader,
+  reading: Reading,
 ): boolean {
   const question = textsOf(questioned);
   const last = before(question, question.length);
@@ -391,35 +349,39 @@ function draftAsks(
     ...new Set([
       question.join("\n"),
       ...last,
-      ...statedOf(before(questioned, questioned.length)),
       ...last.flatMap(piecesOf),
       ...last.flatMap(headsOf),
       ...last.flatMap(colonHeads),
     ]),
   ];
   const drafted = lines.map((line) => ({
-    // A line whose label is a form's mark alone names its field after the colon, as "*: IBAN" does.
-    own: labelOf(line.text.startsWith(":") ? `${line.text.slice(1).trim()}:` : line.text),
+    own: ownOf(line.text),
+    freed: [...line.text.matchAll(FREED)].map((found) => labelOf(`${(found[1] ?? "").trim()}:`)),
     kept: line.marked === line.text ? undefined : labelOf(line.marked),
     // The line with its statuses, whose labels' pieces are read too, as "Number (required) Format: "
     // under "Passport details" asks.
     said: line.stated === line.text ? undefined : labelOf(line.stated),
     stated: statedOf([line]),
   }));
-  const labelsAsk = ({ labels, pieces, named }: Drafted, groups: readonly string[]): boolean =>
-    labels.some((label) => readsSensitive(label, groups, read)) ||
-    piecesAsk(named, pieces, groups, read);
-  return drafted.some(({ own, kept, said, stated }, at) => {
+  const askedStated = statedOf(before(questioned, questioned.length));
+  return drafted.some(({ own, freed, kept, said, stated }, at) => {
     const heads = before(drafted, at).flatMap((line) => [
       ...line.own.headings,
-      ...line.stated,
       ...(line.own.labels.length === 0 ? (line.kept?.headings.slice(0, 1) ?? []) : []),
     ]);
-    const groups = [...new Set([...asked, ...heads, ...stated])];
-    if (labelsAsk(own, groups) || saidAsks(own, said, groups, read)) return true;
+    const read = withStated(reading, [
+      ...askedStated,
+      ...before(drafted, at).flatMap((line) => line.stated),
+      ...stated,
+    ]);
+    const groups = [...new Set([...asked, ...heads])];
+    const labelsAsk = ({ labels, pieces, named }: Drafted): boolean =>
+      labels.some((label) => readsSensitive(label, groups, read)) ||
+      piecesAsk(named, pieces, groups, read);
+    if ([own, ...freed].some(labelsAsk) || saidAsks(own, said, groups, read)) return true;
     if (kept === undefined) return false;
-    if (own.labels.length === 0) return labelsAsk(kept, groups);
-    return kept.labels.some((label) => read(label, []));
+    if (own.labels.length === 0) return labelsAsk(kept);
+    return kept.labels.some((label) => reading.read(label, []));
   });
 }
 
@@ -445,7 +407,7 @@ const refused = (refusal: Refusal): AskVerdict => ({ refusal, yesNo: false });
 // field (Question 79). "Do you have a portfolio?" holds no such field, and takes words.
 export function askVerdict({ question, draft }: QuestionAsk, ms = READ_MS): AskVerdict {
   if (grown(question, QUESTION_MOST) || grown(draft ?? "", DRAFT_MOST)) return refused("long");
-  const reading = readerOf(READ_LIMIT, ms);
+  const reading = readerOf(READ_LIMIT, ms, groupFormsOf, isShort);
   const { read, check, over } = reading;
   const questions = formsOf(question);
   const held = oneLine(question, (line) => heldOnly(line, read));
@@ -457,7 +419,7 @@ export function askVerdict({ question, draft }: QuestionAsk, ms = READ_MS): AskV
   const opens = oneLine(question, opensHeld);
   const asks = drafts.some(
     (lines) =>
-      questions.some((asked) => draftAsks(lines, asked, read)) ||
+      questions.some((asked) => draftAsks(lines, asked, reading)) ||
       (opens &&
         lines.length > 0 &&
         [false, true].some((marked) => check({ name: textsOf(lines, marked).join("\n") }))),

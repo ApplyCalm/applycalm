@@ -121,6 +121,33 @@ export const MID_STATUS_FORMS = [
     ),
   },
   {
+    question: rolesRequired(2),
+    draft: fitted(
+      (at) =>
+        `Entry ${at} (required) (${CITIES[at % 8] ?? ""}) - ${CITIES[(at + 1) % 8] ?? ""}: yes`,
+      4000,
+    ),
+  },
+];
+// Forms of the seventeenth round, each with words after a status on each line.
+export const WORDED_STATUS_FORMS = [
+  {
+    question: lines(
+      16,
+      (at) =>
+        `Project ${at + 1} (discovery): outline / team ${at + 1} (optional) - phase ${at + 1}`,
+    ).padEnd(1000),
+    draft: lines(
+      53,
+      (at) =>
+        `Project ${at + 1} (required) / Task ${at + 1} (optional) - Team ${at + 1} (planning): Complete`,
+    ).padEnd(4000),
+  },
+];
+// Forms of those rounds that read past the limit of 80 million units, refused as too long, as the
+// owner chose on 2026-12-15 over a higher limit.
+export const PAST_LIMIT_FORMS = [
+  {
     question: rolesRequired(1),
     draft: fitted(
       (at) =>
@@ -129,11 +156,15 @@ export const MID_STATUS_FORMS = [
     ),
   },
   {
-    question: rolesRequired(2),
-    draft: fitted(
-      (at) =>
-        `Entry ${at} (required) (${CITIES[at % 8] ?? ""}) - ${CITIES[(at + 1) % 8] ?? ""}: yes`,
-      4000,
-    ),
+    question: fitted((at) => `Role ${at} (${CITIES[at % 8] ?? ""}) [t${at}] (optional)`, 1000),
+    draft: fitted((at) => `Job ${at} (optional) role ${at} (${CITIES[at % 8] ?? ""}): ok`, 4000),
+  },
+  {
+    question: fitted((at) => `Role ${at} (${CITIES[at % 8] ?? ""}) (design)`, 1000),
+    draft: fitted((at) => `Task ${at} (required) format ${at} (design): yes`, 4000),
+  },
+  {
+    question: fitted((at) => `خبرة ${at} (${CITIES[at % 8] ?? ""}) [فريق ${at}] (مطلوب)`, 1000),
+    draft: fitted((at) => `بند ${at} (مطلوب) وصف ${at} (${CITIES[at % 8] ?? ""}): تم`, 4000),
   },
 ];

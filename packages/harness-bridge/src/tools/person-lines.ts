@@ -62,31 +62,47 @@ export type MarkedLine = {
 /** `line` with each run of spaces as one. */
 const spaced = (line: string): string => line.replaceAll(/\s+/gu, " ").trim();
 
-/**
- * Whether the line of `text` from `at`, with a form's marks left out, goes on from the line above,
- * where a dash before a list's mark starts a list's line, as "(\nrequired) - 1. Number" does.
- */
-function goesOn(text: string, at: number): boolean {
-  const rest = text.slice(at).replaceAll(STATUS, " ");
-  const end = rest.search(LINE_END);
-  const line = rest.slice(0, end < 0 ? undefined : end);
-  const item = /^\s*[-‐-―]\s+(.*)$/u.exec(line)?.[1];
-  return GOES_ON.test(line) && (item === undefined || unlisted(item) === item);
-}
+/** `text` with each form's mark as as many spaces, so each place keeps its index. */
+const flatOf = (text: string): string =>
+  text.replaceAll(STATUS, (found: string) => " ".repeat(found.length));
 
 /**
- * Whether `text` before `at` ends in a full stop, with spaces, a form's marks or closing quotes after
- * it, as "Your card details. * (required)." and '"Your card details." (required).' do.
+ * Whether the line of `flat` from `at` goes on from the line above, where a dash before a list's
+ * mark starts a list's line, as "(\nrequired) - 1. Number" does and "(\nrequired) - S. Bank" does not.
  */
-function dotBefore(text: string, at: number): boolean {
-  const before = text
-    .slice(0, at)
-    .replaceAll(STATUS, (found: string) => (found.endsWith(".") ? "." : " "));
-  return /\.[\s"'”’»]*$/u.test(before);
+function goesOn(flat: string, at: number): boolean {
+  const ends = new RegExp(LINE_END.source, "gu");
+  ends.lastIndex = at;
+  const line = flat.slice(at, ends.exec(flat)?.index);
+  const item = /^\s*[-‐-―]\s+(.*)$/u.exec(line)?.[1];
+  return GOES_ON.test(line) && (item === undefined || partUnlisted(item) === item);
+}
+
+// The signs a full stop may stand before a form's mark with, as in '"Your card details." (required).'.
+const BESIDE_DOT = /[\s"'`´‘’‚‛“”„‟«»‹›「」『』]/u;
+/**
+ * For each place in `line`, whether a full stop stands before it with only spaces, quotes or a
+ * form's marks between, as "Your card details. * (required)." has before its "(required)", read once
+ * from the start; another status's full stop is none, as in "Your card details (if any). (required).".
+ */
+function dotsOf(line: string): boolean[] {
+  const flat = flatOf(line);
+  const dots = [false];
+  let dot = false;
+  for (let at = 0; at < flat.length; at += 1) {
+    const sign = flat.charAt(at);
+    if (!BESIDE_DOT.test(sign)) dot = sign === ".";
+    dots.push(dot);
+  }
+  return dots;
 }
 
 /** Whether a full stop follows `at` in `text`, after spaces or none, as in "Your card details *. .". */
-const dotAfter = (text: string, at: number): boolean => /^\s*\./u.test(text.slice(at));
+function dotAfter(text: string, at: number): boolean {
+  const dot = /\s*\./uy;
+  dot.lastIndex = at;
+  return dot.test(text);
+}
 
 /**
  * `line` with each form's mark as a space, or each star alone where `bracketed` marks stay, as the
@@ -94,35 +110,43 @@ const dotAfter = (text: string, at: number): boolean => /^\s*\./u.test(text.slic
  * details. (required)." reads as "Your card details. ." does, and with `stops` each keeps its own
  * where words follow, as "Do you have a bank account (required). Number" goes on.
  */
-const unmarked = (line: string, bracketed = false, stops = false): string =>
-  line.replaceAll(STATUS, (found: string, at: number, whole: string) => {
+function unmarked(line: string, bracketed = false, stops = false): string {
+  let dots: boolean[] | undefined;
+  const end = line.trimEnd().length;
+  return line.replaceAll(STATUS, (found: string, at: number) => {
     if (bracketed && !found.startsWith("*")) return found;
+    if (!found.endsWith(".")) return " ";
     const after = at + found.length;
-    const kept =
-      (stops && whole.slice(after).trim() !== "") || dotBefore(whole, at) || dotAfter(whole, after);
-    return found.endsWith(".") && kept ? " ." : " ";
+    dots ??= dotsOf(line);
+    return (stops && after < end) || dots[at] === true || dotAfter(line, after) ? " ." : " ";
   });
+}
 
 /**
  * The lines of `text`, with a form's marks left out and each run of spaces as one, and with a mark
  * that spans a line's end on one line, or `joined` with the line after it, and its full stop where
  * `stops`.
  */
-const linesOf = (text: string, joined = false, stops = false): MarkedLine[] =>
-  text
-    // A mark that spans a line's end keeps the end after it, so the line below stays a line of its
-    // own, unless it goes on there, as "Do you have a bank account (\nrequired)?" is one line.
-    .replaceAll(STATUS, (found: string, at: number, whole: string) => {
-      if (!LINE_END.test(found)) return found;
-      const one = found.replaceAll(LINE_ENDS, " ");
-      return joined || goesOn(whole, at + found.length) ? one : `${one}\n`;
-    })
-    .split(/\r\n?|[\n\u0085\u2028\u2029]/u)
-    .map((line) => {
-      const marked = spaced(unmarked(line, false, stops));
-      return { text: unlisted(marked), marked, stated: unlisted(spaced(unmarked(line, true))) };
-    })
-    .filter((line) => line.text !== "");
+function linesOf(text: string, joined = false, stops = false): MarkedLine[] {
+  let flat: string | undefined;
+  return (
+    text
+      // A mark that spans a line's end keeps the end after it, so the line below stays a line of its
+      // own, unless it goes on there, as "Do you have a bank account (\nrequired)?" is one line.
+      .replaceAll(STATUS, (found: string, at: number) => {
+        if (!LINE_END.test(found)) return found;
+        const one = found.replaceAll(LINE_ENDS, " ");
+        flat ??= flatOf(text);
+        return joined || goesOn(flat, at + found.length) ? one : `${one}\n`;
+      })
+      .split(/\r\n?|[\n\u0085\u2028\u2029]/u)
+      .map((line) => {
+        const marked = spaced(unmarked(line, false, stops));
+        return { text: unlisted(marked), marked, stated: unlisted(spaced(unmarked(line, true))) };
+      })
+      .filter((line) => line.text !== "")
+  );
+}
 
 /** The lines of `text` with one form of each letter and no invisible mark. */
 export const cleanLines = (text: string, joined = false, stops = false): MarkedLine[] =>
@@ -145,7 +169,7 @@ const signsFolded = (text: string): string =>
  */
 export function formsOf(text: string, joins = false): MarkedLine[][] {
   const forms = [cleanLines(text), linesOf(signsFolded(text))];
-  if (joins) forms.push(cleanLines(text, true));
+  if (joins) forms.push(cleanLines(text, true), linesOf(signsFolded(text), true));
   const keys = forms.map((lines) => JSON.stringify(lines));
   return forms.filter((_, at) => keys.indexOf(keys[at] ?? "") === at);
 }
@@ -153,18 +177,36 @@ export function formsOf(text: string, joins = false): MarkedLine[][] {
 /** The texts of `lines`, with their list's marks left out, or with them. */
 export const textsOf = (lines: readonly MarkedLine[], marked = false): string[] =>
   lines.map((line) => (marked ? line.marked : line.text));
-// The guard reads a round bracket of Latin words with the word before it, which a status's words
-// leave as it reads alone, as "تفاصيل هذه البطاقة (if any)" heads as "البطاقة"; so that word heads.
+/**
+ * Whether a round bracket of `line` holds a status of Latin words after a word, as "Nivar Bank
+ * (required)" does and "Project 1 (required)" does not, read in one pass as the guard reads each
+ * bracket's words with the word before it (sensitive.ts, `bracketed`).
+ */
+function wordedStatus(line: string): boolean {
+  let [last, before] = ["", ""];
+  let inside: string[] | undefined;
+  for (const [token] of line.matchAll(/[^\s()]+|[()]/gu)) {
+    if (token === "(") [before, inside] = [last, []];
+    else if (token !== ")") {
+      last = token;
+      inside?.push(token);
+    } else if (inside !== undefined && inside.length > 0) {
+      const words = inside.join(" ");
+      if (/\p{L}/u.test(before) && !/\p{sc=Arabic}/u.test(words) && statusesOnly(`(${words})`))
+        return true;
+      inside = undefined;
+    }
+  }
+  return false;
+}
+
+/**
+ * The lines of `lines` with such a status, as written, as the guard reads it beside a short name,
+ * as "تفاصيل هذه البطاقة (if any)" heads "الرقم" as a card's, and a long one alone, as "Experience
+ * with Erlang OTP (optional)" names no code.
+ */
 export const statedOf = (lines: readonly MarkedLine[]): string[] =>
-  lines.flatMap(({ text, stated }) =>
-    stated === text
-      ? []
-      : [...stated.matchAll(STATUS)].flatMap((found) => {
-          const word = /([^\s()]+)[\s()]*$/u.exec(stated.slice(0, found.index))?.[1] ?? "";
-          const read = found[0].startsWith("(") && !/\p{sc=Arabic}/u.test(found[0]);
-          return read && /\p{L}/u.test(word) ? [word] : [];
-        }),
-  );
+  lines.flatMap(({ text, stated }) => (stated !== text && wordedStatus(stated) ? [stated] : []));
 
 /** The list's marks before `line`, as "1." or "D. O." of "D. O. B.". */
 export const markOf = ({ text, marked }: MarkedLine): string =>

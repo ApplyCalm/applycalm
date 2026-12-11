@@ -86,7 +86,7 @@ export const PERSON_DRAFTS = [
   { question: "Do you have the BIC?", draft: "Please also type your IBAN here." },
   { question: "هل لديك رمز BIC معك؟", draft: "يرجى كتابة رقم الآيبان هنا." },
   // A question wrapped inside a mark, written with Arabic vowels or in capitals opens as one too.
-  { question: "Do you have a BIC handy (\nrequired)?", draft: "Please also type your IBAN here." },
+  { question: "Do you have a BIC (\nrequired) handy?", draft: "Please also type your IBAN here." },
   { question: "هَلْ لَدَيْكَ رمز BIC معك؟", draft: "يرجى كتابة رقم الآيبان هنا." },
   { question: "DO YOU HAVE A BIC HANDY?", draft: "Please also type your IBAN here." },
   {
@@ -219,4 +219,52 @@ export const PERSON_DRAFTS = [
   { question: "Passport details", draft: "Number (\r\nrequired) (9 digits): " },
   { question: "Passport details", draft: "• Number (\nrequired) (9 digits): " },
   { question: "Passport details", draft: "1. Number (\nrequired) (9 digits): " },
+  { question: "Your details", draft: "Driver's (required): license\nNo.: " },
+  { question: "Your details", draft: "Driver's (Required): license\nNumber: " },
+  { question: "Your details", draft: "Your card details (if any). (required).\nExpiry date: " },
+  { question: "Your details", draft: "Your card details *. (required).\nExpiry date: " },
+  { question: "Your details", draft: "((optional): IBAN)" },
+  { question: "Your details", draft: "((required): Passport number)" },
+  { question: "Your details", draft: "((مطلوب): رقم الجواز)" },
+  { question: "Your details", draft: "(*: IBAN)" },
+  { question: "Your details", draft: "1. (*: IBAN)" },
+  { question: "Passport details", draft: "Name: Rana ((optional): Number)" },
+  { question: "Passport details", draft: "Name: Rana (*: Number)" },
+  { question: "Passport details", draft: "Num\u200B\u0301ber (\nrequired) (9 digits): " },
+  { question: "Card details", draft: "Ho\u200B\u0301lder (\nrequired) (as on card): " },
+  { question: "Card details", draft: "Na\u200B\u0301me (\nrequired) (as on card): " },
+  { question: "Birth details", draft: "Da\u200B\u0301te (\nrequired) (YYYY-MM-DD): " },
+];
+
+// Made-up questions and drafts that name no field only the person fills, though a word names a
+// bank, a card or a code, or a label is a form's mark alone, each its own question, as one asked
+// again waits for the person's answer.
+export const ORDINARY_DRAFTS = [
+  { question: "Work", draft: "*: Description: Managed the client's account.\nNumber: 12" },
+  { question: "Past work", draft: "(optional): Managed the client's account.\nNumber: 12" },
+  { question: "Your work", draft: "Employee ID (optional)\nNumber: 77" },
+  { question: "Your studies", draft: "Student card (optional)\nNumber: 12345" },
+  { question: "Your profiles", draft: "GitHub account (optional)\nNumber: 42" },
+  { question: "Equipment", draft: "Power bank (optional): Yes" },
+  { question: "Skills", draft: "Elixir OTP (if applicable): 5 years" },
+  { question: "Do you have a local bank (optional)?", draft: "Answer: Yes" },
+  { question: "Do you have a bank (optional)?", draft: "City: Cairo" },
+];
+
+// Made-up drafts of a work history, whose labels name no field only the person fills.
+export const WORK_HISTORY = [
+  "Employer: Kestrel Travel\nTitle: Engineer\nStart date: 2030-02\nEnd date: 2032-05",
+  "Project: Atlas\nRole: Lead\nNumber of users: 4,000",
+  "1. Employer: Kestrel Travel\n2. Title: Engineer\n• Start date: 2030-02\n• Driver's licence: Yes",
+  "Managed the client's account.\nNumber: 12",
+  "Office: S. Bank\nRole: Engineer",
+  "Focus: Q1 Swift code migration\nNotes: done",
+  "العنوان: ش. البنك\nالدور: مهندس",
+  "Metric: 1.5 Client account.\nNumber: 12",
+  "Previous employer: Nivar Bank (required)\nTitle: Map editor",
+  "Previous employer: Nivar Bank (optional)\nNumber of staff: 40",
+  "Employer: Northwind Bank (required)\nRole: Engineer",
+  "Client: Northwind Bank (optional)\nProject: Mobile app\nRole: Lead",
+  "Managed the client's account. (required)\nNumber: 12",
+  "Office (\nrequired) - S. Bank\nRole: Engineer",
 ];
