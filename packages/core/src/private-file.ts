@@ -1,5 +1,5 @@
 // Keeps personal-data files readable only by the person (0600 on Unix, Next 66 / Next 71).
-import { closeSync, fchmodSync, openSync, writeFileSync } from "node:fs";
+import { closeSync, fchmodSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { chmod, open } from "node:fs/promises";
 
 /** Owner read and write only, matching the error log's file mode. */
@@ -43,6 +43,22 @@ export function writePrivateFileSync(file: string, data: Uint8Array): void {
   } finally {
     closeSync(descriptor);
   }
+}
+
+/**
+ * Removes each of `files` that is there, without leaving the thread. It tries every one, so a
+ * file that cannot go leaves none of the others behind, and then throws when any is left.
+ */
+export function removeFilesSync(files: readonly string[]): void {
+  const failed: unknown[] = [];
+  for (const file of files) {
+    try {
+      rmSync(file, { force: true });
+    } catch (error) {
+      failed.push(error);
+    }
+  }
+  if (failed.length > 0) throw new AggregateError(failed, "Some files were not removed");
 }
 
 /**

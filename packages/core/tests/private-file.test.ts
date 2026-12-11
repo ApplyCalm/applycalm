@@ -1,14 +1,25 @@
 // Personal-data files stay readable only by the person (0600 on Unix, Next 66 / Next 71).
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import {
   ensurePrivateFile,
   PRIVATE_FILE_MODE,
+  removeFilesSync,
   restrictExistingFiles,
   writePrivateFile,
+  writePrivateFileSync,
 } from "../src/private-file.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-private-file-"));
@@ -39,6 +50,22 @@ void test("writePrivateFile writes a new file as 0600 under an open umask and ti
     assert.equal(modeOf(open), PRIVATE_FILE_MODE);
   }));
 
+void test("writePrivateFileSync writes a new file as 0600 under an open umask and tightens existing files", () =>
+  withOpenUmask(() => {
+    const fresh = join(folder, "fresh.png");
+    writePrivateFileSync(fresh, new Uint8Array([1, 2]));
+    assert.deepEqual([...readFileSync(fresh)], [1, 2]);
+    assert.equal(modeOf(fresh), PRIVATE_FILE_MODE);
+
+    const open = join(folder, "open.png");
+    writeFileSync(open, "old");
+    chmodSync(open, 0o644);
+    writePrivateFileSync(open, new Uint8Array([3]));
+    assert.deepEqual([...readFileSync(open)], [3]);
+    assert.equal(modeOf(open), PRIVATE_FILE_MODE);
+    return Promise.resolve();
+  }));
+
 void test("ensurePrivateFile creates missing files as 0600 and tightens existing ones without truncating", () =>
   withOpenUmask(async () => {
     const created = join(folder, "created.db");
@@ -61,4 +88,15 @@ void test("restrictExistingFiles tightens present files, ignores ENOENT and reth
   assert.equal(modeOf(existing), PRIVATE_FILE_MODE);
 
   await assert.rejects(restrictExistingFiles([join(existing, "child")]), { code: "ENOTDIR" });
+});
+
+void test("removeFilesSync tries every file and throws when one is left", () => {
+  // rm refuses a folder without recursive, as it would a file the person may not delete.
+  const refused = join(folder, "1.png");
+  mkdirSync(refused);
+  const removable = join(folder, "2.png");
+  writeFileSync(removable, "picture");
+  assert.throws(() => removeFilesSync([refused, join(folder, "missing.png"), removable]));
+  assert.equal(existsSync(removable), false);
+  assert.equal(existsSync(refused), true);
 });
