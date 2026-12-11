@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { Declined } from "../../src/codex/client.ts";
 import {
   checkProvider,
@@ -16,6 +16,7 @@ import {
   searchThreadStart,
   ServerNameTaken,
 } from "../../src/codex/lockdown.ts";
+import { readSession } from "./replay.ts";
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 const failure = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(effect));
@@ -177,7 +178,7 @@ void test("a search thread keeps the lockdown, with Codex's own web search live,
 
 // Codex reads each dot of a setting's key as a step into a table, so a person's server named
 // "made.up" would stay on if its name went into a key. Each name goes into the table whole.
-void test("a server whose name holds a dot, a quote, a backslash or Arabic letters is turned off whole", () => {
+void test("a thread turns off under its whole name a server whose name holds a dot, a quote, a backslash or Arabic letters", () => {
   const names = ["made.up", 'made"up', "made\\up", "خادم.تجريبي"];
   const thread = {
     cwd: "/run",
@@ -204,4 +205,23 @@ void test("a server whose name holds a dot, a quote, a backslash or Arabic lette
   }
   assert.deepEqual(locked["mcp_servers"], { ...off, applycalm: ours });
   assert.deepEqual(search["mcp_servers"], off);
+});
+
+const ServerStart = Schema.Struct({
+  method: Schema.Literal("mcpServer/startupStatus/updated"),
+  params: Schema.Struct({ name: Schema.String }),
+});
+const startOf = Schema.decodeUnknownOption(ServerStart);
+
+/** The MCP servers Codex says it starts in the recorded session `name`. */
+const startedIn = (name: string) =>
+  readSession(name).flatMap(({ from, message }) =>
+    from === "codex" ? Option.toArray(startOf(message)).map((start) => start.params.name) : [],
+  );
+
+// The record scripts plant two servers of the person's own, one named with a dot, and Codex says
+// each server it starts. A recording taken again shows here any of them that would start.
+void test("the recorded locked thread starts ApplyCalm's server alone, and the search thread none", () => {
+  assert.deepEqual([...new Set(startedIn("locked-turn"))], ["applycalm"]);
+  assert.deepEqual(startedIn("search-turn"), []);
 });
