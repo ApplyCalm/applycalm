@@ -33,7 +33,7 @@ const NavigateTarget = Schema.Union([
 // The tab changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserNavigate = Tool.make("ac_browser_navigate", {
   description:
-    "Open a page in the application's tab. The target is one of four kinds: job-link, the job link the person gave; confirmed-form, while you fill, the form the person confirmed; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. The confirmed form is among them, and a home address on a confirmed site at its scheme's own port needs no page to name it. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a ref the latest read does not show as a link, on confirmed-form while you do not fill, on a home address with a path, a query or a port, on a home address on a host no page of this application named while you do not fill, on any page but the job link off the confirmed sites while you fill, on an address that answers with a file, and when the page in the tab asks to stay.",
+    "Open a page in the application's tab. The target is one of four kinds: job-link, the job link the person gave; confirmed-form, while you fill, the form the person confirmed; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. The confirmed form is among them unless the person took its host back, and a home address on a confirmed site at its scheme's own port needs no page to name it. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a ref the latest read does not show as a link, on confirmed-form while you do not fill, on a home address with a path, a query or a port other than its scheme's own, on a home address on a host no page of this application named while you do not fill, on any page but the job link off the confirmed sites while you fill, on an address that answers with a file, and when the page in the tab asks to stay.",
   parameters: Schema.Struct({ target: NavigateTarget }),
   success: Schema.Struct({ address: Schema.String, title: Schema.String }),
   failure: ToolFailure,
@@ -93,7 +93,7 @@ const NAVIGATE_REFUSALS = {
     "The latest read shows no link with that ref. Read the page again and name a link from it.",
   not_web: "That link does not lead to a web page.",
   not_a_home_address:
-    "A site's home address has a scheme and a host only, such as https://orchard-lane.example, with no path, query or port.",
+    "A site's home address has a scheme and a host only, such as https://orchard-lane.example, with no path, no query, and no port other than its scheme's own.",
   unnamed_host:
     "No page of this application named that host. Open the job link, or a link of a read that leads there.",
   unconfirmed_host:
@@ -153,9 +153,10 @@ const HANDOFFS = {
     "The person has not confirmed this site for the application, so ApplyCalm puts nothing in its fields. Ask the person to confirm the site.",
 } as const;
 
-// A fill turn has no site card to ask with, so it hands the tab over there, as a move does.
+// A fill turn has no site card to ask with, so it hands over once the rest is filled. The agent
+// reads no frame's address, so it names the fields, not the site.
 const NOT_CONFIRMED_HANDED_OVER =
-  "The person has not confirmed this site for the application, so ApplyCalm puts nothing in its fields. Call ac_handoff with site_not_confirmed, naming the page, and end your turn.";
+  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Go on with the other fields. When questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and end your turn.";
 
 const PAGE_POSTED =
   "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with your task.";
