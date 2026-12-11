@@ -17,7 +17,15 @@ void test("a test build runs in the background and in the folder the test names"
 
 void test("a person's build ignores the variables, even when another program set them", () => {
   assert.deepEqual(
-    testRun({ ...set, APPLYCALM_FAIL: "start", APPLYCALM_LOCAL_SITES: LOCAL }, false),
+    testRun(
+      {
+        ...set,
+        APPLYCALM_FAIL: "start",
+        APPLYCALM_PROVIDER_ROOT: "/x",
+        APPLYCALM_LOCAL_SITES: LOCAL,
+      },
+      false,
+    ),
     {
       background: false,
       userData: undefined,

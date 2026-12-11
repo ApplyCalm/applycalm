@@ -27,9 +27,10 @@ if (userData === undefined || page === undefined || result === undefined) {
 } else {
   // The tab's saved session goes in the test's own folder (AGENTS.md, rule 1).
   app.setPath("userData", userData);
-  // LinkedIn's host and the intranet's come from the local form server, and no other name
-  // resolves, so the host reaches no site on the internet (ENGINEERING §2.3).
-  const mapped = `MAP ${LINKEDIN} 127.0.0.1, MAP ${INTRANET} 127.0.0.1`;
+  // LinkedIn's host and the intranet's come from the local form server, an advert's is 0.0.0.0,
+  // as a blocker of adverts answers, and no other name resolves, so the host reaches no site on
+  // the internet (ENGINEERING §2.3).
+  const mapped = `MAP ${LINKEDIN} 127.0.0.1, MAP ${INTRANET} 127.0.0.1, MAP adverts.example 0.0.0.0`;
   app.commandLine.appendSwitch(
     "host-resolver-rules",
     `${mapped}, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`,

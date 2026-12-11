@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- A made-up employer's careers page with an advert's frame, whose host a blocker of adverts
+     answers with 0.0.0.0, where nothing listens, and a survey's frame, whose host does not
+     resolve. The server writes the advert's address in place of {{advert}}. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Careers at Orchard Lane, quiet</title>
+  </head>
+  <body>
+    <h1>Careers at Orchard Lane</h1>
+    <iframe title="Advert" src="{{advert}}/advert"></iframe>
+    <iframe title="Survey" src="http://survey.invalid/"></iframe>
+  </body>
+</html>

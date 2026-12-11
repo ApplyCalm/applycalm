@@ -73,27 +73,36 @@ export function allowLocalSites(origins: readonly string[]): void {
  */
 export type Judged = { readonly public: boolean } | { readonly host: string };
 
+// Documents that hold nothing from a host: a blank or written one, and Chromium's page for a load
+// that failed. Of the rest, only http and https are the public web's.
+const HOSTLESS = new Set(["about:", "data:", "chrome-error:"]);
+
 export function judgeAddress(address: string): Judged {
   // A frame that holds no document yet has no address, and nothing in it came from a host.
   if (address === "") return { public: true };
   const url = URL.parse(address);
-  if (url === null || url.protocol === "file:") return { public: false };
-  const { origin } = url;
-  if (origin === "null") return { public: true };
-  if (localSites.has(origin)) return { public: true };
-  const host = new URL(origin).hostname.replace(/^\[(.*)\]$/, "$1");
+  if (url === null) return { public: false };
+  // A blob holds what the document at its inner address made.
+  if (url.protocol === "blob:") return judgeAddress(url.pathname);
+  if (HOSTLESS.has(url.protocol)) return { public: true };
+  if (url.protocol !== "http:" && url.protocol !== "https:") return { public: false };
+  if (localSites.has(url.origin)) return { public: true };
+  const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
   return isIP(host) === 0 ? { host } : { public: publicIp(host) };
 }
 
 /** Every address `host` reaches, as the browser's own resolver gives them. */
 export type Resolve = (host: string) => Promise<readonly string[]>;
 
+/** Whether a host that reaches `addresses` is on the public web: it reaches some, and all are. */
+export const allPublic = (addresses: readonly string[]): boolean =>
+  addresses.length > 0 && addresses.every(publicIp);
+
 /** Whether the agent may open or read the page at `address`: only one on the public web. */
 export async function onPublicWeb(address: string, resolve: Resolve): Promise<boolean> {
   const judged = judgeAddress(address);
   if ("public" in judged) return judged.public;
-  const found = await resolve(judged.host);
-  return found.length > 0 && found.every(publicIp);
+  return allPublic(await resolve(judged.host));
 }
 
 /** Chromium's name for why a lookup failed, as ERR_NAME_NOT_RESOLVED, or nothing for another error. */

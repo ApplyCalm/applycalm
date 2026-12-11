@@ -169,18 +169,19 @@ export function refusalAt(address: string): "no_page" | undefined {
   return hostOf(address) === "" ? "no_page" : undefined;
 }
 
-const unreached = (cause: unknown) => {
+// A frame that failed to load shows Chromium's error page at no host, so a frame whose host the
+// lookup cannot find came by another way, as through a proxy, and is not judged public.
+const unfound = (cause: unknown) => {
   if (lookupFailure(cause) === undefined) throw cause;
-  return true;
+  return false;
 };
 
 /**
  * Whether a frame at one of `addresses` is off the public web. Playwright reads every frame,
- * though a page cannot read a frame from another site. A frame whose host no longer resolves
- * shows Chromium's error page, with nothing from that host.
+ * though a page cannot read a frame from another site.
  */
 async function offWeb(addresses: readonly string[], resolve: Resolve): Promise<boolean> {
-  const judged = addresses.map((address) => onPublicWeb(address, resolve).catch(unreached));
+  const judged = addresses.map((address) => onPublicWeb(address, resolve).catch(unfound));
   return (await Promise.all(judged)).includes(false);
 }
 
@@ -191,6 +192,12 @@ const framesOf = (tab: Page) =>
     .map((frame) => frame.url())
     .join("\n");
 
+/** What a read judges the page's frames by: where their hosts lead, and the documents they commit. */
+interface Watching {
+  readonly resolve: Resolve;
+  readonly commits: () => number;
+}
+
 /**
  * One read of `tab`, or nothing when a frame moved, went or came while it ran. Playwright meets
  * each frame of a page it has just connected to during its first read, so that read changes the
@@ -199,17 +206,20 @@ const framesOf = (tab: Page) =>
 async function readOnce(
   tab: Page,
   theirs: Set<string>,
-  resolve: Resolve,
+  watching: Watching,
 ): Promise<Read | undefined> {
   const frames = framesOf(tab);
-  // The frames are the same after the read, so the read held only those judged here.
-  if (await offWeb(frames.split("\n"), resolve))
+  const commits = watching.commits();
+  // A frame may leave and come back while the page is read, which its address alone hides.
+  const changed = () => framesOf(tab) !== frames || watching.commits() !== commits;
+  // No frame moves or commits a document by the read's end, so it held only those judged here.
+  if (await offWeb(frames.split("\n"), watching.resolve))
     return { result: { refused: "not_public" }, links: new Map() };
   const shown = await tab.ariaSnapshot({ mode: "ai" });
-  if (framesOf(tab) !== frames) return undefined;
+  if (changed()) return undefined;
   // A lookup in a frame that went fails, and then the page is read again.
   const moved = (cause: unknown) => {
-    if (framesOf(tab) !== frames) return undefined;
+    if (changed()) return undefined;
     throw cause;
   };
   // What the person put in a field only they fill is hidden before anything uses the read.
@@ -220,8 +230,10 @@ async function readOnce(
   const address = tab.url();
   const after = refusalAt(address);
   if (after !== undefined) return { result: { refused: after }, links: new Map() };
-  if (links === undefined || framesOf(tab) !== frames) return undefined;
-  const title = await tab.title();
+  if (links === undefined) return undefined;
+  // The title is read before the frames are checked, so it is the title of the page read.
+  const title = await tab.title().catch(moved);
+  if (title === undefined || changed()) return undefined;
   return { result: { read: { address, title, tree } }, links, seen: elementsOf(shown) };
 }
 
@@ -238,11 +250,11 @@ const READS = 3;
 async function readStill(
   tab: Page,
   theirs: Set<string>,
-  resolve: Resolve,
+  watching: Watching,
   left: number,
 ): Promise<Read> {
   if (left === 0) return { result: { refused: "page_changed" }, links: new Map() };
-  return (await readOnce(tab, theirs, resolve)) ?? readStill(tab, theirs, resolve, left - 1);
+  return (await readOnce(tab, theirs, watching)) ?? readStill(tab, theirs, watching, left - 1);
 }
 
 /** How long a read waits for the page, as T3 Code's snapshot waits 10 s (Questions 29). */
@@ -332,6 +344,7 @@ export function pageReaderFor(
   const closed = () => closing.signal.aborted;
   const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
+  const watching = { resolve: resolverOf(page.session), commits: frames.commits };
   const read = async (late: Late): Promise<SnapshotResult | undefined> => {
     await document.wait();
     await frames.wait(limit, closing.signal);
@@ -340,7 +353,7 @@ export function pageReaderFor(
     if (before !== undefined) return { refused: before };
     const { tab } = await playwright.open();
     const reading = state.documents;
-    const found = await readStill(tab, state.theirs, resolverOf(page.session), READS);
+    const found = await readStill(tab, state.theirs, watching, READS);
     if (late.over) return undefined;
     return applyRead(state, named, state.documents === reading, found);
   };

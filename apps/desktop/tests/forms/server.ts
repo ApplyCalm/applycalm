@@ -39,6 +39,8 @@ const PAGES = {
   popups: {},
   employer: {},
   "employer-inside": {},
+  "employer-quiet": {},
+  "employer-proxied": {},
   slow: {},
   links: {},
   based: {},
@@ -221,13 +223,24 @@ function filled(page: string, places: Readonly<Record<string, string>>): string 
  */
 export const startedSites: string[] = [];
 
+/** The made-up sites the pages name, which tests map to the server at `port` or reach through it. */
+const sitesAt = (port: number) => ({
+  // The employer's page frames the board from localhost, a different site from 127.0.0.1, so
+  // Chromium puts the form in a frame of its own process, as a real embedded board is.
+  board: `http://localhost:${port}`,
+  inside: `http://intranet.example:${port}`,
+  // A host no name lookup finds, which a test reaches through this server as its proxy.
+  proxied: `http://proxied.example:${port}`,
+});
+
 export async function startFormServer(): Promise<FormServer> {
   const pages = await readPages();
   const requests: FormRequest[] = [];
   const held: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const closed = new Set<string>();
   const gone = await movesThenGone();
-  const places = { board: "", inside: "", nowhere: "", gone: gone.address };
+  // Each place gets its address once the servers listen, before any page is asked for.
+  const places = { ...sitesAt(0), nowhere: "", advert: "", gone: gone.address };
   const server = createServer((request, response) => {
     const { pathname: path, search } = new URL(request.url ?? "/", "http://form.invalid");
     const { method, submit } = noted(request, path);
@@ -260,13 +273,11 @@ export async function startFormServer(): Promise<FormServer> {
     else response.writeHead(200, HTML).end(filled(page, places));
   });
   const port = await listen(server);
-  // The employer's page frames the board from localhost, a different site from 127.0.0.1, so
-  // Chromium puts the form in a frame of its own process, as a real embedded board is.
-  places.board = `http://localhost:${port}`;
-  places.inside = `http://intranet.example:${port}`;
+  Object.assign(places, sitesAt(port));
   startedSites.push(`http://127.0.0.1:${port}`, places.board);
   // Found once every server listens, so none of them is given the port it frees.
   places.nowhere = await refusingAddress();
+  places.advert = `http://adverts.example:${new URL(places.nowhere).port}`;
   return {
     pageUrl: (page) => `http://127.0.0.1:${port}/${page}`,
     requests,

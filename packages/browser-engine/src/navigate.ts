@@ -123,18 +123,50 @@ async function load(page: WebContents, address: string, limit: number): Promise<
   }
 }
 
-/** Whether `address` is on the public web, or the failure its host's lookup gave, as a load gives it. */
-async function publicOrFailed(
+/** The failure a lookup gave, as a load gives it, which any other error is not. */
+function failedLookup(cause: unknown): { readonly failed: string } {
+  const failed = lookupFailure(cause);
+  if (failed === undefined) throw cause;
+  return { failed };
+}
+
+/**
+ * Whether `address` is on the public web, or the failure its host's lookup gave, as a load gives
+ * it. A lookup still unanswered at `limit` milliseconds fails as a load still unanswered does.
+ */
+export async function publicOrFailed(
   address: string,
   resolve: Resolve,
+  limit: number,
 ): Promise<boolean | { readonly failed: string }> {
+  const { promise: late, resolve: expire } = Promise.withResolvers<{ readonly failed: string }>();
+  const timer = setTimeout(() => expire({ failed: "ERR_TIMED_OUT" }), limit);
   try {
-    return await onPublicWeb(address, resolve);
-  } catch (cause) {
-    const failed = lookupFailure(cause);
-    if (failed === undefined) throw cause;
-    return { failed };
+    return await Promise.race([onPublicWeb(address, resolve).catch(failedLookup), late]);
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+/** Whether every one of `addresses` is on the public web, or the failure a lookup gave. */
+async function everyOnWeb(
+  addresses: readonly string[],
+  resolve: Resolve,
+  limit: number,
+): Promise<boolean | { readonly failed: string }> {
+  const judged = await Promise.all(addresses.map((one) => publicOrFailed(one, resolve, limit)));
+  if (judged.includes(false)) return false;
+  return judged.find((one) => one !== true) ?? true;
+}
+
+/** The addresses a main-frame load of `page` is sent on to, from now, and the way to stop. */
+function sentOn(page: WebContents) {
+  const hops: string[] = [];
+  const hop = (details: { readonly url: string; readonly isMainFrame: boolean }) => {
+    if (details.isMainFrame) hops.push(details.url);
+  };
+  page.on("will-redirect", hop);
+  return { hops, stop: () => page.off("will-redirect", hop) };
 }
 
 /** What one move of a turn keeps to, past the guard's own rules. */
@@ -148,30 +180,41 @@ export interface MoveScope {
 /** `navigateTab` with a load that ends at `limit` milliseconds, which tests set short, in `scope`. */
 export function navigateWithin(limit: number, scope?: MoveScope) {
   // A move takes its turn with the reads and acts, so it decides from the latest read and no act
-  // runs while the tab leaves the page. It asks in its turn, as no await stands before the load.
+  // runs while the tab leaves the page. It asks and decides again once its host is looked up, as
+  // no await stands between that and the load.
   return (page: WebContents, reader: PageReader, jobLink: string, target: Target) =>
     reader.inTurn(async (): Promise<NavigateResult> => {
       scope?.mayMove();
       const filling = scope?.filling;
-      const decision = decideNavigate(target, {
-        jobLink,
-        links: reader.links(),
-        namedHosts: reader.namedHosts(),
-        ...(filling === undefined ? {} : { filling }),
-      });
-      if (decision.verdict === "refuse") return { refused: decision.reason };
+      const decide = () =>
+        decideNavigate(target, {
+          jobLink,
+          links: reader.links(),
+          namedHosts: reader.namedHosts(),
+          ...(filling === undefined ? {} : { filling }),
+        });
+      const first = decide();
+      if (first.verdict === "refuse") return { refused: first.reason };
       const resolve = resolverOf(page.session);
-      const named = await publicOrFailed(decision.address, resolve);
+      const named = await publicOrFailed(first.address, resolve, limit);
       if (named !== true) return named === false ? { refused: "not_public" } : named;
-      // The turn may have ended, or the tab gone to the person, while the host was looked up.
+      // The turn may have ended, the tab gone to the person, or the page and its links gone, while
+      // the host was looked up. Links go between reads and never change, so the address is the same.
       scope?.mayMove();
+      const decision = decide();
+      if (decision.verdict === "refuse") return { refused: decision.reason };
+      const sent = sentOn(page);
       // A page the agent opens may send the form of a tab its site opened, which needs a new press.
-      const ended = await agentMoves(() => load(page, decision.address, limit));
-      if (!("parsed" in ended)) return ended;
-      // The address may send the tab on to a page off the public web, which the person sees alone.
-      const reached = await publicOrFailed(page.getURL(), resolve);
-      if (reached !== true) return reached === false ? { refused: "not_public" } : reached;
-      return { opened: { address: page.getURL(), title: page.getTitle() } };
+      const ended = await agentMoves(() => load(page, first.address, limit)).finally(sent.stop);
+      // The address may send the tab on to a page off the public web, which the person sees alone,
+      // and the agent hears nothing of how the load there ended. It hears of the page judged, and
+      // its next read judges any page that came after.
+      const opened = "parsed" in ended ? { address: page.getURL(), title: page.getTitle() } : ended;
+      const reached = "address" in opened ? [...sent.hops, opened.address] : sent.hops;
+      const judged = await everyOnWeb(reached, resolve, limit);
+      if (judged === false) return { refused: "not_public" };
+      if (!("address" in opened)) return opened;
+      return judged === true ? { opened } : judged;
     });
 }
 

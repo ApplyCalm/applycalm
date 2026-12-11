@@ -314,11 +314,11 @@ void test(
   () => {
     // A page that sends the tab there leaves it to the person, and tells the agent nothing of it.
     assert.deepEqual(snapshotResult().offWeb, {
-      byNumber: { refused: "not_public" },
-      byName: { refused: "not_public" },
-      sent: { refused: "not_public" },
+      moved: [{ refused: "not_public" }, { refused: "not_public" }, { refused: "not_public" }],
+      sent: [{ refused: "not_public" }, { refused: "not_public" }],
       sentTo: forms.pageUrl("greenhouse").replace("127.0.0.1", "intranet.example"),
-      framed: { refused: "not_public" },
+      framed: ["/employer-inside", { refused: "not_public" }, { refused: "not_public" }],
+      quiet: "Careers at Orchard Lane, quiet",
     });
     assert.ok(!forms.requests.some((request) => request.path === "/inside-only"));
   },

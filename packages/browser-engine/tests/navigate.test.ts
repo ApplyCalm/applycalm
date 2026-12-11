@@ -1,0 +1,27 @@
+// A move asks the tab's resolver whether the page it opens is on the public web (ARCHITECTURE
+// §4.4), and that lookup ends at the move's limit, as its load does.
+import assert from "node:assert/strict";
+import { createSocket } from "node:dgram";
+import { Resolver } from "node:dns/promises";
+import { once } from "node:events";
+import { test } from "node:test";
+import { publicOrFailed } from "../src/navigate.ts";
+
+void test("a lookup that gets no answer fails the move at its limit, as a load that gets none does", async () => {
+  // A name server on this computer that hears every question and answers none.
+  const silent = createSocket("udp4");
+  silent.bind(0, "127.0.0.1");
+  await once(silent, "listening");
+  // The resolver gives up on its own after 2 s, long past the move's limit.
+  const resolver = new Resolver({ timeout: 2_000, tries: 1 });
+  resolver.setServers([`127.0.0.1:${silent.address().port}`]);
+  const resolve = async (host: string) => resolver.resolve4(host);
+  try {
+    const unanswered = await publicOrFailed("https://jobs.orchard-lane.example/", resolve, 50);
+    assert.deepEqual(unanswered, { failed: "ERR_TIMED_OUT" });
+    assert.equal(await publicOrFailed("http://10.20.30.40/jobs", resolve, 50), false);
+  } finally {
+    resolver.cancel();
+    silent.close();
+  }
+});
