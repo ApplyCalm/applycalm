@@ -23,18 +23,26 @@ const BAD_PORTS = new Set([
   6669, 6679, 6697, 10080,
 ]);
 
+/** The job's address to ask, and whether its host is a name, which the request looks up. */
+interface Asked {
+  readonly url: URL;
+  readonly named: boolean;
+}
+
 /**
  * The job's address to ask, or undefined for one off the public web as it is written, on a port
  * the web's requests never use, or with a name or password, which the request would send.
  */
-export function requestable(address: string): string | undefined {
+function askedOf(address: string): Asked | undefined {
   const url = URL.parse(address);
   if (url === null || (url.protocol !== "https:" && url.protocol !== "http:")) return undefined;
   if (url.username !== "" || url.password !== "") return undefined;
   if (url.port !== "" && BAD_PORTS.has(Number(url.port))) return undefined;
   const judged = judgeAddress(url.href);
-  return "public" in judged && !judged.public ? undefined : url.href;
+  return "public" in judged && !judged.public ? undefined : { url, named: "host" in judged };
 }
+
+export const requestable = (address: string): string | undefined => askedOf(address)?.url.href;
 
 const offTheWeb = (host: string) =>
   Object.assign(new Error(`${host} is not on the public web`), { code: "ERR_NOT_PUBLIC" });
@@ -55,6 +63,15 @@ export const publicLookup: LookupFunction = (host, options, done) => {
   });
 };
 
+/** The headers Node's fetch sent before, so a site answers as it did (§4.6): brotli over https alone. */
+export const headersOf = (url: URL) => ({
+  accept: "*/*",
+  "accept-language": "*",
+  "sec-fetch-mode": "cors",
+  "user-agent": "node",
+  "accept-encoding": url.protocol === "https:" ? "br, gzip, deflate" : "gzip, deflate",
+});
+
 /**
  * The status `url` answers one GET with, or undefined when no site answered: it could not be
  * reached, its name is off the public web, or its time ran out. A name is looked up with
@@ -66,15 +83,9 @@ function statusOf(url: URL, named: boolean): Promise<number | undefined> {
     const request = send(
       url,
       {
-        // The words Node's fetch sent before, so a site answers as it did (§4.6).
-        headers: {
-          accept: "*/*",
-          "accept-language": "*",
-          "sec-fetch-mode": "cors",
-          "user-agent": "node",
-          "accept-encoding": "gzip, deflate",
-        },
-        // One connection of its own, so no other request's connection is used.
+        headers: headersOf(url),
+        // A connection of its own, which no other request shares and which closes after this one,
+        // where fetch asked the site to keep it open.
         agent: false,
         signal: AbortSignal.timeout(ANSWER_MS),
         ...(named ? { lookup: publicLookup } : {}),
@@ -98,11 +109,10 @@ function statusOf(url: URL, named: boolean): Promise<number | undefined> {
  * to the job's address only, and only on the public web.
  */
 export async function answerOf(address: string): Promise<PostingAnswer> {
-  const request = requestable(address);
-  const url = request === undefined ? null : URL.parse(request);
-  if (url === null) return "other";
-  const judged = judgeAddress(url.href);
-  const status = await statusOf(url, "host" in judged);
+  // Judged once, so the address the request goes to is the one judged.
+  const asked = askedOf(address);
+  if (asked === undefined) return "other";
+  const status = await statusOf(asked.url, asked.named);
   if (status === undefined) return "other";
   if (CLOSED.includes(status)) return "closed";
   return status >= 200 && status < 300 ? "open" : "other";
