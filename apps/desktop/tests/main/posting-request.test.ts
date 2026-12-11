@@ -3,12 +3,14 @@
 // Questions 24).
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
+import { createServer as createRawServer } from "node:net";
 import { after, test } from "node:test";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { answerOf, publicLookup, requestable } from "../../src/main/posting-request.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const asked: string[] = [];
+const heard: Record<string, unknown>[] = [];
 const ANSWERS: Readonly<Record<string, number>> = {
   "/open": 200,
   "/removed": 404,
@@ -35,6 +37,7 @@ function listen(server: Server): Promise<number> {
 const server = createServer((request, response) => {
   const path = request.url ?? "/";
   asked.push(path);
+  heard.push({ ...request.headers });
   // A page that never ends, as a site that streams.
   if (path === "/endless") {
     response.writeHead(200).write("<!doctype html>");
@@ -72,8 +75,57 @@ void test("the request goes to the job's address only on the public web, on Link
     "http://10.20.30.40/openings",
     "http://[::1]:8080/openings",
     "http://[fd12:3456::7]/openings",
+    // A port the web's own requests never use, as fetch refused, and port 0, which no site has.
+    "http://jobs.example.com:25/orchard-lane",
+    "https://jobs.example.com:6667/orchard-lane",
+    "https://jobs.example.com:0/orchard-lane",
+    // A name and a password in the address, which a request would send.
+    "https://rana:orchard@jobs.example.com/orchard-lane",
+    "https://%zz@jobs.example.com/orchard-lane",
   ])
     assert.equal(requestable(other), undefined, other);
+  assert.equal(requestable("https://jobs.example.com:8443/1"), "https://jobs.example.com:8443/1");
+});
+
+void test("the request says what Node's fetch said, with no cookie", async () => {
+  const before = heard.length;
+  assert.equal(await answerOf(at("/open")), "open");
+  const said = heard.slice(before).map(({ host: _host, connection: _connection, ...rest }) => rest);
+  assert.deepEqual(said, [
+    {
+      accept: "*/*",
+      "accept-language": "*",
+      "sec-fetch-mode": "cors",
+      "user-agent": "node",
+      "accept-encoding": "gzip, deflate",
+    },
+  ]);
+});
+
+void test("an answer that switches to another protocol counts as no answer", async () => {
+  const raw = createRawServer((socket) => {
+    socket.once("data", () => {
+      socket.end(
+        "HTTP/1.1 101 Switching Protocols\r\nUpgrade: orchard\r\nConnection: Upgrade\r\n\r\n",
+      );
+    });
+  });
+  const switching = await new Promise<number>((resolve, reject) => {
+    raw.once("error", reject);
+    raw.listen(0, "127.0.0.1", () => {
+      const address = raw.address();
+      if (address === null || typeof address === "string") reject(new Error("No port"));
+      else resolve(address.port);
+    });
+  });
+  const site = `http://127.0.0.1:${String(switching)}`;
+  allowLocalSites([...LOCAL, site]);
+  try {
+    assert.equal(await answerOf(`${site}/open`), "other");
+  } finally {
+    allowLocalSites(LOCAL);
+    raw.close();
+  }
 });
 
 void test("an address on this computer that is no test site's gets no request", async () => {
@@ -85,6 +137,17 @@ void test("an address on this computer that is no test site's gets no request", 
     allowLocalSites(LOCAL);
   }
   assert.deepEqual(asked.slice(before), []);
+});
+
+void test("an address that is no web page's gets no request and counts as no answer", async () => {
+  for (const address of [
+    "about:blank",
+    "data:text/html,Orchard Lane",
+    "blob:null/0b1c",
+    "blob:https://jobs.example.com/0b1c",
+    "chrome-error://chromewebdata/",
+  ])
+    assert.equal(await answerOf(address), "other", address);
 });
 
 void test("a name this computer looks up to an address off the public web gets no request", async () => {
@@ -133,5 +196,12 @@ void test("a site that cannot be reached counts as no answer", async () => {
   const closed = createServer();
   const free = await listen(closed);
   await new Promise<void>((resolve) => closed.close(() => resolve()));
-  assert.equal(await answerOf(`http://127.0.0.1:${String(free)}/support`), "other");
+  // The address is a test site's, so the request is sent and finds no one.
+  const site = `http://127.0.0.1:${String(free)}`;
+  allowLocalSites([...LOCAL, site]);
+  try {
+    assert.equal(await answerOf(`${site}/support`), "other");
+  } finally {
+    allowLocalSites(LOCAL);
+  }
 });
