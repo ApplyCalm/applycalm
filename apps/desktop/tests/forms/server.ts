@@ -137,6 +137,8 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A form's site that moves it on, which Chromium sends again, body and all, to the new address.
   else if (path === "/moves") response.writeHead(307, { location: "/moved-unanswered" }).end();
   else if (path === "/moves-on") response.writeHead(307, { location: "/applications" }).end();
+  // A form's site that moves it on within itself, then to another site where nothing listens.
+  else if (path === "/moves-within") response.writeHead(307, { location: "/moves-nowhere" }).end();
   // A form's site that moves it on to localhost, another site, which takes it.
   else if (path === "/moves-off")
     response.writeHead(307, { location: `http://localhost:${port}/moved-off` }).end();
@@ -217,7 +219,8 @@ export async function startFormServer(): Promise<FormServer> {
   let board = "";
   const held: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const closed = new Set<string>();
-  const nowhere = await refusingAddress();
+  // Found once every server listens, so none of them is given the port it frees.
+  let nowhere = "";
   const gone = await movesThenGone();
   const server = createServer((request, response) => {
     const { pathname: path, search } = new URL(request.url ?? "/", "http://form.invalid");
@@ -252,6 +255,7 @@ export async function startFormServer(): Promise<FormServer> {
   });
   const port = await listen(server);
   board = `http://localhost:${port}`;
+  nowhere = await refusingAddress();
   return {
     pageUrl: (page) => `http://127.0.0.1:${port}/${page}`,
     requests,
