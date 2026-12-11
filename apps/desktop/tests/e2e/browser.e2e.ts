@@ -121,7 +121,8 @@ void test(
       await shown(app.page.getByRole("button", { name: "Orchard Lane, 1000", exact: true }));
       const heard: unknown = await app.page.evaluate(() => Reflect.get(window, "heard"));
       assert.ok(typeof heard === "object" && heard !== null && "states" in heard);
-      assert.ok(Number(heard.states) < 100, `the app's page heard ${String(heard.states)} states`);
+      const states = Number(heard.states);
+      assert.ok(states >= 1 && states < 100, `the app's page heard ${String(states)} states`);
     } finally {
       await app.close();
     }
