@@ -52,7 +52,7 @@ function freshData(): string {
 const BASE: Settings = { language: "en", appearance: "system" };
 
 /** A folder's mode and owner, as stat gives them. */
-const folder = (mode: number, uid: number, gid: number) => ({ mode: 0o40000 | mode, uid, gid });
+const folder = (mode: number, uid: number) => ({ mode: 0o40000 | mode, uid });
 const ID = /^codex-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 async function added(data: string, settings: Settings, name: string, home?: string) {
@@ -150,20 +150,20 @@ void test("the homes ApplyCalm made and the person's own Codex need no check", a
 });
 
 void test("a folder is the person's alone when it is theirs and no one else may write in it", () => {
-  const mac: Person = { platform: "darwin", uid: 501, gid: 20 };
-  const linux: Person = { platform: "linux", uid: 1000, gid: 1000 };
-  const windows: Person = { platform: "win32", uid: -1, gid: -1 };
-  assert.equal(personal(folder(0o700, 501, 20), mac), true);
-  assert.equal(personal(folder(0o755, 501, 20), mac), true);
-  // Every person on a Mac is in the group staff, so a folder that group may write in is shared.
-  assert.equal(personal(folder(0o775, 501, 20), mac), false);
-  assert.equal(personal(folder(0o757, 501, 20), mac), false);
-  assert.equal(personal(folder(0o700, 502, 20), mac), false);
-  assert.equal(personal(folder(0o775, 1000, 1000), linux), true);
-  assert.equal(personal(folder(0o775, 1000, 100), linux), false);
-  assert.equal(personal(folder(0o777, 1000, 1000), linux), false);
-  assert.equal(personal(folder(0o700, 0, 0), linux), false);
-  assert.equal(personal(folder(0o777, 0, 0), windows), true);
+  const mac: Person = { platform: "darwin", uid: 501 };
+  const linux: Person = { platform: "linux", uid: 1000 };
+  const windows: Person = { platform: "win32", uid: -1 };
+  assert.equal(personal(folder(0o700, 501), mac), true);
+  assert.equal(personal(folder(0o755, 501), mac), true);
+  // ApplyCalm cannot tell who else is in a folder's group, so one its group may write in is shared.
+  assert.equal(personal(folder(0o775, 501), mac), false);
+  assert.equal(personal(folder(0o757, 501), mac), false);
+  assert.equal(personal(folder(0o700, 502), mac), false);
+  assert.equal(personal(folder(0o775, 1000), linux), false);
+  assert.equal(personal(folder(0o755, 1000), linux), true);
+  assert.equal(personal(folder(0o777, 1000), linux), false);
+  assert.equal(personal(folder(0o700, 0), linux), false);
+  assert.equal(personal(folder(0o777, 0), windows), true);
 });
 
 void test("a named home in ApplyCalm's data folder, even through a link, adds no account", async () => {

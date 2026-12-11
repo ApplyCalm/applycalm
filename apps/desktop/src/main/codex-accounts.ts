@@ -108,25 +108,21 @@ const within = (folder: string, path: string) => {
 export interface Person {
   readonly platform: NodeJS.Platform;
   readonly uid: number;
-  readonly gid: number;
 }
 
 const personNow = (): Person => ({
   platform: process.platform,
   uid: process.getuid?.() ?? -1,
-  gid: process.getgid?.() ?? -1,
 });
 
 /** Whether a folder is the person's alone: theirs, and no one else may write in it. */
 export function personal(
-  folder: { readonly mode: number; readonly uid: number; readonly gid: number },
+  folder: { readonly mode: number; readonly uid: number },
   person: Person,
 ): boolean {
   if (person.platform === "win32") return true;
-  if (folder.uid !== person.uid || (folder.mode & 0o002) !== 0) return false;
-  // Every person on a Mac is in the group staff, so a folder that group may write in is shared.
-  const groupWrites = (folder.mode & 0o020) !== 0;
-  return !groupWrites || (person.platform !== "darwin" && folder.gid === person.gid);
+  // ApplyCalm cannot tell who else is in a folder's group, so one its group may write in is shared.
+  return folder.uid === person.uid && (folder.mode & 0o022) === 0;
 }
 
 type HomeProblem = "noFolder" | "inData" | "shared";
