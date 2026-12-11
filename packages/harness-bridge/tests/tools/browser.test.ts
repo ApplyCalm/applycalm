@@ -22,7 +22,7 @@ void test("an act given to the person names ac_handoff only to a turn that has i
   // The agent reads no frame's address, so it names the fields, and fills the others first.
   assert.match(
     actHandoff("site_not_confirmed", true),
-    /Leave every field of that page or frame empty and ask no question for any of them\. Go on with the fields of the application form outside it\. Ask every question still to ask about those, and end your turn when you asked any this turn\. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves and that those fields are on a site they have not confirmed, and end your turn\.$/,
+    /Leave every field of that page or frame empty and ask no question for any of them\. A read does not show a frame's site, so ask none either for a field in another frame until an act of yours has gone in there\. Go on with the fields of the application form outside them\. Ask every question still to ask about those, and end your turn when you asked any this turn\. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves and which of those are on a site they have not confirmed, and end your turn\.$/,
   );
   assert.doesNotMatch(actHandoff("site_not_confirmed", false), /ac_handoff/);
   assert.match(actHandoff("button_needs_human", true), /Call ac_handoff with button_needs_human/);
