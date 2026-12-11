@@ -6,6 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { moveApplication } from "@applycalm/core/tracking";
@@ -39,6 +40,8 @@ const server = createServer((request, response) => {
   response.writeHead(answers.get(path) ?? 200).end("<!doctype html><title>Orchard Lane</title>");
 });
 const port = await listen(server);
+// This server is on this computer, so it answers as a test build's own site.
+allowLocalSites([`http://127.0.0.1:${String(port)}`]);
 after(() => {
   server.closeAllConnections();
   server.close();
