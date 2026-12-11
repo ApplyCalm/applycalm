@@ -21,6 +21,7 @@ import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { registerChildTab } from "./child-tabs.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { frameWatchOf } from "./frames.ts";
+import { onceATurn } from "./once-a-turn.ts";
 import {
   type Answer,
   cancelForm,
@@ -290,9 +291,13 @@ function arrange(tabs: Tabs): void {
   });
 }
 
-/** Reports each change of `page` with the tabs' state. */
+/** Reports each change of `page` with the tabs' state, and its titles once a turn. */
 function follow(tabs: Tabs, page: WebContents): void {
   const changed = () => report(tabs);
+  // The window may have closed by the next turn, and then its tabs have nothing to tell.
+  const titled = onceATurn(() => {
+    if (!tabs.window.isDestroyed()) report(tabs);
+  });
   page.on("did-start-navigation", (details) => {
     if (details.isMainFrame && !details.isSameDocument) tabs.failed.delete(page);
   });
@@ -303,7 +308,7 @@ function follow(tabs: Tabs, page: WebContents): void {
   });
   page.on("did-navigate", changed);
   page.on("did-navigate-in-page", changed);
-  page.on("page-title-updated", changed);
+  page.on("page-title-updated", titled);
   page.on("did-start-loading", changed);
   page.on("did-stop-loading", changed);
 }
