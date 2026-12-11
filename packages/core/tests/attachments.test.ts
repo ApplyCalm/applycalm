@@ -22,6 +22,7 @@ import {
 } from "../src/picture-kind.ts";
 import { PRIVATE_FILE_MODE } from "../src/private-file.ts";
 import { listConfirmedSites, revokeConfirmedSite } from "../src/runs.ts";
+import { keptAlongside } from "./alongside.ts";
 import { approved, atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
@@ -148,6 +149,35 @@ void test("a picture whose file cannot be written leaves no message and no file 
     // The next message's pictures take the ids the lost ones had.
     await atTime(folder, NOW, keepPictures(folder, application, ASKS, sent));
     assert.deepEqual(filesIn(dir), ["1.png", "2.png"]);
+  }));
+
+void test("a message's pictures are kept with the store held for no turn of the event loop", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const sent = [
+      { name: "first.png", bytes: png() },
+      { name: "second.png", bytes: png() },
+    ];
+    const { kept, writes, failed } = await keptAlongside(folder, application, ASKS, sent);
+    assert.deepEqual(failed, []);
+    assert.ok(kept && writes > 0);
+    assert.deepEqual(filesIn(stored(folder, application)), ["1.png", "2.png"]);
+  }));
+
+void test("a picture whose file cannot be written is undone with the store held for no turn", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const dir = stored(folder, application);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "2.png"), "", { mode: 0o400 });
+    const sent = [
+      { name: "first.png", bytes: png() },
+      { name: "second.png", bytes: png() },
+    ];
+    const { kept, writes, failed } = await keptAlongside(folder, application, ASKS, sent);
+    assert.deepEqual(failed, []);
+    assert.ok(!kept && writes > 0);
+    assert.deepEqual(filesIn(dir), []);
   }));
 
 void test("a picture past the size of one is refused, and one at it is kept", () =>
