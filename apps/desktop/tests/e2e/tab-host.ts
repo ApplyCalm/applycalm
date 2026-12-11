@@ -14,6 +14,8 @@ process.on("unhandledRejection", fail);
 
 /** LinkedIn's host, whose frame and page the run reads, served by the local form server. */
 const LINKEDIN = "www.linkedin.com";
+/** A made-up host of the person's own network, served by the local form server (tab-public.ts). */
+const INTRANET = "intranet.example";
 
 const userData = process.env["APPLYCALM_USER_DATA"];
 const page = process.env["APPLYCALM_TAB_URL"];
@@ -25,16 +27,22 @@ if (userData === undefined || page === undefined || result === undefined) {
 } else {
   // The tab's saved session goes in the test's own folder (AGENTS.md, rule 1).
   app.setPath("userData", userData);
-  // LinkedIn's host comes from the local form server, and no other name resolves, so the
-  // host reaches no site on the internet (ENGINEERING §2.3).
+  // LinkedIn's host and the intranet's come from the local form server, and no other name
+  // resolves, so the host reaches no site on the internet (ENGINEERING §2.3).
+  const mapped = `MAP ${LINKEDIN} 127.0.0.1, MAP ${INTRANET} 127.0.0.1`;
   app.commandLine.appendSwitch(
     "host-resolver-rules",
-    `MAP ${LINKEDIN} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`,
+    `${mapped}, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`,
   );
+  // The agent opens and reads the form server's own sites, and LinkedIn's, which stand in for
+  // the public web here. The intranet is no such site.
+  const { port } = new URL(page);
+  const local = ["127.0.0.1", "localhost", LINKEDIN].map((host) => `http://${host}:${port}`);
   // A top-level await of whenReady() hangs an ES module main file, so it is chained.
   void app
     .whenReady()
     .then(async () => {
+      (await import("@applycalm/browser-engine/guard/public")).allowLocalSites(local);
       if (run === "held") return (await import("./tab-held.ts")).holdTab({ page, result });
       if (run === "scheme") return (await import("./tab-scheme.ts")).schemeOfTab({ page, result });
       if (run === "look") return (await import("./tab-look.ts")).lookOfTab({ page, result });

@@ -12,6 +12,11 @@ export interface TestRun {
    * Settings looks for providers' tools, so a test never runs the person's own.
    */
   readonly providerRoot: string | undefined;
+  /**
+   * The sites of this computer, each a scheme, a host and a port, that the agent may open and
+   * read as the public web: the test's own form servers (ARCHITECTURE §4.4).
+   */
+  readonly localSites: readonly string[];
 }
 
 const failOf = (cue: string | undefined): TestRun["fail"] =>
@@ -30,12 +35,19 @@ export function testRun(
   testBuild: boolean,
 ): TestRun {
   if (!testBuild) {
-    return { background: false, userData: undefined, fail: undefined, providerRoot: undefined };
+    return {
+      background: false,
+      userData: undefined,
+      fail: undefined,
+      providerRoot: undefined,
+      localSites: [],
+    };
   }
   return {
     background: env["APPLYCALM_BACKGROUND"] === "1",
     userData: folderOf(env["APPLYCALM_USER_DATA"]),
     fail: failOf(env["APPLYCALM_FAIL"]),
     providerRoot: folderOf(env["APPLYCALM_PROVIDER_ROOT"]),
+    localSites: (env["APPLYCALM_LOCAL_SITES"] ?? "").split(/\s+/).filter((site) => site !== ""),
   };
 }

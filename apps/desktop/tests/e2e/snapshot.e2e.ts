@@ -309,6 +309,22 @@ void test(
 );
 
 void test(
+  "the agent opens and reads no page of the person's own network, though a page leads or frames it there",
+  LIMIT,
+  () => {
+    // A page that sends the tab there leaves it to the person, and tells the agent nothing of it.
+    assert.deepEqual(snapshotResult().offWeb, {
+      byNumber: { refused: "not_public" },
+      byName: { refused: "not_public" },
+      sent: { refused: "not_public" },
+      sentTo: forms.pageUrl("greenhouse").replace("127.0.0.1", "intranet.example"),
+      framed: { refused: "not_public" },
+    });
+    assert.ok(!forms.requests.some((request) => request.path === "/inside-only"));
+  },
+);
+
+void test(
   "the agent fills the board's form in its frame, and no act of its submits the form",
   LIMIT,
   () => {

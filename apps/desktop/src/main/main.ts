@@ -8,6 +8,7 @@ import { Schema } from "effect";
 import type { i18n } from "i18next";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { endWorkingRuns } from "@applycalm/core/runs";
+import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -84,7 +85,10 @@ const {
   userData,
   fail,
   providerRoot,
+  localSites,
 } = testRun(process.env, APPLYCALM_TEST_BUILD);
+// A person's build allows no site of this computer; a test build, its own form servers alone.
+allowLocalSites(localSites);
 if (userData !== undefined) app.setPath("userData", userData);
 if (inBackground && process.platform === "darwin") app.setActivationPolicy("accessory");
 // A dev build keeps its data apart from a person's build, and trusts its own dev server only.

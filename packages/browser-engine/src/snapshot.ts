@@ -4,9 +4,11 @@ import type { WebContents } from "electron";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { elementsOf, type Seen } from "./elements.ts";
 import { frameWatchOf } from "./frames.ts";
+import { lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { linksOf } from "./links.ts";
 import { childrenOf } from "./child-tabs.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
+import { resolverOf } from "./resolver.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
 import { hideValues } from "./values.ts";
 
@@ -23,8 +25,17 @@ export type SnapshotResult =
    * `page_changed`: a frame moved or went while the page was read, so nothing of it is given.
    * `read_timed_out`: the page gave no read within the reader's limit, as one still loading does.
    * `persons_tab`: the tab is the person's, so the agent reads it no more (ARCHITECTURE §4.3).
+   * `not_public`: the page or a frame of it is on this computer or the person's own network,
+   * off the public web (§4.4), so nothing of it is given.
    */
-  | { readonly refused: "no_page" | "page_changed" | "read_timed_out" | "persons_tab" };
+  | {
+      readonly refused:
+        | "no_page"
+        | "page_changed"
+        | "read_timed_out"
+        | "persons_tab"
+        | "not_public";
+    };
 
 export interface PageReader {
   readonly snapshot: () => Promise<SnapshotResult>;
@@ -158,6 +169,21 @@ export function refusalAt(address: string): "no_page" | undefined {
   return hostOf(address) === "" ? "no_page" : undefined;
 }
 
+const unreached = (cause: unknown) => {
+  if (lookupFailure(cause) === undefined) throw cause;
+  return true;
+};
+
+/**
+ * Whether a frame at one of `addresses` is off the public web. Playwright reads every frame,
+ * though a page cannot read a frame from another site. A frame whose host no longer resolves
+ * shows Chromium's error page, with nothing from that host.
+ */
+async function offWeb(addresses: readonly string[], resolve: Resolve): Promise<boolean> {
+  const judged = addresses.map((address) => onPublicWeb(address, resolve).catch(unreached));
+  return (await Promise.all(judged)).includes(false);
+}
+
 /** Every frame's address, so a read can tell that none moved while it ran. */
 const framesOf = (tab: Page) =>
   tab
@@ -170,8 +196,15 @@ const framesOf = (tab: Page) =>
  * each frame of a page it has just connected to during its first read, so that read changes the
  * frames it knows. `theirs` holds the refs of the fields found the person's in the document.
  */
-async function readOnce(tab: Page, theirs: Set<string>): Promise<Read | undefined> {
+async function readOnce(
+  tab: Page,
+  theirs: Set<string>,
+  resolve: Resolve,
+): Promise<Read | undefined> {
   const frames = framesOf(tab);
+  // The frames are the same after the read, so the read held only those judged here.
+  if (await offWeb(frames.split("\n"), resolve))
+    return { result: { refused: "not_public" }, links: new Map() };
   const shown = await tab.ariaSnapshot({ mode: "ai" });
   if (framesOf(tab) !== frames) return undefined;
   // A lookup in a frame that went fails, and then the page is read again.
@@ -202,9 +235,14 @@ interface Read {
 /** Reads until the frames hold still, at most this many times. */
 const READS = 3;
 
-async function readStill(tab: Page, theirs: Set<string>, left: number): Promise<Read> {
+async function readStill(
+  tab: Page,
+  theirs: Set<string>,
+  resolve: Resolve,
+  left: number,
+): Promise<Read> {
   if (left === 0) return { result: { refused: "page_changed" }, links: new Map() };
-  return (await readOnce(tab, theirs)) ?? readStill(tab, theirs, left - 1);
+  return (await readOnce(tab, theirs, resolve)) ?? readStill(tab, theirs, resolve, left - 1);
 }
 
 /** How long a read waits for the page, as T3 Code's snapshot waits 10 s (Questions 29). */
@@ -302,7 +340,7 @@ export function pageReaderFor(
     if (before !== undefined) return { refused: before };
     const { tab } = await playwright.open();
     const reading = state.documents;
-    const found = await readStill(tab, state.theirs, READS);
+    const found = await readStill(tab, state.theirs, resolverOf(page.session), READS);
     if (late.over) return undefined;
     return applyRead(state, named, state.documents === reading, found);
   };
