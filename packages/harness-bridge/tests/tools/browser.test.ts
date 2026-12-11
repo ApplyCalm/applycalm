@@ -2,7 +2,13 @@
 // one that does not (ARCHITECTURE §4.4).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actHandoff, actRefusal } from "../../src/tools/browser.ts";
+import {
+  actHandoff,
+  actRefusal,
+  BrowserToolkit,
+  moveRefusal,
+  readRefusal,
+} from "../../src/tools/browser.ts";
 
 void test("a field only the person fills names ac_handoff only to a turn that has it", () => {
   assert.match(actRefusal("sensitive_field", true), /call ac_handoff with sensitive_field/);
@@ -27,6 +33,21 @@ void test("an act given to the person names ac_handoff only to a turn that has i
   assert.doesNotMatch(actHandoff("site_not_confirmed", false), /ac_handoff/);
   assert.match(actHandoff("button_needs_human", true), /Call ac_handoff with button_needs_human/);
   assert.doesNotMatch(actHandoff("button_needs_human", false), /ac_handoff/);
+});
+
+// A page off the public web ends the turn, so the agent neither opens a page again and again nor
+// reloads a form already filled (§4.4).
+void test("a read or a move refused off the public web ends the turn and opens no other page", () => {
+  assert.match(readRefusal("not_public"), /Read it once more\. If that read is refused too, tell/);
+  for (const words of [readRefusal("not_public"), moveRefusal("not_public")]) {
+    assert.match(words, /could not be looked up just now/);
+    assert.match(words, /tell the person so and end your turn\.$/i);
+    assert.doesNotMatch(words, /confirmed-form|job link|another page/);
+  }
+  assert.match(
+    BrowserToolkit.tools.ac_browser_navigate.description ?? "",
+    /on an address on this computer or the person's own network, or whose host could not be looked up/,
+  );
 });
 
 void test("a key refused on an element the read shows as a field says which fields take keys", () => {

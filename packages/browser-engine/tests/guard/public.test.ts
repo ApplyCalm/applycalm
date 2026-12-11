@@ -75,6 +75,24 @@ const odd: ReturnType<typeof networkInterfaces> = {
       cidr: "100.70.0.9/4",
     },
   ],
+  tun1: [
+    {
+      address: "25.1.2.3",
+      netmask: "255.0.0.0",
+      family: "IPv4",
+      mac: "02:00:00:00:00:04",
+      internal: false,
+      cidr: "25.1.2.3/8",
+    },
+    {
+      address: "24.1.2.3",
+      netmask: "254.0.0.0",
+      family: "IPv4",
+      mac: "02:00:00:00:00:04",
+      internal: false,
+      cidr: "24.1.2.3/7",
+    },
+  ],
   en1: [
     {
       address: "2001:db8:77::5",
@@ -99,6 +117,11 @@ const odd: ReturnType<typeof networkInterfaces> = {
 void test("an interface's own address counts though its network is unknown or wider than a /8, and an IPv4 network counts by its NAT64 addresses too", () => {
   const inside = [
     "10.8.0.2",
+    "64:ff9b::10.8.0.2",
+    "25.9.9.9",
+    "64:ff9b::25.9.9.9",
+    "24.1.2.3",
+    "64:ff9b::24.1.2.3",
     "fe80::2",
     "100.70.0.9",
     "2001:db8:77::5",
@@ -109,6 +132,8 @@ void test("an interface's own address counts though its network is unknown or wi
   for (const ip of inside) assert.equal(inNetworkOf(ip, odd), true, ip);
   const outside = [
     "192.0.2.7",
+    "24.9.9.9",
+    "64:ff9b::24.9.9.9",
     "2001:db8:99::1",
     "2001:db8:77::6",
     "100.71.0.9",

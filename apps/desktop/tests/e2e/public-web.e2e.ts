@@ -30,7 +30,7 @@ void test(
         moved: [off, off, off, off, off],
         failedRead: off,
         keptOn: "/employer-sends-on",
-        bounced: [{ failed: "ERR_TOO_MANY_REDIRECTS" }, off],
+        bounced: [{ failed: "ERR_TOO_MANY_REDIRECTS" }, off, { failed: "ERR_TOO_MANY_REDIRECTS" }],
         hopped: "/greenhouse",
         stopped: "failed",
         sent: [off, off],
