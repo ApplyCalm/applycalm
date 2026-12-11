@@ -97,6 +97,27 @@ void test("a person opens a job's page in the tab, and nothing is submitted", LI
   }
 });
 
+void test(
+  "the tab shows the last title of a page that sets a thousand at once",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("browser-titles"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await openForm(app);
+      // The app's page hears the tab's titles once a turn, so it gets the last one, not each.
+      await tabPage(app).evaluate(() => {
+        for (let count = 1; count <= 1000; count += 1) document.title = `Orchard Lane, ${count}`;
+      });
+      await shown(app.page.getByRole("button", { name: "Orchard Lane, 1000", exact: true }));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the tab keeps its page while the person visits Settings", LIMIT, async () => {
   const app = await startApp(freshFolder("browser-return"), {
     language: "en",

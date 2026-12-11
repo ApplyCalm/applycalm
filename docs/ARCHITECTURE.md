@@ -390,6 +390,7 @@ Reasoning and raw tool-call history are not carried over. Nothing is lost that m
 - An embedded Electron web view per tab, with a saved session partition (`persist:applycalm-profile-<id>`) so logins survive restarts and stay separate from the user's own browser.
 - Each tab is a `WebContentsView`. The owner chose it on 2026-11-30, after the [Electron snapshot spike](../spikes/electron-snapshot/README.md). A `<webview>` guest was the alternative.
 - Popups and single sign-on windows open as managed child tabs in the same profile, so they are visible and controllable.
+- **What the app's page hears.** Each load, move and change of tab sends the app's page the tabs' state at once, as T3 Code's browser does. A page's title is sent once a turn of the main process's loop, however often the page sets it, where T3 Code's sends each one, since each title sent the state of every tab and a page may set thousands a second. Chromium cuts a title at 4,096 characters. Claude chose this on 2026-12-11 while the owner was away (PROGRESS, Questions 68).
 - **A memory budget.** Only the open application's tabs stay alive. A check fails when the app's idle memory footprint grows past the budget the owner sets, chosen on 2026-12-01. The preview build measured 196 MB on that day, across four processes, with no site open.
 
 ### 4.2 Agent access to the page
