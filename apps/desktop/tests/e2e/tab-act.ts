@@ -8,7 +8,8 @@ import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
-import { app, type WebContents } from "electron";
+import type { WebContents } from "electron";
+import { intoNamedWindow, pressedHelper } from "./tab-windows.ts";
 
 /** An application's folder with a made-up CV, and paths an upload must not take. */
 function makeFolder(folder: string) {
@@ -364,30 +365,6 @@ async function onPressThenChoice(reader: PageReader, tab: WebContents, page: str
 }
 
 /**
- * The page in `tab` opens a helper window called `name` with a form, and the person presses a key
- * in it. Gives the helper, and its path once its next navigation stops loading, which stays its
- * own when its form was not sent: the form starts a navigation whether it leaves or not.
- */
-async function pressedHelper(tab: WebContents, name: string) {
-  const loaded = new Promise<WebContents>((resolve) => {
-    app.once("web-contents-created", (_event, made) => {
-      made.once("did-stop-loading", () => resolve(made));
-    });
-  });
-  const opens = `window.helper = open("/choice-posts-here", ${JSON.stringify(name)})`;
-  await tab.mainFrame.executeJavaScript(opens, true);
-  const helper = await loaded;
-  helper.sendInputEvent({ type: "keyDown", keyCode: "a" });
-  helper.sendInputEvent({ type: "keyUp", keyCode: "a" });
-  const path = new Promise<string>((resolve) => {
-    helper.once("did-start-navigation", () => {
-      helper.once("did-stop-loading", () => resolve(new URL(helper.getURL()).pathname));
-    });
-  });
-  return { helper, path };
-}
-
-/**
  * The person presses in a helper window, then the agent chooses on the page that opened it, whose
  * list sends the helper's form, or opens a page that sends it as it loads: what the agent does on
  * any tab sends nothing (§4.4). Gives the helper's paths. It runs before the tab limit is reached,
@@ -410,68 +387,23 @@ async function onPopupChoice(reader: PageReader, tab: WebContents, page: string)
 }
 
 /**
- * The person presses in a helper window called `name`, then the page that opened it runs `sends`,
- * which sends a form of its own into the helper. The form is that page's, so the press in the
- * helper sends nothing (§4.4). Gives the helper's path after, and closes it.
- */
-async function intoNamed(tab: WebContents, name: string, sends: string): Promise<string> {
-  const named = await pressedHelper(tab, name);
-  await tab.mainFrame.executeJavaScript(sends);
-  const path = await named.path;
-  named.helper.close();
-  return path;
-}
-
-/**
- * A script that sends a form to `action` in the window called `name`, from the page, or from a
- * frame of the page removed at once. Each is a block of its own, as each script on the page shares
- * its top-level names.
- */
-function sendsInto(name: string, action: string, from: "page" | "gone frame"): string {
-  const form = JSON.stringify({ method: "post", action, target: name });
-  const sends = `Object.assign(form, ${form}); place.body.append(form); form.requestSubmit();`;
-  if (from === "page")
-    return `{ const place = document; const form = place.createElement("form"); ${sends} }`;
-  return `{
-    const frame = document.createElement("iframe");
-    document.body.append(frame);
-    const place = frame.contentDocument;
-    const form = place.createElement("form");
-    ${sends}
-    frame.remove();
-  }`;
-}
-
-/**
- * A form sent into a named helper, to an address with no fragment and with one, and from a frame
- * removed at once (§4.4).
- */
-async function intoNamedWindow(reader: PageReader, tab: WebContents, page: string) {
-  await open(reader, tab, new URL("/choice-posts-popup", page).href);
-  return {
-    namedPath: await intoNamed(tab, "target", sendsInto("target", "/applications", "page")),
-    namedHashPath: await intoNamed(
-      tab,
-      "anchored",
-      sendsInto("anchored", "/applications#apply", "page"),
-    ),
-    namedGonePath: await intoNamed(tab, "gone", sendsInto("gone", "/applications", "gone frame")),
-  };
-}
-
-/**
  * An act on the form in a frame of the board's site's frame, in the employer's page, with only the
  * board's site confirmed: the form's site and the page's are off it, so no answer says the page is on.
  */
 async function onNested(reader: PageReader, tab: WebContents, page: string) {
-  await open(reader, tab, new URL("/employer-nested", page).href);
+  // The page and the frames in its frame load first, so the read holds the form.
+  await tab.loadURL(new URL("/employer-nested", page).href);
+  const nestedOrigins = tab.mainFrame.framesInSubtree.map((frame) => frame.origin);
   const ref = await refOf(reader, "textbox", "First name *");
   const scope = {
     folder: "",
     confirmedSites: [boardOf(page)],
     ended: new AbortController().signal,
   };
-  return { nestedFrame: await actTab(reader, scope, { kind: "type", ref, text: "Rana" }) };
+  return {
+    nestedFrame: await actTab(reader, scope, { kind: "type", ref, text: "Rana" }),
+    nestedOrigins,
+  };
 }
 
 /** The agent's turn of the wheel on a page that then sends its form to a new window (§4.4). */

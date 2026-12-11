@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: `site-origin` (Question 76; 3 of 4 ported); and Next 215 to 217 (Questions 72, 74, 75). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: `site-origin` (Question 76); and Next 215 to 217 (Questions 72, 74, 75). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -240,9 +240,10 @@ Now, each in its own PR: `site-origin` (Question 76; 3 of 4 ported); and Next 21
 226. Keep the refs found the person's when another application's turn reads the same page (`act-found-fields`).
 227. Done.
 228. Refuse a tick that a label, button, link or summary around it passes on (`label-control`).
-229. Refuse an act on a field the page moves under a group of a field only the person fills after the read (pull request 228 council; rule 28).
-230. Refuse an arrow key on a radio whose group holds one of a field only the person fills (pull request 228 council; rule 28).
+229. Refuse an act on a field the page moves under a group of a field only the person fills after the read (PR 228 council; rule 28).
+230. Refuse an arrow key on a radio whose group holds one of a field only the person fills (PR 228 council; rule 28).
 231. Tell apart questions in the same words, as two roles' Start date.
+232. Fix the guard's `handoff` comment (rule 28); let a read wait for a frame's frames (`site-origin`).
 
 ## Questions
 
@@ -256,4 +257,4 @@ Questions 1, 2, 4 to 67 and 69 to 78 are answered.
 
 ## Log
 
-- 2026-12-15 Council round 3 on pull request 228 answered: nothing new to fix, and three gaps are written limits.
+- 2026-12-15 `site-origin` ported onto main (Question 76).
