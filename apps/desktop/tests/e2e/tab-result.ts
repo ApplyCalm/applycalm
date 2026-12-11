@@ -56,6 +56,7 @@ export const readResult = Schema.decodeUnknownSync(
       posts: Schema.Record(Schema.String, Schema.String),
       taken: Schema.Struct({ moved: Schema.Unknown, stayedOn: Schema.String }),
     }),
+    offWeb: Schema.Record(Schema.String, Schema.Unknown),
     limited: Schema.Record(Schema.String, Schema.Unknown),
     lateForms: Schema.Struct({
       late: Schema.Unknown,

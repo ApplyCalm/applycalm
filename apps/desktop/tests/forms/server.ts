@@ -38,6 +38,7 @@ const PAGES = {
   account: {},
   popups: {},
   employer: {},
+  "employer-inside": {},
   slow: {},
   links: {},
   based: {},
@@ -134,6 +135,9 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A link of the links page that leads on to LinkedIn, which tests map to this server.
   else if (path === "/to-linkedin")
     response.writeHead(302, { location: `http://www.linkedin.com:${port}/account` }).end();
+  // A link that leads on to a host of the person's own network, which tests map to this server.
+  else if (path === "/to-intranet")
+    response.writeHead(302, { location: `http://intranet.example:${port}/greenhouse` }).end();
   // A form's site that moves it on, which Chromium sends again, body and all, to the new address.
   else if (path === "/moves") response.writeHead(307, { location: "/moved-unanswered" }).end();
   else if (path === "/moves-on") response.writeHead(307, { location: "/applications" }).end();
@@ -211,17 +215,19 @@ function filled(page: string, places: Readonly<Record<string, string>>): string 
   );
 }
 
+/**
+ * The sites of every server the tests started for a tab, each a scheme, a host and a port, which
+ * an app they start then opens and reads as the public web (ARCHITECTURE §4.4).
+ */
+export const startedSites: string[] = [];
+
 export async function startFormServer(): Promise<FormServer> {
   const pages = await readPages();
   const requests: FormRequest[] = [];
-  // The employer's page frames the board from localhost, a different site from 127.0.0.1, so
-  // Chromium puts the form in a frame of its own process, as a real embedded board is.
-  let board = "";
   const held: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const closed = new Set<string>();
-  // Found once every server listens, so none of them is given the port it frees.
-  let nowhere = "";
   const gone = await movesThenGone();
+  const places = { board: "", inside: "", nowhere: "", gone: gone.address };
   const server = createServer((request, response) => {
     const { pathname: path, search } = new URL(request.url ?? "/", "http://form.invalid");
     const { method, submit } = noted(request, path);
@@ -230,7 +236,7 @@ export async function startFormServer(): Promise<FormServer> {
     request.resume();
     const page = method === "GET" ? pages.get(path) : undefined;
     if (answerAlike(path, response, port) || answerLate(path, response, pages)) return;
-    if (answerNothing(path, request) || answerMovesNowhere(path, response, nowhere)) return;
+    if (answerNothing(path, request) || answerMovesNowhere(path, response, places.nowhere)) return;
     // The old page ends once the next one is asked for, and the next one is answered only once
     // the old page is parsed, so the old page's events come while the next page loads.
     if (path === "/parsing") {
@@ -251,11 +257,16 @@ export async function startFormServer(): Promise<FormServer> {
     if (closed.has(path + search)) response.writeHead(410).end();
     else if (submit) response.writeHead(200, HTML).end(RECEIVED);
     else if (page === undefined) response.writeHead(404).end();
-    else response.writeHead(200, HTML).end(filled(page, { board, nowhere, gone: gone.address }));
+    else response.writeHead(200, HTML).end(filled(page, places));
   });
   const port = await listen(server);
-  board = `http://localhost:${port}`;
-  nowhere = await refusingAddress();
+  // The employer's page frames the board from localhost, a different site from 127.0.0.1, so
+  // Chromium puts the form in a frame of its own process, as a real embedded board is.
+  places.board = `http://localhost:${port}`;
+  places.inside = `http://intranet.example:${port}`;
+  startedSites.push(`http://127.0.0.1:${port}`, places.board);
+  // Found once every server listens, so none of them is given the port it frees.
+  places.nowhere = await refusingAddress();
   return {
     pageUrl: (page) => `http://127.0.0.1:${port}/${page}`,
     requests,

@@ -9,7 +9,7 @@ import { after, test } from "node:test";
 import { runsOf } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
-import { startFormServer } from "../forms/server.ts";
+import { startedSites, startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -50,6 +50,7 @@ async function silentServer() {
   });
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : 0;
+  startedSites.push(`http://127.0.0.1:${String(port)}`);
   return {
     link: `http://127.0.0.1:${String(port)}/careers/job`,
     /** Answers once the tab has asked for the page, and fails if it has not in `ms`. */

@@ -19,6 +19,7 @@
     "./tab-owners": "./src/tab-owners.ts",
     "./guard/act": "./src/guard/act.ts",
     "./guard/navigate": "./src/guard/navigate.ts",
+    "./guard/public": "./src/guard/public.ts",
     "./guard/sensitive": "./src/guard/sensitive.ts"
   },
   "dependencies": {

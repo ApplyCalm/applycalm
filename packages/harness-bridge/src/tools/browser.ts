@@ -86,6 +86,8 @@ const REFUSALS = {
   read_timed_out:
     "The page gave no read within 10 seconds, as a page still loading or stopped half built does. Read it once more, and if it gives none again, open the job link or another page.",
   persons_tab: PERSONS_TAB,
+  not_public:
+    "The page, or a frame of it, is on this computer or on the person's own network, so ApplyCalm does not read it. Open the job link or another page.",
 } as const;
 
 const NAVIGATE_REFUSALS = {
@@ -105,6 +107,8 @@ const NAVIGATE_REFUSALS = {
   page_asks_to_stay:
     "The page asks to stay, as a page with changes not yet saved does, so the tab stays on it.",
   persons_tab: PERSONS_TAB,
+  not_public:
+    "That address, or the page it led to, is on this computer or on the person's own network, so ApplyCalm neither opens nor reads it for you. Open the job link or another page.",
 } as const;
 
 const ACT_REFUSALS = {
