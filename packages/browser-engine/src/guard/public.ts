@@ -1,6 +1,7 @@
 // Layer 1 of the action guard keeps the agent on the public web (ARCHITECTURE §4.4): it opens and
 // reads no page of this computer or of the person's own network, whatever link a page shows it.
 import { BlockList, isIP } from "node:net";
+import { networkInterfaces } from "node:os";
 
 // Each block of IANA's IPv4 special-purpose registry that is not globally reachable, and multicast.
 // The anycast addresses reachable inside 192.0.0.0/24 hold no web page.
@@ -49,13 +50,33 @@ const specialNat64 = blocksOf(
   "ipv6",
 );
 
-/** Whether `ip`, an IPv4 or IPv6 address, is on the public internet. A name is not an address. */
-export function publicIp(ip: string): boolean {
+/** Whether `ip` is in the network of one of `interfaces`, as `os.networkInterfaces()` gives them. */
+export function inNetworkOf(ip: string, interfaces: ReturnType<typeof networkInterfaces>): boolean {
+  const kind = isIP(ip) === 4 ? "ipv4" : "ipv6";
+  const networks = new BlockList();
+  for (const info of Object.values(interfaces).flat()) {
+    const prefix = info?.cidr?.split("/")[1];
+    if (info !== undefined && prefix !== undefined && isIP(info.address) !== 0)
+      networks.addSubnet(info.address, Number(prefix), info.family === "IPv4" ? "ipv4" : "ipv6");
+  }
+  return networks.check(ip, kind);
+}
+
+/** Whether `ip`, an IPv4 or IPv6 address, is on the public internet by IANA's registries. */
+function registeredPublic(ip: string): boolean {
   const kind = isIP(ip);
   if (kind === 4) return !special4.check(ip, "ipv4");
   if (kind !== 6) return false;
   if (nat64.check(ip, "ipv6")) return !specialNat64.check(ip, "ipv6");
   return global6.check(ip, "ipv6") && !special6.check(ip, "ipv6");
+}
+
+/**
+ * Whether `ip`, an IPv4 or IPv6 address, is on the public internet and outside every network of
+ * this computer's own, as they are now. A name is not an address.
+ */
+export function publicIp(ip: string): boolean {
+  return registeredPublic(ip) && !inNetworkOf(ip, networkInterfaces());
 }
 
 // The sites of this computer that a test build's own servers answer at, each a scheme, a host and
@@ -86,8 +107,9 @@ export function judgeAddress(address: string): Judged {
   const parsed = URL.parse(address);
   if (parsed === null) return { public: false };
   if (HOSTLESS.has(parsed.protocol)) return { public: true };
-  // A blob holds what a page made, so it is judged by that page's address alone. A page from no
-  // host, such as a written or a sandboxed one, names its blobs "null".
+  // A blob holds what a page made, so it is judged by that page's address alone. A page with no
+  // origin of its own, such as a sandboxed frame or a file's page, names its blobs "null", wherever
+  // it came from, and the tab opens a blob in no frame.
   if (parsed.protocol === "blob:" && parsed.pathname.startsWith("null/")) return { public: true };
   const url = parsed.protocol === "blob:" ? URL.parse(parsed.pathname) : parsed;
   if (url === null || !web(url)) return { public: false };
