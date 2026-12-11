@@ -20,6 +20,7 @@ import { browserTools, serveTools } from "../../../../packages/harness-bridge/sr
 import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
 import { actAsAgent } from "./tab-act.ts";
 import { pageEnds } from "./tab-crash.ts";
+import { offPublicWeb } from "./tab-public.ts";
 import { ownAsPerson } from "./tab-owner.ts";
 
 const SIZE = { width: 1000, height: 800 };
@@ -434,6 +435,7 @@ export async function readTab({ page, result, linkedIn }: Run): Promise<void> {
   };
   const acted = await actAsAgent(reader, tab.page, page, join(dirname(result), "act"));
   const owned = await ownAsPerson(reader, tab.page, page);
+  const offWeb = await offPublicWeb(reader, tab.page, page);
   await reader.close();
   const limited = await readLimited(tab.page, page);
   const lateForms = {
@@ -452,6 +454,7 @@ export async function readTab({ page, result, linkedIn }: Run): Promise<void> {
     navigated,
     acted,
     owned,
+    offWeb,
     limited,
     lateForms,
     downloads: saved,

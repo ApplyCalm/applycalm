@@ -1,0 +1,102 @@
+// Layer 1 of the action guard keeps the agent on the public web (ARCHITECTURE §4.4): it opens and
+// reads no page of this computer or of the person's own network, whatever link a page shows it.
+import { BlockList, isIP } from "node:net";
+
+// Each block of IANA's IPv4 special-purpose registry that is not globally reachable, and multicast.
+// The anycast addresses reachable inside 192.0.0.0/24 hold no web page.
+const SPECIAL_V4 = [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
+] as const;
+
+// Of IPv6, only global unicast is public, less the blocks of IANA's IPv6 special-purpose registry
+// inside it that are not globally reachable or that carry an IPv4 address of their own.
+const GLOBAL_V6 = [["2000::", 3]] as const;
+const SPECIAL_V6 = [
+  ["2001::", 23],
+  ["2001:db8::", 32],
+  ["2002::", 16],
+  ["3fff::", 20],
+] as const;
+// A network of IPv6 alone reaches an IPv4 site at its NAT64 address, which ends in the IPv4 address.
+const NAT64 = [["64:ff9b::", 96]] as const;
+
+function blocksOf(list: readonly (readonly [string, number])[], type: "ipv4" | "ipv6"): BlockList {
+  const blocks = new BlockList();
+  for (const [network, prefix] of list) blocks.addSubnet(network, prefix, type);
+  return blocks;
+}
+
+const special4 = blocksOf(SPECIAL_V4, "ipv4");
+const global6 = blocksOf(GLOBAL_V6, "ipv6");
+const special6 = blocksOf(SPECIAL_V6, "ipv6");
+const nat64 = blocksOf(NAT64, "ipv6");
+const specialNat64 = blocksOf(
+  SPECIAL_V4.map(([network, prefix]) => [`64:ff9b::${network}`, 96 + prefix] as const),
+  "ipv6",
+);
+
+/** Whether `ip`, an IPv4 or IPv6 address, is on the public internet. A name is not an address. */
+export function publicIp(ip: string): boolean {
+  const kind = isIP(ip);
+  if (kind === 4) return !special4.check(ip, "ipv4");
+  if (kind !== 6) return false;
+  if (nat64.check(ip, "ipv6")) return !specialNat64.check(ip, "ipv6");
+  return global6.check(ip, "ipv6") && !special6.check(ip, "ipv6");
+}
+
+// The sites of this computer that a test build's own servers answer at, each a scheme, a host and
+// a port. A person's build allows none.
+let localSites: ReadonlySet<string> = new Set();
+
+/** Lets the agent open and read the pages of `origins`, the servers of a test build alone. */
+export function allowLocalSites(origins: readonly string[]): void {
+  localSites = new Set(origins);
+}
+
+/**
+ * Whether the page at `address` is on the public web as it is written, or else the host whose
+ * addresses decide it. A page from no host, as about:blank or a frame written by its page, is.
+ */
+export type Judged = { readonly public: boolean } | { readonly host: string };
+
+export function judgeAddress(address: string): Judged {
+  // A frame that holds no document yet has no address, and nothing in it came from a host.
+  if (address === "") return { public: true };
+  const url = URL.parse(address);
+  if (url === null || url.protocol === "file:") return { public: false };
+  const { origin } = url;
+  if (origin === "null") return { public: true };
+  if (localSites.has(origin)) return { public: true };
+  const host = new URL(origin).hostname.replace(/^\[(.*)\]$/, "$1");
+  return isIP(host) === 0 ? { host } : { public: publicIp(host) };
+}
+
+/** Every address `host` reaches, as the browser's own resolver gives them. */
+export type Resolve = (host: string) => Promise<readonly string[]>;
+
+/** Whether the agent may open or read the page at `address`: only one on the public web. */
+export async function onPublicWeb(address: string, resolve: Resolve): Promise<boolean> {
+  const judged = judgeAddress(address);
+  if ("public" in judged) return judged.public;
+  const found = await resolve(judged.host);
+  return found.length > 0 && found.every(publicIp);
+}
+
+/** Chromium's name for why a lookup failed, as ERR_NAME_NOT_RESOLVED, or nothing for another error. */
+export function lookupFailure(cause: unknown): string | undefined {
+  return cause instanceof Error ? /\bnet::(ERR_[A-Z_]+)\b/.exec(cause.message)?.[1] : undefined;
+}

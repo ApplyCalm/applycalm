@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import { Schema } from "effect";
 import { type Browser, type CDPSession, chromium, type Page } from "playwright-core";
 import type { Settings } from "../../src/shared/settings.ts";
+import { startedSites } from "../forms/server.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
 
 // Every wait of a test goes through `shown`, so the tests take it with the rest from here.
@@ -336,6 +337,7 @@ function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
     APPLYCALM_FAKE_TASKS: fakeTasksFile(userData),
     APPLYCALM_FAKE_REPLIES: fakeRepliesFile(userData),
     APPLYCALM_PROVIDER_ROOT: providerRootOf(userData),
+    APPLYCALM_LOCAL_SITES: startedSites.join(" "),
     ...cues,
   };
 }

@@ -7,7 +7,9 @@ import {
   type NavigateRefusal,
   type Target,
 } from "./guard/navigate.ts";
+import { lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { agentMoves } from "./presses.ts";
+import { resolverOf } from "./resolver.ts";
 import type { PageReader } from "./snapshot.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
 
@@ -17,8 +19,17 @@ export type NavigateResult =
    * `download`: the address answered with a file, which the tab saves where it places it (§4.5).
    * `page_asks_to_stay`: the page asked to stay from `beforeunload`, and the tab stays on it.
    * `persons_tab`: the tab is the person's, so nothing opened (ARCHITECTURE §4.3).
+   * `not_public`: the address, or the page it led to, is on this computer or the person's own
+   * network, off the public web (§4.4). The agent gets no word of such a page.
    */
-  | { readonly refused: NavigateRefusal | "download" | "page_asks_to_stay" | "persons_tab" }
+  | {
+      readonly refused:
+        | NavigateRefusal
+        | "download"
+        | "page_asks_to_stay"
+        | "persons_tab"
+        | "not_public";
+    }
   /** Chromium's words for why the page did not open, such as ERR_NAME_NOT_RESOLVED. */
   | { readonly failed: string };
 
@@ -112,6 +123,20 @@ async function load(page: WebContents, address: string, limit: number): Promise<
   }
 }
 
+/** Whether `address` is on the public web, or the failure its host's lookup gave, as a load gives it. */
+async function publicOrFailed(
+  address: string,
+  resolve: Resolve,
+): Promise<boolean | { readonly failed: string }> {
+  try {
+    return await onPublicWeb(address, resolve);
+  } catch (cause) {
+    const failed = lookupFailure(cause);
+    if (failed === undefined) throw cause;
+    return { failed };
+  }
+}
+
 /** What one move of a turn keeps to, past the guard's own rules. */
 export interface MoveScope {
   /** Throws once the move may load nothing, as when its turn has ended or the tab is the person's. */
@@ -135,9 +160,17 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
         ...(filling === undefined ? {} : { filling }),
       });
       if (decision.verdict === "refuse") return { refused: decision.reason };
+      const resolve = resolverOf(page.session);
+      const named = await publicOrFailed(decision.address, resolve);
+      if (named !== true) return named === false ? { refused: "not_public" } : named;
+      // The turn may have ended, or the tab gone to the person, while the host was looked up.
+      scope?.mayMove();
       // A page the agent opens may send the form of a tab its site opened, which needs a new press.
       const ended = await agentMoves(() => load(page, decision.address, limit));
       if (!("parsed" in ended)) return ended;
+      // The address may send the tab on to a page off the public web, which the person sees alone.
+      const reached = await publicOrFailed(page.getURL(), resolve);
+      if (reached !== true) return reached === false ? { refused: "not_public" } : reached;
       return { opened: { address: page.getURL(), title: page.getTitle() } };
     });
 }
