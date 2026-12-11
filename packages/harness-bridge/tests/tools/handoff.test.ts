@@ -88,3 +88,14 @@ void test("ac_handoff leaves a question the person can answer on a card to ac_as
     assert.match(words, /unknown_question: [^.]*a question card cannot take/);
     assert.match(words, /ac_ask_user/);
   }));
+
+// The last card on a host, when plain http, names its https site only on the schemes' own ports
+// (guard/site.ts).
+void test("ac_handoff says which confirmed host on another scheme is no other site, by its ports", () =>
+  withFill(async ({ server }) => {
+    const words = await wordsOf(server, "ac_handoff");
+    assert.match(
+      words,
+      /site_not_confirmed: [^.]*another scheme or port, except https on port 443 when the last form the person confirmed on that host is plain http on port 80\./,
+    );
+  }));

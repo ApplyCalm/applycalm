@@ -156,7 +156,7 @@ const HANDOFFS = {
 // A fill turn has no site card to ask with, so it hands over once the rest is filled. The agent
 // reads no frame's address, so it names the fields, not the site.
 const NOT_CONFIRMED_HANDED_OVER =
-  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Go on with the other fields. When questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and end your turn.";
+  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Leave it empty and ask no question for it. Go on with the other fields of the application form. Ask every question still to ask about those, and end your turn when you asked any this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves and that those fields go to a site they have not confirmed, and end your turn.";
 
 const PAGE_POSTED =
   "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with your task.";
