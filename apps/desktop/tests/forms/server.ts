@@ -41,6 +41,7 @@ const PAGES = {
   "employer-inside": {},
   "employer-quiet": {},
   "employer-leaves": {},
+  "employer-sends-on": {},
   "employer-proxied": {},
   slow: {},
   links: {},

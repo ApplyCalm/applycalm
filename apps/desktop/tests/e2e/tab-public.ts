@@ -1,7 +1,8 @@
 // What tab-host.ts has the agent try off the public web, for public-web.e2e.ts: a move to an address of the person's own
 // network, by its number and by a name that leads there, a move a page sends on there and a read
 // of the page it reached, a move sent on to an address there where nothing answers and a read of
-// the page Chromium shows for it, a move a page's own script sends on there, a redirect the tab
+// the page Chromium shows for it, a move a page's own script sends on there, to an address where
+// nothing listens and to one that answers with no page, a redirect the tab
 // stops, a read of a page that frames a page from there, and a read of a page that frames one
 // from a host only a proxy reaches. The form server's own sites are the local
 // ones allowed, and it is the proxy. A page whose frames reached no host at all is read.
@@ -15,6 +16,9 @@ import { BrowserWindow, type WebContents } from "electron";
 const SIZE = { width: 1000, height: 800 };
 // No line shows a form here, so the guard cancels each form it refuses.
 const NO_LINE = { takes: () => false, held: () => undefined, ended: () => undefined };
+
+/** What Chromium says of a load the tab stopped, as against one that failed for another cause. */
+const STOPPED: readonly string[] = ["ERR_FAILED", "ERR_ABORTED"];
 
 /** A made-up host of the person's own network, which tab-host.ts maps to the form server. */
 const INTRANET = "intranet.example";
@@ -36,6 +40,8 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
   const failedRead = await reader.snapshot();
   // The page's own script sends the tab there as it loads, which tells the agent no more.
   moved.push(await move(new URL("/employer-leaves", page).href));
+  // Or sends it to an address there that answers with no page, so no load fails.
+  moved.push(await move(new URL("/employer-sends-on", page).href));
   // A redirect the tab stops sends it nowhere, so the move fails as a stopped one does.
   const stopped = await move(new URL("/to-mail", page).href);
   const sent = await move(new URL("/to-intranet", page).href);
@@ -58,7 +64,7 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
     moved,
     failedRead,
     // Chromium's word for a stopped load depends on which of its events comes first.
-    stopped: "failed" in stopped ? "failed" : stopped,
+    stopped: "failed" in stopped && STOPPED.includes(stopped.failed) ? "failed" : stopped,
     sent: [sent, sentRead],
     sentTo,
     framed,
