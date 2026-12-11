@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, every Workspace picture of `message-box-note` and of `t3-composer`, 13 pictures of `tab-menu`, the Settings pictures of `tab-default-look` and the six Providers branches, every sidebar picture of `t3-new-application`, the five of `t3-find`, the five of `t3-rail`, the eight of `t3-thread-parts`, the nine of `t3-thread-look` with its `workspace/kestrel/messages`, `workspace/kestrel/agent` of `t3-agent-picker`, and `profile/charting-library/keep-out` of `cv-kept-out` wait for the owner.
 
-Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests and its question reader (owner, 2026-12-13). This pull request replays PR 195's commits 86 to 126 onto `main`, each with its message; this is commit 98. During the replay, Next and Log stay as PR 195 had them, with the reader's three Next items and Log lines, and a last commit sets this file as PR 195's tip had it, with what came after.
+Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests and its question reader (owner, 2026-12-13). This pull request replays PR 195's commits 86 to 126 onto `main`, each with its message; this is commit 99. During the replay, Next and Log stay as PR 195 had them, with the reader's three Next items and Log lines, and a last commit sets this file as PR 195's tip had it, with what came after.
 
 ## Next
 
@@ -197,9 +197,10 @@ Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests
 183. Keep the person's tab when they answer a card after a handover (`site-origin`).
 184. End a move to a part of the same page, such as `#benefits`, when the tab gets there, not at its time limit.
 185. Catch the last step a read's time limit leaves running, and give no tree from a read whose page's document changed meanwhile (`public-only`).
-186. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
-187. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
-188. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
+186. Have a fill turn whose read gives nothing twice tell the person and end, rather than open the job link and leave the form it filled (rule 28).
+187. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
+188. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
+189. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
 
 ## Questions
 
@@ -234,5 +235,3 @@ Question 72 is asked on `fit-after-site`.
 - 2026-12-11 Fills keep to a confirmed card's scheme, host and port (Claude; Questions 68).
 - 2026-12-10 "Not this site" unconfirms a host the person confirmed before (Claude; Questions 68).
 - 2026-12-10 A filling tab opens only the job link and the confirmed site, and the site card shows the host whole (owner; Questions 60).
-- 2026-12-10 The agent puts nothing in a field for a government ID, a date of birth, bank details or a password (Claude; Questions 68).
-- 2026-12-10 A read shows `[hidden]` for what the person put in a field only they fill (Claude; Questions 68).

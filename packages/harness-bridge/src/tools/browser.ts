@@ -33,7 +33,7 @@ const NavigateTarget = Schema.Union([
 // The tab changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserNavigate = Tool.make("ac_browser_navigate", {
   description:
-    "Open a page in the application's tab. The target is one of four kinds: job-link, the job link the person gave; confirmed-form, while you fill, the form the person confirmed; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. The confirmed form is among them unless the person took its host back, and a home address on a confirmed site at its scheme's own port needs no page to name it. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a ref the latest read does not show as a link, on confirmed-form while you do not fill, on a home address with a path, a query or a port other than its scheme's own, on a home address on a host no page of this application named while you do not fill, on any page but the job link off the confirmed sites while you fill, on an address that answers with a file, and when the page in the tab asks to stay.",
+    "Open a page in the application's tab. The target is one of four kinds: job-link, the job link the person gave; confirmed-form, while you fill, the form the person confirmed; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. The confirmed form is among them unless the person took its host back, and a home address on a confirmed site at its scheme's own port needs no page to name it. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a ref the latest read does not show as a link, on confirmed-form while you do not fill, on a home address with a path, a query or a port other than its scheme's own, on a home address on a host no page of this application named while you do not fill, on any page but the job link off the confirmed sites while you fill, on an address that answers with a file, on an address on this computer or the person's own network, or whose host could not be looked up, and when the page in the tab asks to stay.",
   parameters: Schema.Struct({ target: NavigateTarget }),
   success: Schema.Struct({ address: Schema.String, title: Schema.String }),
   failure: ToolFailure,
@@ -87,7 +87,7 @@ const REFUSALS = {
     "The page gave no read within 10 seconds, as a page still loading or stopped half built does. Read it once more, and if it gives none again, open the job link or another page.",
   persons_tab: PERSONS_TAB,
   not_public:
-    "The page, or a frame of it, is on this computer or on the person's own network, or its host could not be looked up just now, so ApplyCalm does not read it. Read it once more. If that read is refused too: when you opened this page in this turn, as the form the person confirmed while you fill it or as the job link otherwise, tell the person so and end your turn. Else, while you fill, open the form the person confirmed with target confirmed-form, and in other turns open the job link or another page.",
+    "The page, or a frame of it, is on this computer or on the person's own network, or its host could not be looked up just now, so ApplyCalm does not read it. Read it once more. If that read is refused too, tell the person so and end your turn.",
 } as const;
 
 const NAVIGATE_REFUSALS = {
@@ -108,8 +108,15 @@ const NAVIGATE_REFUSALS = {
     "The page asks to stay, as a page with changes not yet saved does, so the tab stays on it.",
   persons_tab: PERSONS_TAB,
   not_public:
-    "That address, or the page it led to, is on this computer or on the person's own network, so ApplyCalm neither opens nor reads it for you. When it was the job link, or the form the person confirmed, tell the person so and end your turn. Otherwise, while you fill, open the form the person confirmed with target confirmed-form, and in other turns open the job link or another page.",
+    "That address, or the page it led to, is on this computer or on the person's own network, or its host could not be looked up just now, so ApplyCalm neither opens nor reads it for you. Tell the person so and end your turn.",
 } as const;
+
+/** The words of a read the guard refused, for the agent to act on. */
+export const readRefusal = (reason: keyof typeof REFUSALS): string => REFUSALS[reason];
+
+/** The words of a move the guard refused, for the agent to act on. */
+export const moveRefusal = (reason: keyof typeof NAVIGATE_REFUSALS): string =>
+  NAVIGATE_REFUSALS[reason];
 
 const ACT_REFUSALS = {
   no_page: "The tab shows no page yet.",
@@ -194,7 +201,7 @@ function acted(result: ActResult, handsOver: boolean) {
 /** The page that opened, or why none did, in words the agent can act on. */
 function opened(result: NavigateResult) {
   if ("opened" in result) return Effect.succeed(result.opened);
-  if ("refused" in result) return Effect.fail({ message: NAVIGATE_REFUSALS[result.refused] });
+  if ("refused" in result) return Effect.fail({ message: moveRefusal(result.refused) });
   return Effect.fail({ message: `The page did not open: ${result.failed}.` });
 }
 
@@ -207,7 +214,7 @@ export const browserHandlers = (run: BrowserRun) =>
         (result) =>
           "read" in result
             ? Effect.succeed(result.read)
-            : Effect.fail({ message: REFUSALS[result.refused] }),
+            : Effect.fail({ message: readRefusal(result.refused) }),
       ),
     ac_browser_navigate: ({ target }) =>
       Effect.flatMap(
