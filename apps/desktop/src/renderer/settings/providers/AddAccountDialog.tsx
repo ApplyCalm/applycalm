@@ -9,7 +9,7 @@ import type { CodexAccountAdd } from "../../../shared/settings.ts";
 const OFF = "disabled:bg-sunken disabled:text-ink-muted";
 
 /** The account's id once it is added, or what stopped it. */
-export type AddOutcome = { readonly added: string } | "noFolder" | "inData" | "shared";
+export type AddOutcome = { readonly added: string } | "noFolder" | "noAccess" | "inData" | "shared";
 
 interface AddAccountDialogProps {
   readonly open: boolean;
@@ -26,7 +26,7 @@ interface AddAccountDialogProps {
   readonly focusAfter: RefObject<HTMLElement | null>;
 }
 
-type Problem = "none" | "noFolder" | "inData" | "shared" | "failed";
+type Problem = "none" | "noFolder" | "noAccess" | "inData" | "shared" | "failed";
 
 /** The form's name, its home folder, what went wrong, and its Continue and Browse. */
 function useAddForm(props: AddAccountDialogProps) {
@@ -70,6 +70,7 @@ type Form = ReturnType<typeof useAddForm>;
 
 function homeError(t: TFunction, problem: Problem): string | undefined {
   if (problem === "noFolder") return t("settings.providers.noFolder");
+  if (problem === "noAccess") return t("settings.providers.homeNoAccess");
   if (problem === "shared") return t("settings.providers.homeShared");
   return problem === "inData" ? t("settings.providers.homeInData") : undefined;
 }

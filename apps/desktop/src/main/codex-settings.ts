@@ -19,7 +19,11 @@ import {
   startCodexChatGptLogin,
 } from "@applycalm/harness-bridge/codex/probe";
 import { Cause, Effect, Exit, Fiber, Option, Result, Schema } from "effect";
-import type { CodexOverview, CodexModelOption as RunnableModel } from "../shared/settings-info.ts";
+import type {
+  CodexOverview,
+  CodexSignInResult,
+  CodexModelOption as RunnableModel,
+} from "../shared/settings-info.ts";
 import { isMissing } from "./file-errors.ts";
 
 const runFile = promisify(execFile);
@@ -135,12 +139,33 @@ async function readVersionLine(
   }
 }
 
-/** Runs a live Codex probe (binary path, version, sign-in status, and models) for Settings. */
 /** The overview of an account whose named home changed since it was added, read with no Codex. */
 export const homeChangedOverview = (
   input: Pick<ProbeOverviewInput, "binaryPath" | "configuredPath" | "selectedModel">,
 ) => emptyOverview(input, "homeChanged", input.binaryPath, "");
 
+type Env = Readonly<Record<string, string>>;
+
+/**
+ * A sign-in that starts no Codex in a named home that changed, and that ends showing the change,
+ * not signed in, when the home changed while it ran (ARCHITECTURE §3.4).
+ */
+export async function checkedSignIn(steps: {
+  /** Codex's environment in the account's home, or undefined when that home no longer holds. */
+  readonly env: () => Promise<Env | undefined>;
+  readonly changed: () => CodexOverview;
+  readonly signIn: (env: Env) => Promise<"signedIn" | "cancelled" | "failed">;
+  readonly overview: () => Promise<CodexOverview>;
+}): Promise<CodexSignInResult> {
+  const env = await steps.env();
+  if (env === undefined) return { kind: "homeChanged", overview: steps.changed() };
+  const outcome = await steps.signIn(env);
+  if (outcome !== "signedIn") return { kind: outcome };
+  const overview = await steps.overview();
+  return { kind: overview.state === "homeChanged" ? "homeChanged" : "signedIn", overview };
+}
+
+/** Runs a live Codex probe (binary path, version, sign-in status, and models) for Settings. */
 export async function probeCodexOverview(input: ProbeOverviewInput): Promise<CodexOverview> {
   const { binaryPath } = input;
   if (binaryPath === null) return emptyOverview(input, "missing", null, "");

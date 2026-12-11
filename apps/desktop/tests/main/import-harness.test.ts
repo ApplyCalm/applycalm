@@ -27,6 +27,7 @@ import {
   importHarness,
   type PickedCodex,
 } from "../../src/main/import-harness.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 
 const CALLS = [{ name: "ac_profile_import_propose", arguments: { cvs: [], entries: [] } }];
 
@@ -379,30 +380,30 @@ void test("a held stop lands as the app quits, so a test that never gives its cu
 });
 
 /** A home the person named, just added as Settings keeps it, beside a data folder of its own. */
-async function namedHomeAdded(): Promise<{ readonly data: string; readonly home: string }> {
+async function namedHomeAdded() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-home-check-")));
   const data = join(root, "data");
   mkdirSync(data);
-  mkdirSync(join(root, "home"));
+  mkdirSync(join(root, "home"), { mode: 0o700 });
   const made = await makeAccount(data, { name: "Side", home: join(root, "home") });
   if (made.kind !== "made" || made.account.home === undefined) throw new Error("No home added");
-  return { data, home: made.account.home };
+  const settings: Settings = { language: "en", appearance: "system" };
+  const holds = (at: string) => homeHolds(data, { ...settings, codexAccounts: [made.account] }, at);
+  return { home: made.account.home, holds };
 }
 
 void test("a run in a named home that is no longer the private folder added starts no Codex", async () => {
-  const { data, home } = await namedHomeAdded();
+  const { home, holds } = await namedHomeAdded();
   const bin = mkdtempSync(join(tmpdir(), "applycalm-home-check-bin-"));
   const started = join(bin, "started");
   const program = join(bin, "codex");
   const firstLine = `if [ "$1" = "app-server" ]; then read -r _; fi`;
   writeFileSync(program, `#!/bin/sh\n/usr/bin/touch ${JSON.stringify(started)}\n${firstLine}\n`);
   chmodSync(program, 0o755);
-  const harnessIn = (choice: CodexChoice, picked?: PickedCodex) =>
-    importHarness(
-      undefined,
-      { PATH: bin },
-      { codex: () => choice, homeHolds: (at) => homeHolds(data, at) },
-    )(undefined, false, picked);
+  const harnessIn = (choice: CodexChoice, picked?: PickedCodex) => {
+    const made = importHarness(undefined, { PATH: bin }, { codex: () => choice, homeHolds: holds });
+    return made(undefined, false, picked);
+  };
   const settingsHome = harnessIn({ program, home });
   const pickedHome = harnessIn({ program }, { home });
   chmodSync(home, 0o777);
@@ -410,10 +411,7 @@ void test("a run in a named home that is no longer the private folder added star
     const search = { ...TURN, found: () => Promise.resolve() };
     for (const run of [harness.runTurn(TURN), harness.runSearch(search)]) {
       const ended = await Effect.runPromise(Effect.result(run));
-      assert.ok(
-        Result.isFailure(ended) && ended.failure instanceof CodexHomeChanged,
-        String(ended),
-      );
+      assert.ok(Result.isFailure(ended) && ended.failure instanceof CodexHomeChanged);
     }
   }
   assert.equal(existsSync(started), false);
@@ -424,23 +422,26 @@ void test("a run in a named home that is no longer the private folder added star
   assert.equal(existsSync(started), true);
 });
 
-void test("a test build's scripted turn in a changed named home fails as a run of Codex does", async () => {
-  const { data, home } = await namedHomeAdded();
-  chmodSync(home, 0o777);
-  let told = 0;
-  const harness = importHarness(
-    [{ calls: CALLS }],
+void test("a scripted turn in a changed named home fails as Codex's does, and the next harness runs it", async () => {
+  const { home, holds } = await namedHomeAdded();
+  const told: string[] = [];
+  const harnessOf = importHarness(
+    [
+      { calls: [], ended: "first" },
+      { calls: [], ended: "second" },
+    ],
     {},
     {
-      told: () => {
-        told += 1;
-        return Promise.resolve();
-      },
+      told: (task) => Promise.resolve(void told.push(task)),
       codex: () => ({ program: null, home }),
-      homeHolds: (at) => homeHolds(data, at),
+      homeHolds: holds,
     },
-  )(undefined);
-  const ended = await Effect.runPromise(Effect.result(harness.runTurn(TURN)));
+  );
+  chmodSync(home, 0o777);
+  const ended = await Effect.runPromise(Effect.result(harnessOf(undefined).runTurn(TURN)));
   assert.ok(Result.isFailure(ended) && ended.failure instanceof CodexHomeChanged, String(ended));
-  assert.equal(told, 0);
+  assert.deepEqual(told, []);
+  chmodSync(home, 0o700);
+  const search = { ...TURN, found: () => Promise.resolve() };
+  assert.equal(await Effect.runPromise(harnessOf(undefined).runSearch(search)), "first");
 });

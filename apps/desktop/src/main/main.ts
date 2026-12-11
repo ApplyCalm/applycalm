@@ -212,7 +212,7 @@ async function runSetup(
       told: fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
       heard: fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
       quitting: quitting.signal,
-      homeHolds: (home) => homeHolds(data, home),
+      homeHolds: (home) => homeHolds(data, currentSettings(), home),
       // The runs use the Codex Settings finds, so Settings never says ready for another one.
       codex: () => {
         const current = currentSettings();

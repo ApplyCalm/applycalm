@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { Effect, Fiber } from "effect";
 import {
   bundledCatalog,
+  checkedSignIn,
   chooseActiveModel,
   homeChangedOverview,
   probeCodexOverview,
@@ -111,6 +112,50 @@ void test("an account whose named home changed shows so, with no sign-in and no 
   assert.equal(changed.signedIn, false);
   assert.equal(changed.accountKind, null);
   assert.deepEqual(changed.models, []);
+});
+
+const CHANGED = homeChangedOverview({
+  binaryPath: null,
+  configuredPath: null,
+  selectedModel: null,
+});
+
+void test("a sign-in in a named home that changed starts no Codex and ends showing the change", async () => {
+  let started = 0;
+  const result = await checkedSignIn({
+    env: () => Promise.resolve(undefined),
+    changed: () => CHANGED,
+    signIn: () => {
+      started += 1;
+      return Promise.resolve("signedIn");
+    },
+    overview: () => Promise.resolve(CHANGED),
+  });
+  assert.deepEqual(result, { kind: "homeChanged", overview: CHANGED });
+  assert.equal(started, 0);
+});
+
+void test("a sign-in whose named home changed while it ran ends showing the change, not signed in", async () => {
+  const shell = { PATH: "/usr/bin" };
+  const used: unknown[] = [];
+  const result = await checkedSignIn({
+    env: () => Promise.resolve(shell),
+    changed: () => CHANGED,
+    signIn: (env) => {
+      used.push(env);
+      return Promise.resolve("signedIn");
+    },
+    overview: () => Promise.resolve(CHANGED),
+  });
+  assert.deepEqual(result, { kind: "homeChanged", overview: CHANGED });
+  assert.deepEqual(used, [shell]);
+  const cancelled = await checkedSignIn({
+    env: () => Promise.resolve(shell),
+    changed: () => CHANGED,
+    signIn: () => Promise.resolve("cancelled"),
+    overview: () => Promise.resolve(CHANGED),
+  });
+  assert.deepEqual(cancelled, { kind: "cancelled" });
 });
 
 void test("probeCodexOverview says files are missing when Codex says its platform package is", async () => {

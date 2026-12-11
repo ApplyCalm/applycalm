@@ -34,6 +34,7 @@ import {
   modelRows,
   onAccount,
   pickedEffort,
+  modelsStatus,
   ready,
 } from "./agent-pick.ts";
 
@@ -134,12 +135,13 @@ function AccountAndModel({ agent, accounts, catalog, onPick }: ChoicesProps) {
   const { t } = useTranslation();
   const overview = ready(catalog);
   const models = useModelChoices(overview, agent.model);
-  const status =
-    catalog === "loading"
-      ? t("composer.checkingModels")
-      : overview === undefined
-        ? t("composer.modelsFailed")
-        : undefined;
+  const words = {
+    checking: t("composer.checkingModels"),
+    failed: t("composer.modelsFailed"),
+    homeChanged: t("composer.homeChanged"),
+  };
+  const why = modelsStatus(catalog);
+  const status = why === undefined ? undefined : words[why];
   return (
     <div data-part="agent-models" className="min-h-0 min-w-0 flex-1 overflow-y-auto p-1">
       <PickGroup

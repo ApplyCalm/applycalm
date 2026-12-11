@@ -76,7 +76,7 @@ void test("Add account makes the account a Codex home in ApplyCalm's data folder
 void test("Add account with a Codex home the person names keeps that home and makes no other", async () => {
   const data = freshData();
   const named = join(root, "named-home");
-  mkdirSync(named, { recursive: true });
+  mkdirSync(named, { recursive: true, mode: 0o700 });
   const { settings, id } = await added(data, BASE, "Side", named);
   assert.deepEqual(settings.codexAccounts, [{ id, name: "Side", home: named }]);
   assert.equal(existsSync(join(data, "codex-accounts", id, "home")), false);
@@ -95,7 +95,7 @@ void test("a named home that is not a folder, or not a whole path, adds no accou
 void test("a home named through a link is kept as the folder the link leads to", async () => {
   const data = freshData();
   const real = join(root, "linked-real");
-  mkdirSync(real);
+  mkdirSync(real, { mode: 0o700 });
   const link = join(root, "linked-home");
   symlinkSync(real, link);
   const { settings, id } = await added(data, BASE, "Side", link);
@@ -114,26 +114,26 @@ void test("a named home others may write in adds no account", async () => {
 void test("a named home passes its check while it stays the private folder added, and fails once it changes", async () => {
   const data = freshData();
   const home = join(root, "checked-home");
-  mkdirSync(home);
+  mkdirSync(home, { mode: 0o700 });
   const { settings, id } = await added(data, BASE, "Side", home);
   const used = accountUse(data, settings, id).home;
-  assert.equal(await homeHolds(data, used), true);
+  assert.equal(await homeHolds(data, settings, used), true);
   chmodSync(home, 0o777);
-  assert.equal(await homeHolds(data, used), false);
+  assert.equal(await homeHolds(data, settings, used), false);
   chmodSync(home, 0o700);
-  assert.equal(await homeHolds(data, used), true);
+  assert.equal(await homeHolds(data, settings, used), true);
   // The same folder, reached through a link put in its place.
   renameSync(home, `${home}-moved`);
   symlinkSync(`${home}-moved`, home);
-  assert.equal(await homeHolds(data, used), false);
+  assert.equal(await homeHolds(data, settings, used), false);
   rmSync(home);
-  assert.equal(await homeHolds(data, used), false);
+  assert.equal(await homeHolds(data, settings, used), false);
 });
 
 void test("Settings starts Codex in an account's home only while that home holds", async () => {
   const data = freshData();
   const home = join(root, "settings-home");
-  mkdirSync(home);
+  mkdirSync(home, { mode: 0o700 });
   const { settings, id } = await added(data, BASE, "Side", home);
   const shell = { PATH: "/usr/bin", CODEX_HOME: "/made-up/shell-home" };
   assert.deepEqual(await accountEnv(data, settings, id, shell), { ...shell, CODEX_HOME: home });
@@ -145,8 +145,51 @@ void test("Settings starts Codex in an account's home only while that home holds
 void test("the homes ApplyCalm made and the person's own Codex need no check", async () => {
   const data = freshData();
   const { settings, id } = await added(data, BASE, "Work");
-  assert.equal(await homeHolds(data, accountUse(data, settings, id).home), true);
-  assert.equal(await homeHolds(data, undefined), true);
+  assert.equal(await homeHolds(data, settings, accountUse(data, settings, id).home), true);
+  assert.equal(await homeHolds(data, settings, undefined), true);
+});
+
+void test("a named home kept at a path in ApplyCalm's accounts folder is checked as named", async () => {
+  const data = freshData();
+  const elsewhere = join(root, "kept-in-accounts");
+  mkdirSync(elsewhere, { mode: 0o700 });
+  chmodSync(elsewhere, 0o777);
+  mkdirSync(join(data, "codex-accounts"));
+  const link = join(data, "codex-accounts", "old-home");
+  symlinkSync(elsewhere, link);
+  const old = { id: "codex-0b6e2f4a-7c1d-4e8b-9a3f-5d2c1b0a9e8f", name: "Old", home: link };
+  const settings: Settings = { ...BASE, codexAccounts: [old] };
+  assert.equal(await homeHolds(data, settings, link), false);
+  assert.equal(await accountEnv(data, settings, old.id, {}), undefined);
+});
+
+void test("a named home the person can no longer read and write in fails its check and adds no account", async () => {
+  const data = freshData();
+  const home = join(root, "closed-home");
+  mkdirSync(home, { mode: 0o700 });
+  const { settings, id } = await added(data, BASE, "Side", home);
+  const used = accountUse(data, settings, id).home;
+  const inside = join(root, "closed-parent");
+  mkdirSync(join(inside, "side"), { recursive: true, mode: 0o700 });
+  chmodSync(home, 0o000);
+  chmodSync(inside, 0o000);
+  try {
+    assert.equal(await homeHolds(data, settings, used), false);
+    assert.deepEqual(await makeAccount(data, { name: "Again", home }), { kind: "noAccess" });
+    const below = { name: "Below", home: join(inside, "side") };
+    assert.deepEqual(await makeAccount(data, below), { kind: "noAccess" });
+  } finally {
+    chmodSync(home, 0o700);
+    chmodSync(inside, 0o700);
+  }
+});
+
+void test("a check that cannot read ApplyCalm's own data folder fails, rather than calling the home changed", async () => {
+  const home = join(root, "rising-home");
+  mkdirSync(home, { mode: 0o700 });
+  const side = { id: "codex-7d3a9c2e-1b4f-4e6a-8c5d-2f9e0a1b3c4d", name: "Side", home };
+  const settings: Settings = { ...BASE, codexAccounts: [side] };
+  await assert.rejects(homeHolds(join(root, "no-data-here"), settings, home), { code: "ENOENT" });
 });
 
 void test("a folder is the person's alone when it is theirs and no one else may write in it", () => {
@@ -227,7 +270,7 @@ void test("removing an account ApplyCalm made deletes its home and its provider,
 void test("removing an account with a named home leaves that home as it was", async () => {
   const data = freshData();
   const named = join(root, "kept-home");
-  mkdirSync(named, { recursive: true });
+  mkdirSync(named, { recursive: true, mode: 0o700 });
   writeFileSync(join(named, "auth.json"), "{}");
   const { settings, id } = await added(data, BASE, "Side", named);
   withoutAccount(settings, id);

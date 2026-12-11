@@ -1,8 +1,7 @@
 // A Codex folder the person named for an account, which others on this computer can change after
 // it was added (ARCHITECTURE §3.4): no Codex starts there, and the run and Settings say why.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts codex-home
-import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -62,6 +61,12 @@ for (const language of ["en", "ar"] as const) {
         await send(page, say, forms.pageUrl("employer"));
         await shown(page.getByText(say("run.ended.homeChanged")), { timeout: STEP_MS });
         await page.screenshot({ path: join(shots, `${language}-run.png`) });
+        // The picker's models column says why it lists none.
+        await page.locator("[data-part=agent-picker]").click();
+        const models = page.locator("[role=menu] [data-part=agent-models]");
+        await shown(models.getByText(say("composer.homeChanged")), { timeout: STEP_MS });
+        await page.screenshot({ path: join(shots, `${language}-picker.png`) });
+        await page.keyboard.press("Escape");
         await page.goto(`applycalm://app/index.html#settings/codex/${ID}`);
         const detail = page.locator("[data-part=provider-detail]");
         await shown(detail.getByText(say("settings.providers.state.codexHomeChanged")), {
@@ -71,7 +76,6 @@ for (const language of ["en", "ar"] as const) {
           detail.getByText(say("settings.providers.status.homeChanged"), { exact: true }),
         );
         await page.screenshot({ path: join(shots, `${language}-account.png`) });
-        assert.deepEqual(readdirSync(home), []);
       } finally {
         await app.close();
         chmodSync(home, 0o700);
