@@ -167,10 +167,13 @@ const HANDOFFS = {
 } as const;
 
 // A fill turn has no site card to ask with, so it hands over once the rest is filled. A read shows
-// no frame's site, and an act once done there says nothing of where the frame is now, so the agent
-// asks of no frame, and says only that a field in another frame may be off the site.
+// no site, so the agent asks of no frame, and of a page only when the act says it is on the site or
+// once a value of the agent's went in there.
 const NOT_CONFIRMED_HANDED_OVER =
-  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Leave every field of that page or frame empty and ask no question for any of them. A read does not show a frame's site, so ask none either for a field in any other frame. Go on filling the application form outside that page or frame as your task says. ApplyCalm checks each field's site as you fill it. When that field is in a frame, ask every question still to ask about the fields in no frame, and end your turn when you asked any this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and that the fields of that page or frame are on a site they have not confirmed. When another of those fields is in a frame, tell the person it may be on such a site too. Then end your turn.";
+  "That field is on a page of a site the person has not confirmed for the application, or in a frame of such a page, so ApplyCalm puts nothing in it. Put nothing in any field of that page or its frames, and ask no question for any of them. Go on filling the application form outside that page as your task says. ApplyCalm checks each field's site as you fill it. Ask every question still to ask about the fields in no frame of another page, once ApplyCalm has put a value of yours in a field of that page after this refusal. A read does not show a frame's site, so ask none for a field in a frame. End your turn when you asked any question this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and that ApplyCalm refused that page as on a site they have not confirmed. When a field you leave to them is in a frame of another page, tell them it may be on such a site too. Then end your turn.";
+
+const FRAME_NOT_CONFIRMED_HANDED_OVER =
+  "That field is in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. The page that holds that frame is on a site they confirmed. Put nothing in any field of that frame. A read does not show a frame's site, so ask no question for a field in any frame. Go on filling the application form outside that frame as your task says. ApplyCalm checks each field's site as you fill it. Ask every question still to ask about the page's fields in no frame. End your turn when you asked any question this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and that ApplyCalm refused the fields of that frame as on a site they have not confirmed. When a field you leave to them is in a different frame, tell them it may be on such a site too. Then end your turn.";
 
 const PAGE_POSTED =
   "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with your task.";
@@ -190,12 +193,20 @@ const HANDED_OVER_ACTS = {
 export const actHandoff = (reason: keyof typeof HANDOFFS, handsOver: boolean): string =>
   handsOver ? HANDED_OVER_ACTS[reason] : HANDOFFS[reason];
 
+/**
+ * The words for a field refused in a frame of a page on a confirmed site, to a turn that
+ * `handsOver` or not.
+ */
+export const frameHandoff = (handsOver: boolean): string =>
+  handsOver ? FRAME_NOT_CONFIRMED_HANDED_OVER : HANDOFFS.site_not_confirmed;
+
 /** What the act did, or why it did not, in words for the agent of a turn that `handsOver` or not. */
 function acted(result: ActResult, handsOver: boolean) {
   if ("acted" in result) return Effect.succeed(result);
   if ("refused" in result) return Effect.fail({ message: actRefusal(result.refused, handsOver) });
   if ("pagePosted" in result)
     return Effect.fail({ message: handsOver ? POSTED_HANDED_OVER : PAGE_POSTED });
+  if ("pageConfirmed" in result) return Effect.fail({ message: frameHandoff(handsOver) });
   if ("handoff" in result) return Effect.fail({ message: actHandoff(result.handoff, handsOver) });
   return Effect.fail({ message: `The act did not happen: ${result.failed}` });
 }

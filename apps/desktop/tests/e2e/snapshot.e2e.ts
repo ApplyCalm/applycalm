@@ -330,8 +330,10 @@ void test(
     assert.deepEqual(board["selectSubmit"], { refused: "not_a_choice" });
     assert.deepEqual(board["uploadSubmit"], { refused: "not_a_file_field" });
     // Layer 6: the form's frame is from localhost, so with only the employer's own site
-    // confirmed, the field is handed to the person and stays empty.
-    assert.deepEqual(board["notConfirmed"], { handoff: "site_not_confirmed" });
+    // confirmed, the field is handed to the person and stays empty. The answer says that the page
+    // holding the frame is on the site, and says nothing of it when that page is off the site too.
+    assert.deepEqual(board["notConfirmed"], { handoff: "site_not_confirmed", pageConfirmed: true });
+    assert.deepEqual(board["noSite"], { handoff: "site_not_confirmed" });
     assert.match(
       text(board["afterNotConfirmed"]),
       /textbox "First name \*"(?: \[[a-z]+\])* \[ref=f\d+e\d+\]$/m,

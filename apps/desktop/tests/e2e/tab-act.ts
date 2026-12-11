@@ -120,6 +120,8 @@ async function onBoard(reader: PageReader, tab: WebContents, page: string, folde
     opened,
     // Layer 6: the employer's own site is confirmed, and the form's frame is another site.
     notConfirmed: await act([page], { kind: "type", ref: first, text: "Rana" }),
+    // Neither the frame's site nor the page's is confirmed.
+    noSite: await act([], { kind: "type", ref: first, text: "Rana" }),
     afterNotConfirmed: await treeOf(reader),
     firstName: await board({ kind: "type", ref: first, text: "Rana" }),
     late: await lateAct(reader, folder, first, boardOf(page)),
