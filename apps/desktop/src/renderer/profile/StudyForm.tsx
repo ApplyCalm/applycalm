@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { isolated } from "../format.ts";
 import type { Study, StudyInput } from "../../shared/profile.ts";
 import { TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
@@ -30,7 +31,7 @@ export function StudyForm({ route, state, study, save, removing }: StudyFormProp
         removing={removing}
         id={study.id}
         label={t("study.remove")}
-        title={t("remove.title", { name: study.what })}
+        title={t("remove.title", { name: isolated(study.what) })}
       />
     );
   return (

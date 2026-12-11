@@ -28,15 +28,18 @@ interface RemovalProps {
   /** The dialog's question, which names the row. */
   readonly title: string;
   /** The entries that go with a job, by name. */
-  readonly entries?: readonly { readonly id: string; readonly name: string }[];
+  readonly entries?: Named;
 }
 
-/** The names a dialog lists, such as the CVs that lose a row. */
-export function Names({ names }: { readonly names: readonly string[] }) {
+/** What a dialog lists by name, such as the CVs that lose a row. Two of them may share a name. */
+export type Named = readonly { readonly id: string; readonly name: string }[];
+
+/** The names a dialog lists. */
+export function Names({ named }: { readonly named: Named }) {
   return (
     <ul className="flex list-disc flex-col gap-0.5 ps-5">
-      {names.map((name) => (
-        <li key={name}>
+      {named.map(({ id, name }) => (
+        <li key={id}>
           <bdi>{name}</bdi>
         </li>
       ))}
@@ -90,7 +93,7 @@ export function Removal({ removing, id, label, title, entries = [] }: RemovalPro
         {entries.length === 0 ? null : (
           <div>
             <p>{t("remove.entries")}</p>
-            <Names names={entries.map((entry) => entry.name)} />
+            <Names named={entries} />
           </div>
         )}
         {losing.length === 0 ? (
@@ -98,7 +101,7 @@ export function Removal({ removing, id, label, title, entries = [] }: RemovalPro
         ) : (
           <div>
             <p>{t("remove.cvs")}</p>
-            <Names names={losing.map((cv) => cv.name)} />
+            <Names named={losing} />
           </div>
         )}
         <p className="text-ink-muted">{t("remove.final")}</p>

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { year } from "../format.ts";
+import { isolated, year } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import type { Certification, CertificationInput } from "../../shared/profile.ts";
 import { TextField } from "@applycalm/ui";
@@ -40,7 +40,7 @@ export function CertificationForm({
         removing={removing}
         id={certification.id}
         label={t("certification.remove")}
-        title={t("remove.title", { name: certification.name })}
+        title={t("remove.title", { name: isolated(certification.name) })}
       />
     );
   return (
