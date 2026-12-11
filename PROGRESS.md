@@ -217,12 +217,12 @@ Question 72 is asked on `fit-after-site`.
 
 73. While the agent fills, should a refused link off the confirmed hosts, such as a footer's privacy policy, let the fill go on? Today the agent hands the tab over, as the owner chose for Question 60.
 
+Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origin`.
+
+77. Should a page off the public web stop the agent by the tools rather than by words, and should a dead job link's host stop it at all? See `public-only`'s seventh council in owner-answers.
+78. In which language does the agent write when the person wrote nothing, as in a first turn from a job link alone?
+
 ## Log
 
 - 2026-12-11 The agent opens and reads no page on the person's own computer or network (Claude; Questions 68).
 - 2026-12-11 A locked thread turns off a server whose name holds a dot (Claude; Questions 68).
-- 2026-12-11 Send it lets a form go on within its site alone (Claude; Questions 68).
-- 2026-12-11 Keeping pictures no longer holds the app 5 s (Claude; Questions 68).
-- 2026-12-11 Fills keep to a confirmed card's scheme, host and port (Claude; Questions 68).
-- 2026-12-10 "Not this site" unconfirms a host the person confirmed before (Claude; Questions 68).
-- 2026-12-10 A filling tab opens only the job link and the confirmed site, and the site card shows the host whole (owner; Questions 60).
