@@ -1,5 +1,5 @@
 // While it fills, the agent holds the person's profile, so the tab opens the job link, the form the
-// person confirmed and pages on the hosts they confirmed, and no other (ARCHITECTURE §4.4,
+// person confirmed and pages on the sites they confirmed, and no other (ARCHITECTURE §4.4,
 // Questions 60). A link to another host is refused and the tab stays where it was.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
@@ -33,7 +33,7 @@ BOARD.hostname = "localhost";
 const LEFT =
   "The form goes on at a site you have not confirmed. Open it yourself if it is the employer's.";
 const OFF_SITE_REFUSAL =
-  "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the host, scheme and port of each form they confirmed. That page is on a site the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
+  "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.";
 
 const toJob = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 const toForm = { name: "ac_browser_navigate", arguments: { target: { kind: "confirmed-form" } } };

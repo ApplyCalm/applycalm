@@ -33,7 +33,7 @@ const NavigateTarget = Schema.Union([
 // The tab changes, so the tool is not read-only. Codex asks, and ApplyCalm allows its own server.
 const BrowserNavigate = Tool.make("ac_browser_navigate", {
   description:
-    "Open a page in the application's tab. The target is one of four kinds: job-link, the job link the person gave; confirmed-form, while you fill, the form the person confirmed; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed, the host, scheme and port of each form they confirmed, the confirmed form among them, and a home address on a confirmed site needs no page to name it. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a ref the latest read does not show as a link, on confirmed-form while you do not fill, on a home address with a path, on a home address on a host no page of this application named while you do not fill, on any page but the job link off the confirmed sites while you fill, on an address that answers with a file, and when the page in the tab asks to stay.",
+    "Open a page in the application's tab. The target is one of four kinds: job-link, the job link the person gave; confirmed-form, while you fill, the form the person confirmed; snapshot-link with a ref, a link of the latest read, such as e12; or site-home with an address, a site's home address with no path on a host the application has named, such as https://orchard-lane.example above its careers page. While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. The confirmed form is among them, and a home address on a confirmed site at its scheme's own port needs no page to name it. ApplyCalm opens a link by its address and never clicks it. Read the page after it opens. Fails on a ref the latest read does not show as a link, on confirmed-form while you do not fill, on a home address with a path, a query or a port, on a home address on a host no page of this application named while you do not fill, on any page but the job link off the confirmed sites while you fill, on an address that answers with a file, and when the page in the tab asks to stay.",
   parameters: Schema.Struct({ target: NavigateTarget }),
   success: Schema.Struct({ address: Schema.String, title: Schema.String }),
   failure: ToolFailure,
@@ -97,7 +97,7 @@ const NAVIGATE_REFUSALS = {
   unnamed_host:
     "No page of this application named that host. Open the job link, or a link of a read that leads there.",
   unconfirmed_host:
-    "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the host, scheme and port of each form they confirmed. That page is on a site the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.",
+    "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays where it was. Call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn.",
   not_filling:
     "ApplyCalm opens the form the person confirmed only while you fill it. Open the job link, or a link of a read.",
   download:
@@ -153,6 +153,10 @@ const HANDOFFS = {
     "The person has not confirmed this site for the application, so ApplyCalm puts nothing in its fields. Ask the person to confirm the site.",
 } as const;
 
+// A fill turn has no site card to ask with, so it hands the tab over there, as a move does.
+const NOT_CONFIRMED_HANDED_OVER =
+  "The person has not confirmed this site for the application, so ApplyCalm puts nothing in its fields. Call ac_handoff with site_not_confirmed, naming the page, and end your turn.";
+
 const PAGE_POSTED =
   "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person. Tell the person in the chat that the page wants to send the form, and go on with your task.";
 
@@ -162,15 +166,22 @@ const HANDED_OVER =
 const POSTED_HANDED_OVER =
   "The act is done, and the page then tried to send the form, which ApplyCalm stopped: sending a form is for the person, so the tab is the person's now. Call ac_handoff with button_needs_human, telling the person that the page wants to send the form, and end your turn.";
 
+const HANDED_OVER_ACTS = {
+  button_needs_human: HANDED_OVER,
+  site_not_confirmed: NOT_CONFIRMED_HANDED_OVER,
+} as const;
+
+/** The words for an act given to the person for `reason`, to a turn that `handsOver` or not. */
+export const actHandoff = (reason: keyof typeof HANDOFFS, handsOver: boolean): string =>
+  handsOver ? HANDED_OVER_ACTS[reason] : HANDOFFS[reason];
+
 /** What the act did, or why it did not, in words for the agent of a turn that `handsOver` or not. */
 function acted(result: ActResult, handsOver: boolean) {
   if ("acted" in result) return Effect.succeed(result);
   if ("refused" in result) return Effect.fail({ message: actRefusal(result.refused, handsOver) });
   if ("pagePosted" in result)
     return Effect.fail({ message: handsOver ? POSTED_HANDED_OVER : PAGE_POSTED });
-  if (handsOver && "handoff" in result && result.handoff === "button_needs_human")
-    return Effect.fail({ message: HANDED_OVER });
-  if ("handoff" in result) return Effect.fail({ message: HANDOFFS[result.handoff] });
+  if ("handoff" in result) return Effect.fail({ message: actHandoff(result.handoff, handsOver) });
   return Effect.fail({ message: `The act did not happen: ${result.failed}` });
 }
 
