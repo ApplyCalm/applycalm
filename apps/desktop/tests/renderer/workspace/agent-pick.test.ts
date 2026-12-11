@@ -10,6 +10,7 @@ import {
   isFast,
   listsModels,
   modelRows,
+  modelsStatus,
   onAccount,
   pickedEffort,
 } from "../../../src/renderer/workspace/agent-pick.ts";
@@ -183,4 +184,14 @@ void test("only a check that lists models is kept, so a signed-out one is read a
   assert.equal(listsModels({ ...OVERVIEW, models: [] }), false);
   assert.equal(listsModels("failed"), false);
   assert.equal(listsModels("loading"), false);
+});
+
+void test("the models column says why it lists none: checking, a failed check, or a folder that changed", () => {
+  const changed = { ...OVERVIEW, state: "homeChanged" as const, signedIn: false, models: [] };
+  assert.equal(modelsStatus("loading"), "checking");
+  assert.equal(modelsStatus("failed"), "failed");
+  assert.equal(modelsStatus({ ...OVERVIEW, state: "error", models: [] }), "failed");
+  assert.equal(modelsStatus(changed), "homeChanged");
+  assert.equal(modelsStatus(OVERVIEW), undefined);
+  assert.equal(listsModels(changed), false);
 });

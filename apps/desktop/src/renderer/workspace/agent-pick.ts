@@ -86,7 +86,16 @@ export const isFast = (speed: string | null): boolean => speed === "priority" ||
 
 /** A check that answered with Codex's state, which may list models. */
 export const ready = (view: CodexView): CodexOverview | undefined =>
-  typeof view === "string" || view.state === "missing" || view.state === "error" ? undefined : view;
+  typeof view === "string" || ["missing", "error", "homeChanged"].includes(view.state)
+    ? undefined
+    : view;
+
+/** Why the models column lists none: a check under way, one that failed, or a folder that changed. */
+export function modelsStatus(view: CodexView): "checking" | "failed" | "homeChanged" | undefined {
+  if (view === "loading") return "checking";
+  if (typeof view !== "string" && view.state === "homeChanged") return "homeChanged";
+  return ready(view) === undefined ? "failed" : undefined;
+}
 
 /** Whether a check lists models, so the picker need not read it again. */
 export const listsModels = (view: CodexView): boolean => (ready(view)?.models.length ?? 0) > 0;

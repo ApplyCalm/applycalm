@@ -189,21 +189,25 @@ export interface HarnessCallbacks {
   readonly homeHolds?: ((home: string) => Promise<boolean>) | undefined;
 }
 
-/** Starts no turn, Codex's or a test build's scripted one, in a home that no longer holds. */
+/**
+ * Starts no turn, Codex's or a test build's scripted one, in a home that no longer holds. The
+ * harness is made once its home holds, so a scripted turn refused here is the next harness's.
+ */
 function homeChecked(
-  harness: Harness<unknown>,
+  make: () => Harness<unknown>,
   home: string | undefined,
   holds: HarnessCallbacks["homeHolds"],
 ): Harness<unknown> {
-  if (home === undefined || holds === undefined) return harness;
-  const first = <A>(run: () => Effect.Effect<A, unknown>) =>
-    Effect.flatMap(
-      Effect.promise(() => holds(home)),
-      (held) => (held ? run() : Effect.fail(new CodexHomeChanged({ home }))),
+  if (home === undefined || holds === undefined) return make();
+  let made: Harness<unknown> | undefined;
+  const harness = () => (made ??= make());
+  const first = <A>(run: (held: Harness<unknown>) => Effect.Effect<A, unknown>) =>
+    Effect.flatMap(Effect.tryPromise({ try: () => holds(home), catch: (error) => error }), (held) =>
+      held ? run(harness()) : Effect.fail(new CodexHomeChanged({ home })),
     );
   return {
-    runTurn: (turn) => first(() => harness.runTurn(turn)),
-    runSearch: (turn) => first(() => harness.runSearch(turn)),
+    runTurn: (turn) => first((held) => held.runTurn(turn)),
+    runSearch: (turn) => first((held) => held.runSearch(turn)),
   };
 }
 
@@ -260,8 +264,8 @@ export function importHarness(
       settings === undefined || picked === undefined
         ? settings
         : { ...picked, program: settings.program };
-    const harness =
+    const make = () =>
       turns === undefined ? codexOf(env, choice, confirmed, ownSetup) : nextFake(turns);
-    return homeChecked(harness, choice?.home, callbacks.homeHolds);
+    return homeChecked(make, choice?.home, callbacks.homeHolds);
   };
 }

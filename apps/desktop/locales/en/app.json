@@ -84,6 +84,7 @@
       "signedInDone": "Signed in to Codex.",
       "signInCancelled": "Sign-in was cancelled.",
       "signInFailed": "Could not complete sign-in. Try again.",
+      "signInHomeChanged": "Sign-in ended, as this account's Codex folder changed.",
       "signInPageNotOpened": "Could not open the sign-in page. Copy the link and open it in your browser.",
       "signInLinkCopied": "Sign-in link copied. Open it in your browser to finish signing in.",
       "signInLinkNotCopied": "Could not copy the sign-in link.",
@@ -136,7 +137,8 @@
       "accountHomeHelp": "Leave it empty and ApplyCalm makes a new folder for this account. Or pick a folder Codex already uses.",
       "noFolder": "No folder is at this path. Pick a folder that exists, or leave the field empty.",
       "homeInData": "This folder is in ApplyCalm's own data. Pick a folder outside it, or leave the field empty.",
-      "homeShared": "Others on this computer can change this folder. Pick a folder only you can change, or leave the field empty.",
+      "homeShared": "This folder's group or others on this computer can change it. Pick a folder only you can change, or leave the field empty.",
+      "homeNoAccess": "You cannot read and write in this folder. Pick a folder you can change, or leave the field empty.",
       "addFailed": "ApplyCalm could not add the account. Try again.",
       "cancelAdd": "Cancel",
       "nameRow": "Name",
@@ -537,6 +539,7 @@
     "fastOn": "Fast mode on",
     "checkingModels": "Checking models...",
     "modelsFailed": "Could not read this account's models",
+    "homeChanged": "This account's Codex folder changed. Remove the account in Settings and add it again.",
     "nextTurn": "Applies from the agent's next turn"
   },
   "start": {
@@ -691,7 +694,7 @@
       "codexMissing": "ApplyCalm could not find Codex on this computer. Install Codex, then press Find entries again.",
       "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Find entries again.",
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Find entries again.",
-      "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings and add it again, then press Find entries again.",
+      "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings, add it again and press Use for applications, then press Find entries again.",
       "stopped": "Codex stopped before it finished, and nothing was saved. Press Find entries to try again."
     },
     "nothing": "The agent found no entries in these files",
@@ -755,7 +758,7 @@
       "codexVersion": "An older version check stopped this run. Press Try again to continue.",
       "signedOut": "Codex is not signed in. Sign in with codex login in a terminal, then press Try again.",
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Try again.",
-      "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings and add it again, then press Try again.",
+      "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings, add it again and pick it for this application, then press Try again.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
       "byPerson": "You stopped the agent. What it saved is kept. Press Try again to go on.",
       "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again.",

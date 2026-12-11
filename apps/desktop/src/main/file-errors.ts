@@ -8,6 +8,18 @@ export function isNotFolder(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOTDIR";
 }
 
+/** True when a path's links lead round to themselves, so it names no file. */
+export function isLoop(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ELOOP";
+}
+
+/** True when the system refused this person a file operation, as on a folder they cannot read. */
+export function isRefused(error: unknown): boolean {
+  return (
+    error instanceof Error && "code" in error && (error.code === "EACCES" || error.code === "EPERM")
+  );
+}
+
 /** True when a file operation failed for a reason the system gives, such as a missing file. */
 export function isFileError(error: unknown): boolean {
   return error instanceof Error && "code" in error && typeof error.code === "string";

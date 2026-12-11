@@ -74,6 +74,7 @@ export const CodexAccountAddedSchema = Schema.Union([
     settings: SettingsSchema,
   }),
   Schema.Struct({ kind: Schema.Literal("noFolder") }),
+  Schema.Struct({ kind: Schema.Literal("noAccess") }),
   Schema.Struct({ kind: Schema.Literal("inData") }),
   Schema.Struct({ kind: Schema.Literal("shared") }),
 ]);
