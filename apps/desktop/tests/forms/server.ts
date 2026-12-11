@@ -320,6 +320,7 @@ const sitesAt = (port: number) => ({
   // The employer's page frames the board from localhost, a different site from 127.0.0.1, so
   // Chromium puts the form in a frame of its own process, as a real embedded board is.
   board: `http://localhost:${port}`,
+  employer: `http://127.0.0.1:${port}`,
   inside: `http://intranet.example:${port}`,
   // A host no name lookup finds, which a test reaches through this server as its proxy.
   proxied: `http://proxied.example:${port}`,
