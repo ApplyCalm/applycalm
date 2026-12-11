@@ -227,4 +227,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-11 A page's downloads keep within limits (Claude; Questions 68).
+- 2026-12-11 A download whose tab closed is cancelled quietly again (Claude).
