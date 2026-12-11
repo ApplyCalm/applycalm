@@ -39,8 +39,12 @@ const OFF_SITE_REFUSAL =
 // confirm, so a field there is the person's (layer 6).
 const EMPLOYER = forms.pageUrl("employer");
 const FRAME_REFUSAL =
-  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Leave it empty and ask no question for it. Go on with the other fields of the application form. Ask every question still to ask about those, and end your turn when you asked any this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves and that those fields go to a site they have not confirmed, and end your turn.";
+  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Leave every field of that page or frame empty and ask no question for any of them. Go on with the fields of the application form outside it. Ask every question still to ask about those, and end your turn when you asked any this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves and that those fields are on a site they have not confirmed, and end your turn.";
 
+const scroll = {
+  name: "ac_browser_act",
+  arguments: { action: { kind: "scroll", direction: "down" } },
+};
 const toJob = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 const toForm = { name: "ac_browser_navigate", arguments: { target: { kind: "confirmed-form" } } };
 /** Opens the link the latest read names `name`. */
@@ -146,7 +150,8 @@ void test(
   "while it fills, a field in a frame from a site the person has not confirmed is left to the person",
   LIMIT,
   async () => {
-    // The confirmed form takes the name first, so the frame's refusal is for its site alone.
+    // The confirmed form takes the name first, so the frame's refusal is for its site alone, and a
+    // scroll after it shows the tab is still the agent's.
     const turn = {
       calls: [
         toForm,
@@ -155,6 +160,7 @@ void test(
         toJob,
         read,
         type("First name *", "Rana"),
+        scroll,
         handoff("site_not_confirmed", LEFT),
       ],
     };
@@ -172,10 +178,11 @@ void test(
         .click();
       await untilKind(page, "handoff");
       await shown(page.getByText(LEFT));
-      const [onForm, framed, ...more] = heard(app.userData, "ac_browser_act");
+      const [onForm, framed, scrolled, ...more] = heard(app.userData, "ac_browser_act");
       assert.deepEqual(more, []);
       Schema.decodeUnknownSync(Done)(onForm);
       assert.equal(refusedWith(framed), FRAME_REFUSAL);
+      Schema.decodeUnknownSync(Done)(scrolled);
       // The tab is back on the careers page, whose framed field holds nothing.
       const board = tabPage(app, EMPLOYER)
         .frames()
