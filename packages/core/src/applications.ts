@@ -1,7 +1,7 @@
 // The person's applications, one for each job (ARCHITECTURE §6.2; PRD, Journey B).
-import { mkdir } from "node:fs/promises";
+import { mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { writePrivateFile } from "./private-file.ts";
+import { removeFilesSync, writePrivateFileSync } from "./private-file.ts";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
@@ -163,18 +163,19 @@ const taken = (cause: unknown) =>
   cause instanceof Error && "code" in cause && cause.code === "EEXIST";
 
 /** Makes the application's own folder in the workspace, and gives its path in the workspace. */
-async function makeFolder(workspace: string, name: string, id: number): Promise<string> {
-  const made = async (dir: string) => {
-    await mkdir(join(workspace, dir));
-    return dir;
-  };
-  await mkdir(join(workspace, "applications"), { recursive: true });
+function makeFolder(workspace: string, name: string, id: number): string {
+  mkdirSync(join(workspace, "applications"), { recursive: true });
   const first = join("applications", name);
-  // Two applications for one job on one day each keep a folder of their own.
-  return made(first).catch(async (cause: unknown) => {
-    if (taken(cause)) return made(`${first}-${id}`);
-    throw cause;
-  });
+  try {
+    mkdirSync(join(workspace, first));
+    return first;
+  } catch (cause) {
+    // Two applications for one job on one day each keep a folder of their own.
+    if (!taken(cause)) throw cause;
+  }
+  const second = `${first}-${id}`;
+  mkdirSync(join(workspace, second));
+  return second;
 }
 
 /** job.md: the job as data first, so the file holds no words of the interface. */
@@ -206,17 +207,25 @@ export const recordJob = (workspace: string, id: number, job: JobRecord) =>
     const found = yield* find(id);
     if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
     const { workspaceDir, createdAt } = found.value;
+    // The files are written without a turn of the event loop, so a run's record holds its
+    // transaction for none (record-job.ts).
     const dir =
       workspaceDir ??
-      (yield* Effect.promise(() => makeFolder(workspace, folderName(createdAt, job), id)));
-    yield* Effect.promise(() => writePrivateFile(join(workspace, dir, "job.md"), jobFile(job)));
+      (yield* Effect.sync(() => makeFolder(workspace, folderName(createdAt, job), id)));
+    const file = join(workspace, dir, "job.md");
+    const staged = `${file}.new`;
     const columns = {
       company: job.company,
       role_title: job.role,
       workspace_dir: dir,
       updated_at: yield* now,
     };
-    yield* sql`UPDATE applications SET ${sql.update(columns)} WHERE id = ${id}`;
+    // The new job.md takes the old one's place last, so a record that fails leaves it whole.
+    yield* Effect.sync(() => writePrivateFileSync(staged, Buffer.from(jobFile(job)))).pipe(
+      Effect.andThen(sql`UPDATE applications SET ${sql.update(columns)} WHERE id = ${id}`),
+      Effect.andThen(Effect.sync(() => renameSync(staged, file))),
+      Effect.onError(() => Effect.sync(() => removeFilesSync([staged]))),
+    );
     return dir;
   });
 

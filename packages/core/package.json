@@ -12,6 +12,7 @@
     "./keep-out": "./src/keep-out.ts",
     "./applications": "./src/applications.ts",
     "./runs": "./src/runs.ts",
+    "./record-job": "./src/record-job.ts",
     "./run-events": "./src/run-events.ts",
     "./tailor": "./src/tailor.ts",
     "./fit": "./src/fit.ts",
