@@ -8,8 +8,12 @@ void test("asked for many times in one turn, it runs once in the next turn", asy
   const told: number[] = [];
   let title = 0;
   const tell = onceATurn(() => told.push(title));
-  for (title = 1; title <= 3; title += 1) tell();
+  title = 1;
+  tell();
+  title = 2;
+  tell();
   title = 3;
+  tell();
   assert.deepEqual(told, []);
   await nextTurn();
   assert.deepEqual(told, [3]);

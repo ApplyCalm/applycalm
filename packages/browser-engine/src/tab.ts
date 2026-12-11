@@ -241,6 +241,8 @@ interface Tabs {
   readonly failed: WeakMap<WebContents, string>;
   shown: number;
   bounds: Bounds | undefined;
+  /** Reports the tabs' state once a turn, for the titles their pages set. */
+  readonly titled: () => void;
 }
 
 const shownPage = (tabs: Tabs): WebContents | undefined => tabs.views[tabs.shown]?.webContents;
@@ -294,10 +296,6 @@ function arrange(tabs: Tabs): void {
 /** Reports each change of `page` with the tabs' state, and its titles once a turn. */
 function follow(tabs: Tabs, page: WebContents): void {
   const changed = () => report(tabs);
-  // The window may have closed by the next turn, and then its tabs have nothing to tell.
-  const titled = onceATurn(() => {
-    if (!tabs.window.isDestroyed()) report(tabs);
-  });
   page.on("did-start-navigation", (details) => {
     if (details.isMainFrame && !details.isSameDocument) tabs.failed.delete(page);
   });
@@ -308,7 +306,7 @@ function follow(tabs: Tabs, page: WebContents): void {
   });
   page.on("did-navigate", changed);
   page.on("did-navigate-in-page", changed);
-  page.on("page-title-updated", titled);
+  page.on("page-title-updated", tabs.titled);
   page.on("did-start-loading", changed);
   page.on("did-stop-loading", changed);
 }
@@ -455,6 +453,11 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     failed: new WeakMap(),
     shown: 0,
     bounds: undefined,
+    // One for every tab, so titles that several pages set in one turn send one state. The window
+    // may have closed by the next turn, and then its tabs have nothing to tell.
+    titled: onceATurn(() => {
+      if (!tabs.window.isDestroyed()) report(tabs);
+    }),
   };
   const page = first.webContents;
   page.once("destroyed", () => tabOwners.forget(page.id));
