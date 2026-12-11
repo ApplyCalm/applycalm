@@ -57,6 +57,8 @@ const readSeen = Schema.decodeUnknownSync(
     refused: Schema.Struct({ end: Schema.String }),
     movedNowhere: Moved,
     movedOffReceived: Moved,
+    movedWithinThenOff: Moved,
+    pressedMovedNowhere: Moved,
     movedThenGone: Schema.Struct({ end: Schema.String }),
     closedOnItsWay: Schema.Struct({ end: Schema.String }),
   }),
@@ -184,7 +186,10 @@ void test("a form Send it let go that its site moves on to another site is held 
     againEnd: "sent",
   });
   const moved = forms.requests.filter((request) => request.path === "/moved-off");
-  assert.equal(moved.length, 1);
+  assert.deepEqual(
+    moved.map((request) => request.method),
+    ["POST"],
+  );
 });
 
 void test("a form Send it let go that its site moved on to another site that refuses it is held again there, and ends unsent", () => {
@@ -192,6 +197,18 @@ void test("a form Send it let go that its site moved on to another site that ref
   assert.deepEqual([end, againEnd], ["sent", "unsent"]);
   assert.match(site, /^127\.0\.0\.1:\d+$/);
   assert.notEqual(site, new URL(forms.pageUrl("employer")).host);
+});
+
+void test("a press of the person's just before Send it does not let a form its site moves to another site go there", () => {
+  const { end, site, againEnd } = seen().pressedMovedNowhere;
+  assert.deepEqual([end, againEnd], ["sent", "unsent"]);
+  assert.equal(site, seen().movedNowhere.site);
+});
+
+void test("a form its site moves on within itself and then to another site is held again at the other site", () => {
+  const { end, site, againEnd } = seen().movedWithinThenOff;
+  assert.deepEqual([end, againEnd], ["sent", "unsent"]);
+  assert.equal(site, seen().movedNowhere.site);
 });
 
 void test("a form Send it let go that its site had and moved on within the site, which then refuses it, ends with no answer", () => {

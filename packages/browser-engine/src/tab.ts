@@ -201,9 +201,10 @@ function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   const moved = movedOff(details.id);
   const page = details.webContents;
   if (page === undefined) return answer({ cancel: true });
-  const sender = senderOf(page, details);
-  const pressed = !moved && sender !== undefined && mayPost(sender, Date.now());
-  if (!refusedOpening(page, details) && pressed) return answer({ cancel: false });
+  // A form moved off counts no press, and leaves the notes kept for the page's next forms alone.
+  const sender = moved ? undefined : senderOf(page, details);
+  const pressed = sender !== undefined && mayPost(sender, Date.now());
+  if (!moved && !refusedOpening(page, details) && pressed) return answer({ cancel: false });
   refusePost(sender ?? page);
   const watch = watching.get(page);
   if (watch?.takes(page.id) === true) holdForm(page, details, answer, watch);
