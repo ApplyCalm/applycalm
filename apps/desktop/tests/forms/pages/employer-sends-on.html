@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- A made-up employer's careers page whose own script sends the tab on as it loads, to an address
+     of the person's own network that answers with no page, so this page is parsed and stays in the
+     tab, and no load fails. The server writes that network's address in place of {{inside}}. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Careers at Orchard Lane, sending on</title>
+    <script>
+      location.href = "{{inside}}/no-content";
+    </script>
+  </head>
+  <body>
+    <h1>Careers at Orchard Lane</h1>
+  </body>
+</html>

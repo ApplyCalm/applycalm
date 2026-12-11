@@ -27,7 +27,7 @@ void test(
     // A page that sends the tab there leaves it to the person, and tells the agent nothing of it.
     assert.deepEqual(tried, [
       {
-        moved: [off, off, off, off],
+        moved: [off, off, off, off, off],
         failedRead: off,
         stopped: "failed",
         sent: [off, off],

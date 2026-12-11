@@ -87,7 +87,7 @@ const REFUSALS = {
     "The page gave no read within 10 seconds, as a page still loading or stopped half built does. Read it once more, and if it gives none again, open the job link or another page.",
   persons_tab: PERSONS_TAB,
   not_public:
-    "The page, or a frame of it, is on this computer or on the person's own network, or its host could not be looked up just now, so ApplyCalm does not read it. Read it once more. If it is refused again, open the job link or another page, and if a read of the job link's page is refused too, tell the person so and end your turn.",
+    "The page, or a frame of it, is on this computer or on the person's own network, or its host could not be looked up just now, so ApplyCalm does not read it. Read it once more. If that read is refused too: when the page is the job link's, tell the person so and end your turn, and otherwise open the job link or another page.",
 } as const;
 
 const NAVIGATE_REFUSALS = {
