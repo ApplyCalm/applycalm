@@ -2,18 +2,18 @@
 // answer of a real local server counts as. Claude chose these while the owner was away (PROGRESS,
 // Questions 24).
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { createServer as createRawServer } from "node:net";
 import { after, test } from "node:test";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
-import { answerOf, publicLookup, requestable } from "../../src/main/posting-request.ts";
+import { answerOf, headersOf, publicLookup, requestable } from "../../src/main/posting-request.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const asked: string[] = [];
 const heard: Record<string, unknown>[] = [];
-// When the connection of the last request for each path closed.
-const gone = new Map<string, Promise<unknown>>();
+// When the connection of the last request for the page that never ends closed.
+let endlessGone: Promise<void> | undefined;
+let connections = 0;
 const ANSWERS: Readonly<Record<string, number>> = {
   "/open": 200,
   "/removed": 404,
@@ -41,15 +41,18 @@ const server = createServer((request, response) => {
   const path = request.url ?? "/";
   asked.push(path);
   heard.push({ ...request.headers });
-  gone.set(path, once(request.socket, "close"));
   // A page that never ends, as a site that streams.
   if (path === "/endless") {
+    endlessGone = new Promise((resolve) => request.socket.once("close", () => resolve()));
     response.writeHead(200).write("<!doctype html>");
     return;
   }
   const status = ANSWERS[path] ?? 404;
   const moved = status === 302 ? { location: "/removed" } : {};
   response.writeHead(status, moved).end("<!doctype html><title>Orchard Lane</title>");
+});
+server.on("connection", () => {
+  connections += 1;
 });
 const port = await listen(server);
 // This server is on this computer, so it answers as a test build's own site.
@@ -106,31 +109,48 @@ void test("the request says what Node's fetch said, with no cookie", async () =>
   ]);
 });
 
-void test("an answer that switches to another protocol counts as no answer", async () => {
-  const raw = createRawServer((socket) => {
-    socket.once("data", () => {
-      socket.end(
-        "HTTP/1.1 101 Switching Protocols\r\nUpgrade: orchard\r\nConnection: Upgrade\r\n\r\n",
-      );
-    });
-  });
-  const switching = await new Promise<number>((resolve, reject) => {
-    raw.once("error", reject);
-    raw.listen(0, "127.0.0.1", () => {
-      const address = raw.address();
-      if (address === null || typeof address === "string") reject(new Error("No port"));
-      else resolve(address.port);
-    });
-  });
-  const site = `http://127.0.0.1:${String(switching)}`;
-  allowLocalSites([...LOCAL, site]);
-  try {
-    assert.equal(await answerOf(`${site}/open`), "other");
-  } finally {
-    allowLocalSites(LOCAL);
-    raw.close();
-  }
+/** The encodings the request asks `address` for. */
+const encoding = (address: string) => headersOf(new URL(address))["accept-encoding"];
+
+void test("over https the request also asks for brotli, as Node's fetch did", () => {
+  assert.equal(encoding("https://jobs.example.com/orchard-lane/1"), "br, gzip, deflate");
+  assert.equal(encoding("http://jobs.example.com/orchard-lane/1"), "gzip, deflate");
 });
+
+void test(
+  "an answer that switches to another protocol counts as no answer, and its connection closes",
+  { timeout: 5000 },
+  async () => {
+    let switchedGone: Promise<void> | undefined;
+    const raw = createRawServer((socket) => {
+      switchedGone = new Promise((resolve) => socket.once("close", () => resolve()));
+      // The site keeps the connection open, so it closes only when the request closes it.
+      socket.once("data", () => {
+        socket.write(
+          "HTTP/1.1 101 Switching Protocols\r\nUpgrade: orchard\r\nConnection: Upgrade\r\n\r\n",
+        );
+      });
+    });
+    const switching = await new Promise<number>((resolve, reject) => {
+      raw.once("error", reject);
+      raw.listen(0, "127.0.0.1", () => {
+        const address = raw.address();
+        if (address === null || typeof address === "string") reject(new Error("No port"));
+        else resolve(address.port);
+      });
+    });
+    const site = `http://127.0.0.1:${String(switching)}`;
+    allowLocalSites([...LOCAL, site]);
+    try {
+      assert.equal(await answerOf(`${site}/open`), "other");
+      assert.notEqual(switchedGone, undefined);
+      await switchedGone;
+    } finally {
+      allowLocalSites(LOCAL);
+      raw.close();
+    }
+  },
+);
 
 void test("an address on this computer that is no test site's gets no request", async () => {
   allowLocalSites([]);
@@ -158,6 +178,10 @@ void test("a name this computer looks up to an address off the public web gets n
   const before = asked.length;
   assert.equal(await answerOf(`http://localhost:${String(port)}/open`), "other");
   assert.deepEqual(asked.slice(before), []);
+  // Over https too, where no connection is made at all.
+  const made = connections;
+  assert.equal(await answerOf(`https://localhost:${String(port)}/open`), "other");
+  assert.equal(connections, made);
 });
 
 /** What `publicLookup` gives for `host`, asked for every address or for one. */
@@ -169,7 +193,7 @@ const looked = (host: string, all: boolean) =>
     });
   });
 
-void test("the request connects only to the addresses the lookup found on the public web", async () => {
+void test("the lookup gives a name's addresses only when all of them are on the public web", async () => {
   assert.deepEqual(await looked("8.8.8.8", true), { found: [{ address: "8.8.8.8", family: 4 }] });
   assert.deepEqual(await looked("8.8.8.8", false), { found: ["8.8.8.8", 4] });
   assert.deepEqual(await looked("localhost", true), { error: "ERR_NOT_PUBLIC" });
@@ -186,8 +210,11 @@ void test(
   "a page is not read to its end, as its status is the answer, and its connection closes",
   { timeout: 5000 },
   async () => {
+    const before = asked.length;
     assert.equal(await answerOf(at("/endless")), "open");
-    await gone.get("/endless");
+    assert.deepEqual(asked.slice(before), ["/endless"]);
+    assert.notEqual(endlessGone, undefined);
+    await endlessGone;
   },
 );
 
