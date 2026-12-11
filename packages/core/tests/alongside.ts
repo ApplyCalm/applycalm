@@ -2,6 +2,7 @@
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Effect, Exit, Fiber, Scheduler } from "effect";
+import type { SqlClient } from "effect/sql";
 import { keepPictures, type SentPicture } from "../src/attachments.ts";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { run } from "./folder.ts";
@@ -61,15 +62,14 @@ const writingAlongside = (folder: string, application: number) => {
 };
 
 /**
- * Keeps `text` with `pictures` for `application` while another connection writes at each turn of
- * the event loop and another at each turn of a second fiber, and says whether they were kept and
- * what each one's writes did.
+ * Runs `effect` while another connection writes to `application` at each turn of the event loop
+ * and another at each turn of a second fiber, and says whether it succeeded and what each one's
+ * writes did.
  */
-export const keptAlongside = (
+export const keptAlongside = <A, E>(
   folder: string,
   application: number,
-  text: string,
-  pictures: readonly SentPicture[],
+  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
 ) =>
   run(
     storageLayer(folder),
@@ -81,12 +81,18 @@ export const keptAlongside = (
       );
       // The keeping fiber lets the others in at each step it may, as one that spent its budget of
       // steps before the transaction would.
-      const keeping = keepPictures(folder, application, text, pictures).pipe(
-        Effect.provideService(Scheduler.MaxOpsBeforeYield, 1),
-      );
+      const keeping = effect.pipe(Effect.provideService(Scheduler.MaxOpsBeforeYield, 1));
       const kept = yield* Effect.exit(keeping);
       yield* Fiber.interrupt(writer);
       const loop = yield* Effect.promise(stop);
       return { kept: Exit.isSuccess(kept), loop, fiber: other.close() };
     }),
   );
+
+/** Keeps `text` with `pictures` for `application` with the writes of `keptAlongside`. */
+export const picturesAlongside = (
+  folder: string,
+  application: number,
+  text: string,
+  pictures: readonly SentPicture[],
+) => keptAlongside(folder, application, keepPictures(folder, application, text, pictures));
