@@ -1,12 +1,13 @@
-// What tab-host.ts has the agent try off the public web, for public-web.e2e.ts: a move to an address of the person's own
-// network, by its number and by a name that leads there, a move a page sends on there and a read
-// of the page it reached, a move sent on to an address there where nothing answers and a read of
-// the page Chromium shows for it, a move a page's own script sends on there, to an address where
-// nothing listens and to one that answers with no page, a page that sends the tab on thirty times,
-// a redirect the tab stops, a move to the public web from a page there still loading, a read of a
-// page that frames a page from there, and a read of a page that frames one from a host only a
-// proxy reaches. The form server's own sites are the local ones allowed, and it is the proxy. A
-// page whose frames reached no host at all is read.
+// What tab-host.ts has the agent try off the public web, for public-web.e2e.ts: a move to an
+// address of the person's own network, by its number and by a name that leads there, a move a
+// page sends on there and a read of the page it reached, a move sent on to an address there where
+// nothing answers and a read of the page Chromium shows for it, a move a page's own script sends
+// on there, to an address where nothing listens and to one that answers with no page, a page that
+// sends the tab on 150 times and one that first sends it there, a page reached through 19
+// redirects that sends the tab through 19 more, a redirect the tab stops, a move to the public web from a page there still loading,
+// a read of a page that frames a page from there, and a read of a page that frames one from a host
+// only a proxy reaches. The form server's own sites are the local ones allowed, and it is the
+// proxy. A page whose frames reached no host at all is read.
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
@@ -29,9 +30,13 @@ async function loaded(tab: WebContents): Promise<void> {
   if (tab.isLoading()) await once(tab, "did-stop-loading");
 }
 
-/** What the agent got for each try, and the page the tab shows after the move sent on. */
-async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) {
-  const move = (address: string) => navigateTab(tab, reader, address, { kind: "job-link" });
+/** A move by the agent in `tab` to `address`, as to its job link. */
+const moverOf = (reader: PageReader, tab: WebContents) => (address: string) =>
+  navigateTab(tab, reader, address, { kind: "job-link" });
+
+/** What the agent got for each move a page sends on, and for a read of the page a load failed at. */
+async function sentOff(reader: PageReader, tab: WebContents, page: string) {
+  const move = moverOf(reader, tab);
   const inside = new URL("/inside-only", page);
   inside.hostname = INTRANET;
   const moved = [await move("http://10.20.30.40/jobs/12"), await move(inside.href)];
@@ -41,10 +46,27 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
   const failedRead = await reader.snapshot();
   // The page's own script sends the tab there as it loads, which tells the agent no more.
   moved.push(await move(new URL("/employer-leaves", page).href));
-  // Or sends it to an address there that answers with no page, so no load fails.
+  // Or sends it to an address there that answers with no page, so no load fails and the tab keeps
+  // the page that sent it.
   moved.push(await move(new URL("/employer-sends-on", page).href));
-  // A page that sends the tab on more times than a load may be sent on fails as that load does.
-  const bounced = await move(new URL("/employer-bounces", page).href);
+  const keptOn = new URL(tab.getURL()).pathname;
+  // A page that sends the tab on more times than a move notes fails as a load sent on too often
+  // does, unless a time it noted was off the public web.
+  const bounced = [await move(new URL("/employer-bounces", page).href)];
+  await loaded(tab);
+  bounced.push(await move(new URL("/employer-bounces-inside", page).href));
+  await loaded(tab);
+  // A page reached through as many redirects as one load may follow, whose script sends the tab
+  // through as many more, is opened.
+  const hops = await move(new URL("/redirects/19/employer-hops", page).href);
+  const hopped = "opened" in hops ? new URL(hops.opened.address).pathname : hops;
+  return { moved, failedRead, keptOn, bounced, hopped };
+}
+
+/** What the agent got for each try, and the page the tab shows after the move sent on. */
+async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) {
+  const move = moverOf(reader, tab);
+  const off = await sentOff(reader, tab, page);
   await loaded(tab);
   // A redirect the tab stops sends it nowhere, so the move fails as a stopped one does.
   const stopped = await move(new URL("/to-mail", page).href);
@@ -54,8 +76,9 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
   const sentRead = await reader.snapshot();
   // The page there still loads when the agent opens a page of the public web in its place.
   const away = await move(new URL("/to-intranet-news", page).href);
+  const still = [new URL(tab.getURL()).hostname, tab.isLoading()];
   const back = await move(new URL("/greenhouse", page).href);
-  const left = [away, "opened" in back ? new URL(back.opened.address).pathname : back];
+  const left = [away, still, "opened" in back ? new URL(back.opened.address).pathname : back];
   await loaded(tab);
   await tab.loadURL(new URL("/employer-inside", page).href);
   const framed = [new URL(tab.getURL()).pathname, await reader.snapshot()];
@@ -70,9 +93,7 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
   await tab.loadURL(new URL("/employer-quiet", page).href);
   const quiet = await reader.snapshot();
   return {
-    moved,
-    failedRead,
-    bounced,
+    ...off,
     // Chromium's word for a stopped load depends on which of its events comes first.
     stopped: "failed" in stopped && STOPPED.includes(stopped.failed) ? "failed" : stopped,
     sent: [sent, sentRead],

@@ -50,15 +50,34 @@ const specialNat64 = blocksOf(
   "ipv6",
 );
 
+type Interface = NonNullable<ReturnType<typeof networkInterfaces>[string]>[number];
+
+// A network wider than a /8, as a tunnel that names every address its own, is no network of this
+// computer's alone, so only the interface's address counts.
+const WIDEST = 8;
+
+/** Adds the address of `info` and its network to `networks`, an IPv4 one by its NAT64 form too. */
+function addNetwork(networks: BlockList, info: Interface): void {
+  const prefix = Number(info.cidr?.split("/")[1] ?? 0);
+  const forms: [string, number, "ipv4" | "ipv6"][] =
+    info.family === "IPv4"
+      ? [
+          [info.address, prefix, "ipv4"],
+          [`64:ff9b::${info.address}`, 96 + prefix, "ipv6"],
+        ]
+      : [[info.address, prefix, "ipv6"]];
+  for (const [address, bits, type] of forms) {
+    networks.addAddress(address, type);
+    if (prefix >= WIDEST) networks.addSubnet(address, bits, type);
+  }
+}
+
 /** Whether `ip` is in the network of one of `interfaces`, as `os.networkInterfaces()` gives them. */
 export function inNetworkOf(ip: string, interfaces: ReturnType<typeof networkInterfaces>): boolean {
   const kind = isIP(ip) === 4 ? "ipv4" : "ipv6";
   const networks = new BlockList();
-  for (const info of Object.values(interfaces).flat()) {
-    const prefix = info?.cidr?.split("/")[1];
-    if (info !== undefined && prefix !== undefined && isIP(info.address) !== 0)
-      networks.addSubnet(info.address, Number(prefix), info.family === "IPv4" ? "ipv4" : "ipv6");
-  }
+  for (const info of Object.values(interfaces).flat())
+    if (info !== undefined && isIP(info.address) !== 0) addNetwork(networks, info);
   return networks.check(ip, kind);
 }
 

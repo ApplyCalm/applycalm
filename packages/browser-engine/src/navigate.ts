@@ -159,9 +159,10 @@ async function everyOnWeb(
   return judged.find((one) => one !== true) ?? true;
 }
 
-// Chromium fails a load moved on more than 20 times, so a move fails as that load does once the
-// tab is sent on, or fails to load, more times than that.
-const MOST_SENT = 20;
+// Chromium fails a load at its 20th redirect, and a page's script may send the tab on without end,
+// so a move notes the first 100 times the tab is sent on or fails to load, room for several such
+// chains, and past that fails as a load redirected too often does.
+const MOST_SENT = 100;
 
 /** A move of the main frame, which a listener may stop, as the tab stops a scheme it never opens. */
 interface Sent {
@@ -173,7 +174,7 @@ interface Sent {
 /**
  * Where the tab is sent once a load of `page` starts from now: each page a redirect or the page's
  * own script sends it to, less any a listener stopped, and each address a load of it failed at,
- * or none once there were more than `MOST_SENT`.
+ * the first `MOST_SENT` of them, and whether there were more.
  */
 function sentOn(page: WebContents) {
   const sent: Sent[] = [];
@@ -201,15 +202,10 @@ function sentOn(page: WebContents) {
   page.on("did-fail-load", fail);
   return {
     // Asked once the load ended, when every listener has seen each move.
-    addresses: () =>
-      over
-        ? undefined
-        : [
-            ...new Set([
-              ...sent.filter((one) => !one.defaultPrevented).map(({ url }) => url),
-              ...failed,
-            ]),
-          ],
+    addresses: () => ({
+      over,
+      noted: [...sent.filter((one) => !one.defaultPrevented).map(({ url }) => url), ...failed],
+    }),
     stop: () => {
       page.off("did-start-navigation", start);
       page.off("will-frame-navigate", send);
@@ -261,13 +257,15 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       // its next read judges any page that came after.
       const result: NavigateResult =
         "parsed" in ended ? { opened: { address: page.getURL(), title: page.getTitle() } } : ended;
-      const sentTo = sent.addresses();
-      if (sentTo === undefined) return { failed: "ERR_TOO_MANY_REDIRECTS" };
-      const reached = [...sentTo, ...("opened" in result ? [result.opened.address] : [])];
-      const judged = await everyOnWeb(reached, resolve, limit);
+      const { over, noted } = sent.addresses();
+      // Where a move sent on too often ended is not judged, and a noted address off the web still
+      // refuses it, so how a load there ended does not decide what the agent hears.
+      const opened = "opened" in result && !over ? [result.opened.address] : [];
+      const judged = await everyOnWeb([...new Set([...noted, ...opened])], resolve, limit);
+      if (judged === false) return { refused: "not_public" };
+      if (over) return { failed: "ERR_TOO_MANY_REDIRECTS" };
       // A lookup that failed fails the move, as one before the load does, however the load ended.
-      if (judged !== true) return judged === false ? { refused: "not_public" } : judged;
-      return result;
+      return judged === true ? result : judged;
     });
 }
 

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- A made-up employer's careers page whose own script sends the tab on thirty times as it loads,
+<!-- A made-up employer's careers page whose own script sends the tab on 150 times as it loads,
      each time to a page of the board's site. The server writes that site's address in place of
      {{board}}. -->
 <html lang="en">
@@ -7,7 +7,8 @@
     <meta charset="utf-8" />
     <title>Careers at Orchard Lane, bouncing</title>
     <script>
-      for (let time = 1; time <= 30; time += 1) location.href = `{{board}}/greenhouse?time=${time}`;
+      for (let time = 1; time <= 150; time += 1)
+        location.href = `{{board}}/greenhouse?time=${time}`;
     </script>
   </head>
   <body>
