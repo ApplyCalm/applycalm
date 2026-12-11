@@ -111,6 +111,7 @@ const SIGN_IN_NOTICES: Record<CodexSignInResult["kind"], ProviderNotice> = {
   signedIn: "signedInDone",
   cancelled: "signInCancelled",
   failed: "signInFailed",
+  homeChanged: "signInHomeChanged",
 };
 
 /** Shows a Codex check on its row: the person's own Codex, or an account's. */
@@ -121,7 +122,7 @@ async function signIn(account: string | null, show: ShowCodex, notify: Notify): 
   notify(key, "signingInHint");
   try {
     const result = await window.applycalm.signInCodex(account);
-    if (result.kind === "signedIn") show(account, result.overview);
+    if (result.kind === "signedIn" || result.kind === "homeChanged") show(account, result.overview);
     notify(key, SIGN_IN_NOTICES[result.kind]);
   } catch {
     notify(key, "signInFailed");

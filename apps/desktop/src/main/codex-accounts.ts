@@ -1,7 +1,7 @@
 // Codex accounts beside the Codex in the person's own home (ARCHITECTURE §3.4). Each one runs Codex
 // with CODEX_HOME set to its home, where Codex keeps that account's sign-in and settings.
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, realpath, rm, stat } from "node:fs/promises";
+import { access, chmod, constants, mkdir, realpath, rm, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { Data } from "effect";
 import {
@@ -11,7 +11,7 @@ import {
   type Settings,
 } from "../shared/settings.ts";
 import type { CodexSignIns } from "./codex-sign-ins.ts";
-import { isMissing, isNotFolder } from "./file-errors.ts";
+import { isLoop, isMissing, isNotFolder, isRefused } from "./file-errors.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 
 const accountsFolder = (data: string) => join(data, "codex-accounts");
@@ -79,7 +79,7 @@ export async function accountEnv(
   env: Readonly<Record<string, string>>,
 ): Promise<Readonly<Record<string, string>> | undefined> {
   const { home } = accountUse(data, settings, id);
-  return (await homeHolds(data, home)) ? envFor(env, home) : undefined;
+  return (await homeHolds(data, settings, home)) ? envFor(env, home) : undefined;
 }
 
 /** Makes `folder` readable by the person alone, as mkdir's mode reaches only a folder it makes. */
@@ -88,13 +88,26 @@ async function makePrivate(folder: string): Promise<void> {
   await chmod(folder, 0o700);
 }
 
-/** The real path of the folder at `path`, past any link, or undefined when no folder is there. */
-async function realFolder(path: string): Promise<string | undefined> {
+type HomeProblem = "noFolder" | "noAccess" | "inData" | "shared";
+
+interface Folder {
+  readonly real: string;
+  readonly mode: number;
+  readonly uid: number;
+}
+
+/** The folder at `path`, by its real path past any link, or what keeps it from being one. */
+async function realFolder(path: string): Promise<Folder | { readonly problem: HomeProblem }> {
   try {
     const real = await realpath(path);
-    return (await stat(real)).isDirectory() ? real : undefined;
+    const stats = await stat(real);
+    if (!stats.isDirectory()) return { problem: "noFolder" };
+    // Codex reads and writes in its home, so a folder the person cannot use is no home.
+    await access(real, constants.R_OK | constants.W_OK | constants.X_OK);
+    return { real, mode: stats.mode, uid: stats.uid };
   } catch (error) {
-    if (isMissing(error) || isNotFolder(error)) return undefined;
+    if (isMissing(error) || isNotFolder(error) || isLoop(error)) return { problem: "noFolder" };
+    if (isRefused(error)) return { problem: "noAccess" };
     throw error;
   }
 }
@@ -125,18 +138,17 @@ export function personal(
   return folder.uid === person.uid && (folder.mode & 0o022) === 0;
 }
 
-type HomeProblem = "noFolder" | "inData" | "shared";
-
 /** The real path of the folder `path` names as a home, or what keeps it from being one. */
 async function namedHome(
   data: string,
   path: string,
 ): Promise<{ readonly real: string } | { readonly problem: HomeProblem }> {
-  const real = isAbsolute(path) ? await realFolder(path) : undefined;
-  if (real === undefined) return { problem: "noFolder" };
-  if (within(await realpath(data), real)) return { problem: "inData" };
-  if (!personal(await stat(real), personNow())) return { problem: "shared" };
-  return { real };
+  if (!isAbsolute(path)) return { problem: "noFolder" };
+  const found = await realFolder(path);
+  if ("problem" in found) return found;
+  if (within(await realpath(data), found.real)) return { problem: "inData" };
+  if (!personal(found, personNow())) return { problem: "shared" };
+  return { real: found.real };
 }
 
 /** A named home is no longer the private folder added, so Codex did not start in it. */
@@ -145,15 +157,21 @@ export class CodexHomeChanged extends Data.TaggedError("CodexHomeChanged")<{
 }> {}
 
 /**
- * Whether Codex may start in `home` now. A home the person named must still be the folder added:
- * its real path, outside ApplyCalm's data folder, and theirs alone. The homes ApplyCalm made, in
- * its own data folder, and the person's own Codex need no check.
+ * Whether Codex may start in `home` now. A home an account of `settings` names must still be the
+ * folder added: its real path, outside ApplyCalm's data folder, one the person can use, and theirs
+ * alone. The homes ApplyCalm made, in its own data folder, and the person's own Codex need no check.
  */
-export async function homeHolds(data: string, home: string | undefined): Promise<boolean> {
-  if (home === undefined || within(accountsFolder(data), home)) return true;
-  // A home that cannot be read cannot be shown to hold, so Codex does not start in it.
-  const named = await namedHome(data, home).catch(() => undefined);
-  return named !== undefined && "real" in named && named.real === home;
+export async function homeHolds(
+  data: string,
+  settings: Settings,
+  home: string | undefined,
+): Promise<boolean> {
+  if (home === undefined) return true;
+  // Whether ApplyCalm made a home comes from its account, not from where the path points.
+  const named = accountsOf(settings).some((account) => account.home === home);
+  if (!named && within(accountsFolder(data), home)) return true;
+  const found = await namedHome(data, home);
+  return "real" in found && found.real === home;
 }
 
 export type MadeAccount =
