@@ -1,7 +1,7 @@
 // The tool that keeps the job an application is for (ARCHITECTURE §3.6). A change here is the
 // owner's to read line by line (AGENTS.md, rule 28).
-import { JobRecord, recordJob } from "@applycalm/core/applications";
-import { addRunEvent, atWork } from "@applycalm/core/runs";
+import { JobRecord } from "@applycalm/core/applications";
+import { recordJobOfRun } from "@applycalm/core/record-job";
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
@@ -31,9 +31,7 @@ export const jobHandlers = (workspace: string, id: number, run: number) =>
       const sql = yield* SqlClient.SqlClient;
       return {
         ac_job_record: (job) =>
-          atWork(run).pipe(
-            Effect.andThen(recordJob(workspace, id, job)),
-            Effect.andThen(addRunEvent(run, { kind: "step", step: "readJob" })),
+          recordJobOfRun(workspace, id, run, job).pipe(
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.orDie,
             Effect.as(SAVED),

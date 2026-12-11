@@ -8,9 +8,10 @@ import { fileURLToPath } from "node:url";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
-import { Effect, Schema } from "effect";
+import { Effect, Layer, ManagedRuntime, Schema, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
+import { jobHandlers, JobToolkit } from "../../src/tools/job.ts";
 import { serveTools, type ToolServer, workspaceTools } from "../../src/tools/server.ts";
 
 const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
@@ -102,6 +103,33 @@ void test("a record that arrives after its run ended is refused and kept nowhere
       kept?.events.map((event) => event.kind),
       ["ended"],
     );
+  }));
+
+void test("a record checks its run and keeps the job with no turn of the loop between, where a Stop could land", () =>
+  withServer(async (_server, folder, id) => {
+    const tools = ManagedRuntime.make(
+      jobHandlers(folder, id, 1).pipe(Layer.provide(storageLayer(folder))),
+    );
+    try {
+      await tools.runPromise(Effect.void);
+      const call = Effect.gen(function* () {
+        const toolkit = yield* JobToolkit;
+        return yield* Stream.runCollect(yield* toolkit.handle("ac_job_record", JOB));
+      });
+      // runSync fails at any wait for the event loop, the only place the run's end can come.
+      tools.runSync(call);
+      const [kept] = await store(folder, runsOf(id));
+      assert.deepEqual(
+        kept?.events.map((event) => (event.kind === "step" ? event.step : event.kind)),
+        ["readJob"],
+      );
+      assert.deepEqual(await jobs(folder), [
+        ["Orchard Lane", "Support Engineer"],
+        [null, null],
+      ]);
+    } finally {
+      await tools.dispose();
+    }
   }));
 
 void test("a record with no company, or with no text, is refused and kept nowhere", () =>

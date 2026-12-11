@@ -22,7 +22,7 @@ import {
 } from "../src/picture-kind.ts";
 import { PRIVATE_FILE_MODE } from "../src/private-file.ts";
 import { listConfirmedSites, revokeConfirmedSite } from "../src/runs.ts";
-import { keptAlongside } from "./alongside.ts";
+import { picturesAlongside } from "./alongside.ts";
 import { approved, atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
@@ -158,7 +158,7 @@ void test("a message's pictures are kept with the store held for no turn of the 
       { name: "first.png", bytes: png() },
       { name: "second.png", bytes: png() },
     ];
-    const { kept, loop, fiber } = await keptAlongside(folder, application, ASKS, sent);
+    const { kept, loop, fiber } = await picturesAlongside(folder, application, ASKS, sent);
     assert.deepEqual([...loop.failed, ...fiber.failed], []);
     assert.ok(kept && loop.writes > 0 && fiber.writes > 0);
     assert.deepEqual(filesIn(stored(folder, application)), ["1.png", "2.png"]);
@@ -174,7 +174,7 @@ void test("a picture whose file cannot be written is undone with the store held 
       { name: "first.png", bytes: png() },
       { name: "second.png", bytes: png() },
     ];
-    const { kept, loop, fiber } = await keptAlongside(folder, application, ASKS, sent);
+    const { kept, loop, fiber } = await picturesAlongside(folder, application, ASKS, sent);
     assert.deepEqual([...loop.failed, ...fiber.failed], []);
     assert.ok(!kept && loop.writes > 0 && fiber.writes > 0);
     assert.deepEqual(filesIn(dir), []);
