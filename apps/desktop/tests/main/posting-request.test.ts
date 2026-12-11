@@ -3,7 +3,7 @@
 // Questions 24).
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
-import { createServer as createRawServer } from "node:net";
+import { createServer as createRawServer, type Server as RawServer, type Socket } from "node:net";
 import { after, test } from "node:test";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { answerOf, headersOf, publicLookup, requestable } from "../../src/main/posting-request.ts";
@@ -26,7 +26,7 @@ const ANSWERS: Readonly<Record<string, number>> = {
   "/denied": 999,
 };
 
-function listen(server: Server): Promise<number> {
+function listen(server: Server | RawServer): Promise<number> {
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
@@ -55,12 +55,28 @@ server.on("connection", () => {
   connections += 1;
 });
 const port = await listen(server);
-// This server is on this computer, so it answers as a test build's own site.
-const LOCAL = [`http://127.0.0.1:${String(port)}`];
+// A site that switches to another protocol and keeps the connection open, so it closes only when
+// the request closes it. The connections are kept, so a test that fails still ends.
+const switchedSockets: Socket[] = [];
+let switchedGone: Promise<void> | undefined;
+const switching = createRawServer((socket) => {
+  switchedSockets.push(socket);
+  switchedGone = new Promise((resolve) => socket.once("close", () => resolve()));
+  socket.once("data", () => {
+    socket.write(
+      "HTTP/1.1 101 Switching Protocols\r\nUpgrade: orchard\r\nConnection: Upgrade\r\n\r\n",
+    );
+  });
+});
+const switchingAt = `http://127.0.0.1:${String(await listen(switching))}`;
+// These servers are on this computer, so they answer as a test build's own sites.
+const LOCAL = [`http://127.0.0.1:${String(port)}`, switchingAt];
 allowLocalSites(LOCAL);
 after(() => {
   server.closeAllConnections();
   server.close();
+  for (const socket of switchedSockets) socket.destroy();
+  switching.close();
 });
 const at = (path: string) => `http://127.0.0.1:${String(port)}${path}`;
 
@@ -94,10 +110,10 @@ void test("the request goes to the job's address only on the public web, on Link
   assert.equal(requestable("https://jobs.example.com:8443/1"), "https://jobs.example.com:8443/1");
 });
 
-void test("the request says what Node's fetch said, with no cookie", async () => {
+void test("the request says what Node's fetch said, with no cookie, and asks the site to close the connection", async () => {
   const before = heard.length;
   assert.equal(await answerOf(at("/open")), "open");
-  const said = heard.slice(before).map(({ host: _host, connection: _connection, ...rest }) => rest);
+  const said = heard.slice(before).map(({ host: _host, ...rest }) => rest);
   assert.deepEqual(said, [
     {
       accept: "*/*",
@@ -105,6 +121,7 @@ void test("the request says what Node's fetch said, with no cookie", async () =>
       "sec-fetch-mode": "cors",
       "user-agent": "node",
       "accept-encoding": "gzip, deflate",
+      connection: "close",
     },
   ]);
 });
@@ -112,7 +129,7 @@ void test("the request says what Node's fetch said, with no cookie", async () =>
 /** The encodings the request asks `address` for. */
 const encoding = (address: string) => headersOf(new URL(address))["accept-encoding"];
 
-void test("over https the request also asks for brotli, as Node's fetch did", () => {
+void test("the headers given to an https request also ask for brotli, as Node's fetch did", () => {
   assert.equal(encoding("https://jobs.example.com/orchard-lane/1"), "br, gzip, deflate");
   assert.equal(encoding("http://jobs.example.com/orchard-lane/1"), "gzip, deflate");
 });
@@ -121,34 +138,9 @@ void test(
   "an answer that switches to another protocol counts as no answer, and its connection closes",
   { timeout: 5000 },
   async () => {
-    let switchedGone: Promise<void> | undefined;
-    const raw = createRawServer((socket) => {
-      switchedGone = new Promise((resolve) => socket.once("close", () => resolve()));
-      // The site keeps the connection open, so it closes only when the request closes it.
-      socket.once("data", () => {
-        socket.write(
-          "HTTP/1.1 101 Switching Protocols\r\nUpgrade: orchard\r\nConnection: Upgrade\r\n\r\n",
-        );
-      });
-    });
-    const switching = await new Promise<number>((resolve, reject) => {
-      raw.once("error", reject);
-      raw.listen(0, "127.0.0.1", () => {
-        const address = raw.address();
-        if (address === null || typeof address === "string") reject(new Error("No port"));
-        else resolve(address.port);
-      });
-    });
-    const site = `http://127.0.0.1:${String(switching)}`;
-    allowLocalSites([...LOCAL, site]);
-    try {
-      assert.equal(await answerOf(`${site}/open`), "other");
-      assert.notEqual(switchedGone, undefined);
-      await switchedGone;
-    } finally {
-      allowLocalSites(LOCAL);
-      raw.close();
-    }
+    assert.equal(await answerOf(`${switchingAt}/open`), "other");
+    assert.notEqual(switchedGone, undefined);
+    await switchedGone;
   },
 );
 
@@ -193,7 +185,7 @@ const looked = (host: string, all: boolean) =>
     });
   });
 
-void test("the lookup gives a name's addresses only when all of them are on the public web", async () => {
+void test("the lookup gives a public address, and refuses a name on this computer, asked for one address or all", async () => {
   assert.deepEqual(await looked("8.8.8.8", true), { found: [{ address: "8.8.8.8", family: 4 }] });
   assert.deepEqual(await looked("8.8.8.8", false), { found: ["8.8.8.8", 4] });
   assert.deepEqual(await looked("localhost", true), { error: "ERR_NOT_PUBLIC" });
