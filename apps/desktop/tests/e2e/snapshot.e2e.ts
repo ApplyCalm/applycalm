@@ -334,6 +334,8 @@ void test(
     // holding the frame is on the site, and says nothing of it when that page is off the site too.
     assert.deepEqual(board["notConfirmed"], { handoff: "site_not_confirmed", pageConfirmed: true });
     assert.deepEqual(board["noSite"], { handoff: "site_not_confirmed" });
+    // A card on the employer's host at another port confirms neither the page nor the frame.
+    assert.deepEqual(board["otherPort"], { handoff: "site_not_confirmed" });
     assert.match(
       text(board["afterNotConfirmed"]),
       /textbox "First name \*"(?: \[[a-z]+\])* \[ref=f\d+e\d+\]$/m,

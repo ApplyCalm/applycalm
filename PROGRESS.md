@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: pull request 228 to its merge; `site-origin` (Question 76; 1 of 4 commits ported); and Next 215 to 217 (Questions 74, 75 and 72). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: pull request 228 to merge; `site-origin` (Question 76; 2 of 4 ported); and Next 215 to 217 (Questions 72, 74, 75). The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -188,12 +188,12 @@ Now, each in its own PR: pull request 228 to its merge; `site-origin` (Question 
 174. Done.
 175. Done.
 176. Done.
-177. Find why `held.e2e.ts` hung 120 s on its first test once on 2026-12-10 and then passed (`person-fields`).
+177. Find why `held.e2e.ts` hung 120 s on its first test on 2026-12-10 (`person-fields`).
 178. Done.
 179. Keep the guard's readings of a group between calls, to read a long question faster (rule 28; `ask-sensitive`).
 180. Done.
-181. Route a fill's first turn to a form framed from another site, not the outer page, and let an about:blank or srcdoc frame of a confirmed page take typing (rule 28; `site-origin`).
-182. Mark in a read each frame on a site not confirmed, and refuse in `ac_ask_user` a question for a field there (rule 28; `site-origin`).
+181. Route a fill's first turn to a form framed from another site, and let a confirmed page's about:blank or srcdoc frame take typing (rule 28; `site-origin`).
+182. Mark in a read each page and frame on a site not confirmed, and refuse in `ac_ask_user` a question for a field there (rule 28; `site-origin`).
 183. Keep the person's tab when they answer a card after a handover (`site-origin`).
 184. End a move to a part of the same page, such as `#benefits`, when the tab gets there, not at its time limit.
 185. Catch the last step a read's time limit leaves running, and give no tree from a read whose page's document changed meanwhile (`public-only`).
@@ -242,6 +242,7 @@ Now, each in its own PR: pull request 228 to its merge; `site-origin` (Question 
 228. Refuse a tick that a label, button, link or summary around it passes on (`label-control`).
 229. Refuse an act on a field the page moves under a group of a field only the person fills after the read (pull request 228 council; rule 28).
 230. Refuse an arrow key on a radio whose group holds one of a field only the person fills (pull request 228 council; rule 28).
+231. Tell apart questions in the same words, as two roles' Start date.
 
 ## Questions
 
