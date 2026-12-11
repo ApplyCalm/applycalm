@@ -107,11 +107,21 @@ void test(
     });
     try {
       await openForm(app);
+      await app.page.evaluate(() => {
+        const heard = { states: 0 };
+        Object.assign(window, { heard });
+        window.applycalm.onTabState(() => {
+          heard.states += 1;
+        });
+      });
       // The app's page hears the tab's titles once a turn, so it gets the last one, not each.
       await tabPage(app).evaluate(() => {
         for (let count = 1; count <= 1000; count += 1) document.title = `Orchard Lane, ${count}`;
       });
       await shown(app.page.getByRole("button", { name: "Orchard Lane, 1000", exact: true }));
+      const heard: unknown = await app.page.evaluate(() => Reflect.get(window, "heard"));
+      assert.ok(typeof heard === "object" && heard !== null && "states" in heard);
+      assert.ok(Number(heard.states) < 100, `the app's page heard ${String(heard.states)} states`);
     } finally {
       await app.close();
     }
