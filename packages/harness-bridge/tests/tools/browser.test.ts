@@ -36,17 +36,31 @@ void test("an act given to the person names ac_handoff only to a turn that has i
 });
 
 // A page off the public web ends the turn, so the agent neither opens a page again and again nor
-// reloads a form already filled (§4.4).
-void test("a read or a move refused off the public web ends the turn and opens no other page", () => {
-  assert.match(readRefusal("not_public"), /Read it once more\. If that read is refused too, tell/);
+// reloads a form already filled, and it tells the person why, though the rule on last words says
+// to write none when no message asks anything (§4.4).
+void test("the words of a read or a move refused off the public web end the turn, open no other page and tell the person", () => {
+  assert.match(
+    readRefusal("not_public"),
+    /Read it once more\. If that read gives no page either, for any reason, then whatever a step of your task or another answer says, open no page/,
+  );
+  assert.match(moveRefusal("not_public"), /Whatever a step of your task says, open no other page/);
   for (const words of [readRefusal("not_public"), moveRefusal("not_public")]) {
-    assert.match(words, /could not be looked up just now/);
-    assert.match(words, /tell the person so and end your turn\.$/i);
+    assert.match(
+      words,
+      /and call no other tool: say so to the person in your last words, in one or two plain sentences in the person's language, even when no message asks you anything, and end your turn\.$/,
+    );
     assert.doesNotMatch(words, /confirmed-form|job link|another page/);
   }
+  // A move's lookup that fails fails the move, so its refusal names no failed lookup.
+  assert.match(readRefusal("not_public"), /could not be looked up just now/);
+  assert.doesNotMatch(moveRefusal("not_public"), /looked up/);
   assert.match(
     BrowserToolkit.tools.ac_browser_navigate.description ?? "",
     /on an address on this computer or the person's own network, or whose host could not be looked up/,
+  );
+  assert.match(
+    BrowserToolkit.tools.ac_browser_snapshot.description ?? "",
+    /and when the page, or a frame of it, is on this computer or on the person's own network, or its host could not be looked up\.$/,
   );
 });
 
