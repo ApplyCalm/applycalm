@@ -210,6 +210,9 @@ const watchingOf = (page: WebContents, frames: FrameWatch): Watching => ({
   address: () => page.getURL(),
 });
 
+/** The site an address is on, which a move within its page keeps, as a page's script may move. */
+const siteOf = (address: string) => URL.parse(address)?.origin ?? address;
+
 /** Tells whether a frame of `tab` went from now, which may leave its address list as it was. */
 function framesGoing(tab: Page) {
   let went = false;
@@ -233,10 +236,16 @@ async function readOnce(
 ): Promise<Read | undefined> {
   const frames = framesOf(tab);
   const commits = watching.commits();
-  // A frame may leave and come back while the page is read, which its address alone hides.
-  const changed = () => framesOf(tab) !== frames || watching.commits() !== commits || went();
+  const at = watching.address();
+  // A frame may leave and come back while the page is read, which its address alone hides. A load
+  // that fails again shows Chromium's page as before, and only the tab's address tells it moved.
+  const changed = () =>
+    framesOf(tab) !== frames ||
+    watching.commits() !== commits ||
+    went() ||
+    siteOf(watching.address()) !== siteOf(at);
   // No frame moves, goes or commits a document by the read's end, so it held only those judged.
-  const off = await offWeb([...frames.split("\n"), watching.address()], watching.resolve);
+  const off = await offWeb([...frames.split("\n"), at], watching.resolve);
   // A frame that moved meanwhile may be the one whose lookup failed, so the page is read again.
   if (changed()) return undefined;
   if (off) return { result: { refused: "not_public" }, links: new Map() };
