@@ -2,8 +2,9 @@
 // kept in the `downloads` folder of the application whose turn last used the tab, under a name no
 // file there has, with no dialog, and nothing is kept before a turn used the tab.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import type { FeedEvent } from "../../src/shared/job.ts";
@@ -34,6 +35,11 @@ const FORM = forms.pageUrl("greenhouse");
 const FILE = new URL("/cv.pdf", LINK).href;
 const FORM_TITLE = "Job Application for Support Engineer at Orchard Lane";
 const say = messagesOf("en");
+
+// Pictures of a download a limit stopped, for the owner.
+const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e", "downloads");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
 
 /** The workspace's folders of applications, and of downloads that are still coming. */
 const workspaceOf = (userData: string) => ({
@@ -80,7 +86,9 @@ async function untilDownloads(page: Page, count: number): Promise<object[]> {
     if (Date.now() > deadline) throw new Error(`The runs noted ${found.length} downloads in time`);
     return noted();
   };
-  return (await noted()).map(({ file, kept }) => ({ file, kept }));
+  return (await noted()).map(({ file, kept, why }) =>
+    why === undefined ? { file, kept } : { file, kept, why },
+  );
 }
 
 /** Waits until the feed shows the line `words` with the file's name `file`. */
@@ -176,6 +184,37 @@ void test(
     }
   },
 );
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a file of no declared length that comes past 100 MB is stopped, noted as too large, and nothing is left coming`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`downloads-large-${language}`);
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      const sayIn = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, sayIn, LINK);
+        await siteCard(page, sayIn, FORM);
+        await openInTab(page, sayIn, new URL("/large.bin", LINK).href);
+        const size = new Intl.NumberFormat(language, { style: "unit", unit: "megabyte" }).format(
+          100,
+        );
+        await feedLine(page, sayIn("feed.downloadTooLarge", { size }), "large.bin");
+        await page.screenshot({ path: join(shots, `${language}-large.png`) });
+        assert.deepEqual(await untilDownloads(page, 1), [
+          { file: "large.bin", kept: false, why: "tooLarge" },
+        ]);
+        assert.deepEqual(Object.values(keptIn(userData)), [[]]);
+        assert.deepEqual(stillComing(userData), []);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 const NAVIGATE = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 const RECORD = { name: "ac_job_record", arguments: JOB };

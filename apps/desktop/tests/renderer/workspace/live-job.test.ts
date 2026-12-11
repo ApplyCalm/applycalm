@@ -131,15 +131,17 @@ void test("a file the person downloads after the provider question leaves the qu
   );
 });
 
-void test("a file the tab downloaded shows in the feed, kept or not, after the run's line", () => {
+void test("a file the tab downloaded shows in the feed, kept or not and why, after the run's line", () => {
   const saved: FeedEvent = { kind: "download", file: "benefits.pdf", kept: true, at: at(9) };
   const lost: FeedEvent = { kind: "download", file: "handbook.pdf", kept: false, at: at(12) };
-  const shown = applicationOf(view([run([opened, saved, lost])]), WORDS, NOW);
-  assert.deepEqual(shown.feed.slice(-2), [
+  const large: FeedEvent = { ...lost, file: "video.mp4", why: "tooLarge", at: at(15) };
+  const shown = applicationOf(view([run([opened, saved, lost, large])]), WORDS, NOW);
+  assert.deepEqual(shown.feed.slice(-3), [
     { kind: "download", at: new Date(at(9)), file: "benefits.pdf", kept: true },
     { kind: "download", at: new Date(at(12)), file: "handbook.pdf", kept: false },
+    { kind: "download", at: new Date(at(15)), file: "video.mp4", kept: false, why: "tooLarge" },
   ]);
-  assert.equal(shown.feed.at(-3)?.kind, "run");
+  assert.equal(shown.feed.at(-4)?.kind, "run");
 });
 
 void test("a job the agent read shows its role, company, place and route", () => {

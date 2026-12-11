@@ -176,11 +176,34 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   else if (path === "/moves-off")
     response.writeHead(307, { location: `http://localhost:${port}/moved-off` }).end();
   else if (path === "/moved-off") response.writeHead(200, HTML).end(RECEIVED);
+  else if (path === "/large.bin") sendLarge(response);
   else if (path === "/cv.pdf") {
     const attachment = { "content-disposition": 'attachment; filename="cv.pdf"' };
     response.writeHead(200, { "content-type": "application/pdf", ...attachment }).end("%PDF-1.4");
   } else return false;
   return true;
+}
+
+// More than the 100 MB a download may have (ARCHITECTURE §4.5).
+const LARGE_MEGABYTES = 101;
+
+/** Sends a file larger than a download may be, of no declared length, until the tab stops it. */
+function sendLarge(response: ServerResponse): void {
+  const chunk = Buffer.alloc(1_000_000);
+  const attachment = { "content-disposition": 'attachment; filename="large.bin"' };
+  response.writeHead(200, { "content-type": "application/octet-stream", ...attachment });
+  let sent = 0;
+  const more = (): void => {
+    while (sent < LARGE_MEGABYTES && !response.destroyed) {
+      sent += 1;
+      if (!response.write(chunk)) {
+        response.once("drain", more);
+        return;
+      }
+    }
+    if (!response.destroyed) response.end();
+  };
+  more();
 }
 
 /**

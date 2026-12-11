@@ -13,7 +13,7 @@ import {
   pageReaderFor,
   type SnapshotResult,
 } from "@applycalm/browser-engine/snapshot";
-import { type DownloadPlace, openTab } from "@applycalm/browser-engine/tab";
+import { type ComingDownload, type DownloadPlace, openTab } from "@applycalm/browser-engine/tab";
 import { Schema } from "effect";
 import { BrowserWindow, type WebContents } from "electron";
 import { browserTools, serveTools } from "../../../../packages/harness-bridge/src/tools/server.ts";
@@ -394,13 +394,13 @@ interface Downloaded {
 function placeDownloads(folder: string) {
   mkdirSync(folder, { recursive: true });
   const ended: Promise<Downloaded>[] = [];
-  const place = (name: string): DownloadPlace => {
+  const place = ({ name }: ComingDownload): DownloadPlace => {
     const path = join(folder, String(ended.length));
     const { promise, resolve } = Promise.withResolvers<Downloaded>();
     ended.push(promise);
     const end = (completed: boolean) =>
       resolve({ name, completed, text: completed ? readFileSync(path, "utf8") : "" });
-    return { path, ended: end };
+    return { path, came: () => undefined, ended: end };
   };
   return { place, all: () => Promise.all(ended) };
 }

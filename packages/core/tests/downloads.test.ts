@@ -6,7 +6,7 @@ import { Effect, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { addApplication, type NewApplication } from "../src/applications.ts";
-import { downloadName, keepDownload, noteDownload } from "../src/downloads.ts";
+import { downloadName, keepDownload, noRoom, noteDownload } from "../src/downloads.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
@@ -73,6 +73,26 @@ void test("a download never takes the name of a file already there, whose bytes 
     assert.equal(readFileSync(join(downloads, "cv (1).pdf"), "utf8"), "%PDF-1.4 second");
   }));
 
+void test("a downloads folder whose files or bytes are taken, or a disk left too empty, has no room", () =>
+  inFolder(async (folder) => {
+    const application = join(folder, "applications", "orchard-lane");
+    // 18 bytes, and 14 and 1 kept before it.
+    const file = staged(folder, "0f3a", "%PDF-1.4 ten bytes");
+    const room = { files: 2, bytes: 40, free: 0 };
+    assert.equal(await noRoom(file, application, room), undefined);
+    await keepDownload(staged(folder, "9c1d", "%PDF-1.4 first"), application, "a.pdf");
+    assert.equal(await noRoom(file, application, room), undefined);
+    assert.equal(await noRoom(file, application, { ...room, bytes: 31 }), "full");
+    await keepDownload(staged(folder, "77ab", "x"), application, "b.pdf");
+    assert.equal(await noRoom(file, application, room), "full");
+    const roomier = { files: 3, bytes: 40 };
+    assert.equal(await noRoom(file, application, { ...roomier, free: 0 }), undefined);
+    assert.equal(
+      await noRoom(file, application, { ...roomier, free: Number.MAX_SAFE_INTEGER }),
+      "disk",
+    );
+  }));
+
 void test("a page's name for a file keeps only its last part, so the file stays in downloads", () => {
   assert.equal(downloadName("../../notes.pdf"), "notes.pdf");
   assert.equal(downloadName("..\\..\\notes.pdf"), "notes.pdf");
@@ -99,10 +119,22 @@ void test("a download is noted on the application's last run, even one that has 
       NOW + 3 * MINUTE,
       noteDownload(application, { file: "handbook.pdf", kept: false }),
     );
+    await atTime(
+      folder,
+      NOW + 4 * MINUTE,
+      noteDownload(application, { file: "video.mp4", kept: false, why: "tooLarge" }),
+    );
     const [first, second] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(first?.events, []);
     assert.deepEqual(second?.events, [
       { kind: "download", file: "benefits.pdf", kept: true, at: iso(NOW + 2 * MINUTE) },
       { kind: "download", file: "handbook.pdf", kept: false, at: iso(NOW + 3 * MINUTE) },
+      {
+        kind: "download",
+        file: "video.mp4",
+        kept: false,
+        why: "tooLarge",
+        at: iso(NOW + 4 * MINUTE),
+      },
     ]);
   }));
