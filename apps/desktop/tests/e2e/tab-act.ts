@@ -94,6 +94,13 @@ function boardOf(page: string): string {
   return board.href;
 }
 
+/** The address `page` would have on port 9, which no server of a test takes. */
+function portOf(page: string): string {
+  const other = new URL(page);
+  other.port = "9";
+  return other.href;
+}
+
 /** What an act on the board answers when its turn has ended: the error it fails with. */
 const lateAct = (reader: PageReader, folder: string, ref: string, board: string) =>
   actTab(
@@ -122,6 +129,8 @@ async function onBoard(reader: PageReader, tab: WebContents, page: string, folde
     notConfirmed: await act([page], { kind: "type", ref: first, text: "Rana" }),
     // Neither the frame's site nor the page's is confirmed.
     noSite: await act([], { kind: "type", ref: first, text: "Rana" }),
+    // A card held for the employer's host on a port its server never takes, a site of its own.
+    otherPort: await act([portOf(page)], { kind: "type", ref: first, text: "Rana" }),
     afterNotConfirmed: await treeOf(reader),
     firstName: await board({ kind: "type", ref: first, text: "Rana" }),
     late: await lateAct(reader, folder, first, boardOf(page)),
