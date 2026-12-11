@@ -81,6 +81,32 @@ void test("each request notes who asked and whether a cookie came with it", asyn
   assert.equal(server.requests.at(-1)?.cookie, false);
 });
 
+/** Each address a load of `path` is redirected to, up to five. */
+async function redirectsOf(path: string): Promise<string[]> {
+  const sent: string[] = [];
+  let address = new URL(path, server.pageUrl("greenhouse")).href;
+  for (let time = 0; time < 5; time += 1) {
+    const response = await fetch(address, { redirect: "manual" });
+    const location = response.headers.get("location");
+    if (response.status !== 302 || location === null) break;
+    sent.push(location);
+    address = new URL(location, address).href;
+  }
+  return sent;
+}
+
+void test("a page under /redirects/ sends a load on once for its number, then to the page it names or the Greenhouse form", async () => {
+  assert.deepEqual(await redirectsOf("/redirects/3"), [
+    "/redirects/2",
+    "/redirects/1",
+    "/greenhouse",
+  ]);
+  assert.deepEqual(await redirectsOf("/redirects/2/employer-hops"), [
+    "/redirects/1/employer-hops",
+    "/employer-hops",
+  ]);
+});
+
 void test("a closed posting answers 410, by its path and query, and every other page stays open", async () => {
   const posting = `${server.pageUrl("employer")}?posting=closed`;
   server.closePosting(posting);
