@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, each in its own PR: the later commits of `person-fields` (5 of 5) and `ask-sensitive` ((2 of 5)), on `person-words`; those of `person-values` with `act-found-fields`, `drawn-check` and `label-control` (reusing Next 178 to 182); and those of `site-origin`. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, each in its own PR: the later commits of `person-fields` and `ask-sensitive` on `person-words`, but the last fix of `ask-sensitive`, held for Question 75; those of `person-values` with `act-found-fields`, `drawn-check` and `label-control` (reusing Next 178 to 182); and those of `site-origin`. The 96 Phase 1 rows owed of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -247,11 +247,13 @@ Questions 1, 2 and 5 to 67 are answered.
 
 74. Should the guard refuse a field with an odd character inside or between Latin words? See `person-fields` in owner-answers.
 
-Questions 75 and 76 are asked on `ask-sensitive` and `site-origin`.
+75. Should `ac_ask_user` refuse every question and draft that holds a word naming a field only the person fills? See `ask-sensitive` in owner-answers.
+
+Question 76 is asked on `site-origin`.
 
 77. Should a page off the public web stop the agent by the tools rather than by words, and should a dead job link's host stop it at all? See `public-only`'s seventh council in owner-answers.
 78. In which language does the agent write when the person wrote nothing, as in a first turn from a job link alone?
 
 ## Log
 
-- 2026-12-15 `fit-after-site` replayed: a turn takes the tab or helpers, never both, each way tested (Question 72).
+- 2026-12-15 `person-fields` and `ask-sensitive` replayed onto `main`, but the last fix, held for Question 75.
