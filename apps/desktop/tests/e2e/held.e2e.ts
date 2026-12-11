@@ -16,6 +16,7 @@ after(async () => {
 const Chose = { answer: Schema.Unknown, actMs: Schema.Number };
 const Loaded = { sent: Schema.Boolean, title: Schema.Unknown, ended: Schema.String };
 const Committed = Schema.Struct({ url: Schema.String, entries: Schema.Number });
+const Moved = Schema.Struct({ end: Schema.String, site: Schema.String, againEnd: Schema.String });
 const Frame = Schema.Struct({ path: Schema.String, title: Schema.Unknown, value: Schema.Unknown });
 const readSeen = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -54,7 +55,9 @@ const readSeen = Schema.decodeUnknownSync(
     movedUnanswered: Schema.Struct({ end: Schema.String }),
     movedReceived: Schema.Struct({ end: Schema.String }),
     refused: Schema.Struct({ end: Schema.String }),
-    movedNowhere: Schema.Struct({ end: Schema.String }),
+    movedNowhere: Moved,
+    movedOffReceived: Moved,
+    movedThenGone: Schema.Struct({ end: Schema.String }),
     closedOnItsWay: Schema.Struct({ end: Schema.String }),
   }),
 );
@@ -172,8 +175,27 @@ void test("a form Send it let go whose connection is refused never left this com
   assert.equal(seen().refused.end, "unsent");
 });
 
-void test("a form Send it let go that its site had and moved on to an address that refuses it ends with no answer", () => {
-  assert.equal(seen().movedNowhere.end, "noAnswer");
+void test("a form Send it let go that its site moves on to another site is held again there, and goes on Send it", () => {
+  const { port } = new URL(forms.pageUrl("employer"));
+  // The first site had the form, so its line ends sent.
+  assert.deepEqual(seen().movedOffReceived, {
+    end: "sent",
+    site: `localhost:${port}`,
+    againEnd: "sent",
+  });
+  const moved = forms.requests.filter((request) => request.path === "/moved-off");
+  assert.equal(moved.length, 1);
+});
+
+void test("a form Send it let go that its site moved on to another site that refuses it is held again there, and ends unsent", () => {
+  const { end, site, againEnd } = seen().movedNowhere;
+  assert.deepEqual([end, againEnd], ["sent", "unsent"]);
+  assert.match(site, /^127\.0\.0\.1:\d+$/);
+  assert.notEqual(site, new URL(forms.pageUrl("employer")).host);
+});
+
+void test("a form Send it let go that its site had and moved on within the site, which then refuses it, ends with no answer", () => {
+  assert.equal(seen().movedThenGone.end, "noAnswer");
 });
 
 void test("a form Send it let go whose tab closes before its site answers ends with no answer", () => {

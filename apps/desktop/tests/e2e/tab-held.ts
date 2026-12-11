@@ -350,8 +350,30 @@ const movedReceived = (tab: Tab) => movedOn(tab, "moves-on");
 /** A form Send it lets go to an address that refuses its connection: how it ended. */
 const refused = (tab: Tab) => movedOn(tab, "nowhere");
 
-/** Its site has the form and moves it on with a 307 to an address that refuses it. */
-const movedNowhere = (tab: Tab) => movedOn(tab, "moves-nowhere");
+/** Its site has the form and moves it on with a 307 within the site, which then refuses it. */
+const movedThenGone = (tab: Tab) => movedOn(tab, "moves-then-gone");
+
+/**
+ * A form Send it lets go to `action`, whose site has it and moves it on with a 307 to another
+ * site: how it ended, and the site and end of the form held again there, if one is.
+ */
+async function movedOff(tab: Tab, action: string) {
+  await openPage(tab, `/choice-posts-unanswered?${new URLSearchParams({ to: action })}`);
+  const form = await sendIn(tab.heard, tab.page.mainFrame);
+  sendForm(form.id);
+  const end = await endOf(tab.heard, form.id);
+  // A form held again is held as the first one's line ends, before that end is heard here.
+  const again = tab.heard.held.at(-1);
+  if (again === undefined || again.id === form.id) return { end, site: "", againEnd: "" };
+  sendForm(again.id);
+  return { end, site: again.site, againEnd: await endOf(tab.heard, again.id) };
+}
+
+/** Its site moves the form on with a 307 to localhost, another site, which takes it. */
+const movedOffReceived = (tab: Tab) => movedOff(tab, "moves-off");
+
+/** Its site has the form and moves it on with a 307 to another site, where nothing listens. */
+const movedNowhere = (tab: Tab) => movedOff(tab, "moves-nowhere");
 
 /** A form Send it let go to a site that never answers, whose new tab then closes: how it ended. */
 async function closedOnItsWay(tab: Tab) {
@@ -420,6 +442,8 @@ export async function holdTab({ page, result }: { page: string; result: string }
     movedReceived,
     refused,
     movedNowhere,
+    movedOffReceived,
+    movedThenGone,
     closedOnItsWay,
   };
   const seen: Record<string, unknown> = {};

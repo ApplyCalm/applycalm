@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, every Workspace picture of `message-box-note` and of `t3-composer`, 13 pictures of `tab-menu`, the Settings pictures of `tab-default-look` and the six Providers branches, every sidebar picture of `t3-new-application`, the five of `t3-find`, the five of `t3-rail`, the eight of `t3-thread-parts`, the nine of `t3-thread-look` with its `workspace/kestrel/messages`, `workspace/kestrel/agent` of `t3-agent-picker`, and `profile/charting-library/keep-out` of `cv-kept-out` wait for the owner.
 
-Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests and its question reader (owner, 2026-12-13). This pull request replays PR 195's commits 86 to 126 onto `main`, each with its message; this is commit 87. During the replay, Next and Log stay as PR 195 had them, with the reader's three Next items and Log lines, and a last commit sets this file as PR 195's tip had it, with what came after.
+Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests and its question reader (owner, 2026-12-13). This pull request replays PR 195's commits 86 to 126 onto `main`, each with its message; this is commit 88. During the replay, Next and Log stay as PR 195 had them, with the reader's three Next items and Log lines, and a last commit sets this file as PR 195's tip had it, with what came after.
 
 ## Next
 
@@ -19,7 +19,7 @@ Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests
 5. In the audit step in `.github/workflows/security.yml`, remove `--ignore=GHSA-g3hv-75wg-m249` once `electron-builder` depends on `minimatch` 11.0.1 or later, `--ignore=GHSA-c859-jr93-m5j4` once it depends on 11.0.8 or later, and `--ignore=GHSA-c6wh-w8c3-cv3g` once it depends on `glob` 15.0.0 or later.
 6. Done.
 7. Before Phase 2 adds Claude Code, settle a clash in the specs: [ARCHITECTURE §3.4](./docs/ARCHITECTURE.md) says ApplyCalm's server must carry no secret on Claude Code's command line, and §3.6 now gives the server a token.
-8. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in [pingdotgg/t3code](https://github.com/pingdotgg/t3code)), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
+8. When Phase 2 builds the Codex sign-in, start from T3 Code's managed Codex (`apps/server/src/provider/CodexChatGptAuth.ts` and `Drivers/CodexHomeLayout.ts` in T3 Code), and settle the open decision "Sign in with ChatGPT details" in the [roadmap](./docs/ROADMAP.md) with the owner: whether ApplyCalm qualifies, where the token is kept, which Codex home gets it, and the button's branding.
 9. Before the browser or the guard ships, look again at two settings of a person's build: it accepts `--remote-debugging-port`, as the owner chose on 2026-12-01, so a local program could drive its pages, and the `enableCookieEncryption` fuse is off, so the browser's sign-ins would be stored as plain text.
 10. Before the first message with a plural, teach the message check plural keys: each language's own categories from `Intl.PluralRules`, such as `jobs_one` and `jobs_other` in English and six forms in Arabic. Today the check refuses them.
 11. Done.
@@ -225,6 +225,7 @@ Question 72 is asked on `fit-after-site`.
 - 2026-12-13 A cancelled or stopped call ends its question's read, and the pack turn reads its saved questions once it is at work (Claude).
 - 2026-12-13 A worker thread reads the agent's questions, for up to 10 s, so the app keeps working (owner).
 - 2026-12-13 The guard's speed tests time CPU against a fixed job before the rest of the stack, so the first part of pull request 195 passes CI (owner).
+- 2026-12-11 Send it lets a form go on within its site alone (Claude; Questions 68).
 - 2026-12-11 Keeping pictures no longer holds the app 5 s (Claude; Questions 68).
 - 2026-12-11 Fills keep to a confirmed card's scheme, host and port (Claude; Questions 68).
 - 2026-12-10 "Not this site" unconfirms a host the person confirmed before (Claude; Questions 68).
