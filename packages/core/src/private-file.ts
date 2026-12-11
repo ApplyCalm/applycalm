@@ -1,4 +1,5 @@
 // Keeps personal-data files readable only by the person (0600 on Unix, Next 66 / Next 71).
+import { closeSync, fchmodSync, openSync, writeFileSync } from "node:fs";
 import { chmod, open } from "node:fs/promises";
 
 /** Owner read and write only, matching the error log's file mode. */
@@ -27,6 +28,20 @@ export async function writePrivateFile(
     if (options?.flush === true) await handle.sync();
   } finally {
     await handle.close();
+  }
+}
+
+/**
+ * As `writePrivateFile`, without leaving the thread, for a write inside a store's transaction:
+ * another connection of the process would meet the store held at any turn of the event loop.
+ */
+export function writePrivateFileSync(file: string, data: Uint8Array): void {
+  const descriptor = openSync(file, "w", PRIVATE_FILE_MODE);
+  try {
+    fchmodSync(descriptor, PRIVATE_FILE_MODE);
+    writeFileSync(descriptor, data);
+  } finally {
+    closeSync(descriptor);
   }
 }
 
