@@ -39,7 +39,7 @@ const OFF_SITE_REFUSAL =
 // confirm, so a field there is the person's (layer 6).
 const EMPLOYER = forms.pageUrl("employer");
 const FRAME_REFUSAL =
-  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Leave every field of that page or frame empty and ask no question for any of them. A read does not show a frame's site, so ask none either for a field in another frame until an act of yours has gone in there. Go on with the fields of the application form outside them. Ask every question still to ask about those, and end your turn when you asked any this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves and which of those are on a site they have not confirmed, and end your turn.";
+  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Leave every field of that page or frame empty and ask no question for any of them. A read does not show a frame's site, so ask none either for a field in any other frame. Go on filling, outside that page or frame, each field of the application form whose value you have, as ApplyCalm checks each field's site. Ask every question still to ask about the fields outside that page and outside every frame, and end your turn when you asked any this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, which of those ApplyCalm refused as on a site they have not confirmed, and that one in a frame may be on such a site too, and end your turn.";
 
 const scroll = {
   name: "ac_browser_act",
