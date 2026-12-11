@@ -77,11 +77,8 @@ void test("ownSetupLaunchArguments keeps telemetry off without catalog or plugin
 void test("ownSetupThreadStart keeps isolated cwd and ApplyCalm MCP server without disabling user setup", () => {
   const locked = lockedThreadStart({ ...REQUEST, setup: SETUP });
   assert.equal(locked.sandbox, "read-only");
-  assert.ok(
-    Object.entries(locked.config).some(
-      ([key, value]) => key === "mcp_servers.github.enabled" && value === false,
-    ),
-  );
+  const servers: Readonly<Record<string, unknown>> = locked.config.mcp_servers;
+  assert.deepEqual(servers["github"], { enabled: false });
   assert.equal(locked.baseInstructions, "ApplyCalm task brief");
 
   const own = ownSetupThreadStart(REQUEST);
