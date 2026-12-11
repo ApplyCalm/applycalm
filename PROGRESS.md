@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, every Workspace picture of `message-box-note` and of `t3-composer`, 13 pictures of `tab-menu`, the Settings pictures of `tab-default-look` and the six Providers branches, every sidebar picture of `t3-new-application`, the five of `t3-find`, the five of `t3-rail`, the eight of `t3-thread-parts`, the nine of `t3-thread-look` with its `workspace/kestrel/messages`, `workspace/kestrel/agent` of `t3-agent-picker`, and `profile/charting-library/keep-out` of `cv-kept-out` wait for the owner.
 
-Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests and its question reader (owner, 2026-12-13). This pull request replays PR 195's commits 86 to 126 onto `main`, each with its message; this is commit 108. During the replay, Next and Log stay as PR 195 had them, with the reader's three Next items and Log lines, and a last commit sets this file as PR 195's tip had it, with what came after.
+Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests and its question reader (owner, 2026-12-13). This pull request replays PR 195's commits 86 to 126 onto `main`, each with its message; this is commit 109. During the replay, Next and Log stay as PR 195 had them, with the reader's three Next items and Log lines, and a last commit sets this file as PR 195's tip had it, with what came after.
 
 ## Next
 
@@ -198,10 +198,12 @@ Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests
 184. End a move to a part of the same page, such as `#benefits`, when the tab gets there, not at its time limit.
 185. Catch the last step a read's time limit leaves running, and give no tree from a read whose page's document changed meanwhile (`public-only`).
 186. Have a fill turn whose read gives nothing twice tell the person and end, rather than open the job link and leave the form it filled (rule 28).
-187. Close a tab by its page, not by its place in the list, so a tab dropped between the person's press and the close leaves its neighbour open (`page-titles`).
-188. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
-189. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
-190. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
+187. Let a posting's answer that comes after the person archived its application change nothing (`posting-public`).
+188. Close a tab by its page, not by its place in the list, so a tab dropped between the person's press and the close leaves its neighbour open (`page-titles`).
+189. Bound the tabs' state a page can make the app send: cut each address and title to what the app's page shows, and merge the states of in-page moves and of titles over a short time (`page-titles`).
+190. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
+191. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
+192. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
 
 ## Questions
 
@@ -235,4 +237,3 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 - 2026-12-13 A worker thread reads the agent's questions, for up to 10 s, so the app keeps working (owner).
 - 2026-12-13 The guard's speed tests time CPU against a fixed job before the rest of the stack, so the first part of pull request 195 passes CI (owner).
 - 2026-12-11 A page's titles reach the app's page once a turn (Claude; Questions 68).
-- 2026-12-11 The posting watch asks no address on the person's own computer or network (Claude; Questions 68).

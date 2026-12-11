@@ -103,7 +103,7 @@ export interface DownloadPlace {
 export type PlaceDownload = (name: string, tabId?: number) => DownloadPlace | undefined;
 
 export interface TabOptions {
-  /** Called with the tabs' state after each change. */
+  /** Called with the tabs' state after each change. The titles set while one waits share it. */
   readonly onState: (state: TabState) => void;
   /** Where a file that a page of any of the tabs downloads is saved. */
   readonly downloads: PlaceDownload;
@@ -430,7 +430,8 @@ function lockPage(tabs: Tabs, page: WebContents): void {
 
 /**
  * Makes the first tab, hidden, in the window. It reports each change of the tabs' state to
- * `onState`, and saves each file their pages download where `downloads` places it.
+ * `onState`, the titles their pages set once a turn, and saves each file their pages download
+ * where `downloads` places it.
  */
 export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab {
   // A session takes the app-wide user agent when it is made, so that one is set first.
