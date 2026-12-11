@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { OnBeforeRequestListenerDetails, Session, WebContents } from "electron";
 import { framesOf } from "./frames.ts";
+import { siteOf as webSiteOf } from "./guard/site.ts";
 
 /** A form a tab holds: its id, which Send it names once, its tab, and the site it goes to. */
 export interface HeldForm {
@@ -74,15 +75,15 @@ function siteOf(url: string): string {
 }
 
 /**
- * Whether `to` is on the site of `from`, its host and port, by the same scheme or from http to
- * https, as Chromium's own move to https goes.
+ * Whether `to` is on the site of `from`, its host and port by the same scheme, as a site card
+ * reads a site, or that site moved to https as Chromium moves it: the port kept, or 80 made 443.
  */
-function sameSite(from: string, to: string): boolean {
+export function sameSite(from: string, to: string): boolean {
+  const site = webSiteOf(to);
   const before = URL.parse(from);
-  const after = URL.parse(to);
-  if (before === null || after === null || before.host !== after.host) return false;
-  if (before.protocol === after.protocol) return true;
-  return before.protocol === "http:" && after.protocol === "https:";
+  if (site === undefined || before === null) return false;
+  if (site === webSiteOf(before.href)) return true;
+  return before.protocol === "http:" && site === webSiteOf(`https:${before.href.slice(5)}`);
 }
 
 /**
@@ -91,7 +92,11 @@ function sameSite(from: string, to: string): boolean {
  */
 export function passes(request: number, url: string): boolean {
   const holding = sending.get(request);
-  return released.has(request) && holding !== undefined && sameSite(holding.url, url);
+  if (!released.has(request) || holding === undefined || !sameSite(holding.url, url)) return false;
+  // The next move is weighed from here, so a form its site moved to https goes back to http on a
+  // Send it alone.
+  sending.set(request, { ...holding, url });
+  return true;
 }
 
 /**

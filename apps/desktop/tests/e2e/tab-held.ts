@@ -353,13 +353,23 @@ const refused = (tab: Tab) => movedOn(tab, "nowhere");
 /** Its site has the form and moves it on with a 307 within the site, which then refuses it. */
 const movedThenGone = (tab: Tab) => movedOn(tab, "moves-then-gone");
 
+/** The person presses a key in `page`, once the tab has noted it. */
+async function pressIn(page: WebContents) {
+  const noted = once(page, "before-input-event");
+  page.sendInputEvent({ type: "keyDown", keyCode: "a" });
+  await noted;
+  page.sendInputEvent({ type: "keyUp", keyCode: "a" });
+}
+
 /**
  * A form Send it lets go to `action`, whose site has it and moves it on with a 307 to another
- * site: how it ended, and the site and end of the form held again there, if one is.
+ * site: how it ended, and the site and end of the form held again there, if one is. With
+ * `pressed`, the person presses in the tab just before Send it.
  */
-async function movedOff(tab: Tab, action: string) {
+async function movedOff(tab: Tab, action: string, pressed = false) {
   await openPage(tab, `/choice-posts-unanswered?${new URLSearchParams({ to: action })}`);
   const form = await sendIn(tab.heard, tab.page.mainFrame);
+  if (pressed) await pressIn(tab.page);
   sendForm(form.id);
   const end = await endOf(tab.heard, form.id);
   // A form held again is held as the first one's line ends, before that end is heard here.
@@ -374,6 +384,12 @@ const movedOffReceived = (tab: Tab) => movedOff(tab, "moves-off");
 
 /** Its site has the form and moves it on with a 307 to another site, where nothing listens. */
 const movedNowhere = (tab: Tab) => movedOff(tab, "moves-nowhere");
+
+/** As `movedNowhere`, with a press of the person's in the tab just before Send it. */
+const pressedMovedNowhere = (tab: Tab) => movedOff(tab, "moves-nowhere", true);
+
+/** Its site moves the form on within itself, then on to another site, where nothing listens. */
+const movedWithinThenOff = (tab: Tab) => movedOff(tab, "moves-within");
 
 /** A form Send it let go to a site that never answers, whose new tab then closes: how it ended. */
 async function closedOnItsWay(tab: Tab) {
@@ -443,6 +459,8 @@ export async function holdTab({ page, result }: { page: string; result: string }
     refused,
     movedNowhere,
     movedOffReceived,
+    movedWithinThenOff,
+    pressedMovedNowhere,
     movedThenGone,
     closedOnItsWay,
   };
