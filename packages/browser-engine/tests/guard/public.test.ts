@@ -92,8 +92,9 @@ void test("an address is judged by its host, as the URL parser writes it, or by 
     ["", { public: true }],
     ["file:///etc/hosts", { public: false }],
     ["not an address", { public: false }],
-    // Chromium's page for a frame that failed to load, which holds nothing from any host.
+    // Chromium's page for a frame that failed to load, and no other page of that scheme.
     ["chrome-error://chromewebdata/", { public: true }],
+    ["chrome-error://orchard-lane/", { public: false }],
     // Only the web's own schemes are the public web.
     ["chrome://settings/", { public: false }],
     ["devtools://devtools/bundled/inspector.html", { public: false }],
@@ -102,8 +103,18 @@ void test("an address is judged by its host, as the URL parser writes it, or by 
     ["applycalm://app/index.html", { public: false }],
     ["ftp://93.184.215.14/", { public: false }],
     ["wss://93.184.215.14/", { public: false }],
-    ["blob:null/0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d", { public: false }],
     ["blob:file:///etc/hosts", { public: false }],
+    // A blob is made by a page of the web, so its inner address is one too.
+    ["blob:", { public: false }],
+    // A page from no host, such as a written or a sandboxed one, makes a blob of no host too.
+    ["blob:null/0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d", { public: true }],
+    ["BLOB:null/0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d", { public: true }],
+    ["blob:nullish.example/0b1c", { public: false }],
+    ["blob:about:blank", { public: false }],
+    ["blob:data:text/html,<p>Notice</p>", { public: false }],
+    ["blob:chrome-error://chromewebdata/", { public: false }],
+    ["blob:blob:https://93.184.215.14/7f3c", { public: false }],
+    [`${"blob:".repeat(15_000)}x`, { public: false }],
   ];
   for (const [address, expected] of judged)
     assert.deepEqual(judgeAddress(address), expected, address);

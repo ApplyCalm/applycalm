@@ -1,12 +1,20 @@
-// What tab-run.ts has the agent try off the public web: a move to an address of the person's own
+// What tab-host.ts has the agent try off the public web, for public-web.e2e.ts: a move to an address of the person's own
 // network, by its number and by a name that leads there, a move a page sends on there and a read
-// of the page it reached, a move sent on to an address there where nothing answers, a read of a page that frames a page from there, and a read of a page
-// that frames one from a host only a proxy reaches. The form server's own sites are the local
+// of the page it reached, a move sent on to an address there where nothing answers and a read of
+// the page Chromium shows for it, a move a page's own script sends on there, a redirect the tab
+// stops, a read of a page that frames a page from there, and a read of a page that frames one
+// from a host only a proxy reaches. The form server's own sites are the local
 // ones allowed, and it is the proxy. A page whose frames reached no host at all is read.
 import { once } from "node:events";
+import { writeFileSync } from "node:fs";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
-import type { PageReader } from "@applycalm/browser-engine/snapshot";
-import type { WebContents } from "electron";
+import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
+import { openTab } from "@applycalm/browser-engine/tab";
+import { BrowserWindow, type WebContents } from "electron";
+
+const SIZE = { width: 1000, height: 800 };
+// No line shows a form here, so the guard cancels each form it refuses.
+const NO_LINE = { takes: () => false, held: () => undefined, ended: () => undefined };
 
 /** A made-up host of the person's own network, which tab-host.ts maps to the form server. */
 const INTRANET = "intranet.example";
@@ -17,13 +25,19 @@ async function loaded(tab: WebContents): Promise<void> {
 }
 
 /** What the agent got for each try, and the page the tab shows after the move sent on. */
-export async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) {
+async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) {
   const move = (address: string) => navigateTab(tab, reader, address, { kind: "job-link" });
   const inside = new URL("/inside-only", page);
   inside.hostname = INTRANET;
   const moved = [await move("http://10.20.30.40/jobs/12"), await move(inside.href)];
   // Sent on to an address of this computer where nothing listens, which the agent hears nothing of.
   moved.push(await move(new URL("/moves-nowhere", page).href));
+  // Chromium's page for that failed load names the address it failed at, so it is not read.
+  const failedRead = await reader.snapshot();
+  // The page's own script sends the tab there as it loads, which tells the agent no more.
+  moved.push(await move(new URL("/employer-leaves", page).href));
+  // A redirect the tab stops sends it nowhere, so the move fails as a stopped one does.
+  const stopped = await move(new URL("/to-mail", page).href);
   const sent = await move(new URL("/to-intranet", page).href);
   await loaded(tab);
   const sentTo = tab.getURL();
@@ -32,16 +46,52 @@ export async function offPublicWeb(reader: PageReader, tab: WebContents, page: s
   const framed = [new URL(tab.getURL()).pathname, await reader.snapshot()];
   // The frame's document came, though this computer cannot look up the host it came from.
   await tab.session.setProxy({ proxyRules: `http=${new URL(page).host}` });
-  await tab.loadURL(new URL("/employer-proxied", page).href);
-  framed.push(await reader.snapshot());
-  await tab.session.setProxy({ mode: "direct" });
+  try {
+    await tab.loadURL(new URL("/employer-proxied", page).href);
+    framed.push(await reader.snapshot());
+  } finally {
+    await tab.session.setProxy({ mode: "direct" });
+  }
   await tab.loadURL(new URL("/employer-quiet", page).href);
   const quiet = await reader.snapshot();
   return {
     moved,
+    failedRead,
+    // Chromium's word for a stopped load depends on which of its events comes first.
+    stopped: "failed" in stopped ? "failed" : stopped,
     sent: [sent, sentRead],
     sentTo,
     framed,
     quiet: "read" in quiet ? quiet.read.title : quiet,
+    // Chromium's page for each failed frame names its host and why it failed, which stay unread.
+    quietSays: ["ERR_", "adverts.example", "survey.invalid"].filter(
+      (word) => "read" in quiet && quiet.read.tree.includes(word),
+    ),
   };
+}
+
+/** Has the agent try the above in a tab of its own on the form server's `page`, and writes what each got to `result`. */
+export async function publicOfTab({
+  page,
+  result,
+}: {
+  page: string;
+  result: string;
+}): Promise<void> {
+  const window = new BrowserWindow({
+    show: false,
+    ...SIZE,
+    webPreferences: { backgroundThrottling: false },
+  });
+  const opened = openTab(window, {
+    onState: () => undefined,
+    downloads: () => undefined,
+    personDrives: () => false,
+    forms: NO_LINE,
+  });
+  opened.place({ x: 0, y: 0, ...SIZE });
+  const reader = pageReaderFor(opened.page);
+  const tried = await offPublicWeb(reader, opened.page, page);
+  await reader.close();
+  writeFileSync(result, `${JSON.stringify(tried)}\n`);
 }

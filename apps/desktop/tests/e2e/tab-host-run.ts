@@ -1,6 +1,6 @@
 // Runs tab-host.ts, which holds a tab in an Electron of its own, never shown, and gives what it
-// read, for the tests of the relay and the snapshot (snapshot.e2e.ts) and of held forms
-// (held.e2e.ts).
+// read, for the tests of the relay and the snapshot (snapshot.e2e.ts), of held forms
+// (held.e2e.ts) and of the agent's pages kept to the public web (public-web.e2e.ts).
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -19,7 +19,7 @@ after(() => {
 async function runHost(
   folder: string,
   address: string,
-  run: "read" | "held" | "scheme" | "look" | "look-all",
+  run: "read" | "held" | "scheme" | "look" | "look-all" | "public",
 ): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
@@ -54,6 +54,9 @@ export const readInHost = async (folder: string, address: string) =>
 
 /** Runs tab-host.ts's held forms on the form server's `address`, and gives what it saw. */
 export const holdInHost = (folder: string, address: string) => runHost(folder, address, "held");
+
+/** Runs tab-host.ts's tries off the public web on the form server's `address`, and gives what each got. */
+export const publicInHost = (folder: string, address: string) => runHost(folder, address, "public");
 
 /** Runs tab-host.ts's colour scheme run on `address`, and gives what the page was told. */
 export const schemeInHost = (folder: string, address: string) => runHost(folder, address, "scheme");

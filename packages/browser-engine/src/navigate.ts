@@ -159,14 +159,48 @@ async function everyOnWeb(
   return judged.find((one) => one !== true) ?? true;
 }
 
-/** The addresses a main-frame load of `page` is sent on to, from now, and the way to stop. */
+/** A move of the main frame, which a listener may stop, as the tab stops a scheme it never opens. */
+interface Sent {
+  readonly url: string;
+  readonly isMainFrame: boolean;
+  readonly defaultPrevented: boolean;
+}
+
+/**
+ * Where the tab is sent once a load of `page` starts from now: each page a redirect or the page's
+ * own script sends it to, less any a listener stopped, and each address a load of it failed at.
+ */
 function sentOn(page: WebContents) {
-  const hops: string[] = [];
-  const hop = (details: { readonly url: string; readonly isMainFrame: boolean }) => {
-    if (details.isMainFrame) hops.push(details.url);
+  const sent: Sent[] = [];
+  const failed: string[] = [];
+  // An earlier load's events may still come before the move's own load starts.
+  let started = false;
+  const start = (details: { readonly isMainFrame: boolean; readonly isSameDocument: boolean }) => {
+    if (details.isMainFrame && !details.isSameDocument) started = true;
   };
-  page.on("will-redirect", hop);
-  return { hops, stop: () => page.off("will-redirect", hop) };
+  const send = (details: Sent) => {
+    if (started && details.isMainFrame) sent.push(details);
+  };
+  const fail = (...failure: [unknown, number, string, string, boolean]) => {
+    if (started && failure[4]) failed.push(failure[3]);
+  };
+  page.on("did-start-navigation", start);
+  page.on("will-frame-navigate", send);
+  page.on("will-redirect", send);
+  page.on("did-fail-load", fail);
+  return {
+    // Asked once the load ended, when every listener has seen each move.
+    addresses: () => [
+      ...sent.filter((one) => !one.defaultPrevented).map(({ url }) => url),
+      ...failed,
+    ],
+    stop: () => {
+      page.off("did-start-navigation", start);
+      page.off("will-frame-navigate", send);
+      page.off("will-redirect", send);
+      page.off("did-fail-load", fail);
+    },
+  };
 }
 
 /** What one move of a turn keeps to, past the guard's own rules. */
@@ -209,12 +243,13 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       // The address may send the tab on to a page off the public web, which the person sees alone,
       // and the agent hears nothing of how the load there ended. It hears of the page judged, and
       // its next read judges any page that came after.
-      const opened = "parsed" in ended ? { address: page.getURL(), title: page.getTitle() } : ended;
-      const reached = "address" in opened ? [...sent.hops, opened.address] : sent.hops;
+      const result: NavigateResult =
+        "parsed" in ended ? { opened: { address: page.getURL(), title: page.getTitle() } } : ended;
+      const reached = [...sent.addresses(), ...("opened" in result ? [result.opened.address] : [])];
       const judged = await everyOnWeb(reached, resolve, limit);
-      if (judged === false) return { refused: "not_public" };
-      if (!("address" in opened)) return opened;
-      return judged === true ? { opened } : judged;
+      // A lookup that failed fails the move, as one before the load does, however the load ended.
+      if (judged !== true) return judged === false ? { refused: "not_public" } : judged;
+      return result;
     });
 }
 
