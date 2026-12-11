@@ -2,7 +2,15 @@
 // the usual and the smallest size, and a live app that adds, renames, chooses and removes one.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -262,7 +270,7 @@ void test(
 );
 
 void test(
-  "live Codex accounts: a folder not there, or in ApplyCalm's data, adds no account",
+  "live Codex accounts: a folder not there, in ApplyCalm's data, or others can change, adds no account",
   LIMIT,
   async () => {
     const say = messagesOf("en");
@@ -288,6 +296,13 @@ void test(
       await homeField.fill(folder);
       await next.click();
       await shown(dialog.getByText(say("settings.providers.homeInData")));
+      // A folder others on this computer can change, where Codex would keep the sign-in.
+      const shared = freshFolder("codex-accounts-shared-home");
+      chmodSync(shared, 0o777);
+      await homeField.fill(shared);
+      await next.click();
+      await shown(dialog.getByText(say("settings.providers.homeShared")));
+      await dialog.screenshot({ path: join(shots, "en-shared.png") });
       // Cancel adds nothing, and gives the focus back to Add account.
       await dialog.getByRole("button", { name: say("settings.providers.cancelAdd") }).click();
       await shown(dialog, { state: "hidden" });

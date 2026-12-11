@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ProviderOverview } from "../../../../src/shared/providers.ts";
+import type { CodexOverview } from "../../../../src/shared/settings-info.ts";
 import {
   codexStatus,
   providerStatus,
@@ -25,4 +26,25 @@ void test("a provider shows checking, then what the check found, or no answer wh
 void test("Codex shows no answer when its own check failed", () => {
   assert.equal(codexStatus("loading"), "checking");
   assert.equal(codexStatus("failed"), "error");
+});
+
+// Codex was never asked, so the row says the folder changed, not that Codex does not answer.
+void test("an account whose named home changed says so in its row", () => {
+  const changed: CodexOverview = {
+    state: "homeChanged",
+    binaryPath: null,
+    configuredPath: null,
+    version: "",
+    signedIn: false,
+    accountKind: null,
+    selectedModel: null,
+    activeModel: null,
+    ownModel: null,
+    configuredEffort: null,
+    configuredServiceTier: null,
+    models: [],
+    checkedAt: "2026-12-11T09:00:00.000Z",
+    missingFiles: false,
+  };
+  assert.equal(codexStatus(changed), "homeChanged");
 });

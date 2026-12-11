@@ -58,6 +58,7 @@ export function RunRefused({ reason }: { readonly reason: Exclude<RefusedReason,
     codexMissing: t("import.refused.codexMissing"),
     signedOut: t("import.refused.signedOut"),
     serverName: t("import.refused.serverName"),
+    homeChanged: t("import.refused.homeChanged"),
     stopped: t("import.refused.stopped"),
   };
   return (

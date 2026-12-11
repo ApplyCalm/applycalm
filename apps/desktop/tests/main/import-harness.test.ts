@@ -1,11 +1,22 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
 import { Effect, Fiber, Result } from "effect";
+import { CodexHomeChanged, homeHolds, makeAccount } from "../../src/main/codex-accounts.ts";
 import {
+  type CodexChoice,
   chosenSetup,
   codexEnv,
   desktopCodexEnv,
@@ -14,9 +25,19 @@ import {
   fakeTurns,
   fileAppears,
   importHarness,
+  type PickedCodex,
 } from "../../src/main/import-harness.ts";
 
 const CALLS = [{ name: "ac_profile_import_propose", arguments: { cvs: [], entries: [] } }];
+
+/** A turn whose tool server no Codex here reaches, as each made-up Codex stops first. */
+const TURN = {
+  cwd: tmpdir(),
+  prompt: "",
+  compactPrompt: "",
+  task: "Read this job.",
+  server: { url: "http://127.0.0.1:9/mcp", authorization: "Bearer none", toolTimeoutSec: 60 },
+};
 
 function fileWith(text: string): string {
   const file = join(mkdtempSync(join(tmpdir(), "applycalm-fake-")), "fake.json");
@@ -169,13 +190,7 @@ void test("a run with no Codex found fails as missing, and starts no codex from 
     { PATH: bin },
     { codex: () => ({ program: null }) },
   )(undefined);
-  const server = {
-    url: "http://127.0.0.1:9/mcp",
-    authorization: "Bearer none",
-    toolTimeoutSec: 60,
-  };
-  const turn = { cwd: bin, prompt: "", compactPrompt: "", task: "Read this job.", server };
-  const ended = await Effect.runPromise(Effect.result(harness.runTurn(turn)));
+  const ended = await Effect.runPromise(Effect.result(harness.runTurn(TURN)));
   assert.ok(Result.isFailure(ended) && ended.failure instanceof CodexNotFound, String(ended));
   assert.equal(existsSync(started), false);
 });
@@ -204,13 +219,7 @@ async function codexHomeOfRun(
   const harness = importHarness(undefined, env, {
     codex: () => ({ program, ...(home === undefined ? {} : { home }) }),
   })(undefined, false, picked);
-  const server = {
-    url: "http://127.0.0.1:9/mcp",
-    authorization: "Bearer none",
-    toolTimeoutSec: 60,
-  };
-  const turn = { cwd: bin, prompt: "", compactPrompt: "", task: "Read this job.", server };
-  const ended = await Effect.runPromise(Effect.result(harness.runTurn(turn)));
+  const ended = await Effect.runPromise(Effect.result(harness.runTurn(TURN)));
   assert.ok(Result.isFailure(ended), String(ended));
   return readFileSync(noted, "utf8");
 }
@@ -367,4 +376,71 @@ void test("a held stop lands as the app quits, so a test that never gives its cu
     writeFileSync(cue, "");
     await stop;
   }
+});
+
+/** A home the person named, just added as Settings keeps it, beside a data folder of its own. */
+async function namedHomeAdded(): Promise<{ readonly data: string; readonly home: string }> {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-home-check-")));
+  const data = join(root, "data");
+  mkdirSync(data);
+  mkdirSync(join(root, "home"));
+  const made = await makeAccount(data, { name: "Side", home: join(root, "home") });
+  if (made.kind !== "made" || made.account.home === undefined) throw new Error("No home added");
+  return { data, home: made.account.home };
+}
+
+void test("a run in a named home that is no longer the private folder added starts no Codex", async () => {
+  const { data, home } = await namedHomeAdded();
+  const bin = mkdtempSync(join(tmpdir(), "applycalm-home-check-bin-"));
+  const started = join(bin, "started");
+  const program = join(bin, "codex");
+  const firstLine = `if [ "$1" = "app-server" ]; then read -r _; fi`;
+  writeFileSync(program, `#!/bin/sh\n/usr/bin/touch ${JSON.stringify(started)}\n${firstLine}\n`);
+  chmodSync(program, 0o755);
+  const harnessIn = (choice: CodexChoice, picked?: PickedCodex) =>
+    importHarness(
+      undefined,
+      { PATH: bin },
+      { codex: () => choice, homeHolds: (at) => homeHolds(data, at) },
+    )(undefined, false, picked);
+  const settingsHome = harnessIn({ program, home });
+  const pickedHome = harnessIn({ program }, { home });
+  chmodSync(home, 0o777);
+  for (const harness of [settingsHome, pickedHome]) {
+    const search = { ...TURN, found: () => Promise.resolve() };
+    for (const run of [harness.runTurn(TURN), harness.runSearch(search)]) {
+      const ended = await Effect.runPromise(Effect.result(run));
+      assert.ok(
+        Result.isFailure(ended) && ended.failure instanceof CodexHomeChanged,
+        String(ended),
+      );
+    }
+  }
+  assert.equal(existsSync(started), false);
+  assert.deepEqual(readdirSync(home), []);
+  // The same home, private again, holds, and Codex starts in it.
+  chmodSync(home, 0o700);
+  await Effect.runPromise(Effect.result(settingsHome.runTurn(TURN)));
+  assert.equal(existsSync(started), true);
+});
+
+void test("a test build's scripted turn in a changed named home fails as a run of Codex does", async () => {
+  const { data, home } = await namedHomeAdded();
+  chmodSync(home, 0o777);
+  let told = 0;
+  const harness = importHarness(
+    [{ calls: CALLS }],
+    {},
+    {
+      told: () => {
+        told += 1;
+        return Promise.resolve();
+      },
+      codex: () => ({ program: null, home }),
+      homeHolds: (at) => homeHolds(data, at),
+    },
+  )(undefined);
+  const ended = await Effect.runPromise(Effect.result(harness.runTurn(TURN)));
+  assert.ok(Result.isFailure(ended) && ended.failure instanceof CodexHomeChanged, String(ended));
+  assert.equal(told, 0);
 });

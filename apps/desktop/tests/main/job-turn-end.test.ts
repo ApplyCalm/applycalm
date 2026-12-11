@@ -4,6 +4,7 @@ import { CodexGone } from "@applycalm/harness-bridge/codex/client";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { Effect, Fiber } from "effect";
+import { CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { turnEnd } from "../../src/main/job-turn-end.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -26,6 +27,7 @@ void test("each of Codex's refusals fails the run with its reason, as CV import 
       new CodexSignedOut(),
       new CodexNotFound({ message: "spawn codex ENOENT" }),
       new CodexGone({ message: "Codex stopped" }),
+      new CodexHomeChanged({ home: "/made-up/side" }),
     ]
       .map((error) => ended(Effect.fail(error)))
       .map(async (exit) => turnEnd(await exit)),
@@ -34,6 +36,7 @@ void test("each of Codex's refusals fails the run with its reason, as CV import 
     { state: "failed", note: { kind: "ended", reason: "signedOut" } },
     { state: "failed", note: { kind: "ended", reason: "codexMissing" } },
     { state: "failed", note: { kind: "ended", reason: "stopped" } },
+    { state: "failed", note: { kind: "ended", reason: "homeChanged" } },
   ]);
 });
 

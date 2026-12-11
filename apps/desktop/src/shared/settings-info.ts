@@ -22,7 +22,8 @@ export const CodexModelOptionSchema = Schema.Struct({
 export type CodexModelOption = typeof CodexModelOptionSchema.Type;
 
 export const CodexOverviewSchema = Schema.Struct({
-  state: Schema.Literals(["ready", "signedOut", "missing", "error"]),
+  /** "homeChanged": the account's named home changed since it was added (ARCHITECTURE §3.4). */
+  state: Schema.Literals(["ready", "signedOut", "missing", "error", "homeChanged"]),
   binaryPath: Schema.NullOr(Schema.String),
   configuredPath: Schema.NullOr(Schema.String),
   version: Schema.String,

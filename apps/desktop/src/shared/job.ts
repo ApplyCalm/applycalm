@@ -230,6 +230,7 @@ export const FeedEventSchema = Schema.Union([
       "codexVersion",
       "signedOut",
       "serverName",
+      "homeChanged",
       "stopped",
       "byPerson",
       "tookControl",

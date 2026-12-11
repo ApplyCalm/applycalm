@@ -227,6 +227,7 @@ export type RunEnd =
   | "codexVersion"
   | "signedOut"
   | "serverName"
+  | "homeChanged"
   | "stopped"
   | "byPerson"
   | "noCv"

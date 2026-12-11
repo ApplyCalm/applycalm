@@ -68,6 +68,7 @@ export const RefusedReasonSchema = Schema.Literals([
   "signedOut",
   "provider",
   "serverName",
+  "homeChanged",
   "stopped",
 ]);
 export type RefusedReason = typeof RefusedReasonSchema.Type;

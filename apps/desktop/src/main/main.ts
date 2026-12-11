@@ -18,7 +18,7 @@ import { assetPath } from "./asset-path.ts";
 import { serveAnswers } from "./answers-ipc.ts";
 import { serveApplications } from "./applications-ipc.ts";
 import { serveBrowser, type ServedBrowser } from "./browser.ts";
-import { runAccount } from "./codex-accounts.ts";
+import { homeHolds, runAccount } from "./codex-accounts.ts";
 import { serveCodexAccounts } from "./codex-accounts-ipc.ts";
 import { codexSignIns } from "./codex-sign-ins.ts";
 import { runAgent } from "./run-agent.ts";
@@ -212,6 +212,7 @@ async function runSetup(
       told: fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
       heard: fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
       quitting: quitting.signal,
+      homeHolds: (home) => homeHolds(data, home),
       // The runs use the Codex Settings finds, so Settings never says ready for another one.
       codex: () => {
         const current = currentSettings();

@@ -5,6 +5,8 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -14,10 +16,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import {
+  accountEnv,
+  accountUse,
   chooseAccount,
   deleteAccountFolder,
   envFor,
+  homeHolds,
   makeAccount,
+  type Person,
+  personal,
   removeAccount,
   renameAccount,
   roomForAccount,
@@ -29,7 +36,8 @@ import { codexSignIns } from "../../src/main/codex-sign-ins.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { MAX_CODEX_ACCOUNTS, type Settings } from "../../src/shared/settings.ts";
 
-const root = mkdtempSync(join(tmpdir(), "applycalm-codex-accounts-"));
+// The real path, as a named home is kept as the folder its path leads to.
+const root = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-codex-accounts-")));
 after(() => rmSync(root, { recursive: true, force: true }));
 
 let folders = 0;
@@ -42,6 +50,9 @@ function freshData(): string {
 }
 
 const BASE: Settings = { language: "en", appearance: "system" };
+
+/** A folder's mode and owner, as stat gives them. */
+const folder = (mode: number, uid: number, gid: number) => ({ mode: 0o40000 | mode, uid, gid });
 const ID = /^codex-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 async function added(data: string, settings: Settings, name: string, home?: string) {
@@ -79,6 +90,80 @@ void test("a named home that is not a folder, or not a whole path, adds no accou
     assert.deepEqual(await makeAccount(data, { name: "Side", home }), { kind: "noFolder" });
   }
   assert.equal(existsSync(join(data, "codex-accounts")), false);
+});
+
+void test("a home named through a link is kept as the folder the link leads to", async () => {
+  const data = freshData();
+  const real = join(root, "linked-real");
+  mkdirSync(real);
+  const link = join(root, "linked-home");
+  symlinkSync(real, link);
+  const { settings, id } = await added(data, BASE, "Side", link);
+  assert.deepEqual(settings.codexAccounts, [{ id, name: "Side", home: real }]);
+});
+
+void test("a named home others may write in adds no account", async () => {
+  const data = freshData();
+  const shared = join(root, "shared-home");
+  mkdirSync(shared);
+  chmodSync(shared, 0o777);
+  assert.deepEqual(await makeAccount(data, { name: "Side", home: shared }), { kind: "shared" });
+  assert.equal(existsSync(join(data, "codex-accounts")), false);
+});
+
+void test("a named home passes its check while it stays the private folder added, and fails once it changes", async () => {
+  const data = freshData();
+  const home = join(root, "checked-home");
+  mkdirSync(home);
+  const { settings, id } = await added(data, BASE, "Side", home);
+  const used = accountUse(data, settings, id).home;
+  assert.equal(await homeHolds(data, used), true);
+  chmodSync(home, 0o777);
+  assert.equal(await homeHolds(data, used), false);
+  chmodSync(home, 0o700);
+  assert.equal(await homeHolds(data, used), true);
+  // The same folder, reached through a link put in its place.
+  renameSync(home, `${home}-moved`);
+  symlinkSync(`${home}-moved`, home);
+  assert.equal(await homeHolds(data, used), false);
+  rmSync(home);
+  assert.equal(await homeHolds(data, used), false);
+});
+
+void test("Settings starts Codex in an account's home only while that home holds", async () => {
+  const data = freshData();
+  const home = join(root, "settings-home");
+  mkdirSync(home);
+  const { settings, id } = await added(data, BASE, "Side", home);
+  const shell = { PATH: "/usr/bin", CODEX_HOME: "/made-up/shell-home" };
+  assert.deepEqual(await accountEnv(data, settings, id, shell), { ...shell, CODEX_HOME: home });
+  assert.deepEqual(await accountEnv(data, settings, null, shell), shell);
+  chmodSync(home, 0o777);
+  assert.equal(await accountEnv(data, settings, id, shell), undefined);
+});
+
+void test("the homes ApplyCalm made and the person's own Codex need no check", async () => {
+  const data = freshData();
+  const { settings, id } = await added(data, BASE, "Work");
+  assert.equal(await homeHolds(data, accountUse(data, settings, id).home), true);
+  assert.equal(await homeHolds(data, undefined), true);
+});
+
+void test("a folder is the person's alone when it is theirs and no one else may write in it", () => {
+  const mac: Person = { platform: "darwin", uid: 501, gid: 20 };
+  const linux: Person = { platform: "linux", uid: 1000, gid: 1000 };
+  const windows: Person = { platform: "win32", uid: -1, gid: -1 };
+  assert.equal(personal(folder(0o700, 501, 20), mac), true);
+  assert.equal(personal(folder(0o755, 501, 20), mac), true);
+  // Every person on a Mac is in the group staff, so a folder that group may write in is shared.
+  assert.equal(personal(folder(0o775, 501, 20), mac), false);
+  assert.equal(personal(folder(0o757, 501, 20), mac), false);
+  assert.equal(personal(folder(0o700, 502, 20), mac), false);
+  assert.equal(personal(folder(0o775, 1000, 1000), linux), true);
+  assert.equal(personal(folder(0o775, 1000, 100), linux), false);
+  assert.equal(personal(folder(0o777, 1000, 1000), linux), false);
+  assert.equal(personal(folder(0o700, 0, 0), linux), false);
+  assert.equal(personal(folder(0o777, 0, 0), windows), true);
 });
 
 void test("a named home in ApplyCalm's data folder, even through a link, adds no account", async () => {

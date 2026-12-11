@@ -11,7 +11,14 @@ import {
 import type { FoundIn, ProviderId } from "../../../shared/providers.ts";
 
 /** What a row of the provider list says about the provider. */
-export type ProviderStatus = "ready" | "signedOut" | "found" | "missing" | "error" | "checking";
+export type ProviderStatus =
+  | "ready"
+  | "signedOut"
+  | "found"
+  | "missing"
+  | "error"
+  | "homeChanged"
+  | "checking";
 
 export function providerName(t: TFunction, id: ProviderId): string {
   const names: Record<ProviderId, string> = {
@@ -33,6 +40,7 @@ export function statusWord(t: TFunction, status: ProviderStatus): string {
     found: t("settings.providers.status.found"),
     missing: t("settings.providers.status.missing"),
     error: t("settings.providers.status.error"),
+    homeChanged: t("settings.providers.status.homeChanged"),
     checking: t("settings.providers.status.checking"),
   };
   return words[status];
@@ -45,6 +53,7 @@ export const STATUS_MARKS: Record<ProviderStatus, { icon: LucideIcon; tone: stri
   found: { icon: CircleCheck, tone: "text-ink-muted" },
   missing: { icon: CircleDashed, tone: "text-ink-muted" },
   error: { icon: CircleX, tone: "text-danger" },
+  homeChanged: { icon: CircleAlert, tone: "text-attention" },
   checking: { icon: LoaderCircle, tone: "text-ink-muted" },
 };
 

@@ -31,6 +31,7 @@ function useCodexWords(provider: ProviderOverview, codex: CodexView, savedPath: 
   if (codex === "loading") return t("settings.providers.checking");
   if (codex === "failed") return t("settings.providers.checkFailed");
   if (codex.state === "signedOut") return t("settings.providers.state.codexSignedOut");
+  if (codex.state === "homeChanged") return t("settings.providers.state.codexHomeChanged");
   if (codex.state === "error") {
     // As T3 Code's "Reinstall needed", for a Codex whose npm package lost its platform package.
     return codex.missingFiles
