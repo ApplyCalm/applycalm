@@ -138,12 +138,12 @@ export const append = (id: number, events: readonly RunEvent[]) =>
     return found.value.application;
   });
 
-/** Adds a step or the agent's words to run `id`'s feed, at the time it happened. */
+/** Adds a step or the agent's words to run `id`'s feed, at the time it happened. Answers its application. */
 export const addRunEvent = (id: number, event: RunEventInput) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
-    yield* sql.withTransaction(
+    return yield* sql.withTransaction(
       Effect.andThen(atWork(id), append(id, [{ ...event, at: happened }])),
     );
   });

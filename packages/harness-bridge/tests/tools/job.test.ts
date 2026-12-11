@@ -106,9 +106,9 @@ void test("a record that arrives after its run ended is refused and kept nowhere
   }));
 
 void test("a record checks its run and keeps the job with no turn of the loop between, where a Stop could land", () =>
-  withServer(async (_server, folder, id) => {
+  withServer(async (_server, folder, id, run) => {
     const tools = ManagedRuntime.make(
-      jobHandlers(folder, id, 1).pipe(Layer.provide(storageLayer(folder))),
+      jobHandlers(folder, id, run).pipe(Layer.provide(storageLayer(folder))),
     );
     try {
       await tools.runPromise(Effect.void);
