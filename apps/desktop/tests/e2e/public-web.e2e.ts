@@ -29,9 +29,11 @@ void test(
       {
         moved: [off, off, off, off, off],
         failedRead: off,
+        bounced: { failed: "ERR_TOO_MANY_REDIRECTS" },
         stopped: "failed",
         sent: [off, off],
         sentTo: forms.pageUrl("greenhouse").replace("127.0.0.1", "intranet.example"),
+        left: [off, "/greenhouse"],
         framed: ["/employer-inside", off, off],
         quiet: "Careers at Orchard Lane, quiet",
         quietSays: [],
