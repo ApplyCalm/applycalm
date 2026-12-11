@@ -39,7 +39,7 @@ const OFF_SITE_REFUSAL =
 // confirm, so a field there is the person's (layer 6).
 const EMPLOYER = forms.pageUrl("employer");
 const FRAME_REFUSAL =
-  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Go on with the other fields. When questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves, and end your turn.";
+  "That field is on a page or in a frame of a site the person has not confirmed for the application, so ApplyCalm puts nothing in it. Leave it empty and ask no question for it. Go on with the other fields of the application form. Ask every question still to ask about those, and end your turn when you asked any this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person which form or fields to fill themselves and that those fields go to a site they have not confirmed, and end your turn.";
 
 const toJob = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 const toForm = { name: "ac_browser_navigate", arguments: { target: { kind: "confirmed-form" } } };
@@ -59,6 +59,7 @@ const Refused = Schema.Struct({
     Schema.Struct({ text: Schema.fromJsonString(Schema.Struct({ message: Schema.String })) }),
   ]),
 });
+const Done = Schema.Struct({ isError: Schema.Literal(false) });
 const openedAt = (reply: unknown) =>
   Schema.decodeUnknownSync(Opened)(reply).structuredContent.address;
 const refusedWith = (reply: unknown) =>
@@ -145,8 +146,17 @@ void test(
   "while it fills, a field in a frame from a site the person has not confirmed is left to the person",
   LIMIT,
   async () => {
+    // The confirmed form takes the name first, so the frame's refusal is for its site alone.
     const turn = {
-      calls: [toJob, read, type("First name *", "Rana"), handoff("site_not_confirmed", LEFT)],
+      calls: [
+        toForm,
+        read,
+        type("First name *", "Rana"),
+        toJob,
+        read,
+        type("First name *", "Rana"),
+        handoff("site_not_confirmed", LEFT),
+      ],
     };
     const app = await appWith("fill-stays-frame", "en", turnsIn("en", FORM, [turn]));
     const say = messagesOf("en");
@@ -161,10 +171,18 @@ void test(
         .getByRole("button", { name: say("workspace.approveCv") })
         .click();
       await untilKind(page, "handoff");
-      const [typed, ...more] = heard(app.userData, "ac_browser_act");
+      await shown(page.getByText(LEFT));
+      const [onForm, framed, ...more] = heard(app.userData, "ac_browser_act");
       assert.deepEqual(more, []);
-      assert.equal(refusedWith(typed), FRAME_REFUSAL);
-      assert.equal(tabPage(app, EMPLOYER).url(), EMPLOYER);
+      Schema.decodeUnknownSync(Done)(onForm);
+      assert.equal(refusedWith(framed), FRAME_REFUSAL);
+      // The tab is back on the careers page, whose framed field holds nothing.
+      const board = tabPage(app, EMPLOYER)
+        .frames()
+        .find((frame) => new URL(frame.url()).hostname === "localhost");
+      assert.ok(board, "the careers page frames the board");
+      const field = board.getByRole("textbox", { name: "First name *" });
+      assert.equal(await field.inputValue({ timeout: STEP_MS }), "");
     } finally {
       await app.close();
     }
