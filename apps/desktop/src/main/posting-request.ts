@@ -13,10 +13,25 @@ const ANSWER_MS = 30_000;
 // What a site with no playbook answers for a closed posting (ATS_PLAYBOOKS.md, `posting_closed`).
 const CLOSED: readonly number[] = [404, 410];
 
-/** The job's address to ask, or undefined for one off the public web as it is written. */
+// The ports the Fetch standard keeps every request off, as other protocols use them, which Node's
+// fetch refused before this request was Node's own. Port 0 is no site's.
+const BAD_PORTS = new Set([
+  0, 1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102,
+  103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465,
+  512, 513, 514, 515, 526, 530, 531, 532, 540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993,
+  995, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668,
+  6669, 6679, 6697, 10080,
+]);
+
+/**
+ * The job's address to ask, or undefined for one off the public web as it is written, on a port
+ * the web's requests never use, or with a name or password, which the request would send.
+ */
 export function requestable(address: string): string | undefined {
   const url = URL.parse(address);
   if (url === null || (url.protocol !== "https:" && url.protocol !== "http:")) return undefined;
+  if (url.username !== "" || url.password !== "") return undefined;
+  if (url.port !== "" && BAD_PORTS.has(Number(url.port))) return undefined;
   const judged = judgeAddress(url.href);
   return "public" in judged && !judged.public ? undefined : url.href;
 }
@@ -52,7 +67,13 @@ function statusOf(url: URL, named: boolean): Promise<number | undefined> {
       url,
       {
         // The words Node's fetch sent before, so a site answers as it did (§4.6).
-        headers: { "user-agent": "node", accept: "*/*" },
+        headers: {
+          accept: "*/*",
+          "accept-language": "*",
+          "sec-fetch-mode": "cors",
+          "user-agent": "node",
+          "accept-encoding": "gzip, deflate",
+        },
         // One connection of its own, so no other request's connection is used.
         agent: false,
         signal: AbortSignal.timeout(ANSWER_MS),
@@ -65,6 +86,8 @@ function statusOf(url: URL, named: boolean): Promise<number | undefined> {
       },
     );
     request.on("error", () => resolve(undefined));
+    // A connection that ends with no answer, as one that switches to another protocol does.
+    request.on("close", () => resolve(undefined));
     request.end();
   });
 }
@@ -75,10 +98,10 @@ function statusOf(url: URL, named: boolean): Promise<number | undefined> {
  * to the job's address only, and only on the public web.
  */
 export async function answerOf(address: string): Promise<PostingAnswer> {
-  const url = URL.parse(address);
+  const request = requestable(address);
+  const url = request === undefined ? null : URL.parse(request);
   if (url === null) return "other";
   const judged = judgeAddress(url.href);
-  if ("public" in judged && !judged.public) return "other";
   const status = await statusOf(url, "host" in judged);
   if (status === undefined) return "other";
   if (CLOSED.includes(status)) return "closed";
