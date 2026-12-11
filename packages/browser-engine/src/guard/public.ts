@@ -73,19 +73,24 @@ export function allowLocalSites(origins: readonly string[]): void {
  */
 export type Judged = { readonly public: boolean } | { readonly host: string };
 
-// Documents that hold nothing from a host: a blank or written one, and Chromium's page for a load
-// that failed. Of the rest, only http and https are the public web's.
-const HOSTLESS = new Set(["about:", "data:", "chrome-error:"]);
+// Documents that come from no host: a blank or written one, and Chromium's page for a load that
+// failed, which names where it failed. Of the rest, only http and https are the public web's.
+const HOSTLESS = new Set(["about:", "data:"]);
+const FAILED_PAGE = "chrome-error://chromewebdata/";
+
+const web = (url: URL) => url.protocol === "http:" || url.protocol === "https:";
 
 export function judgeAddress(address: string): Judged {
   // A frame that holds no document yet has no address, and nothing in it came from a host.
-  if (address === "") return { public: true };
-  const url = URL.parse(address);
-  if (url === null) return { public: false };
-  // A blob holds what the document at its inner address made.
-  if (url.protocol === "blob:") return judgeAddress(url.pathname);
-  if (HOSTLESS.has(url.protocol)) return { public: true };
-  if (url.protocol !== "http:" && url.protocol !== "https:") return { public: false };
+  if (address === "" || address === FAILED_PAGE) return { public: true };
+  const parsed = URL.parse(address);
+  if (parsed === null) return { public: false };
+  if (HOSTLESS.has(parsed.protocol)) return { public: true };
+  // A blob holds what a page made, so it is judged by that page's address alone. A page from no
+  // host, such as a written or a sandboxed one, names its blobs "null".
+  if (parsed.protocol === "blob:" && parsed.pathname.startsWith("null/")) return { public: true };
+  const url = parsed.protocol === "blob:" ? URL.parse(parsed.pathname) : parsed;
+  if (url === null || !web(url)) return { public: false };
   if (localSites.has(url.origin)) return { public: true };
   const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
   return isIP(host) === 0 ? { host } : { public: publicIp(host) };

@@ -12,7 +12,7 @@ interface Start {
 export interface FrameWatch {
   /** Waits until no frame is on its way, for `limit` milliseconds at most, or until `cancel`. */
   readonly wait: (limit: number, cancel: AbortSignal) => Promise<void>;
-  /** How many documents the page's frames have committed since the watch began. */
+  /** How many documents the page's frames have committed since the watch began, not counting Chromium's page for a failed load. */
   readonly commits: () => number;
 }
 
