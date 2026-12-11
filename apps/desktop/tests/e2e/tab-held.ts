@@ -9,6 +9,7 @@ import { dropForms, type FormEnd, type HeldForm, sendForm } from "@applycalm/bro
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
+import { movedBackToHttp } from "./tab-held-moves.ts";
 import { app, BrowserWindow, type WebContents, type WebFrameMain } from "electron";
 
 const SIZE = { width: 1000, height: 800 };
@@ -463,6 +464,7 @@ export async function holdTab({ page, result }: { page: string; result: string }
     pressedMovedNowhere,
     movedThenGone,
     closedOnItsWay,
+    movedBackToHttp,
   };
   const seen: Record<string, unknown> = {};
   for (const [name, run] of Object.entries(runs)) {
