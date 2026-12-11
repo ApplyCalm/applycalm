@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { lookup } from "node:dns/promises";
 import { test } from "node:test";
 import {
+  allPublic,
   allowLocalSites,
   judgeAddress,
   lookupFailure,
@@ -91,6 +92,18 @@ void test("an address is judged by its host, as the URL parser writes it, or by 
     ["", { public: true }],
     ["file:///etc/hosts", { public: false }],
     ["not an address", { public: false }],
+    // Chromium's page for a frame that failed to load, which holds nothing from any host.
+    ["chrome-error://chromewebdata/", { public: true }],
+    // Only the web's own schemes are the public web.
+    ["chrome://settings/", { public: false }],
+    ["devtools://devtools/bundled/inspector.html", { public: false }],
+    ["view-source:https://93.184.215.14/", { public: false }],
+    ["filesystem:https://93.184.215.14/temporary/page.html", { public: false }],
+    ["applycalm://app/index.html", { public: false }],
+    ["ftp://93.184.215.14/", { public: false }],
+    ["wss://93.184.215.14/", { public: false }],
+    ["blob:null/0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d", { public: false }],
+    ["blob:file:///etc/hosts", { public: false }],
   ];
   for (const [address, expected] of judged)
     assert.deepEqual(judgeAddress(address), expected, address);
@@ -119,6 +132,14 @@ void test("a page is on the public web only when every address its host reaches 
   assert.equal(await onPublicWeb("http://8.8.8.8/jobs", systemResolver), true);
   assert.equal(await onPublicWeb("http://[::1]:4173/jobs", systemResolver), false);
   assert.equal(await onPublicWeb("about:blank", systemResolver), true);
+});
+
+void test("a host is public only when it reaches some address and every one it reaches is", () => {
+  assert.equal(allPublic(["93.184.215.14", "2606:4700::1111"]), true);
+  assert.equal(allPublic(["93.184.215.14", "10.20.30.40"]), false);
+  assert.equal(allPublic(["2606:4700::1111", "::1"]), false);
+  assert.equal(allPublic(["0.0.0.0", "8.8.8.8"]), false);
+  assert.equal(allPublic([]), false);
 });
 
 void test("a lookup's failure is Chromium's name for it, and any other error is none", () => {
