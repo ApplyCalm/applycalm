@@ -137,6 +137,10 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   // A form's site that moves it on, which Chromium sends again, body and all, to the new address.
   else if (path === "/moves") response.writeHead(307, { location: "/moved-unanswered" }).end();
   else if (path === "/moves-on") response.writeHead(307, { location: "/applications" }).end();
+  // A form's site that moves it on to localhost, another site, which takes it.
+  else if (path === "/moves-off")
+    response.writeHead(307, { location: `http://localhost:${port}/moved-off` }).end();
+  else if (path === "/moved-off") response.writeHead(200, HTML).end(RECEIVED);
   else if (path === "/cv.pdf") {
     const attachment = { "content-disposition": 'attachment; filename="cv.pdf"' };
     response.writeHead(200, { "content-type": "application/pdf", ...attachment }).end("%PDF-1.4");
@@ -163,6 +167,22 @@ async function refusingAddress(): Promise<string> {
   return `http://127.0.0.1:${port}/applications`;
 }
 
+/**
+ * A server that, at its first form, stops listening and moves the form on with a 307 within its
+ * own site, which then refuses the form that site had.
+ */
+async function movesThenGone(): Promise<{ readonly address: string; readonly server: Server }> {
+  const gone = createServer((request, response) => {
+    gone.close();
+    request.resume();
+    request.once("end", () => {
+      response.writeHead(307, { location: "/gone", connection: "close" }).end();
+    });
+  });
+  const port = await listen(gone);
+  return { address: `http://127.0.0.1:${port}/moves`, server: gone };
+}
+
 /** Moves a form sent to /moves-nowhere on with a 307 to `nowhere`, where nothing listens. */
 function answerMovesNowhere(path: string, response: ServerResponse, nowhere: string): boolean {
   if (path !== "/moves-nowhere") return false;
@@ -181,6 +201,14 @@ function answerLate(path: string, response: ServerResponse, pages: ReadonlyMap<s
   return true;
 }
 
+/** `page` with each `{{name}}` in it replaced by that name's address in `places`. */
+function filled(page: string, places: Readonly<Record<string, string>>): string {
+  return Object.entries(places).reduce(
+    (text, [name, address]) => text.replaceAll(`{{${name}}}`, address),
+    page,
+  );
+}
+
 export async function startFormServer(): Promise<FormServer> {
   const pages = await readPages();
   const requests: FormRequest[] = [];
@@ -190,6 +218,7 @@ export async function startFormServer(): Promise<FormServer> {
   const held: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const closed = new Set<string>();
   const nowhere = await refusingAddress();
+  const gone = await movesThenGone();
   const server = createServer((request, response) => {
     const { pathname: path, search } = new URL(request.url ?? "/", "http://form.invalid");
     const { method, submit } = noted(request, path);
@@ -219,10 +248,7 @@ export async function startFormServer(): Promise<FormServer> {
     if (closed.has(path + search)) response.writeHead(410).end();
     else if (submit) response.writeHead(200, HTML).end(RECEIVED);
     else if (page === undefined) response.writeHead(404).end();
-    else
-      response
-        .writeHead(200, HTML)
-        .end(page.replaceAll("{{board}}", board).replaceAll("{{nowhere}}", nowhere));
+    else response.writeHead(200, HTML).end(filled(page, { board, nowhere, gone: gone.address }));
   });
   const port = await listen(server);
   board = `http://localhost:${port}`;
@@ -235,6 +261,8 @@ export async function startFormServer(): Promise<FormServer> {
     },
     close: () =>
       new Promise((resolve) => {
+        if (gone.server.listening) gone.server.close();
+        gone.server.closeAllConnections();
         server.closeAllConnections();
         server.close(() => resolve());
       }),

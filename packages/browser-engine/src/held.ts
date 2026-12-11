@@ -43,6 +43,8 @@ interface Holding {
   readonly form: HeldForm;
   readonly page: WebContents;
   readonly request: number;
+  /** The address the form goes to, whose site alone Send it lets it go to. */
+  readonly url: string;
   /** The frame that sent it, by its frame tree node, found again when it must stop. */
   readonly frame: number | undefined;
   readonly answer: Answer;
@@ -54,8 +56,8 @@ const held = new Map<string, Holding>();
 const heldRequests = new Map<number, Holding>();
 // The form each tab holds, by the id of the tab's page.
 const heldIn = new Map<number, Holding>();
-// The requests Send it let go: a redirect brings one back to onBeforeRequest, where it passes, and
-// each waits for its site's answer, which tells that the form was sent.
+// The requests Send it let go: a redirect brings one back to onBeforeRequest, where it passes while
+// it stays on its site, and each waits for its site's answer, which tells that the form was sent.
 const released = new Set<number>();
 const sending = new Map<number, Holding>();
 // The requests Send it let go that a site moved on, so a site had them though the next one fails.
@@ -71,8 +73,40 @@ function siteOf(url: string): string {
   return host === undefined || host === "" ? url : host;
 }
 
-/** Whether the request `request` is one Send it let go, which the guard weighs no more. */
-export const passes = (request: number): boolean => released.has(request);
+/**
+ * Whether `to` is on the site of `from`, its host and port, by the same scheme or from http to
+ * https, as Chromium's own move to https goes.
+ */
+function sameSite(from: string, to: string): boolean {
+  const before = URL.parse(from);
+  const after = URL.parse(to);
+  if (before === null || after === null || before.host !== after.host) return false;
+  if (before.protocol === after.protocol) return true;
+  return before.protocol === "http:" && after.protocol === "https:";
+}
+
+/**
+ * Whether the request `request`, now going to `url`, is one Send it let go, which the guard weighs
+ * no more while it goes to the site it was let go to.
+ */
+export function passes(request: number, url: string): boolean {
+  const holding = sending.get(request);
+  return released.has(request) && holding !== undefined && sameSite(holding.url, url);
+}
+
+/**
+ * Whether the request `request` is one Send it let go that its site moved to another site. That
+ * site had the form, so its line ends sent, and the guard weighs the request again as a new form.
+ */
+export function movedOff(request: number): boolean {
+  if (!released.has(request)) return false;
+  const holding = sending.get(request);
+  released.delete(request);
+  movedOn.delete(request);
+  sending.delete(request);
+  holding?.watch.ended(holding.form, "sent");
+  return true;
+}
 
 /** Whether `page` shows no page: a tab a page opened only to send the form it holds. */
 const showsNothing = (page: WebContents): boolean => !page.isDestroyed() && page.getURL() === "";
@@ -137,7 +171,7 @@ export function holdForm(
   const frame = details.frame?.frameTreeNodeId;
   const replaced = replace(page, frame) ?? lapsedIn(page);
   const form = { id: randomUUID(), tab: page.id, site: siteOf(details.url) };
-  const holding = { form, page, request: details.id, frame, answer, watch };
+  const holding = { form, page, request: details.id, url: details.url, frame, answer, watch };
   held.set(form.id, holding);
   heldRequests.set(details.id, holding);
   heldIn.set(page.id, holding);
