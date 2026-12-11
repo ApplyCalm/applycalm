@@ -150,11 +150,22 @@ function place(event: Event, item: DownloadItem, from: WebContents): void {
   if (placed === undefined) return;
   const { came, ended } = placed;
   item.setSavePath(placed.path);
-  // One the network broke off waits for a resume that never comes, so it is cancelled.
-  item.on("updated", (_updated, state) =>
-    state === "interrupted" ? item.cancel() : came(item.getReceivedBytes()),
-  );
-  item.once("done", (_done, state) => ended(state === "completed", item.getReceivedBytes()));
+  // Its place hears of its end once: at once for one the network broke off, which waits for a
+  // resume that never comes and so is cancelled, and otherwise when Chromium ends it.
+  let over = false;
+  const end = (completed: boolean) => {
+    if (over) return;
+    over = true;
+    ended(completed, item.getReceivedBytes());
+  };
+  item.on("updated", (_updated, state) => {
+    if (state !== "interrupted") came(item.getReceivedBytes());
+    else {
+      end(false);
+      item.cancel();
+    }
+  });
+  item.once("done", (_done, state) => end(state === "completed"));
 }
 
 // For each frame that a page of another tab sent somewhere, by the frame's id, that page and the

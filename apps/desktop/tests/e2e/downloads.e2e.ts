@@ -216,6 +216,28 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+void test(
+  "a download the network broke off is cancelled, noted as not saved, and nothing is left coming",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("downloads-broken");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await siteCard(page, say, FORM);
+      await openInTab(page, say, new URL("/broken.bin", LINK).href);
+      await feedLine(page, say("feed.notDownloaded"), "broken.bin");
+      assert.deepEqual(await untilDownloads(page, 1), [{ file: "broken.bin", kept: false }]);
+      assert.deepEqual(Object.values(keptIn(userData)), [[]]);
+      assert.deepEqual(stillComing(userData), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 const NAVIGATE = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 const RECORD = { name: "ac_job_record", arguments: JOB };
 

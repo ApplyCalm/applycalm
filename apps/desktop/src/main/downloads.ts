@@ -4,7 +4,7 @@
 // Limits keep what a page's downloads take of the disk bounded: each file's bytes, how many come
 // at once, and how many an application's pages start in one launch, and its folder's room.
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statfsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ComingDownload, PlaceDownload } from "@applycalm/browser-engine/tab";
@@ -87,8 +87,11 @@ async function note(options: DownloadOptions, application: number, download: Dow
   options.changed(application);
 }
 
-/** Keeps a download in its application's folder when it came whole and has room there. */
-async function kept(options: Placing, came: Came): Promise<Download> {
+/**
+ * Keeps a download in its application's folder when it came whole and has room there, with the
+ * `owed` bytes the downloads still coming may yet take.
+ */
+async function kept(options: Placing, came: Came, owed: () => number): Promise<Download> {
   const { application, path, name } = came;
   if (!came.completed || came.why !== undefined) return notKept(name, came.why);
   // Before its job is recorded, the application has no folder to keep the file in.
@@ -96,7 +99,7 @@ async function kept(options: Placing, came: Came): Promise<Download> {
   if (dir === null) return notKept(name);
   const target = join(options.folder, dir);
   try {
-    const full = await noRoom(path, target, options.limits.room);
+    const full = await noRoom(path, target, options.limits.room, owed());
     if (full !== undefined) return notKept(name, full);
     return { file: await keepDownload(path, target, name), kept: true };
   } catch {
@@ -109,26 +112,61 @@ async function kept(options: Placing, came: Came): Promise<Download> {
  * Keeps a download that came whole in its application's folder, and notes it either way, once
  * nothing of it is left coming.
  */
-async function keep(options: Placing, came: Came): Promise<void> {
+async function keep(options: Placing, came: Came, owed: () => number): Promise<void> {
   let download: Download;
   try {
-    download = await kept(options, came);
+    download = await kept(options, came, owed);
   } finally {
     await rm(came.path, { force: true });
   }
   await note(options, came.application, download);
 }
 
-/** One download that is still coming, and why a limit stopped it, once one did. */
+/** One download that is still coming, the bytes of it that came, and why a limit stopped it. */
 interface Coming {
   readonly stop: () => void;
+  bytes: number;
   why: DownloadWhy | undefined;
 }
 
-/** Stops `coming` for `why`, once. */
-function stopFor(coming: Coming, why: DownloadWhy): void {
+/** The bytes the downloads in `coming` may yet take before each reaches `fileBytes`. */
+const owedBy = (coming: readonly Coming[], fileBytes: number): number =>
+  coming.reduce((sum, { bytes }) => sum + Math.max(0, fileBytes - bytes), 0);
+
+/** The bytes free on the disk of `downloading`, which it makes first, or none when it cannot. */
+function diskFree(downloading: string): number | undefined {
+  try {
+    mkdirSync(downloading, { recursive: true });
+    const { bavail, bsize } = statfsSync(downloading);
+    return bavail * bsize;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Runs each keep once the one before it has ended, so each reads the folder's room after the
+ * copy before it. A keep that fails still reaches the app's error log, as nothing awaits it.
+ */
+function oneKeepAtATime(): (step: () => Promise<void>) => void {
+  let last: Promise<void> = Promise.resolve();
+  return (step) => {
+    const turn = last.then(step);
+    last = new Promise((next) => {
+      void turn.finally(next);
+    });
+  };
+}
+
+/**
+ * Stops `coming` for `why`, once. It leaves those coming now at once, though its end comes
+ * later, so it neither counts against the disk nor makes a newer download stop another.
+ */
+function stopFor(comingNow: Coming[], coming: Coming, why: DownloadWhy): void {
   if (coming.why !== undefined) return;
   coming.why = why;
+  const at = comingNow.indexOf(coming);
+  if (at !== -1) comingNow.splice(at, 1);
   coming.stop();
 }
 
@@ -158,9 +196,10 @@ function startsAnother(
 export function placeDownloads(given: DownloadOptions): PlaceDownload {
   const options: Placing = { ...given, limits: given.limits ?? DOWNLOAD_LIMITS };
   const downloading = downloadingIn(options.folder);
-  const { fileBytes, atOnce } = options.limits;
+  const { fileBytes, atOnce, room } = options.limits;
   const started = new Map<number, number>();
   const comingNow: Coming[] = [];
+  const inTurn = oneKeepAtATime();
   return (download) => {
     const application = options.tabUser(download.tabId);
     if (application === undefined) return undefined;
@@ -170,30 +209,32 @@ export function placeDownloads(given: DownloadOptions): PlaceDownload {
       void note(options, application, notKept(name, "tooLarge"));
       return undefined;
     }
-    try {
-      mkdirSync(downloading, { recursive: true });
-    } catch {
-      // With no place to come into, the download is cancelled, and the feed says it was not saved.
-      void note(options, application, notKept(name));
+    const free = diskFree(downloading);
+    // The oldest, which a newer download stops, no longer counts against the disk.
+    const staying = comingNow.length >= atOnce ? comingNow.slice(1) : comingNow;
+    if (free === undefined || free - owedBy(staying, fileBytes) - fileBytes < room.free) {
+      // With no place to come into, the feed says the download was not saved.
+      void note(options, application, notKept(name, free === undefined ? undefined : "disk"));
       return undefined;
     }
-    // A stopped download leaves the count at once, though its end comes later.
-    const oldest = comingNow.length >= atOnce ? comingNow.shift() : undefined;
-    if (oldest !== undefined) stopFor(oldest, "displaced");
-    const coming: Coming = { stop: download.stop, why: undefined };
+    const oldest = comingNow.length >= atOnce ? comingNow[0] : undefined;
+    if (oldest !== undefined) stopFor(comingNow, oldest, "displaced");
+    const coming: Coming = { stop: download.stop, bytes: 0, why: undefined };
     comingNow.push(coming);
     const path = join(downloading, randomUUID());
     return {
       path,
       came: (bytes) => {
-        if (bytes > fileBytes) stopFor(coming, "tooLarge");
+        coming.bytes = bytes;
+        if (bytes > fileBytes) stopFor(comingNow, coming, "tooLarge");
       },
       ended: (completed, bytes) => {
         const at = comingNow.indexOf(coming);
         if (at !== -1) comingNow.splice(at, 1);
         // A file can come whole between two reports of its progress.
         const why = coming.why ?? (bytes > fileBytes ? "tooLarge" : undefined);
-        void keep(options, { application, path, name, completed, why });
+        const came = { application, path, name, completed, why };
+        inTurn(() => keep(options, came, () => owedBy(comingNow, fileBytes)));
       },
     };
   };
