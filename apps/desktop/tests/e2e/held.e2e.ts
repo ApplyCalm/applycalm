@@ -61,6 +61,10 @@ const readSeen = Schema.decodeUnknownSync(
     pressedMovedNowhere: Moved,
     movedThenGone: Schema.Struct({ end: Schema.String }),
     closedOnItsWay: Schema.Struct({ end: Schema.String }),
+    movedBackToHttp: Schema.Struct({
+      backToHttp: Schema.Array(Schema.Boolean),
+      withinHttp: Schema.Array(Schema.Boolean),
+    }),
   }),
 );
 type Seen = ReturnType<typeof readSeen>;
@@ -217,6 +221,13 @@ void test("a form Send it let go that its site had and moved on within the site,
 
 void test("a form Send it let go whose tab closes before its site answers ends with no answer", () => {
   assert.equal(seen().closedOnItsWay.end, "noAnswer");
+});
+
+void test("a form Send it let go that its site moves to https goes back to http only on a Send it", () => {
+  assert.deepEqual(seen().movedBackToHttp, {
+    backToHttp: [true, false],
+    withinHttp: [true, true],
+  });
 });
 
 void test("only the forms Send it let go reached the server", () => {
