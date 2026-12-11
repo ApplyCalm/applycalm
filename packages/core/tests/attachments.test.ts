@@ -151,16 +151,16 @@ void test("a picture whose file cannot be written leaves no message and no file 
     assert.deepEqual(filesIn(dir), ["1.png", "2.png"]);
   }));
 
-void test("a message's pictures are kept with the store held for no turn of the event loop", () =>
+void test("a message's pictures are kept with the store held for no turn of the event loop or a fiber", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
     const sent = [
       { name: "first.png", bytes: png() },
       { name: "second.png", bytes: png() },
     ];
-    const { kept, writes, failed } = await keptAlongside(folder, application, ASKS, sent);
-    assert.deepEqual(failed, []);
-    assert.ok(kept && writes > 0);
+    const { kept, loop, fiber } = await keptAlongside(folder, application, ASKS, sent);
+    assert.deepEqual([...loop.failed, ...fiber.failed], []);
+    assert.ok(kept && loop.writes > 0 && fiber.writes > 0);
     assert.deepEqual(filesIn(stored(folder, application)), ["1.png", "2.png"]);
   }));
 
@@ -174,9 +174,9 @@ void test("a picture whose file cannot be written is undone with the store held 
       { name: "first.png", bytes: png() },
       { name: "second.png", bytes: png() },
     ];
-    const { kept, writes, failed } = await keptAlongside(folder, application, ASKS, sent);
-    assert.deepEqual(failed, []);
-    assert.ok(!kept && writes > 0);
+    const { kept, loop, fiber } = await keptAlongside(folder, application, ASKS, sent);
+    assert.deepEqual([...loop.failed, ...fiber.failed], []);
+    assert.ok(!kept && loop.writes > 0 && fiber.writes > 0);
     assert.deepEqual(filesIn(dir), []);
   }));
 
