@@ -59,11 +59,13 @@ async function sentOff(reader: PageReader, tab: WebContents, page: string) {
   await loaded(tab);
   bounced.push(await move(new URL("/employer-bounces-late", page).href));
   await loaded(tab);
+  // The time it did not note led off the public web, where the tab stays for the person.
+  const lateOn = new URL(tab.getURL()).hostname;
   // A page reached through as many redirects as one load may follow, whose script sends the tab
   // through as many more, is opened.
   const hops = await move(new URL("/redirects/19/employer-hops", page).href);
   const hopped = "opened" in hops ? new URL(hops.opened.address).pathname : hops;
-  return { moved, failedRead, keptOn, bounced, hopped };
+  return { moved, failedRead, keptOn, bounced, lateOn, hopped };
 }
 
 /** What the agent got for each try, and the page the tab shows after the move sent on. */
