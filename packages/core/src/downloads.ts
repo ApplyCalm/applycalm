@@ -103,19 +103,21 @@ async function heldIn(into: string): Promise<{ readonly files: number; readonly 
 /**
  * Why the `downloads` folder of the application's `folder` has no room for the downloaded file
  * `staged`: it is "full" when its files or their bytes would pass `room`, and "disk" when the
- * copy would leave the disk less than `room.free`. Undefined when it has room.
+ * copy, with the `owed` bytes the downloads still coming may yet take, would leave the disk less
+ * than `room.free`. Undefined when it has room.
  */
 export async function noRoom(
   staged: string,
   folder: string,
   room: Room,
+  owed = 0,
 ): Promise<"full" | "disk" | undefined> {
   const { size } = await stat(staged);
   const held = await heldIn(join(folder, "downloads"));
   if (held.files >= room.files || held.bytes + size > room.bytes) return "full";
   // The staged file shares the workspace's disk with the application's folder.
   const disk = await statfs(staged);
-  return disk.bavail * disk.bsize - size < room.free ? "disk" : undefined;
+  return disk.bavail * disk.bsize - size - owed < room.free ? "disk" : undefined;
 }
 
 /**

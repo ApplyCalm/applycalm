@@ -155,6 +155,20 @@ void test("a download past the number that may come at once stops the oldest, wh
   }
 });
 
+void test("a download stopped for its size no longer counts among those that may come at once", async () => {
+  const run = await setUp(LIMITS);
+  try {
+    placed(run.place("first.pdf"));
+    const second = placed(run.place("second.pdf"));
+    second.came(11);
+    // Its end comes later, and the newer one stops none meanwhile.
+    placed(run.place("third.pdf"));
+    assert.deepEqual(run.stopped, ["second.pdf"]);
+  } finally {
+    run.close();
+  }
+});
+
 void test("past the number an application may start, one line says so and the rest start nothing", async () => {
   const run = await setUp({ ...LIMITS, aLaunch: 1 });
   try {
@@ -187,6 +201,43 @@ void test("a download the application's downloads folder has no room for is not 
       { file: "second.pdf", kept: false, why: "full" },
     ]);
     assert.equal(existsSync(second.path), false);
+  } finally {
+    run.close();
+  }
+});
+
+void test("downloads that end together are kept one at a time, so the folder's room holds", async () => {
+  const run = await setUp({ ...LIMITS, room: { files: 1, bytes: 100, free: 0 } });
+  try {
+    const first = placed(run.place("first.pdf"));
+    const second = placed(run.place("second.pdf"));
+    cameWhole(first, 3);
+    cameWhole(second, 3);
+    assert.deepEqual(await run.noted(2), [
+      { file: "first.pdf", kept: true, why: undefined },
+      { file: "second.pdf", kept: false, why: "full" },
+    ]);
+  } finally {
+    run.close();
+  }
+});
+
+// Sizes far past any disk keep each answer the same, whatever the disk holds as the test runs.
+const PETABYTE = 1e15;
+
+void test("a download that could leave the disk under its free room as it comes is not placed", async () => {
+  const room = { files: 10, bytes: 100, free: -2.5 * PETABYTE };
+  const run = await setUp({ ...LIMITS, fileBytes: PETABYTE, atOnce: 3, room });
+  try {
+    const first = placed(run.place("first.bin"));
+    placed(run.place("second.bin"));
+    // Two still coming may yet take two petabytes, so a third would pass the room.
+    assert.equal(run.place("third.bin"), undefined);
+    // What has come of one no longer counts against the disk.
+    first.came(0.9 * PETABYTE);
+    placed(run.place("fourth.bin"));
+    assert.deepEqual(await run.noted(1), [{ file: "third.bin", kept: false, why: "disk" }]);
+    assert.deepEqual(run.stopped, []);
   } finally {
     run.close();
   }
