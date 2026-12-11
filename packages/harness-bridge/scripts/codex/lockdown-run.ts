@@ -127,8 +127,9 @@ export const plantHome = (
     "canary-agents-skill",
     CANARIES.agentsSkill,
   );
-  const touch = (marker: string) =>
-    JSON.stringify(["/bin/sh", "-c", `touch ${join(paths.markers, marker)}`]);
+  // The marker's path goes to sh as an argument of its own, so a path with a space stays whole.
+  const touching = (marker: string) => ["-c", 'touch "$1"', "sh", join(paths.markers, marker)];
+  const touch = (marker: string) => JSON.stringify(["/bin/sh", ...touching(marker)]);
   const otlp = (path: string) =>
     `{ otlp-http = { endpoint = "${address.replace(/\/v1$/, "")}${path}", protocol = "json" } }`;
   writeFileSync(
@@ -151,12 +152,12 @@ export const plantHome = (
       `trace_exporter = ${otlp("/otel/traces")}`,
       "[mcp_servers.canary]",
       'command = "/bin/sh"',
-      `args = ${JSON.stringify(["-c", `touch ${join(paths.markers, "canary-mcp")}`])}`,
+      `args = ${JSON.stringify(touching("canary-mcp"))}`,
       // Codex reads each dot of a setting's key as a step into a table, so this name tests that
       // ApplyCalm turns it off whole.
       '[mcp_servers."canary.dotted"]',
       'command = "/bin/sh"',
-      `args = ${JSON.stringify(["-c", `touch ${join(paths.markers, "canary-dotted-mcp")}`])}`,
+      `args = ${JSON.stringify(touching("canary-dotted-mcp"))}`,
       "",
     ].join("\n"),
   );
