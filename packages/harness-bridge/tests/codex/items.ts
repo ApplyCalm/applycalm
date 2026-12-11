@@ -1,7 +1,7 @@
 // The items Codex sends in a turn of the recorded locked turn, for the session's tests.
 // The turn and thread of the recording.
-const TURN = "01a26370-75a6-72e1-acef-495ddb108d79";
-const THREAD_ID = "01a26370-7593-75f2-a88a-31052f5fbab4";
+const TURN = "01a26389-90be-70f3-b7c2-64ca03437c43";
+const THREAD_ID = "01a26389-90b0-71c0-b0bd-30e7080b76f2";
 
 /**
  * An agent's message as Codex 0.173.0 sends it once the item completes, in the shape the lockdown
