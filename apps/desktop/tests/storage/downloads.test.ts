@@ -1,0 +1,208 @@
+// What a page's downloads may take of the disk (ARCHITECTURE §4.5), with small limits, on a real
+// workspace: the tab's part is played by calls such as Chromium's progress and end make.
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import type { ComingDownload, DownloadPlace } from "@applycalm/browser-engine/tab";
+import { addApplication, type NewApplication, recordJob } from "@applycalm/core/applications";
+import { runsOf, startRun } from "@applycalm/core/runs";
+import { type DownloadLimits, placeDownloads } from "../../src/main/downloads.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+
+const LIMITS: DownloadLimits = {
+  fileBytes: 10,
+  atOnce: 2,
+  aLaunch: 10,
+  room: { files: 10, bytes: 100, free: 0 },
+};
+
+// Made-up data only (AGENTS.md, rule 8).
+const JOB = { company: "Orchard Lane", role: "Support Engineer", description: "A posting." };
+const APPLICATION: NewApplication = {
+  company: null,
+  roleTitle: null,
+  location: null,
+  sourceUrl: "https://jobs.example.com/orchard-lane/support",
+  status: "in_progress",
+};
+
+interface Noted {
+  readonly file: string;
+  readonly kept: boolean;
+  readonly why: string | undefined;
+}
+
+/** A workspace with one application whose job is recorded, and its downloads' placement. */
+async function setUp(limits: DownloadLimits) {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-downloads-")));
+  const opened = openWorkspace(folder);
+  let calls = 0;
+  // Counts the work each placement starts, so a test sees at once that none was started.
+  const workspace: Workspace = (effect) => {
+    calls += 1;
+    return opened(effect);
+  };
+  const application = await opened(addApplication(APPLICATION));
+  await opened(recordJob(folder, application, JOB));
+  await opened(startRun(application, "codex"));
+  let seen = 0;
+  const waits: { readonly count: number; readonly resolve: () => void }[] = [];
+  const changed = () => {
+    seen += 1;
+    for (const wait of waits) if (seen >= wait.count) wait.resolve();
+  };
+  const place = placeDownloads({ workspace, folder, tabUser: () => application, changed, limits });
+  const stopped: string[] = [];
+  return {
+    folder,
+    stopped,
+    calls: () => calls,
+    /** Places a download of `name` that declared `total` bytes, or none. */
+    place: (name: string, total = 0): DownloadPlace | undefined => {
+      const coming: ComingDownload = { name, tabId: 1, total, stop: () => stopped.push(name) };
+      return place(coming);
+    },
+    /** The downloads noted on the run once `count` notes were written. */
+    noted: async (count: number): Promise<Noted[]> => {
+      if (seen < count) await new Promise<void>((resolve) => waits.push({ count, resolve }));
+      const runs = await opened(runsOf(application));
+      return runs
+        .flatMap((run) => run.events)
+        .flatMap((event) => (event.kind === "download" ? [event] : []))
+        .map(({ file, kept, why }) => ({ file, kept, why }))
+        .toSorted((one, other) => one.file.localeCompare(other.file));
+    },
+    close: () => rmSync(folder, { recursive: true, force: true }),
+  };
+}
+
+/** The place, which the test expects there to be. */
+function placed(place: DownloadPlace | undefined): DownloadPlace {
+  if (place === undefined) throw new Error("The download was not placed");
+  return place;
+}
+
+/** Writes `bytes` bytes where the download comes, as Chromium does, and ends it. */
+function cameWhole(place: DownloadPlace, bytes: number): void {
+  writeFileSync(place.path, "x".repeat(bytes));
+  place.ended(true, bytes);
+}
+
+void test("a file that declares more than the limit is not placed, and the feed says it is too large", async () => {
+  const run = await setUp(LIMITS);
+  try {
+    assert.equal(run.place("video.mp4", 11), undefined);
+    assert.deepEqual(await run.noted(1), [{ file: "video.mp4", kept: false, why: "tooLarge" }]);
+    assert.deepEqual(run.stopped, []);
+  } finally {
+    run.close();
+  }
+});
+
+void test("a file that comes past the limit is stopped once, and one that came whole past it is not kept", async () => {
+  const run = await setUp(LIMITS);
+  try {
+    const stream = placed(run.place("stream.bin"));
+    stream.came(5);
+    stream.came(11);
+    stream.came(12);
+    assert.deepEqual(run.stopped, ["stream.bin"]);
+    writeFileSync(stream.path, "x".repeat(12));
+    stream.ended(false, 12);
+    // A file can come whole between two reports of its progress.
+    const fast = placed(run.place("fast.bin"));
+    cameWhole(fast, 11);
+    const small = placed(run.place("small.pdf"));
+    cameWhole(small, 10);
+    assert.deepEqual(await run.noted(3), [
+      { file: "fast.bin", kept: false, why: "tooLarge" },
+      { file: "small.pdf", kept: true, why: undefined },
+      { file: "stream.bin", kept: false, why: "tooLarge" },
+    ]);
+    assert.deepEqual(run.stopped, ["stream.bin"]);
+    for (const { path } of [stream, fast, small]) assert.equal(existsSync(path), false);
+  } finally {
+    run.close();
+  }
+});
+
+void test("a download past the number that may come at once stops the oldest, which the feed names", async () => {
+  const run = await setUp(LIMITS);
+  try {
+    const one = placed(run.place("one.pdf"));
+    const two = placed(run.place("two.pdf"));
+    assert.deepEqual(run.stopped, []);
+    const three = placed(run.place("three.pdf"));
+    assert.deepEqual(run.stopped, ["one.pdf"]);
+    // A stopped download no longer counts, though its end comes later, so the next stops the one
+    // after it.
+    const four = placed(run.place("four.pdf"));
+    assert.deepEqual(run.stopped, ["one.pdf", "two.pdf"]);
+    one.ended(false, 0);
+    two.ended(false, 0);
+    cameWhole(three, 3);
+    cameWhole(four, 4);
+    assert.deepEqual(await run.noted(4), [
+      { file: "four.pdf", kept: true, why: undefined },
+      { file: "one.pdf", kept: false, why: "displaced" },
+      { file: "three.pdf", kept: true, why: undefined },
+      { file: "two.pdf", kept: false, why: "displaced" },
+    ]);
+  } finally {
+    run.close();
+  }
+});
+
+void test("past the number an application may start, one line says so and the rest start nothing", async () => {
+  const run = await setUp({ ...LIMITS, aLaunch: 1 });
+  try {
+    cameWhole(placed(run.place("first.pdf")), 3);
+    const before = run.calls();
+    assert.equal(run.place("second.pdf"), undefined);
+    assert.equal(run.calls(), before + 1);
+    assert.equal(run.place("third.pdf", 11), undefined);
+    assert.equal(run.place("fourth.pdf"), undefined);
+    assert.equal(run.calls(), before + 1);
+    assert.deepEqual(await run.noted(2), [
+      { file: "first.pdf", kept: true, why: undefined },
+      { file: "second.pdf", kept: false, why: "tooMany" },
+    ]);
+    assert.deepEqual(run.stopped, []);
+  } finally {
+    run.close();
+  }
+});
+
+void test("a download the application's downloads folder has no room for is not kept, and the feed says so", async () => {
+  const run = await setUp({ ...LIMITS, room: { files: 1, bytes: 100, free: 0 } });
+  try {
+    cameWhole(placed(run.place("first.pdf")), 3);
+    await run.noted(1);
+    const second = placed(run.place("second.pdf"));
+    cameWhole(second, 3);
+    assert.deepEqual(await run.noted(2), [
+      { file: "first.pdf", kept: true, why: undefined },
+      { file: "second.pdf", kept: false, why: "full" },
+    ]);
+    assert.equal(existsSync(second.path), false);
+  } finally {
+    run.close();
+  }
+});
+
+void test("a download whose folder cannot be read is noted as not saved, and nothing is left", async () => {
+  const run = await setUp(LIMITS);
+  try {
+    // A file where the application's downloads folder belongs.
+    const [dir] = readdirSync(join(run.folder, "applications"));
+    writeFileSync(join(run.folder, "applications", dir ?? "", "downloads"), "");
+    const blocked = placed(run.place("blocked.pdf"));
+    cameWhole(blocked, 3);
+    assert.deepEqual(await run.noted(1), [{ file: "blocked.pdf", kept: false, why: undefined }]);
+    assert.equal(existsSync(blocked.path), false);
+  } finally {
+    run.close();
+  }
+});

@@ -5,6 +5,14 @@ import { Schema } from "effect";
 /** A step of the agent's that the feed names. A search turn's is the posting it found (§5). */
 export const RunStep = Schema.Literals(["foundJob", "openedJob", "readJob", "foundApplyPage"]);
 
+/**
+ * Why a page's download was not kept: it was over the size one file may have, a newer one stopped
+ * it as more came at once than may, the application's downloads folder or the disk had no room
+ * for it, or the application's pages started more than may in one launch (ARCHITECTURE §4.5).
+ */
+export const DownloadWhy = Schema.Literals(["tooLarge", "displaced", "full", "disk", "tooMany"]);
+export type DownloadWhy = typeof DownloadWhy.Type;
+
 const Step = Schema.Struct({
   kind: Schema.Literal("step"),
   step: RunStep,
@@ -213,12 +221,14 @@ export const RunEvent = Schema.Union([
   Schema.Struct({ ...AsksProvider.fields, ...at }),
   /**
    * A file a page in the tab downloaded, by the agent's act or the person's: the name it was kept
-   * under in the application's `downloads` folder, or the page's name for it when it was not kept.
+   * under in the application's `downloads` folder, or the page's name for it when it was not kept,
+   * with why when a limit stopped it.
    */
   Schema.Struct({
     kind: Schema.Literal("download"),
     file: Schema.String,
     kept: Schema.Boolean,
+    why: Schema.optionalKey(DownloadWhy),
     ...at,
   }),
   /**

@@ -157,8 +157,14 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   if (event.kind === "handoff") return handoffNotes(event, view);
   if (event.kind === "question") return [questionCard(event)];
   if (event.kind === "held") return [heldLine(event, view)];
-  if (event.kind === "download")
-    return [{ kind: "download", at, file: event.file, kept: event.kept }];
+  if (event.kind === "download") {
+    const { file, kept, why } = event;
+    return [
+      why === undefined
+        ? { kind: "download", at, file, kept }
+        : { kind: "download", at, file, kept, why },
+    ];
+  }
   if (event.kind === "pack")
     return [{ kind: "pack", at, file: event.file, answers: event.answers, note: event.note }];
   if (event.kind === "emailDraft")

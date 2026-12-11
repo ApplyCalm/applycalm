@@ -1,11 +1,12 @@
 // The files a page in the person's tab downloads, which go into the application's `downloads`
 // folder and which the feed names (ARCHITECTURE §4.5). Uploads never read from that folder.
 import { constants } from "node:fs";
-import { type FileHandle, mkdir, open, rm } from "node:fs/promises";
+import { type FileHandle, lstat, mkdir, open, readdir, rm, stat, statfs } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { PRIVATE_FILE_MODE } from "./private-file.ts";
+import type { DownloadWhy } from "./run-events.ts";
 import { append, runsOf } from "./runs.ts";
 
 /** The name a page gave a file, as a name in the downloads folder: its last part only. */
@@ -82,10 +83,49 @@ export async function keepDownload(staged: string, folder: string, name: string)
   throw new Error(`Every name for ${kept} in the downloads folder is taken.`);
 }
 
-/** A file a page downloaded: the name it was kept under, or the page's name when it was not kept. */
+/** What an application's downloads folder may hold, and what the disk keeps free, in bytes. */
+export interface Room {
+  readonly files: number;
+  readonly bytes: number;
+  readonly free: number;
+}
+
+/** How many files the `downloads` folder `into` holds and their bytes, none when it is missing. */
+async function heldIn(into: string): Promise<{ readonly files: number; readonly bytes: number }> {
+  const names = await readdir(into).catch((cause: unknown) => {
+    if (cause instanceof Error && "code" in cause && cause.code === "ENOENT") return [];
+    throw cause;
+  });
+  const sizes = await Promise.all(names.map(async (name) => (await lstat(join(into, name))).size));
+  return { files: names.length, bytes: sizes.reduce((sum, size) => sum + size, 0) };
+}
+
+/**
+ * Why the `downloads` folder of the application's `folder` has no room for the downloaded file
+ * `staged`: it is "full" when its files or their bytes would pass `room`, and "disk" when the
+ * copy would leave the disk less than `room.free`. Undefined when it has room.
+ */
+export async function noRoom(
+  staged: string,
+  folder: string,
+  room: Room,
+): Promise<"full" | "disk" | undefined> {
+  const { size } = await stat(staged);
+  const held = await heldIn(join(folder, "downloads"));
+  if (held.files >= room.files || held.bytes + size > room.bytes) return "full";
+  // The staged file shares the workspace's disk with the application's folder.
+  const disk = await statfs(staged);
+  return disk.bavail * disk.bsize - size < room.free ? "disk" : undefined;
+}
+
+/**
+ * A file a page downloaded: the name it was kept under, or the page's name when it was not kept,
+ * with why when a limit stopped it.
+ */
 export interface Download {
   readonly file: string;
   readonly kept: boolean;
+  readonly why?: DownloadWhy;
 }
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
