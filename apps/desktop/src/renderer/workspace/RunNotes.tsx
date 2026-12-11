@@ -20,6 +20,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     codexVersion: t("run.ended.codexVersion"),
     signedOut: t("run.ended.signedOut"),
     serverName: t("run.ended.serverName"),
+    homeChanged: t("run.ended.homeChanged"),
     stopped: t("run.ended.stopped"),
     byPerson: t("run.ended.byPerson"),
     noCv: t("run.ended.noCv"),

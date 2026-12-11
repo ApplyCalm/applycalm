@@ -33,7 +33,8 @@ export const RunEventInput = Schema.Union([Step, Said, OwnSetup, AgentUsed]);
 export type RunEventInput = typeof RunEventInput.Type;
 
 /**
- * Why a run ended before its work was done: Codex would not run or stopped, the person's Stop, the
+ * Why a run ended before its work was done: Codex would not run, as in an account's home that
+ * changed since it was added (ARCHITECTURE §3.4), or stopped, the person's Stop, the
  * person's Take control of the tab while the agent filled (ARCHITECTURE §4.3), or the job's
  * posting closed before the person applied (§6.3). A search turn ends so when it named no page
  * one of its searches listed, or when its searches listed no page at all (§5).
@@ -43,6 +44,7 @@ export const RunEndReason = Schema.Literals([
   "codexVersion",
   "signedOut",
   "serverName",
+  "homeChanged",
   "stopped",
   "byPerson",
   "tookControl",
