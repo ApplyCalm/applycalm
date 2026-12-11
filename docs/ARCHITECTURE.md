@@ -572,7 +572,7 @@ ApplyCalm follows each job's posting, as T3 Code follows a pull request, and the
 - **When.** When the user opens the application, and once a day while ApplyCalm runs.
 - **How.** The playbook of the job's system says what a closed posting answers, in its `posting_closed` field ([ATS_PLAYBOOKS](./ATS_PLAYBOOKS.md)). A site with no playbook counts as closed when the job's address answers 404 or 410. Any other answer leaves the state as it was.
 - **What it sends.** One request for the job's address, with no cookies and no personal data. The browser's profile is not used.
-- **Where it never looks.** A posting whose address is not on the web stays `unchecked`.
+- **Where it never looks.** A posting whose address is not on the public web gets no request and stays as it was: one on this computer or the person's own network, written as one or by a name that resolves to one, as §4.4 judges the agent's pages. The request connects only to an address that lookup passed, so a name that answers otherwise a second time is not followed.
 - **What changes.** Before the user applied, a closed posting marks the application **Posting closed**, settles its thread and stops the agent. After, `posting_closed_at` records the day and the status stays.
 
 ---
