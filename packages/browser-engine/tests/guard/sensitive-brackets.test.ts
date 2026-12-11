@@ -282,7 +282,7 @@ void test("a group padded with many marks is read about as fast as a group of as
 });
 
 void test("a pile of combining marks split by invisible marks is read about as fast as as many letters", () => {
-  const pile = `ب${"َّ".repeat(4_000)}`;
+  const pile = `ب${"\u0651\u2060\u064E\u2060".repeat(4_000)}`;
   const letters = "ب".repeat(16_000);
   assert.ok(
     timeOf(named("Number", { groups: [`Notes: ${pile}`] })) <
