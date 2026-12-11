@@ -87,7 +87,7 @@ export interface TurnScope {
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
   /**
    * A fill turn's site, read at each of its moves: the turn holds the profile, so its tab opens the
-   * job link, the form the person confirmed and pages on the hosts they confirmed (ARCHITECTURE §4.4).
+   * job link, the form the person confirmed and pages on the sites they confirmed (ARCHITECTURE §4.4).
    */
   readonly fillSite?: () => Promise<Filling>;
 }

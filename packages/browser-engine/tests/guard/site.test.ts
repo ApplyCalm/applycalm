@@ -92,6 +92,7 @@ void test("a name and password before the host leave the site as the host's", ()
 
 void test("an http card with its scheme's own port written is the card without it", () => {
   const card = "http://apply.orchard-lane.example:80/jobs/12/apply";
+  assert.equal(onConfirmedSite("http://apply.orchard-lane.example/x", [card]), true);
   assert.equal(onConfirmedSite("https://apply.orchard-lane.example/x", [card]), true);
   assert.equal(onConfirmedSite("https://apply.orchard-lane.example:80/x", [card]), false);
 });

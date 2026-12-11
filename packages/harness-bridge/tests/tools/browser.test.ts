@@ -2,7 +2,7 @@
 // one that does not (ARCHITECTURE §4.4).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actRefusal } from "../../src/tools/browser.ts";
+import { actHandoff, actRefusal } from "../../src/tools/browser.ts";
 
 void test("a field only the person fills names ac_handoff only to a turn that has it", () => {
   assert.match(actRefusal("sensitive_field", true), /call ac_handoff with sensitive_field/);
@@ -13,6 +13,16 @@ void test("a field only the person fills names ac_handoff only to a turn that ha
   );
   assert.doesNotMatch(actRefusal("sensitive_field", false), /ac_handoff/);
   assert.equal(actRefusal("drawn_list", false), actRefusal("drawn_list", true));
+});
+
+// A fill turn has no site card to ask with, so an act on a site the person has not confirmed
+// hands the tab over, as a move there does (ARCHITECTURE §4.4).
+void test("an act given to the person names ac_handoff only to a turn that has it", () => {
+  assert.match(actHandoff("site_not_confirmed", true), /Call ac_handoff with site_not_confirmed/);
+  assert.match(actHandoff("site_not_confirmed", true), /end your turn/);
+  assert.doesNotMatch(actHandoff("site_not_confirmed", false), /ac_handoff/);
+  assert.match(actHandoff("button_needs_human", true), /Call ac_handoff with button_needs_human/);
+  assert.doesNotMatch(actHandoff("button_needs_human", false), /ac_handoff/);
 });
 
 void test("a key refused on an element the read shows as a field says which fields take keys", () => {
