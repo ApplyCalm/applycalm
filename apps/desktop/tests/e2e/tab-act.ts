@@ -459,6 +459,21 @@ async function intoNamedWindow(reader: PageReader, tab: WebContents, page: strin
   };
 }
 
+/**
+ * An act on the form in a frame of the board's site's frame, in the employer's page, with only the
+ * board's site confirmed: the form's site and the page's are off it, so no answer says the page is on.
+ */
+async function onNested(reader: PageReader, tab: WebContents, page: string) {
+  await open(reader, tab, new URL("/employer-nested", page).href);
+  const ref = await refOf(reader, "textbox", "First name *");
+  const scope = {
+    folder: "",
+    confirmedSites: [boardOf(page)],
+    ended: new AbortController().signal,
+  };
+  return { nestedFrame: await actTab(reader, scope, { kind: "type", ref, text: "Rana" }) };
+}
+
 /** The agent's turn of the wheel on a page that then sends its form to a new window (§4.4). */
 async function onWheel(reader: PageReader, tab: WebContents, page: string) {
   await open(reader, tab, new URL("/wheel-posts", page).href);
@@ -476,7 +491,10 @@ export async function actAsAgent(
   folder: string,
 ) {
   const application = makeFolder(folder);
-  const board = await onBoard(reader, tab, page, application);
+  const board = {
+    ...(await onBoard(reader, tab, page, application)),
+    ...(await onNested(reader, tab, page)),
+  };
   const consent = {
     ...(await onConsent(reader, tab, page, board.boardRef)),
     ...(await onElsewhere(reader, tab, page, application)),
