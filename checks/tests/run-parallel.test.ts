@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
@@ -8,6 +10,7 @@ import { runAll, runInOwnTemp, type Task } from "../run-parallel.ts";
 const FIXTURE = resolve(import.meta.dirname, "fixtures", "echo-exit.ts");
 const LEAVES = resolve(import.meta.dirname, "fixtures", "leave-temp.ts");
 const LOCKS = resolve(import.meta.dirname, "fixtures", "lock-temp.ts");
+const REPORTS = resolve(import.meta.dirname, "fixtures", "report-large.ts");
 
 /** Checks that `printed` is one folder named as `name` says, in the runner's own temporary folder. */
 function assertMadeInOwnTemp(printed: string, name: RegExp): void {
@@ -36,6 +39,31 @@ void test("runAll succeeds when every command exits zero and keeps task order", 
   );
   assert.equal(results[0]?.output.trim(), "one");
   assert.equal(results[1]?.output.trim(), "two");
+});
+
+void test("a failed task's whole output reaches a pipe read only after the report", async () => {
+  // The error output is read once the report has returned, or once the process ended without it,
+  // as a slow reader such as CI's log does. A process that ended first leaves the rest unwritten.
+  const child = spawn(process.execPath, [REPORTS], { stdio: ["ignore", "pipe", "pipe"] });
+  child.stderr.pause();
+  let said = "";
+  child.stdout.setEncoding("utf8");
+  const reported = new Promise<void>((done) => {
+    child.stdout.on("data", (chunk: string) => {
+      said += chunk;
+      if (said.includes("reported")) done();
+    });
+  });
+  await Promise.race([reported, once(child, "exit")]);
+  let written = "";
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk: string) => {
+    written += chunk;
+  });
+  child.stderr.resume();
+  await once(child, "close");
+  assert.equal(child.exitCode, 1);
+  assert.ok(written.endsWith("END\n"), `${String(written.length)} characters arrived`);
 });
 
 void test("runAll waits for every task and reports the failing task's exit code and output", async () => {
