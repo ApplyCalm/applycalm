@@ -134,6 +134,9 @@ function plainWords(text: string): string {
     .trim();
 }
 
+/** Whether `name` names such a field only as a whole name, as "Bank" does. */
+export const wholeOnly = (name: string): boolean => WHOLE.has(plainWords(name));
+
 /** `text` in lower case with one space between words and its marks kept, as "Identity: No" is. */
 const markedWords = (text: string): string =>
   text
