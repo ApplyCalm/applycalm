@@ -49,7 +49,7 @@ export async function packTurnScope(
   const data = await next.workspace(packData(next.folder, application));
   const tools = ({ run }: TurnTools) =>
     startPackTools({ folder: next.folder, run }, () => next.changed(application));
-  return { application, link, turn: packTurn(data), tools };
+  return { application, link, turn: await packTurn(data), tools };
 }
 
 /** The email-draft turn for an email-only application (PRD, Journey C2). */

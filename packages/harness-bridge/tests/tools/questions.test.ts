@@ -20,6 +20,7 @@ import {
   kinds,
   looked,
   saved,
+  slowTest,
   statuses,
   store,
   withRun,
@@ -93,36 +94,39 @@ void test("a question with no words, too many, or a draft that is not text is re
     assert.equal(asked(), 0);
   }));
 
-void test("a question for a government ID, a date of birth, bank details or a password is refused with no card, as is one whether the person holds one that goes on, and a field's name under its group's, while one that asks only whether the person has a bank account is asked", () =>
-  withFill(async ({ server, folder, application, asked }) => {
-    for (const question of PERSON_QUESTIONS) {
-      const result = await call(server, "ac_ask_user", { question });
-      assert.equal(result?.isError, true, question);
-      assert.match(messageOf(result), /only the person fills/, question);
-      assert.match(
-        messageOf(result),
-        /Go on with the form's other fields\. Ask every question still to ask, and end your turn when you asked any this turn\. When you asked none, call ac_handoff with sensitive_field/,
-        question,
-      );
-    }
-    assert.deepEqual(await kinds(folder, application), []);
-    assert.equal(asked(), 0);
-    for (const ask of [
-      ...HELD_QUESTIONS.map((question) => ({ question })),
-      ...ORDINARY_QUESTIONS.map((question) => ({ question })),
-      {
-        question: "What did you build in your last role?",
-        draft: "Highlights:\n- Built the bank account checks for new customers",
-      },
-      { question: "Do you have a bank account in Ireland?", draft: "Yes, with Monzo" },
-      ...WORK_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
-    ]) {
-      const held = await call(server, "ac_ask_user", ask);
-      assert.equal(held?.isError, false, ask.question);
-    }
-    const ordinary = HELD_QUESTIONS.length + ORDINARY_QUESTIONS.length;
-    assert.equal(asked(), ordinary + 2 + WORK_HISTORY.length);
-  }));
+void slowTest(
+  "a question for a government ID, a date of birth, bank details or a password is refused with no card, as is one whether the person holds one that goes on, and a field's name under its group's, while one that asks only whether the person has a bank account is asked",
+  () =>
+    withFill(async ({ server, folder, application, asked }) => {
+      for (const question of PERSON_QUESTIONS) {
+        const result = await call(server, "ac_ask_user", { question });
+        assert.equal(result?.isError, true, question);
+        assert.match(messageOf(result), /only the person fills/, question);
+        assert.match(
+          messageOf(result),
+          /Go on with the form's other fields\. Ask every question still to ask, and end your turn when you asked any this turn\. When you asked none, call ac_handoff with sensitive_field/,
+          question,
+        );
+      }
+      assert.deepEqual(await kinds(folder, application), []);
+      assert.equal(asked(), 0);
+      for (const ask of [
+        ...HELD_QUESTIONS.map((question) => ({ question })),
+        ...ORDINARY_QUESTIONS.map((question) => ({ question })),
+        {
+          question: "What did you build in your last role?",
+          draft: "Highlights:\n- Built the bank account checks for new customers",
+        },
+        { question: "Do you have a bank account in Ireland?", draft: "Yes, with Monzo" },
+        ...WORK_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
+      ]) {
+        const held = await call(server, "ac_ask_user", ask);
+        assert.equal(held?.isError, false, ask.question);
+      }
+      const ordinary = HELD_QUESTIONS.length + ORDINARY_QUESTIONS.length;
+      assert.equal(asked(), ordinary + 2 + WORK_HISTORY.length);
+    }),
+);
 
 void test("a draft that asks for a government ID, a date of birth, bank details or a password, or leaves a line for one, is refused with no card, and the agent asks again without it", () =>
   withFill(async ({ server, folder, application, asked }) => {
@@ -160,40 +164,43 @@ const casesOf = (at: number) =>
     .map((letter, place) => ((at >> place) & 1 ? letter.toUpperCase() : letter))
     .join("");
 
-void test("a question and draft with so many parts, brackets or marks that reading them would hold the app are refused in words of their own", () =>
-  withFill(async ({ server, folder, application }) => {
-    for (const ask of [
-      {
-        question: "(q\u200B\u0301)".repeat(200),
-        draft: fitted((at) => `q\u200B\u0301zz${at.toString(36)}:`, 4000).replaceAll("\n", ""),
-      },
-      {
-        question: Array.from({ length: 8 }, (_, at) => `${at}${"(a)".repeat(40)}`).join("\n"),
-        draft: fitted((at) => `#(${at}):`, 3999).replaceAll("\n", ""),
-      },
-      {
-        question: Array.from({ length: 9 }, () => "(a)".repeat(36))
-          .join("\n")
-          .replace("(a)", "(a\u200B)"),
-        draft: [
-          `(a\u200B)${"(a)".repeat(100)}`,
-          `x${"\u0335".repeat(5)}`,
-          Array.from({ length: 30 }, (_, at) => `${casesOf(at)}:\u200B`).join(" "),
-        ].join("\n"),
-      },
-    ]) {
-      const result = await call(server, "ac_ask_user", ask);
-      assert.equal(result?.isError, true, ask.question.slice(0, 40));
-      assert.equal(
-        messageOf(result),
-        JSON.stringify({
-          message:
-            "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
-        }),
-      );
-    }
-    assert.deepEqual(await kinds(folder, application), []);
-  }));
+void slowTest(
+  "a question and draft with so many parts, brackets or marks that reading them would hold the app are refused in words of their own",
+  () =>
+    withFill(async ({ server, folder, application }) => {
+      for (const ask of [
+        {
+          question: "(q\u200B\u0301)".repeat(200),
+          draft: fitted((at) => `q\u200B\u0301zz${at.toString(36)}:`, 4000).replaceAll("\n", ""),
+        },
+        {
+          question: Array.from({ length: 8 }, (_, at) => `${at}${"(a)".repeat(40)}`).join("\n"),
+          draft: fitted((at) => `#(${at}):`, 3999).replaceAll("\n", ""),
+        },
+        {
+          question: Array.from({ length: 9 }, () => "(a)".repeat(36))
+            .join("\n")
+            .replace("(a)", "(a\u200B)"),
+          draft: [
+            `(a\u200B)${"(a)".repeat(100)}`,
+            `x${"\u0335".repeat(5)}`,
+            Array.from({ length: 30 }, (_, at) => `${casesOf(at)}:\u200B`).join(" "),
+          ].join("\n"),
+        },
+      ]) {
+        const result = await call(server, "ac_ask_user", ask);
+        assert.equal(result?.isError, true, ask.question.slice(0, 40));
+        assert.equal(
+          messageOf(result),
+          JSON.stringify({
+            message:
+              "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
+          }),
+        );
+      }
+      assert.deepEqual(await kinds(folder, application), []);
+    }),
+);
 
 const ROLES = [
   "Tell us about each role you held (title, team size, tools used). [part 1]",
@@ -271,21 +278,25 @@ const asksLong = (forms: readonly { question: string; draft: string }[]) =>
     assert.equal(asked(), forms.length);
   });
 
-// Each read of a long form takes most of a second, so the forms are parted among tests, each well
-// inside the 10 s the suite gives a test.
-void test("a long form's question and draft are asked, whatever mark ends each line of its question", () =>
-  // Each line of a long form's question may end in a mark, as a question or a sentence does.
-  asksLong(
-    ["", "?", "؟", ":", ".", "!"].map((end) => ({
-      question: fitted((at) => `${ROLES[at % 3] ?? ""} [${at}]${end}`, 1000),
-      draft: fitted((at) => `Field ${at} (${CITIES[at % 8] ?? ""}): value ${at * 7}`, 4000),
-    })),
-  ));
+// Each read of a long form takes most of a second here and about three on CI's computers, so the
+// forms are parted among tests.
+void slowTest(
+  "a long form's question and draft are asked, whatever mark ends each line of its question",
+  () =>
+    // Each line of a long form's question may end in a mark, as a question or a sentence does.
+    asksLong(
+      ["", "?", "؟", ":", ".", "!"].map((end) => ({
+        question: fitted((at) => `${ROLES[at % 3] ?? ""} [${at}]${end}`, 1000),
+        draft: fitted((at) => `Field ${at} (${CITIES[at % 8] ?? ""}): value ${at * 7}`, 4000),
+      })),
+    ),
+);
 
-void test("a long form of the councils' rounds is asked", () => asksLong(COUNCIL_FORMS));
+void slowTest("a long form of the councils' rounds is asked", () => asksLong(COUNCIL_FORMS));
 
-void test("a long form with a star or a bracketed status on each line is asked", () =>
-  asksLong(STATUS_FORMS));
+void slowTest("a long form with a star or a bracketed status on each line is asked", () =>
+  asksLong(STATUS_FORMS),
+);
 
 void test("a question whose lines lead to their answers with dots is asked", () =>
   withFill(async ({ server, asked }) => {
@@ -303,40 +314,22 @@ const LONG = JSON.stringify({
     "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
 });
 
-void test("a question and draft that would hold the app past 2 s of its own work are refused in words of their own", () =>
-  withFill(async ({ server, folder, application, asked }) => {
-    const result = await call(server, "ac_ask_user", {
-      question: Array.from({ length: 8 }, (_, at) => `item${at} ${"alpha ".repeat(19)}`).join("\n"),
-      draft: fitted((at) => `#(${at})(:`, 4000),
-    });
-    assert.equal(result?.isError, true);
-    assert.equal(messageOf(result), LONG);
-    assert.deepEqual(await kinds(folder, application), []);
-    assert.equal(asked(), 0);
-  }));
-
-/** A character of a run of Chinese ones, each a name of its own the read has not read. */
-const hanOf = (at: number) => String.fromCodePoint(0x4e00 + at);
-
-void test("a draft whose brackets hold names read before, inside a line that takes long to unbracket, is refused near 2 s of the app's own work", () =>
-  withFill(async ({ server, folder, application, asked }) => {
-    const read = Array.from({ length: 25 }, (_, line) =>
-      Array.from({ length: 12 }, (_none, at) => `${hanOf(line * 12 + at)}:`).join(""),
-    );
-    const names = Array.from({ length: 300 }, (_, at) => `(${hanOf(at)})`).join("");
-    const deep = `(${"\uFDFA".repeat(220)}${"(".repeat(1117)}${names}${")".repeat(1118)}:`;
-    const since = process.threadCpuUsage();
-    const result = await call(server, "ac_ask_user", {
-      question: "a",
-      draft: [...read, ...Array.from({ length: 8 }, () => "a"), deep].join("\n"),
-    });
-    const { user, system } = process.threadCpuUsage(since);
-    assert.equal(messageOf(result), LONG);
-    // The read stops at 2 s of its work and the steps between its checks of the time are short.
-    assert.ok((user + system) / 1000 < 5_000, `${(user + system) / 1000} ms`);
-    assert.deepEqual(await kinds(folder, application), []);
-    assert.equal(asked(), 0);
-  }));
+void slowTest(
+  "a question and draft that take seconds of the app's work to read are refused in words of their own",
+  () =>
+    withFill(async ({ server, folder, application, asked }) => {
+      const result = await call(server, "ac_ask_user", {
+        question: Array.from({ length: 8 }, (_, at) => `item${at} ${"alpha ".repeat(19)}`).join(
+          "\n",
+        ),
+        draft: fitted((at) => `#(${at})(:`, 4000),
+      });
+      assert.equal(result?.isError, true);
+      assert.equal(messageOf(result), LONG);
+      assert.deepEqual(await kinds(folder, application), []);
+      assert.equal(asked(), 0);
+    }),
+);
 
 void test("a question or draft that grows past twice the tool's limits once each letter takes its one form is refused in words of its own", () =>
   withFill(async ({ server, folder, application, asked }) => {

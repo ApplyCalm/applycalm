@@ -17,6 +17,7 @@ import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import { emailTurn, packTurn } from "../../src/tools/job-task.ts";
 import { startEmailTools, startPackTools } from "../../src/tools/server.ts";
+import { slowTest } from "./fill-run.ts";
 import { statusWithout } from "./mcp.ts";
 import { parted } from "./person-shapes.ts";
 
@@ -180,8 +181,8 @@ void test("startEmailTools exposes only profile and ac_email_draft, rejects bad 
   }
 });
 
-void test("packTurn and emailTurn pass structured JSON data and name their tool", () => {
-  const pack = packTurn({
+void test("packTurn and emailTurn pass structured JSON data and name their tool", async () => {
+  const pack = await packTurn({
     job: JOB,
     cv: "resume.pdf",
     savedAnswers: [{ question: "Notice period", answer: "4 weeks" }],
@@ -211,9 +212,9 @@ const savedOf = Schema.decodeUnknownSync(
   ),
 );
 
-void test("packTurn hands on no saved answer whose question asks for a field only the person fills, as one saved before ac_ask_user refused it", () => {
+void test("packTurn hands on no saved answer whose question asks for a field only the person fills, as one saved before ac_ask_user refused it", async () => {
   const notice = { question: "Notice period", answer: "4 weeks" };
-  const { task } = packTurn({
+  const { task } = await packTurn({
     job: JOB,
     cv: "resume.pdf",
     savedAnswers: [
@@ -228,23 +229,26 @@ void test("packTurn hands on no saved answer whose question asks for a field onl
   assert.deepEqual(savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [notice]);
 });
 
-void test("packTurn reads the shortest saved questions first, so an answer saved before slower ones is handed on", () => {
-  const start = { question: "Earliest start date", answer: "From 1 March" };
-  const slow = ["g", "h", "i"].map((mark) => ({
-    question: parted(mark),
-    answer: "Kept the books.",
-  }));
-  const { task } = packTurn({
-    job: JOB,
-    cv: "resume.pdf",
-    savedAnswers: [...slow, start],
-    messages: [],
-    newMessages: [],
-    pictures: [],
-  });
-  assert.ok(
-    savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers.some(
-      ({ question }) => question === start.question,
-    ),
-  );
-});
+void slowTest(
+  "packTurn reads the shortest saved questions first, so an answer saved before slower ones is handed on",
+  async () => {
+    const start = { question: "Earliest start date", answer: "From 1 March" };
+    const slow = ["g", "h", "i"].map((mark) => ({
+      question: parted(mark),
+      answer: "Kept the books.",
+    }));
+    const { task } = await packTurn({
+      job: JOB,
+      cv: "resume.pdf",
+      savedAnswers: [...slow, start],
+      messages: [],
+      newMessages: [],
+      pictures: [],
+    });
+    assert.ok(
+      savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers.some(
+        ({ question }) => question === start.question,
+      ),
+    );
+  },
+);
