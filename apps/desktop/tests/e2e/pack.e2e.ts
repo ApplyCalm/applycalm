@@ -1,14 +1,19 @@
 // Journey C end-to-end in the real Electron app: job-board prepared pack (C1) and email draft (C2),
 // each checked by the designer review in `shown()` without launching external OS apps (rule 1).
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { addApplication } from "@applycalm/core/applications";
+import { answerQuestion, askQuestion } from "@applycalm/core/questions";
+import { endRun, startRun } from "@applycalm/core/runs";
+import { storageLayer } from "@applycalm/core/storage";
+import { Effect } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { shown, watchFront } from "./app.ts";
+import { fakeHarnessFile, freshFolder, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, importCvs, importTurn } from "./fit-steps.ts";
-import { untilKind } from "./job-steps.ts";
+import { endings, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -138,6 +143,62 @@ void test("email route in Arabic renders EmailDraftCard and passes the RTL desig
     assert.equal(await card.getByText("careers@cedarloom.example").isVisible(), true);
   } finally {
     await running.close();
+  }
+});
+
+const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code"];
+/** A made-up question of nine lines of parts in brackets, which takes about half a second to read. */
+const slowQuestion = (mark: string): string =>
+  Array.from({ length: 9 }, (_, line) =>
+    Array.from(
+      { length: 8 },
+      (_none, at) => `${PARTS[(line * 8 + at) % 8] ?? ""}(${mark}x${line}y${at})`,
+    ).join(":"),
+  ).join("\n");
+
+/** Saves the answers to 30 slow questions in the store of `userData`, before the app opens it. */
+async function savedBefore(userData: string): Promise<void> {
+  const saving = Effect.gen(function* () {
+    const named = { company: "Harbor Grid", roleTitle: "Support Engineer", location: null };
+    const earlier = yield* addApplication({ ...named, sourceUrl: null, status: "archived" });
+    for (const mark of "abcdefghijklmnopqrstuvwxyz0123".split("")) {
+      const run = yield* startRun(earlier, "codex");
+      const number = yield* askQuestion(run, { question: slowQuestion(mark) });
+      yield* endRun(run, "ended");
+      yield* answerQuestion(earlier, { number, text: "Kept the books.", save: true });
+    }
+  });
+  const folder = join(userData, "workspace");
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  await Effect.runPromise(Effect.provide(saving, storageLayer(folder)));
+}
+
+void test("Stop while the pack turn reads the saved questions ends its run, and the agent is told nothing", async () => {
+  const say = messagesOf("en");
+  const userData = freshFolder("pack-stop");
+  const packCall = {
+    name: "ac_pack_prepare",
+    arguments: { answers: [], note: "Upload resume.pdf." },
+  };
+  writeFileSync(
+    fakeHarnessFile(userData),
+    `${JSON.stringify({ turns: routeTurns("board_only", packCall) })}\n`,
+  );
+  await savedBefore(userData);
+  const { page, close } = await startApp(userData, { language: "en", appearance: "light" });
+  try {
+    await approveAfterFit(page, say);
+    // The reader takes seconds on the saved questions, and the turn shows Stop meanwhile.
+    await page
+      .getByRole("button", { name: say("composer.stop"), exact: true })
+      .click({ timeout: STEP_MS });
+    await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+    assert.equal((await endings(page)).at(-1), "ended: byPerson");
+    const root = join(userData, "workspace", "applications");
+    assert.ok(readdirSync(root).every((dir) => !existsSync(join(root, dir, "pack.json"))));
+    assert.equal(await page.locator('[data-part="pack-card"]').count(), 0);
+  } finally {
+    await close();
   }
 });
 

@@ -177,7 +177,7 @@ void test("the pack turn and the email turn are each sent the person's picture, 
     await approve(workspace, board.application, board.cv);
     await workspace(keepPictures(folder, board.application, ASKS, [PICTURE]));
     const { next } = noting(folder, workspace);
-    const pack = await wordsOf(packTurnScope(next, board.application, LINK));
+    const pack = await wordsOf(await packTurnScope(next, board.application, LINK));
     assert.deepEqual(pack.pictures, SENT);
     assert.deepEqual(named(pack), [NAME]);
     const mail = await ready(folder, workspace, BY_EMAIL);

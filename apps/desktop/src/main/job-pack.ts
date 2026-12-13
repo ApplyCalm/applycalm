@@ -5,8 +5,8 @@ import { toldAfterSite } from "@applycalm/core/attachments";
 import { latestEmailDraft, mailtoUrl } from "@applycalm/core/pack";
 import { runsOf } from "@applycalm/core/runs";
 import { listSavedAnswers } from "@applycalm/core/saved-answers";
-import { emailTurn, packTurn } from "@applycalm/harness-bridge/tools/job-task";
-import { savedForAgent, stillSaved } from "@applycalm/harness-bridge/tools/person-reader";
+import { emailTurn, packTurn, type PackData } from "@applycalm/harness-bridge/tools/job-task";
+import { stillSaved } from "@applycalm/harness-bridge/tools/person-reader";
 import { startEmailTools, startPackTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
 import type { NextTurns } from "./job-next.ts";
@@ -23,17 +23,8 @@ const approvedFile = (application: number) =>
     return approved.file;
   });
 
-const packData = (folder: string, application: number) =>
-  Effect.gen(function* () {
-    const job = yield* recordedJob(folder, application);
-    const cv = yield* approvedFile(application);
-    const saved = yield* listSavedAnswers;
-    const savedAnswers = saved.map(({ question, answer }) => ({ question, answer }));
-    const told = yield* toldAfterSite(folder, application);
-    return { job, cv, savedAnswers, ...told };
-  });
-
-const emailData = (folder: string, application: number) =>
+/** What a turn after Approve CV tells, read before its run starts, which makes each message old. */
+const approvedData = (folder: string, application: number) =>
   Effect.gen(function* () {
     const job = yield* recordedJob(folder, application);
     const cv = yield* approvedFile(application);
@@ -42,19 +33,23 @@ const emailData = (folder: string, application: number) =>
   });
 
 /**
- * The prepared-pack turn for a job-board-only application (PRD, Journey C1). It reads what it
- * tells the agent once it is at work, as the reader may take seconds on the saved questions.
+ * The prepared-pack turn for a job-board-only application (PRD, Journey C1). It reads the saved
+ * answers once it is at work, as the reader may take seconds on their questions.
  */
-export function packTurnScope(next: NextTurns, application: number, link: string): TurnScope {
+export async function packTurnScope(
+  next: NextTurns,
+  application: number,
+  link: string,
+): Promise<TurnScope> {
+  const data = await next.workspace(approvedData(next.folder, application));
   const tools = ({ run }: TurnTools) =>
     startPackTools({ folder: next.folder, run }, () => next.changed(application));
-  const turn = async (signal: AbortSignal) => {
-    const data = await next.workspace(packData(next.folder, application));
-    const handed = await savedForAgent(data.savedAnswers, signal);
-    // An answer the person removed or changed while the reader read is not told.
-    const savedAnswers = stillSaved(handed, await next.workspace(listSavedAnswers));
-    return packTurn({ ...data, savedAnswers }, signal);
-  };
+  const savedNow = async () =>
+    (await next.workspace(listSavedAnswers)).map(({ question, answer }) => ({ question, answer }));
+  // An answer the person removed or changed while the reader read is not told.
+  const still = async (handed: PackData["savedAnswers"]) => stillSaved(handed, await savedNow());
+  const turn = async (signal: AbortSignal) =>
+    packTurn({ ...data, savedAnswers: await savedNow() }, signal, still);
   return { application, link, turn, tools };
 }
 
@@ -64,7 +59,7 @@ export async function emailTurnScope(
   application: number,
   link: string,
 ): Promise<TurnScope> {
-  const data = await next.workspace(emailData(next.folder, application));
+  const data = await next.workspace(approvedData(next.folder, application));
   const tools = ({ run }: TurnTools) =>
     startEmailTools({ folder: next.folder, run }, () => next.changed(application));
   return { application, link, turn: emailTurn(data), tools };

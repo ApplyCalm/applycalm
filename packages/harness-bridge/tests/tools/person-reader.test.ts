@@ -1,10 +1,15 @@
 // What the reader of the questions answers, and that the app keeps working while it reads.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listSavedAnswers, removeSavedAnswer } from "@applycalm/core/saved-answers";
+import { Schema } from "effect";
+import {
+  editSavedAnswer,
+  listSavedAnswers,
+  removeSavedAnswer,
+} from "@applycalm/core/saved-answers";
 import { packTurn } from "../../src/tools/job-task.ts";
 import { refusalOf, savedForAgent } from "../../src/tools/person-reader.ts";
-import { call, kinds, looked, saved, slowTest, store, withRun } from "./fill-run.ts";
+import { call, Found, kinds, looked, saved, slowTest, store, withRun } from "./fill-run.ts";
 import { parted, UNBRACKETED } from "./person-shapes.ts";
 
 const msOf = ({ user, system }: NodeJS.CpuUsage) => (user + system) / 1000;
@@ -49,6 +54,31 @@ void test("reads their caller stops end the reader, so the next read waits for n
   assert.ok(msOf(process.cpuUsage(since)) < 1_000, `${msOf(process.cpuUsage(since))} ms`);
 });
 
+void test("a read its caller stops fails alone, and a new reader reads the reads behind it", async () => {
+  const stopping = new AbortController();
+  const stopped = refusalOf(UNBRACKETED, stopping.signal);
+  const asked = refusalOf({ question: "Notice period" });
+  const answers = [
+    { question: "What is your passport number?", answer: "K0000000" },
+    { question: "Notice period", answer: "4 weeks" },
+  ];
+  const handed = savedForAgent(answers);
+  stopping.abort();
+  await assert.rejects(stopped);
+  assert.equal(await asked, undefined);
+  assert.deepEqual(await handed, [answers[1]]);
+});
+
+void test("a read of no saved answers answers at once, and waits for no read before it", async () => {
+  const before = refusalOf({ question: parted("f") });
+  const first = await Promise.race([
+    savedForAgent([]).then(() => "none"),
+    before.then(() => "before"),
+  ]);
+  assert.equal(first, "none");
+  assert.equal(await before, undefined);
+});
+
 void test("packTurn reads its saved questions in a thread of its own, so the app takes its next turn meanwhile", async () => {
   const reading = packTurn({
     job: { company: "Cedar Loom", role: "Frontend Engineer", description: "Apply on the board." },
@@ -75,18 +105,46 @@ void slowTest(
 );
 
 void slowTest(
-  "ac_qa_lookup hands on no answer the person removed while the reader read its question",
+  "ac_qa_lookup hands on no answer the person removed or changed while the reader read its question",
   () =>
     withRun("person-reader", async ({ server, folder, other }) => {
       await saved(folder, other, parted("r"), "Kept the books.");
+      await saved(folder, other, "Notice period", "4 weeks");
+      await saved(folder, other, "Earliest start date", "From 1 March");
       const before = refusalOf({ question: parted("s") });
       const looking = looked(server, "");
-      // The lookup's read waits for the one before it, then reads its question as it is removed.
+      // The lookup's read waits for the one before it, then reads its questions as they change.
       assert.equal(await before, undefined);
-      for (const { id } of await store(folder, listSavedAnswers))
-        await store(folder, removeSavedAnswer(id));
-      assert.deepEqual(await looking, []);
+      for (const { id, answer } of await store(folder, listSavedAnswers)) {
+        if (answer === "Kept the books.") await store(folder, removeSavedAnswer(id));
+        if (answer === "4 weeks") await store(folder, editSavedAnswer(id, "6 weeks"));
+      }
+      assert.deepEqual(await looking, [["Earliest start date", "From 1 March"]]);
     }),
+);
+
+void slowTest("ac_qa_lookup hands on the answer as it is saved now, with the id it has now", () =>
+  withRun("person-reader", async ({ server, folder, application, other }) => {
+    await saved(folder, other, parted("q"), "Kept the books.");
+    await saved(folder, other, "Notice period", "4 weeks");
+    const before = refusalOf({ question: parted("s") });
+    const looking = call(server, "ac_qa_lookup", { question: "" });
+    // The lookup's read waits for the one before it, then reads its questions as one is saved again.
+    assert.equal(await before, undefined);
+    const [first] = (await store(folder, listSavedAnswers)).filter(
+      ({ answer }) => answer === "Kept the books.",
+    );
+    assert.ok(first !== undefined);
+    await store(folder, removeSavedAnswer(first.id));
+    // Saved again on another application's card, as the first one already asked it.
+    await saved(folder, application, parted("q"), "Kept the books.");
+    const now = await store(folder, listSavedAnswers);
+    const result = await looking;
+    const { answers } = Schema.decodeUnknownSync(Found)(result?.structuredContent);
+    const idOf = new Map(now.map(({ id, question }) => [question, id]));
+    assert.equal(answers.length, now.length);
+    for (const { id, question } of answers) assert.equal(id, idOf.get(question));
+  }),
 );
 
 void slowTest(
