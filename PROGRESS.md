@@ -197,6 +197,7 @@ Now: The fill guard goes to `main` first, as pull request 196, with the guard's 
 183. Keep the person's tab when they answer a card after a handover (`site-origin`).
 184. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
 185. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
+186. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
 
 ## Questions
 
@@ -218,4 +219,4 @@ Question 72 is asked on `fit-after-site`.
 
 ## Log
 
-- 2026-12-13 A stopped question read fails alone, and the pack turn reads the person's messages before its run starts (Claude).
+- 2026-12-13 The pack turn checks the saved answers itself after its read, and a stopped read of none fails (Claude).

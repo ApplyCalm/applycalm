@@ -13,7 +13,7 @@ import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, importCvs, importTurn } from "./fit-steps.ts";
-import { endings, untilKind } from "./job-steps.ts";
+import { endings, toldData, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -197,6 +197,7 @@ void test("Stop while the pack turn reads the saved questions ends its run, and 
     const root = join(userData, "workspace", "applications");
     assert.ok(readdirSync(root).every((dir) => !existsSync(join(root, dir, "pack.json"))));
     assert.equal(await page.locator('[data-part="pack-card"]').count(), 0);
+    assert.ok(toldData(userData).every((data) => !data.includes('"savedAnswers"')));
   } finally {
     await close();
   }

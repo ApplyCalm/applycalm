@@ -16,6 +16,7 @@ import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import { emailTurn, packTurn } from "../../src/tools/job-task.ts";
+import { refusalOf } from "../../src/tools/person-reader.ts";
 import { startEmailTools, startPackTools } from "../../src/tools/server.ts";
 import { slowTest } from "./fill-run.ts";
 import { statusWithout } from "./mcp.ts";
@@ -229,32 +230,55 @@ void test("packTurn hands on no saved answer whose question asks for a field onl
   assert.deepEqual(savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [notice]);
 });
 
-void test("packTurn checks the answers it read against the saved ones after its read, and tells only those the check keeps", async () => {
+void test("packTurn reads the saved answers again after its read, and tells only those it read that are still saved as read", async () => {
+  const passport = { question: "What is your passport number?", answer: "K0000000" };
   const notice = { question: "Notice period", answer: "4 weeks" };
   const start = { question: "Earliest start date", answer: "From 1 March" };
-  const checked: unknown[] = [];
+  let reads = 0;
   const { task } = await packTurn(
     {
       job: JOB,
       cv: "resume.pdf",
-      savedAnswers: [
-        { question: "What is your passport number?", answer: "K0000000" },
-        notice,
-        start,
-      ],
+      savedAnswers: [passport, notice, start],
       messages: [],
       newMessages: [],
       pictures: [],
     },
     undefined,
-    (handed) => {
-      checked.push(handed);
-      return Promise.resolve([start]);
+    () => {
+      reads += 1;
+      // The notice was removed meanwhile, and an answer the reader never read was saved.
+      return Promise.resolve([passport, start, { question: "Visa status", answer: "Citizen" }]);
     },
   );
-  assert.deepEqual(checked, [[notice, start]]);
+  assert.equal(reads, 1);
   assert.deepEqual(savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [start]);
 });
+
+void slowTest(
+  "packTurn stopped while its saved questions wait for the reader fails, and the read before them still answers",
+  async () => {
+    const stop = new AbortController();
+    const before = refusalOf({ question: parted("f") });
+    const packing = packTurn(
+      {
+        job: JOB,
+        cv: "resume.pdf",
+        savedAnswers: ["a", "b", "c"].map((mark) => ({
+          question: parted(mark),
+          answer: "Kept the books.",
+        })),
+        messages: [],
+        newMessages: [],
+        pictures: [],
+      },
+      stop.signal,
+    );
+    stop.abort();
+    await assert.rejects(packing);
+    assert.equal(await before, undefined);
+  },
+);
 
 void slowTest(
   "packTurn reads the shortest saved questions first, so an answer saved before slower ones is handed on",

@@ -145,7 +145,8 @@ export async function savedForAgent<Saved extends { readonly question: string }>
   saved: readonly Saved[],
   signal?: AbortSignal,
 ): Promise<Saved[]> {
-  // None to read waits for no read before it.
+  // None to read waits for no read before it, though a stopped read fails as any does.
+  signal?.throwIfAborted();
   if (saved.length === 0) return [];
   const reply = await read(
     { kind: "saved", saved: [...new Set(saved.map(({ question }) => question))] },
