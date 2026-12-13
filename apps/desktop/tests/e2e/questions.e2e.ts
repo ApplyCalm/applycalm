@@ -213,4 +213,31 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+void test(
+  "a Yes kept while answers.json cannot be written shows on its card, with no buttons left",
+  LIMIT,
+  async () => {
+    const turns = turnsIn("en", FORM, [HELD_TURN, AFTER_HELD_TURN]);
+    const app = await appWith("questions-held-unwritten", "en", turns);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toFill(page, say, FORM);
+      const card = page.locator("article").filter({ hasText: say("question.title") });
+      await shown(card.getByText(HELD), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      // A folder where the file goes: the answer is kept, and its file is not written.
+      const applications = join(app.userData, "workspace", "applications");
+      const [dir = ""] = readdirSync(applications);
+      mkdirSync(join(applications, dir, "answers.json"));
+      const yes = card.getByRole("button", { name: say("question.yes"), exact: true });
+      await yes.click();
+      await shown(yes, { state: "detached", timeout: STEP_MS });
+      await shown(card.getByText("Yes", { exact: true }));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

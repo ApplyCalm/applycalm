@@ -205,22 +205,23 @@ const waitingOne = (questions: readonly Question[], number: number) => {
   return Effect.succeed(found);
 };
 
-/**
- * The words `given` answers `asked` with: a choice in the words of the question's language for a
- * question that takes only Yes or No, else the person's own words. Either kind of answer to the
- * other kind of question is refused.
- */
-// A form may mark an English question in Arabic, as "Do you have a bank account (مطلوب)?", so a
-// Yes or a No takes the language most of the question's letters are in.
-const mostlyArabic = (text: string): boolean =>
-  (text.match(/\p{Script=Arabic}/gu)?.length ?? 0) >
-  (text.match(/\p{Script=Latin}/gu)?.length ?? 0);
+// A held question opens with "Do you have" or "هل لديك", after a list's mark at most, so a Yes or a
+// No takes the language of its first such opening: a form may mark an English question in Arabic,
+// as "Do you have a bank account (مطلوب)?", and an Arabic one may name its thing in English.
+const OPENING =
+  /(?<![\p{L}\p{M}])(?:(?:do|does|did|will|would|have) you|(ه[\p{M}ـ]*ل[\p{M}ـ]*))(?!\p{L})/iu;
+const opensArabic = (text: string): boolean => OPENING.exec(text)?.[1] !== undefined;
 
+/**
+ * The words `given` answers `asked` with: a choice in the words of the language the question
+ * opens in, for a question that takes only Yes or No, else the person's own words.
+ * Either kind of answer to the other kind of question is refused.
+ */
 const answerText = (asked: Asked, given: GivenAnswer) => {
   const { number } = given;
   if ("choice" in given)
     return asked.yesNo === true
-      ? Effect.succeed(given.words[mostlyArabic(asked.question) ? "ar" : "en"][given.choice])
+      ? Effect.succeed(given.words[opensArabic(asked.question) ? "ar" : "en"][given.choice])
       : Effect.fail(new WordsOnly({ number }));
   return asked.yesNo === true
     ? Effect.fail(new YesOrNoOnly({ number }))

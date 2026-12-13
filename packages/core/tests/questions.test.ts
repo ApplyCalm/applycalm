@@ -41,6 +41,10 @@ const READY = { reason: "ready_to_submit" as const, message: "Read the form, the
 const BANK = "Do you have a bank account in the UK?";
 const BANK_AR = "هل لديك حساب مصرفي في المملكة المتحدة؟";
 const BANK_MARKED = "Do you have a bank account (مطلوب)?";
+// More Arabic letters and digits than Latin letters, but fewer Arabic letters alone.
+const PASSPORT_DATED = "Do you have a passport ساري المفعول حتى عام ٢٠٢٨؟";
+// An Arabic question after an English list's mark, with fewer Arabic letters than Latin ones.
+const SWIFT_AR = "Q1. هل لديك SWIFT code؟";
 const ACCOUNT = "Sort code 12-34-56, account 87654321";
 /** The words a Yes or a No is kept as, as main reads them from the message files. */
 const WORDS = { en: { yes: "Yes", no: "No" }, ar: { yes: "نعم", no: "لا" } };
@@ -202,11 +206,19 @@ void test("a question that takes only Yes or No keeps no draft, refuses words, a
     await atTime(folder, NOW, askQuestion(fill, { question: BANK, draft: ACCOUNT }, true));
     await atTime(folder, NOW, askQuestion(fill, { question: BANK_AR, saveable: false }, true));
     await atTime(folder, NOW, askQuestion(fill, { question: BANK_MARKED, saveable: false }, true));
+    await atTime(
+      folder,
+      NOW,
+      askQuestion(fill, { question: PASSPORT_DATED, saveable: false }, true),
+    );
+    await atTime(folder, NOW, askQuestion(fill, { question: SWIFT_AR, saveable: false }, true));
     const asked = { kind: "question", draft: "", yesNo: true, at: iso(NOW) };
-    assert.deepEqual(await lastEvents(folder, application, 3), [
+    assert.deepEqual(await lastEvents(folder, application, 5), [
       { ...asked, number: 1, question: BANK, saveable: true },
       { ...asked, number: 2, question: BANK_AR, saveable: false },
       { ...asked, number: 3, question: BANK_MARKED, saveable: false },
+      { ...asked, number: 4, question: PASSPORT_DATED, saveable: false },
+      { ...asked, number: 5, question: SWIFT_AR, saveable: false },
     ]);
     const words = answerQuestion(application, { number: 1, text: ACCOUNT, save: true });
     assert.ok((await failure(folder, words)) instanceof YesOrNoOnly);
@@ -217,11 +229,18 @@ void test("a question that takes only Yes or No keeps no draft, refuses words, a
     await atTime(folder, NOW + MINUTE, answerQuestion(application, no));
     const marked = { number: 3, choice: "yes" as const, words: WORDS, save: false };
     await atTime(folder, NOW + MINUTE, answerQuestion(application, marked));
-    // A form's mark in Arabic, as "(مطلوب)", leaves an English question's answer in English.
+    const dated = { number: 4, choice: "yes" as const, words: WORDS, save: false };
+    await atTime(folder, NOW + MINUTE, answerQuestion(application, dated));
+    const swift = { number: 5, choice: "no" as const, words: WORDS, save: false };
+    await atTime(folder, NOW + MINUTE, answerQuestion(application, swift));
+    // A form's mark in Arabic, as "(مطلوب)", or Arabic words and digits leave an English question's
+    // answer in English, and English words an Arabic question's answer in Arabic.
     assert.deepEqual(await inStore(folder, givenAnswers(application)), [
       { question: BANK, answer: "Yes" },
       { question: BANK_AR, answer: "لا" },
       { question: BANK_MARKED, answer: "Yes" },
+      { question: PASSPORT_DATED, answer: "Yes" },
+      { question: SWIFT_AR, answer: "لا" },
     ]);
     const kept = await inStore(folder, savedAnswers);
     assert.deepEqual(

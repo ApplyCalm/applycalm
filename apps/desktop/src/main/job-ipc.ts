@@ -232,12 +232,16 @@ async function answeredQuestion(
   reply: QuestionAnswer,
 ) {
   const id = Number(reply.application);
-  // Answers are kept one at a time, so answers.json is written from the latest of them.
-  await answering.inTurn(async () => {
-    await services.workspace(answerQuestion(id, givenAnswer(reply)));
-    await services.workspace(keepAnswersFile(services.files.folder, id));
-  });
-  services.changed(id);
+  // Answers are kept one at a time, so answers.json is written from the latest of them. An answer
+  // kept when its file is not written shows on its card, as the page reads the card again.
+  try {
+    await answering.inTurn(async () => {
+      await services.workspace(answerQuestion(id, givenAnswer(reply)));
+      await services.workspace(keepAnswersFile(services.files.folder, id));
+    });
+  } finally {
+    services.changed(id);
+  }
   if (!services.runs.working(id)) await again(services, id);
 }
 
