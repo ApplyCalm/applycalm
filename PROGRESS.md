@@ -213,7 +213,7 @@ Now: PR 195, groups 7 to 10 of the stack, reaches `main` in two pull requests (o
 199. Hold the question reader in the tests of a changed answer by a wait in the worker, not by a read's time: shipped code (rule 28), as rule 19 gives the reader no stand-in (PR 196).
 200. Hold an `ac_ask_user` question only when it keeps, after the thing it names, at most a place or a qualifier such as "in the UK", so "Do you have a bank account IBAN?" is refused (rule 28; CodeRabbit on PR 196).
 201. Give the act the refs the read keeps as the person's, cleared when the document goes, and read a field's name again before a write, so a password the person shows as text or a label renamed after the read takes no typing (rule 28; CodeRabbit on PR 196).
-202. Fail the act, not the call, when a frame goes away while `controlOf` reads it (CodeRabbit on PR 196).
+202. Fail the act, not the call, when a frame goes away while `controlOf` reads it (rule 28; CodeRabbit on PR 196).
 
 ## Questions
 
