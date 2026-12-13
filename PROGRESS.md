@@ -240,11 +240,10 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 77. Should a page off the public web stop the agent by the tools rather than by words, and should a dead job link's host stop it at all? See `public-only`'s seventh council in owner-answers.
 78. In which language does the agent write when the person wrote nothing, as in a first turn from a job link alone?
-79. Done.
-80. Should every held question take only Yes or No? See Question 79's third council in owner-answers.
 
 ## Log
 
+- 2026-12-14 Only a held question that names a field the person alone fills takes Yes or No (owner, Question 80).
 - 2026-12-13 A held question's card takes only Yes or No (owner, Question 79).
 - 2026-12-13 The stack record names the versions of Dependabot's pull requests 175 to 179 (owner).
 - 2026-12-13 A held `ac_ask_user` question names one thing, and at most a place after it (Claude).
