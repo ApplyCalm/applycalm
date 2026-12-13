@@ -1,6 +1,7 @@
 // Whether a question of ac_ask_user asks only whether the person holds a thing, as "Do you have a
 // bank account in the UK?" does, which ac_ask_user still asks (ARCHITECTURE §3.6). A change here is
 // the owner's to read line by line (AGENTS.md, rule 28).
+import { wholeOnly } from "@applycalm/browser-engine/guard/sensitive";
 
 /** Whether the guard reads a field with `name`, under any of `groups`, as the person's. */
 export type Reader = (name: string, groups: readonly string[]) => boolean;
@@ -11,7 +12,11 @@ const ARABIC_MARKS = /(?<=\p{sc=Arabic})[ؐ-ًؚ-ٰٟۖ-ۭـ]+/gu;
 
 // A card's answer is free text, so only a question that asks whether the person holds a thing, in
 // a few words that ask nothing more, is held: "Do you have a bank account in the UK?".
-const WORD = String.raw`(?!(?:and|or|also|then|plus|please|kindly|reply|respond|share|send|give|provide|enter|type|write|tell|state|disclose|reveal|supply|input|insert|paste|mention|submit|fill|quote|spell|dictate|forward|indicate|let|us|me|list|specify|include|attach|upload|confirm|its|it|their|them|which|what|whose|where|when|how|if|so|but|[وف]?(?:ما|ماذا|كم|هل|اين|أين|متى|كيف|اي|أي|اذكر|اكتب|ادخل|أدخل|يرجى|الرجاء|شارك|زود|اخبر|أخبر|ارسل|أرسل|ثم|او|أو|رقمه|رقمها|اسمه|اسمها|افصح|أفصح|اكشف|قدم|أعط|اعط|ضع|أضف|اضف|املأ|املا|ادرج|أدرج|الصق|لنا|لي)|و)(?![\p{L}\p{N}]))[\p{L}\p{N}][\p{L}\p{N}'’-]*`;
+const MORE = String.raw`and|or|also|then|plus|please|kindly|reply|respond|share|send|give|provide|enter|type|write|tell|state|disclose|reveal|supply|input|insert|paste|mention|submit|fill|quote|spell|dictate|forward|indicate|let|show|post|copy|display|put|say|list|specify|include|attach|upload|confirm|its|it|their|them|which|what|whose|where|when|how|if|so|but|[وف]?(?:ما|ماذا|كم|هل|اين|أين|متى|كيف|اي|أي|اذكر|اكتب|ادخل|أدخل|يرجى|الرجاء|شارك|زود|اخبر|أخبر|ارسل|أرسل|ثم|او|أو|رقمه|رقمها|اسمه|اسمها|افصح|أفصح|اكشف|قدم|أعط|اعط|ضع|أضف|اضف|املأ|املا|ادرج|أدرج|الصق|لنا|لي|اعرض|انسخ|قل|ام|أم)|و`;
+const WORD = String.raw`(?!(?:${MORE})(?![\p{L}\p{N}]))[\p{L}\p{N}][\p{L}\p{N}'’-]*`;
+// The guard reads a hyphen as a space, so no part of "bank-account-disclose" may ask more either.
+const ASKS = new RegExp(`^(?:${MORE})$`, "iu");
+const PARTS = /[\s'’\u2010-\u2015-]+/u;
 const HELD = new RegExp(
   String.raw`^(?:(?:(?:do|does|did|will|would) you (?:currently |already |still )?(?:have|hold|own|possess|carry)|have you (?:got|ever had|ever held|had|held))((?: ${WORD}){1,8})(?: or not)?|هل (?:لديك|عندك|تملك|تمتلك|تحمل)((?: ${WORD}){1,8})(?: (?:أم|ام|أو|او) لا)?) ?[?؟]?$`,
   "iu",
@@ -20,29 +25,52 @@ const HELD = new RegExp(
 // The thing held stands after a word such as "a", in at most three words that end in its name, as
 // "UK bank account" does, and then "number" at most. A place may follow, as "in the UK" or "valid
 // for six months", in at most two words of its own.
-const DETERMINER = /^(?:a|an|any|the|your)$/iu;
+// "your" makes it the person's own, as "Do you have your bank account number?" asks them to have it
+// to hand, so it, and a word such as "a" inside the thing, name no thing held.
+const DETERMINER = /^(?:a|an|any|the)$/iu;
+const OWNED = /^(?:a|an|any|the|your|my|our|his|her)$/iu;
 const TAIL = /^(?:number|no|id|card)$/iu;
 const PLACE_AT =
   /^(?:in|inside|from|at|with|for|under|issued|valid|registered|[وف]?(?:في|من|لدى|مع|عند|صادر|صادرة|ساري|سارية|صالح|صالحة|مسجل|مسجلة|باسم|باسمك))$/iu;
-const PLACE_SKIP = /^(?:the|a|an|in|by|for|of|your)$/iu;
+// A place names no value, as "with your number" or "valid thru" would.
+const PLACE_SKIP = /^(?:the|a|an|in|by|for|of|your|[وف]?(?:في|من|لمدة|على|الى|إلى))$/iu;
+const VALUE =
+  /^(?:numbers?|no|id|pin|cvv|cvc|code|expiry|expiration|exp|thru|through|digits|iban|[وف]?(?:ال)?(?:رقم|ارقام|أرقام|تاريخ|انتهاء|رمز))$/iu;
 const THING_MOST = 3;
 const PLACE_MOST = 2;
 
-/** Whether `words` name one thing the person holds, and no second one, as "bank account IBAN" does. */
+// A thing's name ends its words in English, as "active bank account", and starts them in Arabic,
+// as "حساب مصرفي نشط".
+const ARABIC = /^\p{sc=Arabic}/u;
+const headOf = (words: readonly string[]): string =>
+  (ARABIC.test(words[0] ?? "") ? words.slice(0, 2) : words.slice(-2)).join(" ");
+
+// A word such as "bank" names such a field only as a whole name, so it heads no second field, as
+// in "bank savings account" or "bank account number".
+const twiceIn = (words: readonly string[], read: Reader): boolean =>
+  words.some((_, at) => {
+    const first = words.slice(0, at).join(" ");
+    return at > 0 && !wholeOnly(first) && read(first, []) && read(words.slice(at).join(" "), []);
+  });
+
+/**
+ * Whether `words` name one thing the person holds, and no second one, as "bank account IBAN" does.
+ * The name may keep its "number" or "card", as "passport number" and "debit card" do.
+ */
 function thingOf(words: readonly string[], read: Reader): boolean {
   const thing = DETERMINER.test(words[0] ?? "") ? words.slice(1) : words;
   const named = TAIL.test(thing.at(-1) ?? "") ? thing.slice(0, -1) : thing;
-  if (named.length === 0 || named.length > THING_MOST) return false;
-  const twice = named.some(
-    (_, at) =>
-      at > 0 && read(named.slice(0, at).join(" "), []) && read(named.slice(at).join(" "), []),
-  );
-  return !twice && read(named.slice(-2).join(" "), []);
+  if (named.length === 0 || named.length > THING_MOST || thing.some((word) => OWNED.test(word)))
+    return false;
+  if ([named, thing].some((part) => twiceIn(part, read))) return false;
+  return [named, thing].some((part) => read(headOf(part), []));
 }
 
 /** Whether `words`, after a word such as "in", make a short place that names nothing of the person's. */
 const placeOf = (words: readonly string[], read: Reader): boolean =>
-  words.filter((word) => !PLACE_SKIP.test(word)).length <= PLACE_MOST && !read(words.join(" "), []);
+  !words.some((word) => VALUE.test(word)) &&
+  words.filter((word) => !PLACE_SKIP.test(word)).length <= PLACE_MOST &&
+  !read(words.join(" "), []);
 
 /**
  * Whether `line`, a question on one line, asks only whether the person holds a thing: the thing,
@@ -50,9 +78,11 @@ const placeOf = (words: readonly string[], read: Reader): boolean =>
  */
 export function heldOnly(line: string, read: Reader): boolean {
   const found = HELD.exec(line.replaceAll(ARABIC_MARKS, ""));
-  const words = (found?.[1] ?? found?.[2])?.trim().split(" ");
-  if (words === undefined) return false;
-  if (!read(words.join(" "), [])) return true;
+  const said = (found?.[1] ?? found?.[2])?.trim();
+  if (said === undefined) return false;
+  if (!read(said, [])) return true;
+  const words = said.split(PARTS).filter((word) => word.length > 0);
+  if (words.some((word) => ASKS.test(word))) return false;
   return (
     thingOf(words, read) ||
     words.some(

@@ -2,7 +2,7 @@
 // (README, ARCHITECTURE §4.4). Made-up labels only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
+import { type FieldWords, isSensitive, wholeOnly } from "../../src/guard/sensitive.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
 
@@ -299,4 +299,10 @@ void test("a choice that asks for the value politely is no yes-or-no question, a
     ]),
     [],
   );
+});
+
+void test("a bank names such a field only as a whole name, in English and in Arabic", () => {
+  for (const name of ["Bank", "bank", "البنك", "بنكي"]) assert.equal(wholeOnly(name), true, name);
+  for (const name of ["Bank account", "IBAN", "bank IBAN", "حساب بنكي"])
+    assert.equal(wholeOnly(name), false, name);
 });
