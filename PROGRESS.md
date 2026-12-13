@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28), and the pictures that wait for the owner, are in [owner-read](./docs/log/owner-read.md).
 
-Now: the third council's answers on `held-yes-no` (Question 79, rule 28), then the gap review's plan. Then these go up, each in a pull request: the last two commits of `fit-after-site` (Question 72), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The owner reads `fit-after-site` line by line too (rule 28). The security scan's findings come before Next 121, promises first (130). The scan of the latest T3 Code (Questions 63) is in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64).
+Now: merge `held-yes-no` (rule 28), then the gap review. Then these go up, each in a pull request: the last two commits of `fit-after-site` (Question 72, rule 28), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security scan's findings come before Next 121, promises first (130). The scan of the latest T3 Code (Questions 63) is in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64).
 
 ## Next
 
@@ -240,6 +240,8 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 77. Should a page off the public web stop the agent by the tools rather than by words, and should a dead job link's host stop it at all? See `public-only`'s seventh council in owner-answers.
 78. In which language does the agent write when the person wrote nothing, as in a first turn from a job link alone?
+79. Done.
+80. Should every held question take only Yes or No? See Question 79's third council in owner-answers.
 
 ## Log
 

@@ -3,7 +3,7 @@
 // fill turn types their answer, which it reads in the turn's task, and hands over a ready form.
 // Claude chose these while the owner was away (Questions 15).
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
@@ -229,11 +229,15 @@ void test(
       // A folder where the file goes: the answer is kept, and its file is not written.
       const applications = join(app.userData, "workspace", "applications");
       const [dir = ""] = readdirSync(applications);
-      mkdirSync(join(applications, dir, "answers.json"));
+      assert.notEqual(dir, "");
+      const file = join(applications, dir, "answers.json");
+      mkdirSync(file);
       const yes = card.getByRole("button", { name: say("question.yes"), exact: true });
       await yes.click();
       await shown(yes, { state: "detached", timeout: STEP_MS });
       await shown(card.getByText("Yes", { exact: true }));
+      // The write failed: the folder still stands where the file goes.
+      assert.ok(statSync(file).isDirectory());
     } finally {
       await app.close();
     }
