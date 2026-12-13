@@ -15,6 +15,8 @@ export interface RunActions {
   readonly skip: () => void;
   /** The person's answer on question card `number`, saved for later applications when asked. */
   readonly answerQuestion: (number: number, text: string, save: boolean) => void;
+  /** The person's Yes or No on held question card `number` (Question 79). */
+  readonly answerChoice: (number: number, choice: "yes" | "no", save: boolean) => void;
   /** The person's Mark as applied or "Move to". */
   readonly move: (status: Status) => void;
   /** Send it on the line of the form `form` the guard held (ARCHITECTURE §4.4). */

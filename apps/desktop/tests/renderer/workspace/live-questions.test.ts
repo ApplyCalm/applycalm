@@ -12,6 +12,7 @@ const WHY = "Why do you want to work at Kestrel Maps?";
 const DRAFT = "I have drawn maps couriers read for five years.";
 const ANSWER = "Your maps are read by couriers in the rain, and I want to make them clearer.";
 const START = "When could you start?";
+const BANK = "Do you have a bank account in the UK?";
 const asked = (number: number, question: string, second: number, saveable = true) =>
   ({ kind: "question", number, question, draft: DRAFT, saveable, at: at(second) }) as const;
 const answer = (number: number, text: string, second: number, saved = false) =>
@@ -42,6 +43,31 @@ void test("a question the agent asked shows its card with the draft, and the app
     draft: DRAFT,
     saved: false,
   });
+});
+
+void test("a held question's card takes Yes or No and shows no draft (Question 79)", () => {
+  const held = {
+    kind: "question",
+    number: 1,
+    question: BANK,
+    draft: "",
+    saveable: true,
+    yesNo: true,
+    at: at(20),
+  } as const;
+  const shown = applicationOf(view([run([held])], { fillDue: false }), WORDS, NOW);
+  assert.deepEqual(shown.feed.at(-1), {
+    kind: "question",
+    at: new Date(at(20)),
+    number: 1,
+    question: BANK,
+    draft: "",
+    saved: false,
+    yesNo: true,
+  });
+  // A question asked before Question 79 carries no yesNo and keeps its text answer.
+  const card = applicationOf(view([run([asked(1, WHY, 20)])]), WORDS, NOW).feed.at(-1);
+  assert.equal(card !== undefined && "yesNo" in card, false);
 });
 
 void test("a question about this job only offers no saving", () => {

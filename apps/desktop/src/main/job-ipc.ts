@@ -36,6 +36,7 @@ import {
   type StartJobResult,
 } from "../shared/job.ts";
 import { PictureAskSchema, PicturedMessageSchema } from "../shared/job-pictures.ts";
+import { givenAnswer } from "./answer-words.ts";
 import { type Move, MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
 import { listedOf, recordOf, storedStatus } from "./applications-view.ts";
@@ -228,12 +229,12 @@ function serveMessages(window: BrowserWindow, services: JobServices): void {
 async function answeredQuestion(
   services: JobServices,
   answering: OneAtATime,
-  { application, ...given }: QuestionAnswer,
+  reply: QuestionAnswer,
 ) {
-  const id = Number(application);
+  const id = Number(reply.application);
   // Answers are kept one at a time, so answers.json is written from the latest of them.
   await answering.inTurn(async () => {
-    await services.workspace(answerQuestion(id, given));
+    await services.workspace(answerQuestion(id, givenAnswer(reply)));
     await services.workspace(keepAnswersFile(services.files.folder, id));
   });
   services.changed(id);

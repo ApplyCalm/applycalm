@@ -34,6 +34,12 @@ export class NoSuchQuestion extends Data.TaggedError("NoSuchQuestion")<{
   readonly number: number;
 }> {}
 
+/** The question takes only Yes or No, and the answer gave words. */
+export class YesOrNoOnly extends Data.TaggedError("YesOrNoOnly")<{ readonly number: number }> {}
+
+/** The question takes words, and the answer gave a Yes or a No. */
+export class WordsOnly extends Data.TaggedError("WordsOnly")<{ readonly number: number }> {}
+
 /** The person answered the question already, as from a card left from before. */
 export class QuestionAnswered extends Data.TaggedError("QuestionAnswered")<{
   readonly number: number;
@@ -96,9 +102,14 @@ const applicationOf = (id: number) =>
 
 /**
  * Asks the person `question` for run `id`'s application, and answers with its number there. The
- * application waits on the person. A question the application has already is refused.
+ * application waits on the person. A question the application has already is refused. A question
+ * that takes only Yes or No (`yesNo`) keeps no draft, as its card shows none (Question 79).
  */
-export const askQuestion = (id: number, { question, draft, saveable }: QuestionAsk) =>
+export const askQuestion = (
+  id: number,
+  { question, draft, saveable }: QuestionAsk,
+  yesNo = false,
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
@@ -115,8 +126,9 @@ export const askQuestion = (id: number, { question, draft, saveable }: QuestionA
         kind: "question",
         number,
         question,
-        draft: draft ?? "",
+        draft: yesNo ? "" : (draft ?? ""),
         saveable: saveable ?? true,
+        ...(yesNo ? { yesNo } : {}),
         at: happened,
       };
       yield* append(id, [event]);
@@ -169,12 +181,21 @@ const saveAnswer = (question: string, answer: string, at: string) =>
     yield* sql`INSERT INTO qa_memory ${sql.insert(row)}`;
   });
 
-/** The person's answer `text` to question `number`, and whether they asked to save it. */
-export interface GivenAnswer {
-  readonly number: number;
-  readonly text: string;
-  readonly save: boolean;
-}
+/** The words a Yes and a No are kept as, in each language a question may be in. */
+export type ChoiceWords = Readonly<Record<"en" | "ar", Readonly<Record<"yes" | "no", string>>>>;
+
+/**
+ * The person's answer to question `number`: words, or a Yes or a No on a card that takes only
+ * those, with the words each is kept as, and whether they asked to save it.
+ */
+export type GivenAnswer =
+  | { readonly number: number; readonly text: string; readonly save: boolean }
+  | {
+      readonly number: number;
+      readonly choice: "yes" | "no";
+      readonly words: ChoiceWords;
+      readonly save: boolean;
+    };
 
 /** Question `number` of `questions`, while it waits on the person. */
 const waitingOne = (questions: readonly Question[], number: number) => {
@@ -185,16 +206,34 @@ const waitingOne = (questions: readonly Question[], number: number) => {
 };
 
 /**
- * Keeps the person's answer `text` to question `number` of `application`, and saves it for later
+ * The words `given` answers `asked` with: a choice in the words of the question's language for a
+ * question that takes only Yes or No, else the person's own words. Either kind of answer to the
+ * other kind of question is refused.
+ */
+const answerText = (asked: Asked, given: GivenAnswer) => {
+  const { number } = given;
+  if ("choice" in given)
+    return asked.yesNo === true
+      ? Effect.succeed(given.words[languageOf(asked.question)][given.choice])
+      : Effect.fail(new WordsOnly({ number }));
+  return asked.yesNo === true
+    ? Effect.fail(new YesOrNoOnly({ number }))
+    : Effect.succeed(given.text);
+};
+
+/**
+ * Keeps the person's answer to question `number` of `application`, and saves it for later
  * applications when they asked and the question allows it. Once no question waits, the fill goes on.
  */
-export const answerQuestion = (application: number, { number, text, save }: GivenAnswer) =>
+export const answerQuestion = (application: number, given: GivenAnswer) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     const answering = Effect.gen(function* () {
       const questions = yield* questionsOf(application);
+      const { number, save } = given;
       const found = yield* waitingOne(questions, number);
+      const text = yield* answerText(found.asked, given);
       const saved = save && found.asked.saveable;
       if (saved) yield* saveAnswer(found.asked.question, text, happened);
       yield* append(found.run, [{ kind: "answer", number, text, saved, at: happened }]);

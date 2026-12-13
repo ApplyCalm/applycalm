@@ -23,13 +23,23 @@ export const SiteAnswerSchema = Schema.Struct({
 });
 export type SiteAnswer = typeof SiteAnswerSchema.Type;
 
-/** The person's answer on question card `number`, and whether they asked to save it. */
-export const QuestionAnswerSchema = Schema.Struct({
+const answered = {
   application: ApplicationIdSchema,
   number: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
-  text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
   save: Schema.Boolean,
-});
+};
+
+/**
+ * The person's answer on question card `number`, and whether they asked to save it: their words, or
+ * a Yes or No on a held question (Question 79).
+ */
+export const QuestionAnswerSchema = Schema.Union([
+  Schema.Struct({
+    ...answered,
+    text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
+  }),
+  Schema.Struct({ ...answered, choice: Schema.Literals(["yes", "no"]) }),
+]);
 export type QuestionAnswer = typeof QuestionAnswerSchema.Type;
 
 /** The person's Send it on the line of a form the guard held (ARCHITECTURE §4.4). */
@@ -215,6 +225,8 @@ export const FeedEventSchema = Schema.Union([
     question: Schema.String,
     draft: Schema.String,
     saveable: Schema.Boolean,
+    /** A held question, which the person answers with Yes or No alone (Question 79). */
+    yesNo: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
   Schema.Struct({

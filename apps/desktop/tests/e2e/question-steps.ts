@@ -22,6 +22,21 @@ export const ASK_TURN = {
     { name: "ac_ask_user", arguments: { question: WHY, draft: DRAFT } },
   ],
 };
+/** A question whether the person holds a field only they fill, which takes Yes or No alone. */
+export const HELD = "Do you have a bank account in the UK?";
+/** The fill turn that asks the held question, with a draft the card does not show. */
+export const HELD_TURN = {
+  calls: [
+    read,
+    { name: "ac_profile_get", arguments: {} },
+    type("First name *", "Rana"),
+    upload("Resume/CV *", "resume.pdf"),
+    { name: "ac_qa_lookup", arguments: { question: HELD } },
+    { name: "ac_ask_user", arguments: { question: HELD, draft: "Yes, with Monzo" } },
+  ],
+};
+/** The fill turn after the held answer, which hands over. */
+export const AFTER_HELD_TURN = { calls: [read, handoff("ready_to_submit", READY)] };
 /** The fill turn after the answer: it types the answer its task holds, and hands over. */
 export const ANSWERED_TURN = {
   calls: [

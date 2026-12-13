@@ -460,7 +460,9 @@
     "send": "Send answer",
     "save": "Save for later applications",
     "sentAt": "Sent at {{time}}",
-    "saved": "Saved for later applications"
+    "saved": "Saved for later applications",
+    "yes": "Yes",
+    "no": "No"
   },
   "ready": {
     "filled": "Fields filled",

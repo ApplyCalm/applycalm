@@ -10,7 +10,7 @@ import {
   removeSavedAnswer,
 } from "@applycalm/core/saved-answers";
 import { packTurn } from "../../src/tools/job-task.ts";
-import { refusalOf, savedForAgent, stillSaved } from "../../src/tools/person-reader.ts";
+import { askRead, refusalOf, savedForAgent, stillSaved } from "../../src/tools/person-reader.ts";
 import { call, Found, kinds, looked, saved, slowTest, store, withRun } from "./fill-run.ts";
 import { parted, UNBRACKETED } from "./person-shapes.ts";
 
@@ -267,6 +267,15 @@ void test("the reader refuses a question for the person only and keeps an ordina
     { question: "Notice period", answer: "4 weeks" },
   ];
   assert.deepEqual(await savedForAgent(answers), [answers[1]]);
+});
+
+void test("the reader says that a question whether the person holds a bank account takes only Yes or No", async () => {
+  const held = { question: "Do you have a bank account in the UK?" };
+  assert.deepEqual(await askRead(held), { refusal: undefined, yesNo: true });
+  const notice = { question: "Notice period" };
+  assert.deepEqual(await askRead(notice), { refusal: undefined, yesNo: false });
+  const passport = { question: "What is your passport number?" };
+  assert.deepEqual(await askRead(passport), { refusal: "question", yesNo: false });
 });
 
 void slowTest(

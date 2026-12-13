@@ -153,6 +153,8 @@ export type FeedItem =
       readonly saved: boolean;
       /** A question about this job only, whose answer the person may not save. */
       readonly saveable?: false;
+      /** A held question, which the person answers with Yes or No alone (Question 79). */
+      readonly yesNo?: true;
     }
   | {
       readonly kind: "ready";

@@ -456,25 +456,36 @@ function draftAsks(
   });
 }
 
+// A held question may wrap inside a mark, as "Do you have a bank account (\nrequired) in the UK?",
+// and ends at a full stop after one, as "Do you have a bank account (required). Number" goes on.
+const oneLine = (question: string, test: (line: string) => boolean): boolean =>
+  [false, true].some((joined) => {
+    const lines = cleanLines(question, joined, true);
+    return lines.length === 1 && test(lines[0]?.text ?? "");
+  });
+
+/** Why ac_ask_user refuses a question, if it does, and whether its card takes only Yes or No. */
+export interface AskVerdict {
+  readonly refusal: Refusal | undefined;
+  readonly yesNo: boolean;
+}
+
+const refused = (refusal: Refusal): AskVerdict => ({ refusal, yesNo: false });
+
 // The whole draft of a question that opens as a held one is read too, held or not, as "Please also
-// type your IBAN here." asks under "Do you have a BIC handy?".
-export function personOnly({ question, draft }: QuestionAsk, ms = READ_MS): Refusal | undefined {
-  if (grown(question, QUESTION_MOST) || grown(draft ?? "", DRAFT_MOST)) return "long";
+// type your IBAN here." asks under "Do you have a BIC handy?". A held question, which asks whether
+// the person holds a field only they fill, takes only Yes or No, so no words of an answer give the
+// field (Question 79).
+export function askVerdict({ question, draft }: QuestionAsk, ms = READ_MS): AskVerdict {
+  if (grown(question, QUESTION_MOST) || grown(draft ?? "", DRAFT_MOST)) return refused("long");
   const reading = readerOf(READ_LIMIT, ms);
   const { read, check, over } = reading;
   const questions = formsOf(question);
-  // A held question may wrap inside a mark, as "Do you have a bank account (\nrequired) in the UK?",
-  // and ends at a full stop after one, as "Do you have a bank account (required). Number" goes on.
-  const one = (test: (line: string) => boolean) =>
-    [false, true].some((joined) => {
-      const lines = cleanLines(question, joined, true);
-      return lines.length === 1 && test(lines[0]?.text ?? "");
-    });
-  const held = one((line) => heldOnly(line, read));
+  const held = oneLine(question, (line) => heldOnly(line, read));
   if (questions.some((lines) => questionAsks(lines, held, reading)))
-    return over() ? "long" : "question";
+    return refused(over() ? "long" : "question");
   const drafts = formsOf(draft ?? "");
-  const opens = one(opensHeld);
+  const opens = oneLine(question, opensHeld);
   const asks = drafts.some(
     (lines) =>
       questions.some((asked) => draftAsks(lines, asked, read)) ||
@@ -482,9 +493,13 @@ export function personOnly({ question, draft }: QuestionAsk, ms = READ_MS): Refu
         lines.length > 0 &&
         [false, true].some((marked) => check({ name: textsOf(lines, marked).join("\n") }))),
   );
-  if (!asks) return undefined;
-  return over() ? "long" : "draft";
+  if (asks) return refused(over() ? "long" : "draft");
+  return { refusal: undefined, yesNo: held };
 }
+
+/** Why ac_ask_user refuses a question, or nothing when the person may be asked it. */
+export const personOnly = (ask: QuestionAsk, ms = READ_MS): Refusal | undefined =>
+  askVerdict(ask, ms).refusal;
 
 // Whether each saved question is asked, read once, as the saved answers change little.
 const savedAsked = new Map<string, boolean>();

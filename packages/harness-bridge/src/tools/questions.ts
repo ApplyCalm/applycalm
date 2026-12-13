@@ -14,7 +14,7 @@ import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
 import type { Refusal } from "./person-only.ts";
-import { refusalOf, savedForAgent, stillSaved } from "./person-reader.ts";
+import { askRead, savedForAgent, stillSaved } from "./person-reader.ts";
 
 /** Why the tool did nothing, in words the agent can act on. */
 const ToolFailure = Schema.Struct({ message: Schema.String });
@@ -40,7 +40,7 @@ const QaLookup = Tool.make("ac_qa_lookup", {
 // It changes the application, so it is not read-only. The person answers on the card.
 const AskUser = Tool.make("ac_ask_user", {
   description:
-    "Ask the person a question of the form that neither their profile nor their saved answers answer, in the form's own words. Give a draft answer in the form's language when the profile and experience hold what it needs, inventing nothing, or give none. Set saveable to false for a question about this job or employer only, such as why the person wants to work there, so its answer is not saved for other applications. Never ask for a government ID, a date of birth, bank details or a password: those fields are the person's, and you name them in ac_handoff with sensitive_field once no question is left. ApplyCalm shows the person a card and answers at once. Ask every question the form needs in this turn, then end your turn without ac_handoff: the person's answers start your next turn. Fails on a question the application already has, and gives the person's answer once they gave one: type that answer.",
+    "Ask the person a question of the form that neither their profile nor their saved answers answer, in the form's own words. Give a draft answer in the form's language when the profile and experience hold what it needs, inventing nothing, or give none. Set saveable to false for a question about this job or employer only, such as why the person wants to work there, so its answer is not saved for other applications. Never ask for a government ID, a date of birth, bank details or a password: those fields are the person's, and you name them in ac_handoff with sensitive_field once no question is left. A question only whether the person holds one, such as 'Do you have a bank account in the UK?', is asked: the person answers it with Yes or No alone, and sees no draft. ApplyCalm shows the person a card and answers at once. Ask every question the form needs in this turn, then end your turn without ac_handoff: the person's answers start your next turn. Fails on a question the application already has, and gives the person's answer once they gave one: type that answer.",
   parameters: QuestionAsk,
   success: Schema.Struct({ asked: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -54,7 +54,7 @@ export const QuestionToolkit = Toolkit.make(QaLookup, AskUser);
 const ASKED: { readonly asked: true } = { asked: true };
 
 const PERSON_ONLY =
-  "ApplyCalm asks no question that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. A question whether the person holds one is asked when it asks nothing more. Go on with the form's other fields. Ask every question still to ask, and end your turn when you asked any this turn. When you asked none, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
+  "ApplyCalm asks no question that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. A question whether the person holds one is asked when it asks nothing more, and the person answers it with Yes or No. Go on with the form's other fields. Ask every question still to ask, and end your turn when you asked any this turn. When you asked none, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
 const DRAFT_ONLY =
   "ApplyCalm shows no draft that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. Ask this question again with a draft that leaves out those parts, or with no draft. Ask every question still to ask, and end your turn when you asked any this turn.";
 const TOO_LONG =
@@ -113,10 +113,10 @@ export const questionHandlers = (run: number, asked: () => void) =>
             return { answers: stillSaved(handed, lookup(yield* savedAnswers, question)) };
           }).pipe(Effect.provideService(SqlClient.SqlClient, sql), Effect.orDie),
         ac_ask_user: (question) =>
-          Effect.promise((signal) => refusalOf(question, signal)).pipe(
-            Effect.flatMap((refused) =>
+          Effect.promise((signal) => askRead(question, signal)).pipe(
+            Effect.flatMap(({ refusal: refused, yesNo }) =>
               refused === undefined
-                ? askQuestion(run, question).pipe(
+                ? askQuestion(run, question, yesNo).pipe(
                     Effect.provideService(SqlClient.SqlClient, sql),
                     Effect.tap(() => Effect.sync(asked)),
                     Effect.as(ASKED),

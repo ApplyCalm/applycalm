@@ -4,7 +4,7 @@
 import { Worker } from "node:worker_threads";
 import { QuestionAsk } from "@applycalm/core/questions";
 import { Option, Schema } from "effect";
-import type { Refusal } from "./person-only.ts";
+import type { AskVerdict, Refusal } from "./person-only.ts";
 
 export const ReadRequest = Schema.Union([
   Schema.Struct({
@@ -24,6 +24,7 @@ const ReadReply = Schema.Union([
     id: Schema.Int,
     kind: Schema.Literal("ask"),
     refusal: Schema.NullOr(Schema.Literals(["question", "draft", "long"])),
+    yesNo: Schema.Boolean,
   }),
   Schema.Struct({
     id: Schema.Int,
@@ -130,14 +131,19 @@ async function read(request: Request, signal?: AbortSignal): Promise<Reply> {
   });
 }
 
+/** Why `ask` is refused, if it is, and whether its card takes only Yes or No. */
+export async function askRead(ask: QuestionAsk, signal?: AbortSignal): Promise<AskVerdict> {
+  const reply = await read({ kind: "ask", ask }, signal);
+  if (reply.kind !== "ask") throw new Error("The question reader answered another read");
+  return { refusal: reply.refusal ?? undefined, yesNo: reply.yesNo };
+}
+
 /** Why `ask` is refused, or nothing when the person may be asked it. */
 export async function refusalOf(
   ask: QuestionAsk,
   signal?: AbortSignal,
 ): Promise<Refusal | undefined> {
-  const reply = await read({ kind: "ask", ask }, signal);
-  if (reply.kind !== "ask") throw new Error("The question reader answered another read");
-  return reply.refusal ?? undefined;
+  return (await askRead(ask, signal)).refusal;
 }
 
 /** `saved` without each answer whose question the agent may not be handed. */
