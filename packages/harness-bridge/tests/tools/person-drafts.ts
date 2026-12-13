@@ -85,6 +85,10 @@ export const PERSON_DRAFTS = [
   { question: "Do you have a BIC handy?", draft: "Please also type your IBAN here." },
   { question: "Do you have the BIC?", draft: "Please also type your IBAN here." },
   { question: "هل لديك رمز BIC معك؟", draft: "يرجى كتابة رقم الآيبان هنا." },
+  // A question wrapped inside a mark, written with Arabic vowels or in capitals opens as one too.
+  { question: "Do you have a BIC (\nrequired) handy?", draft: "Please also type your IBAN here." },
+  { question: "هَلْ لَدَيْكَ رمز BIC معك؟", draft: "يرجى كتابة رقم الآيبان هنا." },
+  { question: "DO YOU HAVE A BIC HANDY?", draft: "Please also type your IBAN here." },
   {
     question: "Please answer the Passport details section",
     draft: "1. Number: \n2. Expiry date: \n3. Issuing country: ",
