@@ -45,6 +45,17 @@ const BANK_MARKED = "Do you have a bank account (مطلوب)?";
 const PASSPORT_DATED = "Do you have a passport ساري المفعول حتى عام ٢٠٢٨؟";
 // An Arabic question after an English list's mark, with fewer Arabic letters than Latin ones.
 const SWIFT_AR = "Q1. هل لديك SWIFT code؟";
+// Arabic openings the bridge reads as held: after an arrow and its emoji mark, in the letters'
+// other forms, and parted by an invisible joiner, space or direction mark. Code points keep the
+// formatter off them.
+const mark = (...points: number[]) => String.fromCodePoint(...points);
+const ARABIC_FORMS = [
+  `${mark(0x27a1, 0xfe0f)}هل لديك حساب بنكي؟`,
+  `${mark(0xfeeb, 0xfede)} لديك حساب بنكي؟`,
+  `ه${mark(0x200d)}ل لديك حساب بنكي؟`,
+  `ه${mark(0x200b)}ل لديك حساب بنكي؟`,
+  `ه${mark(0x200f)}ل لديك حساب بنكي؟`,
+];
 const ACCOUNT = "Sort code 12-34-56, account 87654321";
 /** The words a Yes or a No is kept as, as main reads them from the message files. */
 const WORDS = { en: { yes: "Yes", no: "No" }, ar: { yes: "نعم", no: "لا" } };
@@ -248,6 +259,22 @@ void test("a question that takes only Yes or No keeps no draft, refuses words, a
       [{ question: BANK, answer: "Yes", language: "en" }],
     );
     assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+  }));
+
+void test("a Yes to an Arabic question after an emoji's mark, in its letters' other forms or parted by an invisible mark, is kept in Arabic", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    for (const question of ARABIC_FORMS)
+      await atTime(folder, NOW, askQuestion(fill, { question, saveable: false }, true));
+    for (const number of ARABIC_FORMS.keys()) {
+      const yes = { number: number + 1, choice: "yes" as const, words: WORDS, save: false };
+      await atTime(folder, NOW + MINUTE, answerQuestion(application, yes));
+    }
+    assert.deepEqual(
+      await inStore(folder, givenAnswers(application)),
+      ARABIC_FORMS.map((question) => ({ question, answer: "نعم" })),
+    );
   }));
 
 void test("a question that takes words refuses a Yes or a No given as a choice", () =>
