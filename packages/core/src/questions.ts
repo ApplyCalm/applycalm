@@ -209,8 +209,10 @@ const waitingOne = (questions: readonly Question[], number: number) => {
 // No takes the language of its first such opening: a form may mark an English question in Arabic,
 // as "Do you have a bank account (مطلوب)?", and an Arabic one may name its thing in English.
 const OPENING =
-  /(?<![\p{L}\p{M}])(?:(?:do|does|did|will|would|have) you|(ه[\p{M}ـ]*ل[\p{M}ـ]*))(?!\p{L})/iu;
-const opensArabic = (text: string): boolean => OPENING.exec(text)?.[1] !== undefined;
+  /(?<!\p{L}\p{M}*)(?:(?:do|does|did|will|would|have) you|(ه[\p{M}ـ]*ل[\p{M}ـ]*))(?!\p{L})/iu;
+// Read as the bridge read it held, with one form of each letter and no invisible mark.
+const opensArabic = (text: string): boolean =>
+  OPENING.exec(text.normalize("NFKC").replaceAll(/\p{Cf}/gu, ""))?.[1] !== undefined;
 
 /**
  * The words `given` answers `asked` with: a choice in the words of the language the question
