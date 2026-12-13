@@ -6,9 +6,9 @@ Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 
 
 What `main` holds is in `docs/log/`.
 
-Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, every Workspace picture of `message-box-note` and of `t3-composer`, 13 pictures of `tab-menu`, the Settings pictures of `tab-default-look` and the six Providers branches, every sidebar picture of `t3-new-application`, the five of `t3-find`, the five of `t3-rail`, the eight of `t3-thread-parts`, the nine of `t3-thread-look` with its `workspace/kestrel/messages`, `workspace/kestrel/agent` of `t3-agent-picker`, and `profile/charting-library/keep-out` of `cv-kept-out` wait for the owner.
+Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28), and the pictures that wait for the owner, are in [owner-read](./docs/log/owner-read.md).
 
-Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests and question reader (owner, 2026-12-13). This pull request replays PR 195's commits 86 to 126 onto `main`, each with its message; this is commit 126. Next and Log stay as PR 195 had them, with the reader's three Next items and Log lines, until a last commit sets this file as PR 195's tip had it.
+Now: PR 195, groups 7 to 10 of the stack, reaches `main` in two pull requests (owner, 2026-12-13): PR 196 with its first 85 commits, the guard's speed tests and the question reader, and `after-fill-guard` with the other 41, so the stack's main line is on `main`, from `chrome-user-agent` (97) to `job-record-stop`. Next 200 goes up next. Then these go up, each in a pull request of its own: the last two commits of `fit-after-site` (Question 72), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The owner reads `fit-after-site` line by line too (rule 28). The security scan's findings come before Next 121, promises first (130). The scan of the latest T3 Code (Questions 63) is in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64).
 
 ## Next
 
@@ -203,10 +203,17 @@ Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests
 189. Bound the tabs' state a page can make the app send: cut each address and title to what the app's page shows, and merge the states of in-page moves and of titles over a short time (`page-titles`).
 190. Let Find pass over a match in the part of a site card's address that its box hides, as CodeRabbit found on PR 195 (`fill-stays-on-site`).
 191. Let `checks/main.ts` and `checks/run-commit.ts` set the exit code as the runner does, the leaf test scripts print a start error, and the runner keep a task's error output off its other output's last line (the runner's councils).
-192. Count a download's copy still to come against the disk's room, read `owed` with the disk, and keep a Cancel pressed while a named Codex folder is checked (CodeRabbit on PR 195).
+192. Count a download's copy still to come against the disk's room, read `owed` with the disk, keep a Cancel pressed while a named Codex folder is checked, keep a staged download over a quit, and tell its outcome to its own run (CodeRabbit on PR 195).
 193. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
 194. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
-195. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
+195. Bind a site card's Yes or No to the ask it showed (rule 28; CodeRabbit on PR 195).
+196. Let Hand back go on from a later step of the confirmed form at another address (CodeRabbit on PR 195).
+197. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
+198. End only the stopped read in the question reader's queue: today the worker ends, and every other read starts again on a new one (rule 28; PR 196).
+199. Hold the question reader in the tests of a changed answer by a wait in the worker, not by a read's time: shipped code (rule 28), as rule 19 gives the reader no stand-in (PR 196).
+200. Hold an `ac_ask_user` question only when it keeps, after the thing it names, at most a place or a qualifier such as "in the UK", so "Do you have a bank account IBAN?" is refused (rule 28; CodeRabbit on PR 196).
+201. Give the act the refs the read keeps as the person's, cleared when the document goes, and read a field's name again before a write, so a password the person shows as text or a label renamed after the read takes no typing (rule 28; CodeRabbit on PR 196).
+202. Fail the act, not the call, when a frame goes away while `controlOf` reads it (CodeRabbit on PR 196).
 
 ## Questions
 
@@ -215,7 +222,7 @@ Each waits for the owner. An answered one is in [owner-answers](./docs/log/owner
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 4. How does a person with no AI account start? OpenCode's free models were the only free route ([roadmap](./docs/ROADMAP.md), open decisions). The answer is needed before Phase 3.
 
-Questions 1, 2, 5 to 31, 33 to 37 and 40 to 43 were answered on 2026-12-07, 38 and 39 on 2026-12-06 in ARCHITECTURE §3.2 (38 also in §3.4), 32 on 2026-12-04 in §4.4, and 44 to 67 on 2026-12-08.
+Questions 1, 2 and 5 to 67 are answered: 32 in ARCHITECTURE §4.4, 38 and 39 in §3.2 (38 also in §3.4).
 
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
 69. May the design review count a filled rule 1 px tall as ink (`design-facts.ts`, a judge path)? It skips every part under 2 px, so the divider for a change of agent stands 16 px in from each side, where T3 Code's rules run to the timeline's edges (Question 68). With the owner's yes, the review learns the 1 px rule in a commit of its own, and the divider gets T3 Code's rules back.
@@ -233,14 +240,5 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-13 Each guard speed test fails past a set multiple of a fixed job's CPU (owner).
-- 2026-12-13 The check runner ends a failed task's output with a newline (Claude).
-- 2026-12-13 The guard's speed tests time the guard in CPU time, under a ceiling a read, and name both times when a comparison fails (Claude).
-- 2026-12-13 Groups 7 to 10 of the stack go to `main` in one pull request, PR 195 (owner).
-- 2026-12-13 The check runner prints a failed task's line beside its output (Claude).
+- 2026-12-13 PR 195's commits 86 to 126 follow PR 196 to `main`, and PROGRESS.md is PR 195's last with the Next items PR 196's reviews left (owner).
 - 2026-12-13 The tests of an answer changed during a read hold the question reader until the change is made (Claude).
-- 2026-12-13 The pack turn checks the saved answers itself after its read, and a stopped read of none fails (Claude).
-- 2026-12-13 A stopped question read fails alone, and the pack turn reads the person's messages before its run starts (Claude).
-- 2026-12-13 A cancelled or stopped call ends its question's read, and the pack turn reads its saved questions once it is at work (Claude).
-- 2026-12-13 A worker thread reads the agent's questions, for up to 10 s, so the app keeps working (owner).
-- 2026-12-13 The guard's speed tests time CPU against a fixed job before the rest of the stack, so the first part of pull request 195 passes CI (owner).
