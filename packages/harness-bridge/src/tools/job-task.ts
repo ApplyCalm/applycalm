@@ -4,7 +4,7 @@
 import type { JobRecord } from "@applycalm/core/applications";
 import type { ToldPicture } from "@applycalm/core/attachments";
 import type { StoredEntry } from "@applycalm/core/profile";
-import { savedForAgent } from "./person-reader.ts";
+import { savedForAgent, stillSaved } from "./person-reader.ts";
 
 // Every turn reads what the person wrote to the agent in the message box (PROGRESS, Questions 19).
 const MESSAGES =
@@ -237,15 +237,16 @@ export interface PackData extends ToldAfterSite {
 type Told = PackData["savedAnswers"];
 
 /**
- * The turn after Approve CV on a job-board-only route (PRD, Journey C1). `still` keeps of the
- * answers read those still saved as they were, so no read follows that check.
+ * The turn after Approve CV on a job-board-only route (PRD, Journey C1). `now` reads the saved
+ * answers again after the reader's read, and only those read and still saved as read are told.
  */
 export async function packTurn(
   { pictures, savedAnswers, ...data }: PackData,
   signal?: AbortSignal,
-  still: (handed: Told) => Promise<Told> = (handed) => Promise.resolve(handed),
+  now?: () => Promise<Told>,
 ) {
-  const handed = await still(await savedForAgent(savedAnswers, signal));
+  const read = await savedForAgent(savedAnswers, signal);
+  const handed = now === undefined ? read : stillSaved(read, await now());
   const turn = askedWith({ ...data, savedAnswers: handed }, pictures, [
     "Prepare the application pack for this job-board role.",
   ]);
