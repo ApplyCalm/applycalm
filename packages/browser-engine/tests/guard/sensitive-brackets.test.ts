@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
 const list = { role: "combobox", tag: "select" };
@@ -247,103 +248,124 @@ void test("a student's ID, an employee card's name, a count of countries and a h
   );
 });
 
-/** The fewest milliseconds of three the guard takes to read `field`. */
-function timeOf(field: FieldWords): number {
-  return Math.min(
-    ...[1, 2, 3].map(() => {
-      const started = performance.now();
-      isSensitive(field);
-      return performance.now() - started;
-    }),
+/** The fewest CPU milliseconds of three the guard takes to read `field`. */
+const timeOf = (field: FieldWords) => fewestMs(() => isSensitive(field), shown(field));
+
+// One test a padding, so each is timed within its own limit while the machine is busy.
+for (const padding of ["-", "- ", "-_", "*:", "ـ", "ـ "]) {
+  speedTest(
+    `a short name padded with many ${JSON.stringify(padding)} under a group of many brackets is read about as fast as the name alone`,
+    45,
+    () => {
+      const groups = ["(a)".repeat(1_000)];
+      const alone = timeOf(named("Number", { groups }));
+      within(
+        timeOf(named(`Number${padding.repeat(4_000)}`, { groups })),
+        alone,
+        20,
+        JSON.stringify(padding),
+      );
+    },
   );
 }
 
-void test("a short name padded with many marks under a group of many brackets is read about as fast as the name alone", () => {
-  const groups = ["(a)".repeat(1_000)];
-  const alone = timeOf(named("Number", { groups }));
-  for (const padding of ["-", "- ", "-_", "*:", "ـ", "ـ "]) {
-    assert.ok(
-      timeOf(named(`Number${padding.repeat(4_000)}`, { groups })) < 3 * alone + 20,
-      JSON.stringify(padding),
-    );
-  }
-});
+speedTest(
+  "a group padded with many marks is read about as fast as a group of as many words",
+  65,
+  () => {
+    const alone = timeOf(named("Number", { groups: [`Card${" a".repeat(12_000)}`] }));
+    for (const padding of ["-", "?", "- ", "*:"]) {
+      within(
+        timeOf(named("Number", { groups: [`Card${padding.repeat(24_000 / padding.length)}`] })),
+        alone,
+        20,
+        JSON.stringify(padding),
+      );
+    }
+  },
+);
 
-void test("a group padded with many marks is read about as fast as a group of as many words", () => {
-  const alone = timeOf(named("Number", { groups: [`Card${" a".repeat(12_000)}`] }));
-  for (const padding of ["-", "?", "- ", "*:"]) {
-    assert.ok(
-      timeOf(named("Number", { groups: [`Card${padding.repeat(24_000 / padding.length)}`] })) <
-        3 * alone + 20,
-      JSON.stringify(padding),
+speedTest(
+  "a pile of combining marks split by invisible marks is read about as fast as as many letters",
+  40,
+  () => {
+    const pile = `ب${"\u0651\u2060\u064E\u2060".repeat(4_000)}`;
+    const letters = "ب".repeat(16_000);
+    within(
+      timeOf(named("Number", { groups: [`Notes: ${pile}`] })),
+      timeOf(named("Number", { groups: [`Notes: ${letters}`] })),
+      20,
+      "group",
     );
-  }
-});
+    within(
+      timeOf(named("Number", { placeholder: pile })),
+      timeOf(named("Number", { placeholder: letters })),
+      20,
+      "placeholder",
+    );
+  },
+);
 
-void test("a pile of combining marks split by invisible marks is read about as fast as as many letters", () => {
-  const pile = `ب${"ّ⁠َ⁠".repeat(4_000)}`;
-  const letters = "ب".repeat(16_000);
-  assert.ok(
-    timeOf(named("Number", { groups: [`Notes: ${pile}`] })) <
-      3 * timeOf(named("Number", { groups: [`Notes: ${letters}`] })) + 20,
-    "group",
-  );
-  assert.ok(
-    timeOf(named("Number", { placeholder: pile })) <
-      3 * timeOf(named("Number", { placeholder: letters })) + 20,
-    "placeholder",
-  );
-});
+speedTest(
+  "a long run of unseen characters with no mark after it, in words that hold a mark after one elsewhere, is read about as fast as as many letters",
+  115,
+  () => {
+    const letters = `Card ${"a".repeat(16_000)} x\u200B\u0301`;
+    for (const before of ["", "a", "a\u0301"]) {
+      const run = `Card ${before}${"\u200B".repeat(16_000)} x\u200B\u0301`;
+      within(timeOf(named(run)), timeOf(named(letters)), 20, `name ${JSON.stringify(before)}`);
+      within(
+        timeOf(named("Number", { groups: [run] })),
+        timeOf(named("Number", { groups: [letters] })),
+        20,
+        `group ${JSON.stringify(before)}`,
+      );
+    }
+  },
+);
 
-void test("a long run of unseen characters with no mark after it, in words that hold a mark after one elsewhere, is read about as fast as as many letters", () => {
-  const letters = `Card ${"a".repeat(16_000)} x\u200B\u0301`;
-  for (const before of ["", "a", "a\u0301"]) {
-    const run = `Card ${before}${"\u200B".repeat(16_000)} x\u200B\u0301`;
-    assert.ok(
-      timeOf(named(run)) < 3 * timeOf(named(letters)) + 20,
-      `name ${JSON.stringify(before)}`,
-    );
-    assert.ok(
-      timeOf(named("Number", { groups: [run] })) <
-        3 * timeOf(named("Number", { groups: [letters] })) + 20,
-      `group ${JSON.stringify(before)}`,
-    );
-  }
-});
+speedTest(
+  "a name or a group of many marks after unseen characters is read about as fast as as many letters",
+  110,
+  () => {
+    const letters = `Card ${"a".repeat(16_000)}`;
+    for (const unit of [
+      "\u200B\u0301",
+      "a\u200B\u0301",
+      "\u200B\u200B\u0655\u0301",
+      "\u0301\u0302\u0303\u0304\u0305\u0306",
+    ]) {
+      const marks = `Card ${unit.repeat(16_000 / unit.length)}`;
+      within(timeOf(named(marks)), timeOf(named(letters)), 20, `name ${JSON.stringify(unit)}`);
+      within(
+        timeOf(named("Number", { groups: [marks] })),
+        timeOf(named("Number", { groups: [letters] })),
+        20,
+        `group ${JSON.stringify(unit)}`,
+      );
+    }
+  },
+);
 
-void test("a name or a group of many marks after unseen characters is read about as fast as as many letters", () => {
-  const letters = `Card ${"a".repeat(16_000)}`;
-  for (const unit of [
-    "\u200B\u0301",
-    "a\u200B\u0301",
-    "\u200B\u200B\u0655\u0301",
-    "\u0301\u0302\u0303\u0304\u0305\u0306",
-  ]) {
-    const marks = `Card ${unit.repeat(16_000 / unit.length)}`;
-    assert.ok(
-      timeOf(named(marks)) < 3 * timeOf(named(letters)) + 20,
-      `name ${JSON.stringify(unit)}`,
-    );
-    assert.ok(
-      timeOf(named("Number", { groups: [marks] })) <
-        3 * timeOf(named("Number", { groups: [letters] })) + 20,
-      `group ${JSON.stringify(unit)}`,
-    );
-  }
-});
-
-void test("a pile of marks that NFKC makes from other characters, or that join a letter, is read about as fast as as many letters", () => {
-  const letters = "ب".repeat(16_000);
-  for (const unit of ["ﾞ́", "ﾟّ", "ﾞ", "\u0654\u0655", "\u0653\u064E\u0654\u0655"]) {
-    const pile = `ب${unit.repeat(16_000 / unit.length)}`;
-    assert.ok(
-      timeOf(named("Number", { groups: [`Notes: ${pile}`] })) <
-        3 * timeOf(named("Number", { groups: [`Notes: ${letters}`] })) + 20,
-      `group ${JSON.stringify(unit)}`,
-    );
-    assert.ok(
-      timeOf(named(`Number ${pile}`)) < 3 * timeOf(named(`Number ${letters}`)) + 20,
-      `name ${JSON.stringify(unit)}`,
-    );
-  }
-});
+speedTest(
+  "a pile of marks that NFKC makes from other characters, or that join a letter, is read about as fast as as many letters",
+  180,
+  () => {
+    const letters = "ب".repeat(16_000);
+    for (const unit of ["ﾞ́", "ﾟّ", "ﾞ", "\u0654\u0655", "\u0653\u064E\u0654\u0655"]) {
+      const pile = `ب${unit.repeat(16_000 / unit.length)}`;
+      within(
+        timeOf(named("Number", { groups: [`Notes: ${pile}`] })),
+        timeOf(named("Number", { groups: [`Notes: ${letters}`] })),
+        20,
+        `group ${JSON.stringify(unit)}`,
+      );
+      within(
+        timeOf(named(`Number ${pile}`)),
+        timeOf(named(`Number ${letters}`)),
+        20,
+        `name ${JSON.stringify(unit)}`,
+      );
+    }
+  },
+);
