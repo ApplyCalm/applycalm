@@ -136,14 +136,6 @@ async function saved(workspace: Workspace, application: number, question: string
 
 const LINK = "https://jobs.example.com/cedar-loom/frontend";
 
-/** The saved answers the pack turn of `application` tells the agent, read as its run is at work. */
-async function packSaved(next: NextTurns, application: number): Promise<unknown> {
-  const { turn } = await packTurnScope(next, application, LINK);
-  assert.equal(typeof turn, "function");
-  const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
-  return JSON.parse(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers;
-}
-
 const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code"];
 /** A made-up question of nine lines of parts in brackets, which takes about half a second to read. */
 const slowQuestion = (mark: string): string =>
@@ -205,13 +197,30 @@ void test("the pack turn tells no answer the person removed or changed while the
     await saved(next.workspace, application, slowQuestion("a"), "Kept the books.");
     await saved(next.workspace, application, "Notice period", "4 weeks");
     await saved(next.workspace, application, "Earliest start date", "From 1 March");
+    // The first read of the store after the scope's is the pack turn's, of the answers it hands
+    // the reader, so the person's changes below come after it.
+    let read: (() => void) | undefined;
+    const watched: NextTurns = {
+      ...next,
+      workspace: async (effect) => {
+        const done = await next.workspace(effect);
+        read?.();
+        return done;
+      },
+    };
+    const { turn } = await packTurnScope(watched, application, LINK);
+    const taken = new Promise<void>((resolve) => (read = resolve));
     const before = refusalOf({ question: slowQuestion("b") });
-    const reading = packSaved(next, application);
+    const reading = typeof turn === "function" ? turn(new AbortController().signal) : turn;
+    await taken;
     // The pack's read waits for the one before it, then reads its questions as they change.
-    assert.equal(await before, undefined);
     for (const { id, answer } of await next.workspace(listSavedAnswers)) {
       if (answer === "Kept the books.") await next.workspace(removeSavedAnswer(id));
       if (answer === "4 weeks") await next.workspace(editSavedAnswer(id, "6 weeks"));
     }
-    assert.deepEqual(await reading, [{ question: "Earliest start date", answer: "From 1 March" }]);
+    assert.equal(await before, undefined);
+    const { task } = await reading;
+    assert.deepEqual(JSON.parse(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [
+      { question: "Earliest start date", answer: "From 1 March" },
+    ]);
   }));

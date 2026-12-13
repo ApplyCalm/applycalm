@@ -5,8 +5,7 @@ import { toldAfterSite } from "@applycalm/core/attachments";
 import { latestEmailDraft, mailtoUrl } from "@applycalm/core/pack";
 import { runsOf } from "@applycalm/core/runs";
 import { listSavedAnswers } from "@applycalm/core/saved-answers";
-import { emailTurn, packTurn, type PackData } from "@applycalm/harness-bridge/tools/job-task";
-import { stillSaved } from "@applycalm/harness-bridge/tools/person-reader";
+import { emailTurn, packTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startEmailTools, startPackTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
 import type { NextTurns } from "./job-next.ts";
@@ -47,9 +46,8 @@ export async function packTurnScope(
   const savedNow = async () =>
     (await next.workspace(listSavedAnswers)).map(({ question, answer }) => ({ question, answer }));
   // An answer the person removed or changed while the reader read is not told.
-  const still = async (handed: PackData["savedAnswers"]) => stillSaved(handed, await savedNow());
   const turn = async (signal: AbortSignal) =>
-    packTurn({ ...data, savedAnswers: await savedNow() }, signal, still);
+    packTurn({ ...data, savedAnswers: await savedNow() }, signal, savedNow);
   return { application, link, turn, tools };
 }
 

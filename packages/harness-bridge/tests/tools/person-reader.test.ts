@@ -1,14 +1,16 @@
 // What the reader of the questions answers, and that the app keeps working while it reads.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
+import { answerQuestion, askQuestion } from "@applycalm/core/questions";
+import { endRun, startRun } from "@applycalm/core/runs";
 import {
   editSavedAnswer,
   listSavedAnswers,
   removeSavedAnswer,
 } from "@applycalm/core/saved-answers";
 import { packTurn } from "../../src/tools/job-task.ts";
-import { refusalOf, savedForAgent } from "../../src/tools/person-reader.ts";
+import { refusalOf, savedForAgent, stillSaved } from "../../src/tools/person-reader.ts";
 import { call, Found, kinds, looked, saved, slowTest, store, withRun } from "./fill-run.ts";
 import { parted, UNBRACKETED } from "./person-shapes.ts";
 
@@ -69,7 +71,7 @@ void test("a read its caller stops fails alone, and a new reader reads the reads
   assert.deepEqual(await handed, [answers[1]]);
 });
 
-void test("a read of no saved answers answers at once, and waits for no read before it", async () => {
+void test("a read of no saved answers answers at once, waits for no read before it, and fails as any read once its caller stopped", async () => {
   const before = refusalOf({ question: parted("f") });
   const first = await Promise.race([
     savedForAgent([]).then(() => "none"),
@@ -77,6 +79,22 @@ void test("a read of no saved answers answers at once, and waits for no read bef
   ]);
   assert.equal(first, "none");
   assert.equal(await before, undefined);
+  const stopping = new AbortController();
+  stopping.abort();
+  await assert.rejects(savedForAgent([], stopping.signal));
+});
+
+void test("a read moved to a new reader fails when its caller stops it there, so the next read waits for none of it", async () => {
+  const [first, second] = [new AbortController(), new AbortController()];
+  const stopped = refusalOf(UNBRACKETED, first.signal);
+  const moved = refusalOf(UNBRACKETED, second.signal);
+  first.abort();
+  await assert.rejects(stopped);
+  second.abort();
+  await assert.rejects(moved);
+  const since = process.cpuUsage();
+  assert.equal(await refusalOf({ question: "Notice period" }), undefined);
+  assert.ok(msOf(process.cpuUsage(since)) < 1_000, `${msOf(process.cpuUsage(since))} ms`);
 });
 
 void test("packTurn reads its saved questions in a thread of its own, so the app takes its next turn meanwhile", async () => {
@@ -115,10 +133,16 @@ void slowTest(
       const looking = looked(server, "");
       // The lookup's read waits for the one before it, then reads its questions as they change.
       assert.equal(await before, undefined);
-      for (const { id, answer } of await store(folder, listSavedAnswers)) {
-        if (answer === "Kept the books.") await store(folder, removeSavedAnswer(id));
-        if (answer === "4 weeks") await store(folder, editSavedAnswer(id, "6 weeks"));
-      }
+      // In one opening of the store, so the read ends after every change, not between two.
+      await store(
+        folder,
+        Effect.gen(function* () {
+          for (const { id, answer } of yield* listSavedAnswers) {
+            if (answer === "Kept the books.") yield* removeSavedAnswer(id);
+            if (answer === "4 weeks") yield* editSavedAnswer(id, "6 weeks");
+          }
+        }),
+      );
       assert.deepEqual(await looking, [["Earliest start date", "From 1 March"]]);
     }),
 );
@@ -131,13 +155,20 @@ void slowTest("ac_qa_lookup hands on the answer as it is saved now, with the id 
     const looking = call(server, "ac_qa_lookup", { question: "" });
     // The lookup's read waits for the one before it, then reads its questions as one is saved again.
     assert.equal(await before, undefined);
-    const [first] = (await store(folder, listSavedAnswers)).filter(
-      ({ answer }) => answer === "Kept the books.",
+    // Saved again on another application's card, as the first one already asked it, in one
+    // opening of the store, so the read ends after the answer is back, not while it is gone.
+    await store(
+      folder,
+      Effect.gen(function* () {
+        const kept = (yield* listSavedAnswers).find(({ answer }) => answer === "Kept the books.");
+        if (kept === undefined) throw new Error("No answer to save again.");
+        yield* removeSavedAnswer(kept.id);
+        const run = yield* startRun(application, "codex");
+        const number = yield* askQuestion(run, { question: parted("q") });
+        yield* endRun(run, "ended");
+        yield* answerQuestion(application, { number, text: "Kept the books.", save: true });
+      }),
     );
-    assert.ok(first !== undefined);
-    await store(folder, removeSavedAnswer(first.id));
-    // Saved again on another application's card, as the first one already asked it.
-    await saved(folder, application, parted("q"), "Kept the books.");
     const now = await store(folder, listSavedAnswers);
     const result = await looking;
     const { answers } = Schema.decodeUnknownSync(Found)(result?.structuredContent);
@@ -182,6 +213,24 @@ void slowTest(
       assert.ok(msOf(process.cpuUsage(since)) < 1_000, `${msOf(process.cpuUsage(since))} ms`);
     }),
 );
+
+void test("stillSaved keeps each answer handed on that is saved now unchanged, in the order and with the id it has now", () => {
+  const handed = [
+    { id: 1, question: "Notice period", answer: "4 weeks" },
+    { id: 2, question: "Earliest start date", answer: "From 1 March" },
+    { id: 3, question: "Work permit", answer: "Yes" },
+    { id: 4, question: "Salary expectation", answer: "Open" },
+  ];
+  // The work permit is saved again under a new id, the start date changed, the salary removed
+  // and the visa status saved after the read, so the reader never read it.
+  const now = [
+    { id: 9, question: "Work permit", answer: "Yes" },
+    { id: 5, question: "Visa status", answer: "Citizen" },
+    { id: 2, question: "Earliest start date", answer: "From 2 March" },
+    { id: 1, question: "Notice period", answer: "4 weeks" },
+  ];
+  assert.deepEqual(stillSaved(handed, now), [now[0], now[3]]);
+});
 
 void test("the reader refuses a question for the person only and keeps an ordinary one", async () => {
   assert.equal(await refusalOf({ question: "What is your passport number?" }), "question");
