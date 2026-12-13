@@ -495,6 +495,8 @@ export function askVerdict({ question, draft }: QuestionAsk, ms = READ_MS): AskV
   );
   if (asks) return refused(over() ? "long" : "draft");
   const yesNo = held && oneLine(question, (line) => holdsField(line, read));
+  // A reader past its time reads every name as the person's, yesNo with them.
+  if (over()) return refused("long");
   return { refusal: undefined, yesNo };
 }
 

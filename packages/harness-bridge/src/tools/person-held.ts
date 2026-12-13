@@ -99,14 +99,27 @@ const heldWords = (line: string): string | undefined => {
   return (found?.[1] ?? found?.[2])?.trim();
 };
 
+/** The thing `said` names, without "a" and before a place: "passport" in "a passport issued in the EU". */
+function thingIn(said: string): string {
+  const words = said.split(PARTS).filter((word) => word.length > 0);
+  const thing = DETERMINER.test(words[0] ?? "") ? words.slice(1) : words;
+  const place = thing.findIndex((word, at) => at > 0 && PLACE_AT.test(word));
+  return (place === -1 ? thing : thing.slice(0, place)).join(" ");
+}
+
+// A number in English or in Arabic, as the guard reads "Number" under "passport" and "رقم" under "رخصة".
+const NUMBERS = ["Number", "رقم"];
+
 /**
- * Whether the guard reads what `line` asks the person holds, or a number under it, as theirs, as it
- * reads a number under "a passport issued in the EU". "any questions for us" and "a library card"
- * hold none.
+ * Whether the guard reads what `line` asks the person holds, or a number under the thing it names,
+ * as theirs. "any questions for us", "a library card" and "experience with passport verification",
+ * whose thing is "experience", hold none.
  */
 export function holdsField(line: string, read: Reader): boolean {
   const said = heldWords(line);
-  return said !== undefined && (read(said, []) || read("Number", [said]));
+  if (said === undefined) return false;
+  const thing = thingIn(said);
+  return read(said, []) || (thing !== "" && NUMBERS.some((number) => read(number, [thing])));
 }
 
 /**

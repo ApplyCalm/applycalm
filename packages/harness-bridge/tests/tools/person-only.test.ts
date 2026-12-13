@@ -156,8 +156,23 @@ void slowTest(
       "هل لديك رقم جواز سفرك؟",
       "Do you have a bank account with your details?",
       "Do you have a bank card with MM YY?",
+      "هل لديك إقامة رقمك؟",
+      "هل لديك بطاقة رقمك؟",
     ];
-    for (const question of [...HELD_QUESTIONS, ...asking])
+    // A thing before a place, and an Arabic thing, whose number stands before it, as "رقم رخصة".
+    const placed = [
+      "Do you have a BRP in the UK?",
+      "Do you have a BIC with your full details?",
+      "Do you have a swift code in the United Kingdom?",
+      "Do you have an account in the UK?",
+      "Do you have a card issued in the UK?",
+      "Do you have an account with your details?",
+      "هل لديك رخصة سارية؟",
+      "هل لديك حساب رقمك؟",
+      "هل لديك إقامة في الإمارات؟",
+      "هل لديك حساب؟",
+    ];
+    for (const question of [...HELD_QUESTIONS, ...asking, ...placed])
       assert.deepEqual(askVerdict({ question }), { refusal: undefined, yesNo: true }, question);
     const drafted = {
       question: "Do you have a bank account in Ireland?",
@@ -178,6 +193,9 @@ void slowTest(
       { question: "Do you have a library card?" },
       { question: "Do you have a LinkedIn account?", draft: "Yes, under my own name" },
       { question: "Do you have experience with card payments?", draft: "Yes, three years" },
+      { question: "Do you have experience with passport verification?", draft: "Yes, two years" },
+      { question: "Do you have experience in tax?", draft: "Yes, five years in corporate tax" },
+      { question: "Do you have experience with network routing?", draft: "Yes, BGP and OSPF" },
       ...WORK_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
     ])
       assert.deepEqual(askVerdict(ask), { refusal: undefined, yesNo: false }, ask.question);
