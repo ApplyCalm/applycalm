@@ -6,14 +6,22 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { Layer, ManagedRuntime } from "effect";
+import { TestClock } from "effect/testing";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
+import { keepMessage } from "@applycalm/core/messages";
 import { keepEmailDraft } from "@applycalm/core/pack";
 import { addEntry } from "@applycalm/core/profile";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, proposeRoute, startRun } from "@applycalm/core/runs";
-import { listSavedAnswers, removeSavedAnswer } from "@applycalm/core/saved-answers";
+import {
+  editSavedAnswer,
+  listSavedAnswers,
+  removeSavedAnswer,
+} from "@applycalm/core/saved-answers";
+import { storageLayer } from "@applycalm/core/storage";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { refusalOf } from "@applycalm/harness-bridge/tools/person-reader";
 import type { NextTurns } from "../../src/main/job-next.ts";
@@ -126,9 +134,11 @@ async function saved(workspace: Workspace, application: number, question: string
   await workspace(answerQuestion(application, { number, text: answer, save: true }));
 }
 
+const LINK = "https://jobs.example.com/cedar-loom/frontend";
+
 /** The saved answers the pack turn of `application` tells the agent, read as its run is at work. */
 async function packSaved(next: NextTurns, application: number): Promise<unknown> {
-  const { turn } = packTurnScope(next, application, "https://jobs.example.com/cedar-loom/frontend");
+  const { turn } = await packTurnScope(next, application, LINK);
   assert.equal(typeof turn, "function");
   const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
   return JSON.parse(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers;
@@ -144,9 +154,14 @@ const slowQuestion = (mark: string): string =>
     ).join(":"),
   ).join("\n");
 
-async function withPack(body: (next: NextTurns, application: number) => Promise<void>) {
+/** Runs `body` on a board-only application whose CV is approved, with a clock it moves by `tick`. */
+async function withPack(
+  body: (next: NextTurns, application: number, tick: () => Promise<void>) => Promise<void>,
+) {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pack-"));
-  const workspace = openWorkspace(folder);
+  const runtime = ManagedRuntime.make(Layer.merge(storageLayer(folder), TestClock.layer()));
+  const workspace: Workspace = (effect) => runtime.runPromise(effect);
+  const tick = () => runtime.runPromise(TestClock.adjust("1 second"));
   const next: NextTurns = {
     workspace,
     folder,
@@ -156,33 +171,47 @@ async function withPack(body: (next: NextTurns, application: number) => Promise<
     runIfIdle: () => Promise.resolve(false),
   };
   try {
-    await body(next, await setupApp(folder, workspace, ON_BOARD));
+    await body(next, await setupApp(folder, workspace, ON_BOARD), tick);
   } finally {
+    await runtime.dispose();
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
 void test("the pack turn reads the saved answers once its run is at work, so one saved after it was asked for is told", () =>
   withPack(async (next, application) => {
-    const { turn } = packTurnScope(
-      next,
-      application,
-      "https://jobs.example.com/cedar-loom/frontend",
-    );
+    const { turn } = await packTurnScope(next, application, LINK);
     await saved(next.workspace, application, "Notice period", "4 weeks");
     assert.equal(typeof turn, "function");
     const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
     assert.match(task, /4 weeks/);
   }));
 
-void test("the pack turn tells no answer the person removed while the reader read its question", () =>
+void test("the pack turn tells as new a message sent while the CV waited, though its run started since", () =>
+  withPack(async (next, application, tick) => {
+    await tick();
+    await next.workspace(keepMessage(application, "Please lead with the design system work."));
+    const { turn } = await packTurnScope(next, application, LINK);
+    await tick();
+    // As a turn begins: its run is kept before the turn reads its words.
+    await next.workspace(startRun(application, "codex"));
+    const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
+    const { newMessages } = JSON.parse(task.slice(task.lastIndexOf("\n") + 1));
+    assert.deepEqual(newMessages, ["Please lead with the design system work."]);
+  }));
+
+void test("the pack turn tells no answer the person removed or changed while the reader read its question", () =>
   withPack(async (next, application) => {
     await saved(next.workspace, application, slowQuestion("a"), "Kept the books.");
+    await saved(next.workspace, application, "Notice period", "4 weeks");
+    await saved(next.workspace, application, "Earliest start date", "From 1 March");
     const before = refusalOf({ question: slowQuestion("b") });
     const reading = packSaved(next, application);
-    // The pack's read waits for the one before it, then reads its question as it is removed.
+    // The pack's read waits for the one before it, then reads its questions as they change.
     assert.equal(await before, undefined);
-    for (const { id } of await next.workspace(listSavedAnswers))
-      await next.workspace(removeSavedAnswer(id));
-    assert.deepEqual(await reading, []);
+    for (const { id, answer } of await next.workspace(listSavedAnswers)) {
+      if (answer === "Kept the books.") await next.workspace(removeSavedAnswer(id));
+      if (answer === "4 weeks") await next.workspace(editSavedAnswer(id, "6 weeks"));
+    }
+    assert.deepEqual(await reading, [{ question: "Earliest start date", answer: "From 1 March" }]);
   }));

@@ -39,6 +39,8 @@ type Request =
   | { readonly kind: "saved"; readonly saved: readonly string[] };
 
 interface Waiting {
+  readonly request: Request;
+  readonly signal: AbortSignal | undefined;
   readonly settle: (reply: Reply) => void;
   readonly fail: (error: Error) => void;
 }
@@ -93,25 +95,38 @@ function started(): Reader {
   return begun;
 }
 
-/** Ends `from` while it still owes read `id`, which its caller stopped, failing each read it owes. */
-function abandoned(from: Reader, id: number): void {
-  if (!from.waiting.has(id)) return;
-  stopped(from, new Error("The question reader's read was stopped"));
+function post(to: Reader, id: number, waiting: Waiting): void {
+  to.waiting.set(id, waiting);
+  to.worker.ref();
+  // The empty transfer list marks this a worker's postMessage, which takes no origin, to the linter.
+  to.worker.postMessage({ id, ...waiting.request }, []);
+}
+
+/**
+ * Ends the worker that reads `id`, which its caller stopped. Each read it owes whose caller
+ * stopped too fails, and a new worker reads the others from their start.
+ */
+function abandoned(id: number): void {
+  const from = reader;
+  if (from === undefined || !from.waiting.has(id)) return;
+  reader = undefined;
   void from.worker.terminate();
+  const owed = [...from.waiting];
+  from.waiting.clear();
+  for (const [other, waiting] of owed)
+    if (waiting.signal?.aborted === true)
+      waiting.fail(new Error("The question reader's read was stopped"));
+    else post(started(), other, waiting);
 }
 
 async function read(request: Request, signal?: AbortSignal): Promise<Reply> {
   signal?.throwIfAborted();
-  const begun = started();
   sent += 1;
   const id = sent;
   return new Promise<Reply>((settle, fail) => {
-    begun.waiting.set(id, { settle, fail });
-    begun.worker.ref();
-    // The empty transfer list marks this a worker's postMessage, which takes no origin, to the linter.
-    begun.worker.postMessage({ id, ...request }, []);
+    post(started(), id, { request, signal, settle, fail });
     // A read stopped as its turn ends ends the worker too, so no later read waits behind it.
-    signal?.addEventListener("abort", () => abandoned(begun, id), { once: true });
+    signal?.addEventListener("abort", () => abandoned(id), { once: true });
   });
 }
 
@@ -130,6 +145,8 @@ export async function savedForAgent<Saved extends { readonly question: string }>
   saved: readonly Saved[],
   signal?: AbortSignal,
 ): Promise<Saved[]> {
+  // None to read waits for no read before it.
+  if (saved.length === 0) return [];
   const reply = await read(
     { kind: "saved", saved: [...new Set(saved.map(({ question }) => question))] },
     signal,
@@ -144,8 +161,8 @@ interface Kept {
   readonly answer: string;
 }
 
-/** The answers of `handed` that `now` still holds unchanged: one removed or changed since is not. */
-export const stillSaved = <Saved extends Kept>(handed: readonly Saved[], now: readonly Kept[]) =>
-  handed.filter((one) =>
-    now.some(({ question, answer }) => question === one.question && answer === one.answer),
+/** The answers of `now` that `handed` holds unchanged, as `now` keeps them: none removed or changed since. */
+export const stillSaved = <Saved extends Kept>(handed: readonly Kept[], now: readonly Saved[]) =>
+  now.filter((one) =>
+    handed.some(({ question, answer }) => question === one.question && answer === one.answer),
   );
