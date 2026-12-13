@@ -3,7 +3,7 @@
 // by line (AGENTS.md, rule 28).
 import { type FieldWords, isSensitive, ODD_MARKS } from "@applycalm/browser-engine/guard/sensitive";
 import type { QuestionAsk } from "@applycalm/core/questions";
-import { heldOnly, type Reader } from "./person-held.ts";
+import { heldOnly, opensHeld, type Reader } from "./person-held.ts";
 import {
   cleanLines,
   formsOf,
@@ -456,7 +456,8 @@ function draftAsks(
   });
 }
 
-// A held question's whole draft is read too, as "Yes. Please also type your IBAN here." asks.
+// The whole draft of a question that opens as a held one is read too, held or not, as "Please also
+// type your IBAN here." asks under "Do you have a BIC handy?".
 export function personOnly({ question, draft }: QuestionAsk, ms = READ_MS): Refusal | undefined {
   if (grown(question, QUESTION_MOST) || grown(draft ?? "", DRAFT_MOST)) return "long";
   const reading = readerOf(READ_LIMIT, ms);
@@ -464,17 +465,20 @@ export function personOnly({ question, draft }: QuestionAsk, ms = READ_MS): Refu
   const questions = formsOf(question);
   // A held question may wrap inside a mark, as "Do you have a bank account (\nrequired) in the UK?",
   // and ends at a full stop after one, as "Do you have a bank account (required). Number" goes on.
-  const held = [false, true].some((joined) => {
-    const lines = cleanLines(question, joined, true);
-    return lines.length === 1 && heldOnly(lines[0]?.text ?? "", read);
-  });
+  const one = (test: (line: string) => boolean) =>
+    [false, true].some((joined) => {
+      const lines = cleanLines(question, joined, true);
+      return lines.length === 1 && test(lines[0]?.text ?? "");
+    });
+  const held = one((line) => heldOnly(line, read));
   if (questions.some((lines) => questionAsks(lines, held, reading)))
     return over() ? "long" : "question";
   const drafts = formsOf(draft ?? "");
+  const opens = one(opensHeld);
   const asks = drafts.some(
     (lines) =>
       questions.some((asked) => draftAsks(lines, asked, read)) ||
-      (held &&
+      (opens &&
         lines.length > 0 &&
         [false, true].some((marked) => check({ name: textsOf(lines, marked).join("\n") }))),
   );
