@@ -167,6 +167,8 @@ void slowTest(
       "Do you have an account in the UK?",
       "Do you have a card issued in the UK?",
       "Do you have an account with your details?",
+      "Do you have a driver's license?",
+      "Do you have a driver’s license in Texas?",
       "هل لديك رخصة سارية؟",
       "هل لديك حساب رقمك؟",
       "هل لديك إقامة في الإمارات؟",
