@@ -287,6 +287,19 @@ export const WORK_HISTORY = [
   "العنوان: ش. البنك\nالدور: مهندس",
 ];
 
+/** A character of a run of Chinese ones, each a name of its own the read has not read. */
+const hanOf = (at: number) => String.fromCodePoint(0x4e00 + at);
+const HAN_LINES = Array.from({ length: 25 }, (_, line) =>
+  Array.from({ length: 12 }, (_none, at) => `${hanOf(line * 12 + at)}:`).join(""),
+);
+const HAN_NAMES = Array.from({ length: 300 }, (_, at) => `(${hanOf(at)})`).join("");
+const DEEP = `(${"\uFDFA".repeat(220)}${"(".repeat(1117)}${HAN_NAMES}${")".repeat(1118)}:`;
+/** A draft whose brackets hold names read before, inside a line that takes long to unbracket. */
+export const UNBRACKETED = {
+  question: "a",
+  draft: [...HAN_LINES, ...Array.from({ length: 8 }, () => "a"), DEEP].join("\n"),
+};
+
 const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code"];
 /**
  * A made-up question of 899 characters, nine lines of parts named with `mark` in brackets, which

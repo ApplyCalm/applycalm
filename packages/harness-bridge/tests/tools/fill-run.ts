@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
@@ -15,6 +16,13 @@ import type { Playbook } from "../../src/playbooks.ts";
 import { fillTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
 
 const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+
+/**
+ * A test that reads many questions, or long ones, with 120 s, as CI's computers read a question
+ * about three times slower than a laptop (the owner, 2026-12-13).
+ */
+export const slowTest = (name: string, body: () => Promise<void> | void) =>
+  test(name, { timeout: 120_000 }, body);
 
 export const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
