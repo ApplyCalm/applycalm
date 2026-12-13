@@ -154,7 +154,10 @@ export function report(results: readonly TaskResult[]): void {
     process.stderr.write(
       `[${result.name}] FAIL(${String(result.code)}) (${String(result.ms)} ms)\n`,
     );
-    if (result.output.trim() !== "") process.stderr.write(result.output);
+    // An output with no newline at its end would take the next task's line onto its last line.
+    if (result.output.trim() !== "") {
+      process.stderr.write(result.output.endsWith("\n") ? result.output : `${result.output}\n`);
+    }
   }
   // An exit here would drop what a pipe has not taken yet, which is where bun names a failed test.
   if (failed.length > 0) process.exitCode = 1;
