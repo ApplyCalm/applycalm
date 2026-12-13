@@ -118,13 +118,14 @@ void slowTest(
           draft: "Highlights:\n- Built the bank account checks for new customers",
         },
         { question: "Do you have a bank account in Ireland?", draft: "Yes, with Monzo" },
+        { question: "Do you have a BIC handy?", draft: "Yes" },
         ...WORK_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
       ]) {
         const held = await call(server, "ac_ask_user", ask);
         assert.equal(held?.isError, false, ask.question);
       }
       const ordinary = HELD_QUESTIONS.length + ORDINARY_QUESTIONS.length;
-      assert.equal(asked(), ordinary + 2 + WORK_HISTORY.length);
+      assert.equal(asked(), ordinary + 3 + WORK_HISTORY.length);
     }),
 );
 

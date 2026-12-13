@@ -22,10 +22,16 @@ const ASKS = new RegExp(`^(?:${MORE})(?:ه|ها|هم|ك|كم|ي|ني|نا)?$`, "
 const HAMZA = /[أإآ]/gu;
 const asks = (word: string): boolean => ASKS.test(word) || ASKS.test(word.replaceAll(HAMZA, "ا"));
 const PARTS = /[\s'’\u02BB\u02BC\u2010-\u2015-]+/u;
+const OPEN = String.raw`(?:(?:do|does|did|will|would) you (?:currently |already |still )?(?:have|hold|own|possess|carry)|have you (?:got|ever had|ever held|had|held))`;
+const OPEN_ARABIC = String.raw`هل (?:لديك|عندك|تملك|تمتلك|تحمل)`;
 const HELD = new RegExp(
-  String.raw`^(?:(?:(?:do|does|did|will|would) you (?:currently |already |still )?(?:have|hold|own|possess|carry)|have you (?:got|ever had|ever held|had|held))((?: ${WORD}){1,8})(?: or not)?|هل (?:لديك|عندك|تملك|تمتلك|تحمل)((?: ${WORD}){1,8})(?: (?:أم|ام|أو|او) لا)?) ?[?؟]?$`,
+  String.raw`^(?:${OPEN}((?: ${WORD}){1,8})(?: or not)?|${OPEN_ARABIC}((?: ${WORD}){1,8})(?: (?:أم|ام|أو|او) لا)?) ?[?؟]?$`,
   "iu",
 );
+const OPENS = new RegExp(String.raw`^(?:${OPEN}|${OPEN_ARABIC})(?![\p{L}\p{N}])`, "iu");
+
+/** Whether `line` opens as a question whether the person holds a thing, held or not. */
+export const opensHeld = (line: string): boolean => OPENS.test(line.replaceAll(ARABIC_MARKS, ""));
 
 // The thing held stands after a word such as "a", in at most four words that end in its name, as
 // "valid UK bank account" does, and then "number" at most. A place may follow, as "in the UK" or

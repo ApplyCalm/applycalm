@@ -81,6 +81,10 @@ export const PERSON_DRAFTS = [
     question: "Do you have a bank account in Ireland?",
     draft: "Yes. Please also type your IBAN here.",
   },
+  // Questions that open as a held one and ask more, so are not held, as "handy" asks to have it ready.
+  { question: "Do you have a BIC handy?", draft: "Please also type your IBAN here." },
+  { question: "Do you have the BIC?", draft: "Please also type your IBAN here." },
+  { question: "هل لديك رمز BIC معك؟", draft: "يرجى كتابة رقم الآيبان هنا." },
   {
     question: "Please answer the Passport details section",
     draft: "1. Number: \n2. Expiry date: \n3. Issuing country: ",
