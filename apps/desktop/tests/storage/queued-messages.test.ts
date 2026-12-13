@@ -12,7 +12,14 @@ import { endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { turnThenFit } from "../../src/main/job-next.ts";
+import type { AnyScope } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
+
+/** The task of a turn whose words are read before it starts, as every job turn's are. */
+function taskOf({ turn }: AnyScope): string {
+  assert.ok(typeof turn !== "function");
+  return turn.task;
+}
 
 async function inFolder<A>(body: (folder: string) => Promise<A>): Promise<A> {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-queue-"));
@@ -57,8 +64,8 @@ void test("multiple messages queued across consecutive job turns each trigger a 
           folder,
           changed: () => undefined,
           playbooks: [],
-          runTurn: (scope) => executeTurn(scope.turn.task),
-          runIfIdle: (scope) => executeTurn(scope.turn.task),
+          runTurn: (scope) => executeTurn(taskOf(scope)),
+          runIfIdle: (scope) => executeTurn(taskOf(scope)),
         },
         {
           application: id,

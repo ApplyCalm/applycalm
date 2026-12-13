@@ -76,6 +76,9 @@ export interface TurnTools {
   readonly helpers: () => HelperRunner;
 }
 
+/** What a turn tells the agent. */
+export type TurnWords = Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | "pictures">;
+
 /**
  * One turn of an application's run: the job link, what the agent is told, and its own tools when
  * it has them, as tailoring and filling do. Without them it has the run's tools.
@@ -83,7 +86,11 @@ export interface TurnTools {
 export interface TurnScope {
   readonly application: number;
   readonly link: string;
-  readonly turn: Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | "pictures">;
+  /**
+   * What the agent is told, or how to read it once the turn is at work, when reading it may take
+   * seconds: the turn keeps its place among the others meanwhile, and Stop ends the reading.
+   */
+  readonly turn: TurnWords | ((signal: AbortSignal) => Promise<TurnWords>);
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
   /**
    * A fill turn's site, read at each of its moves: the turn holds the profile, so its tab opens the

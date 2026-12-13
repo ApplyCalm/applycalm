@@ -235,8 +235,11 @@ export interface PackData extends ToldAfterSite {
 }
 
 /** The turn after Approve CV on a job-board-only route (PRD, Journey C1). */
-export async function packTurn({ pictures, savedAnswers, ...data }: PackData) {
-  const handed = await savedForAgent(savedAnswers);
+export async function packTurn(
+  { pictures, savedAnswers, ...data }: PackData,
+  signal?: AbortSignal,
+) {
+  const handed = await savedForAgent(savedAnswers, signal);
   const turn = askedWith({ ...data, savedAnswers: handed }, pictures, [
     "Prepare the application pack for this job-board role.",
   ]);

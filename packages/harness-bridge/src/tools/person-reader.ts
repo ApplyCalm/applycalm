@@ -93,21 +93,34 @@ function started(): Reader {
   return begun;
 }
 
-async function read(request: Request): Promise<Reply> {
-  const { worker, waiting } = started();
+/** Ends `from` while it still owes read `id`, which its caller stopped, failing each read it owes. */
+function abandoned(from: Reader, id: number): void {
+  if (!from.waiting.has(id)) return;
+  stopped(from, new Error("The question reader's read was stopped"));
+  void from.worker.terminate();
+}
+
+async function read(request: Request, signal?: AbortSignal): Promise<Reply> {
+  signal?.throwIfAborted();
+  const begun = started();
   sent += 1;
   const id = sent;
   return new Promise<Reply>((settle, fail) => {
-    waiting.set(id, { settle, fail });
-    worker.ref();
+    begun.waiting.set(id, { settle, fail });
+    begun.worker.ref();
     // The empty transfer list marks this a worker's postMessage, which takes no origin, to the linter.
-    worker.postMessage({ id, ...request }, []);
+    begun.worker.postMessage({ id, ...request }, []);
+    // A read stopped as its turn ends ends the worker too, so no later read waits behind it.
+    signal?.addEventListener("abort", () => abandoned(begun, id), { once: true });
   });
 }
 
 /** Why `ask` is refused, or nothing when the person may be asked it. */
-export async function refusalOf(ask: QuestionAsk): Promise<Refusal | undefined> {
-  const reply = await read({ kind: "ask", ask });
+export async function refusalOf(
+  ask: QuestionAsk,
+  signal?: AbortSignal,
+): Promise<Refusal | undefined> {
+  const reply = await read({ kind: "ask", ask }, signal);
   if (reply.kind !== "ask") throw new Error("The question reader answered another read");
   return reply.refusal ?? undefined;
 }
@@ -115,12 +128,24 @@ export async function refusalOf(ask: QuestionAsk): Promise<Refusal | undefined> 
 /** `saved` without each answer whose question the agent may not be handed. */
 export async function savedForAgent<Saved extends { readonly question: string }>(
   saved: readonly Saved[],
+  signal?: AbortSignal,
 ): Promise<Saved[]> {
-  const reply = await read({
-    kind: "saved",
-    saved: [...new Set(saved.map(({ question }) => question))],
-  });
+  const reply = await read(
+    { kind: "saved", saved: [...new Set(saved.map(({ question }) => question))] },
+    signal,
+  );
   if (reply.kind !== "saved") throw new Error("The question reader answered another read");
   const handed = new Set(reply.handed);
   return saved.filter(({ question }) => handed.has(question));
 }
+
+interface Kept {
+  readonly question: string;
+  readonly answer: string;
+}
+
+/** The answers of `handed` that `now` still holds unchanged: one removed or changed since is not. */
+export const stillSaved = <Saved extends Kept>(handed: readonly Saved[], now: readonly Kept[]) =>
+  handed.filter((one) =>
+    now.some(({ question, answer }) => question === one.question && answer === one.answer),
+  );
