@@ -8,7 +8,7 @@ import { handedOver } from "@applycalm/core/fill";
 import { addRunEvent } from "@applycalm/core/runs";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
-import type { Effect, Fiber } from "effect";
+import { Effect, type Fiber } from "effect";
 import { providerStore } from "./codex-provider.ts";
 import { browserRun, type TurnRun } from "./job-browser.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
@@ -127,11 +127,14 @@ export async function turnWork(
   scope: TurnRun | SearchRun,
   made: Made,
 ): Promise<(harness: Harness<unknown>) => Effect.Effect<string, unknown>> {
-  const { cwd, turn } = scope;
+  const { cwd } = scope;
   if ("search" in scope) {
     const { said, found } = scope.search;
-    return (harness) => harness.runSearch({ ...turn, cwd, said, found });
+    return (harness) => harness.runSearch({ ...scope.turn, cwd, said, found });
   }
+  const { turn } = scope;
+  const told =
+    typeof turn === "function" ? Effect.promise((signal) => turn(signal)) : Effect.succeed(turn);
   const { workspace, changed } = runs.options;
   const tools = await toolsOf(runs, scope, made);
   made.tools = tools;
@@ -141,5 +144,6 @@ export async function turnWork(
     await workspace(addRunEvent(scope.run, { kind: "agent", text: words }));
     changed(scope.application);
   };
-  return (harness) => harness.runTurn({ ...turn, cwd, server, said });
+  return (harness) =>
+    told.pipe(Effect.flatMap((words) => harness.runTurn({ ...words, cwd, server, said })));
 }

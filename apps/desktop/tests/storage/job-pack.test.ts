@@ -1,5 +1,6 @@
 // Desktop main-process helpers for Journey C prepared packs and email drafts: verifies mailto
-// opening reads only the stored draft from SQLite and refuses applications without a draft.
+// opening reads only the stored draft from SQLite and refuses applications without a draft, and
+// that the pack turn reads the saved answers once its run is at work.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,9 +11,13 @@ import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { keepEmailDraft } from "@applycalm/core/pack";
 import { addEntry } from "@applycalm/core/profile";
+import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, proposeRoute, startRun } from "@applycalm/core/runs";
+import { listSavedAnswers, removeSavedAnswer } from "@applycalm/core/saved-answers";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
-import { openEmailDraft } from "../../src/main/job-pack.ts";
+import { refusalOf } from "@applycalm/harness-bridge/tools/person-reader";
+import type { NextTurns } from "../../src/main/job-next.ts";
+import { openEmailDraft, packTurnScope } from "../../src/main/job-pack.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -33,7 +38,14 @@ const ENTRY = {
   roleId: null,
 };
 
-async function setupEmailApp(folder: string, workspace: Workspace): Promise<number> {
+const BY_EMAIL = { kind: "email" as const, evidence: "Posting gives email." };
+const ON_BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
+
+async function setupApp(
+  folder: string,
+  workspace: Workspace,
+  route: typeof BY_EMAIL | typeof ON_BOARD,
+): Promise<number> {
   const application = await workspace(
     addApplication({
       company: null,
@@ -56,7 +68,7 @@ async function setupEmailApp(folder: string, workspace: Workspace): Promise<numb
     }),
   );
   const first = await workspace(startRun(application, "codex"));
-  await workspace(proposeRoute(first, { kind: "email", evidence: "Posting gives email." }));
+  await workspace(proposeRoute(first, route));
   await workspace(
     proposeCv(first, { cv, reasons: ["Fits"], fit: { strengths: ["TypeScript"], gaps: [] } }),
   );
@@ -71,7 +83,7 @@ void test("openEmailDraft builds a safe mailto URL from SQLite and refuses missi
   const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pack-"));
   const workspace = openWorkspace(folder);
   try {
-    const application = await setupEmailApp(folder, workspace);
+    const application = await setupApp(folder, workspace, BY_EMAIL);
     const opened: string[] = [];
     const copied: string[] = [];
     const openExternal = async (url: string) => {
@@ -105,3 +117,72 @@ void test("openEmailDraft builds a safe mailto URL from SQLite and refuses missi
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+/** Saves `answer` to `question`, as the person does on a card of `application`. */
+async function saved(workspace: Workspace, application: number, question: string, answer: string) {
+  const run = await workspace(startRun(application, "codex"));
+  const number = await workspace(askQuestion(run, { question }));
+  await workspace(endRun(run, "ended"));
+  await workspace(answerQuestion(application, { number, text: answer, save: true }));
+}
+
+/** The saved answers the pack turn of `application` tells the agent, read as its run is at work. */
+async function packSaved(next: NextTurns, application: number): Promise<unknown> {
+  const { turn } = packTurnScope(next, application, "https://jobs.example.com/cedar-loom/frontend");
+  assert.equal(typeof turn, "function");
+  const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
+  return JSON.parse(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers;
+}
+
+const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code"];
+/** A made-up question of nine lines of parts in brackets, which takes about half a second to read. */
+const slowQuestion = (mark: string): string =>
+  Array.from({ length: 9 }, (_, line) =>
+    Array.from(
+      { length: 8 },
+      (_none, at) => `${PARTS[(line * 8 + at) % 8] ?? ""}(${mark}x${line}y${at})`,
+    ).join(":"),
+  ).join("\n");
+
+async function withPack(body: (next: NextTurns, application: number) => Promise<void>) {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pack-"));
+  const workspace = openWorkspace(folder);
+  const next: NextTurns = {
+    workspace,
+    folder,
+    changed: () => undefined,
+    playbooks: [],
+    runTurn: () => Promise.resolve(false),
+    runIfIdle: () => Promise.resolve(false),
+  };
+  try {
+    await body(next, await setupApp(folder, workspace, ON_BOARD));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+void test("the pack turn reads the saved answers once its run is at work, so one saved after it was asked for is told", () =>
+  withPack(async (next, application) => {
+    const { turn } = packTurnScope(
+      next,
+      application,
+      "https://jobs.example.com/cedar-loom/frontend",
+    );
+    await saved(next.workspace, application, "Notice period", "4 weeks");
+    assert.equal(typeof turn, "function");
+    const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
+    assert.match(task, /4 weeks/);
+  }));
+
+void test("the pack turn tells no answer the person removed while the reader read its question", () =>
+  withPack(async (next, application) => {
+    await saved(next.workspace, application, slowQuestion("a"), "Kept the books.");
+    const before = refusalOf({ question: slowQuestion("b") });
+    const reading = packSaved(next, application);
+    // The pack's read waits for the one before it, then reads its question as it is removed.
+    assert.equal(await before, undefined);
+    for (const { id } of await next.workspace(listSavedAnswers))
+      await next.workspace(removeSavedAnswer(id));
+    assert.deepEqual(await reading, []);
+  }));

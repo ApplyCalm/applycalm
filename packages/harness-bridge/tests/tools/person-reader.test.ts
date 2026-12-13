@@ -1,8 +1,10 @@
 // What the reader of the questions answers, and that the app keeps working while it reads.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { listSavedAnswers, removeSavedAnswer } from "@applycalm/core/saved-answers";
+import { packTurn } from "../../src/tools/job-task.ts";
 import { refusalOf, savedForAgent } from "../../src/tools/person-reader.ts";
-import { call, kinds, slowTest, withRun } from "./fill-run.ts";
+import { call, kinds, looked, saved, slowTest, store, withRun } from "./fill-run.ts";
 import { parted, UNBRACKETED } from "./person-shapes.ts";
 
 const msOf = ({ user, system }: NodeJS.CpuUsage) => (user + system) / 1000;
@@ -22,17 +24,106 @@ void slowTest("the app takes its next turn while a long question is read", async
 });
 
 void slowTest("the app takes its next turn while saved questions are read", async () => {
-  const saved = [{ question: parted("b"), answer: "Kept the books." }];
-  const reading = savedForAgent(saved);
+  const answers = [{ question: parted("b"), answer: "Kept the books." }];
+  const reading = savedForAgent(answers);
   assert.equal(await firstOf(reading), "turn");
-  assert.deepEqual(await reading, saved);
+  assert.deepEqual(await reading, answers);
 });
 
-void test("a read the reader cannot finish fails, and the next read starts a new reader", async () => {
+void test("a read the reader cannot finish fails with every read it owes, and the next read starts a new reader", async () => {
   // Past the 1,000 characters ac_ask_user takes, which the reader refuses to read.
-  await assert.rejects(refusalOf({ question: "Notice period ".repeat(80) }));
+  const failed = refusalOf({ question: "Notice period ".repeat(80) });
+  const owed = refusalOf({ question: "Notice period" });
+  await Promise.all([assert.rejects(failed), assert.rejects(owed)]);
   assert.equal(await refusalOf({ question: "Notice period" }), undefined);
 });
+
+void test("reads their caller stops end the reader, so the next read waits for none of them", async () => {
+  const stopping = new AbortController();
+  // A reader left reading works about 2 s on these on the owner's computer before the next.
+  const stopped = [0, 1, 2].map(() => refusalOf(UNBRACKETED, stopping.signal));
+  stopping.abort();
+  await Promise.all(stopped.map((read) => assert.rejects(read)));
+  const since = process.cpuUsage();
+  assert.equal(await refusalOf({ question: "Notice period" }), undefined);
+  assert.ok(msOf(process.cpuUsage(since)) < 1_000, `${msOf(process.cpuUsage(since))} ms`);
+});
+
+void test("packTurn reads its saved questions in a thread of its own, so the app takes its next turn meanwhile", async () => {
+  const reading = packTurn({
+    job: { company: "Cedar Loom", role: "Frontend Engineer", description: "Apply on the board." },
+    cv: "resume.pdf",
+    savedAnswers: [{ question: parted("o"), answer: "Kept the books." }],
+    messages: [],
+    newMessages: [],
+    pictures: [],
+  });
+  assert.equal(await firstOf(reading), "turn");
+  assert.match((await reading).task, /Kept the books/);
+});
+
+void slowTest(
+  "ac_qa_lookup reads its saved questions in a thread of its own, so the app's own thread is free meanwhile",
+  () =>
+    withRun("person-reader", async ({ server, folder, other }) => {
+      await saved(folder, other, parted("n"), "Kept the books.");
+      const [thread, whole] = [process.threadCpuUsage(), process.cpuUsage()];
+      assert.equal((await looked(server, "")).length, 1);
+      const [own, all] = [msOf(process.threadCpuUsage(thread)), msOf(process.cpuUsage(whole))];
+      assert.ok(own < all / 4, `${own} ms of the app's own thread, ${all} ms in all`);
+    }),
+);
+
+void slowTest(
+  "ac_qa_lookup hands on no answer the person removed while the reader read its question",
+  () =>
+    withRun("person-reader", async ({ server, folder, other }) => {
+      await saved(folder, other, parted("r"), "Kept the books.");
+      const before = refusalOf({ question: parted("s") });
+      const looking = looked(server, "");
+      // The lookup's read waits for the one before it, then reads its question as it is removed.
+      assert.equal(await before, undefined);
+      for (const { id } of await store(folder, listSavedAnswers))
+        await store(folder, removeSavedAnswer(id));
+      assert.deepEqual(await looking, []);
+    }),
+);
+
+void slowTest(
+  "a stopped tool server ends the reads of its calls, so a later read waits for none of them",
+  () =>
+    withRun("person-reader", async ({ server }) => {
+      const calls = Promise.allSettled(
+        [0, 1, 2, 3, 4].map(() => call(server, "ac_ask_user", UNBRACKETED)),
+      );
+      // The reader reads this one first, while the calls' reads reach it.
+      assert.equal(await refusalOf({ question: parted("p") }), undefined);
+      // Each of the five takes about 0.7 s of the reader's work when read to its end.
+      const since = process.cpuUsage();
+      await server.stop();
+      await calls;
+      assert.equal(await refusalOf({ question: "Notice period" }), undefined);
+      assert.ok(msOf(process.cpuUsage(since)) < 1_000, `${msOf(process.cpuUsage(since))} ms`);
+    }),
+);
+
+void slowTest(
+  "a stopped tool server ends the reads of its lookups, so a later read waits for none of them",
+  () =>
+    withRun("person-reader", async ({ server, folder, other }) => {
+      for (const letter of ["u", "v", "w", "x", "y"])
+        await saved(folder, other, parted(letter), "Kept the books.");
+      const lookup = Promise.allSettled([call(server, "ac_qa_lookup", { question: "" })]);
+      // The reader reads this one first, while the lookup's read reaches it.
+      assert.equal(await refusalOf({ question: parted("t") }), undefined);
+      // The lookup's five questions take about 3 s of the reader's work when read to their end.
+      const since = process.cpuUsage();
+      await server.stop();
+      await lookup;
+      assert.equal(await refusalOf({ question: "Notice period" }), undefined);
+      assert.ok(msOf(process.cpuUsage(since)) < 1_000, `${msOf(process.cpuUsage(since))} ms`);
+    }),
+);
 
 void test("the reader refuses a question for the person only and keeps an ordinary one", async () => {
   assert.equal(await refusalOf({ question: "What is your passport number?" }), "question");
@@ -43,11 +134,11 @@ void test("the reader refuses a question for the person only and keeps an ordina
     }),
     "draft",
   );
-  const saved = [
+  const answers = [
     { question: "What is your passport number?", answer: "K0000000" },
     { question: "Notice period", answer: "4 weeks" },
   ];
-  assert.deepEqual(await savedForAgent(saved), [saved[1]]);
+  assert.deepEqual(await savedForAgent(answers), [answers[1]]);
 });
 
 void slowTest(
@@ -67,7 +158,11 @@ void slowTest(
   "a draft whose brackets hold names read before, inside a line that takes long to unbracket, is refused in words of its own",
   () =>
     withRun("person-reader", async ({ server, folder, application, asked }) => {
+      const since = process.cpuUsage();
       const result = await call(server, "ac_ask_user", UNBRACKETED);
+      // The reader refuses it for its parts in under a second of its work on the owner's computer.
+      assert.ok(msOf(process.cpuUsage(since)) < 5_000, `${msOf(process.cpuUsage(since))} ms`);
+      assert.equal(result?.isError, true);
       assert.match(
         result?.content[0]?.text ?? "",
         /ApplyCalm reads no question or draft with so many parts/,

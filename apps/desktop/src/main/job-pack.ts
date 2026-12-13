@@ -6,6 +6,7 @@ import { latestEmailDraft, mailtoUrl } from "@applycalm/core/pack";
 import { runsOf } from "@applycalm/core/runs";
 import { listSavedAnswers } from "@applycalm/core/saved-answers";
 import { emailTurn, packTurn } from "@applycalm/harness-bridge/tools/job-task";
+import { savedForAgent, stillSaved } from "@applycalm/harness-bridge/tools/person-reader";
 import { startEmailTools, startPackTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
 import type { NextTurns } from "./job-next.ts";
@@ -40,16 +41,21 @@ const emailData = (folder: string, application: number) =>
     return { job, cv, ...told };
   });
 
-/** The prepared-pack turn for a job-board-only application (PRD, Journey C1). */
-export async function packTurnScope(
-  next: NextTurns,
-  application: number,
-  link: string,
-): Promise<TurnScope> {
-  const data = await next.workspace(packData(next.folder, application));
+/**
+ * The prepared-pack turn for a job-board-only application (PRD, Journey C1). It reads what it
+ * tells the agent once it is at work, as the reader may take seconds on the saved questions.
+ */
+export function packTurnScope(next: NextTurns, application: number, link: string): TurnScope {
   const tools = ({ run }: TurnTools) =>
     startPackTools({ folder: next.folder, run }, () => next.changed(application));
-  return { application, link, turn: await packTurn(data), tools };
+  const turn = async (signal: AbortSignal) => {
+    const data = await next.workspace(packData(next.folder, application));
+    const handed = await savedForAgent(data.savedAnswers, signal);
+    // An answer the person removed or changed while the reader read is not told.
+    const savedAnswers = stillSaved(handed, await next.workspace(listSavedAnswers));
+    return packTurn({ ...data, savedAnswers }, signal);
+  };
+  return { application, link, turn, tools };
 }
 
 /** The email-draft turn for an email-only application (PRD, Journey C2). */

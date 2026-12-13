@@ -46,20 +46,23 @@ void slowTest(
   "ac_qa_lookup reads the shortest saved questions first, so an answer saved after slower ones is found at once, and gives no answer whose question it has not read",
   () =>
     withFill(async ({ server, folder, other }) => {
-      // More than 5 s of reading, so the first lookup leaves some unread.
-      const slow = "a b c d e f g h i j k l".split(" ").map(parted);
+      // About 10 s of reading, so the first lookup leaves some unread on a computer twice as fast.
+      const slow = "a b c d e f g h i j k l m n o p q r s t".split(" ").map(parted);
       for (const question of slow) await saved(folder, other, question, "Kept the books.");
       // The longest, so read last, and an answer given before ac_ask_user refused its question.
       await saved(folder, other, `${parted("d")}\nPassport number`, "K0000000");
       await saved(folder, other, "Notice period", "4 weeks");
-      // Each lookup reads at least one, so the 14 take at most 14 lookups on a slow computer.
+      // Each lookup reads at least one, so the 22 take at most 22 lookups on a slow computer.
       const lookups = [];
       while (lookups.at(-1)?.length !== slow.length + 1 && lookups.length < slow.length + 2) {
         const since = process.cpuUsage();
         lookups.push(await looked(server, ""));
         assert.ok(workedSince(since) < 7_500, `${workedSince(since)} ms`);
       }
+      assert.ok(lookups.length > 1, `${lookups.length} lookups`);
       assert.ok(lookups[0]?.some(([question]) => question === "Notice period"));
+      // One more reads the passport question, the longest, when the last lookup left it unread.
+      lookups.push(await looked(server, ""));
       assert.ok(lookups.every((found) => found.every(([, answer]) => answer !== "K0000000")));
       assert.deepEqual(
         lookups
@@ -71,19 +74,16 @@ void slowTest(
     }),
 );
 
-void slowTest(
-  "ac_qa_lookup leaves out each saved question too long to read and reads the next in the same lookup",
-  () =>
-    withFill(async ({ server, folder, other }) => {
-      // Each is short as saved and over 2,000 characters once its ligatures are spelled out.
-      const grown = Array.from({ length: 12 }, (_, at) => `Project ${at}: ${"ﷺ".repeat(112)}`);
-      for (const question of grown) await saved(folder, other, question, "Made a sample report.");
-      const start =
-        "What is the earliest date you could start this role if we offered it to you after the interview and gave you time to finish your current notice period?";
-      await saved(folder, other, start, "From 1 March");
-      assert.deepEqual(await looked(server, ""), [[start, "From 1 March"]]);
-    }),
-);
+void test("ac_qa_lookup leaves out each saved question too long to read and reads the next in the same lookup", () =>
+  withFill(async ({ server, folder, other }) => {
+    // Each is short as saved and over 2,000 characters once its ligatures are spelled out.
+    const grown = Array.from({ length: 12 }, (_, at) => `Project ${at}: ${"ﷺ".repeat(112)}`);
+    for (const question of grown) await saved(folder, other, question, "Made a sample report.");
+    const start =
+      "What is the earliest date you could start this role if we offered it to you after the interview and gave you time to finish your current notice period?";
+    await saved(folder, other, start, "From 1 March");
+    assert.deepEqual(await looked(server, ""), [[start, "From 1 March"]]);
+  }));
 
 /** `letter` and `at` inside 45 brackets, as a part of a question that reaches the units fast. */
 const deep = (letter: string, at: number) => `${letter}${"(".repeat(45)}${at}${")".repeat(45)}`;

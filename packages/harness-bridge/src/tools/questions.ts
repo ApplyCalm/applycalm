@@ -14,7 +14,7 @@ import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
 import type { Refusal } from "./person-only.ts";
-import { refusalOf, savedForAgent } from "./person-reader.ts";
+import { refusalOf, savedForAgent, stillSaved } from "./person-reader.ts";
 
 /** Why the tool did nothing, in words the agent can act on. */
 const ToolFailure = Schema.Struct({ message: Schema.String });
@@ -105,14 +105,15 @@ export const questionHandlers = (run: number, asked: () => void) =>
       const sql = yield* SqlClient.SqlClient;
       return {
         ac_qa_lookup: ({ question }) =>
-          savedAnswers.pipe(
-            Effect.flatMap((saved) => Effect.promise(() => savedForAgent(lookup(saved, question)))),
-            Effect.map((answers) => ({ answers })),
-            Effect.provideService(SqlClient.SqlClient, sql),
-            Effect.orDie,
-          ),
+          Effect.gen(function* () {
+            const found = lookup(yield* savedAnswers, question);
+            // A call Codex drops, or the server's stop, ends the read, so the next waits for none.
+            const handed = yield* Effect.promise((signal) => savedForAgent(found, signal));
+            // An answer the person removed or changed while the reader read is not handed on.
+            return { answers: stillSaved(handed, yield* savedAnswers) };
+          }).pipe(Effect.provideService(SqlClient.SqlClient, sql), Effect.orDie),
         ac_ask_user: (question) =>
-          Effect.promise(() => refusalOf(question)).pipe(
+          Effect.promise((signal) => refusalOf(question, signal)).pipe(
             Effect.flatMap((refused) =>
               refused === undefined
                 ? askQuestion(run, question).pipe(
