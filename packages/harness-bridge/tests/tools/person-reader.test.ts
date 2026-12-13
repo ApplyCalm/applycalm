@@ -24,6 +24,23 @@ async function firstOf(reading: Promise<unknown>): Promise<string> {
   return Promise.race([reading.then(() => "read"), turn]);
 }
 
+/**
+ * Holds the reader with four reads of about 0.5 s each, which the returned function stops once a
+ * test's changes are made, so a read queued behind them waits for those changes.
+ */
+function holding(mark: string): () => Promise<void> {
+  const stop = new AbortController();
+  const reads = ["1", "2", "3", "4"].map((n) =>
+    refusalOf({ question: parted(`${mark}${n}`) }, stop.signal),
+  );
+  return async () => {
+    stop.abort();
+    const [last] = (await Promise.allSettled(reads)).slice(-1);
+    // A last read that ended before the stop let a read behind the hold go on before the changes.
+    assert.equal(last?.status, "rejected");
+  };
+}
+
 void slowTest("the app takes its next turn while a long question is read", async () => {
   const reading = refusalOf({ question: parted("a") });
   assert.equal(await firstOf(reading), "turn");
@@ -130,8 +147,9 @@ void slowTest(
       await saved(folder, other, "Notice period", "4 weeks");
       await saved(folder, other, "Earliest start date", "From 1 March");
       const before = refusalOf({ question: parted("s") });
+      const release = holding("h");
       const looking = looked(server, "");
-      // The lookup's read waits for the one before it, then reads its questions as they change.
+      // The lookup reads the store as its call comes, and its read waits behind the held ones.
       assert.equal(await before, undefined);
       // In one opening of the store, so the read ends after every change, not between two.
       await store(
@@ -143,6 +161,7 @@ void slowTest(
           }
         }),
       );
+      await release();
       assert.deepEqual(await looking, [["Earliest start date", "From 1 March"]]);
     }),
 );
@@ -152,8 +171,9 @@ void slowTest("ac_qa_lookup hands on the answer as it is saved now, with the id 
     await saved(folder, other, parted("q"), "Kept the books.");
     await saved(folder, other, "Notice period", "4 weeks");
     const before = refusalOf({ question: parted("s") });
+    const release = holding("k");
     const looking = call(server, "ac_qa_lookup", { question: "" });
-    // The lookup's read waits for the one before it, then reads its questions as one is saved again.
+    // The lookup reads the store as its call comes, and its read waits behind the held ones.
     assert.equal(await before, undefined);
     // Saved again on another application's card, as the first one already asked it, in one
     // opening of the store, so the read ends after the answer is back, not while it is gone.
@@ -169,6 +189,7 @@ void slowTest("ac_qa_lookup hands on the answer as it is saved now, with the id 
         yield* answerQuestion(application, { number, text: "Kept the books.", save: true });
       }),
     );
+    await release();
     const now = await store(folder, listSavedAnswers);
     const result = await looking;
     const { answers } = Schema.decodeUnknownSync(Found)(result?.structuredContent);
