@@ -26,7 +26,7 @@ import { fillingTurn } from "../../src/main/job-fill.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
 import { emailTurnScope, packTurnScope } from "../../src/main/job-pack.ts";
 import { keptPictures, keptThen, pictureAddress } from "../../src/main/job-pictures.ts";
-import type { TurnScope } from "../../src/main/job-run.ts";
+import type { TurnScope, TurnWords } from "../../src/main/job-run.ts";
 import { tailoringTurn } from "../../src/main/job-tailor.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 
@@ -61,11 +61,13 @@ const PICTURE = {
 const SENT = [{ ...PICTURE, kind: "png" }];
 const ASKS = "The form asks this.";
 
+/** What a turn tells the agent, read as the turn reads it once it is at work. */
+const wordsOf = async ({ turn }: TurnScope): Promise<TurnWords> =>
+  typeof turn === "function" ? turn(new AbortController().signal) : turn;
 /** The data on the last line of a turn's task. */
-const dataOf = ({ turn }: TurnScope): unknown =>
-  JSON.parse(turn.task.slice(turn.task.lastIndexOf("\n") + 1));
-const named = (scope: TurnScope) => {
-  const data = dataOf(scope);
+const dataOf = ({ task }: TurnWords): unknown => JSON.parse(task.slice(task.lastIndexOf("\n") + 1));
+const named = (words: TurnWords) => {
+  const data = dataOf(words);
   return typeof data === "object" && data !== null && "pictures" in data ? data.pictures : "none";
 };
 
@@ -162,8 +164,9 @@ void test("the fit, tailoring and fill turns on a confirmed site are each sent t
     await workspace(endRun(run, "ended"));
     const filling = await fillingTurn(next, application, LINK);
     for (const scope of [...ran, tailoring.scope, filling]) {
-      assert.deepEqual(scope.turn.pictures, SENT);
-      assert.deepEqual(named(scope), [NAME]);
+      const words = await wordsOf(scope);
+      assert.deepEqual(words.pictures, SENT);
+      assert.deepEqual(named(words), [NAME]);
     }
     assert.equal(ran.length, 1);
   }));
@@ -174,18 +177,18 @@ void test("the pack turn and the email turn are each sent the person's picture, 
     await approve(workspace, board.application, board.cv);
     await workspace(keepPictures(folder, board.application, ASKS, [PICTURE]));
     const { next } = noting(folder, workspace);
-    const pack = await packTurnScope(next, board.application, LINK);
-    assert.deepEqual(pack.turn.pictures, SENT);
+    const pack = await wordsOf(packTurnScope(next, board.application, LINK));
+    assert.deepEqual(pack.pictures, SENT);
     assert.deepEqual(named(pack), [NAME]);
     const mail = await ready(folder, workspace, BY_EMAIL);
     await approve(workspace, mail.application, board.cv);
     // The other application's picture is not this one's.
-    const none = await emailTurnScope(next, mail.application, LINK);
-    assert.deepEqual(none.turn.pictures, []);
+    const none = await wordsOf(await emailTurnScope(next, mail.application, LINK));
+    assert.deepEqual(none.pictures, []);
     assert.equal(named(none), "none");
     await workspace(keepPictures(folder, mail.application, ASKS, [PICTURE]));
-    const email = await emailTurnScope(next, mail.application, LINK);
-    assert.deepEqual(email.turn.pictures, SENT);
+    const email = await wordsOf(await emailTurnScope(next, mail.application, LINK));
+    assert.deepEqual(email.pictures, SENT);
     assert.deepEqual(named(email), [NAME]);
   }));
 
@@ -226,13 +229,14 @@ void test("once the site's yes is taken back, the job turn is sent no picture an
     assert.equal(await workspace(dueTurn(application)), "job");
     const { next, ran } = noting(folder, workspace);
     await goOn(next, application, LINK);
-    const [job] = ran;
-    assert.ok(job !== undefined);
-    assert.equal(job.turn.pictures, undefined);
+    const [scope] = ran;
+    assert.ok(scope !== undefined);
+    const job = await wordsOf(scope);
+    assert.equal(job.pictures, undefined);
     assert.equal(named(job), "none");
-    assert.doesNotMatch(`${job.turn.prompt}${job.turn.task}`, /picture|question-on-the-form/i);
+    assert.doesNotMatch(`${job.prompt}${job.task}`, /picture|question-on-the-form/i);
     // The person's message is theirs to read in any turn. Its picture is not.
-    assert.match(job.turn.task, /The form asks this/);
+    assert.match(job.task, /The form asks this/);
   }));
 
 void test("the page's message is kept with its pictures, and what refuses them comes back as its reason", () =>

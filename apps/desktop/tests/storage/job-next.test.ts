@@ -92,7 +92,9 @@ async function named(folder: string, listed: readonly string[]) {
     // The turn after a search is the app's own, so it starts only when no turn is at work.
     runIfIdle: (scope) => {
       if ("search" in scope) return Promise.resolve(false);
-      ran.push(`${scope.link} ${scope.turn.task.slice(scope.turn.task.lastIndexOf("\n") + 1)}`);
+      const { turn } = scope;
+      assert.ok(typeof turn !== "function");
+      ran.push(`${scope.link} ${turn.task.slice(turn.task.lastIndexOf("\n") + 1)}`);
       return Promise.resolve(false);
     },
   };
