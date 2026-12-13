@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28), and the pictures that wait for the owner, are in [owner-read](./docs/log/owner-read.md).
 
-Now: merge Next 200's pull request, 198, from `ask-held-shape` (rule 28). Then these go up, each in a pull request: the last two commits of `fit-after-site` (Question 72), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The owner reads `fit-after-site` line by line too (rule 28). The security scan's findings come before Next 121, promises first (130). The scan of the latest T3 Code (Questions 63) is in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64).
+Now: these go up, each in a pull request: the last two commits of `fit-after-site` (Question 72), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The owner reads `fit-after-site` line by line too (rule 28). The security scan's findings come before Next 121, promises first (130). The scan of the latest T3 Code (Questions 63) is in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64).
 
 ## Next
 
@@ -215,6 +215,8 @@ Now: merge Next 200's pull request, 198, from `ask-held-shape` (rule 28). Then t
 201. Give the act the refs the read keeps as the person's, cleared when the document goes, and read a field's name again before a write, so a password the person shows as text or a label renamed after the read takes no typing (rule 28; CodeRabbit on PR 196).
 202. Fail the act, not the call, when a frame goes away while `controlOf` reads it (rule 28; CodeRabbit on PR 196).
 203. Test the guard's judge of IANA's registries apart from this computer's interfaces, so the public-address tests pass on a computer with an interface on a public network (rule 28; CodeRabbit on PR 197).
+204. Find why a page under a Dark look once heard light before dark, in a full e2e run at a load near 70 (`job-run`, Electron 45.6.1).
+205. Check that the versions in `docs/decisions/0001-stack.md` match `bun.lock` (CodeRabbit on PR 176).
 
 ## Questions
 
@@ -242,6 +244,5 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
+- 2026-12-13 The stack record names the versions of Dependabot's pull requests 175 to 179 (owner).
 - 2026-12-13 A held `ac_ask_user` question names one thing, and at most a place after it (Claude).
-- 2026-12-13 PR 195's commits 86 to 126 follow PR 196 to `main`, and PROGRESS.md is PR 195's last with the Next items PR 196's reviews left (owner).
-- 2026-12-13 The tests of an answer changed during a read hold the question reader until the change is made (Claude).
