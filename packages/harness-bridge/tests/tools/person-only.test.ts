@@ -46,13 +46,13 @@ void slowTest(
   "ac_qa_lookup reads the shortest saved questions first, so an answer saved after slower ones is found at once, and gives no answer whose question it has not read",
   () =>
     withFill(async ({ server, folder, other }) => {
-      // About 10 s of reading, so the first lookup leaves some unread on a computer twice as fast.
-      const slow = "a b c d e f g h i j k l m n o p q r s t".split(" ").map(parted);
+      // About 15 s of reading, so the first lookup leaves some unread on a computer three times as fast.
+      const slow = "abcdefghijklmnopqrstuvwxyz0123".split("").map(parted);
       for (const question of slow) await saved(folder, other, question, "Kept the books.");
       // The longest, so read last, and an answer given before ac_ask_user refused its question.
       await saved(folder, other, `${parted("d")}\nPassport number`, "K0000000");
       await saved(folder, other, "Notice period", "4 weeks");
-      // Each lookup reads at least one, so the 22 take at most 22 lookups on a slow computer.
+      // Each lookup reads at least one, so the 32 take at most 32 lookups on a slow computer.
       const lookups = [];
       while (lookups.at(-1)?.length !== slow.length + 1 && lookups.length < slow.length + 2) {
         const since = process.cpuUsage();

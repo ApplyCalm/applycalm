@@ -234,12 +234,18 @@ export interface PackData extends ToldAfterSite {
   readonly savedAnswers: readonly { readonly question: string; readonly answer: string }[];
 }
 
-/** The turn after Approve CV on a job-board-only route (PRD, Journey C1). */
+type Told = PackData["savedAnswers"];
+
+/**
+ * The turn after Approve CV on a job-board-only route (PRD, Journey C1). `still` keeps of the
+ * answers read those still saved as they were, so no read follows that check.
+ */
 export async function packTurn(
   { pictures, savedAnswers, ...data }: PackData,
   signal?: AbortSignal,
+  still: (handed: Told) => Promise<Told> = (handed) => Promise.resolve(handed),
 ) {
-  const handed = await savedForAgent(savedAnswers, signal);
+  const handed = await still(await savedForAgent(savedAnswers, signal));
   const turn = askedWith({ ...data, savedAnswers: handed }, pictures, [
     "Prepare the application pack for this job-board role.",
   ]);

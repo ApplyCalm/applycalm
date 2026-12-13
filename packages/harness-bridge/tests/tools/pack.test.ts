@@ -229,12 +229,39 @@ void test("packTurn hands on no saved answer whose question asks for a field onl
   assert.deepEqual(savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [notice]);
 });
 
+void test("packTurn checks the answers it read against the saved ones after its read, and tells only those the check keeps", async () => {
+  const notice = { question: "Notice period", answer: "4 weeks" };
+  const start = { question: "Earliest start date", answer: "From 1 March" };
+  const checked: unknown[] = [];
+  const { task } = await packTurn(
+    {
+      job: JOB,
+      cv: "resume.pdf",
+      savedAnswers: [
+        { question: "What is your passport number?", answer: "K0000000" },
+        notice,
+        start,
+      ],
+      messages: [],
+      newMessages: [],
+      pictures: [],
+    },
+    undefined,
+    (handed) => {
+      checked.push(handed);
+      return Promise.resolve([start]);
+    },
+  );
+  assert.deepEqual(checked, [[notice, start]]);
+  assert.deepEqual(savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [start]);
+});
+
 void slowTest(
   "packTurn reads the shortest saved questions first, so an answer saved before slower ones is handed on",
   async () => {
     const start = { question: "Earliest start date", answer: "From 1 March" };
-    // About 10 s of reading, so some are left unread on a computer twice as fast.
-    const slow = "a b c d e f g h i j k l m n o p q r s t".split(" ").map((mark) => ({
+    // About 18 s of reading, so some are left unread on a computer three times as fast.
+    const slow = "abcdefghijklmnopqrstuvwxyz0123456789".split("").map((mark) => ({
       question: parted(mark),
       answer: "Kept the books.",
     }));

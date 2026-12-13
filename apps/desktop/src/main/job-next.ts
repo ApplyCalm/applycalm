@@ -110,7 +110,7 @@ async function fitAfter(
   if (due === "pack")
     await runDeliverable(next, run, {
       expected: "pack",
-      scope: packTurnScope(next, application, link),
+      scope: await packTurnScope(next, application, link),
     });
   if (due === "email")
     await runDeliverable(next, run, {

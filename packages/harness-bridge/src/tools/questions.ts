@@ -110,7 +110,7 @@ export const questionHandlers = (run: number, asked: () => void) =>
             // A call Codex drops, or the server's stop, ends the read, so the next waits for none.
             const handed = yield* Effect.promise((signal) => savedForAgent(found, signal));
             // An answer the person removed or changed while the reader read is not handed on.
-            return { answers: stillSaved(handed, yield* savedAnswers) };
+            return { answers: stillSaved(handed, lookup(yield* savedAnswers, question)) };
           }).pipe(Effect.provideService(SqlClient.SqlClient, sql), Effect.orDie),
         ac_ask_user: (question) =>
           Effect.promise((signal) => refusalOf(question, signal)).pipe(
