@@ -19,6 +19,13 @@ function assertMadeInOwnTemp(printed: string, name: RegExp): void {
   assert.match(basename(printed), name);
 }
 
+/** Where `a` and `b` first differ, or the length of the shorter when one begins the other. */
+function firstUnlike(a: string, b: string): number {
+  let at = 0;
+  while (at < a.length && at < b.length && a[at] === b[at]) at += 1;
+  return at;
+}
+
 const childTask = (name: string, out: string, err: string, code: number): Task => ({
   name,
   command: process.execPath,
@@ -45,30 +52,34 @@ void test("each failed task's line and whole output reach a pipe read only after
   // The error output is read once the report has returned, or once the process ended without it,
   // as a slow reader such as CI's log does. A process that ended first leaves the rest unwritten.
   const child = spawn(process.execPath, [REPORTS], { stdio: ["ignore", "pipe", "pipe"] });
-  const closed = once(child, "close");
   child.stderr.pause();
   let said = "";
+  let written = "";
   child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
   const reported = new Promise<void>((done) => {
     child.stdout.on("data", (chunk: string) => {
       said += chunk;
       if (said.includes("reported")) done();
     });
   });
-  await Promise.race([reported, once(child, "exit")]);
-  let written = "";
-  child.stderr.setEncoding("utf8");
-  child.stderr.on("data", (chunk: string) => {
-    written += chunk;
-  });
-  child.stderr.resume();
-  await closed;
+  // Both waits start with the child, so one that fails to start is reported once.
+  await Promise.all([
+    once(child, "close"),
+    (async () => {
+      await Promise.race([reported, once(child, "exit")]);
+      child.stderr.on("data", (chunk: string) => {
+        written += chunk;
+      });
+      child.stderr.resume();
+    })(),
+  ]);
   assert.equal(child.exitCode, 1);
   assert.equal(said, "reported\n");
   const whole = `[alpha] FAIL(1) (0 ms)\n${"x".repeat(2_000_000)}ALPHA-END\n[beta] FAIL(2) (0 ms)\nbeta broke\n`;
   assert.ok(
     written === whole,
-    `${String(written.length)} of ${String(whole.length)} characters arrived`,
+    `${String(written.length)} of ${String(whole.length)} characters arrived, the first unlike at ${String(firstUnlike(written, whole))}`,
   );
 });
 
