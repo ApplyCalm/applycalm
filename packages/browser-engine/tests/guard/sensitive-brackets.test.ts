@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
-import { SPEED, fewestMs, within } from "./speed.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
 const list = { role: "combobox", tag: "select" };
@@ -249,13 +249,13 @@ void test("a student's ID, an employee card's name, a count of countries and a h
 });
 
 /** The fewest CPU milliseconds of three the guard takes to read `field`. */
-const timeOf = (field: FieldWords) => fewestMs(() => isSensitive(field));
+const timeOf = (field: FieldWords) => fewestMs(() => isSensitive(field), shown(field));
 
 // One test a padding, so each is timed within its own limit while the machine is busy.
 for (const padding of ["-", "- ", "-_", "*:", "ـ", "ـ "]) {
-  void test(
+  speedTest(
     `a short name padded with many ${JSON.stringify(padding)} under a group of many brackets is read about as fast as the name alone`,
-    SPEED,
+    45,
     () => {
       const groups = ["(a)".repeat(1_000)];
       const alone = timeOf(named("Number", { groups }));
@@ -269,9 +269,9 @@ for (const padding of ["-", "- ", "-_", "*:", "ـ", "ـ "]) {
   );
 }
 
-void test(
+speedTest(
   "a group padded with many marks is read about as fast as a group of as many words",
-  SPEED,
+  65,
   () => {
     const alone = timeOf(named("Number", { groups: [`Card${" a".repeat(12_000)}`] }));
     for (const padding of ["-", "?", "- ", "*:"]) {
@@ -285,9 +285,9 @@ void test(
   },
 );
 
-void test(
+speedTest(
   "a pile of combining marks split by invisible marks is read about as fast as as many letters",
-  SPEED,
+  40,
   () => {
     const pile = `ب${"\u0651\u2060\u064E\u2060".repeat(4_000)}`;
     const letters = "ب".repeat(16_000);
@@ -306,9 +306,9 @@ void test(
   },
 );
 
-void test(
+speedTest(
   "a long run of unseen characters with no mark after it, in words that hold a mark after one elsewhere, is read about as fast as as many letters",
-  SPEED,
+  115,
   () => {
     const letters = `Card ${"a".repeat(16_000)} x\u200B\u0301`;
     for (const before of ["", "a", "a\u0301"]) {
@@ -324,9 +324,9 @@ void test(
   },
 );
 
-void test(
+speedTest(
   "a name or a group of many marks after unseen characters is read about as fast as as many letters",
-  SPEED,
+  110,
   () => {
     const letters = `Card ${"a".repeat(16_000)}`;
     for (const unit of [
@@ -347,9 +347,9 @@ void test(
   },
 );
 
-void test(
+speedTest(
   "a pile of marks that NFKC makes from other characters, or that join a letter, is read about as fast as as many letters",
-  SPEED,
+  180,
   () => {
     const letters = "ب".repeat(16_000);
     for (const unit of ["ﾞ́", "ﾟّ", "ﾞ", "\u0654\u0655", "\u0653\u064E\u0654\u0655"]) {

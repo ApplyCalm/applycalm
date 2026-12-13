@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
-import { SPEED, cpuMs, fewestMs, within } from "./speed.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
 const list = { role: "combobox", tag: "select" };
@@ -324,21 +324,18 @@ void test("a diacritic in an Arabic warning, an employee's ID card in a placehol
   );
 });
 
-void test("a long word in a placeholder is read in time", SPEED, () => {
-  const started = cpuMs();
+speedTest("a long word in a placeholder is read in time", 20, () => {
   isSensitive(named("Notes", { tag: "TEXTAREA", placeholder: "ب".repeat(200_000) }));
   isSensitive(named("Notes", { tag: "TEXTAREA", placeholder: "credit card risk ".repeat(10_000) }));
-  const spent = cpuMs() - started;
-  assert.ok(spent < 2000, `${spent.toFixed(1)} ms of CPU`);
 });
 
 /** The fewest CPU milliseconds of three the guard takes to read "Number" under a group named `group`. */
 const timeUnder = (group: string) =>
-  fewestMs(() => isSensitive(named("Number", { groups: [group] })));
+  fewestMs(() => isSensitive(named("Number", { groups: [group] })), shown(group));
 
-void test(
+speedTest(
   "a long bracket in a group's name is read about as fast as its words without the bracket",
-  SPEED,
+  315,
   () => {
     const words = "w ".repeat(64_000);
     const plain = timeUnder(`Billing ${words}`);

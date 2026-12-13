@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, every Workspace picture of `message-box-note` and of `t3-composer`, 13 pictures of `tab-menu`, the Settings pictures of `tab-default-look` and the six Providers branches, every sidebar picture of `t3-new-application`, the five of `t3-find`, the five of `t3-rail`, the eight of `t3-thread-parts`, the nine of `t3-thread-look` with its `workspace/kestrel/messages`, `workspace/kestrel/agent` of `t3-agent-picker`, and `profile/charting-library/keep-out` of `cv-kept-out` wait for the owner.
 
-Now: the owner chose on 2026-12-11 to have the agent check each branch here, push it and merge it, and on 2026-12-13 to merge the rest of the stack in pull requests grouped by area, groups 7 to 10 in one, PR 195. With this commit the stack's main line is on `main`, from `chrome-user-agent` (97) to `job-record-stop`. A made-up password in the tests was shortened in each commit not yet merged, as the secrets check read it as a key (Question 68). The guard's speed tests time CPU now, as CI's whole log showed nine over Bun's 5 s. These go up next, each in a pull request of its own: the last two commits of `fit-after-site` (Question 72), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The owner reads, line by line (rule 28), `tailor-bullets`, `search-turn`, `job-from-words`, `fit-after-site`, `fill-stays-on-site`, `person-fields`, `ask-sensitive`, `site-origin`, `public-only` and `job-record-stop`. The security scan's findings come before Next 121, promises first (130). The scan of the latest T3 Code (Questions 63) is in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64). The owner reads the change to the measured pass on `mirror-edge` (Questions 65 and 66) and the sidebar drop's change to the design review (Next 169).
+Now: the owner chose on 2026-12-11 to have the agent check each branch here, push it and merge it, and on 2026-12-13 to merge the rest of the stack in pull requests grouped by area, groups 7 to 10 in one, PR 195. With this commit the stack's main line is on `main`, from `chrome-user-agent` (97) to `job-record-stop`. The owner chose on 2026-12-13 that the guard's speed tests time a fixed job too, and that PR 195 waits for the question tools to read in a worker (rule 28). These go up next, each in a pull request of its own: the last two commits of `fit-after-site` (Question 72), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The owner reads, line by line (rule 28), `tailor-bullets`, `search-turn`, `job-from-words`, `fit-after-site`, `fill-stays-on-site`, `person-fields`, `ask-sensitive`, `site-origin`, `public-only` and `job-record-stop`. The security scan's findings come before Next 121, promises first (130). The scan of the latest T3 Code (Questions 63) is in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64). The owner reads the change to the measured pass on `mirror-edge` (Questions 65 and 66) and the sidebar drop's change to the design review (Next 169).
 
 ## Next
 
@@ -202,7 +202,8 @@ Now: the owner chose on 2026-12-11 to have the agent check each branch here, pus
 188. Close a tab by its page, not by its place in the list, so a tab dropped between the person's press and the close leaves its neighbour open (`page-titles`).
 189. Bound the tabs' state a page can make the app send: cut each address and title to what the app's page shows, and merge the states of in-page moves and of titles over a short time (`page-titles`).
 190. Let Find pass over a match in the part of a site card's address that its box hides, as CodeRabbit found on PR 195 (`fill-stays-on-site`).
-191. Let `checks/main.ts` and `checks/run-commit.ts` set the exit code as the runner does, and the leaf test scripts print a start error (the runner's second council).
+191. Let `checks/main.ts` and `checks/run-commit.ts` set the exit code as the runner does, the leaf test scripts print a start error, and the runner keep a task's error output off its other output's last line (the runner's councils).
+192. Count a download's copy still to come against the disk's room, read `owed` with the disk, and keep a Cancel pressed while a named Codex folder is checked (CodeRabbit on PR 195).
 
 ## Questions
 
@@ -229,11 +230,8 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
+- 2026-12-13 Each guard speed test fails past a set multiple of a fixed job's CPU (owner).
 - 2026-12-13 The check runner ends a failed task's output with a newline (Claude).
-- 2026-12-13 The guard's speed tests time the guard in CPU time, under a ceiling a read, and name both times when one fails (Claude).
+- 2026-12-13 The guard's speed tests time the guard in CPU time, under a ceiling a read, and name both times when a comparison fails (Claude).
 - 2026-12-13 Groups 7 to 10 of the stack go to `main` in one pull request, PR 195 (owner).
 - 2026-12-13 The check runner prints a failed task's line beside its output (Claude).
-- 2026-12-13 The check runner lets a failed task's whole output reach CI's log (Claude).
-- 2026-12-13 The stack's main line goes to `main` in pull requests grouped by area, with a made-up test password shortened for the secrets check (Claude).
-- 2026-12-11 A failed first job record leaves no folder behind (Claude).
-- 2026-12-11 A job recorded as Stop is pressed is kept whole or not at all (Claude).

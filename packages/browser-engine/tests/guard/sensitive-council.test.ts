@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
-import { SPEED, fewestMs, within } from "./speed.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
 const list = { role: "combobox", tag: "select" };
@@ -377,11 +377,11 @@ void test("a card's name after a colon, a slash or a spaced dash, a document's n
 
 /** The fewest CPU milliseconds of three the guard takes to read "Number" under a group named `group`. */
 const timeUnder = (group: string) =>
-  fewestMs(() => isSensitive(named("Number", { groups: [group] })));
+  fewestMs(() => isSensitive(named("Number", { groups: [group] })), shown(group));
 
-void test(
+speedTest(
   "a long word before many empty brackets in a group's name is read about as fast as before as many words",
-  SPEED,
+  10,
   () => {
     const word = "w".repeat(2_000);
     const plain = timeUnder(`${word}${" x".repeat(1_000)}`);
