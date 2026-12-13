@@ -233,7 +233,10 @@ void test(
       const file = join(applications, dir, "answers.json");
       mkdirSync(file);
       const yes = card.getByRole("button", { name: say("question.yes"), exact: true });
+      // The press rises as the page's error, since nothing on the page can do more with it.
+      const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
       await yes.click();
+      assert.match((await failed).message, /EISDIR/u);
       await shown(yes, { state: "detached", timeout: STEP_MS });
       await shown(card.getByText("Yes", { exact: true }));
       // The write failed: the folder still stands where the file goes.
