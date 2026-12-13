@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [docs/log/owner-answers.md](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28) is in [docs/log/owner-read.md](./docs/log/owner-read.md). Pictures of 70, 74, 76, 80, 83, 85, 92, 93, 95, 113, 119, `designer-review` and the Providers screens and `workspace/kestrel/agent` of `t3-provider-parity`, `cv/import/reading` of `import-stop`, every Workspace picture of `message-box-note` and of `t3-composer`, 13 pictures of `tab-menu`, the Settings pictures of `tab-default-look` and the six Providers branches, every sidebar picture of `t3-new-application`, the five of `t3-find`, the five of `t3-rail`, the eight of `t3-thread-parts`, the nine of `t3-thread-look` with its `workspace/kestrel/messages`, `workspace/kestrel/agent` of `t3-agent-picker`, and `profile/charting-library/keep-out` of `cv-kept-out` wait for the owner.
 
-Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests and question reader (owner, 2026-12-13). This pull request replays PR 195's commits 86 to 126 onto `main`, each with its message; this is commit 125. Next and Log stay as PR 195 had them, with the reader's three Next items and Log lines, until a last commit sets this file as PR 195's tip had it.
+Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests and question reader (owner, 2026-12-13). This pull request replays PR 195's commits 86 to 126 onto `main`, each with its message; this is commit 126. Next and Log stay as PR 195 had them, with the reader's three Next items and Log lines, until a last commit sets this file as PR 195's tip had it.
 
 ## Next
 
@@ -202,10 +202,11 @@ Now: pull request 196 merged the first 85 commits of PR 195 with its speed tests
 188. Close a tab by its page, not by its place in the list, so a tab dropped between the person's press and the close leaves its neighbour open (`page-titles`).
 189. Bound the tabs' state a page can make the app send: cut each address and title to what the app's page shows, and merge the states of in-page moves and of titles over a short time (`page-titles`).
 190. Let Find pass over a match in the part of a site card's address that its box hides, as CodeRabbit found on PR 195 (`fill-stays-on-site`).
-191. Let `checks/main.ts` and `checks/run-commit.ts` set the exit code as the runner does, and the leaf test scripts print a start error (the runner's second council).
-192. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
-193. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
-194. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
+191. Let `checks/main.ts` and `checks/run-commit.ts` set the exit code as the runner does, the leaf test scripts print a start error, and the runner keep a task's error output off its other output's last line (the runner's councils).
+192. Count a download's copy still to come against the disk's room, read `owed` with the disk, and keep a Cancel pressed while a named Codex folder is checked (CodeRabbit on PR 195).
+193. Check that the packed app loads the question reader's worker from `app.asar`, which a probe showed once by hand (the worker's council).
+194. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
+195. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
 
 ## Questions
 
@@ -232,17 +233,14 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
+- 2026-12-13 Each guard speed test fails past a set multiple of a fixed job's CPU (owner).
 - 2026-12-13 The check runner ends a failed task's output with a newline (Claude).
-- 2026-12-13 The guard's speed tests time the guard in CPU time, under a ceiling a read, and name both times when one fails (Claude).
+- 2026-12-13 The guard's speed tests time the guard in CPU time, under a ceiling a read, and name both times when a comparison fails (Claude).
 - 2026-12-13 Groups 7 to 10 of the stack go to `main` in one pull request, PR 195 (owner).
 - 2026-12-13 The check runner prints a failed task's line beside its output (Claude).
-- 2026-12-13 The check runner lets a failed task's whole output reach CI's log (Claude).
-- 2026-12-13 The stack's main line goes to `main` in pull requests grouped by area, with a made-up test password shortened for the secrets check (Claude).
 - 2026-12-13 The tests of an answer changed during a read hold the question reader until the change is made (Claude).
 - 2026-12-13 The pack turn checks the saved answers itself after its read, and a stopped read of none fails (Claude).
 - 2026-12-13 A stopped question read fails alone, and the pack turn reads the person's messages before its run starts (Claude).
 - 2026-12-13 A cancelled or stopped call ends its question's read, and the pack turn reads its saved questions once it is at work (Claude).
 - 2026-12-13 A worker thread reads the agent's questions, for up to 10 s, so the app keeps working (owner).
 - 2026-12-13 The guard's speed tests time CPU against a fixed job before the rest of the stack, so the first part of pull request 195 passes CI (owner).
-- 2026-12-11 A failed first job record leaves no folder behind (Claude).
-- 2026-12-11 A job recorded as Stop is pressed is kept whole or not at all (Claude).
