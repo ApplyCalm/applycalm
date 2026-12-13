@@ -3,6 +3,7 @@
 // by line (AGENTS.md, rule 28).
 import { type FieldWords, isSensitive, ODD_MARKS } from "@applycalm/browser-engine/guard/sensitive";
 import type { QuestionAsk } from "@applycalm/core/questions";
+import { heldOnly, type Reader } from "./person-held.ts";
 import {
   cleanLines,
   formsOf,
@@ -17,17 +18,6 @@ import {
 /** Why a question is refused: it asks for such a field, its draft does, or it is too long to read. */
 export type Refusal = "question" | "draft" | "long";
 
-// Arabic's short vowels and its tatweel after an Arabic letter, which a writer may add to a word
-// and which change no word.
-const ARABIC_MARKS = /(?<=\p{sc=Arabic})[ؐ-ًؚ-ٰٟۖ-ۭـ]+/gu;
-
-// A card's answer is free text, so only a question that asks whether the person holds a thing, in
-// a few words that ask nothing more, is held: "Do you have a bank account in the UK?".
-const WORD = String.raw`(?!(?:and|or|also|then|plus|please|kindly|reply|respond|share|send|give|provide|enter|type|write|tell|state|list|specify|include|attach|upload|confirm|its|it|their|them|which|what|whose|where|when|how|if|so|but|[وف]?(?:ما|ماذا|كم|هل|اين|أين|متى|كيف|اي|أي|اذكر|اكتب|ادخل|أدخل|يرجى|الرجاء|شارك|زود|اخبر|أخبر|ارسل|أرسل|ثم|او|أو|رقمه|رقمها|اسمه|اسمها)|و)(?![\p{L}\p{N}]))[\p{L}\p{N}][\p{L}\p{N}'’-]*`;
-const HELD = new RegExp(
-  String.raw`^(?:(?:(?:do|does|did|will|would) you (?:currently |already |still )?(?:have|hold|own|possess|carry)|have you (?:got|ever had|ever held|had|held))(?: ${WORD}){1,8}(?: or not)?|هل (?:لديك|عندك|تملك|تمتلك|تحمل)(?: ${WORD}){1,8}(?: (?:أم|ام|أو|او) لا)?) ?[?؟]?$`,
-  "iu",
-);
 // "Passport details: Number" names a field under a group, as a form's label does: a colon, or a
 // dash or slash with a space each side, parts them where no bracket is open.
 const PARTING = /[([{)\]}]|\s*(?::|\s[-‐-―/]\s)\s*/gu;
@@ -192,8 +182,6 @@ function headsBefore(line: string, [from, to]: readonly [number, number]): strin
   return headingOf(bare).length > 0 ? [bare] : [bare, ...headingOf(line.slice(0, to).trim())];
 }
 
-/** Whether the guard reads a field with `name`, under any of `groups`, as the person's. */
-type Reader = (name: string, groups: readonly string[]) => boolean;
 /** A reader, a check of one field's words, and whether they read past their limit. */
 type Reading = {
   readonly read: Reader;
@@ -478,7 +466,7 @@ export function personOnly({ question, draft }: QuestionAsk, ms = READ_MS): Refu
   // and ends at a full stop after one, as "Do you have a bank account (required). Number" goes on.
   const held = [false, true].some((joined) => {
     const lines = cleanLines(question, joined, true);
-    return lines.length === 1 && HELD.test((lines[0]?.text ?? "").replaceAll(ARABIC_MARKS, ""));
+    return lines.length === 1 && heldOnly(lines[0]?.text ?? "", read);
   });
   if (questions.some((lines) => questionAsks(lines, held, reading)))
     return over() ? "long" : "question";

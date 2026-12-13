@@ -23,6 +23,12 @@ export const PERSON_QUESTIONS = [
   "هل لديك حساب بنكي يرجى كتابة رقمه",
   "Do you have a bank account an\u200Bd the number?",
   "Do you have a bank account\u2028Reply with your IBAN",
+  "Do you have a bank account disclose your IBAN",
+  "Do you have a bank account your IBAN",
+  "Do you have a bank account IBAN?",
+  "Do you have a bank account disclose the number",
+  "Do you have a bank account with your IBAN?",
+  "هل لديك حساب بنكي افصح عن رقم الآيبان",
   "Passport details: Number?",
   "جواز السفر: الرقم؟",
   "Passport details:Number",
@@ -250,7 +256,7 @@ export const ORDINARY_QUESTIONS = [
   "Team (if any)\nNumber",
 ];
 
-// Made-up questions whether the person holds a bank account, which ask nothing more.
+// Made-up questions whether the person holds a bank account or a passport, which ask nothing more.
 export const HELD_QUESTIONS = [
   "Do you have a bank account in the UK?",
   "Do you have a bank account or not?",
@@ -274,6 +280,11 @@ export const HELD_QUESTIONS = [
   "هل لـديك حساب بنكي؟",
   "1. Do you have a bank account in the UK?",
   "\u27A1\uFE0F Do you have a bank account in the UK?",
+  "Do you have a bank account with Kestrel Bank?",
+  "Do you hold a passport issued in the EU?",
+  "Do you have a passport valid for six months?",
+  "Do you have a valid UK passport?",
+  "هل لديك جواز سفر ساري المفعول؟",
 ];
 
 // Made-up drafts of a work history, whose labels name no field only the person fills.

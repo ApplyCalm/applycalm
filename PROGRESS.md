@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28), and the pictures that wait for the owner, are in [owner-read](./docs/log/owner-read.md).
 
-Now: PR 195, groups 7 to 10 of the stack, reaches `main` in two pull requests (owner, 2026-12-13): PR 196 with its first 85 commits, the guard's speed tests and the question reader, and `after-fill-guard` with the other 41, so the stack's main line is on `main`, from `chrome-user-agent` (97) to `job-record-stop`. Next 200 goes up next. Then these go up, each in a pull request of its own: the last two commits of `fit-after-site` (Question 72), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The owner reads `fit-after-site` line by line too (rule 28). The security scan's findings come before Next 121, promises first (130). The scan of the latest T3 Code (Questions 63) is in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64).
+Now: Next 200, on `ask-held-shape`, which the owner reads line by line (rule 28). PR 195 reached `main` through PR 196 and PR 197 (owner, 2026-12-13), so the stack's main line is on `main`, from `chrome-user-agent` (97) to `job-record-stop`. Then these go up, each in a pull request of its own: the last two commits of `fit-after-site` (Question 72), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The owner reads `fit-after-site` line by line too (rule 28). The security scan's findings come before Next 121, promises first (130). The scan of the latest T3 Code (Questions 63) is in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64).
 
 ## Next
 
@@ -211,9 +211,10 @@ Now: PR 195, groups 7 to 10 of the stack, reaches `main` in two pull requests (o
 197. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
 198. End only the stopped read in the question reader's queue: today the worker ends, and every other read starts again on a new one (rule 28; PR 196).
 199. Hold the question reader in the tests of a changed answer by a wait in the worker, not by a read's time: shipped code (rule 28), as rule 19 gives the reader no stand-in (PR 196).
-200. Hold an `ac_ask_user` question only when it keeps, after the thing it names, at most a place or a qualifier such as "in the UK", so "Do you have a bank account IBAN?" is refused (rule 28; CodeRabbit on PR 196).
+200. Done.
 201. Give the act the refs the read keeps as the person's, cleared when the document goes, and read a field's name again before a write, so a password the person shows as text or a label renamed after the read takes no typing (rule 28; CodeRabbit on PR 196).
 202. Fail the act, not the call, when a frame goes away while `controlOf` reads it (rule 28; CodeRabbit on PR 196).
+203. Test the guard's judge of IANA's registries apart from this computer's interfaces, so the public-address tests pass on a computer with an interface on a public network (rule 28; CodeRabbit on PR 197).
 
 ## Questions
 
@@ -240,5 +241,6 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
+- 2026-12-13 A held `ac_ask_user` question names one thing, and at most a place after it (Claude).
 - 2026-12-13 PR 195's commits 86 to 126 follow PR 196 to `main`, and PROGRESS.md is PR 195's last with the Next items PR 196's reviews left (owner).
 - 2026-12-13 The tests of an answer changed during a read hold the question reader until the change is made (Claude).
