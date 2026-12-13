@@ -230,11 +230,11 @@ function runsOf(groups: readonly string[], costOf: (group: string) => number): s
   }
   return run.length === 0 ? runs : [...runs, run];
 }
-// How long a question and its draft are read for, in the work of the app's own thread, as the
-// units above miss some ways the guard's work grows.
-const READ_MS = 2_000;
+// How long a question and its draft are read for, in the work of the thread that reads them
+// (person-read.ts), as the units above miss some ways the guard's work grows.
+const READ_MS = 10_000;
 
-/** The milliseconds the app's own thread worked since `since`. */
+/** The milliseconds this thread worked since `since`. */
 function workedSince(since: NodeJS.CpuUsage): number {
   const { user, system } = process.threadCpuUsage(since);
   return (user + system) / 1000;
@@ -497,13 +497,13 @@ export function personOnly({ question, draft }: QuestionAsk, ms = READ_MS): Refu
 // Whether each saved question is asked, read once, as the saved answers change little.
 const savedAsked = new Map<string, boolean>();
 // How long one read of the saved answers reads questions it has not read, in the thread's work.
-const SAVED_MS = 1_000;
+const SAVED_MS = 5_000;
 
 /**
  * `saved` without an answer whose question asks for a field only the person fills, as one saved
  * before ac_ask_user refused such a question, or under an older reading, may; and without each
- * whose question is still unread, shortest first, after 1 s of the thread's work, which a later
- * read reads first. The first question read has the 2 s ac_ask_user gives one, so each is read
+ * whose question is still unread, shortest first, after 5 s of the thread's work, which a later
+ * read reads first. The first question read has the 10 s ac_ask_user gives one, so each is read
  * in full once.
  */
 export function forAgent<Saved extends { readonly question: string }>(
@@ -513,7 +513,7 @@ export function forAgent<Saved extends { readonly question: string }>(
   const unread = [...new Set(saved.map(({ question }) => question))].filter(
     (question) => !savedAsked.has(question),
   );
-  // One too long to read is refused unread, so the first question read has the 2 s.
+  // One too long to read is refused unread, so the first question read has the 10 s.
   for (const question of unread.filter((each) => grown(each, QUESTION_MOST)))
     savedAsked.set(question, false);
   const read = unread

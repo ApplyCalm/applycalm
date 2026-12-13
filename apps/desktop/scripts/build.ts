@@ -37,6 +37,7 @@ function stringField(manifest: Record<string, unknown>, key: string): string {
 }
 
 const src = (file: string) => join(desktop, "src", file);
+const PERSON_READ = join(desktop, "../../packages/harness-bridge/src/tools/person-read.ts");
 
 async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
   const results = await Promise.all([
@@ -48,6 +49,14 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
       format: "esm",
       external: ["electron"],
       define: { APPLYCALM_TEST_BUILD: String(forTests), APPLYCALM_DEV_BUILD: String(devBuild) },
+    }),
+    // The worker that reads each question off the main thread (person-reader.ts), beside main.js.
+    Bun.build({
+      entrypoints: [PERSON_READ],
+      outdir,
+      naming: "person-read.js",
+      target: "node",
+      format: "esm",
     }),
     // A sandboxed preload cannot import, so it is one CommonJS file.
     Bun.build({

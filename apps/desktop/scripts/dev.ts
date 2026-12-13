@@ -15,6 +15,7 @@ import { writePlaybooks } from "./playbooks.ts";
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(desktop, "dist", "dev");
 const src = (path: string) => join(desktop, "src", path);
+const PERSON_READ = join(desktop, "../../packages/harness-bridge/src/tools/person-read.ts");
 const electron: unknown = createRequire(join(desktop, "package.json"))("electron");
 if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
 const electronBinary = electron;
@@ -30,6 +31,14 @@ async function bundleMain(): Promise<boolean> {
       format: "esm",
       external: ["electron"],
       define,
+    }),
+    // The worker that reads each question off the main thread (person-reader.ts), beside main.js.
+    Bun.build({
+      entrypoints: [PERSON_READ],
+      outdir: out,
+      naming: "person-read.js",
+      target: "node",
+      format: "esm",
     }),
     // A sandboxed preload cannot import, so it is one CommonJS file.
     Bun.build({

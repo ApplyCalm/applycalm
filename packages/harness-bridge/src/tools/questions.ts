@@ -13,7 +13,8 @@ import {
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
-import { forAgent, personOnly, type Refusal } from "./person-only.ts";
+import type { Refusal } from "./person-only.ts";
+import { refusalOf, savedForAgent } from "./person-reader.ts";
 
 /** Why the tool did nothing, in words the agent can act on. */
 const ToolFailure = Schema.Struct({ message: Schema.String });
@@ -105,20 +106,24 @@ export const questionHandlers = (run: number, asked: () => void) =>
       return {
         ac_qa_lookup: ({ question }) =>
           savedAnswers.pipe(
-            Effect.map((saved) => ({ answers: forAgent(lookup(saved, question)) })),
+            Effect.flatMap((saved) => Effect.promise(() => savedForAgent(lookup(saved, question)))),
+            Effect.map((answers) => ({ answers })),
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.orDie,
           ),
-        ac_ask_user: (question) => {
-          const refused = personOnly(question);
-          if (refused !== undefined) return Effect.fail({ message: REFUSALS[refused] });
-          return askQuestion(run, question).pipe(
-            Effect.provideService(SqlClient.SqlClient, sql),
-            Effect.tap(() => Effect.sync(asked)),
-            Effect.as(ASKED),
-            Effect.catch(refusal),
-          );
-        },
+        ac_ask_user: (question) =>
+          Effect.promise(() => refusalOf(question)).pipe(
+            Effect.flatMap((refused) =>
+              refused === undefined
+                ? askQuestion(run, question).pipe(
+                    Effect.provideService(SqlClient.SqlClient, sql),
+                    Effect.tap(() => Effect.sync(asked)),
+                    Effect.as(ASKED),
+                    Effect.catch(refusal),
+                  )
+                : Effect.fail({ message: REFUSALS[refused] }),
+            ),
+          ),
       };
     }),
   );
