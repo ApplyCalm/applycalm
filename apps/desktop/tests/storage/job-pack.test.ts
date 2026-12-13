@@ -210,15 +210,20 @@ void test("the pack turn tells no answer the person removed or changed while the
     };
     const { turn } = await packTurnScope(watched, application, LINK);
     const taken = new Promise<void>((resolve) => (read = resolve));
-    const before = refusalOf({ question: slowQuestion("b") });
+    // Four reads hold the reader until the changes are made, and the pack's read waits behind them.
+    const stop = new AbortController();
+    const held = ["b1", "b2", "b3", "b4"].map((mark) =>
+      refusalOf({ question: slowQuestion(mark) }, stop.signal),
+    );
     const reading = typeof turn === "function" ? turn(new AbortController().signal) : turn;
     await taken;
-    // The pack's read waits for the one before it, then reads its questions as they change.
     for (const { id, answer } of await next.workspace(listSavedAnswers)) {
       if (answer === "Kept the books.") await next.workspace(removeSavedAnswer(id));
       if (answer === "4 weeks") await next.workspace(editSavedAnswer(id, "6 weeks"));
     }
-    assert.equal(await before, undefined);
+    stop.abort();
+    const [last] = (await Promise.allSettled(held)).slice(-1);
+    assert.equal(last?.status, "rejected");
     const { task } = await reading;
     assert.deepEqual(JSON.parse(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers, [
       { question: "Earliest start date", answer: "From 1 March" },

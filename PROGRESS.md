@@ -219,4 +219,4 @@ Question 72 is asked on `fit-after-site`.
 
 ## Log
 
-- 2026-12-13 The pack turn checks the saved answers itself after its read, and a stopped read of none fails (Claude).
+- 2026-12-13 The tests of an answer changed during a read hold the question reader until the change is made (Claude).
