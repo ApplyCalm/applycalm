@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
 const list = { role: "combobox", tag: "select" };
@@ -323,29 +324,24 @@ void test("a diacritic in an Arabic warning, an employee's ID card in a placehol
   );
 });
 
-void test("a long word in a placeholder is read in time", () => {
-  const started = performance.now();
+speedTest("a long word in a placeholder is read in time", 20, () => {
   isSensitive(named("Notes", { tag: "TEXTAREA", placeholder: "ب".repeat(200_000) }));
   isSensitive(named("Notes", { tag: "TEXTAREA", placeholder: "credit card risk ".repeat(10_000) }));
-  assert.ok(performance.now() - started < 2000);
 });
 
-/** The fewest milliseconds of three the guard takes to read "Number" under a group named `group`. */
-function timeUnder(group: string): number {
-  return Math.min(
-    ...[1, 2, 3].map(() => {
-      const started = performance.now();
-      isSensitive(named("Number", { groups: [group] }));
-      return performance.now() - started;
-    }),
-  );
-}
+/** The fewest CPU milliseconds of three the guard takes to read "Number" under a group named `group`. */
+const timeUnder = (group: string) =>
+  fewestMs(() => isSensitive(named("Number", { groups: [group] })), shown(group));
 
-void test("a long bracket in a group's name is read about as fast as its words without the bracket", () => {
-  const words = "w ".repeat(64_000);
-  const plain = timeUnder(`Billing ${words}`);
-  assert.ok(timeUnder(`Billing (${words})`) < 3 * plain);
-});
+speedTest(
+  "a long bracket in a group's name is read about as fast as its words without the bracket",
+  315,
+  () => {
+    const words = "w ".repeat(64_000);
+    const plain = timeUnder(`Billing ${words}`);
+    within(timeUnder(`Billing (${words})`), plain, 0, "bracket");
+  },
+);
 
 void test("an answer after a mark, a cover letter's Arabic warning in brackets and Erlang's OTP stay the agent's", () => {
   const theirs = [
