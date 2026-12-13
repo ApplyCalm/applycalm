@@ -3,8 +3,9 @@
 // fill turn types their answer, which it reads in the turn's task, and hands over a ready form.
 // Claude chose these while the owner was away (Questions 15).
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, STEP_MS, watchFront, shownWhen } from "./app.ts";
@@ -12,7 +13,16 @@ import { appWith } from "./fit-steps.ts";
 import { browserBar, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { endings, follows, shownId, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { ANSWER, ANSWERED_TURN, ASK_TURN, DRAFT, WHY } from "./question-steps.ts";
+import {
+  AFTER_HELD_TURN,
+  ANSWER,
+  ANSWERED_TURN,
+  ASK_TURN,
+  DRAFT,
+  HELD,
+  HELD_TURN,
+  WHY,
+} from "./question-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -21,6 +31,9 @@ after(async () => {
 });
 
 const FORM = forms.pageUrl("greenhouse");
+const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e", "questions");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
 
 for (const language of ["en", "ar"] as const) {
   void test(
@@ -144,5 +157,58 @@ void test(
     }
   },
 );
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a held question takes Yes or No alone, kept in the words of the form's language`,
+    LIMIT,
+    async () => {
+      const turns = turnsIn(language, FORM, [HELD_TURN, AFTER_HELD_TURN]);
+      const app = await appWith(`questions-held-${language}`, language, turns);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await toFill(page, say, FORM);
+        const card = page.locator("article").filter({ hasText: say("question.title") });
+        await shown(card.getByText(HELD), { timeout: STEP_MS });
+        await untilEnded(page, "ended");
+        // No words of an answer, the agent's draft among them, could give the field it holds.
+        assert.equal(await card.getByRole("textbox").count(), 0);
+        assert.equal(await card.getByText("Monzo").count(), 0);
+        const yes = card.getByRole("button", { name: say("question.yes"), exact: true });
+        await shown(card.getByRole("button", { name: say("question.no"), exact: true }));
+        await page
+          .locator("header")
+          .getByRole("button", { name: say("workspace.goToQuestion") })
+          .click();
+        await shownWhen(page, () => document.activeElement?.hasAttribute("data-choice") === true);
+        await card.getByRole("checkbox", { name: say("question.save") }).click();
+        await page.screenshot({ path: join(shots, `${language}-held.png`) });
+        await yes.click();
+        await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
+          timeout: STEP_MS,
+        });
+        // The answer is in the words of the form's language, whatever the app's language is.
+        await shown(card.getByText("Yes", { exact: true }));
+        await shown(card.getByText(say("question.saved")));
+        await card.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: join(shots, `${language}-held-answered.png`) });
+        await untilEnded(page, "ended");
+        const applications = join(app.userData, "workspace", "applications");
+        const [dir = ""] = readdirSync(applications);
+        assert.deepEqual(
+          JSON.parse(readFileSync(join(applications, dir, "answers.json"), "utf8")),
+          [{ question: HELD, answer: "Yes" }],
+        );
+        assert.deepEqual(
+          forms.requests.filter((request) => request.submit),
+          [],
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

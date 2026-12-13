@@ -330,14 +330,47 @@ function AnswerForm({ item }: { readonly item: Item<"question"> }) {
   );
 }
 
+/**
+ * A held question's answer, Yes or No alone, which sends at once as a single choice in T3 Code's
+ * question panel does. No words of an answer could give the field it holds (Question 79).
+ */
+function ChoiceForm({ item }: { readonly item: Item<"question"> }) {
+  const { t } = useTranslation();
+  const actions = useRunActions();
+  const [save, setSave] = useState(false);
+  const [sent, setSent] = useState(false);
+  const { number } = item;
+  const send = (choice: "yes" | "no") => {
+    if (actions === undefined || number === undefined) return;
+    setSent(true);
+    actions.answerChoice(number, choice, save);
+  };
+  return (
+    <div data-part="answer" className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      {item.saveable === false ? null : (
+        <CheckboxField label={t("question.save")} onCheckedChange={setSave} />
+      )}
+      <div className="flex gap-2">
+        <Button data-choice disabled={sent} onClick={() => send("yes")}>
+          {t("question.yes")}
+        </Button>
+        <Button disabled={sent} onClick={() => send("no")}>
+          {t("question.no")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** A question the agent could not answer from the profile, with a draft to edit. */
 export function QuestionCard({ item }: { readonly item: Item<"question"> }) {
   const { t } = useTranslation();
+  const form = item.yesNo === true ? <ChoiceForm item={item} /> : <AnswerForm item={item} />;
   return (
     <article className={CARD}>
       <h2 className={HEADING}>{t("question.title")}</h2>
       <ContentText className="mt-2 text-body">{item.question}</ContentText>
-      {item.sentAt === undefined ? <AnswerForm item={item} /> : <Answered item={item} />}
+      {item.sentAt === undefined ? form : <Answered item={item} />}
     </article>
   );
 }

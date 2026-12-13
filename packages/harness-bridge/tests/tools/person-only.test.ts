@@ -2,9 +2,15 @@
 // read.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { personOnly } from "../../src/tools/person-only.ts";
+import { askVerdict, personOnly } from "../../src/tools/person-only.ts";
 import { type FillRun, looked, saved, slowTest, withRun } from "./fill-run.ts";
-import { parted, UNBRACKETED } from "./person-shapes.ts";
+import {
+  HELD_QUESTIONS,
+  ORDINARY_QUESTIONS,
+  parted,
+  UNBRACKETED,
+  WORK_HISTORY,
+} from "./person-shapes.ts";
 
 const withFill = (body: (run: FillRun) => Promise<void>) => withRun("person-only", body);
 
@@ -140,6 +146,28 @@ void slowTest("a read given 2 s of a draft that takes long to unbracket stops ne
   // The steps between the read's checks of the time are short.
   assert.ok((user + system) / 1000 < 5_000, `${(user + system) / 1000} ms`);
 });
+
+void slowTest(
+  "a question whether the person holds a field only they fill takes only Yes or No, and a refused or any other question does not",
+  () => {
+    for (const question of HELD_QUESTIONS)
+      assert.deepEqual(askVerdict({ question }), { refusal: undefined, yesNo: true }, question);
+    const drafted = {
+      question: "Do you have a bank account in Ireland?",
+      draft: "Yes, with Monzo",
+    };
+    assert.deepEqual(askVerdict(drafted), { refusal: undefined, yesNo: true });
+    for (const ask of [
+      ...ORDINARY_QUESTIONS.map((question) => ({ question })),
+      { question: "When could you start?", draft: "From 1 March" },
+      { question: "Do you need a visa to work in the United Kingdom?" },
+      ...WORK_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
+    ])
+      assert.deepEqual(askVerdict(ask), { refusal: undefined, yesNo: false }, ask.question);
+    const passport = { question: "What is your passport number?" };
+    assert.deepEqual(askVerdict(passport), { refusal: "question", yesNo: false });
+  },
+);
 
 void test("a question read in full in its 10 s is refused as long when its time runs out first", () => {
   const question = parted("z");

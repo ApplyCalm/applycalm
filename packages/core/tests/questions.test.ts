@@ -16,6 +16,8 @@ import {
   QuestionAnswered,
   savedAnswers,
   waitingQuestions,
+  WordsOnly,
+  YesOrNoOnly,
 } from "../src/questions.ts";
 import { endRun, RunEnded, runsOf, startRun } from "../src/runs.ts";
 import { moveApplication } from "../src/tracking.ts";
@@ -36,6 +38,11 @@ import { inFolder } from "./folder.ts";
 const WHY = "Why do you want to work at Kestrel Maps?";
 const START = "When could you start?";
 const READY = { reason: "ready_to_submit" as const, message: "Read the form, then submit." };
+const BANK = "Do you have a bank account in the UK?";
+const BANK_AR = "هل لديك حساب مصرفي في المملكة المتحدة؟";
+const ACCOUNT = "Sort code 12-34-56, account 87654321";
+/** The words a Yes or a No is kept as, as main reads them from the message files. */
+const WORDS = { en: { yes: "Yes", no: "No" }, ar: { yes: "نعم", no: "لا" } };
 
 /** A fill run of an approved application, which has asked `questions`. */
 const asking = async (folder: string, ...questions: Parameters<typeof askQuestion>[1][]) => {
@@ -185,6 +192,47 @@ void test("an answer to a question that is not there, or answered already, is re
     await reply(folder, application, 1, "Maps couriers read.");
     const twice = answerQuestion(application, { number: 1, text: "Again", save: false });
     assert.ok((await failure(folder, twice)) instanceof QuestionAnswered);
+  }));
+
+void test("a question that takes only Yes or No keeps no draft, refuses words, and keeps a choice in the question's language", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, askQuestion(fill, { question: BANK, draft: ACCOUNT }, true));
+    await atTime(folder, NOW, askQuestion(fill, { question: BANK_AR, saveable: false }, true));
+    const asked = { kind: "question", draft: "", yesNo: true, at: iso(NOW) };
+    assert.deepEqual(await lastEvents(folder, application, 2), [
+      { ...asked, number: 1, question: BANK, saveable: true },
+      { ...asked, number: 2, question: BANK_AR, saveable: false },
+    ]);
+    const words = answerQuestion(application, { number: 1, text: ACCOUNT, save: true });
+    assert.ok((await failure(folder, words)) instanceof YesOrNoOnly);
+    assert.deepEqual(await inStore(folder, givenAnswers(application)), []);
+    const yes = { number: 1, choice: "yes" as const, words: WORDS, save: true };
+    await atTime(folder, NOW + MINUTE, answerQuestion(application, yes));
+    const no = { number: 2, choice: "no" as const, words: WORDS, save: true };
+    await atTime(folder, NOW + MINUTE, answerQuestion(application, no));
+    assert.deepEqual(await inStore(folder, givenAnswers(application)), [
+      { question: BANK, answer: "Yes" },
+      { question: BANK_AR, answer: "لا" },
+    ]);
+    const kept = await inStore(folder, savedAnswers);
+    assert.deepEqual(
+      kept.map(({ question, answer, language }) => ({ question, answer, language })),
+      [{ question: BANK, answer: "Yes", language: "en" }],
+    );
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+  }));
+
+void test("a question that takes words refuses a Yes or a No given as a choice", () =>
+  inFolder(async (folder) => {
+    const { application } = await asking(folder, { question: START });
+    const yes = { number: 1, choice: "yes" as const, words: WORDS, save: false };
+    const choice = answerQuestion(application, yes);
+    assert.ok((await failure(folder, choice)) instanceof WordsOnly);
+    assert.deepEqual(await inStore(folder, waitingQuestions(application)), [
+      { kind: "question", number: 1, question: START, draft: "", saveable: true, at: iso(NOW) },
+    ]);
   }));
 
 void test("a run that ended asks nothing", () =>

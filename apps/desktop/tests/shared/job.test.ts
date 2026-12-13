@@ -1,0 +1,36 @@
+// The person's answer on a question card as the main process takes it, and the question's event as
+// the page takes it (Question 79): words, or a Yes or No on a held question.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Schema } from "effect";
+import { FeedEventSchema, QuestionAnswerSchema } from "../../src/shared/job.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const answer = Schema.decodeUnknownSync(QuestionAnswerSchema);
+const event = Schema.decodeUnknownSync(FeedEventSchema);
+
+void test("an answer is the person's words or a Yes or No", () => {
+  const words = { application: "3", number: 1, text: "From 1 March", save: false };
+  const choice = { application: "3", number: 2, choice: "no", save: true };
+  assert.deepEqual(answer(words), words);
+  assert.deepEqual(answer(choice), choice);
+  for (const wrong of [
+    { application: "3", number: 2, choice: "maybe", save: false },
+    { application: "3", number: 2, save: false },
+    { application: "3", number: 1, text: "", save: false },
+  ])
+    assert.throws(() => answer(wrong));
+});
+
+void test("a held question's event keeps its yesNo on the way to the page", () => {
+  const held = {
+    kind: "question",
+    number: 1,
+    question: "Do you have a bank account in the UK?",
+    draft: "",
+    saveable: true,
+    yesNo: true,
+    at: "2026-12-13T09:00:00.000Z",
+  };
+  assert.deepEqual(event(held), held);
+});

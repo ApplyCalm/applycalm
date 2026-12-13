@@ -198,8 +198,9 @@ export const RunEvent = Schema.Union([
     ...at,
   }),
   /**
-   * A question the agent asked the person, the `number`th of its application, with its draft, and
-   * whether the person may save the answer for later applications (questions.ts).
+   * A question the agent asked the person, the `number`th of its application, with its draft,
+   * whether the person may save the answer for later applications, and whether it takes only Yes
+   * or No, which a question asked before Question 79 never does (questions.ts).
    */
   Schema.Struct({
     kind: Schema.Literal("question"),
@@ -207,6 +208,7 @@ export const RunEvent = Schema.Union([
     question: Schema.String,
     draft: Schema.String,
     saveable: Schema.Boolean,
+    yesNo: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
   /** The person's answer to question `number`, and whether they saved it for later applications. */
