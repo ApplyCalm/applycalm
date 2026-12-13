@@ -143,13 +143,18 @@ async function main(): Promise<void> {
   report(await (group === "test" ? runInOwnTemp(tasks) : runAll(tasks)));
 }
 
-/** Prints a line for each failed task with its output, or for every task when none failed. */
+/** Prints a line for every task when none failed, or else a line for each failed task with its output. */
 export function report(results: readonly TaskResult[]): void {
   const failed = results.filter((result) => result.code !== 0);
-  for (const result of failed.length > 0 ? failed : results) {
-    const label = result.code === 0 ? "ok" : `FAIL(${String(result.code)})`;
-    console.log(`[${result.name}] ${label} (${String(result.ms)} ms)`);
-    if (result.code !== 0 && result.output.trim() !== "") process.stderr.write(result.output);
+  if (failed.length === 0) {
+    for (const result of results) console.log(`[${result.name}] ok (${String(result.ms)} ms)`);
+  }
+  // A failed task's line goes with its output on one stream, so a log that joins both keeps them together.
+  for (const result of failed) {
+    process.stderr.write(
+      `[${result.name}] FAIL(${String(result.code)}) (${String(result.ms)} ms)\n`,
+    );
+    if (result.output.trim() !== "") process.stderr.write(result.output);
   }
   // An exit here would drop what a pipe has not taken yet, which is where bun names a failed test.
   if (failed.length > 0) process.exitCode = 1;

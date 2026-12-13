@@ -41,10 +41,11 @@ void test("runAll succeeds when every command exits zero and keeps task order", 
   assert.equal(results[1]?.output.trim(), "two");
 });
 
-void test("a failed task's whole output reaches a pipe read only after the report", async () => {
+void test("each failed task's line and whole output reach a pipe read only after the report", async () => {
   // The error output is read once the report has returned, or once the process ended without it,
   // as a slow reader such as CI's log does. A process that ended first leaves the rest unwritten.
   const child = spawn(process.execPath, [REPORTS], { stdio: ["ignore", "pipe", "pipe"] });
+  const closed = once(child, "close");
   child.stderr.pause();
   let said = "";
   child.stdout.setEncoding("utf8");
@@ -61,9 +62,14 @@ void test("a failed task's whole output reaches a pipe read only after the repor
     written += chunk;
   });
   child.stderr.resume();
-  await once(child, "close");
+  await closed;
   assert.equal(child.exitCode, 1);
-  assert.ok(written.endsWith("END\n"), `${String(written.length)} characters arrived`);
+  assert.equal(said, "reported\n");
+  const whole = `[alpha] FAIL(1) (0 ms)\n${"x".repeat(2_000_000)}ALPHA-END\n[beta] FAIL(2) (0 ms)\nbeta broke\n`;
+  assert.ok(
+    written === whole,
+    `${String(written.length)} of ${String(whole.length)} characters arrived`,
+  );
 });
 
 void test("runAll waits for every task and reports the failing task's exit code and output", async () => {
