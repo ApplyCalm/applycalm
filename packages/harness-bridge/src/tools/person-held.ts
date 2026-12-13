@@ -99,9 +99,12 @@ const heldWords = (line: string): string | undefined => {
   return (found?.[1] ?? found?.[2])?.trim();
 };
 
-/** The thing `said` names, without "a" and before a place: "passport" in "a passport issued in the EU". */
+/**
+ * The thing `said` names, without "a" and before a place: "passport" in "a passport issued in the EU".
+ * Its words keep their apostrophes, as the guard reads "driver's license" whole.
+ */
 function thingIn(said: string): string {
-  const words = said.split(PARTS).filter((word) => word.length > 0);
+  const words = said.split(/\s+/u).filter((word) => word.length > 0);
   const thing = DETERMINER.test(words[0] ?? "") ? words.slice(1) : words;
   const place = thing.findIndex((word, at) => at > 0 && PLACE_AT.test(word));
   return (place === -1 ? thing : thing.slice(0, place)).join(" ");
