@@ -14,6 +14,8 @@ void test("an answer is the person's words or a Yes or No", () => {
   const choice = { application: "3", number: 2, choice: "no", save: true };
   assert.deepEqual(answer(words), words);
   assert.deepEqual(answer(choice), choice);
+  // Both at once read as words, which storage refuses on a held question (YesOrNoOnly).
+  assert.deepEqual(answer({ ...words, choice: "yes" }), words);
   for (const wrong of [
     { application: "3", number: 2, choice: "maybe", save: false },
     { application: "3", number: 2, save: false },

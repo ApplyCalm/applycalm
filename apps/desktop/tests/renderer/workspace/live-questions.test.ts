@@ -67,7 +67,14 @@ void test("a held question's card takes Yes or No and shows no draft (Question 7
   });
   // A question asked before Question 79 carries no yesNo and keeps its text answer.
   const card = applicationOf(view([run([asked(1, WHY, 20)])]), WORDS, NOW).feed.at(-1);
-  assert.equal(card !== undefined && "yesNo" in card, false);
+  assert.deepEqual(card, {
+    kind: "question",
+    at: new Date(at(20)),
+    number: 1,
+    question: WHY,
+    draft: DRAFT,
+    saved: false,
+  });
 });
 
 void test("a question about this job only offers no saving", () => {
