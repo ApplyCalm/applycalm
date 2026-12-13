@@ -150,7 +150,14 @@ void slowTest("a read given 2 s of a draft that takes long to unbracket stops ne
 void slowTest(
   "a question whether the person holds a field only they fill takes only Yes or No, and a refused or any other question does not",
   () => {
-    for (const question of HELD_QUESTIONS)
+    // Words no list holds that still ask for the value, which only Yes or No keeps from the card.
+    const asking = [
+      "هل لديك حساب بنكي رقمك؟",
+      "هل لديك رقم جواز سفرك؟",
+      "Do you have a bank account with your details?",
+      "Do you have a bank card with MM YY?",
+    ];
+    for (const question of [...HELD_QUESTIONS, ...asking])
       assert.deepEqual(askVerdict({ question }), { refusal: undefined, yesNo: true }, question);
     const drafted = {
       question: "Do you have a bank account in Ireland?",
@@ -161,6 +168,16 @@ void slowTest(
       ...ORDINARY_QUESTIONS.map((question) => ({ question })),
       { question: "When could you start?", draft: "From 1 March" },
       { question: "Do you need a visa to work in the United Kingdom?" },
+      { question: "Do you have any questions for us?", draft: "How does the team review designs?" },
+      { question: "Do you have experience with React?", draft: "Yes, four years" },
+      { question: "هل لديك أي أسئلة لنا؟" },
+      { question: "Do you have a portfolio?", draft: "https://rana.example" },
+      { question: "Do you have a notice period?", draft: "4 weeks" },
+      { question: "Have you got a driving test booked?" },
+      { question: "هل لديك خبرة في التصميم؟", draft: "نعم، خمس سنوات" },
+      { question: "Do you have a library card?" },
+      { question: "Do you have a LinkedIn account?", draft: "Yes, under my own name" },
+      { question: "Do you have experience with card payments?", draft: "Yes, three years" },
       ...WORK_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
     ])
       assert.deepEqual(askVerdict(ask), { refusal: undefined, yesNo: false }, ask.question);

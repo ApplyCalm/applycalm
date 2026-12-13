@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { clock, count } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
@@ -30,6 +30,7 @@ import {
   Icon,
   TextField,
 } from "@applycalm/ui";
+import { pressOnce } from "./choice-press.ts";
 import { useFitPick, useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
 import { cvLanguageName } from "./words.ts";
@@ -339,11 +340,11 @@ function ChoiceForm({ item }: { readonly item: Item<"question"> }) {
   const actions = useRunActions();
   const [save, setSave] = useState(false);
   const [sent, setSent] = useState(false);
+  const pressed = useRef(false);
   const { number } = item;
   const send = (choice: "yes" | "no") => {
     if (actions === undefined || number === undefined) return;
-    setSent(true);
-    actions.answerChoice(number, choice, save);
+    void pressOnce(pressed, setSent, () => actions.answerChoice(number, choice, save));
   };
   return (
     <div data-part="answer" className="mt-3 flex flex-wrap items-center justify-between gap-3">

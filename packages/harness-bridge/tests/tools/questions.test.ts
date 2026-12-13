@@ -42,6 +42,7 @@ const WHY = {
 };
 const START = "When could you start?";
 const VISA = "Do you need a visa to work in the United Kingdom?";
+const OPEN = "Do you have any questions for us?";
 
 const withFill = (body: (run: FillRun) => Promise<void>) => withRun("questions", body);
 
@@ -139,6 +140,7 @@ void test("a question whether the person holds a field only they fill is kept as
       { question: arabic },
       { question: START, draft: "From 1 March" },
       { question: "Office: S. Bank" },
+      { question: OPEN, draft: "How does the team review designs?" },
     ])
       assert.equal((await call(server, "ac_ask_user", ask))?.isError, false, ask.question);
     const events = (await store(folder, runsOf(application))).flatMap((run) => run.events);
@@ -151,9 +153,10 @@ void test("a question whether the person holds a field only they fill is kept as
         [arabic, "", true],
         [START, "From 1 March", false],
         ["Office: S. Bank", "", false],
+        [OPEN, "How does the team review designs?", false],
       ],
     );
-    assert.equal(asked(), 4);
+    assert.equal(asked(), 5);
   }));
 
 void test("a draft that asks for a government ID, a date of birth, bank details or a password, or leaves a line for one, is refused with no card, and the agent asks again without it", () =>

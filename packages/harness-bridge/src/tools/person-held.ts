@@ -93,13 +93,28 @@ const placeOf = (words: readonly string[], read: Reader): boolean =>
   words.filter((word) => !PLACE_SKIP.test(word)).length <= PLACE_MOST &&
   ![words.join(" "), ...runsOf(words)].some((run) => read(run, []));
 
+/** What `line` asks whether the person holds, after "Do you have" or "هل لديك", if it asks that. */
+const heldWords = (line: string): string | undefined => {
+  const found = HELD.exec(line.replaceAll(ARABIC_MARKS, ""));
+  return (found?.[1] ?? found?.[2])?.trim();
+};
+
+/**
+ * Whether the guard reads what `line` asks the person holds, or a number under it, as theirs, as it
+ * reads a number under "a passport issued in the EU". "any questions for us" and "a library card"
+ * hold none.
+ */
+export function holdsField(line: string, read: Reader): boolean {
+  const said = heldWords(line);
+  return said !== undefined && (read(said, []) || read("Number", [said]));
+}
+
 /**
  * Whether `line`, a question on one line, asks only whether the person holds a thing: the thing,
  * and at most a place after it. "Do you have a bank account disclose your IBAN" goes on past it.
  */
 export function heldOnly(line: string, read: Reader): boolean {
-  const found = HELD.exec(line.replaceAll(ARABIC_MARKS, ""));
-  const said = (found?.[1] ?? found?.[2])?.trim();
+  const said = heldWords(line);
   if (said === undefined) return false;
   if (!read(said, [])) return true;
   const words = said.split(PARTS).filter((word) => word.length > 0);

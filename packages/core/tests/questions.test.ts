@@ -40,6 +40,7 @@ const START = "When could you start?";
 const READY = { reason: "ready_to_submit" as const, message: "Read the form, then submit." };
 const BANK = "Do you have a bank account in the UK?";
 const BANK_AR = "هل لديك حساب مصرفي في المملكة المتحدة؟";
+const BANK_MARKED = "Do you have a bank account (مطلوب)?";
 const ACCOUNT = "Sort code 12-34-56, account 87654321";
 /** The words a Yes or a No is kept as, as main reads them from the message files. */
 const WORDS = { en: { yes: "Yes", no: "No" }, ar: { yes: "نعم", no: "لا" } };
@@ -200,10 +201,12 @@ void test("a question that takes only Yes or No keeps no draft, refuses words, a
     const fill = await atTime(folder, NOW, startRun(application, "codex"));
     await atTime(folder, NOW, askQuestion(fill, { question: BANK, draft: ACCOUNT }, true));
     await atTime(folder, NOW, askQuestion(fill, { question: BANK_AR, saveable: false }, true));
+    await atTime(folder, NOW, askQuestion(fill, { question: BANK_MARKED, saveable: false }, true));
     const asked = { kind: "question", draft: "", yesNo: true, at: iso(NOW) };
-    assert.deepEqual(await lastEvents(folder, application, 2), [
+    assert.deepEqual(await lastEvents(folder, application, 3), [
       { ...asked, number: 1, question: BANK, saveable: true },
       { ...asked, number: 2, question: BANK_AR, saveable: false },
+      { ...asked, number: 3, question: BANK_MARKED, saveable: false },
     ]);
     const words = answerQuestion(application, { number: 1, text: ACCOUNT, save: true });
     assert.ok((await failure(folder, words)) instanceof YesOrNoOnly);
@@ -212,9 +215,13 @@ void test("a question that takes only Yes or No keeps no draft, refuses words, a
     await atTime(folder, NOW + MINUTE, answerQuestion(application, yes));
     const no = { number: 2, choice: "no" as const, words: WORDS, save: true };
     await atTime(folder, NOW + MINUTE, answerQuestion(application, no));
+    const marked = { number: 3, choice: "yes" as const, words: WORDS, save: false };
+    await atTime(folder, NOW + MINUTE, answerQuestion(application, marked));
+    // A form's mark in Arabic, as "(مطلوب)", leaves an English question's answer in English.
     assert.deepEqual(await inStore(folder, givenAnswers(application)), [
       { question: BANK, answer: "Yes" },
       { question: BANK_AR, answer: "لا" },
+      { question: BANK_MARKED, answer: "Yes" },
     ]);
     const kept = await inStore(folder, savedAnswers);
     assert.deepEqual(

@@ -210,11 +210,17 @@ const waitingOne = (questions: readonly Question[], number: number) => {
  * question that takes only Yes or No, else the person's own words. Either kind of answer to the
  * other kind of question is refused.
  */
+// A form may mark an English question in Arabic, as "Do you have a bank account (مطلوب)?", so a
+// Yes or a No takes the language most of the question's letters are in.
+const mostlyArabic = (text: string): boolean =>
+  (text.match(/\p{Script=Arabic}/gu)?.length ?? 0) >
+  (text.match(/\p{Script=Latin}/gu)?.length ?? 0);
+
 const answerText = (asked: Asked, given: GivenAnswer) => {
   const { number } = given;
   if ("choice" in given)
     return asked.yesNo === true
-      ? Effect.succeed(given.words[languageOf(asked.question)][given.choice])
+      ? Effect.succeed(given.words[mostlyArabic(asked.question) ? "ar" : "en"][given.choice])
       : Effect.fail(new WordsOnly({ number }));
   return asked.yesNo === true
     ? Effect.fail(new YesOrNoOnly({ number }))

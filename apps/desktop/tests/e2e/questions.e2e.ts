@@ -188,7 +188,9 @@ for (const language of ["en", "ar"] as const) {
         await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
           timeout: STEP_MS,
         });
-        // The answer is in the words of the form's language, whatever the app's language is.
+        // The answer is in the words of the form's language, whatever the app's language is, and
+        // the answered card has no buttons left, so the "Yes" found is the answer's.
+        assert.equal(await yes.count(), 0);
         await shown(card.getByText("Yes", { exact: true }));
         await shown(card.getByText(say("question.saved")));
         await card.scrollIntoViewIfNeeded();

@@ -3,7 +3,7 @@
 // by line (AGENTS.md, rule 28).
 import { type FieldWords, isSensitive, ODD_MARKS } from "@applycalm/browser-engine/guard/sensitive";
 import type { QuestionAsk } from "@applycalm/core/questions";
-import { heldOnly, opensHeld, type Reader } from "./person-held.ts";
+import { heldOnly, holdsField, opensHeld, type Reader } from "./person-held.ts";
 import {
   cleanLines,
   formsOf,
@@ -475,7 +475,7 @@ const refused = (refusal: Refusal): AskVerdict => ({ refusal, yesNo: false });
 // The whole draft of a question that opens as a held one is read too, held or not, as "Please also
 // type your IBAN here." asks under "Do you have a BIC handy?". A held question, which asks whether
 // the person holds a field only they fill, takes only Yes or No, so no words of an answer give the
-// field (Question 79).
+// field (Question 79). "Do you have a portfolio?" holds no such field, and takes words.
 export function askVerdict({ question, draft }: QuestionAsk, ms = READ_MS): AskVerdict {
   if (grown(question, QUESTION_MOST) || grown(draft ?? "", DRAFT_MOST)) return refused("long");
   const reading = readerOf(READ_LIMIT, ms);
@@ -494,7 +494,8 @@ export function askVerdict({ question, draft }: QuestionAsk, ms = READ_MS): AskV
         [false, true].some((marked) => check({ name: textsOf(lines, marked).join("\n") }))),
   );
   if (asks) return refused(over() ? "long" : "draft");
-  return { refusal: undefined, yesNo: held };
+  const yesNo = held && oneLine(question, (line) => holdsField(line, read));
+  return { refusal: undefined, yesNo };
 }
 
 /** Why ac_ask_user refuses a question, or nothing when the person may be asked it. */

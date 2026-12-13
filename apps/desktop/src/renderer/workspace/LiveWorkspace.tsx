@@ -72,9 +72,8 @@ const actionsFor = (application: string): RunActions => ({
   answerQuestion: (number, text, save) => {
     void window.applycalm.answerQuestion({ application, number, text, save });
   },
-  answerChoice: (number, choice, save) => {
-    void window.applycalm.answerQuestion({ application, number, choice, save });
-  },
+  answerChoice: (number, choice, save) =>
+    window.applycalm.answerQuestion({ application, number, choice, save }),
   move: (status) => {
     void moved(application, status);
   },
