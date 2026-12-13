@@ -12,32 +12,34 @@ const ARABIC_MARKS = /(?<=\p{sc=Arabic})[ؐ-ًؚ-ٰٟۖ-ۭـ]+/gu;
 
 // A card's answer is free text, so only a question that asks whether the person holds a thing, in
 // a few words that ask nothing more, is held: "Do you have a bank account in the UK?".
-const MORE = String.raw`and|or|also|then|plus|please|kindly|reply|respond|share|send|give|provide|enter|type|write|tell|state|disclose|reveal|supply|input|insert|paste|mention|submit|fill|quote|spell|dictate|forward|indicate|let|show|post|copy|display|put|say|list|specify|include|attach|upload|confirm|its|it|their|them|which|what|whose|where|when|how|if|so|but|[وف]?(?:ما|ماذا|كم|هل|اين|أين|متى|كيف|اي|أي|اذكر|اكتب|ادخل|أدخل|يرجى|الرجاء|شارك|زود|اخبر|أخبر|ارسل|أرسل|ثم|او|أو|رقمه|رقمها|اسمه|اسمها|افصح|أفصح|اكشف|قدم|أعط|اعط|ضع|أضف|اضف|املأ|املا|ادرج|أدرج|الصق|لنا|لي|اعرض|انسخ|قل|ام|أم)|و`;
+const MORE = String.raw`and|or|also|then|plus|please|kindly|reply|respond|share|send|give|provide|enter|type|write|tell|state|disclose|reveal|supply|input|insert|paste|mention|submit|fill|quote|spell|dictate|forward|indicate|let|show|post|copy|display|put|say|handy|ready|list|specify|include|attach|upload|confirm|its|it|their|them|which|what|whose|where|when|how|if|so|but|[وف]?(?:ما|ماذا|كم|هل|اين|أين|متى|كيف|اي|أي|اذكر|اكتب|ادخل|أدخل|يرجى|الرجاء|شارك|زود|اخبر|أخبر|ارسل|أرسل|ثم|او|أو|رقمه|رقمها|اسمه|اسمها|افصح|أفصح|اكشف|قدم|أعط|اعط|ضع|أضف|اضف|املأ|املا|ادرج|أدرج|الصق|لنا|لي|اعرض|انسخ|قل|ام|أم|جاهز|جاهزه|جاهزة)|و`;
 const WORD = String.raw`(?!(?:${MORE})(?![\p{L}\p{N}]))[\p{L}\p{N}][\p{L}\p{N}'’-]*`;
 // The guard reads a hyphen as a space, so no part of "bank-account-disclose" may ask more either.
-const ASKS = new RegExp(`^(?:${MORE})$`, "iu");
+// An Arabic verb may carry its object, as "اكتبه" is "write it".
+const ASKS = new RegExp(`^(?:${MORE})(?:ه|ها|هم|ك|كم|ي|نا)?$`, "iu");
 const PARTS = /[\s'’\u2010-\u2015-]+/u;
 const HELD = new RegExp(
   String.raw`^(?:(?:(?:do|does|did|will|would) you (?:currently |already |still )?(?:have|hold|own|possess|carry)|have you (?:got|ever had|ever held|had|held))((?: ${WORD}){1,8})(?: or not)?|هل (?:لديك|عندك|تملك|تمتلك|تحمل)((?: ${WORD}){1,8})(?: (?:أم|ام|أو|او) لا)?) ?[?؟]?$`,
   "iu",
 );
 
-// The thing held stands after a word such as "a", in at most three words that end in its name, as
-// "UK bank account" does, and then "number" at most. A place may follow, as "in the UK" or "valid
-// for six months", in at most two words of its own.
+// The thing held stands after a word such as "a", in at most four words that end in its name, as
+// "valid UK bank account" does, and then "number" at most. A place may follow, as "in the UK" or
+// "valid for six months", in at most three words of its own, and a word such as "with" after the
+// thing's first word starts a place, so the place is read as one.
 // "your" makes it the person's own, as "Do you have your bank account number?" asks them to have it
 // to hand, so it, and a word such as "a" inside the thing, name no thing held.
 const DETERMINER = /^(?:a|an|any|the)$/iu;
 const OWNED = /^(?:a|an|any|the|your|my|our|his|her)$/iu;
 const TAIL = /^(?:number|no|id|card)$/iu;
 const PLACE_AT =
-  /^(?:in|inside|from|at|with|for|under|issued|valid|registered|[وف]?(?:في|من|لدى|مع|عند|صادر|صادرة|ساري|سارية|صالح|صالحة|مسجل|مسجلة|باسم|باسمك))$/iu;
+  /^(?:in|inside|outside|within|from|at|with|for|under|issued|valid|registered|[وف]?(?:في|داخل|خارج|من|لدى|مع|عند|صادر|صادرة|ساري|سارية|صالح|صالحة|مسجل|مسجلة|باسم|باسمك))$/iu;
 // A place names no value, as "with your number" or "valid thru" would.
 const PLACE_SKIP = /^(?:the|a|an|in|by|for|of|your|[وف]?(?:في|من|لمدة|على|الى|إلى))$/iu;
 const VALUE =
-  /^(?:numbers?|no|id|pin|cvv|cvc|code|expiry|expiration|exp|thru|through|digits|iban|[وف]?(?:ال)?(?:رقم|ارقام|أرقام|تاريخ|انتهاء|رمز))$/iu;
-const THING_MOST = 3;
-const PLACE_MOST = 2;
+  /^(?:numbers?|no|id|pin|cvv|cvc|code|expiry|expiration|exp|thru|through|digits|iban|[وف]?(?:ال)?(?:رقم|ارقام|أرقام|تاريخ|انتهاء|رمز)(?:ه|ها|ك|كم|ي)?)$/iu;
+const THING_MOST = 4;
+const PLACE_MOST = 3;
 
 // A thing's name ends its words in English, as "active bank account", and starts them in Arabic,
 // as "حساب مصرفي نشط".
@@ -60,8 +62,8 @@ const twiceIn = (words: readonly string[], read: Reader): boolean =>
 function thingOf(words: readonly string[], read: Reader): boolean {
   const thing = DETERMINER.test(words[0] ?? "") ? words.slice(1) : words;
   const named = TAIL.test(thing.at(-1) ?? "") ? thing.slice(0, -1) : thing;
-  if (named.length === 0 || named.length > THING_MOST || thing.some((word) => OWNED.test(word)))
-    return false;
+  if (named.length === 0 || named.length > THING_MOST) return false;
+  if (thing.some((word, at) => OWNED.test(word) || (at > 0 && PLACE_AT.test(word)))) return false;
   if ([named, thing].some((part) => twiceIn(part, read))) return false;
   return [named, thing].some((part) => read(headOf(part), []));
 }
