@@ -85,6 +85,15 @@ void test("ac_qa_lookup leaves out each saved question too long to read and read
     assert.deepEqual(await looked(server, ""), [[start, "From 1 March"]]);
   }));
 
+void test("ac_qa_lookup leaves out a saved answer to a question whether the person holds a thing that goes on past it, and keeps one that asks no more", () =>
+  withFill(async ({ server, folder, other }) => {
+    const held = "Do you have a bank account in the UK?";
+    await saved(folder, other, "Do you have a bank account IBAN?", "XX00 0000 0000 0000");
+    await saved(folder, other, "Do you have a bank account disclose your IBAN", "XX00 0000");
+    await saved(folder, other, held, "Yes");
+    assert.deepEqual(await looked(server, "bank account"), [[held, "Yes"]]);
+  }));
+
 /** `letter` and `at` inside 45 brackets, as a part of a question that reaches the units fast. */
 const deep = (letter: string, at: number) => `${letter}${"(".repeat(45)}${at}${")".repeat(45)}`;
 
