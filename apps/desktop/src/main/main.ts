@@ -54,6 +54,7 @@ import { serveSettingsInfo } from "./settings-ipc.ts";
 import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
+import { windowPlace } from "./window-keep.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -157,17 +158,18 @@ function showMenu(text: i18n): void {
 }
 
 // A test run never shows its window, so it never covers the owner's work or takes the focus,
-// as the owner asked on 2026-12-01. A person's run comes to the front.
-function reveal(window: BrowserWindow): void {
-  if (!inBackground) window.show();
+// as the owner asked on 2026-12-01. A person's run comes to the front. Maximizing shows a window
+// too, so only a shown one maximizes.
+function reveal(window: BrowserWindow, maximized = false): void {
+  if (inBackground) return;
+  if (maximized) window.maximize();
+  window.show();
 }
 
-function openWindow(): BrowserWindow {
+async function openWindow(): Promise<BrowserWindow> {
+  const place = await windowPlace(join(app.getPath("userData"), "window.json"));
   const window = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 400,
-    minHeight: 360,
+    ...place.bounds,
     show: false,
     webPreferences: {
       preload: join(here, "preload.cjs"),
@@ -180,7 +182,8 @@ function openWindow(): BrowserWindow {
     },
   });
   lockDown(window);
-  window.once("ready-to-show", () => reveal(window));
+  stops.push(place.keep(window));
+  window.once("ready-to-show", () => reveal(window, place.maximized));
   app.on("second-instance", () => {
     if (window.isMinimized()) window.restore();
     reveal(window);
@@ -324,7 +327,7 @@ async function start(): Promise<void> {
   // The build writes the playbooks beside the main process. One that is missing or broken stops
   // the app before its window opens, as a missing CV face stops a print.
   const playbooks = parsePlaybooks(await readFile(join(here, "playbooks.json"), "utf8"));
-  const window = openWindow();
+  const window = await openWindow();
   caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
   serveCodexAccounts(window, app.getPath("userData"), settings, signIns);
