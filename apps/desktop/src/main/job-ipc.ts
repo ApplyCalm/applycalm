@@ -7,7 +7,7 @@ import { handBack } from "@applycalm/core/fill";
 import { keptFormPictures } from "@applycalm/core/form-pictures";
 import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
-import { keepMessage, startsOnMessage } from "@applycalm/core/messages";
+import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { answerQuestion } from "@applycalm/core/questions";
 import { runsOf } from "@applycalm/core/runs";
 import { keepAnswersFile, moveApplication } from "@applycalm/core/tracking";
@@ -206,10 +206,15 @@ async function afterMessage(services: JobServices, id: number): Promise<void> {
   if (await services.workspace(startsOnMessage(id))) await again(services, id);
 }
 
+/**
+ * Keeps a message from the box, and answers once it is kept: the turn it starts by `afterMessage`'s
+ * rule goes on after the answer, as a message's pictures do, so a failure there is not the send's.
+ */
 async function messaged(services: JobServices, { application, text }: AgentMessage) {
   const id = Number(application);
-  await services.workspace(keepMessage(id, text));
-  await afterMessage(services, id);
+  const starts = await services.workspace(keepMessageStarts(id, text));
+  services.changed(id);
+  if (starts && !services.runs.working(id)) void again(services, id);
 }
 
 function serveMessages(window: BrowserWindow, services: JobServices): void {

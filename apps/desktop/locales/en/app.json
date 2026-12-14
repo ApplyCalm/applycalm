@@ -554,6 +554,7 @@
       "early": "You can attach pictures once you confirm the employer's site",
       "notReady": "The pasted picture has not finished copying. Paste again in a moment"
     },
+    "notSent": "Your message was not sent. Send it again",
     "send": "Send",
     "queue": "Queue message",
     "stop": "Stop",

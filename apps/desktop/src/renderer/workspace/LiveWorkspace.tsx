@@ -90,22 +90,23 @@ const actionsFor = (application: string, address: PageAddress): RunActions => ({
 });
 
 /**
- * Sends the box's message. With pictures, the answer says whether the main process kept them, and
- * why not when it kept none.
+ * Sends the box's message, and fails when the main process did not keep it. With pictures, the
+ * answer says whether the main process kept them, and why not when it kept none.
  */
-function sent(application: string, text: string, pictures: readonly DraftPicture[]) {
+async function sent(
+  application: string,
+  text: string,
+  pictures: readonly DraftPicture[],
+): Promise<PictureRefusal | undefined> {
   if (pictures.length === 0) {
-    void window.applycalm.sendJobMessage({ application, text });
+    await window.applycalm.sendJobMessage({ application, text });
     return undefined;
   }
   const sending = pictures.map(({ name, bytes }) => ({ name, bytes }));
-  return window.applycalm
-    .sendJobPictures({ application, text, pictures: sending })
-    .then((answer): PictureRefusal | undefined => {
-      if (answer.kept) return undefined;
-      const { reason, picture } = answer;
-      return picture === undefined ? { reason } : { reason, picture };
-    });
+  const answer = await window.applycalm.sendJobPictures({ application, text, pictures: sending });
+  if (answer.kept) return undefined;
+  const { reason, picture } = answer;
+  return picture === undefined ? { reason } : { reason, picture };
 }
 
 /**
