@@ -20,6 +20,7 @@ interface PageWindowProps {
 export function PageWindow({ label, screen, onClose, children }: PageWindowProps) {
   const { hold } = useInertBehind();
   const popup = useRef<HTMLDivElement | null>(null);
+  const backdrop = useRef<HTMLDivElement | null>(null);
   const byKeyboard = useRef(false);
   // The control that opened it, which takes the focus back after Escape, as in T3 Code.
   const [opener] = useState(() =>
@@ -42,13 +43,22 @@ export function PageWindow({ label, screen, onClose, children }: PageWindowProps
           details.cancel();
           return;
         }
+        // Only a press on the backdrop is beside the window. A list in it closes as the press
+        // starts, so the click that ends the press lands on the body, which is not.
+        if (details.reason === "outside-press" && details.event.target !== backdrop.current) {
+          details.cancel();
+          return;
+        }
         byKeyboard.current = details.reason === "escape-key";
         onClose();
       }}
     >
       <BaseDialog.Portal>
         {/* As T3 Code's: the app fades and blurs behind the window, so its cut edges read as backdrop. */}
-        <BaseDialog.Backdrop className="fixed inset-0 z-25 bg-surface/60 backdrop-blur-xs" />
+        <BaseDialog.Backdrop
+          ref={backdrop}
+          className="fixed inset-0 z-25 bg-surface/60 backdrop-blur-xs"
+        />
         <BaseDialog.Popup
           ref={(shown) => {
             popup.current = shown;
