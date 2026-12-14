@@ -336,23 +336,26 @@ function AnswerForm({ item }: { readonly item: Item<"question"> }) {
 
 /**
  * A held question's answer, Yes or No alone, which sends at once as a single choice in T3 Code's
- * question panel does. No words of an answer could give the field it holds (Question 79).
+ * question panel does. No words of an answer could give the field it holds (Question 79). Save
+ * stays as the person left it when they open another application and come back.
  */
 function ChoiceForm({ item }: { readonly item: Item<"question"> }) {
   const { t } = useTranslation();
   const actions = useRunActions();
-  const [save, setSave] = useState(false);
+  const { number } = item;
+  const { save, tick, sent: answered } = useAnswerDraft(number, "");
   const [sent, setSent] = useState(false);
   const pressed = useRef(false);
-  const { number } = item;
   const send = (choice: "yes" | "no") => {
     if (actions === undefined || number === undefined) return;
-    void pressOnce(pressed, setSent, () => actions.answerChoice(number, choice, save));
+    void pressOnce(pressed, setSent, () =>
+      actions.answerChoice(number, choice, save).then(answered),
+    );
   };
   return (
     <div data-part="answer" className="mt-3 flex flex-wrap items-center justify-between gap-3">
       {item.saveable === false ? null : (
-        <CheckboxField label={t("question.save")} onCheckedChange={setSave} />
+        <CheckboxField label={t("question.save")} defaultChecked={save} onCheckedChange={tick} />
       )}
       <div className="flex gap-2">
         <Button data-choice disabled={sent} onClick={() => send("yes")}>

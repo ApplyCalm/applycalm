@@ -1,6 +1,7 @@
 // What the person wrote or chose on a card and has not sent, in the real app (gap review of
-// 2026-12-13, finding 24): an answer's words and its Save, and the CV changes they dropped, are
-// there after they leave the application and come back, with the pictures in the message box.
+// 2026-12-13, finding 24): an answer's words and its Save, a Yes or No's Save, and the CV changes
+// they dropped, are there after they leave the application and come back, with the pictures in the
+// message box. A line about pictures that no longer holds does not come back with them.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -10,12 +11,20 @@ import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { boxOf, boxReads, openNew, openRow } from "./draft-steps.ts";
-import { appWith, FIT_TURN, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
+import { appWith, FIT_TURN, fitCard, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
 import { toFill, turnsIn, untilEnded } from "./fill-steps.ts";
-import { firstTurnCalls, runsShown, shownId, untilKind } from "./job-steps.ts";
+import { firstTurnCalls, runsShown, send, shownId, siteCard, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { drawnPng, feedPictures, holds, pick, png } from "./picture-steps.ts";
-import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
+import { drawnPng, drop, feedPictures, holds, pick, png, refusal } from "./picture-steps.ts";
+import {
+  AFTER_HELD_TURN,
+  ANSWER,
+  ANSWERED_TURN,
+  ASK_TURN,
+  HELD,
+  HELD_TURN,
+  WHY,
+} from "./question-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -56,6 +65,34 @@ void test(
       await card.getByRole("button", { name: say("question.send") }).click();
       await shown(card.getByText(ANSWER), { timeout: STEP_MS });
       await shown(card.getByText(say("question.saved")));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "Save ticked on a Yes or No question is there after a switch, and goes with the choice",
+  LIMIT,
+  async () => {
+    const turns = turnsIn("en", FORM, [HELD_TURN, AFTER_HELD_TURN]);
+    const app = await appWith("drafts-held", "en", turns);
+    try {
+      const { page } = app;
+      await toFill(page, say, FORM);
+      const card = page.locator("article").filter({ hasText: say("question.title") });
+      await shown(card.getByText(HELD), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      const save = card.getByRole("checkbox", { name: say("question.save") });
+      await save.click();
+      const id = shownId(page);
+      await openNew(page, say);
+      await boxReads(page, "");
+      await openRow(page, id);
+      await shown(card.getByText(HELD), { timeout: STEP_MS });
+      assert.equal(await save.isChecked(), true);
+      await card.getByRole("button", { name: say("question.yes"), exact: true }).click();
+      await shown(card.getByText(say("question.saved")), { timeout: STEP_MS });
     } finally {
       await app.close();
     }
@@ -166,6 +203,48 @@ void test(
       await shown(page.locator("[data-part=pictures] img").first(), { timeout: STEP_MS });
       assert.deepEqual(await feedPictures(page), [[{ name: "form.png", drawn: true }]]);
       await boxReads(page, "");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+/** From now on, keeps each line the box shows of why a picture was not attached, for the test. */
+async function watchRefusals(page: Page): Promise<() => Promise<unknown>> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { refusalsSeen: seen });
+    new MutationObserver(() => {
+      const line = document.querySelector("[data-part=attach-refused]")?.textContent ?? "";
+      if (line !== "") seen.push(line);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  return () => page.evaluate(() => Reflect.get(window, "refusalsSeen"));
+}
+
+void test(
+  "the line that said the box takes no picture yet does not come back after the site is confirmed and the person leaves",
+  LIMIT,
+  async () => {
+    const turns = [importTurn("en"), { calls: firstTurnCalls(FORM) }, FIT_TURN];
+    const app = await appWith("drafts-early", "en", turns);
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await send(page, say, forms.pageUrl("employer"));
+      const site = await siteCard(page, say, FORM);
+      await drop(page, png("early.png", await drawnPng(page, "Made-up form")));
+      await refusal(page, say("composer.refused.early"));
+      await site.getByRole("button", { name: say("site.confirm") }).click();
+      await fitCard(page, say);
+      const id = shownId(page);
+      await openNew(page, say);
+      await boxReads(page, "");
+      const refusals = await watchRefusals(page);
+      await openRow(page, id);
+      await fitCard(page, say);
+      await shown(page.getByText(say("composer.toProviderWithPictures"), { exact: true }));
+      assert.deepEqual(await refusals(), []);
     } finally {
       await app.close();
     }
