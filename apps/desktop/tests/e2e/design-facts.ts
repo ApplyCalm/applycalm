@@ -16,6 +16,8 @@ export interface Seen {
   /** The boxes of its own first text, one for each direction the text runs in. */
   readonly pieces: readonly Box[];
   readonly tabbable: boolean;
+  /** Whether it is switched off, so a press does nothing. */
+  readonly disabled: boolean;
   readonly current: boolean;
   /** Whether it, or a child of its own, is chosen or has files dragged over it. */
   readonly lit: boolean;
@@ -58,6 +60,10 @@ export interface Drawn {
   readonly gap: number;
   readonly columnGap: number;
   readonly control: "" | "button" | "field";
+  /** Whether a person presses it, as a button, a link or a choice of a menu, and it is not off. */
+  readonly pressable: boolean;
+  /** The cursor it shows under the pointer. */
+  readonly cursor: string;
   /** Whether it, or a child of its own, is the one chosen, as the open row of a list. */
   readonly current: boolean;
   /** Whether it, or a child of its own, is chosen or has files over it, so its fill may be a highlight. */
@@ -87,6 +93,7 @@ export const LOOKED_AT = [
   "align-self",
   "background-color",
   "box-shadow",
+  "cursor",
   ...CORNERS.map((corner) => `border-${corner}-radius`),
   "row-gap",
   "column-gap",
@@ -213,6 +220,7 @@ export function seen({ properties, tools }: Look): Seen[] {
         box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
         pieces: tools.pieces(element),
         tabbable: element.hasAttribute("tabindex"),
+        disabled: element.matches(':disabled, [aria-disabled="true"], [data-disabled]'),
         current: [element, ...element.children].some((one) => one.matches(current)),
         lit: [element, ...element.children].some((one) => one.matches(lit)),
         style: values,
@@ -233,6 +241,11 @@ const FIELD = /^(input|textarea|select)$/;
 const FIELD_ROLE = /^(textbox|combobox)$/;
 const BUTTON = /^(button|a|label|summary)$/;
 const BUTTON_ROLE = /^(button|link|menuitem|menuitemradio|tab|radio|checkbox|switch|option)$/;
+// What a person presses, by tag or role. A label stays out, as most name a field, and a field
+// shows the text cursor.
+const PRESSED = /^(a|button|summary)$/;
+const PRESSED_ROLE =
+  /^(button|link|menuitem|menuitemradio|menuitemcheckbox|tab|radio|checkbox|switch|option)$/;
 
 const px = (value: string | undefined) => Number.parseFloat(value ?? "") || 0;
 
@@ -340,6 +353,8 @@ function drawnOf(one: Seen, parent: Seen | undefined): Drawn {
     gap: px(one.style["row-gap"]),
     columnGap: px(one.style["column-gap"]),
     control,
+    pressable: !one.disabled && (PRESSED.test(one.tag) || PRESSED_ROLE.test(one.role)),
+    cursor: one.style["cursor"] ?? "",
     current: one.current,
     lit: one.lit,
     hoverFill: one.hoverFill,

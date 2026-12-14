@@ -323,6 +323,18 @@ export function scaleFaults(all: readonly Drawn[]): string[] {
   return [...faults];
 }
 
+/** A handle that resizes shows the way it drags, as T3 Code's do. */
+const DRAGS = /resize$/;
+
+/** A control a person presses that does not show the hand under the pointer. */
+export function cursorFaults(all: readonly Drawn[]): string[] {
+  return all.flatMap((one) =>
+    one.pressable && one.cursor !== "pointer" && !DRAGS.test(one.cursor)
+      ? [`${one.name} shows the ${one.cursor} cursor, where a control shows the hand`]
+      : [],
+  );
+}
+
 /** Every flaw a designer would flag on the page `all` was read from. */
 export function designFaults(all: readonly Drawn[]): string[] {
   return [
@@ -334,5 +346,6 @@ export function designFaults(all: readonly Drawn[]): string[] {
     ...nestingFaults(all),
     ...spillFaults(all),
     ...scaleFaults(all),
+    ...cursorFaults(all),
   ];
 }
