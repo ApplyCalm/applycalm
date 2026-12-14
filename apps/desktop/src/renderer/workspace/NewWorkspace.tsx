@@ -10,6 +10,7 @@ import { PageAddressContext } from "../frame/page-address.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
+import { DraftOwnerContext } from "./kept.ts";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { TrainingNote } from "./TrainingNote.tsx";
 import { isNewWorkspaceHash, linkStarter, type LinkStarter } from "./new-start.ts";
@@ -83,22 +84,25 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
           <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
         </header>
         <AddJob live={live} />
-        <Composer
-          working={false}
-          placeholder={t("start.ask")}
-          max={SENT_MAX}
-          {...(live
-            ? {
-                // The box sends its words trimmed, so the spaces around them count for nothing.
-                canSend: (text: string) => sentJob(text.trim()).kind !== "none",
-                // A start that fails gives the words back to the box, with its line.
-                onSend: async (text: string) => {
-                  await starter.current?.send(text);
-                  return undefined;
-                },
-              }
-            : {})}
-        />
+        {/* A link written and not sent is there when the person comes back (kept.ts). */}
+        <DraftOwnerContext value={live ? "new" : undefined}>
+          <Composer
+            working={false}
+            placeholder={t("start.ask")}
+            max={SENT_MAX}
+            {...(live
+              ? {
+                  // The box sends its words trimmed, so the spaces around them count for nothing.
+                  canSend: (text: string) => sentJob(text.trim()).kind !== "none",
+                  // A start that fails gives the words back to the box, with its line.
+                  onSend: async (text: string) => {
+                    await starter.current?.send(text);
+                    return undefined;
+                  },
+                }
+              : {})}
+          />
+        </DraftOwnerContext>
       </AgentPane>
       {live ? <LiveBrowserPane /> : <NewBrowserPane />}
     </AppFrame>

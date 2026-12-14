@@ -1,7 +1,10 @@
 // The pictures of the message being written in the box: what the person attached by the
-// paperclip, a paste or a drop, and has not sent yet. They stay in the page until Send.
+// paperclip, a paste or a drop, and has not sent yet. They stay in the page until Send, in the
+// draft of the box's application (box-draft.ts).
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
+import { boxes } from "./box-draft.ts";
+import { useKept } from "./kept.ts";
 import { type DraftPicture, joinEach, pictureOf, restored, told } from "./picture-draft.ts";
 
 /** Why nothing was attached: a picture refused, or one the clipboard does not hold yet. */
@@ -64,20 +67,23 @@ function useReading() {
 }
 
 /**
- * The draft's pictures. `early` is true while the application takes none yet: every try to attach
- * then says so, and nothing is read.
+ * The pictures of the draft `key`. `early` is true while the application takes none yet: every try
+ * to attach then says so, and nothing is read.
  */
-export function usePictureDraft(early: boolean): PictureDraft {
-  // The ref is what the draft holds. Two reads may end in any order, and each picture is fitted
-  // to what is held when it joins.
-  const held = useRef<readonly DraftPicture[]>([]);
-  const [pictures, setPictures] = useState<readonly DraftPicture[]>([]);
-  const [refused, setRefused] = useState<Refused>();
+export function usePictureDraft(early: boolean, key: string): PictureDraft {
+  const [box, change] = useKept(boxes, key);
   const { reading, isReading, during } = useReading();
-  const keep = useCallback((next: readonly DraftPicture[]) => {
-    held.current = next;
-    setPictures(next);
-  }, []);
+  // What the draft holds this instant. Two reads may end in any order, and each picture is fitted
+  // to what is held when it joins, in the draft it was attached to.
+  const held = useCallback(() => boxes.get(key).pictures, [key]);
+  const keep = useCallback(
+    (pictures: readonly DraftPicture[]) => change((now) => ({ ...now, pictures })),
+    [change],
+  );
+  const setRefused = useCallback(
+    (refused: Refused | undefined) => change((now) => ({ ...now, refused })),
+    [change],
+  );
   const add = useCallback(
     async (files: readonly File[], folders: readonly File[] = []) => {
       const [folder] = folders;
@@ -88,14 +94,15 @@ export function usePictureDraft(early: boolean): PictureDraft {
       setRefused(told(early, noFolder));
       if (early) return;
       const draft = {
-        held: () => held.current,
-        join: (picture: DraftPicture) => keep([...held.current, picture]),
+        held,
+        join: (picture: DraftPicture) => keep([...held(), picture]),
       };
       const why = await during(() => joinEach(files, draft, read));
       if (noFolder === undefined && why !== undefined) setRefused(why);
     },
-    [early, during, keep],
+    [early, during, keep, held, setRefused],
   );
+  const { pictures, refused } = box;
   return useMemo(
     () => ({
       pictures,
@@ -104,23 +111,24 @@ export function usePictureDraft(early: boolean): PictureDraft {
       reading,
       isReading,
       add,
-      remove: (key) => {
-        keep(held.current.filter((picture) => picture.key !== key));
-        setRefused(undefined);
-      },
+      remove: (removed) =>
+        change((now) => ({
+          ...now,
+          pictures: now.pictures.filter((picture) => picture.key !== removed),
+          refused: undefined,
+        })),
       take: () => {
-        const taken = held.current;
-        keep([]);
-        setRefused(undefined);
+        const taken = held();
+        change((now) => ({ ...now, pictures: [], refused: undefined }));
         return taken;
       },
-      putBack: (back, why) => {
-        const now = restored(back, held.current);
-        keep(now.pictures);
-        setRefused(why ?? now.refused);
-      },
+      putBack: (back, why) =>
+        change((now) => {
+          const after = restored(back, now.pictures);
+          return { ...now, pictures: after.pictures, refused: why ?? after.refused };
+        }),
       refuse: (why) => setRefused(told(early, why)),
     }),
-    [pictures, refused, early, reading, isReading, add, keep],
+    [pictures, refused, early, reading, isReading, add, change, held, setRefused],
   );
 }

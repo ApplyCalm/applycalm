@@ -14,6 +14,7 @@ import { AgentHeader } from "./AgentHeader.tsx";
 import { AgentPicker } from "./AgentPicker.tsx";
 import { Composer } from "./Composer.tsx";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
+import { DraftOwnerContext } from "./kept.ts";
 import { Feed } from "./Feed.tsx";
 import { type Control, LiveBrowserPane } from "./LiveBrowser.tsx";
 import { applicationOf } from "./live-job.ts";
@@ -71,9 +72,8 @@ const actionsFor = (application: string, address: PageAddress): RunActions => ({
   skip: () => {
     void window.applycalm.skipJob(application);
   },
-  answerQuestion: (number, text, save) => {
-    void window.applycalm.answerQuestion({ application, number, text, save });
-  },
+  answerQuestion: (number, text, save) =>
+    window.applycalm.answerQuestion({ application, number, text, save }),
   answerChoice: (number, choice, save) =>
     window.applycalm.answerQuestion({ application, number, choice, save }),
   move: (status) => {
@@ -201,38 +201,42 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
     <RunActionsContext value={actions}>
       <FitPickContext value={pick}>
         <CvKeepContext value={keep}>
-          <AppFrame screen={route} current="workspace" openId={id} state={state}>
-            <AgentPane>
-              {application === undefined ? (
-                <div className="flex-1" />
-              ) : (
-                <>
-                  <AgentHeader application={application} />
-                  <Feed key={id} application={application} />
-                </>
-              )}
-              <Composer
-                working={view?.working === true}
-                off={view === undefined}
-                canSend={sendable}
-                max={MESSAGE_MAX}
-                run={runOf(view)}
-                onSend={(text, pictures) => sent(id, text, pictures)}
-                attach={view?.takesPictures === true ? "on" : "early"}
-                dropsOf={view === undefined ? undefined : id}
-                onStop={() => window.applycalm.stopJob(id)}
-                tools={
-                  view === undefined ? null : <LiveAgentPicker id={id} view={view} state={state} />
-                }
+          <DraftOwnerContext value={id}>
+            <AppFrame screen={route} current="workspace" openId={id} state={state}>
+              <AgentPane>
+                {application === undefined ? (
+                  <div className="flex-1" />
+                ) : (
+                  <>
+                    <AgentHeader application={application} />
+                    <Feed key={id} application={application} />
+                  </>
+                )}
+                <Composer
+                  working={view?.working === true}
+                  off={view === undefined}
+                  canSend={sendable}
+                  max={MESSAGE_MAX}
+                  run={runOf(view)}
+                  onSend={(text, pictures) => sent(id, text, pictures)}
+                  attach={view?.takesPictures === true ? "on" : "early"}
+                  dropsOf={view === undefined ? undefined : id}
+                  onStop={() => window.applycalm.stopJob(id)}
+                  tools={
+                    view === undefined ? null : (
+                      <LiveAgentPicker id={id} view={view} state={state} />
+                    )
+                  }
+                />
+              </AgentPane>
+              <LiveBrowserPane
+                agent={application?.agentDriving === true}
+                reads={application?.agentReads === true}
+                busy={view?.working === true}
+                control={controlOf(application, id)}
               />
-            </AgentPane>
-            <LiveBrowserPane
-              agent={application?.agentDriving === true}
-              reads={application?.agentReads === true}
-              busy={view?.working === true}
-              control={controlOf(application, id)}
-            />
-          </AppFrame>
+            </AppFrame>
+          </DraftOwnerContext>
         </CvKeepContext>
       </FitPickContext>
     </RunActionsContext>
