@@ -251,4 +251,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 Each application keeps its drafts (gap 7).
+- 2026-12-15 Drafts keep a read and a Yes or No's Save (council).

@@ -1,9 +1,9 @@
 // The pictures of the message being written in the box: what the person attached by the
 // paperclip, a paste or a drop, and has not sent yet. They stay in the page until Send, in the
 // draft of the box's application (box-draft.ts).
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
-import { boxes } from "./box-draft.ts";
+import { type BoxDraft, boxes, reads, whileRead } from "./box-draft.ts";
 import { useKept } from "./kept.ts";
 import { type DraftPicture, joinEach, pictureOf, restored, told } from "./picture-draft.ts";
 
@@ -48,22 +48,23 @@ async function read(file: File): Promise<DraftPicture | PictureRefusal> {
   return { ...picture, key: crypto.randomUUID(), address: await addressOf(bytes, picture.kind) };
 }
 
-/** Counts the reads under way: the count is up for as long as a `step` given to `during` runs. */
-function useReading() {
-  const count = useRef(0);
-  const [reading, setReading] = useState(false);
-  const during = useCallback(async <T>(step: () => Promise<T>): Promise<T> => {
-    count.current += 1;
-    setReading(true);
-    try {
-      return await step();
-    } finally {
-      count.current -= 1;
-      setReading(count.current > 0);
-    }
-  }, []);
-  const isReading = useCallback(() => count.current > 0, []);
-  return { reading, isReading, during };
+/** The reads of the draft `key` under way, whichever box began them (box-draft.ts). */
+function useReading(key: string) {
+  const [count] = useKept(reads, key);
+  const during = useCallback(<T>(step: () => Promise<T>) => whileRead(key, step), [key]);
+  const isReading = useCallback(() => reads.get(key) > 0, [key]);
+  return { reading: count > 0, isReading, during };
+}
+
+/**
+ * A "not yet" goes from the draft once the application takes pictures, so the box drawn again
+ * after a switch, which takes none until it reads the application, does not say it again.
+ */
+function useNotYetGoes(stale: boolean, change: (by: (now: BoxDraft) => BoxDraft) => void) {
+  useEffect(() => {
+    if (stale)
+      change((now) => (now.refused?.reason === "early" ? { ...now, refused: undefined } : now));
+  }, [stale, change]);
 }
 
 /**
@@ -72,7 +73,7 @@ function useReading() {
  */
 export function usePictureDraft(early: boolean, key: string): PictureDraft {
   const [box, change] = useKept(boxes, key);
-  const { reading, isReading, during } = useReading();
+  const { reading, isReading, during } = useReading(key);
   // What the draft holds this instant. Two reads may end in any order, and each picture is fitted
   // to what is held when it joins, in the draft it was attached to.
   const held = useCallback(() => boxes.get(key).pictures, [key]);
@@ -102,6 +103,7 @@ export function usePictureDraft(early: boolean, key: string): PictureDraft {
     },
     [early, during, keep, held, setRefused],
   );
+  useNotYetGoes(!early && box.refused?.reason === "early", change);
   const { pictures, refused } = box;
   return useMemo(
     () => ({
