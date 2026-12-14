@@ -25,6 +25,7 @@ import { inFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const VISA = "Do you need a visa to work in the UK?";
+const VISA_AR = "هل تحتاج إلى تأشيرة للعمل في المملكة المتحدة؟";
 
 void test("after Approve CV on the site the person confirmed the fill turn is due, and on a job board the pack turn", () =>
   inFolder(async (folder) => {
@@ -85,6 +86,30 @@ void test("a field takes a saved answer's credit only when its name or a group a
         at,
       },
       { kind: "filled", field: "School", groups: ["Education"], nth: 1, from: "other", at },
+    ]);
+  }));
+
+// Found by the council on #214: a mark that sets the direction of an Arabic label kept it from
+// its saved question, and a question of marks alone asked what a field with no name asks.
+void test("a label's direction marks count for nothing, and a question of marks alone asks nothing", () =>
+  inFolder(async (folder) => {
+    const first = await approved(folder);
+    const asked = await atTime(folder, NOW, startRun(first, "codex"));
+    await atTime(folder, NOW, askQuestion(asked, { question: VISA_AR }));
+    await atTime(folder, NOW, askQuestion(asked, { question: "?" }));
+    await atTime(folder, NOW, answerQuestion(first, { number: 1, text: "نعم", save: true }));
+    await atTime(folder, NOW, answerQuestion(first, { number: 2, text: "Yes", save: true }));
+    const second = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(second, "codex"));
+    const fields = [
+      { field: `${VISA_AR}\u200F`, value: "نعم" },
+      { field: "", value: "Yes" },
+    ];
+    for (const filled of fields) await atTime(folder, NOW + MINUTE, keepFilled(fill, filled));
+    const at = iso(NOW + MINUTE);
+    assert.deepEqual(await lastEvents(folder, second, 2), [
+      { kind: "filled", field: `${VISA_AR}\u200F`, from: "saved", at },
+      { kind: "filled", field: "", from: "other", at },
     ]);
   }));
 
