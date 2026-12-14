@@ -3,7 +3,7 @@
 // proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
 // and after Approve CV the fill turn, on the employer's site the person confirmed (Questions 14).
 import { addressToOpen } from "@applycalm/browser-engine/address";
-import { dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
+import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { toldAfterSite } from "@applycalm/core/attachments";
 import { messagesOf, toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
@@ -63,7 +63,8 @@ async function fill(
 ): Promise<void> {
   if (!(await run(await fillingTurn(next, application, link)))) return;
   if (!(await next.workspace(lastRunAsked(application)))) return;
-  if ((await next.workspace(dueTurn(application))) === "fill")
+  // A message alone leaves the tab the person's until their Hand back (council on #210).
+  if ((await next.workspace(dueByAnswers(application))) === "fill")
     await fill(next, application, link, next.runIfIdle);
 }
 
@@ -84,8 +85,8 @@ const noteIncomplete = (application: number) =>
 
 /**
  * Runs the pack or email turn the scope builds with `run`. One that ends well and is due again
- * with its work kept runs once more, as the person wrote while it worked. One that kept nothing is
- * noted as stopped, so Try again shows.
+ * with its work kept runs once more when the person wrote while it worked. One that kept nothing
+ * is noted as stopped, so Try again shows.
  */
 async function runDeliverable(
   next: NextTurns,
@@ -93,13 +94,16 @@ async function runDeliverable(
   deliverable: { readonly expected: "pack" | "email"; readonly scope: () => Promise<TurnScope> },
 ): Promise<void> {
   const scope = await deliverable.scope();
-  if (!(await run(scope))) return;
   const { application } = scope;
+  const told = (await next.workspace(messagesOf(application))).length;
+  if (!(await run(scope))) return;
   if ((await next.workspace(dueTurn(application))) !== deliverable.expected) return;
   const made = deliverable.expected === "pack" ? "pack" : "emailDraft";
-  // Due again with the work kept: the person wrote while the turn worked, so a turn reads it.
   if (await next.workspace(keeps(application, made))) {
-    await runDeliverable(next, next.runIfIdle, deliverable);
+    // Due again with the work kept: the person wrote while the turn worked, so a turn reads it.
+    // The count, not the time, says so, so a clock set back cannot start turn after turn.
+    const wrote = (await next.workspace(messagesOf(application))).length > told;
+    if (wrote) await runDeliverable(next, next.runIfIdle, deliverable);
     return;
   }
   await next.workspace(noteIncomplete(application));

@@ -4,8 +4,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handBack, handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
-import { dueTurn } from "../src/fit.ts";
+import { dueByAnswers, dueTurn } from "../src/fit.ts";
 import { keepMessage, startsOnMessage, toldMessages } from "../src/messages.ts";
+import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { endRun, RunEnded, startRun } from "../src/runs.ts";
 import { moveApplication } from "../src/tracking.ts";
 import {
@@ -100,6 +101,8 @@ void test("a message after a form ready to submit makes the fill due again, whic
     assert.equal(await inStore(folder, startsOnMessage(application)), false);
     assert.deepEqual((await inStore(folder, toldMessages(application))).newMessages, [asked]);
     const next = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
+    // While that turn works, the old ready form waits on it, not on the person (council on #210).
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
     await atTime(folder, NOW + 4 * MINUTE, handOff(next, ready));
     assert.equal(await inStore(folder, dueTurn(application)), "none");
   }));
@@ -116,6 +119,29 @@ void test("a message stays unread while the fill turn Hand back started is stopp
     const stopped = { kind: "ended" as const, reason: "byPerson" as const };
     await atTime(folder, NOW + 4 * MINUTE, endRun(next, "ended", stopped));
     assert.equal(await inStore(folder, dueTurn(application)), "fill");
+    // The fill after it is told the message as new, as the stopped turn gave no answer.
+    const told = await inStore(folder, toldMessages(application));
+    assert.deepEqual(told.newMessages, ["Is my phone in?"]);
+  }));
+
+// Council on #210: only the person's Hand back gives the tab to a fill after a ready form.
+void test("a message while a fill that asked hands over as ready makes no fill go on by itself", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const asked = { question: "Earliest start date?", draft: "Two weeks", saveable: true };
+    const number = await atTime(folder, NOW, askQuestion(fill, asked));
+    await atTime(
+      folder,
+      NOW + MINUTE,
+      answerQuestion(application, { number, text: "May", save: false }),
+    );
+    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, "Use my work email."));
+    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
+    await atTime(folder, NOW + 3 * MINUTE, handOff(fill, ready));
+    await atTime(folder, NOW + 3 * MINUTE, endRun(fill, "ended"));
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+    assert.equal(await inStore(folder, dueByAnswers(application)), "none");
   }));
 
 void test("a message sent while the fill turn works keeps the fill due after it hands the form over as ready", () =>

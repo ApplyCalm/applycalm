@@ -240,7 +240,7 @@ type Told = readonly { readonly question: string; readonly answer: string }[];
 
 /** The ask of a turn the person's message started after its pack or draft, `as` in the data, was kept. */
 const keptAlready = (made: string, as: string, tool: string) =>
-  `The ${made} for this job is already kept, as ${as} in the data, and ${tool} refuses another. Answer the person's latest messages about it, then end your turn.`;
+  `The ${made} for this job is already kept, as ${as} in the data, and ${tool} refuses another. Answer the person's new messages about it, then end your turn.`;
 
 /**
  * The turn after Approve CV on a job-board-only route (PRD, Journey C1). `now` reads the saved

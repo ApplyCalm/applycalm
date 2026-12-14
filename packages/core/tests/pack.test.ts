@@ -9,7 +9,7 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { addApplication, applicationFolder, recordJob, statusOf } from "../src/applications.ts";
 import { addCv } from "../src/cvs.ts";
-import { keepMessage, startsOnMessage } from "../src/messages.ts";
+import { keepMessage, startsOnMessage, toldMessages } from "../src/messages.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import {
   AlreadyPrepared,
@@ -255,6 +255,9 @@ for (const route of ROUTES)
       const stopped = { kind: "ended" as const, reason: "byPerson" as const };
       await atTime(folder, NOW + 14_000, endRun(next, "ended", stopped));
       assert.equal(await atTime(folder, NOW + 15_000, dueTurn(application)), route.turn);
+      // Try again's turn is told the message as new, as the stopped turn gave no answer.
+      const told = await atTime(folder, NOW + 15_000, toldMessages(application));
+      assert.deepEqual(told.newMessages, ["Shorten the first answer."]);
     }));
 
 for (const route of ROUTES)
