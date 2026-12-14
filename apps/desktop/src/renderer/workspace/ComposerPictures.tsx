@@ -87,7 +87,7 @@ export function PictureStrip({ pictures, onRemove }: StripProps) {
   );
 }
 
-/** Why a picture was not attached, or the message not sent. Each by its whole key (rule 23). */
+/** Why a picture was not attached. Each reason's words by its whole key (rule 23). */
 function refusedWords(t: TFunction, language: Language, refused: Refused): string {
   const name = "picture" in refused ? refused.picture : undefined;
   const size = megabytes(PICTURE_BYTES_MAX / 1024 / 1024, language);
@@ -104,7 +104,6 @@ function refusedWords(t: TFunction, language: Language, refused: Refused): strin
     }),
     early: t("composer.refused.early"),
     notReady: t("composer.refused.notReady"),
-    notSent: t("composer.notSent"),
   };
   return words[refused.reason];
 }

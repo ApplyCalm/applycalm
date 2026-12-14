@@ -4,14 +4,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import { type DraftPicture, joinEach, pictureOf, restored, told } from "./picture-draft.ts";
 
-/**
- * Why nothing was attached: a picture refused, or one the clipboard does not hold yet. Or why the
- * last message came back: the main process did not keep it.
- */
-export type Refused =
-  | PictureRefusal
-  | { readonly reason: "notReady" }
-  | { readonly reason: "notSent" };
+/** Why nothing was attached: a picture refused, or one the clipboard does not hold yet. */
+export type Refused = PictureRefusal | { readonly reason: "notReady" };
 
 export interface PictureDraft {
   readonly pictures: readonly DraftPicture[];
