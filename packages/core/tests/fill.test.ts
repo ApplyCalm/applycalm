@@ -104,6 +104,31 @@ void test("a message after a form ready to submit makes the fill due again, whic
     assert.equal(await inStore(folder, dueTurn(application)), "none");
   }));
 
+void test("a message stays unread while the fill turn Hand back started is stopped, so Hand back stays", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
+    await atTime(folder, NOW + MINUTE, handOff(fill, ready));
+    await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
+    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, "Is my phone in?"));
+    const next = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
+    const stopped = { kind: "ended" as const, reason: "byPerson" as const };
+    await atTime(folder, NOW + 4 * MINUTE, endRun(next, "ended", stopped));
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
+void test("a message sent while the fill turn works keeps the fill due after it hands the form over as ready", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, keepMessage(application, "Use my work email."));
+    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
+    await atTime(folder, NOW + 2 * MINUTE, handOff(fill, ready));
+    await atTime(folder, NOW + 2 * MINUTE, endRun(fill, "ended"));
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
 void test("a handoff for another reason waits on the person, and the fill turn is due again", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);

@@ -220,8 +220,16 @@ const EMAIL_CALL = {
 const NOTE = "Mention my portfolio at rana-haddad.example, please.";
 const REPLY_TURN = { calls: [], says: "Your portfolio goes in the note when you apply." };
 const readNew = Schema.decodeUnknownSync(
-  Schema.fromJsonString(Schema.Struct({ newMessages: Schema.Array(Schema.String) })),
+  Schema.fromJsonString(
+    Schema.Struct({
+      newMessages: Schema.Array(Schema.String),
+      keptPack: Schema.optionalKey(Schema.Unknown),
+      keptDraft: Schema.optionalKey(Schema.Unknown),
+    }),
+  ),
 );
+/** What the last turn the app on `userData` started was told. */
+const lastTold = (userData: string) => readNew(toldData(userData).at(-1) ?? "");
 
 /**
  * That the last turn the app on `userData` started read `NOTE` as new, was told its `made` is kept,
@@ -230,7 +238,7 @@ const readNew = Schema.decodeUnknownSync(
 async function noteRead(page: Page, userData: string, made: string): Promise<void> {
   await shown(page.getByText(REPLY_TURN.says, { exact: true }), { timeout: STEP_MS });
   await untilEnded(page, "ended");
-  assert.deepEqual(readNew(toldData(userData).at(-1) ?? "").newMessages, [NOTE]);
+  assert.deepEqual(lastTold(userData).newMessages, [NOTE]);
   assert.match(
     toldTasks(userData).at(-1) ?? "",
     new RegExp(`The ${made} for this job is already kept`),
@@ -248,6 +256,7 @@ void test("a message after the pack is kept starts a turn that reads it, and it 
     await untilEnded(page, "ended");
     await send(page, say, NOTE);
     await noteRead(page, userData, "pack");
+    assert.deepEqual(lastTold(userData).keptPack, PACK_CALL.arguments);
     assert.equal(heard(userData, "ac_pack_prepare").length, 1);
     assert.equal(await page.locator('[data-part="pack-card"]').count(), 1);
   } finally {
@@ -275,6 +284,7 @@ void test("a message sent while the email turn works makes another turn read it 
     });
     writeFileSync(cue, "");
     await noteRead(page, userData, "email draft");
+    assert.deepEqual(lastTold(userData).keptDraft, EMAIL_CALL.arguments);
     assert.equal(heard(userData, "ac_email_draft").length, 1);
   } finally {
     await close();

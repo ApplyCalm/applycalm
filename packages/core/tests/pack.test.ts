@@ -245,6 +245,19 @@ for (const route of ROUTES)
     }));
 
 for (const route of ROUTES)
+  void test(`a message stays unread while the ${route.turn} turn that reads it is stopped`, () =>
+    inFolder(async (folder) => {
+      const { application, runId } = await setup(folder, route.kind);
+      await keep(folder, route, runId);
+      await atTime(folder, NOW + 9500, endRun(runId, "ended"));
+      await atTime(folder, NOW + 11_000, keepMessage(application, "Shorten the first answer."));
+      const next = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
+      const stopped = { kind: "ended" as const, reason: "byPerson" as const };
+      await atTime(folder, NOW + 14_000, endRun(next, "ended", stopped));
+      assert.equal(await atTime(folder, NOW + 15_000, dueTurn(application)), route.turn);
+    }));
+
+for (const route of ROUTES)
   void test(`a message sent while the ${route.turn} turn worked is read by the next one`, () =>
     inFolder(async (folder) => {
       const { application, runId } = await setup(folder, route.kind);
