@@ -269,9 +269,15 @@ const due = (turn: DueTurn) => turn;
 export const messageStarts = (turn: DueTurn): boolean =>
   turn !== "none" && turn !== "fill" && turn !== "search";
 
+/** Whether `run` ended before its work was done: it failed, or keeps a note of why it ended. */
+const endedEarly = (run: { readonly state: string; readonly events: readonly RunEvent[] }) =>
+  run.state === "failed" ||
+  run.events.some((event) => event.kind === "ended" || event.kind === "provider");
+
 /**
- * Whether the person wrote to `application` after the run that started at `since`, its last, so no
- * turn has read it yet. Such a message makes a turn that kept its form, pack or draft due again.
+ * Whether the person wrote to `application` after the run that started at `since`, its last one
+ * that did not end early, so no turn has read it yet. Such a message makes a turn that kept its
+ * form, pack or draft due again, also after a turn that read it was stopped or failed.
  */
 const unreadMessage = (application: number, since: string | undefined) =>
   Effect.gen(function* () {
@@ -378,7 +384,8 @@ export const dueTurn = (application: number) =>
     const runs = yield* runsOf(application);
     const events = runs.flatMap((run) => run.events);
     if (events.some((event) => event.kind === "fit")) {
-      const unread = yield* unreadMessage(application, runs.at(-1)?.startedAt);
+      const reading = runs.findLast((run) => !endedEarly(run));
+      const unread = yield* unreadMessage(application, reading?.startedAt);
       const turn = tailorDue(events, unread);
       const route = yield* routeOf(application);
       return due(turn === "fill" ? postApproveDue(route, events, unread) : turn);

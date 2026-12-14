@@ -3,6 +3,7 @@
 import { recordedJob } from "@applycalm/core/fit";
 import { toldAfterSite } from "@applycalm/core/attachments";
 import { latestEmailDraft, mailtoUrl } from "@applycalm/core/pack";
+import type { RunEvent } from "@applycalm/core/run-events";
 import { runsOf } from "@applycalm/core/runs";
 import { listSavedAnswers } from "@applycalm/core/saved-answers";
 import { emailTurn, packTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -24,16 +25,34 @@ const approvedFile = (application: number) =>
 
 /**
  * What a turn after Approve CV tells, read before its run starts, which makes each message old, and
- * whether its `made` pack or draft is kept, as a message after it starts the turn again.
+ * the pack or draft `keptOf` finds kept, as a message after it starts the turn again.
  */
-const approvedData = (folder: string, application: number, made: "pack" | "emailDraft") =>
+const approvedData = <K>(
+  folder: string,
+  application: number,
+  keptOf: (events: readonly RunEvent[]) => K | null,
+) =>
   Effect.gen(function* () {
     const job = yield* recordedJob(folder, application);
     const cv = yield* approvedFile(application);
     const told = yield* toldAfterSite(folder, application);
     const events = (yield* runsOf(application)).flatMap((run) => run.events);
-    return { job, cv, kept: events.some((event) => event.kind === made), ...told };
+    return { job, cv, kept: keptOf(events), ...told };
   });
+
+/** The pack kept for the application, or null. */
+const keptPack = (events: readonly RunEvent[]) => {
+  const pack = events.findLast((event) => event.kind === "pack");
+  return pack?.kind === "pack" ? { answers: pack.answers, note: pack.note } : null;
+};
+
+/** The email draft kept for the application, or null. */
+const keptDraft = (events: readonly RunEvent[]) => {
+  const draft = events.findLast((event) => event.kind === "emailDraft");
+  return draft?.kind === "emailDraft"
+    ? { to: draft.to, subject: draft.subject, body: draft.body }
+    : null;
+};
 
 /**
  * The prepared-pack turn for a job-board-only application (PRD, Journey C1). It reads the saved
@@ -44,7 +63,7 @@ export async function packTurnScope(
   application: number,
   link: string,
 ): Promise<TurnScope> {
-  const data = await next.workspace(approvedData(next.folder, application, "pack"));
+  const data = await next.workspace(approvedData(next.folder, application, keptPack));
   const tools = ({ run }: TurnTools) =>
     startPackTools({ folder: next.folder, run }, () => next.changed(application));
   const savedNow = async () =>
@@ -61,7 +80,7 @@ export async function emailTurnScope(
   application: number,
   link: string,
 ): Promise<TurnScope> {
-  const data = await next.workspace(approvedData(next.folder, application, "emailDraft"));
+  const data = await next.workspace(approvedData(next.folder, application, keptDraft));
   const tools = ({ run }: TurnTools) =>
     startEmailTools({ folder: next.folder, run }, () => next.changed(application));
   return { application, link, turn: emailTurn(data), tools };

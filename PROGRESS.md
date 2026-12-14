@@ -224,7 +224,7 @@ Now: [the gap review](./docs/t3/review-2026-12-13.md)'s items 2 to 10, in order.
 210. 105, for the search field's placeholder too.
 211. Keep Settings inert behind a Dialog nested in it; try لا on a closed picker on a real Arabic keyboard; find why Escape in a list's first frame left the page inert, frames held (PR 206).
 212. Send Review the form's press once: a held Enter repeats it into the form (rule 28; PR 209).
-213. Let a turn revise a kept pack or email draft: each tool refuses a second save.
+213. Let a turn revise a kept pack or draft; say that a message to a ready form waits on Hand back.
 
 ## Questions
 
@@ -251,4 +251,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 A message after a ready form, a kept pack or a kept email draft is read by a turn (gap 1).
+- 2026-12-14 A turn reads a message sent after a ready form, a kept pack or a kept draft (gap 1).
