@@ -18,8 +18,9 @@ export function holdFrames(): void {
   const held = new Map<number, FrameRequestCallback>();
   const frame = window.requestAnimationFrame.bind(window);
   const cancel = window.cancelAnimationFrame.bind(window);
-  // Below zero, so a held frame's number is never one Chromium gave.
-  let last = 0;
+  // Below -1, so a held frame's number is never one Chromium gave, nor the -1 that Floating UI
+  // cancels to mean no frame.
+  let last = -1;
   window.requestAnimationFrame = (callback) => {
     last -= 1;
     held.set(last, callback);

@@ -1,15 +1,15 @@
 // The browser's More menu, as T3 Code's preview has it, with Appearance for the look of the tab's
-// pages. The page is a native view that lies over anything the app draws, so the menu opens over a
-// still picture of the page while the view stands down (DESIGN.md, the browser pane).
-import { Menu } from "@base-ui/react/menu";
-import { ChevronRight, EllipsisVertical } from "lucide-react";
+// pages, and a search box over its choices, as every dropdown has (owner, 2026-12-14). The page is
+// a native view that lies over anything the app draws, so the menu opens over a still picture of
+// the page while the view stands down (DESIGN.md, the browser pane).
+import { EllipsisVertical } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon, IconButton } from "@applycalm/ui";
+import { IconButton, type PickerChoice, SearchPicker } from "@applycalm/ui";
 import { Schema } from "effect";
 import { type Look, LookSchema } from "../../shared/browser.ts";
 import { latestMoves } from "../latest.ts";
-import { type Choice, ChoiceItems, ITEM_CLASS } from "../settings/providers/CodexControls.tsx";
+import { pickerWords } from "../picker-words.ts";
 import {
   CLOSED,
   closed,
@@ -21,12 +21,6 @@ import {
   released,
   stillFor,
 } from "./more-menu.ts";
-
-const POPUP =
-  "min-w-48 rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none";
-
-// The menu's padding and border, so the first look lies on the line of the row that opened it.
-const ROW_LINE = -5;
 
 export interface More {
   readonly open: boolean;
@@ -101,55 +95,29 @@ interface MoreMenuProps {
 /** The toolbar's last button and its menu. A chosen look closes it, so the live page shows the look. */
 export function MoreMenu({ look, more, onTrouble }: MoreMenuProps) {
   const { t } = useTranslation();
-  const looks: readonly Choice[] = [
+  const looks: readonly PickerChoice[] = [
     { value: "system", label: t("browser.lookSystem") },
     { value: "light", label: t("browser.lookLight") },
     { value: "dark", label: t("browser.lookDark") },
   ];
+  const onPick = (value: string) => {
+    if (!Schema.is(LookSchema)(value)) return;
+    void window.applycalm.setTabLook(value).catch(onTrouble);
+  };
   return (
-    <Menu.Root open={more.open} onOpenChange={more.setOpen}>
-      <Menu.Trigger
-        disabled={look === undefined}
-        render={
-          <IconButton
-            icon={EllipsisVertical}
-            name={t("browser.more")}
-            className="data-popup-open:bg-sunken data-popup-open:text-ink"
-          />
-        }
-      />
-      <Menu.Portal>
-        <Menu.Positioner side="bottom" align="end" className="z-30">
-          <Menu.Popup className={`mt-1 ${POPUP}`}>
-            <Menu.SubmenuRoot>
-              <Menu.SubmenuTrigger className={`${ITEM_CLASS} data-popup-open:bg-sunken`}>
-                <span className="flex-1">{t("browser.appearance")}</span>
-                <Icon icon={ChevronRight} pointing className="text-ink-muted" />
-              </Menu.SubmenuTrigger>
-              <Menu.Portal>
-                <Menu.Positioner
-                  side="inline-end"
-                  align="start"
-                  alignOffset={ROW_LINE}
-                  className="z-30"
-                >
-                  <Menu.Popup className={POPUP}>
-                    <Menu.RadioGroup
-                      value={look}
-                      onValueChange={(value: unknown) => {
-                        if (!Schema.is(LookSchema)(value)) return;
-                        void window.applycalm.setTabLook(value).catch(onTrouble);
-                      }}
-                    >
-                      <ChoiceItems choices={looks} closeOnClick />
-                    </Menu.RadioGroup>
-                  </Menu.Popup>
-                </Menu.Positioner>
-              </Menu.Portal>
-            </Menu.SubmenuRoot>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+    <SearchPicker
+      part="more"
+      label={t("browser.more")}
+      triggerClass="data-popup-open:bg-sunken data-popup-open:text-ink"
+      render={<IconButton icon={EllipsisVertical} name={t("browser.more")} />}
+      disabled={look === undefined}
+      open={more.open}
+      onOpenChange={more.setOpen}
+      groups={[{ label: t("browser.appearance"), choices: looks, selected: look ?? null, onPick }]}
+      words={pickerWords(t)}
+      side="bottom"
+      align="end"
+      popupClass="mt-1 min-w-48"
+    />
   );
 }

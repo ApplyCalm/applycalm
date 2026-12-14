@@ -1,6 +1,13 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Search } from "lucide-react";
-import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Icon } from "./Icon.tsx";
 
 /** The words of the search box, and those shown when nothing matches it. */
@@ -91,6 +98,11 @@ export function useSearch() {
   const typed = useRef("");
   const stop = useRef(nothing);
   useEffect(() => () => stop.current(), []);
+  const catchTyped = useCallback(() => {
+    stop.current();
+    stop.current = catchLetters(typed);
+    return () => stop.current();
+  }, []);
   return {
     open,
     query,
@@ -111,9 +123,14 @@ export function useSearch() {
     /** Opens the list with `letter`, and the letters typed after it, as its search. */
     openWith: (letter: string) => {
       typed.current += letter;
-      stop.current();
-      stop.current = catchLetters(typed);
+      catchTyped();
       setOpen(true);
     },
+    /** Keeps `letter` for the search of a list its caller opens later, as once a picture is ready. */
+    keepTyped: (letter: string) => {
+      typed.current += letter;
+    },
+    /** Adds the page's letters to the search as the list draws, until its box takes them. */
+    catchTyped,
   };
 }
