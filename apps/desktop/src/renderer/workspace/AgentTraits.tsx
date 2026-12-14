@@ -176,19 +176,28 @@ export function EffortColumn({ row, onPick }: EffortColumnProps) {
 
 /**
  * Keeps Tab in the picker, as a list keeps it in its search box, since the page behind is inert.
- * Base UI traps it only in a popover with a close button, and T3 Code's picker has none.
+ * Base UI traps it only in a popover with a close button, and T3 Code's picker has none. A level
+ * the arrows moved to is no stop, and a click on a heading focuses the picker itself, so the keys
+ * wrap when no stop lies beyond the focus.
  */
 export function wrapTab(event: KeyboardEvent<HTMLElement>): void {
+  const { target } = event;
   if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!(target instanceof Node)) return;
   const stops = [
     ...event.currentTarget.querySelectorAll<HTMLElement>("input, button, [tabindex]"),
   ].filter(
     (stop) => stop.tabIndex >= 0 && !stop.matches(":disabled") && stop.getClientRects().length > 0,
   );
-  const [first, last] = [stops[0], stops.at(-1)];
-  if (event.target !== (event.shiftKey ? first : last)) return;
+  // A stop inside the focused part, as each is inside the picker, comes after it.
+  const after = (stop: HTMLElement) =>
+    (target.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  const beyond = event.shiftKey
+    ? stops.filter((stop) => stop !== target && !after(stop))
+    : stops.filter(after);
+  if (beyond.length > 0) return;
   event.preventDefault();
-  (event.shiftKey ? last : first)?.focus();
+  (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
 }
 
 const SEGMENT = `flex h-6 max-w-full min-w-0 items-center gap-1 rounded-chip px-2 text-start text-small text-ink-muted outline-none hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-checked:bg-accent-soft aria-checked:text-accent-ink`;

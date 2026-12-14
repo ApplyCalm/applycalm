@@ -22,11 +22,14 @@ const nothing = (): void => undefined;
 /**
  * Adds the page's letters to `typed` until the returned function is called. Base UI gives the
  * search box the keys a frame after the list draws, and until then the page behind is inert and
- * the keys sit on the body.
+ * the keys sit on the body. A part of the list that took the focus first, as a clicked item,
+ * keeps its letters.
  */
 function catchLetters(typed: { current: string }): () => void {
   const onKey = (event: globalThis.KeyboardEvent) => {
     if (!typesLetter(event) || event.isComposing) return;
+    const at = event.target;
+    if (at instanceof Element && at !== document.body && at.closest("[inert]") === null) return;
     event.preventDefault();
     event.stopPropagation();
     typed.current += event.key;

@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { ChevronUp } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, typesLetter, useInertBehind, useSearch } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
@@ -125,16 +125,16 @@ function usePickerKeys({ open, setOpen, openTyping, popup, catalog }: PickerKeys
 }
 
 /**
- * The search of the open picker. While it holds words the picker keeps the height it had, so the
- * box does not move as the list narrows under it, as in T3 Code.
+ * The search of the open picker. While it holds words the picker keeps the tallest height it had,
+ * so the box does not move as the list narrows under it, as in T3 Code. It still grows, as when
+ * the account's models come while the person types.
  */
 function usePickerSearch(popup: RefObject<HTMLDivElement | null>) {
   const search = useSearch();
   const [height, setHeight] = useState<number | null>(null);
   const setQuery = (next: string) => {
-    if (next === "") setHeight(null);
     // offsetHeight rounds to a whole pixel, which would still move the box half of one.
-    else if (search.query === "") setHeight(popup.current?.getBoundingClientRect().height ?? null);
+    setHeight(next === "" ? null : (popup.current?.getBoundingClientRect().height ?? null));
     search.setQuery(next);
   };
   const setOpen = (next: boolean) => {
@@ -142,6 +142,28 @@ function usePickerSearch(popup: RefObject<HTMLDivElement | null>) {
     search.setOpen(next);
   };
   return { ...search, setQuery, setOpen, height };
+}
+
+/**
+ * Gives the focus to the levels of a picked model once the agent has it, as T3 Code's focusEffort.
+ * The app takes a pick a moment later, and until then the column holds the old model's levels.
+ */
+function useLevelsAfterPick(model: string | null, popup: RefObject<HTMLDivElement | null>) {
+  const wanted = useRef<{ readonly model: string | null } | null>(null);
+  useEffect(() => {
+    if (wanted.current?.model !== model) return;
+    wanted.current = null;
+    requestAnimationFrame(() => focusLevel(popup.current));
+  }, [model, popup]);
+  return {
+    picked: (next: string | null) => {
+      wanted.current = next === model ? null : { model: next };
+      if (next === model) requestAnimationFrame(() => focusLevel(popup.current));
+    },
+    drop: () => {
+      wanted.current = null;
+    },
+  };
 }
 
 interface AgentPickerProps {
@@ -188,10 +210,10 @@ function PickerButton({ agent, accounts, catalog, trigger, onLetter }: ButtonPro
 type ChoicesProps = Parameters<typeof AgentList>[0];
 
 interface PopupProps {
-  readonly choices: Omit<ChoicesProps, "searchRef" | "onModelPicked">;
+  readonly choices: Omit<ChoicesProps, "searchRef">;
   readonly trigger: RefObject<HTMLButtonElement | null>;
   readonly popupRef: RefObject<HTMLDivElement | null>;
-  /** The height the picker keeps while its search holds words. */
+  /** The height the picker keeps at least while its search holds words. */
   readonly height: number | null;
 }
 
@@ -203,6 +225,18 @@ function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
   const { t } = useTranslation();
   const searchRef = useRef<HTMLInputElement>(null);
   const { hold, release } = useInertBehind();
+  // One ref for the popup's life, so the page behind does not turn live and inert at each render.
+  const attach = useCallback(
+    (shown: HTMLDivElement | null) => {
+      popupRef.current = shown;
+      const letGo = hold(shown);
+      return () => {
+        popupRef.current = null;
+        letGo?.();
+      };
+    },
+    [hold, popupRef],
+  );
   return (
     <Popover.Portal container={document.body}>
       {/* The browser's view covers what lies under it, so the picker is as wide as the message
@@ -215,10 +249,7 @@ function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
         className="z-30"
       >
         <Popover.Popup
-          ref={(shown: HTMLDivElement | null) => {
-            popupRef.current = shown;
-            return hold(shown);
-          }}
+          ref={attach}
           data-part="agent-popup"
           aria-label={t("composer.agent")}
           onKeyDown={wrapTab}
@@ -228,14 +259,12 @@ function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
             release();
             return true;
           }}
-          style={height === null ? undefined : { height }}
+          style={
+            height === null ? undefined : { minHeight: `min(${height}px, var(--available-height))` }
+          }
           className="mb-1 flex max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none"
         >
-          <AgentChoices
-            {...choices}
-            searchRef={searchRef}
-            onModelPicked={() => requestAnimationFrame(() => focusLevel(popupRef.current))}
-          />
+          <AgentChoices {...choices} searchRef={searchRef} />
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>
@@ -251,6 +280,7 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
   const trigger = useRef<HTMLButtonElement>(null);
   const search = usePickerSearch(popup);
   const catalog = useCatalog(agent.account, search.open, readCatalog);
+  const levels = useLevelsAfterPick(agent.model, popup);
   const keys = usePickerKeys({
     open: search.open,
     setOpen: search.setOpen,
@@ -258,10 +288,14 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
     popup,
     catalog,
   });
+  const onOpenChange = (next: boolean) => {
+    if (!next) levels.drop();
+    keys.onOpenChange(next);
+  };
   return (
     <Popover.Root
       open={search.open}
-      onOpenChange={keys.onOpenChange}
+      onOpenChange={onOpenChange}
       onOpenChangeComplete={keys.onOpenChangeComplete}
     >
       <PickerButton
@@ -278,7 +312,8 @@ export function AgentPicker({ agent, accounts, readCatalog, onPick }: AgentPicke
           catalog,
           onPick,
           search,
-          onClose: () => keys.onOpenChange(false),
+          onModelPicked: levels.picked,
+          onClose: () => onOpenChange(false),
         }}
         trigger={trigger}
         popupRef={popup}

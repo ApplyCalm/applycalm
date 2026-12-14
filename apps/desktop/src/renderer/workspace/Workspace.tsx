@@ -4,7 +4,12 @@ import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { FrameDataContext, useFrameData } from "../frame/frame-data.ts";
 import { FIRST_OPEN, SETTLED, WORKING_ON } from "../preview/data/index.ts";
-import { laterCatalog, PICKER_ACCOUNTS, pickerCatalog } from "../preview/data/picker.ts";
+import {
+  laterCatalog,
+  PICKER_ACCOUNTS,
+  pickerCatalog,
+  PICKS_LATER,
+} from "../preview/data/picker.ts";
 import { ACCOUNTS } from "../preview/data/providers.ts";
 import { kestrelFill } from "../preview/data/kestrel-fill.ts";
 import { kestrelRun, type RunState } from "../preview/data/kestrel-run.ts";
@@ -40,19 +45,28 @@ const PICKED: Agent = {
   serviceTier: "priority",
 };
 
-/** The agent picker of Kestrel's turn on the agent Maya picked, which keeps her picks on the page. */
+/**
+ * The agent picker of Kestrel's turn on the agent Maya picked, which keeps her picks on the page.
+ * With `picksLater` it takes them only on the test's word, as the app takes a pick a moment later.
+ */
 function PreviewPicker({
   readCatalog,
+  picksLater,
 }: {
   readonly readCatalog: (account: string | null) => Promise<CodexView>;
+  readonly picksLater: boolean;
 }) {
   const [agent, setAgent] = useState(PICKED);
+  const take = (change: Partial<Agent>) => setAgent((current) => ({ ...current, ...change }));
   return (
     <AgentPicker
       agent={agent}
       accounts={PICKER_ACCOUNTS}
       readCatalog={readCatalog}
-      onPick={(change) => setAgent((current) => ({ ...current, ...change }))}
+      onPick={(change) => {
+        if (picksLater) addEventListener(PICKS_LATER, () => take(change), { once: true });
+        else take(change);
+      }}
     />
   );
 }
@@ -64,9 +78,11 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
   // A settled application left Working on, and still opens from its row of the list.
   const opened =
     [...WORKING_ON, ...SETTLED].find((candidate) => candidate.id === openId) ?? FIRST_OPEN;
-  // "agentLater" draws "agent" on a Codex that answers the Work account's models on the test's word.
+  // "agentLater" draws "agent" on a Codex that answers the Work account's models on the test's word,
+  // and "agentPicksLater" on an app that takes a pick on the test's word.
   const later = variant === "agentLater";
-  const drawnAs = later ? "agent" : variant;
+  const picksLater = variant === "agentPicksLater";
+  const drawnAs = later || picksLater ? "agent" : variant;
   const drawn =
     opened.id === "kestrel" && drawnAs !== undefined
       ? (kestrelRun(drawnAs) ?? kestrelFill(drawnAs))
@@ -83,7 +99,14 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
           <Composer
             working={application.agentDriving}
             {...(drawn !== undefined && drawnAs === "agent"
-              ? { tools: <PreviewPicker readCatalog={later ? laterCatalog : pickerCatalog} /> }
+              ? {
+                  tools: (
+                    <PreviewPicker
+                      readCatalog={later ? laterCatalog : pickerCatalog}
+                      picksLater={picksLater}
+                    />
+                  ),
+                }
               : {})}
           />
         </AgentPane>
