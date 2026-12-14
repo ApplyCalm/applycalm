@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now: [the gap review](./docs/t3/review-2026-12-13.md)'s item 10. Then, each in its own PR: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
+Now: [the gap review](./docs/t3/review-2026-12-13.md)'s item 10. Then, each in its own PR: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, reusing Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
 
 ## Next
 
@@ -225,7 +225,7 @@ Now: [the gap review](./docs/t3/review-2026-12-13.md)'s item 10. Then, each in i
 211. Keep Settings inert behind a Dialog nested in it; try لا on a closed picker on a real Arabic keyboard; find why Escape in a list's first frame left the page inert, frames held (PR 206).
 212. Send Review the form's press once: a held Enter repeats it into the form (rule 28; PR 209).
 213. Let a turn revise a kept pack or draft; say that a message to a ready form waits on Hand back; keep no pack or draft with no file (PR 211).
-214. Let the design review see what a scroller clips; wrap long words in agent messages (PR 222).
+214. Let the design review see what a scroller clips, and keep `setPageSize` past a screenshot; wrap long words in agent messages (PRs 222, 223).
 
 ## Questions
 
