@@ -261,7 +261,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
       /^Starts at the far edge: p "سطر عربي قصير"/,
       /^Starts at the far edge: bdi "بند عربي"/,
       /sits over|Over the product's name" sits/,
-      /^More than one current entry/,
+      /^More than one current entry in (?!Wren group$|Heron rail$)/,
       /^More than one current entry in Wren group$/,
       /^More than one current entry in Heron rail$/,
       /has a contrast of/,
