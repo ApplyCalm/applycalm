@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import {
   normalOnWindowDisplay,
-  openingBounds,
+  opening,
   readPlace,
   SMALLEST,
   USUAL,
@@ -23,25 +23,37 @@ void test("the page's smallest size is DESIGN.md's 960 by 640", () => {
   assert.deepEqual(SMALLEST, { width: 960, height: 640 });
 });
 
-void test("a window that fits a display opens where it was", () => {
-  assert.deepEqual(openingBounds(PLACE, [WIDE]), { x: 64, y: 96, width: 1100, height: 720 });
-  assert.deepEqual(openingBounds({ ...PLACE, x: 2000 }, [WIDE, BESIDE]), {
-    x: 2000,
-    y: 96,
-    width: 1100,
-    height: 720,
+void test("a window that fits a display opens where it was, maximized if it was", () => {
+  assert.deepEqual(opening(PLACE, [WIDE]), {
+    bounds: { x: 64, y: 96, width: 1100, height: 720 },
+    maximized: false,
+    keeping: true,
+  });
+  assert.deepEqual(opening({ ...PLACE, x: 2000, maximized: true }, [WIDE, BESIDE]), {
+    bounds: { x: 2000, y: 96, width: 1100, height: 720 },
+    maximized: true,
+    keeping: true,
   });
 });
 
 void test("a window one pixel past a display's edge still opens there, as a snapped one reads", () => {
   const snapped = { x: -1, y: 0, width: 1921, height: 1080, maximized: false };
-  assert.deepEqual(openingBounds(snapped, [WIDE]), { x: -1, y: 0, width: 1921, height: 1080 });
+  assert.deepEqual(opening(snapped, [WIDE]).bounds, { x: -1, y: 0, width: 1921, height: 1080 });
 });
 
 void test("a window with no place, or off every display, opens at the usual size", () => {
-  assert.equal(openingBounds(undefined, [WIDE]), USUAL);
-  assert.equal(openingBounds({ ...PLACE, x: 1900 }, [WIDE]), USUAL);
-  assert.equal(openingBounds(PLACE, []), USUAL);
+  assert.deepEqual(opening(undefined, [WIDE]), { bounds: USUAL, maximized: false, keeping: true });
+  const away = { bounds: USUAL, maximized: false, keeping: false };
+  assert.deepEqual(opening({ ...PLACE, x: 1900 }, [WIDE]), away);
+  assert.deepEqual(opening(PLACE, []), away);
+});
+
+void test("a maximized window off every display opens maximized, as T3 Code's does", () => {
+  assert.deepEqual(opening({ ...PLACE, x: 1900, maximized: true }, [WIDE]), {
+    bounds: USUAL,
+    maximized: true,
+    keeping: false,
+  });
 });
 
 void test("a maximized window's normal place moves onto the display the window is on", () => {
@@ -64,7 +76,7 @@ void test("a maximized window's normal place moves onto the display the window i
 
 void test("a place is written for the person alone and read back", async () => {
   const file = join(folder, "kept.json");
-  await writePlace(file, { ...PLACE, maximized: true });
+  writePlace(file, { ...PLACE, maximized: true });
   assert.deepEqual(await readPlace(file), { ...PLACE, maximized: true });
   if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o777, 0o600);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { ...PLACE, maximized: true });

@@ -1,10 +1,11 @@
 // Keeps the window's place as T3 Code's DesktopWindow keeps its main window's bounds: a move,
-// resize or maximize is saved half a second later, and the last place again as the app quits.
+// resize or maximize is saved half a second later, and the last place as the window closes.
 import { type BrowserWindow, screen } from "electron";
 import {
   type Bounds,
   normalOnWindowDisplay,
-  openingBounds,
+  type Opening,
+  opening,
   type Place,
   readPlace,
   SMALLEST,
@@ -14,16 +15,9 @@ import {
 
 const SAVE_AFTER_MS = 500;
 
-export interface WindowPlace {
-  /** Where the window opens. */
-  readonly bounds: Bounds | typeof USUAL;
-  /** Whether it opens maximized, as it was when the app last closed. */
-  readonly maximized: boolean;
-  /**
-   * Keeps `window`'s page at its smallest size or larger, and saves each new place from now on.
-   * The stop it returns saves the last place, for the app's quit to wait on.
-   */
-  readonly keep: (window: BrowserWindow) => () => Promise<void>;
+export interface WindowPlace extends Opening {
+  /** Puts `window` at its opening place, and saves each new place from now on. */
+  readonly keep: (window: BrowserWindow) => void;
 }
 
 const displays = (): Bounds[] => screen.getAllDisplays().map((display) => display.bounds);
@@ -47,16 +41,16 @@ function placeOf(window: BrowserWindow): Place | undefined {
 }
 
 /**
- * Sets the window's smallest size to the page's smallest and the frame around it, and grows a
- * window whose page is smaller, as one kept at 960 by 640 is by its title bar.
+ * Puts the window at `bounds`, or centred at the usual size, and grows a page smaller than the
+ * smallest, as a window kept at 960 by 640 is by its title bar.
  */
-function fitSmallest(window: BrowserWindow): void {
-  const frame = window.getBounds();
+function placeAt(window: BrowserWindow, bounds: Bounds | typeof USUAL): void {
+  if ("x" in bounds) window.setBounds(bounds);
+  else {
+    window.setSize(bounds.width, bounds.height);
+    window.center();
+  }
   const page = window.getContentBounds();
-  window.setMinimumSize(
-    SMALLEST.width + frame.width - page.width,
-    SMALLEST.height + frame.height - page.height,
-  );
   if (page.width < SMALLEST.width || page.height < SMALLEST.height)
     window.setContentSize(
       Math.max(page.width, SMALLEST.width),
@@ -64,51 +58,39 @@ function fitSmallest(window: BrowserWindow): void {
     );
 }
 
-function keepPlace(window: BrowserWindow, file: string, restored: boolean): () => Promise<void> {
-  fitSmallest(window);
-  const first = window.getBounds();
-  // A kept place that fits no display stays kept for that display until the window changes.
-  let keeping = restored;
-  let last: Place | undefined;
+function keepPlace(window: BrowserWindow, file: string, start: Opening): void {
+  placeAt(window, start.bounds);
+  // The usual place a kept place off every display gave way to, maximized as the kept one was.
+  const fallback = window.getBounds();
+  let keeping = start.keeping;
+  let last = keeping ? placeOf(window) : undefined;
   let timer: NodeJS.Timeout | undefined;
-  let writing: Promise<void> = Promise.resolve();
   const remember = (): void => {
-    keeping ||= !sameBounds(window.getBounds(), first);
-    if (keeping) last = placeOf(window) ?? last;
-  };
-  const save = async (): Promise<void> => {
-    const place = last;
+    const place = placeOf(window);
     if (place === undefined) return;
-    const before = writing;
-    // One write at a time to the file. The write before reports its own failure to its caller.
-    writing = Promise.allSettled([before]).then(async () => writePlace(file, place));
-    await writing;
+    keeping ||= !sameBounds(place, fallback) || place.maximized !== start.maximized;
+    if (keeping) last = place;
   };
-  const changed = () => {
+  const save = (): void => {
+    clearTimeout(timer);
+    if (last !== undefined) writePlace(file, last);
+  };
+  const changed = (): void => {
     remember();
     clearTimeout(timer);
-    timer = setTimeout(() => void save(), SAVE_AFTER_MS);
+    timer = setTimeout(save, SAVE_AFTER_MS);
   };
   window.on("resize", changed);
   window.on("move", changed);
   window.on("maximize", changed);
   window.on("unmaximize", changed);
-  window.on("close", remember);
-  return async () => {
-    clearTimeout(timer);
-    if (!window.isDestroyed()) remember();
-    await save();
-  };
+  // Every close ends here, a page's own too, which skips "close". A quit closes the window once
+  // its stops have ended, so a move made while a turn stopped is kept too.
+  window.on("closed", save);
 }
 
-/** Where the window opens from the place kept in `file`, and what keeps its place from then on. */
+/** How the window opens from the place kept in `file`, and what keeps its place from then on. */
 export async function windowPlace(file: string): Promise<WindowPlace> {
-  const saved = await readPlace(file);
-  const bounds = openingBounds(saved, displays());
-  const restored = saved !== undefined && bounds !== USUAL;
-  return {
-    bounds,
-    maximized: restored && saved.maximized,
-    keep: (window) => keepPlace(window, file, saved === undefined || restored),
-  };
+  const start = opening(await readPlace(file), displays());
+  return { ...start, keep: (window) => keepPlace(window, file, start) };
 }
