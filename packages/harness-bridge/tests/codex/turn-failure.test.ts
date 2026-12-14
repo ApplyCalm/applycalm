@@ -101,3 +101,23 @@ void test("a failed turn that says nothing, and an interrupted one, end with Cod
   assert.deepEqual(await runOf(endedAs("failed", turnError("  "), [])), { status: "failed" });
   assert.deepEqual(await runOf(endedAs("interrupted", null, [])), { status: "interrupted" });
 });
+
+void test("the latest error Codex did not try again stands, though it says nothing, so the turn's own words show", async () => {
+  const said = [
+    codexError({ message: "The model is at capacity.", additionalDetails: null }, false),
+    codexError({ message: "", additionalDetails: null }, false),
+  ];
+  const ended = endedAs("failed", turnError("Quota exceeded."), said);
+  assert.deepEqual(await runOf(ended), { said: "Quota exceeded." });
+});
+
+void test("a turn that ends with other words than the error before it fails with its own message, without its details", async () => {
+  const said = [
+    codexError(
+      { message: "The model is at capacity.", additionalDetails: "Selected model is at capacity." },
+      false,
+    ),
+  ];
+  const error = turnError("Quota exceeded.", '{"error":{"code":"insufficient_quota"}}');
+  assert.deepEqual(await runOf(endedAs("failed", error, said)), { said: "Quota exceeded." });
+});
