@@ -331,7 +331,7 @@ void test(
       await shown(card.getByText(say("fit.skipped"), { exact: true }), { timeout: STEP_MS });
       // The person moves it back with the header's Move to, as on any application.
       await page.locator('header [data-part="status"]').click();
-      await page.getByRole("menuitemradio", { name: say("status.inProgress") }).click();
+      await page.getByRole("option", { name: say("status.inProgress") }).click();
       await shown(card.getByText(say("fit.reopened"), { exact: true }), { timeout: STEP_MS });
       assert.equal(await card.getByText(say("fit.skipped"), { exact: true }).count(), 0);
       // The card waits under the status the person chose, which no card answer changed yet.

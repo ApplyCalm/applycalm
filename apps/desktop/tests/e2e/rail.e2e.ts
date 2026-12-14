@@ -402,9 +402,11 @@ void test(
     await onScreen("rail-status-menu", "workspace/saffron", async (page) => {
       await shown(page.locator("[data-part=rail]"));
       await page.locator("[data-part=status]").click();
-      await shown(page.getByRole("menu"));
+      await shown(page.locator("[data-part=picker]"));
       const starts = await page.evaluate(() => ({
-        menu: Math.round(document.querySelector("[role=menu]")?.getBoundingClientRect().left ?? -1),
+        menu: Math.round(
+          document.querySelector("[data-part=picker]")?.getBoundingClientRect().left ?? -1,
+        ),
         column: Math.round(
           document.querySelector("[data-part=feed] > ol > li")?.getBoundingClientRect().left ?? -2,
         ),

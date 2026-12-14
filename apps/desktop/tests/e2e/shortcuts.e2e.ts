@@ -113,13 +113,14 @@ async function newKeys(page: Page, say: Say): Promise<void> {
   assert.equal(await hashOf(page), "#preview/settings/codex/accounts");
   await openScreen(page, "answers");
   await page.locator("[data-part=person]").click();
-  await shown(page.getByRole("menu"));
+  const picker = page.locator("[data-part=picker]");
+  await shown(picker);
   await page.keyboard.press("ControlOrMeta+n");
   await drawn(page);
-  await shown(page.getByRole("menu"));
+  await shown(picker);
   assert.equal(await hashOf(page), "#preview/answers");
   await page.keyboard.press("Escape");
-  await shown(page.getByRole("menu"), { state: "hidden" });
+  await shown(picker, { state: "hidden" });
 }
 
 /**
@@ -243,15 +244,16 @@ async function effortKeys(page: Page, say: Say): Promise<void> {
 /** Another menu keeps the keys: the picker's chords wait until it closes. */
 async function anotherMenu(page: Page): Promise<void> {
   await page.locator("[data-part=person]").click();
-  await shown(page.getByRole("menu"));
+  const person = page.locator("[data-part=picker]");
+  await shown(person);
   await page.keyboard.press("ControlOrMeta+Shift+m");
   await page.keyboard.press("ControlOrMeta+Shift+e");
   await drawn(page);
   assert.equal(await pickerOf(page).getAttribute("aria-expanded"), "false");
-  assert.equal(await page.getByRole("menu").count(), 1);
-  await shown(page.getByRole("menu"));
+  assert.equal(await page.locator("[role=menu], [data-part=picker]").count(), 1);
+  await shown(person);
   await page.keyboard.press("Escape");
-  await shown(page.getByRole("menu"), { state: "hidden" });
+  await shown(person, { state: "hidden" });
 }
 
 for (const language of ["en", "ar"] as const satisfies readonly Language[])

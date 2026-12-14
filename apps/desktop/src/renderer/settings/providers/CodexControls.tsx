@@ -2,8 +2,9 @@ import { Menu } from "@base-ui/react/menu";
 import { Check, ChevronDown, FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, FOCUS, Icon, TextField } from "@applycalm/ui";
+import { Button, Icon, SearchPicker, TextField } from "@applycalm/ui";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
+import { pickerWords } from "../../picker-words.ts";
 
 export const ITEM_CLASS =
   "flex h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken";
@@ -54,6 +55,8 @@ export function ChoiceItems({
 
 interface ChoicePickerProps {
   readonly part: string;
+  /** The name of the row it sits in. */
+  readonly label: string;
   readonly choices: readonly Choice[];
   readonly selected: string | null;
   /** The trigger's words when they are not the selected item's name. */
@@ -64,46 +67,46 @@ interface ChoicePickerProps {
 }
 
 /**
- * One of Codex's settings for ApplyCalm's runs, as a menu. The row's group names the picker, so the
- * picker's own name is the words it shows. One width in both languages keeps the pickers of the
- * rows on one line, mirrored.
+ * One of Codex's settings for ApplyCalm's runs, as a picker with a search box, named as its row
+ * is. One width in both languages keeps the pickers of the rows on one line, mirrored.
  */
 export function ChoicePicker({
   part,
+  label,
   choices,
   selected,
   shown,
   onPick,
   disabled,
 }: ChoicePickerProps) {
+  const { t } = useTranslation();
   const current = shown ?? choices.find((choice) => choice.value === selected);
+  const listed = choices.map((choice) => ({
+    value: choice.value,
+    label: choice.label,
+    ltr: choice.fromCodex,
+    note: choice.note,
+  }));
   return (
-    <Menu.Root>
-      <Menu.Trigger
-        data-part={part}
-        disabled={disabled}
-        className={`inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken disabled:bg-sunken disabled:text-ink-muted ${FOCUS}`}
-      >
-        <span className="truncate">
-          {current === undefined ? null : <ChoiceWords choice={current} />}
-        </span>
-        <Icon icon={ChevronDown} className="text-ink-muted" />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner side="bottom" align="end" className="z-30">
-          <Menu.Popup className="mt-1 max-h-64 min-w-56 overflow-y-auto rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none">
-            <Menu.RadioGroup
-              value={selected}
-              onValueChange={(value: unknown) => {
-                if (typeof value === "string") onPick(value);
-              }}
-            >
-              <ChoiceItems choices={choices} closeOnClick />
-            </Menu.RadioGroup>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+    <SearchPicker
+      part={part}
+      label={label}
+      triggerClass="inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken disabled:bg-sunken disabled:text-ink-muted"
+      trigger={
+        <>
+          <span className="truncate">
+            {current === undefined ? null : <ChoiceWords choice={current} />}
+          </span>
+          <Icon icon={ChevronDown} className="text-ink-muted" />
+        </>
+      }
+      disabled={disabled}
+      groups={[{ choices: listed, selected, onPick }]}
+      words={pickerWords(t)}
+      side="bottom"
+      align="end"
+      popupClass="mt-1 min-w-56"
+    />
   );
 }
 
@@ -139,6 +142,7 @@ export function ModelPicker({ overview, selected, onPick, disabled }: ModelPicke
   return (
     <ChoicePicker
       part="codex-model-picker"
+      label={t("settings.providers.modelRow")}
       choices={[{ value: "", label: t("settings.providers.modelDefault") }, ...models]}
       selected={selected}
       {...(shown === undefined ? {} : { shown })}

@@ -247,9 +247,9 @@ void test(
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
-/** An item of the open menu, by the name it shows, apart from any quiet words after it. */
+/** A choice of the open picker, by the name it shows, apart from any quiet words after it. */
 const itemOf = (page: Page, name: string) =>
-  page.getByRole("menuitemradio").filter({ has: page.getByText(name, { exact: true }) });
+  page.getByRole("option").filter({ has: page.getByText(name, { exact: true }) });
 
 async function traitMenusIn(language: "en" | "ar"): Promise<void> {
   const say = messagesOf(language);
@@ -268,7 +268,7 @@ async function traitMenusIn(language: "en" | "ar"): Promise<void> {
       await shown(itemOf(app.page, say(`settings.providers.effort.${level}`)));
     }
     // Codex's ultra hands work to its own agents, which a locked run switches off.
-    assert.equal(await app.page.getByRole("menuitemradio").count(), EFFORTS.length);
+    assert.equal(await app.page.getByRole("option").count(), EFFORTS.length);
     const low = itemOf(app.page, say("settings.providers.effort.low"));
     await shown(low.getByText(say("settings.providers.effortDefault"), { exact: true }));
     await app.page.keyboard.press("Escape");
@@ -277,7 +277,7 @@ async function traitMenusIn(language: "en" | "ar"): Promise<void> {
     await shown(speed.filter({ hasText: say("settings.providers.speed.standard") }));
     await speed.click();
     await shown(itemOf(app.page, say("settings.providers.speed.fast")));
-    assert.equal(await app.page.getByRole("menuitemradio").count(), 2);
+    assert.equal(await app.page.getByRole("option").count(), 2);
     await app.page.keyboard.press("Escape");
   } finally {
     await app.close();

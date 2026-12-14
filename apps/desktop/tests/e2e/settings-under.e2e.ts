@@ -150,13 +150,13 @@ inBoth(
     await siteCard(page, say, FORM_LINK);
     const id = shownId(page);
     await page.locator('header [data-part="status"]').click();
-    await pressUnderSettings(page.getByRole("menuitemradio", { name: say("status.archived") }));
+    await pressUnderSettings(page.getByRole("option", { name: say("status.archived") }));
     const record = page.locator('section[data-part="record"]');
     await shown(record, { timeout: STEP_MS });
     await closeSettings(page, say);
     await shownAt(page, new RegExp(`#applications/${id}$`), { timeout: STEP_MS });
     await record.locator('[data-part="status"]').click();
-    await pressUnderSettings(page.getByRole("menuitemradio", { name: say("status.inProgress") }));
+    await pressUnderSettings(page.getByRole("option", { name: say("status.inProgress") }));
     const workspace = page.locator(`[data-screen="workspace/${id}"]`);
     await shown(workspace, { timeout: STEP_MS });
     await closeSettings(page, say);

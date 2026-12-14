@@ -15,6 +15,7 @@ import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { NextStep } from "../applications/NextStep.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
+import { pickerWords } from "../picker-words.ts";
 import {
   asksNewApplication,
   heldOrComposing,
@@ -69,24 +70,24 @@ function Person({ state }: { readonly state: SettingsState }) {
   const { person } = useFrameData();
   const language = {
     label: t("settings.language.label"),
-    value: settings.language,
+    selected: settings.language,
     choices: [
       { value: "en", label: t("settings.language.en") },
       { value: "ar", label: t("settings.language.ar") },
     ],
-    onChange: (value: unknown) => {
+    onPick: (value: string) => {
       if (isLanguage(value)) choose({ language: value });
     },
   };
   const appearance = {
     label: t("settings.appearance.label"),
-    value: settings.appearance,
+    selected: settings.appearance,
     choices: [
       { value: "light", label: t("settings.appearance.light") },
       { value: "dark", label: t("settings.appearance.dark") },
       { value: "system", label: t("settings.appearance.system") },
     ],
-    onChange: (value: unknown) => {
+    onPick: (value: string) => {
       if (isAppearance(value)) choose({ appearance: value });
     },
   };
@@ -95,6 +96,7 @@ function Person({ state }: { readonly state: SettingsState }) {
       initial={person?.initial}
       name={person?.first ?? t("frame.you")}
       groups={[language, appearance]}
+      words={pickerWords(t)}
     />
   );
 }

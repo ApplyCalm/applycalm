@@ -277,14 +277,14 @@ void test("the shortcut opens no bar while a menu has the keys", LIMIT, async ()
     const { page } = app;
     await openScreen(page, "workspace/tallbird");
     await page.locator("[data-part=agent] [data-part=status]").click();
-    const choice = page.getByRole("menuitemradio").first();
+    const choice = page.getByRole("option").first();
     await shown(choice);
     await page.keyboard.press("ControlOrMeta+f");
     assert.equal(await fieldOf(page, say).count(), 0);
     assert.equal(await choice.isVisible(), true);
     // With the menu closed, the same press opens the bar.
     await page.keyboard.press("Escape");
-    await shownWhen(page, () => document.querySelector("[role=menu]") === null);
+    await shownWhen(page, () => document.querySelector("[data-part=picker]") === null);
     await openFind(page, say);
   } finally {
     await app.close();
