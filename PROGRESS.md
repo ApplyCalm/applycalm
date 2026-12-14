@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now: the Settings window (Question 81, PR 202) answers council round 2, then merges; then the order in [the gap review](./docs/t3/review-2026-12-13.md). Then these go up, each in a pull request: the last two commits of `fit-after-site` (Question 72, rule 28), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security scan's findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before the security findings (Questions 63, 64).
+Now: the Settings window (Question 81, PR 202) answered council round 2; it merges after CI; then the order in [the gap review](./docs/t3/review-2026-12-13.md). Then these go up, each in a pull request: the last two commits of `fit-after-site` (Question 72, rule 28), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security scan's findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before the security findings (Questions 63, 64).
 
 ## Next
 

@@ -1,7 +1,7 @@
 // The Settings window, as T3 Code's: it opens over the page it was opened from, and Close, Escape
 // and a press beside it go back to that page. A dialog inside it closes alone on one Escape, and
 // the next Escape closes the window. In English and Arabic. The page behind keeps its own saves
-// and leaves its keys alone. The preview's Advanced and Your data reach nothing of the person's.
+// and leaves its keys alone. The preview's Advanced saves nothing of the person's.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts settings-window
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -199,8 +199,9 @@ void test("the preview's Advanced saves nothing when its warning is confirmed", 
     const warning = page.locator("[data-part=own-setup-warning]");
     await warning.getByRole("button", { name: say("settings.advanced.confirm") }).click();
     await shown(warning, { state: "hidden" });
-    const loaded = await page.evaluate(() => window.applycalm.getSettings());
-    assert.equal(loaded.settings.ownSetup ?? false, false);
+    // An empty change waits its turn behind any change the preview sent, so it reads after them.
+    const kept = await page.evaluate(() => window.applycalm.changeSettings({}));
+    assert.equal(kept.ownSetup ?? false, false);
   } finally {
     await app.close();
   }
