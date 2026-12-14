@@ -245,22 +245,25 @@ void test("buttons, links, the choices of a menu and a box's label are pressed, 
     seen({ tag: "label", ticks: true }),
     seen({ tag: "button", disabled: true }),
     seen({ role: "menuitem", disabled: true }),
+    seen({ tag: "label", ticks: true, disabled: true }),
     seen({ tag: "label" }),
     seen({ tabbable: true }),
     seen({ tag: "input" }),
   ]);
   assert.deepEqual(
     read.map((one) => one.pressable),
-    [true, true, true, true, true, false, false, false, false, false],
+    [true, true, true, true, true, false, false, false, false, false, false],
   );
   assert.deepEqual(
     read.map((one) => one.off),
-    [false, false, false, false, false, true, true, false, false, false],
+    [false, false, false, false, false, true, true, true, false, false, false],
   );
 });
 
 void test("the cursor is the one under the pointer, not the one at rest", () => {
-  const [shown] = drawnFrom([seen({ tag: "button", hoverCursor: "pointer" })]);
+  const [shown] = drawnFrom([
+    seen({ tag: "button", hoverCursor: "pointer" }, { cursor: "default" }),
+  ]);
   assert.equal(shown?.cursor, "pointer");
 });
 

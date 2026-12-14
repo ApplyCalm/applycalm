@@ -69,8 +69,10 @@ void test(
         assert.match(message, /"Linden Yard" is switched off and shows the pointer cursor/);
         assert.match(message, /"Willow Court" shows the default cursor/);
         assert.match(message, /label "Fern Hollow" shows the default cursor/);
+        assert.match(message, /label "Cedar Close" is switched off and shows the pointer cursor/);
         assert.doesNotMatch(message, /"Kestrel Maps"/);
         assert.doesNotMatch(message, /"Birch Row"/);
+        assert.doesNotMatch(message, /"Aspen Way"/);
         return true;
       });
     } finally {
