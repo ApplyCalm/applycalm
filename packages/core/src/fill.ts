@@ -50,8 +50,9 @@ const applicationOf = (id: number) =>
     return rows[0]?.application;
   });
 
-// A label's mark of a required or an optional field, and its stops, are no part of its question.
-const MARKS = /\((?:required|optional|مطلوب|اختياري)\)|[*:?؟.!]/giu;
+// A label's mark of a required or an optional field, its stops, and the marks that set the
+// direction of its text, as an Arabic label may hold, are no part of its question.
+const MARKS = /\((?:required|optional|مطلوب|اختياري)\)|[*:?؟.!]|\p{Cf}/giu;
 
 /** A question or a field's label as the two are compared, without marks, case or extra spaces. */
 const askedOf = (label: string) => plainOf(label.replace(MARKS, " "));
@@ -76,7 +77,8 @@ const sourceOf = (id: number, { field, value, groups = [] }: Filled) =>
     const application = yield* applicationOf(id);
     const given = application === undefined ? [] : yield* givenAnswers(application);
     if (given.some(({ answer }) => plainOf(answer) === plain)) return "answered";
-    const asks = new Set([field, ...groups].map(askedOf));
+    // A name of marks alone asks nothing, so no question of marks alone fits it.
+    const asks = new Set([field, ...groups].map(askedOf).filter((asked) => asked !== ""));
     const saved = yield* savedAnswers;
     const fits = ({ question, answer }: (typeof saved)[number]) =>
       plainOf(answer) === plain && asks.has(askedOf(question));
