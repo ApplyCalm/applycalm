@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now: a search in every dropdown (owner, 2026-12-14): PR 206's check fix, the agent picker, the browser's menu; then [the gap review](./docs/t3/review-2026-12-13.md)'s order. Then, each in a pull request: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
+Now: a search in every dropdown (owner, 2026-12-14): PR 206's round 3, the agent picker, the browser's menu; then [the gap review](./docs/t3/review-2026-12-13.md)'s order. Then, each in a pull request: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
 
 ## Next
 
