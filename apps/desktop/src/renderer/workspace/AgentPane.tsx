@@ -1,7 +1,7 @@
 // The agent pane, whose end edge drags its width as T3 Code's right panel's inner edge drags its
 // own (RightPanelResizeHandle.tsx, usePreviewPanelInlineSize.ts). The handle lies wholly inside
 // the pane, since the browser's page beside it is a native view that covers what the app draws.
-import { type ReactNode, use, useCallback, useState } from "react";
+import { type ReactNode, use, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PaneDragContext } from "../frame/pane-drag.ts";
 import { useAgentLayout } from "../frame/pane-store.ts";
@@ -28,29 +28,38 @@ function useRow(): readonly [number, (pane: HTMLDivElement | null) => (() => voi
 
 interface Sizing {
   readonly pane: HTMLElement;
-  readonly from: number;
-  readonly max: number;
+  /** The row the pane shares with the browser, read at each frame. */
+  readonly row: HTMLElement;
+  /** The width React drew last, which a drag that sized nothing goes back to. */
+  readonly drawn: () => number;
   readonly keep: (width: number) => void;
   readonly setDragging: (dragging: boolean) => void;
 }
 
-function paneDrag({ pane, from, max, keep, setDragging }: Sizing): DragSession {
+function paneDrag({ pane, row, drawn, keep, setDragging }: Sizing): DragSession {
+  // mod+B can show the sidebar in the middle of a drag, so the row's room is read at each frame.
+  const fit = (width: number) => Math.min(width, agentMax(row.clientWidth));
   const draw = (width: number) => pane.style.setProperty("width", `${width}px`);
+  const back = () => {
+    setDragging(false);
+    draw(drawn());
+  };
   setDragging(true);
   return {
-    width: from,
+    width: drawn(),
     min: AGENT.min,
-    max,
-    resize: draw,
+    max: AGENT.max,
+    resize: (width) => draw(fit(width)),
     finish: (width, _raw, moved) => {
+      if (!moved) {
+        back();
+        return;
+      }
       setDragging(false);
-      draw(moved ? width : from);
-      if (moved) keep(width);
+      draw(fit(width));
+      keep(fit(width));
     },
-    cancel: () => {
-      setDragging(false);
-      draw(from);
-    },
+    cancel: back,
   };
 }
 
@@ -62,11 +71,22 @@ export function AgentPane({ children }: { readonly children: ReactNode }) {
   if (paneDragging === undefined) throw new Error("The agent pane sits outside the app's frame");
   const [row, watchRow] = useRow();
   const width = layout.widthIn(row);
-  const drag = useResizeDrag((handle) => {
-    const pane = handle.parentElement;
-    if (pane === null) return undefined;
+  const drawn = useRef(width);
+  useLayoutEffect(() => {
+    drawn.current = width;
+  }, [width]);
+  const drag = useResizeDrag((event) => {
+    const pane = event.currentTarget.parentElement;
+    const parent = pane?.parentElement;
+    if (pane === null || parent === null || parent === undefined) return undefined;
     const { setDragging } = paneDragging;
-    return paneDrag({ pane, from: width, max: agentMax(row), keep: layout.keep, setDragging });
+    return paneDrag({
+      pane,
+      row: parent,
+      drawn: () => drawn.current,
+      keep: layout.keep,
+      setDragging,
+    });
   });
   return (
     <div

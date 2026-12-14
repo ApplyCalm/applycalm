@@ -1,20 +1,22 @@
 // While a pane's edge is dragged, the tab stands down under a still picture of its page, as under
 // the More menu (DESIGN.md, the browser pane). A native view lies over anything the app draws, so
 // a drag that crossed it would lose the pointer, and the picture keeps the page in sight meanwhile.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /** The picture, at the size the page had on the screen when it was taken. */
 export interface Still {
   readonly src: string;
   readonly width: number;
   readonly height: number;
+  /** The tab on show when it was asked for. */
+  readonly tab: string;
 }
 
 /**
  * A picture of the page, decoded so it draws at once, or none when the tab has none to give. It
  * may show what the person typed, so it stays in this page's memory and goes nowhere else.
  */
-async function pictured(): Promise<Still | undefined> {
+async function pictured(): Promise<Omit<Still, "tab"> | undefined> {
   const picture = await window.applycalm.pictureTab();
   if (picture === undefined) return undefined;
   const image = new Image();
@@ -45,22 +47,37 @@ export const dragEnded = (state: StillState): StillState =>
  */
 export const placedBack = (state: StillState): StillState => (state.away ? state : NO_STILL);
 
+/** The picture to draw, which is none once the tab shows another page than the picture's. */
+export const stillFor = (state: StillState, tab: string): Still | undefined =>
+  state.still?.tab === tab ? state.still : undefined;
+
 export interface DragStill extends StillState {
   /** The view lies over the page again, so the picture under it is dropped. */
   readonly onPlaced: () => void;
 }
 
-/** Used where the view lies over the page, so there is a page to picture. */
-export function useDragStill(dragging: boolean, onTrouble: () => void): DragStill {
+/**
+ * Used where the view lies over the page, so there is a page to picture. `tab` names the page it
+ * shows, so a picture of a page since left is dropped, as the More menu's is.
+ */
+export function useDragStill(dragging: boolean, tab: string, onTrouble: () => void): DragStill {
   const [state, setState] = useState(NO_STILL);
+  // Read when the picture is asked for, so a page left while it comes is not taken for this one.
+  const shows = useRef(tab);
+  useEffect(() => {
+    shows.current = tab;
+  }, [tab]);
+  if (state.still !== undefined && state.still.tab !== tab)
+    setState({ ...state, still: undefined });
   useEffect(() => {
     if (!dragging) return undefined;
     let going = true;
     const take = async () => {
+      const asked = shows.current;
       const picture = await pictured();
       // With no picture to show, the view stays and follows the drag.
       if (!going || picture === undefined) return;
-      setState(taken(picture));
+      setState(taken({ ...picture, tab: asked }));
     };
     // A picture that failed shows as the browser's trouble, as one for the More menu does.
     take().catch(onTrouble);
@@ -70,5 +87,5 @@ export function useDragStill(dragging: boolean, onTrouble: () => void): DragStil
     };
   }, [dragging, onTrouble]);
   const onPlaced = useCallback(() => setState(placedBack), []);
-  return { ...state, onPlaced };
+  return { still: stillFor(state, tab), away: state.away, onPlaced };
 }

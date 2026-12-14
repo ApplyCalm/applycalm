@@ -1,5 +1,14 @@
 import { PanelLeft, PanelLeftClose } from "lucide-react";
-import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { IconButton } from "../Button.tsx";
 
 interface FrameState {
@@ -7,6 +16,8 @@ interface FrameState {
   readonly shown: boolean;
   /** Shows the sidebar, or hides it, as T3 Code's toggle does. */
   readonly toggle: () => void;
+  /** Hides the sidebar beside the panes, and gives the focus it held to the button that shows it. */
+  readonly hide: () => void;
   readonly names: SidebarNames;
 }
 
@@ -16,6 +27,11 @@ function useFrame(): FrameState {
   const frame = use(FrameContext);
   if (frame === undefined) throw new Error("A sidebar button sits outside a Frame");
   return frame;
+}
+
+/** The call that hides the sidebar beside the panes as its button does, for a drag that hides it. */
+export function useHideSidebar(): () => void {
+  return useFrame().hide;
 }
 
 /** The button at the start of the page header that shows the sidebar while it is hidden. */
@@ -105,6 +121,25 @@ function useOverlay(shown: boolean, hide: () => void) {
   return overlay;
 }
 
+/**
+ * Whether the window is wide, read from the docked sidebar's frame, which the `wide` breakpoint
+ * shows. T3 Code's sidebar reads its mobile state from the window's width the same way.
+ */
+function useWide(docked: RefObject<HTMLDivElement | null>): boolean {
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const frame = docked.current;
+    if (frame === null) return undefined;
+    const read = () => setWide(getComputedStyle(frame).display !== "none");
+    read();
+    // The frame's box goes to nothing and back as the breakpoint hides and shows it.
+    const watcher = new ResizeObserver(read);
+    watcher.observe(frame);
+    return () => watcher.disconnect();
+  }, [docked]);
+  return wide;
+}
+
 /** Listens for the shortcut, as T3 Code's mod+B, until the frame leaves the page. */
 function useToggleKey(isToggle: (event: KeyboardEvent) => boolean, toggle: () => void) {
   useEffect(() => {
@@ -126,6 +161,10 @@ function useToggleKey(isToggle: (event: KeyboardEvent) => boolean, toggle: () =>
 export function Frame({ screen, sidebar, names, dock, isToggle, notice, children }: FrameProps) {
   const [over, setOver] = useState(false);
   const docked = useRef<HTMLDivElement>(null);
+  const wide = useWide(docked);
+  // A wide window has no sidebar over the panes, so widening hides it, and narrowing again
+  // leaves it hidden.
+  if (wide && over) setOver(false);
   const hideOverlay = useStable(() => setOver(false));
   const overlay = useOverlay(over, hideOverlay);
   // A hidden part takes no focus, so the focus moves to the button that brings it back.
@@ -135,13 +174,15 @@ export function Frame({ screen, sidebar, names, dock, isToggle, notice, children
     if (holding) requestAnimationFrame(() => focusShowButton());
   };
   const toggle = useStable(() => {
-    if (docked.current !== null && getComputedStyle(docked.current).display !== "none") {
+    if (wide) {
       if (dock.open) hideDock();
       else dock.onOpen(true);
     } else setOver((now) => !now);
   });
   useToggleKey(isToggle, toggle);
-  const frame = { shown: over || dock.open, toggle, names };
+  // As T3 Code's sidebar state: the docked sidebar in a wide window, the one over the panes in a
+  // narrow one.
+  const frame = { shown: wide ? dock.open : over, toggle, hide: hideDock, names };
   return (
     <FrameContext value={frame}>
       <div data-screen={screen} className="flex h-screen overflow-hidden bg-surface text-ink">

@@ -153,6 +153,8 @@ function PageArea({ state, trouble, ...placed }: PageAreaProps) {
 
 interface PlacedProps {
   readonly more: More;
+  /** The page the tab shows, so a picture of a page since left is dropped. */
+  readonly tab: string;
   readonly onTrouble: () => void;
 }
 
@@ -161,9 +163,9 @@ interface PlacedProps {
  * the still picture of the page, which shows from the More menu's opening until the view is back,
  * and while a pane's edge is dragged.
  */
-function Placed({ more, onTrouble }: PlacedProps) {
+function Placed({ more, tab, onTrouble }: PlacedProps) {
   const area = useRef<HTMLDivElement>(null);
-  const dragStill = useDragStill(use(PaneDragContext)?.dragging === true, onTrouble);
+  const dragStill = useDragStill(use(PaneDragContext)?.dragging === true, tab, onTrouble);
   const { onPlaced: menuPlaced } = more;
   const { onPlaced: dragPlaced } = dragStill;
   const onPlaced = useCallback(() => {
@@ -362,7 +364,7 @@ export function LiveBrowserPane({
         <SaveJobButton state={state} busy={agent || reads || busy} onTrouble={onTrouble} />
         <MoreMenu look={state?.look} more={more} onTrouble={onTrouble} />
       </div>
-      <PageArea state={state} trouble={trouble} more={more} onTrouble={onTrouble} />
+      <PageArea state={state} trouble={trouble} more={more} tab={tab} onTrouble={onTrouble} />
     </section>
   );
 }

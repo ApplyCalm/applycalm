@@ -200,16 +200,19 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const dock = useDock();
   const names = useSidebarNames();
   const [dragging, setDragging] = useState(false);
+  // Around the whole frame, since the sidebar's handles stand the tab down as the agent pane's do.
   return (
-    <Frame
-      screen={screen}
-      sidebar={sidebar}
-      names={names}
-      dock={dock}
-      isToggle={isToggle}
-      notice={errors === undefined || covered ? undefined : <ErrorNotice {...errors} />}
-    >
-      <PaneDragContext value={{ dragging, setDragging }}>{children}</PaneDragContext>
-    </Frame>
+    <PaneDragContext value={{ dragging, setDragging }}>
+      <Frame
+        screen={screen}
+        sidebar={sidebar}
+        names={names}
+        dock={dock}
+        isToggle={isToggle}
+        notice={errors === undefined || covered ? undefined : <ErrorNotice {...errors} />}
+      >
+        {children}
+      </Frame>
+    </PaneDragContext>
   );
 }
