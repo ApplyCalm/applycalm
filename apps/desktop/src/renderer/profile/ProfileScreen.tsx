@@ -1,15 +1,12 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import type { Profile as ProfileData } from "../../shared/profile.ts";
+import { PageAddressContext } from "../frame/page-address.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Profile } from "./Profile.tsx";
 import { ProfilePages } from "./ProfilePages.tsx";
 import { formShowing, profileSaves } from "./saves.ts";
 
 type Loaded = { readonly profile: ProfileData } | { readonly failed: true } | undefined;
-
-const visit = (address: string) => {
-  location.hash = address;
-};
 
 /** My profile as the main process keeps it in the workspace's SQLite file. */
 export function ProfileScreen({
@@ -20,7 +17,8 @@ export function ProfileScreen({
   readonly state: SettingsState;
 }) {
   const [loaded, setLoaded] = useState<Loaded>(undefined);
-  const [form] = useState(() => formShowing(route, () => location.hash));
+  const address = useContext(PageAddressContext);
+  const [form] = useState(() => formShowing(route, address.current));
   useEffect(() => form.shown(), [form]);
   // Root gives each address its own screen, so the profile is read again after each save.
   useEffect(() => {
@@ -51,7 +49,7 @@ export function ProfileScreen({
       path={path}
       state={state}
       profile={loaded.profile}
-      saves={profileSaves(window.applycalm, form.open, visit)}
+      saves={profileSaves(window.applycalm, form.open, address.go)}
     />
   );
 }

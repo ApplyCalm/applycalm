@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import type { SavedAnswer } from "../../shared/answers.ts";
 import type { ApplyCalmBridge } from "../../shared/bridge.ts";
+import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { type AnswerSaves, AnswersPages } from "./AnswersPages.tsx";
 import { SavedAnswers } from "./SavedAnswers.tsx";
@@ -15,10 +16,10 @@ type Bridge = Pick<ApplyCalmBridge, "editSavedAnswer" | "removeSavedAnswer">;
  * marks while this screen shows, so a save that ends after they left and reopened the same form
  * moves nothing.
  */
-function answerSaves(bridge: Bridge, route: string) {
+function answerSaves(bridge: Bridge, route: string, address: PageAddress) {
   let showing = false;
   const back = () => {
-    if (showing && location.hash === `#${route}`) location.hash = "#answers";
+    if (showing && address.current() === `#${route}`) address.go("#answers");
   };
   const saves: AnswerSaves = {
     edit: async (edit) => {
@@ -48,7 +49,8 @@ export function AnswersScreen({
   readonly state: SettingsState;
 }) {
   const [loaded, setLoaded] = useState<Loaded>(undefined);
-  const [saving] = useState(() => answerSaves(window.applycalm, route));
+  const address = useContext(PageAddressContext);
+  const [saving] = useState(() => answerSaves(window.applycalm, route, address));
   useEffect(() => saving.shown(), [saving]);
   // Root gives each address its own screen, so the answers are read again after each save.
   useEffect(() => {

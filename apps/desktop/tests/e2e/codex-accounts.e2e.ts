@@ -122,7 +122,9 @@ async function addDialog(page: Page, say: Say, label: string): Promise<void> {
     .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
     .fill(WORK?.name ?? "");
   await dialog.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
-  await shown(dialog, { state: "hidden" });
+  // The popup takes the account's name once it is added, so it is found as the one dialog that
+  // is not the Settings window.
+  await shown(page.locator("[role=dialog]:not([data-page-window])"), { state: "hidden" });
 }
 
 /** The person's own Codex, with Work running applications: the list, the Use row, Add account. */

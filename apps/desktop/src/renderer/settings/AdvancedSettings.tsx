@@ -33,14 +33,20 @@ function OwnSetupConfirm({
   );
 }
 
+interface AdvancedSettingsProps {
+  readonly state: SettingsState;
+  /** Opens on the warning, as the preview's address for it draws it. */
+  readonly warning?: boolean;
+}
+
 /**
  * Settings' Advanced: whether Codex runs locked, or with the person's own setup, which it turns
  * on only after its warning is confirmed (DEVELOPERS.md).
  */
-export function AdvancedSettings({ state }: { readonly state: SettingsState }) {
+export function AdvancedSettings({ state, warning = false }: AdvancedSettingsProps) {
   const { t } = useTranslation();
   const enabled = state.settings.ownSetup === true;
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState(warning);
   const turn = confirming ? undefined : (
     <Button
       size="small"

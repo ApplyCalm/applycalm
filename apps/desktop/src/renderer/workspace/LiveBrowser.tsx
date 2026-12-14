@@ -5,6 +5,7 @@ import { Button, FOCUS, IconButton } from "@applycalm/ui";
 import { Schema } from "effect";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
 import { CoveredContext } from "../frame/covered.ts";
+import { PageAddressContext } from "../frame/page-address.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
@@ -235,6 +236,7 @@ function useSaveJob(onTrouble: () => void): {
   readonly save: () => void;
 } {
   const [saving, setSaving] = useState(false);
+  const address = use(PageAddressContext);
   const inFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -247,12 +249,12 @@ function useSaveJob(onTrouble: () => void): {
     if (inFlight.current) return;
     inFlight.current = true;
     setSaving(true);
-    const from = location.hash;
+    const from = address.current();
     void (async () => {
       try {
         const result = await window.applycalm.saveTabJob();
-        if (!mounted.current || location.hash !== from) return;
-        if (result.kind === "started") location.hash = `workspace/${result.application}`;
+        if (!mounted.current || address.current() !== from) return;
+        if (result.kind === "started") address.go(`#workspace/${result.application}`);
       } catch {
         onTrouble();
       } finally {
@@ -260,7 +262,7 @@ function useSaveJob(onTrouble: () => void): {
         if (mounted.current) setSaving(false);
       }
     })();
-  }, [onTrouble]);
+  }, [address, onTrouble]);
   return { saving, save };
 }
 

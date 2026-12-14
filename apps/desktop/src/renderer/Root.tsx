@@ -1,5 +1,5 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { directionOf, type Settings } from "../shared/settings.ts";
 import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
@@ -7,12 +7,15 @@ import { ImportScreen } from "./cv-import/ImportScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
 import { CoveredContext } from "./frame/covered.ts";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
+import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
 import { useErrors } from "./frame/use-errors.ts";
 import { usePerson } from "./frame/use-person.ts";
 import { useWorkingOn } from "./frame/use-working-on.ts";
 import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
+import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
+import { DataSettings } from "./settings/DataSettings.tsx";
 import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
 import { providerInRoute } from "./settings/providers/provider-route.ts";
 import { isSettings, sectionInRoute } from "./settings/sections.ts";
@@ -33,6 +36,9 @@ const PREVIEW = "#preview/";
 function currentRoute(): string {
   return location.hash.slice(1);
 }
+
+/** The address of `route` as `location.hash` reads it, which is "" for the first page. */
+const hashOf = (route: string): string => (route === "" ? "" : `#${route}`);
 
 /** The application a Workspace address opens, such as "12" in "workspace/12". */
 const openedIn = (route: string): string | undefined => /^workspace\/(\d{1,9})$/.exec(route)?.[1];
@@ -62,6 +68,8 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
         state={state}
         providers={<LiveProviders state={state} selected={id} selectedAccount={account} />}
         sites={<LiveSites />}
+        data={<DataSettings actions={window.applycalm} />}
+        advanced={<AdvancedSettings state={state} />}
       />
     </SettingsWindow>
   );
@@ -99,23 +107,43 @@ function LiveFrame({ children }: { readonly children: ReactNode }) {
 }
 
 /**
+ * The page Settings opened over, which stays drawn behind it, and the address that page reads and
+ * moves: under Settings a save that ends moves the page behind, which Close then goes back to.
+ */
+function useBehind() {
+  const [behind, setBehind] = useState(() => (isSettings(currentRoute()) ? "" : currentRoute()));
+  const kept = useRef(behind);
+  const [keep] = useState(() => (next: string) => {
+    kept.current = next;
+    setBehind(next);
+  });
+  const [address] = useState<PageAddress>(() => ({
+    current: () => (isSettings(currentRoute()) ? hashOf(kept.current) : location.hash),
+    go: (next) => {
+      if (isSettings(currentRoute())) keep(next.replace(/^#/, ""));
+      else location.hash = next;
+    },
+  }));
+  return { behind, keep, address };
+}
+
+/**
  * The app's page for the address, or a preview page of the design when the address starts with
  * #preview/ (DESIGN.md step 4).
  */
 export function Root({ initial, setAside }: RootProps) {
   const state = useSettings(initial);
   const [route, setRoute] = useState(currentRoute);
-  // The page Settings opened over, which stays drawn behind it.
-  const [behind, setBehind] = useState(() => (isSettings(currentRoute()) ? "" : currentRoute()));
+  const { behind, keep, address } = useBehind();
   useEffect(() => {
     const follow = () => {
       const next = currentRoute();
       setRoute(next);
-      if (!isSettings(next)) setBehind(next);
+      if (!isSettings(next)) keep(next);
     };
     addEventListener("hashchange", follow);
     return () => removeEventListener("hashchange", follow);
-  }, []);
+  }, [keep]);
   const settings = isSettings(route);
   const page = settings ? behind : route;
   // Files dropped on a row wait for the page they open, and go once the page shows another.
@@ -128,7 +156,9 @@ export function Root({ initial, setAside }: RootProps) {
       ) : (
         <LiveFrame>
           <CoveredContext value={settings}>
-            <AppPage route={page} state={state} />
+            <PageAddressContext value={address}>
+              <AppPage route={page} state={state} />
+            </PageAddressContext>
           </CoveredContext>
           {settings ? (
             <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />

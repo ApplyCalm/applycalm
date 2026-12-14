@@ -20,7 +20,7 @@ import {
   heldOrComposing,
   NEW_APPLICATION,
   onMac,
-  popupOpen,
+  popupOverApp,
   withShortcut,
 } from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -101,7 +101,7 @@ function Person({ state }: { readonly state: SettingsState }) {
 function useNewApplicationKeys(open: () => void): void {
   useEffect(() => {
     const press = (event: KeyboardEvent): void => {
-      if (heldOrComposing(event) || !asksNewApplication(event, onMac()) || popupOpen()) return;
+      if (heldOrComposing(event) || !asksNewApplication(event, onMac()) || popupOverApp()) return;
       event.preventDefault();
       open();
     };

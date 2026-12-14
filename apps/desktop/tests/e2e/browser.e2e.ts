@@ -131,28 +131,37 @@ void test(
   },
 );
 
-void test("the tab keeps its page while the person visits Settings", LIMIT, async () => {
-  const app = await startApp(freshFolder("browser-return"), {
-    language: "en",
-    appearance: "light",
+// Saved answers takes the page's place, so the pane is drawn again on the way back. Settings
+// lies over the page and leaves the pane drawn behind it.
+const VISITS = [
+  { name: "Saved answers", to: "answers", sign: "No saved answers yet", panes: 0 },
+  { name: "Settings", to: "settings/general", sign: "Language", panes: 1 },
+] as const;
+
+for (const visit of VISITS)
+  void test(`the tab keeps its page while the person visits ${visit.name}`, LIMIT, async () => {
+    const app = await startApp(freshFolder(`browser-return-${visit.to.replace("/", "-")}`), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await openForm(app);
+      await app.page.evaluate((to) => {
+        location.hash = to;
+      }, visit.to);
+      await shown(app.page.getByText(visit.sign, { exact: true }).first());
+      assert.equal(await app.page.locator("[data-part=browser]").count(), visit.panes);
+      await app.page.evaluate(() => {
+        location.hash = "workspace";
+      });
+      await shown(app.page.getByRole("button", { name: TITLE }));
+      const address = app.page.getByRole("textbox", { name: "Address" });
+      assert.equal(await address.inputValue(), forms.pageUrl("greenhouse"));
+      assert.equal(await app.page.getByText("No page open").count(), 0);
+    } finally {
+      await app.close();
+    }
   });
-  try {
-    await openForm(app);
-    await app.page.evaluate(() => {
-      location.hash = "settings/general";
-    });
-    await shown(app.page.getByRole("radiogroup", { name: "Language" }));
-    await app.page.evaluate(() => {
-      location.hash = "workspace";
-    });
-    await shown(app.page.getByRole("button", { name: TITLE }));
-    const address = app.page.getByRole("textbox", { name: "Address" });
-    assert.equal(await address.inputValue(), forms.pageUrl("greenhouse"));
-    assert.equal(await app.page.getByText("No page open").count(), 0);
-  } finally {
-    await app.close();
-  }
-});
 
 void test(
   "what does nothing yet is off: the message box's Send, and closing or adding a tab",

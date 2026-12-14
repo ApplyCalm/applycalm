@@ -15,7 +15,9 @@ import type { SettingsState } from "../use-settings.ts";
 import { NewWorkspace } from "../workspace/NewWorkspace.tsx";
 import { Workspace } from "../workspace/Workspace.tsx";
 import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data.ts";
+import { AdvancedSettings } from "../settings/AdvancedSettings.tsx";
 import { Sites } from "../settings/BrowserSettings.tsx";
+import { type DataActions, DataSettings } from "../settings/DataSettings.tsx";
 import { sectionInRoute } from "../settings/sections.ts";
 import { SettingsContent } from "../settings/SettingsContent.tsx";
 import { SettingsWindow } from "../settings/SettingsWindow.tsx";
@@ -159,6 +161,19 @@ function PreviewApplications({ route, path, state }: MadeUpProps) {
 
 const keep = (): void => undefined;
 
+/** Your data's buttons in the preview: the export is cancelled and nothing is copied. */
+const MADE_UP_DATA: DataActions = {
+  exportWorkspace: () => Promise.resolve({ kind: "cancelled" }),
+  copyDiagnostics: () => Promise.resolve(""),
+};
+
+/** The person's settings as they are, with a choice that saves nothing. */
+const unsaved = (state: SettingsState): SettingsState => ({
+  ...state,
+  choose: keep,
+  saveWith: () => Promise.resolve(false),
+});
+
 /**
  * Settings on made-up data, over the page of a new application. A first run's has no provider
  * set up and no confirmed site.
@@ -185,6 +200,10 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
           state={state}
           providers={<PreviewProviders route={route} first={first} />}
           sites={sites}
+          data={<DataSettings actions={MADE_UP_DATA} />}
+          advanced={
+            <AdvancedSettings state={unsaved(state)} warning={route.endsWith("/warning")} />
+          }
         />
       </SettingsWindow>
     </>
