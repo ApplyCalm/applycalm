@@ -125,12 +125,12 @@ void test(
       await shown(app.page.locator("[data-overlay]"));
       const faults = [...(await measure(app.page))];
       await app.page.locator("[data-overlay] [data-part=person]").click();
-      await shown(app.page.getByRole("menu"));
+      await shown(app.page.locator("[data-part=picker]"));
       faults.push(...(await measure(app.page)));
       await app.page.keyboard.press("Escape");
       await app.page.keyboard.press("Escape");
       await app.page.locator("[data-part=status]").click();
-      await shown(app.page.getByRole("menu"));
+      await shown(app.page.locator("[data-part=picker]"));
       faults.push(...(await measure(app.page)));
       assert.deepEqual(faults, []);
     } finally {
@@ -138,6 +138,20 @@ void test(
     }
   },
 );
+
+/** A list that keeps a choice in each of its groups holds several at once, as the person's menu does. */
+function plantChoices(): void {
+  const choices = document.body.appendChild(document.createElement("div"));
+  choices.setAttribute("role", "listbox");
+  choices.setAttribute("aria-multiselectable", "true");
+  choices.setAttribute("aria-label", "Kestrel choices");
+  for (const words of ["Orchard Lane", "Wrenfield"]) {
+    const choice = choices.appendChild(document.createElement("div"));
+    choice.setAttribute("role", "option");
+    choice.setAttribute("aria-selected", "true");
+    choice.textContent = words;
+  }
+}
 
 function plantFaults(): void {
   const pane = document.querySelector("[data-part=agent]") ?? document.body;
@@ -204,6 +218,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
     await setPageSize(app.page, SIZES[0]);
     await openScreen(app.page, "workspace");
     await app.page.evaluate(plantFaults);
+    await app.page.evaluate(plantChoices);
     await app.page.evaluate(plantFaintFields);
     await app.page.evaluate(() => fetch("./missing.js").then(() => undefined));
     for (const name of layeredFields)
@@ -235,6 +250,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
         faults.some((fault) => pattern.test(fault)),
         `${pattern} in\n${faults.join("\n")}`,
       );
+    assert.ok(!faults.some((fault) => fault.includes("Kestrel choices")), faults.join("\n"));
   } finally {
     await app.close();
   }
@@ -248,13 +264,36 @@ void test("an empty field the person's menu covers is weighed by the pass", LIMI
     await app.page.locator("[data-part=sidebar-button]").click();
     await shown(app.page.locator("[data-overlay]"));
     await app.page.locator("[data-overlay] [data-part=person]").click();
-    await shown(app.page.getByRole("menu"));
-    assert.ok(await app.page.evaluate(liesOver, ["[role=menu]", "#composer"] as const));
+    await shown(app.page.locator("[data-part=picker]"));
+    assert.ok(await app.page.evaluate(liesOver, ["[data-part=picker]", "#composer"] as const));
     assert.deepEqual(await measure(app.page), []);
     const box = app.page.locator("#composer");
     await box.evaluate((field) => field.style.setProperty("color", "#e6e6e6"));
     const faint = /^Text under 4\.5 to 1: #composer is rgb\(230, 230, 230\) on rgb\([^\n]*$/;
     assert.match((await measure(app.page)).join("\n"), faint);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("words a sheet covers stay hidden when the page is inert", LIMIT, async () => {
+  const app = await startApp(freshFolder("measured-inert"), ENGLISH);
+  try {
+    await setPageSize(app.page, SIZES[0]);
+    await openScreen(app.page, "workspace");
+    // A sheet over the page's words, as the sidebar is in a narrow window, and all of it inert, as
+    // the page is behind an open dropdown (Question 82).
+    await app.page.evaluate(() => {
+      const sheet = document.createElement("div");
+      sheet.textContent = "Harrow sheet ".repeat(60);
+      sheet.style.cssText =
+        "position: fixed; inset: 0 auto 0 0; width: 40vw; z-index: 20; font-size: 14px; " +
+        "color: rgb(51, 51, 51); background: rgb(247, 246, 242);";
+      document.body.firstElementChild?.append(sheet);
+      for (const part of document.body.children) if (part instanceof HTMLElement) part.inert = true;
+    });
+    const faults = await measure(app.page);
+    assert.ok(!faults.some((fault) => fault.includes("Harrow sheet")), faults.join("\n"));
   } finally {
     await app.close();
   }

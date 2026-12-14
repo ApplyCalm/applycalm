@@ -54,62 +54,65 @@ export interface Structure {
  * screen readers alone sits in a 1 px box that clips it, so none of it is left.
  */
 export function textRuns(): TextRun[] {
-  const runs: TextRun[] = [];
-  const owners = new Map<Element, number>();
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    const text = node.textContent?.trim() ?? "";
-    const owner = node.parentElement;
-    if (text === "" || owner === null || !owner.checkVisibility()) continue;
-    let view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-    for (let box: Element | null = owner; box !== null; box = box.parentElement) {
-      if (getComputedStyle(box).overflow === "visible") continue;
-      const edge = box.getBoundingClientRect();
-      view = {
-        left: Math.max(view.left, edge.left),
-        top: Math.max(view.top, edge.top),
-        right: Math.min(view.right, edge.right),
-        bottom: Math.min(view.bottom, edge.bottom),
-      };
-    }
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const boxes = [...range.getClientRects()]
-      .map((r) => ({
-        x: Math.max(r.left, view.left),
-        y: Math.max(r.top, view.top),
-        width: Math.min(r.right, view.right) - Math.max(r.left, view.left),
-        height: Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top),
-      }))
-      .filter((box) => box.width > 0 && box.height > 0);
-    const first = boxes[0];
-    if (first === undefined) continue;
-    // Text under an element with a background of its own, such as a menu, cannot be seen.
-    let hidden = false;
-    const middle = { x: first.x + first.width / 2, y: first.y + first.height / 2 };
-    for (
-      let at = document.elementFromPoint(middle.x, middle.y);
-      at !== null;
-      at = at.parentElement
-    ) {
-      if (at.contains(owner)) break;
-      const fill = getComputedStyle(at).backgroundColor;
-      hidden = fill !== "rgba(0, 0, 0, 0)" && fill !== "transparent";
-      if (hidden) break;
-    }
-    if (hidden) continue;
-    if (!owners.has(owner)) owners.set(owner, owners.size);
-    const style = getComputedStyle(owner);
-    runs.push({
-      text,
-      size: Number.parseFloat(style.fontSize),
-      owner: owners.get(owner) ?? -1,
-      boxes,
-      weight: Number.parseFloat(style.fontWeight),
-      heavyAllowed: owner.closest('[data-part="page"], [data-part="agent"] h1') !== null,
-    });
+  // A hit test passes through an inert part, but the part still covers what lies under it, as the
+  // sidebar covers the page behind an open dropdown. Each is lifted while the words are read.
+  const inert = [...document.querySelectorAll<HTMLElement>("[inert]")];
+  for (const part of inert) part.inert = false;
+  try {
+    return readRuns();
+  } finally {
+    for (const part of inert) part.inert = true;
   }
-  return runs;
+  function readRuns(): TextRun[] {
+    const runs: TextRun[] = [];
+    const owners = new Map<Element, number>();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const text = node.textContent?.trim() ?? "";
+      const owner = node.parentElement;
+      if (text === "" || owner === null || !owner.checkVisibility()) continue;
+      let view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+      for (let box: Element | null = owner; box !== null; box = box.parentElement) {
+        if (getComputedStyle(box).overflow === "visible") continue;
+        const edge = box.getBoundingClientRect();
+        view = {
+          left: Math.max(view.left, edge.left),
+          top: Math.max(view.top, edge.top),
+          right: Math.min(view.right, edge.right),
+          bottom: Math.min(view.bottom, edge.bottom),
+        };
+      }
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const boxes = [...range.getClientRects()]
+        .map((r) => ({
+          x: Math.max(r.left, view.left),
+          y: Math.max(r.top, view.top),
+          width: Math.min(r.right, view.right) - Math.max(r.left, view.left),
+          height: Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top),
+        }))
+        .filter((box) => box.width > 0 && box.height > 0);
+      const first = boxes[0];
+      if (first === undefined) continue;
+      // Text under an element with a background of its own, such as a menu, cannot be seen.
+      let at = document.elementFromPoint(first.x + first.width / 2, first.y + first.height / 2);
+      const clear = /^(rgba\(0, 0, 0, 0\)|transparent)$/;
+      while (at !== null && !at.contains(owner) && clear.test(getComputedStyle(at).backgroundColor))
+        at = at.parentElement;
+      if (at !== null && !at.contains(owner)) continue;
+      if (!owners.has(owner)) owners.set(owner, owners.size);
+      const style = getComputedStyle(owner);
+      runs.push({
+        text,
+        size: Number.parseFloat(style.fontSize),
+        owner: owners.get(owner) ?? -1,
+        boxes,
+        weight: Number.parseFloat(style.fontWeight),
+        heavyAllowed: owner.closest('[data-part="page"], [data-part="agent"] h1') !== null,
+      });
+    }
+    return runs;
+  }
 }
 
 /** Headings, current entries, form labels, the navigation and the places of the marked parts. */
@@ -117,9 +120,10 @@ export function structure(): Structure {
   const headings = [...document.querySelectorAll("h1, h2, h3, h4, h5, h6")]
     .filter((heading) => heading.checkVisibility())
     .map((heading) => Number(heading.tagName.slice(1)));
-  const groups = [
-    ...document.querySelectorAll("nav, ul, [role=tablist], [role=menu], [role=listbox]"),
-  ];
+  // A list that lets several be chosen, as the person's menu with a choice in each group, holds
+  // several current entries by design.
+  const lists = "[role=listbox]:not([aria-multiselectable=true])";
+  const groups = [...document.querySelectorAll(`nav, ul, [role=tablist], [role=menu], ${lists}`)];
   const current = "[aria-current]:not([aria-current=false]), [aria-selected=true]";
   const crowded = groups
     .filter((group) => group.checkVisibility() && group.querySelectorAll(current).length > 1)

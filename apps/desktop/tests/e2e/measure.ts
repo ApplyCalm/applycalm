@@ -213,15 +213,44 @@ declare global {
   }
 }
 
+type AxeRun = Awaited<ReturnType<Axe["run"]>>;
+
+/**
+ * What axe-core finds for WCAG 2.2 A and AA. axe skips an inert part, yet the part still shows, as
+ * the page behind an open dropdown does, so its colours are read again with each part lifted.
+ */
+async function axeRun(): Promise<AxeRun> {
+  const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+  // Base UI's focus guards are hidden from screen readers and pass the focus on at once.
+  const context = { exclude: [["[data-base-ui-focus-guard]"]] };
+  const result = await window.axe.run(context, { runOnly: { type: "tag", values: tags } });
+  const inert = [...document.querySelectorAll<HTMLElement>("[inert]")];
+  if (inert.length === 0) return result;
+  for (const part of inert) part.inert = false;
+  try {
+    const only = { runOnly: { type: "rule", values: ["color-contrast"] } };
+    const seen = await window.axe.run(context, only);
+    return {
+      violations: [
+        ...result.violations.filter((rule) => rule.id !== "color-contrast"),
+        ...seen.violations,
+      ],
+      incomplete: [
+        ...result.incomplete.filter((rule) => rule.id !== "color-contrast"),
+        ...seen.incomplete,
+      ],
+    };
+  } finally {
+    for (const part of inert) part.inert = true;
+  }
+}
+
 /** Every finding of axe-core for WCAG 2.2 A and AA, including what it could not decide. */
 export async function axeFindings(page: Page): Promise<AxeResult> {
   if (!(await page.evaluate(() => "axe" in window)))
     await page.addScriptTag({ url: "./axe.min.js" });
-  return page.evaluate(async () => {
-    const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
-    // Base UI's focus guards are hidden from screen readers and pass the focus on at once.
-    const context = { exclude: [["[data-base-ui-focus-guard]"]] };
-    const result = await window.axe.run(context, { runOnly: { type: "tag", values: tags } });
+  const found = await page.evaluate(axeRun);
+  return page.evaluate((result) => {
     // Text an open menu or the sidebar covers cannot be seen, so axe cannot weigh its colours
     // (bgOverlap). The text on top is measured, and so is text that shows through. Short text
     // is measured by unjudgedFaults.
@@ -247,7 +276,8 @@ export async function axeFindings(page: Page): Promise<AxeResult> {
           if (fields.length !== 1 || field === undefined) return true;
           const box = field.getBoundingClientRect();
           const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-          const menu = top?.closest("[role=menu]") ?? null;
+          // A picker's list lies over the page as a menu does.
+          const menu = top?.closest("[role=menu], [data-part=picker]") ?? null;
           if (menu === null || menu.contains(field)) return true;
           unjudged.push(selector);
           return false;
@@ -263,7 +293,7 @@ export async function axeFindings(page: Page): Promise<AxeResult> {
       targets: rule.nodes.map((node) => node.target.join(" ")),
     }));
     return { findings, unjudged };
-  });
+  }, found);
 }
 
 /** Every fault of the measured pass on the page as it is now, plus its parts for mirror checks. */
