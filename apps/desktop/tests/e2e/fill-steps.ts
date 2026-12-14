@@ -16,12 +16,18 @@ const TAILOR_TURN = {
   ],
 };
 
-const named = (role: string, name: string) => ({ refOf: { role, name } });
+/** The element of `role` the latest read names `name`, or the `nth` of that role and name. */
+const named = (role: string, name: string, nth = 0) => ({
+  refOf: { role, name, ...(nth === 0 ? {} : { nth }) },
+});
 export const read = { name: "ac_browser_snapshot", arguments: {} };
 const act = (action: object) => ({ name: "ac_browser_act", arguments: { action } });
 /** Types `text` into the textbox the latest read names `name`. */
-export const type = (name: string, text: unknown) =>
-  act({ kind: "type", ref: named("textbox", name), text });
+export const type = (name: string, text: unknown, nth = 0) =>
+  act({ kind: "type", ref: named("textbox", name, nth), text });
+/** Checks the radio the latest read names `name`, or the `nth` of that name. */
+export const tick = (name: string, nth = 0) =>
+  act({ kind: "check", ref: named("radio", name, nth), checked: true });
 export const upload = (name: string, path: string) =>
   act({ kind: "upload", ref: named("button", name), path });
 /** Clicks the element the latest read names `name`, a button unless `role` says otherwise. */

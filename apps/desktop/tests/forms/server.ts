@@ -75,6 +75,7 @@ const PAGES = {
   "person-fields-frame": {},
   "person-values": { action: "/applications" },
   "frame-forms": { action: "/applications" },
+  "repeated-fields": { action: "/applications" },
   "stops-nothing": { action: "/applications" },
   "choice-posts-unanswered": { action: "/unanswered" },
   "choice-posts-never": { action: "/never" },

@@ -50,28 +50,50 @@ const applicationOf = (id: number) =>
     return rows[0]?.application;
   });
 
+// A label's mark of a required or an optional field, and its stops, are no part of its question.
+const MARKS = /\((?:required|optional|مطلوب|اختياري)\)|[*:?؟.!]/giu;
+
+/** A question or a field's label as the two are compared, without marks, case or extra spaces. */
+const askedOf = (label: string) => plainOf(label.replace(MARKS, " "));
+
+/** A field the agent filled: its name, the named groups around it, and its value. */
+interface Filled {
+  readonly field: string;
+  readonly value: string;
+  readonly groups?: readonly string[];
+  /** How many fields of its role, name and groups came before it on the page. */
+  readonly nth?: number;
+}
+
 /**
- * Where `value` came from, for run `id`'s application: the person's answer on one of its cards,
- * an answer they saved, a fact of the profile, or none of these.
+ * Where a filled value came from, for run `id`'s application: the person's answer on one of its
+ * cards, an answer they saved to the question the field or a group around it asks, a fact of the
+ * profile, or none of these.
  */
-const sourceOf = (id: number, value: string) =>
+const sourceOf = (id: number, { field, value, groups = [] }: Filled) =>
   Effect.gen(function* () {
     const plain = plainOf(value);
     const application = yield* applicationOf(id);
     const given = application === undefined ? [] : yield* givenAnswers(application);
     if (given.some(({ answer }) => plainOf(answer) === plain)) return "answered";
-    if ((yield* savedAnswers).some(({ answer }) => plainOf(answer) === plain)) return "saved";
+    const asks = new Set([field, ...groups].map(askedOf));
+    const saved = yield* savedAnswers;
+    const fits = ({ question, answer }: (typeof saved)[number]) =>
+      plainOf(answer) === plain && asks.has(askedOf(question));
+    if (saved.some(fits)) return "saved";
     return (yield* profileFacts).has(plain) ? "profile" : "other";
   });
 
-/** Keeps that run `id`'s agent filled the field `field` with `value`, and where it came from. */
-export const keepFilled = (
-  id: number,
-  { field, value }: { readonly field: string; readonly value: string },
-) =>
+/** Keeps that run `id`'s agent filled a field, where it stands on the page, and where its value came from. */
+export const keepFilled = (id: number, filled: Filled) =>
   Effect.gen(function* () {
-    const from = yield* sourceOf(id, value);
-    yield* keep(id, (at) => ({ kind: "filled", field, from, at }));
+    const { field, groups = [], nth = 0 } = filled;
+    const from = yield* sourceOf(id, filled);
+    const place = {
+      ...(groups.length === 0 ? {} : { groups }),
+      ...(nth > 0 ? { nth } : {}),
+    };
+    yield* keep(id, (at) => ({ kind: "filled", field, ...place, from, at }));
   });
 
 /** Keeps that run `id`'s agent attached `file`, of the application's folder, to the field `field`. */

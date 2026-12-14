@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- A made-up application form whose fields share names: two schools under Education, and a Yes
+     in each of two questions. The company, the job and the questions are invented. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Job Application for Support Engineer at Orchard Lane</title>
+    <style>
+      body {
+        font: 16px system-ui;
+        margin: 24px auto;
+        max-width: 720px;
+      }
+      .field {
+        display: block;
+        margin: 16px 0;
+      }
+      .field input[type="text"],
+      .field input[type="file"] {
+        display: block;
+        margin-top: 4px;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Support Engineer</h1>
+    <form id="application-form" method="post" action="/applications" enctype="multipart/form-data">
+      <label class="field" for="first_name">
+        First name
+        <input id="first_name" name="first_name" type="text" />
+      </label>
+      <fieldset>
+        <legend>Education</legend>
+        <label class="field" for="school_1">
+          School
+          <input id="school_1" name="school_1" type="text" />
+        </label>
+        <label class="field" for="school_2">
+          School
+          <input id="school_2" name="school_2" type="text" />
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Do you need a visa to work in the UK?</legend>
+        <label><input id="visa_yes" name="visa" type="radio" value="yes" /> Yes</label>
+        <label><input id="visa_no" name="visa" type="radio" value="no" /> No</label>
+      </fieldset>
+      <fieldset>
+        <legend>Are you over 18?</legend>
+        <label><input id="adult_yes" name="adult" type="radio" value="yes" /> Yes</label>
+        <label><input id="adult_no" name="adult" type="radio" value="no" /> No</label>
+      </fieldset>
+      <label class="field" for="resume">
+        Resume/CV
+        <input id="resume" name="resume" type="file" accept=".pdf" />
+      </label>
+      <button type="submit">Submit application</button>
+    </form>
+  </body>
+</html>

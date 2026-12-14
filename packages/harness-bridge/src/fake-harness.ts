@@ -41,7 +41,14 @@ export interface FakeEnd {
 // known only once read.
 const Acting = Schema.Struct({ action: Schema.Record(Schema.String, Schema.Unknown) });
 const Moving = Schema.Struct({ target: Schema.Record(Schema.String, Schema.Unknown) });
-const RefOf = Schema.Struct({ refOf: Schema.Struct({ role: Schema.String, name: Schema.String }) });
+const RefOf = Schema.Struct({
+  refOf: Schema.Struct({
+    role: Schema.String,
+    name: Schema.String,
+    /** Which of the elements of that role and name, the first 0, as a form repeats a label. */
+    nth: Schema.optionalKey(Schema.Int),
+  }),
+});
 const asActing = Schema.decodeUnknownOption(Acting);
 const asMoving = Schema.decodeUnknownOption(Moving);
 const asRefOf = Schema.decodeUnknownOption(RefOf);
@@ -51,12 +58,14 @@ const treeOf = Schema.decodeUnknownOption(
   }),
 );
 
-/** The ref `tree` shows for the element `ref` names by `{ refOf: { role, name } }`, if it names one. */
+/** The ref `tree` shows for the element `ref` names by `{ refOf: { role, name, nth } }`, if it names one. */
 function refIn(ref: unknown, tree: string): string | undefined {
   const named = asRefOf(ref);
   if (Option.isNone(named)) return undefined;
-  const { role, name } = named.value.refOf;
-  const found = [...elementsOf(tree)].find(([, seen]) => seen.role === role && seen.name === name);
+  const { role, name, nth = 0 } = named.value.refOf;
+  const found = [...elementsOf(tree)].filter(
+    ([, seen]) => seen.role === role && seen.name === name,
+  )[nth];
   if (found === undefined)
     throw new Error(`The latest read shows no ${role} ${JSON.stringify(name)}`);
   return found[0];

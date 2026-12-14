@@ -69,3 +69,10 @@ export const attached: FeedEvent = {
   file: "resume.pdf",
   at: at(9),
 };
+/** The person's Approve CV, which saved the tailored CV as the file the fill attaches. */
+export const approval: FeedEvent = {
+  kind: "tailorApproved",
+  kept: [],
+  file: "resume.pdf",
+  at: at(1),
+};

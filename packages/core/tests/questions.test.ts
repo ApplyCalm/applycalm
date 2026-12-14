@@ -297,7 +297,7 @@ void test("a run that ended asks nothing", () =>
     assert.deepEqual(await inStore(folder, waitingQuestions(application)), []);
   }));
 
-void test("a field filled with the person's answer counts as answered, and with a saved answer as saved", () =>
+void test("a field filled with the person's answer counts as answered, and with a saved answer as saved where it asks that question", () =>
   inFolder(async (folder) => {
     const first = await asking(folder, { question: START }, { question: WHY });
     await replySaving(folder, first.application, 1, "From 1 March");
@@ -313,11 +313,16 @@ void test("a field filled with the person's answer counts as answered, and with 
       { kind: "filled", field: "Start date", from: "answered", at },
       { kind: "filled", field: "Why Kestrel Maps?", from: "answered", at },
     ]);
+    // A field whose name is not the saved answer's question takes no credit for it (finding 15).
     const second = await asking(folder);
-    const value = { field: "Start date", value: "from 1 march" };
-    await atTime(folder, NOW + MINUTE, keepFilled(second.fill, value));
-    assert.deepEqual(await lastEvents(folder, second.application, 1), [
-      { kind: "filled", field: "Start date", from: "saved", at },
+    const values = [
+      { field: "Start date", value: "from 1 march" },
+      { field: `${START} *`, value: "from 1 march" },
+    ];
+    for (const value of values) await atTime(folder, NOW + MINUTE, keepFilled(second.fill, value));
+    assert.deepEqual(await lastEvents(folder, second.application, 2), [
+      { kind: "filled", field: "Start date", from: "other", at },
+      { kind: "filled", field: `${START} *`, from: "saved", at },
     ]);
   }));
 
