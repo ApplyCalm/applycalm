@@ -77,7 +77,8 @@ export function plantEndlessFonts(): void {
 /**
  * Buttons and boxes' labels, each with the cursor it shows under the pointer: the arrow, the arrow
  * switched off, the hand switched off, the hand only at rest, the hand only under the pointer, the
- * arrow on the words that tick a box, and the arrow and the hand on the words of a box switched off.
+ * arrow on the words that tick a box, and the arrow and the hand on the words of a box switched off,
+ * natively or by its attributes.
  */
 export function plantArrowButtons(): void {
   const row = document.createElement("div");
@@ -105,16 +106,18 @@ export function plantArrowButtons(): void {
     button.className = name;
   }
   const boxes = [
-    ["Fern Hollow", "default", false],
-    ["Aspen Way", "default", true],
-    ["Cedar Close", "pointer", true],
+    ["Fern Hollow", "default", ""],
+    ["Aspen Way", "default", "disabled"],
+    ["Cedar Close", "pointer", "disabled"],
+    ["Hazel Bank", "default", "aria-disabled"],
+    ["Rowan Rise", "pointer", "data-disabled"],
   ] as const;
   for (const [at, [words, cursor, off]] of boxes.entries()) {
     const box = row.appendChild(document.createElement("input"));
     box.type = "checkbox";
     box.id = `planted-box-${at}`;
     box.hidden = true;
-    box.disabled = off;
+    if (off !== "") box.setAttribute(off, off === "aria-disabled" ? "true" : "");
     const label = row.appendChild(document.createElement("label"));
     label.htmlFor = box.id;
     label.textContent = words;

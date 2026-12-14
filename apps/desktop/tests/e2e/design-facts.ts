@@ -184,9 +184,9 @@ export function pageTools(): PageTools {
       ? element.control
       : null;
   const ticks = (element: Element) => box(element) !== null;
+  const switchedOff = ':disabled, [aria-disabled="true"], [data-disabled]';
   const off = (element: Element) =>
-    element.matches(':disabled, [aria-disabled="true"], [data-disabled]') ||
-    (box(element)?.matches(":disabled") ?? false);
+    element.matches(switchedOff) || (box(element)?.matches(switchedOff) ?? false);
   return { set, pieces, ticks, off };
 }
 
