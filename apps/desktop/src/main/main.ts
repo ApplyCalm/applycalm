@@ -55,6 +55,7 @@ import { readSettings, settingsKeeper } from "./settings-store.ts";
 import { testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { windowPlace } from "./window-keep.ts";
+import { SMALLEST } from "./window-place.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -169,7 +170,10 @@ function reveal(window: BrowserWindow, maximized = false): void {
 async function openWindow(): Promise<BrowserWindow> {
   const place = await windowPlace(join(app.getPath("userData"), "window.json"));
   const window = new BrowserWindow({
-    ...place.bounds,
+    // The smallest size is the page's (DESIGN.md), and Electron adds the frame around it.
+    useContentSize: true,
+    minWidth: SMALLEST.width,
+    minHeight: SMALLEST.height,
     show: false,
     webPreferences: {
       preload: join(here, "preload.cjs"),
@@ -182,7 +186,7 @@ async function openWindow(): Promise<BrowserWindow> {
     },
   });
   lockDown(window);
-  stops.push(place.keep(window));
+  place.keep(window);
   window.once("ready-to-show", () => reveal(window, place.maximized));
   app.on("second-instance", () => {
     if (window.isMinimized()) window.restore();

@@ -1,7 +1,8 @@
 // Where the window stood when the app last closed, so it opens there again, as T3 Code's
 // DesktopWindow keeps its main window's bounds. A place is the window's frame on the screen.
-import { readFile, rename } from "node:fs/promises";
-import { writePrivateFile } from "@applycalm/core/private-file";
+import { renameSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { writePrivateFileSync } from "@applycalm/core/private-file";
 import { Option, Schema } from "effect";
 import { isMissing } from "./file-errors.ts";
 
@@ -36,13 +37,22 @@ const fitsOn = (window: Bounds, display: Bounds): boolean =>
   window.x + window.width <= display.x + display.width + EDGE_PX &&
   window.y + window.height <= display.y + display.height + EDGE_PX;
 
-/** The window's bounds as it opens: its saved place while that fits a display, else the usual size. */
-export function openingBounds(
-  saved: Place | undefined,
-  displays: readonly Bounds[],
-): Bounds | typeof USUAL {
-  if (saved === undefined || !displays.some((display) => fitsOn(saved, display))) return USUAL;
-  return { x: saved.x, y: saved.y, width: saved.width, height: saved.height };
+export interface Opening {
+  /** Where the window opens: its kept place while that fits a display, else the usual size. */
+  readonly bounds: Bounds | typeof USUAL;
+  /** Whether it opens maximized, as it was when the app last closed, on any display. */
+  readonly maximized: boolean;
+  /** Whether a change is kept at once. A kept place that fits no display waits for the window to change. */
+  readonly keeping: boolean;
+}
+
+/** How the window opens from its kept place, as T3 Code's `resolveInitialMainWindowBounds`. */
+export function opening(saved: Place | undefined, displays: readonly Bounds[]): Opening {
+  if (saved === undefined) return { bounds: USUAL, maximized: false, keeping: true };
+  const { x, y, width, height, maximized } = saved;
+  if (!displays.some((display) => fitsOn(saved, display)))
+    return { bounds: USUAL, maximized, keeping: false };
+  return { bounds: { x, y, width, height }, maximized, keeping: true };
 }
 
 function overlap(one: Bounds, other: Bounds): number {
@@ -95,9 +105,12 @@ export async function readPlace(file: string): Promise<Place | undefined> {
   return Option.getOrUndefined(readPlaceJson(text));
 }
 
-/** Writes the place beside the old one and swaps it in, so a crash never leaves half a file. */
-export async function writePlace(file: string, place: Place): Promise<void> {
+/**
+ * Writes the place beside the old one and swaps it in, so a crash never leaves half a file. It
+ * writes without leaving the thread, so no write overlaps another and the app's exit cuts none.
+ */
+export function writePlace(file: string, place: Place): void {
   const next = `${file}.next`;
-  await writePrivateFile(next, `${JSON.stringify(place)}\n`, { flush: true });
-  await rename(next, file);
+  writePrivateFileSync(next, Buffer.from(`${JSON.stringify(place)}\n`));
+  renameSync(next, file);
 }

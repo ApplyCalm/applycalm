@@ -252,4 +252,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-15 Gap 10: the window opens where it closed; its page is 960 by 640 or more.
+- 2026-12-15 Gap 10 council: saved as the window closes; Electron holds the smallest page.
