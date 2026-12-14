@@ -1,5 +1,5 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useInertBehind } from "./inert-behind.ts";
 
 interface PageWindowProps {
@@ -20,6 +20,15 @@ interface PageWindowProps {
 export function PageWindow({ label, screen, onClose, children }: PageWindowProps) {
   const { hold } = useInertBehind();
   const popup = useRef<HTMLDivElement | null>(null);
+  // One callback for the window's life. A new one on each draw holds the page again, and makes
+  // a list opened from the window inert with it.
+  const shown = useCallback(
+    (part: HTMLDivElement | null) => {
+      popup.current = part;
+      return hold(part);
+    },
+    [hold],
+  );
   const backdrop = useRef<HTMLDivElement | null>(null);
   const byKeyboard = useRef(false);
   // The control that opened it, which takes the focus back after Escape, as in T3 Code.
@@ -60,10 +69,7 @@ export function PageWindow({ label, screen, onClose, children }: PageWindowProps
           className="fixed inset-0 z-25 bg-surface/60 backdrop-blur-xs"
         />
         <BaseDialog.Popup
-          ref={(shown) => {
-            popup.current = shown;
-            return hold(shown);
-          }}
+          ref={shown}
           // The window itself takes the focus, so no control shows a ring until Tab.
           initialFocus={popup}
           aria-label={label}

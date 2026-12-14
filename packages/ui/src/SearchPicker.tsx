@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Check, Search } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { FOCUS } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
 import { useInertBehind } from "./inert-behind.ts";
@@ -88,14 +88,36 @@ function Choice({ item }: { readonly item: Item }) {
   );
 }
 
+/**
+ * Types `letters` at the end of `field` as keys would. Base UI lights the first choice a search
+ * finds only for an input that names its kind, and React reads it through the input's setter.
+ */
+function typeInto(field: HTMLInputElement, letters: string): void {
+  if (!Reflect.set(HTMLInputElement.prototype, "value", field.value + letters, field))
+    throw new Error("The search box took no letters");
+  field.dispatchEvent(
+    new InputEvent("input", { bubbles: true, inputType: "insertText", data: letters }),
+  );
+}
+
+interface SearchBoxProps {
+  readonly words: PickerWords;
+  /** Hands over, once, the letters typed on the closed button, as the box gets the keys. */
+  readonly takeTyped: () => string;
+}
+
 /** The search box at the top of the popup, as T3 Code's pickers have it. */
-function SearchBox({ words }: { readonly words: PickerWords }) {
+function SearchBox({ words, takeTyped }: SearchBoxProps) {
   return (
     <label className="relative mb-1 flex cursor-text items-center px-2">
       <Icon icon={Search} className="pointer-events-none absolute start-2 text-ink-muted" />
       {/* Typed words may run against the page's direction, so both ends keep the icon's room.
           Empty, the box runs the page's way, so its placeholder starts beside the icon. */}
       <Combobox.Input
+        onFocus={(event) => {
+          const letters = takeTyped();
+          if (letters !== "") typeInto(event.currentTarget, letters);
+        }}
         dir="auto"
         aria-label={words.search}
         placeholder={words.search}
@@ -131,7 +153,12 @@ function Trigger({ props, onLetter }: TriggerProps) {
   );
 }
 
-function Popup({ props }: { readonly props: SearchPickerProps }) {
+interface PopupProps {
+  readonly props: SearchPickerProps;
+  readonly takeTyped: () => string;
+}
+
+function Popup({ props, takeTyped }: PopupProps) {
   const { hold, release } = useInertBehind();
   return (
     // On the body, not inside the window that opened it, so the window is inert behind it too.
@@ -153,7 +180,7 @@ function Popup({ props }: { readonly props: SearchPickerProps }) {
           }}
           className={`${props.popupClass} flex max-h-96 flex-col rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none`}
         >
-          <SearchBox words={props.words} />
+          <SearchBox words={props.words} takeTyped={takeTyped} />
           <Combobox.Empty className="px-2 py-2 text-small text-ink-muted empty:hidden">
             {props.words.none}
           </Combobox.Empty>
@@ -177,20 +204,31 @@ function Popup({ props }: { readonly props: SearchPickerProps }) {
   );
 }
 
-/** Whether the list is open and what its search holds. The search empties as the list closes. */
+/**
+ * Whether the list is open, what its search holds, and the letters typed on the closed button
+ * that the search box has yet to take. The search empties as the list closes.
+ */
 function useSearch() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const typed = useRef("");
   return {
     open,
     query,
     setQuery,
+    takeTyped: () => {
+      const letters = typed.current;
+      typed.current = "";
+      return letters;
+    },
     setOpen: (next: boolean) => {
       setOpen(next);
-      if (!next) setQuery("");
+      if (next) return;
+      typed.current = "";
+      setQuery("");
     },
     openWith: (letter: string) => {
-      setQuery(letter);
+      typed.current += letter;
       setOpen(true);
     },
   };
@@ -231,7 +269,7 @@ export function SearchPicker(props: SearchPickerProps) {
   const body = (
     <>
       <Trigger props={props} onLetter={search.openWith} />
-      <Popup props={props} />
+      <Popup props={props} takeTyped={search.takeTyped} />
     </>
   );
   // With more than one group, each keeps its own choice, so the list holds several at once.

@@ -9,8 +9,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { isolated } from "../../src/renderer/format.ts";
+import { STATUSES } from "../../src/renderer/workspace/words.ts";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { SUMMARY, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { JOB, send, shownId } from "./job-steps.ts";
@@ -195,6 +196,61 @@ void test(
       assert.equal(runs.length, 1);
       const [application] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(application?.status, "archived");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+/** Whether the open list holds its first choice, which Enter picks. */
+const lit = () => document.querySelector("[role=option]")?.hasAttribute("data-highlighted");
+
+void test(
+  "a letter typed on the closed Move to searches, moves nothing, and Enter moves to its first find",
+  LIMIT,
+  async () => {
+    const turns = [
+      {
+        calls: [{ name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } }],
+        waits: true,
+      },
+    ];
+    const app = await appWith("tracking-typed", "en", turns);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+      await shown(stop, { timeout: STEP_MS });
+      const [before] = await page.evaluate(() => window.applycalm.listApplications());
+      const status = page.locator('header [data-part="status"]');
+      const search = page.getByRole("combobox", { name: say("picker.search") });
+      const typed = async () => {
+        await status.focus();
+        await page.keyboard.press("a");
+        await shown(search);
+        assert.equal(await search.inputValue(), "a");
+      };
+      await typed();
+      await page.keyboard.press("Escape");
+      await shown(page.getByRole("listbox"), { state: "detached" });
+      const [kept] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(kept?.status, before?.status);
+      await shown(stop);
+      await typed();
+      const first = (await page.getByRole("option").first().innerText()).trim();
+      const found = STATUSES.find((key) => say(`status.${key}`) === first);
+      assert.ok(found !== undefined && found !== before?.status);
+      await shownWhen(page, lit);
+      await page.keyboard.press("Enter");
+      const deadline = Date.now() + STEP_MS;
+      const moved = async (): Promise<void> => {
+        const [now] = await page.evaluate(() => window.applycalm.listApplications());
+        if (now?.status === found) return;
+        if (Date.now() > deadline) throw new Error(`The application did not move to ${found}`);
+        await moved();
+      };
+      await moved();
     } finally {
       await app.close();
     }
