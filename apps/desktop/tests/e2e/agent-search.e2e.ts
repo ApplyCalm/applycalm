@@ -4,10 +4,13 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts agent-search
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import {
   BARE_MODEL as BARE,
   LONG_ACCOUNT,
+  MODELS_LATER,
+  PICKS_LATER,
+  PLAIN_MODEL as PLAIN,
   SLOW_MODEL as SLOW,
 } from "../../src/renderer/preview/data/picker.ts";
 import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
@@ -24,6 +27,9 @@ const popupOf = (page: Page) => page.locator("[data-part=agent-popup]");
 /** The words of the accounts and models the open picker lists. */
 const choicesOf = (page: Page) => popupOf(page).getByRole("option").allInnerTexts();
 const effortOf = (say: Say, level: string) => say(`settings.providers.effort.${level}`);
+const heightOf = (page: Page) =>
+  popupOf(page).evaluate((popup) => popup.getBoundingClientRect().height);
+const isOpen = async (page: Page) => (await popupOf(page).getAttribute("data-open")) !== null;
 
 /** Waits until the focus is on the open picker's search box. */
 const inSearch = (page: Page) =>
@@ -39,6 +45,50 @@ const onChoice = (page: Page, name: string) =>
       return at?.getAttribute("role") === "radio" && words === values["name"];
     },
     { name },
+  );
+
+/** The first of `levels` whose name starts with Low's first letter, as that letter moves on. */
+function byLowsLetter(say: Say, levels: readonly string[]): { letter: string; found: string } {
+  const letter = effortOf(say, "low").charAt(0);
+  const found = levels
+    .map((level) => effortOf(say, level))
+    .find((name) => name.toLowerCase().startsWith(letter.toLowerCase()));
+  assert.ok(found !== undefined);
+  return { letter, found };
+}
+
+/** Counts each time a part of the page turns inert or live from now on. */
+const watchInert = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.documentElement;
+    root.dataset["inertFlips"] = "0";
+    new MutationObserver((changes) => {
+      root.dataset["inertFlips"] = String(Number(root.dataset["inertFlips"]) + changes.length);
+    }).observe(document.body, { attributeFilter: ["inert"], subtree: true });
+  });
+const inertFlips = (page: Page) =>
+  page.evaluate(() => Number(document.documentElement.dataset["inertFlips"]));
+
+/** Runs the page's next two frames, so a step the page had put off to its next frame is done. */
+const nextFrames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+      }),
+  );
+
+/** An Escape that ends a composition, as an input method sends it. */
+const composingEscape = (search: Locator) =>
+  search.evaluate((field) =>
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
   );
 
 async function openKestrel(language: "en" | "ar", name: string) {
@@ -57,12 +107,14 @@ async function narrows(page: Page, say: Say): Promise<void> {
   // The page waits behind the open picker, as it does behind every list (Question 82).
   const box = page.getByRole("textbox", { name: say("composer.label") });
   assert.equal(await inert(box), true);
-  // The picker keeps its height as the list narrows, so the box does not move under the typing.
-  const height = () => popupOf(page).evaluate((popup) => popup.getBoundingClientRect().height);
-  const tall = await height();
+  // The picker keeps its height as the list narrows, so the box does not move under the typing,
+  // and the page behind stays inert throughout.
+  const tall = await heightOf(page);
+  await watchInert(page);
   await search.fill(BARE.slice(-4));
   assert.deepEqual(await choicesOf(page), [BARE]);
-  assert.equal(await height(), tall);
+  assert.equal(await heightOf(page), tall);
+  assert.equal(await inertFlips(page), 0);
   if (SIDE === undefined) throw new Error("The preview has no second account");
   await search.fill(SIDE.name.slice(0, 4));
   assert.deepEqual(await choicesOf(page), [SIDE.name, LONG_ACCOUNT.name]);
@@ -77,18 +129,27 @@ async function narrows(page: Page, say: Say): Promise<void> {
   assert.equal(await search.inputValue(), "");
   await shown(popupOf(page).getByRole("option", { name: "GPT-6.2-Astra" }));
   await inSearch(page);
+  // An Escape that ends a composition leaves the picker open, as it leaves every popup.
+  await composingEscape(search);
+  assert.equal(await isOpen(page), true);
   await page.keyboard.press("Escape");
   await shown(popupOf(page), { state: "hidden" });
   assert.equal(await inert(box), false);
 }
 
 /**
- * A model Enter picks gives the focus to its levels. Up, Down and a letter move through them, and
- * Tab goes round the picker's stops: the box, the picked level and each speed.
+ * A model Enter picks gives the focus to its levels, the model in use too. Up, Down and a letter
+ * move through them, and Tab goes round the picker's stops: the box, the picked level and each
+ * speed.
  */
 async function movesByKeys(page: Page, say: Say): Promise<void> {
   await pickerOf(page).click();
   const search = await searchOf(page, say);
+  await search.fill("astra");
+  await shown(popupOf(page).getByRole("option", { name: "GPT-6.2-Astra" }));
+  await page.keyboard.press("Enter");
+  await onChoice(page, effortOf(say, "high"));
+  await shown(pickerOf(page).getByText("GPT-6.2-Astra"));
   await search.fill("sol");
   await page.keyboard.press("Enter");
   await shown(pickerOf(page).getByText("GPT-6.2-Sol"));
@@ -98,10 +159,7 @@ async function movesByKeys(page: Page, say: Say): Promise<void> {
   await page.keyboard.press("Enter");
   await shown(pickerOf(page).getByText(effortOf(say, "xhigh")));
   // A letter moves to the next level whose name starts with it, from the one in hand onwards.
-  const letter = effortOf(say, "low").charAt(0);
-  const after = ["max", "low", "medium", "high", "xhigh"].map((level) => effortOf(say, level));
-  const found = after.find((name) => name.toLowerCase().startsWith(letter.toLowerCase()));
-  assert.ok(found !== undefined);
+  const { letter, found } = byLowsLetter(say, ["max", "low", "medium", "high", "xhigh"]);
   await pressLetter(page, letter);
   await onChoice(page, found);
   await page.keyboard.press("Shift+Tab");
@@ -126,6 +184,84 @@ async function movesByKeys(page: Page, say: Say): Promise<void> {
   });
   await page.keyboard.press("Escape");
   await shown(popupOf(page), { state: "hidden" });
+}
+
+/**
+ * Tab goes round the picker for a model with no speed too: from a level the keys moved to, which
+ * is no stop of its own, and Shift+Tab from the picker itself, which a click on a heading focuses.
+ */
+async function roundWithoutSpeed(page: Page, say: Say): Promise<void> {
+  await pickerOf(page).click();
+  const search = await searchOf(page, say);
+  await search.fill(PLAIN.slice(-5));
+  await shown(popupOf(page).getByRole("option", { name: PLAIN }));
+  await page.keyboard.press("Enter");
+  await shown(pickerOf(page).getByText(PLAIN));
+  // Kestrel's agent reasons at High, which this model lacks, so its first level has the focus.
+  await onChoice(page, effortOf(say, "low"));
+  await page.keyboard.press("ArrowDown");
+  await onChoice(page, effortOf(say, "medium"));
+  await page.keyboard.press("Tab");
+  await inSearch(page);
+  await popupOf(page).getByText(say("composer.reasoning"), { exact: true }).click();
+  await page.keyboard.press("Shift+Tab");
+  await onChoice(page, effortOf(say, "low"));
+  await page.keyboard.press("Escape");
+  await shown(popupOf(page), { state: "hidden" });
+}
+
+/**
+ * A model picked before the app has taken it gives the focus to its own levels once it has, unless
+ * the picker closed in between.
+ */
+async function levelsAfterLatePick(page: Page, say: Say): Promise<void> {
+  await openScreen(page, "workspace/kestrel/agentPicksLater");
+  await pickerOf(page).click();
+  const search = await searchOf(page, say);
+  await search.fill(PLAIN.slice(-5));
+  await shown(popupOf(page).getByRole("option", { name: PLAIN }));
+  await page.keyboard.press("Enter");
+  // Until the app takes the pick the column holds the old model's levels, so the box keeps the keys.
+  await nextFrames(page);
+  assert.equal(await search.evaluate((field) => field === document.activeElement), true);
+  await page.evaluate((event) => dispatchEvent(new Event(event)), PICKS_LATER);
+  await shown(pickerOf(page).getByText(PLAIN));
+  await onChoice(page, effortOf(say, "low"));
+  await search.fill("astra");
+  await shown(popupOf(page).getByRole("option", { name: "GPT-6.2-Astra" }));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await shown(popupOf(page), { state: "hidden" });
+  await pickerOf(page).click();
+  const again = await searchOf(page, say);
+  await page.evaluate((event) => dispatchEvent(new Event(event)), PICKS_LATER);
+  await shown(pickerOf(page).getByText("GPT-6.2-Astra"));
+  await nextFrames(page);
+  assert.equal(await again.evaluate((field) => field === document.activeElement), true);
+}
+
+/**
+ * Words typed while the account's models are read leave the picker room to grow as they come, so
+ * the list shows them whole. Then the box stays where it stood as the list narrows again.
+ */
+async function growsWithModels(page: Page, say: Say): Promise<void> {
+  await openScreen(page, "workspace/kestrel/agentLater");
+  await pickerOf(page).click();
+  const search = await searchOf(page, say);
+  await shown(popupOf(page).getByText(say("composer.checkingModels")));
+  // The accounts and models this finds stand taller than the list while the models are read.
+  await search.fill("t");
+  await page.evaluate((values) => dispatchEvent(new CustomEvent(values.event, values)), {
+    event: MODELS_LATER,
+    detail: "models",
+  });
+  await shown(popupOf(page).getByRole("option", { name: SLOW }));
+  const list = popupOf(page).getByRole("listbox");
+  assert.equal(await list.evaluate((part) => part.scrollHeight <= part.clientHeight), true);
+  const tall = await heightOf(page);
+  await search.fill(BARE.slice(-4));
+  assert.deepEqual(await choicesOf(page), [BARE]);
+  assert.equal(await heightOf(page), tall);
 }
 
 /**
@@ -158,10 +294,35 @@ async function typedAsItOpens(page: Page, say: Say): Promise<void> {
   assert.equal(await message.inputValue(), "");
 }
 
+/**
+ * A level clicked while the picker opens, before the box takes the keys, keeps them: a letter
+ * then moves through the levels.
+ */
+async function clickedAsItOpens(page: Page, say: Say): Promise<void> {
+  await page.getByRole("textbox", { name: say("composer.label") }).focus();
+  await page.evaluate(holdFrames);
+  await page.keyboard.press("ControlOrMeta+Shift+m");
+  const medium = effortOf(say, "medium");
+  const level = popupOf(page).locator("[data-part=agent-efforts] [role=radio]", {
+    has: page.getByTitle(medium, { exact: true }),
+  });
+  // The page's frames wait, so the pointer goes without waiting for the picker to stand still.
+  await level.click({ force: true });
+  await page.evaluate(() => dispatchEvent(new Event("frames-go")));
+  await onChoice(page, medium);
+  const { letter, found } = byLowsLetter(say, ["high", "xhigh", "max", "low", "medium"]);
+  await pressLetter(page, letter);
+  await onChoice(page, found);
+}
+
 const STEPS = [
   ["the search narrows the accounts and the models", "narrows", narrows],
   ["the keys move between the models, the levels and the speeds", "keys", movesByKeys],
+  ["Tab goes round a model with no speed", "round", roundWithoutSpeed],
+  ["a model's levels take the focus once the app has the pick", "late", levelsAfterLatePick],
+  ["the picker grows as the models come while it searches", "grows", growsWithModels],
   ["letters typed as the picker opens all search", "typed", typedAsItOpens],
+  ["a level clicked as the picker opens keeps the keys", "clicked", clickedAsItOpens],
 ] as const;
 
 for (const language of ["en", "ar"] as const)

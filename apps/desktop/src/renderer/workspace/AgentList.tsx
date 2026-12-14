@@ -111,8 +111,8 @@ interface AgentListProps {
   readonly accounts: readonly CodexAccount[];
   readonly catalog: CodexView;
   readonly onPick: PickPart;
-  /** After a model is picked, so its levels can take the focus, as in T3 Code. */
-  readonly onModelPicked: () => void;
+  /** After a model is picked, the model in use too, so its levels can take the focus (T3 Code). */
+  readonly onModelPicked: (model: string | null) => void;
   readonly search: {
     readonly query: string;
     readonly setQuery: (query: string) => void;
@@ -126,15 +126,24 @@ interface AgentListProps {
 function usePick(props: AgentListProps) {
   return (item: Item | undefined) => {
     if (item === undefined) return;
+    const value = item.value === OWN ? null : item.value;
     if (item.kind === "model") {
-      props.onPick({ model: item.value === OWN ? null : item.value });
-      props.onModelPicked();
+      if (value !== props.agent.model) props.onPick({ model: value });
+      props.onModelPicked(value);
       return;
     }
     // Base UI empties the box after a pick, so another account's models all show, as in T3 Code.
-    props.onPick(onAccount(props.agent, item.value === OWN ? null : item.value));
+    if (value !== props.agent.account) props.onPick(onAccount(props.agent, value));
   };
 }
+
+/**
+ * The item a pick changed: the one it added, or the one in use, which Base UI lets go of when it
+ * is picked again, as a list of many picks does.
+ */
+const pickedOf = (chosen: readonly Item[], next: readonly Item[]): Item | undefined =>
+  next.find((item) => !chosen.some((was) => was.key === item.key)) ??
+  chosen.find((was) => !next.some((item) => item.key === was.key));
 
 /** The list's groups, each under its heading. The later group's rule is drawn in its heading. */
 function Groups({ chosen }: { readonly chosen: readonly Item[] }) {
@@ -167,8 +176,9 @@ export function AgentList(props: AgentListProps) {
   const { groups, chosen } = useGroups(props.agent, props.accounts, props.catalog);
   const pick = usePick(props);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // The list's own Escape would only clear it, so the picker closes, as T3 Code's does.
-    if (event.key !== "Escape") return;
+    // The list's own Escape would only clear it, so the picker closes, as T3 Code's does. An
+    // Escape that ends a composition is the input method's, as for every popup.
+    if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
     event.preventDefault();
     event.stopPropagation();
     props.onClose();
@@ -180,9 +190,7 @@ export function AgentList(props: AgentListProps) {
       multiple
       items={groups}
       value={chosen}
-      onValueChange={(next: Item[]) =>
-        pick(next.find((item) => !chosen.some((was) => was.key === item.key)))
-      }
+      onValueChange={(next: Item[]) => pick(pickedOf(chosen, next))}
       inputValue={props.search.query}
       onInputValueChange={props.search.setQuery}
       autoHighlight

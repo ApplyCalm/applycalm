@@ -18,6 +18,8 @@ export const BARE_MODEL = "GPT-6.2-Mini";
 export const SLOW_MODEL = "GPT-6.2-Flex";
 export const SLOW_SPEED =
   "Flex, which waits for a quiet hour, takes as long as it needs and costs half as much as Standard";
+/** A model with two reasoning levels and no speed. */
+export const PLAIN_MODEL = "GPT-6.2-Lumen";
 /** A model whose name is wider than the menu's column. */
 export const WIDE_MODEL = "GPT-6.2-Sol with a wider context window";
 const WIDE_ID = "gpt-6.2-sol-wide";
@@ -33,6 +35,15 @@ const PICKER_CODEX: CodexOverview = {
       isDefault: false,
       efforts: [],
       defaultEffort: null,
+      speeds: [],
+      defaultSpeed: "default",
+    },
+    {
+      id: "gpt-6.2-lumen",
+      displayName: PLAIN_MODEL,
+      isDefault: false,
+      efforts: ["low", "medium"],
+      defaultEffort: "low",
       speeds: [],
       defaultSpeed: "default",
     },
@@ -71,3 +82,6 @@ export const laterCatalog = (account: string | null): Promise<CodexView> =>
         addEventListener(MODELS_LATER, answer, { once: true });
       })
     : pickerCatalog(account);
+
+/** The event that hands the preview the picks made since the last one, as the app takes them. */
+export const PICKS_LATER = "preview-picks-later";
