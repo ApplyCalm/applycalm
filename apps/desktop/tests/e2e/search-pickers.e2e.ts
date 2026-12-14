@@ -33,7 +33,82 @@ async function pressLetter(page: Page, letter: string): Promise<void> {
 /** The words of the choices the open dropdown shows. */
 const choicesOf = (page: Page) => page.getByRole("option").allInnerTexts();
 
+/** A dropdown on the app's page and one in Settings, by the screen that shows each. */
+const PICKERS = [
+  ["workspace/tallbird", "[data-part=agent] [data-part=status]"],
+  ["settings", "[data-part=codex-effort-picker]"],
+] as const;
+
+/**
+ * Presses `key` in the open list of the dropdown at `part`. The focus stays in the list, or the
+ * list closes and its button takes the focus. It never rests on the inert page behind.
+ */
+async function tabIn(page: Page, say: Say, part: string, key: string): Promise<void> {
+  await page.locator(part).click();
+  await searchOf(page, say);
+  await page.keyboard.press(key);
+  await shownWhen(
+    page,
+    (values) => {
+      const at = document.activeElement;
+      if (at?.closest("[data-part=picker]")) return true;
+      const closed = document.querySelector("[role=listbox]") === null;
+      return closed && at === document.querySelector(String(values["part"]));
+    },
+    { part },
+  );
+  if ((await page.locator("[role=listbox]").count()) > 0) await page.keyboard.press("Escape");
+  await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
+}
+
 for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, Tab in an open list never leaves the keys on the page`,
+    LIMIT,
+    async () => {
+      const app = await startApp(freshFolder(`search-tab-${language}`), {
+        language,
+        appearance: "light",
+      });
+      const say = messagesOf(language);
+      try {
+        for (const [screen, part] of PICKERS) {
+          await openScreen(app.page, screen);
+          await tabIn(app.page, say, part, "Tab");
+          await tabIn(app.page, say, part, "Shift+Tab");
+        }
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(`in ${language}, the wheel moves nothing behind an open list`, LIMIT, async () => {
+    const app = await startApp(freshFolder(`search-wheel-${language}`), {
+      language,
+      appearance: "light",
+    });
+    const say = messagesOf(language);
+    try {
+      const { page } = app;
+      await openScreen(page, "workspace/tallbird");
+      await page.locator("[data-part=agent] [data-part=status]").click();
+      await searchOf(page, say);
+      // The wheel scrolls what a press there would reach: none of the inert feed, and the page
+      // itself has nothing to scroll.
+      const reached = await page.locator("[data-part=feed]").evaluate((feed) => {
+        const box = feed.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        const root = document.scrollingElement;
+        const scrolls = root !== null && root.scrollHeight > root.clientHeight;
+        return { feed: hit !== null && feed.contains(hit), scrolls };
+      });
+      assert.deepEqual(reached, { feed: false, scrolls: false });
+    } finally {
+      await app.close();
+    }
+  });
+
   void test(`in ${language}, the status menu's search narrows its choices`, LIMIT, async () => {
     const app = await startApp(freshFolder(`search-status-${language}`), {
       language,

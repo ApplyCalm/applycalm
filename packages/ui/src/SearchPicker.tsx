@@ -141,6 +141,11 @@ function Popup({ props }: { readonly props: SearchPickerProps }) {
           ref={hold}
           data-part="picker"
           aria-label={props.label}
+          // The page behind is inert, so Tab keeps to the search box, the list's one stop, as a
+          // dialog keeps the keys.
+          onKeyDown={(event) => {
+            if (event.key === "Tab") event.preventDefault();
+          }}
           // Runs on every close, before the focus goes back to the trigger, as the dialogs do.
           finalFocus={() => {
             release();
