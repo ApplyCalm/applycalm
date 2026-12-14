@@ -802,6 +802,8 @@
       "serverName": "Your Codex settings already have a tool server named applycalm, the name ApplyCalm gives its own. Rename yours, then press Try again.",
       "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings, add it again and pick it for this application, then press Try again.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
+      "codexError": "Codex stopped with an error. What the agent saved is kept. Press Try again to go on.",
+      "codexSaid": "Codex said",
       "byPerson": "You stopped the agent. What it saved is kept. Press Try again to go on.",
       "otherApplication": "You set the agent to work on another application, so it stopped here. What it saved is kept. Press Try again to go on.",
       "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again.",

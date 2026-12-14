@@ -1,7 +1,7 @@
 import { Ban, CircleAlert, CirclePause, Globe, Hand, RotateCcw, Send, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem, RunEnd } from "../preview/model.ts";
-import { Button, Icon } from "@applycalm/ui";
+import { Button, ContentText, Icon } from "@applycalm/ui";
 import { CARD, HEADING } from "./Cards.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
@@ -10,7 +10,8 @@ type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
 /**
  * The run ended before its work was done: why, what to do, and Try again, as the owner chose on
- * 2026-12-02. Codex's reasons take CV import's approved words.
+ * 2026-12-02. Codex's reasons take CV import's approved words. An error Codex ended on shows what
+ * Codex said, as T3 Code shows a provider's failure: as text, never as a link.
  */
 export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const { t } = useTranslation();
@@ -22,6 +23,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     serverName: t("run.ended.serverName"),
     homeChanged: t("run.ended.homeChanged"),
     stopped: t("run.ended.stopped"),
+    codexError: t("run.ended.codexError"),
     byPerson: t("run.ended.byPerson"),
     noCv: t("run.ended.noCv"),
     tookControl: t("run.ended.tookControl"),
@@ -43,6 +45,12 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
         />
         <span>{words[item.reason]}</span>
       </p>
+      {item.said === undefined ? null : (
+        <div className="border-s-2 border-line-strong ps-3 text-small">
+          <p className="text-ink-muted">{t("run.ended.codexSaid")}</p>
+          <ContentText>{item.said}</ContentText>
+        </div>
+      )}
       {/* The person who took control goes on with Hand back, beside the driving mark. */}
       {item.reason === "tookControl" ? null : (
         <Button icon={RotateCcw} onClick={actions?.tryAgain}>

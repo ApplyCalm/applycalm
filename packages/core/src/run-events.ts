@@ -42,7 +42,8 @@ export type RunEventInput = typeof RunEventInput.Type;
 
 /**
  * Why a run ended before its work was done: Codex would not run, as in an account's home that
- * changed since it was added (ARCHITECTURE §3.4), or stopped, the person's Stop, the
+ * changed since it was added (ARCHITECTURE §3.4), stopped, or ended the turn with an error whose
+ * words the run keeps as `said` (gap review of 2026-12-13, finding 22), the person's Stop, the
  * person's Take control of the tab while the agent filled (ARCHITECTURE §4.3), or the job's
  * posting closed before the person applied (§6.3). A search turn ends so when it named no page
  * one of its searches listed, or when its searches listed no page at all (§5).
@@ -54,6 +55,7 @@ export const RunEndReason = Schema.Literals([
   "serverName",
   "homeChanged",
   "stopped",
+  "codexError",
   "byPerson",
   "tookControl",
   "otherApplication",
@@ -63,7 +65,11 @@ export const RunEndReason = Schema.Literals([
 ]);
 export type RunEndReason = typeof RunEndReason.Type;
 
-const Ended = Schema.Struct({ kind: Schema.Literal("ended"), reason: RunEndReason });
+const Ended = Schema.Struct({
+  kind: Schema.Literal("ended"),
+  reason: RunEndReason,
+  said: Schema.optionalKey(Schema.String),
+});
 /** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
 const AsksProvider = Schema.Struct({ kind: Schema.Literal("provider"), provider: Schema.String });
 

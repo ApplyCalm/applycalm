@@ -251,4 +251,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-15 Drafts keep a read and a Yes or No's Save (council).
+- 2026-12-15 A Codex error shows Codex's words (gap 8).

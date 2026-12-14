@@ -7,6 +7,7 @@ import { delimiter, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { codexHarness } from "@applycalm/harness-bridge/codex/harness";
 import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
+import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import {
   FakeCallSchema,
   fakeHarness,
@@ -24,7 +25,8 @@ const Calls = Schema.Array(FakeCallSchema);
  * it is stopped, or a wait until the file `endsWhen` names exists, which the test makes when the
  * turn is to end. The turn ends with Codex's word `ended`, completed unless it names another.
  * A turn that is stopped makes the file `stopAsked` names, so the test knows the stop began, and
- * ends once the file `stopsWhen` names exists, as Codex takes a while to exit.
+ * ends once the file `stopsWhen` names exists, as Codex takes a while to exit. A turn with
+ * `failsWith` fails after its calls, as Codex ends a turn as failed and says those words.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
@@ -34,6 +36,7 @@ const FakeTurnSchema = Schema.Struct({
   endsWhen: Schema.optionalKey(Schema.String),
   stopsWhen: Schema.optionalKey(Schema.String),
   stopAsked: Schema.optionalKey(Schema.String),
+  failsWith: Schema.optionalKey(Schema.String),
   ended: Schema.optionalKey(Schema.String),
 });
 export type FakeTurn = typeof FakeTurnSchema.Type;
@@ -249,7 +252,7 @@ export function importHarness(
   const nextFake = (fakes: readonly [FakeTurn, ...FakeTurn[]]) => {
     const turn = fakes[Math.min(made, fakes.length - 1)] ?? fakes[0];
     made += 1;
-    const { calls, endsWhen, stopsWhen, stopAsked, ...end } = turn;
+    const { calls, endsWhen, stopsWhen, stopAsked, failsWith, ...end } = turn;
     const cue =
       endsWhen === undefined
         ? {}
@@ -259,7 +262,14 @@ export function importHarness(
       if (stopsWhen !== undefined) await fileOrQuit(stopsWhen, callbacks.quitting);
     };
     const hold = stopsWhen === undefined && stopAsked === undefined ? {} : { halted };
-    return fakeHarness(calls, { ...end, ...cue, ...hold }, callbacks.told, callbacks.heard);
+    const failed =
+      failsWith === undefined ? {} : { stops: new CodexTurnFailed({ message: failsWith }) };
+    return fakeHarness(
+      calls,
+      { ...end, ...cue, ...hold, ...failed },
+      callbacks.told,
+      callbacks.heard,
+    );
   };
   return (confirmed, ownSetup = false, picked) => {
     const settings = callbacks.codex?.();

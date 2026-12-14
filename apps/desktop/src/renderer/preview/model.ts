@@ -193,8 +193,8 @@ export type FeedItem =
       readonly kept: boolean;
       readonly why?: DownloadWhy;
     }
-  /** The run ended before its work was done. */
-  | { readonly kind: "ended"; readonly at: Date; readonly reason: RunEnd }
+  /** The run ended before its work was done, with what Codex `said` of an error it ended on. */
+  | { readonly kind: "ended"; readonly at: Date; readonly reason: RunEnd; readonly said?: string }
   /**
    * A page of `site` sent a form no one pressed to send, and ApplyCalm held it, so the tab is the
    * person's. Send it sends that form once, and `sent` is when (ARCHITECTURE §4.4). `notSent` is
@@ -232,7 +232,8 @@ export type FeedItem =
     };
 
 /**
- * Why a run ended early: Codex would not run or stopped, or the person pressed Stop. "noCv": the
+ * Why a run ended early: Codex would not run or stopped, or the person pressed Stop.
+ * "codexError": Codex ended the turn with an error and said why. "noCv": the
  * person has no CV, so no turn could propose one. "tookControl": the person took the browser from
  * the agent while it filled the form. "otherApplication": the person set the agent to work on
  * another application, as one is worked on at a time. "noPage": the search for a job named in
@@ -245,6 +246,7 @@ export type RunEnd =
   | "serverName"
   | "homeChanged"
   | "stopped"
+  | "codexError"
   | "byPerson"
   | "noCv"
   | "tookControl"

@@ -1,7 +1,8 @@
 // How the turn of a job's run ended, as the run keeps it (ARCHITECTURE §5): done, stopped by the
 // person, taken over by them or stopped as the posting closed, refused by Codex with CV import's
-// reason, or waiting for the person's word on a provider.
+// reason, failed with what Codex said, or waiting for the person's word on a provider.
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
+import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { RunEndReason, type RunEndNote } from "@applycalm/core/run-events";
 import { Cause, Exit, Option, Schema } from "effect";
 import { type ConfirmedProvider, reasonOf } from "./cv-import-run.ts";
@@ -30,6 +31,9 @@ function failedWith(error: unknown): TurnEnd {
       provider,
     };
   }
+  // The person reads why in Codex's own words, as T3 Code shows a provider's failure.
+  if (error instanceof CodexTurnFailed)
+    return { state: "failed", note: { kind: "ended", reason: "codexError", said: error.message } };
   const reason = reasonOf(error);
   if (!isRunEndReason(reason)) throw error;
   return { state: "failed", note: { kind: "ended", reason } };

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { CodexGone } from "@applycalm/harness-bridge/codex/client";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
+import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { Effect, Fiber } from "effect";
 import { CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { stoppedFor, turnEnd } from "../../src/main/job-turn-end.ts";
@@ -18,6 +19,14 @@ void test("a turn Codex ends another way fails the run, as stopped", async () =>
   assert.deepEqual(turnEnd(await ended(Effect.succeed("interrupted"))), {
     state: "failed",
     note: { kind: "ended", reason: "stopped" },
+  });
+});
+
+void test("a turn Codex ended as failed fails the run with what Codex said of why", async () => {
+  const said = "Selected model is at capacity. Please try a different model.";
+  assert.deepEqual(turnEnd(await ended(Effect.fail(new CodexTurnFailed({ message: said })))), {
+    state: "failed",
+    note: { kind: "ended", reason: "codexError", said },
   });
 });
 

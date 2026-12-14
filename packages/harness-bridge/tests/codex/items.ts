@@ -58,3 +58,25 @@ export const search = (results: unknown, turnId = TURN, action: unknown = SEARCH
     },
   },
 });
+
+/**
+ * Codex's word that a turn met an error, in the shape the lockdown spike's wire log holds
+ * (spikes/codex-lockdown/runs/locked/logs/app-server-wire.jsonl). `willRetry` says Codex tries
+ * again, and false says the turn ends.
+ */
+export const codexError = (
+  error: { readonly message: string; readonly additionalDetails: string | null },
+  willRetry: boolean,
+  turnId = TURN,
+) => ({
+  from: "codex" as const,
+  message: {
+    method: "error",
+    params: {
+      error: { ...error, codexErrorInfo: null, misalignment: null },
+      willRetry,
+      threadId: THREAD_ID,
+      turnId,
+    },
+  },
+});

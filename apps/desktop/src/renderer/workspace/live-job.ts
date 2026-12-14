@@ -151,8 +151,11 @@ function noteOf(event: FeedEvent, { view, language }: Feeding): FeedItem[] {
   if (event.kind === "site")
     return [{ kind: "site", at, address: withoutScheme(event.address), domain: event.domain }];
   // A turn the posting watch stopped says nothing of its own: the feed ends with the closing.
-  if (event.kind === "ended")
-    return event.reason === "postingClosed" ? [] : [{ kind: "ended", at, reason: event.reason }];
+  if (event.kind === "ended") {
+    if (event.reason === "postingClosed") return [];
+    const said = event.said === undefined ? {} : { said: event.said };
+    return [{ kind: "ended", at, reason: event.reason, ...said }];
+  }
   if (event.kind === "provider") return [{ kind: "provider", at, provider: event.provider }];
   if (event.kind === "handoff") return handoffNotes(event, view);
   if (event.kind === "question") return [questionCard(event)];

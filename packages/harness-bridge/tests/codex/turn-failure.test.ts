@@ -1,0 +1,103 @@
+// A turn Codex ends as failed fails with what Codex said of why, as T3 Code shows a provider's
+// failure: the person reads Codex's words where the feed said only that the turn stopped (gap
+// review of 2026-12-13, finding 22). The recorded locked turn plays back, ended as failed.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Cause, Effect, Exit, Option } from "effect";
+import { makeCodexClient } from "../../src/codex/client.ts";
+import { lockedAnswer } from "../../src/codex/lockdown.ts";
+import { lockThread, runTurn, turnStartParams } from "../../src/codex/session.ts";
+import { CodexTurnFailed } from "../../src/codex/turn-failure.ts";
+import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
+import { codexError } from "./items.ts";
+import { readSession, replaySession } from "./replay.ts";
+
+const THREAD = {
+  ...REQUEST,
+  cwd: `${STAND_INS.root}/run`,
+  server: {
+    url: `http://${STAND_INS.toolHost}/mcp`,
+    authorization: STAND_INS.authorization,
+    toolTimeoutSec: 60,
+  },
+  confirmedProvider: { name: null, address: `http://${STAND_INS.modelHost}/v1` },
+};
+const COMPLETED = '"status":"completed","error":null';
+
+/** The recorded turn, with Codex's `said` before it ends as `status` with `error`. */
+function endedAs(status: string, error: unknown, said: readonly ReturnType<typeof codexError>[]) {
+  const session = readSession("locked-turn");
+  const ends = session.findIndex(({ message }) =>
+    JSON.stringify(message).includes('"method":"turn/completed"'),
+  );
+  const end = session[ends];
+  assert.ok(end !== undefined && JSON.stringify(end.message).includes(COMPLETED));
+  const ended = JSON.stringify(end.message).replace(
+    COMPLETED,
+    `"status":${JSON.stringify(status)},"error":${JSON.stringify(error)}`,
+  );
+  const message: unknown = JSON.parse(ended);
+  return [...session.slice(0, ends), ...said, { ...end, message }, ...session.slice(ends + 1)];
+}
+
+/** How the turn of `session` ended: Codex's status, or the words it failed with. */
+const runOf = (session: ReturnType<typeof endedAs>) =>
+  Effect.runPromiseExit(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replay = yield* replaySession(session);
+        const client = yield* makeCodexClient(replay.transport, lockedAnswer);
+        const threadId = yield* lockThread(client, THREAD);
+        const status = yield* runTurn(client, turnStartParams(threadId, STAND_INS.task));
+        yield* replay.finished;
+        return status;
+      }),
+    ),
+  ).then((exit) => {
+    if (Exit.isSuccess(exit)) return { status: exit.value };
+    const error = Cause.findErrorOption(exit.cause);
+    if (Option.isSome(error) && error.value instanceof CodexTurnFailed)
+      return { said: error.value.message };
+    throw Cause.squash(exit.cause);
+  });
+
+const turnError = (message: string, additionalDetails: string | null = null) => ({
+  message,
+  codexErrorInfo: null,
+  additionalDetails,
+  misalignment: null,
+});
+
+void test("a failed turn fails with the error Codex gave last without trying again, its details first", async () => {
+  const said = [
+    codexError({ message: "Reconnecting... 1/5", additionalDetails: "stream closed" }, true),
+    codexError(
+      { message: "Another turn's error.", additionalDetails: null },
+      false,
+      "another-turn",
+    ),
+    codexError(
+      {
+        message: "The model is at capacity.",
+        additionalDetails: "  Selected model is at capacity. Please try a different model.  ",
+      },
+      false,
+    ),
+  ];
+  const ended = endedAs("failed", turnError("The model is at capacity."), said);
+  assert.deepEqual(await runOf(ended), {
+    said: "Selected model is at capacity. Please try a different model.",
+  });
+});
+
+void test("with no error before it, a failed turn fails with the error it ends with", async () => {
+  const retried = codexError({ message: "Reconnecting... 1/5", additionalDetails: null }, true);
+  const ended = endedAs("failed", turnError(" Quota exceeded. Check your plan. "), [retried]);
+  assert.deepEqual(await runOf(ended), { said: "Quota exceeded. Check your plan." });
+});
+
+void test("a failed turn that says nothing, and an interrupted one, end with Codex's status as before", async () => {
+  assert.deepEqual(await runOf(endedAs("failed", null, [])), { status: "failed" });
+  assert.deepEqual(await runOf(endedAs("failed", turnError("  "), [])), { status: "failed" });
+  assert.deepEqual(await runOf(endedAs("interrupted", null, [])), { status: "interrupted" });
+});
