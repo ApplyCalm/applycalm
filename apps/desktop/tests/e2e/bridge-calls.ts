@@ -63,6 +63,7 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   removeFromProfile: true,
   removeSavedAnswer: true,
   renameCodexAccount: true,
+  reviewForm: true,
   revokeConfirmedSite: true,
   saveCertification: true,
   saveContact: true,

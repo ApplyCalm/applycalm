@@ -79,6 +79,9 @@ const actionsFor = (application: string, address: PageAddress): RunActions => ({
   move: (status) => {
     void moved(application, status, address);
   },
+  reviewForm: () => {
+    void window.applycalm.reviewForm();
+  },
   sendHeldForm: (form) => {
     void window.applycalm.sendHeldForm({ application, form });
   },

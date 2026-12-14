@@ -1,4 +1,4 @@
-import { ChevronDown, CircleCheck, FileCheck, FilePen, MessageCircleQuestion } from "lucide-react";
+import { ChevronDown, FileCheck, FilePen, MessageCircleQuestion } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Application, Status } from "../preview/model.ts";
 import { Button, Dot, Icon, SearchPicker, SidebarButton } from "@applycalm/ui";
@@ -81,7 +81,8 @@ function ApproveAction() {
 
 /**
  * The one main action the application's state asks for, or none while the agent works, or once
- * the posting closed before the person applied.
+ * the posting closed before the person applied. A ready form's main action is Review the form on
+ * its card, so Mark as applied waits here as a plain button for after Submit.
  */
 function MainAction({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
@@ -92,11 +93,7 @@ function MainAction({ application }: { readonly application: Application }) {
   if (application.waiting === undefined || elsewhere || closedBeforeApplying(application))
     return null;
   if (application.waiting === "ready")
-    return (
-      <Button kind="main" icon={CircleCheck} onClick={() => actions?.move("applied")}>
-        {t("workspace.markApplied")}
-      </Button>
-    );
+    return <Button onClick={() => actions?.move("applied")}>{t("workspace.markApplied")}</Button>;
   if (application.waiting === "cvChanges") return <ApproveAction />;
   if (application.waiting === "question")
     return (

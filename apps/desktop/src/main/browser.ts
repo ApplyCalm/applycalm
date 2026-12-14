@@ -104,6 +104,14 @@ export function serveBrowser(window: BrowserWindow, served: BrowserOptions): Ser
     const picture = await tab?.picture();
     return picture === undefined || moves !== before ? null : picture;
   });
+  // Review the form gives the keys to the page as T3 Code's preview takes them (Manager.ts). On
+  // macOS Electron brings the window forward with them, so a window the person is not in keeps
+  // its place: their press in it would have brought it forward already.
+  handle(window, CHANNELS.reviewForm, Schema.Undefined, () => {
+    if (tab === undefined) return;
+    tab.show(0);
+    if (window.isFocused() && !tab.page.isFocused()) tab.page.focus();
+  });
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   // Nothing waits for the tellings: a tab whose renderer crashed is told when its next one comes.
   const lookAll = (chosen: Look) => void tab?.lookAll(chosen);

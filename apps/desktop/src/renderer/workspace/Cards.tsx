@@ -402,6 +402,7 @@ function FormPicture() {
 export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const actions = useRunActions();
   const facts = [
     { key: "filled", name: t("ready.filled"), value: count(item.filled, language) },
     { key: "profile", name: t("ready.fromProfile"), value: count(item.fromProfile, language) },
@@ -430,11 +431,7 @@ export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
         </div>
         <FormPicture />
       </div>
-      <Button
-        icon={ScanSearch}
-        className="mt-4"
-        onClick={() => document.querySelector<HTMLElement>("[data-part=page]")?.focus()}
-      >
+      <Button kind="main" icon={ScanSearch} className="mt-4" onClick={actions?.reviewForm}>
         {t("ready.review")}
       </Button>
     </article>
