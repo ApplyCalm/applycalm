@@ -119,6 +119,8 @@ const bridge: ApplyCalmBridge = {
     parsePicturesAnswer(await ipcRenderer.invoke(CHANNELS.sendJobPictures, message)),
   jobPicture: async (ask) =>
     parsePictureAddress(await ipcRenderer.invoke(CHANNELS.jobPicture, ask)),
+  formPicture: async (ask) =>
+    parsePictureAddress(await ipcRenderer.invoke(CHANNELS.formPicture, ask)),
   moveApplication: (move) => answeredTrue(CHANNELS.moveApplication, move),
   getRecord: async (application) =>
     parseRecord(await ipcRenderer.invoke(CHANNELS.getRecord, application)),

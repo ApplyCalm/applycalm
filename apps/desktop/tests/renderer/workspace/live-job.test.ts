@@ -32,6 +32,7 @@ const view = (
   wrote: Wrote = [],
 ): JobView => ({ ...fillView(runs, { working, fillDue: false, wrote }), application });
 const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
+  id: 1,
   state,
   startedAt: at(0),
   endedAt: state === "working" ? null : at(25),
@@ -357,7 +358,7 @@ void test("the person's approval marks each change kept or dropped, with its tim
 
 void test("the person's messages show at their time: after the runs that started before, before the runs after", () => {
   const first = run([ask]);
-  const second: JobRun = { state: "ended", startedAt: at(27), endedAt: at(29), events: [] };
+  const second: JobRun = { id: 2, state: "ended", startedAt: at(27), endedAt: at(29), events: [] };
   const messages = [
     { text: "Lead with the map work, please.", sentAt: at(26) },
     { text: "اذكر خبرتي في الخرائط أولًا.", sentAt: at(28) },

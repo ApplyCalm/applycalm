@@ -30,6 +30,7 @@ interface Shape {
   readonly fillDue?: boolean;
   readonly status?: JobView["application"]["status"];
   readonly heldOpen?: readonly string[];
+  readonly formPictures?: JobView["formPictures"];
 }
 
 export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
@@ -44,10 +45,16 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   fillDue: shape.fillDue ?? true,
   messages: (shape.wrote ?? []).map((message) => ({ ...message, pictures: [] })),
   takesPictures: false,
+  formPictures: shape.formPictures ?? [],
   heldOpen: shape.heldOpen ?? [],
   agent: { account: null, model: null, effort: null, serviceTier: null },
 });
-export const run = (events: readonly FeedEvent[], state: JobRun["state"] = "ended"): JobRun => ({
+export const run = (
+  events: readonly FeedEvent[],
+  state: JobRun["state"] = "ended",
+  id = 1,
+): JobRun => ({
+  id,
   state,
   startedAt: at(0),
   endedAt: state === "working" ? null : at(40),

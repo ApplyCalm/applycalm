@@ -31,6 +31,7 @@ import {
   TextField,
 } from "@applycalm/ui";
 import { pressOnce } from "./choice-press.ts";
+import { FormPicture } from "./FormPicture.tsx";
 import { useFitPick, useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
 import { cvLanguageName } from "./words.ts";
@@ -376,28 +377,6 @@ export function QuestionCard({ item }: { readonly item: Item<"question"> }) {
   );
 }
 
-/** A small drawing of the filled form, for the Ready-to-submit card. */
-function FormPicture() {
-  const { t } = useTranslation();
-  const rows = ["w-3/4", "w-full", "w-full", "w-2/3", "w-full"];
-  return (
-    <div
-      role="img"
-      aria-label={t("ready.picture")}
-      className="flex w-24 shrink-0 flex-col gap-1.5 rounded-chip border border-line bg-paper p-2"
-    >
-      <span className="h-1.5 w-1/2 rounded-full bg-line-strong" />
-      {rows.map((width, index) => (
-        <span
-          key={`${width}-${index}`}
-          className={`h-3 ${width} rounded-chip border border-line bg-surface`}
-        />
-      ))}
-      <span className="mt-1 h-3 w-1/3 rounded-chip bg-ink" />
-    </div>
-  );
-}
-
 /** The second moment: the filled form waits for the person, with a folded corner from the logo. */
 export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
   const { t } = useTranslation();
@@ -429,7 +408,7 @@ export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
           <p className="mt-3 text-small text-ink-muted">{t("ready.attached")}</p>
           <CutText text={item.file} className="block text-small" />
         </div>
-        <FormPicture />
+        <FormPicture at={item.picture} />
       </div>
       <Button kind="main" icon={ScanSearch} className="mt-4" onClick={actions?.reviewForm}>
         {t("ready.review")}

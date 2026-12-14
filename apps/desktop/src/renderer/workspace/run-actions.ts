@@ -29,6 +29,8 @@ export interface RunActions {
   readonly openEmailDraft?: () => Promise<OpenEmailResult>;
   /** Picture `id` of a message, as an address the feed draws, or null when its file is gone. */
   readonly picture?: (id: number) => Promise<string | null>;
+  /** The picture of the form run `run` handed over at its event `event`, or null while none is kept. */
+  readonly formPicture?: (run: number, event: number) => Promise<string | null>;
 }
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);

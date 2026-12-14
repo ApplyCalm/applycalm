@@ -164,6 +164,8 @@ export type FeedItem =
       readonly fromSaved: number;
       readonly answered: number;
       readonly file: string;
+      /** Where the app keeps its picture of the form as it was handed over: the run and its handoff. */
+      readonly picture?: { readonly run: number; readonly event: number };
     }
   /** ApplyCalm found the posting closed before the person applied, and the agent stopped. */
   | { readonly kind: "closed"; readonly at: Date }

@@ -4,15 +4,18 @@
 // ApplyCalm saw the agent fill and each file it attached (Questions 14).
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
+import { pictureOf } from "@applycalm/browser-engine/look";
 import { PersonsTab, type TabOwner } from "@applycalm/browser-engine/owner";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { toldAfterSite } from "@applycalm/core/attachments";
+import { keepFormPicture } from "@applycalm/core/form-pictures";
 import { givenAnswers } from "@applycalm/core/questions";
 import { confirmedSite, runsOf } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFillTools } from "@applycalm/harness-bridge/tools/server";
+import type { WebContents } from "electron";
 import { Effect } from "effect";
 import type { NextTurns } from "./job-next.ts";
 import type { TurnScope } from "./job-run.ts";
@@ -125,6 +128,24 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwne
   }
 }
 
+/**
+ * Keeps a picture of the form the agent of run `run` just handed over as ready to submit, for the
+ * ready card (PRD, Journey B step 8). A page that left the form or went away while the picture was
+ * taken shows no such form, so none is kept.
+ */
+async function keepReadyPicture(next: NextTurns, ids: FillIds, page: WebContents): Promise<void> {
+  const { application, run } = ids;
+  const address = page.getURL();
+  const events = (await next.workspace(runsOf(application))).find((one) => one.id === run)?.events;
+  const event = events?.findLastIndex((one) => one.kind === "handoff") ?? -1;
+  const handoff = events?.[event];
+  if (handoff?.kind !== "handoff" || handoff.reason !== "ready_to_submit") return;
+  const picture = await pictureOf(page);
+  if (picture === undefined || page.isDestroyed() || page.getURL() !== address) return;
+  await keepFormPicture(next.folder, { application, run, event }, Buffer.from(picture, "base64"));
+  next.changed(application);
+}
+
 /** The fill turn of `application`, whose job link is `link`. */
 export async function fillingTurn(
   next: NextTurns,
@@ -137,13 +158,14 @@ export async function fillingTurn(
     link,
     turn: fillTurn(data),
     fillSite: () => next.workspace(fillSite(application)),
-    tools: async ({ run, browser, drive }) => {
+    tools: async ({ run, browser, drive, page }) => {
       const owner = drive();
       const scope = { folder: next.folder, application, run };
       // The person drives from the handoff on, though the agent's turn may still be ending.
       const handedOver = () => {
         owner.toPerson();
         next.changed(application);
+        void keepReadyPicture(next, scope, page());
       };
       // A question's card shows at once, as the agent ends its turn.
       const asked = () => next.changed(application);
