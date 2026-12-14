@@ -1,6 +1,6 @@
 # The owner's answers of 2026-12-07
 
-The questions that waited in [PROGRESS.md](../../PROGRESS.md), each as it stood, with what the owner chose. Claude asked them with the question tool. The owner also chose to review the waiting pictures on one local page (Next 102), to do the three Phase 0 checks of Next 1 later, and to have the small fixes built first (Next 52 and 99 to 101).
+The questions that waited in [PROGRESS.md](../../PROGRESS.md), each as it stood, with what the owner chose. Claude asked them with the question tool. The owner also chose to review the waiting pictures on one local page (Next 102), to do the three Phase 0 checks of Next 1 later, and to have the small fixes built first (Next 52 and 99 to 101). Questions 32, 38 and 39 are answered in ARCHITECTURE: 32 in §4.4, 38 and 39 in §3.2, and 38 also in §3.4.
 
 ## Question 1
 
