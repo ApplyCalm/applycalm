@@ -20,6 +20,31 @@ async function searchOf(page: Page, say: Say): Promise<Locator> {
   return search;
 }
 
+/** Holds the page's animation frames until a "frames-go" event, then runs them. */
+function holdFrames(): void {
+  const held = new Map<number, FrameRequestCallback>();
+  const frame = window.requestAnimationFrame.bind(window);
+  const cancel = window.cancelAnimationFrame.bind(window);
+  // Below zero, so a held frame's number is never one Chromium gave.
+  let last = 0;
+  window.requestAnimationFrame = (callback) => {
+    last -= 1;
+    held.set(last, callback);
+    return last;
+  };
+  window.cancelAnimationFrame = (id) => {
+    if (!held.delete(id)) cancel(id);
+  };
+  addEventListener(
+    "frames-go",
+    () => {
+      Object.assign(window, { requestAnimationFrame: frame, cancelAnimationFrame: cancel });
+      for (const callback of held.values()) frame(callback);
+    },
+    { once: true },
+  );
+}
+
 /** Whether `part` lies in an inert part of the page. */
 const inert = (part: Locator) => part.evaluate((element) => element.closest("[inert]") !== null);
 
@@ -222,26 +247,25 @@ for (const language of ["en", "ar"] as const) {
       try {
         const { page } = app;
         await openScreen(page, "workspace/tallbird");
-        // The second key comes once the list has drawn and the page behind it is inert, before the
-        // search box takes the keys, and goes where the keys are then. Keys sent through CDP came
-        // after the box had them.
+        // Base UI gives the search box the keys in the next frame. Frames wait until the second key
+        // is in, so it comes after the list has drawn and the page behind it is inert.
+        await page.evaluate(holdFrames);
         const two = say("status.applied").slice(0, 2);
-        const went = await page
-          .locator("[data-part=agent] [data-part=status]")
-          .evaluate(async (button, letters) => {
-            const places: string[] = [];
-            button.focus();
-            for (const key of letters) {
-              const keys = document.activeElement ?? document.body;
-              places.push(`${keys.tagName}${keys.closest("[inert]") === null ? "" : " inert"}`);
-              keys.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
-              for (let turn = 0; turn < 50 && button.closest("[inert]") === null; turn += 1)
-                await Promise.resolve();
-            }
-            return places;
-          }, two);
-        assert.deepEqual(went, ["BUTTON", "BUTTON inert"]);
-        assert.equal(await (await searchOf(page, say)).inputValue(), two);
+        await page.locator("[data-part=agent] [data-part=status]").focus();
+        await pressLetter(page, two.charAt(0));
+        const { drawn, keys } = await page.evaluate(() => ({
+          drawn: document.querySelector("[role=listbox]") !== null,
+          keys: document.activeElement?.tagName ?? "none",
+        }));
+        assert.ok(drawn);
+        await pressLetter(page, two.charAt(1));
+        await page.evaluate(() => dispatchEvent(new Event("frames-go")));
+        await shownWhen(page, () => document.activeElement?.getAttribute("role") === "combobox");
+        assert.equal(
+          await (await searchOf(page, say)).inputValue(),
+          two,
+          `the keys were on ${keys}`,
+        );
       } finally {
         await app.close();
       }
