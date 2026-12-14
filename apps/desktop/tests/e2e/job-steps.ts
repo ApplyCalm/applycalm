@@ -103,15 +103,16 @@ export async function follows(page: Page, earlier: string, later: string): Promi
 
 const readTask = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.String));
 
-/** The data of each task the fake harness was given in the app on `userData`, as JSON, the first first. */
-export const toldData = (userData: string): string[] =>
+/** Each task the fake harness was given in the app on `userData`, the first first. */
+export const toldTasks = (userData: string): string[] =>
   readFileSync(fakeTasksFile(userData), "utf8")
     .trimEnd()
     .split("\n")
-    .map((line) => {
-      const task = readTask(line);
-      return task.slice(task.lastIndexOf("\n") + 1);
-    });
+    .map((line) => readTask(line));
+
+/** The data of each task the fake harness was given in the app on `userData`, as JSON, the first first. */
+export const toldData = (userData: string): string[] =>
+  toldTasks(userData).map((task) => task.slice(task.lastIndexOf("\n") + 1));
 
 const readReply = Schema.decodeUnknownSync(
   Schema.fromJsonString(

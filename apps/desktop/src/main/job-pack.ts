@@ -22,13 +22,17 @@ const approvedFile = (application: number) =>
     return approved.file;
   });
 
-/** What a turn after Approve CV tells, read before its run starts, which makes each message old. */
-const approvedData = (folder: string, application: number) =>
+/**
+ * What a turn after Approve CV tells, read before its run starts, which makes each message old, and
+ * whether its `made` pack or draft is kept, as a message after it starts the turn again.
+ */
+const approvedData = (folder: string, application: number, made: "pack" | "emailDraft") =>
   Effect.gen(function* () {
     const job = yield* recordedJob(folder, application);
     const cv = yield* approvedFile(application);
     const told = yield* toldAfterSite(folder, application);
-    return { job, cv, ...told };
+    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    return { job, cv, kept: events.some((event) => event.kind === made), ...told };
   });
 
 /**
@@ -40,7 +44,7 @@ export async function packTurnScope(
   application: number,
   link: string,
 ): Promise<TurnScope> {
-  const data = await next.workspace(approvedData(next.folder, application));
+  const data = await next.workspace(approvedData(next.folder, application, "pack"));
   const tools = ({ run }: TurnTools) =>
     startPackTools({ folder: next.folder, run }, () => next.changed(application));
   const savedNow = async () =>
@@ -57,7 +61,7 @@ export async function emailTurnScope(
   application: number,
   link: string,
 ): Promise<TurnScope> {
-  const data = await next.workspace(approvedData(next.folder, application));
+  const data = await next.workspace(approvedData(next.folder, application, "emailDraft"));
   const tools = ({ run }: TurnTools) =>
     startEmailTools({ folder: next.folder, run }, () => next.changed(application));
   return { application, link, turn: emailTurn(data), tools };

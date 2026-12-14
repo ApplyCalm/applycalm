@@ -270,17 +270,31 @@ export const messageStarts = (turn: DueTurn): boolean =>
   turn !== "none" && turn !== "fill" && turn !== "search";
 
 /**
- * After Approve CV: filling, while no question waits on the person, until the agent hands over a
- * form ready to submit with no answer of the person's given after it (questions.ts).
+ * Whether the person wrote to `application` after the run that started at `since`, its last, so no
+ * turn has read it yet. Such a message makes a turn that kept its form, pack or draft due again.
  */
-const fillDue = (events: readonly RunEvent[]): DueTurn => {
+const unreadMessage = (application: number, since: string | undefined) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [row] = yield* sql<{ latest: string | null }>`
+      SELECT MAX(sent_at) AS latest FROM messages WHERE application_id = ${application}
+    `;
+    const latest = row?.latest ?? null;
+    return latest !== null && (since === undefined || latest > since);
+  });
+
+/**
+ * After Approve CV: filling, while no question waits on the person, until the agent hands over a
+ * form ready to submit with no answer or unread message of the person's after it (questions.ts).
+ */
+const fillDue = (events: readonly RunEvent[], unread: boolean): DueTurn => {
   const asked = events.filter((event) => event.kind === "question").length;
   const answered = events.filter((event) => event.kind === "answer").length;
   if (answered < asked) return "none";
   const handoff = events.findLastIndex((event) => event.kind === "handoff");
   const last = events[handoff];
   const ready = last?.kind === "handoff" && last.reason === "ready_to_submit";
-  return ready && handoff > events.findLastIndex((event) => event.kind === "answer")
+  return ready && handoff > events.findLastIndex((event) => event.kind === "answer") && !unread
     ? "none"
     : "fill";
 };
@@ -289,14 +303,14 @@ const fillDue = (events: readonly RunEvent[]): DueTurn => {
  * After a CV was proposed: tailoring once the person chose one, until its changes are kept, then
  * filling once the person approved them.
  */
-const tailorDue = (events: readonly RunEvent[]): DueTurn => {
+const tailorDue = (events: readonly RunEvent[], unread: boolean): DueTurn => {
   const answer = events.findLast((event) => event.kind === "cvChoice" || event.kind === "skip");
   if (answer?.kind !== "cvChoice") return "none";
   const tailored = events.findLast(
     (event) => event.kind === "tailor" || event.kind === "tailorApproved",
   );
   if (tailored === undefined) return "tailor";
-  return tailored.kind === "tailor" ? "none" : fillDue(events);
+  return tailored.kind === "tailor" ? "none" : fillDue(events, unread);
 };
 
 /** The stored route of `application`, or null before one is proposed. */
@@ -310,12 +324,12 @@ const routeOf = (application: number) =>
   });
 
 /** After Approve CV, each route has its own next turn: fill, pack, or email. */
-const postApproveDue = (route: string | null, events: readonly RunEvent[]): DueTurn => {
-  if (route === "employer_site") return fillDue(events);
-  if (route === "board_only")
-    return events.some((event) => event.kind === "pack") ? "none" : "pack";
-  if (route === "email")
-    return events.some((event) => event.kind === "emailDraft") ? "none" : "email";
+const postApproveDue = (route: string | null, events: readonly RunEvent[], unread: boolean) => {
+  const kept = (kind: "pack" | "emailDraft") =>
+    !unread && events.some((event) => event.kind === kind);
+  if (route === "employer_site") return fillDue(events, unread);
+  if (route === "board_only") return kept("pack") ? "none" : "pack";
+  if (route === "email") return kept("emailDraft") ? "none" : "email";
   return "none";
 };
 
@@ -361,10 +375,13 @@ export const dueTurn = (application: number) =>
     if (!AT_WORK.includes(yield* statusOf(application))) return due("none");
     if (yield* closedBeforeApplying(application)) return due("none");
     if (yield* startedFromWords(application)) return due("search");
-    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    const runs = yield* runsOf(application);
+    const events = runs.flatMap((run) => run.events);
     if (events.some((event) => event.kind === "fit")) {
-      const turn = tailorDue(events);
-      return due(turn === "fill" ? postApproveDue(yield* routeOf(application), events) : turn);
+      const unread = yield* unreadMessage(application, runs.at(-1)?.startedAt);
+      const turn = tailorDue(events, unread);
+      const route = yield* routeOf(application);
+      return due(turn === "fill" ? postApproveDue(route, events, unread) : turn);
     }
     if ((yield* waitingAsk(application)) !== undefined) return due("none");
     if (!(yield* readyForCv(application))) return due("job");

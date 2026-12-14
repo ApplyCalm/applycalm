@@ -382,8 +382,8 @@ const afterSite = async (told: typeof SEEN | typeof NOTHING) => [
   fitTurn(JOB, told),
   tailorTurn(JOB, CV, ENTRIES, told),
   fillTurn({ job: JOB, form: FORM, cv: "resume.pdf", answers: ANSWERS, ...told }),
-  await packTurn({ job: JOB, cv: "resume.pdf", savedAnswers: ANSWERS, ...told }),
-  emailTurn({ job: JOB, cv: "resume.pdf", ...told }),
+  await packTurn({ job: JOB, cv: "resume.pdf", savedAnswers: ANSWERS, kept: false, ...told }),
+  emailTurn({ job: JOB, cv: "resume.pdf", kept: false, ...told }),
 ];
 
 void test("each turn after the site is confirmed hands on the person's pictures, and names them as data in that order", async () => {

@@ -9,6 +9,7 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { addApplication, applicationFolder, recordJob, statusOf } from "../src/applications.ts";
 import { addCv } from "../src/cvs.ts";
+import { keepMessage, startsOnMessage } from "../src/messages.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import {
   AlreadyPrepared,
@@ -205,6 +206,54 @@ void test("email route asks for an email turn after Approve CV, saves email.json
     assert.equal(duplicate instanceof AlreadyPrepared, true);
   });
 });
+
+const PACK = {
+  answers: [{ question: "Why Cedar Loom?", answer: "I build accessible web apps at Harbor Grid." }],
+  note: "Attach resume.pdf on the board form.",
+};
+const DRAFT = {
+  to: "careers@cedarloom.example",
+  subject: "Application: Frontend Engineer",
+  body: "Hello Cedar Loom team,\n\nPlease find my tailored CV attached.",
+};
+const ROUTES = [
+  { kind: "board_only", turn: "pack", made: "pack" },
+  { kind: "email", turn: "email", made: "email draft" },
+] as const;
+
+/** Keeps the pack or the email draft of run `runId`, as its turn's tool does. */
+async function keep(folder: string, route: (typeof ROUTES)[number], runId: number) {
+  if (route.kind === "board_only")
+    await atTime(folder, NOW + 9000, preparePack(folder, runId, PACK));
+  else await atTime(folder, NOW + 9000, keepEmailDraft(folder, runId, DRAFT));
+}
+
+// Gap review of 2026-12-13, finding 1: a message after the pack or the draft was never read.
+for (const route of ROUTES)
+  void test(`a message after the ${route.made} is kept starts the ${route.turn} turn again, which reads it`, () =>
+    inFolder(async (folder) => {
+      const { application, runId } = await setup(folder, route.kind);
+      await keep(folder, route, runId);
+      await atTime(folder, NOW + 9500, endRun(runId, "ended"));
+      assert.equal(await atTime(folder, NOW + 10_000, dueTurn(application)), "none");
+      await atTime(folder, NOW + 11_000, keepMessage(application, "Shorten the first answer."));
+      assert.equal(await atTime(folder, NOW + 12_000, dueTurn(application)), route.turn);
+      assert.equal(await atTime(folder, NOW + 12_000, startsOnMessage(application)), true);
+      // The turn that starts after the message reads it, so none is due once it started.
+      await atTime(folder, NOW + 13_000, startRun(application, "codex"));
+      assert.equal(await atTime(folder, NOW + 14_000, dueTurn(application)), "none");
+    }));
+
+for (const route of ROUTES)
+  void test(`a message sent while the ${route.turn} turn worked is read by the next one`, () =>
+    inFolder(async (folder) => {
+      const { application, runId } = await setup(folder, route.kind);
+      // The turn read the person's messages as it started, at NOW + 7000, before this one.
+      await atTime(folder, NOW + 8000, keepMessage(application, "Mention the Lisbon office."));
+      await keep(folder, route, runId);
+      await atTime(folder, NOW + 9500, endRun(runId, "ended"));
+      assert.equal(await atTime(folder, NOW + 10_000, dueTurn(application)), route.turn);
+    }));
 
 void test("mailtoUrl omits body when long Arabic draft exceeds URL length cap", () => {
   const arabicBody = "مرحبا بفريق العمل ".repeat(40);

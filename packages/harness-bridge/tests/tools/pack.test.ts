@@ -186,6 +186,7 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
   const pack = await packTurn({
     job: JOB,
     cv: "resume.pdf",
+    kept: false,
     savedAnswers: [{ question: "Notice period", answer: "4 weeks" }],
     messages: [],
     newMessages: [],
@@ -197,6 +198,7 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
   const email = emailTurn({
     job: JOB,
     cv: "resume.pdf",
+    kept: false,
     messages: [],
     newMessages: [],
     pictures: [],
@@ -218,6 +220,7 @@ void test("packTurn hands on no saved answer whose question asks for a field onl
   const { task } = await packTurn({
     job: JOB,
     cv: "resume.pdf",
+    kept: false,
     savedAnswers: [
       { question: "What is your passport number?", answer: "K0000000" },
       notice,
@@ -239,6 +242,7 @@ void test("packTurn reads the saved answers again after its read, and tells only
     {
       job: JOB,
       cv: "resume.pdf",
+      kept: false,
       savedAnswers: [passport, notice, start],
       messages: [],
       newMessages: [],
@@ -264,6 +268,7 @@ void slowTest(
       {
         job: JOB,
         cv: "resume.pdf",
+        kept: false,
         savedAnswers: ["a", "b", "c"].map((mark) => ({
           question: parted(mark),
           answer: "Kept the books.",
@@ -292,6 +297,7 @@ void slowTest(
     const { task } = await packTurn({
       job: JOB,
       cv: "resume.pdf",
+      kept: false,
       savedAnswers: [...slow, start],
       messages: [],
       newMessages: [],
@@ -302,3 +308,26 @@ void slowTest(
     assert.ok(handed.some(({ question }) => question === start.question));
   },
 );
+
+// Gap review of 2026-12-13, finding 1: a message after the pack or the draft starts its turn again.
+void test("a pack or email turn after its pack or draft was kept answers the new messages, and saves none", async () => {
+  const told = { messages: ["Shorten it."], newMessages: ["Shorten it."], pictures: [] };
+  const pack = await packTurn({
+    job: JOB,
+    cv: "resume.pdf",
+    savedAnswers: [],
+    kept: true,
+    ...told,
+  });
+  const email = emailTurn({ job: JOB, cv: "resume.pdf", kept: true, ...told });
+  assert.equal(
+    pack.task.split("\n")[0],
+    "The pack for this job is already kept, and ac_pack_prepare refuses another. Answer the person's new messages about it, then end your turn.",
+  );
+  assert.equal(
+    email.task.split("\n")[0],
+    "The email draft for this job is already kept, and ac_email_draft refuses another. Answer the person's new messages about it, then end your turn.",
+  );
+  for (const { task } of [pack, email])
+    assert.doesNotMatch(task.slice(task.lastIndexOf("\n") + 1), /kept/);
+});

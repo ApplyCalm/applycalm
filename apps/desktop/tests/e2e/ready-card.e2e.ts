@@ -7,6 +7,7 @@ import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import type { Locator, Page } from "playwright-core";
 import { LIMIT, type RunningApp, shown, shownWhen, startApp, STEP_MS, watchFront } from "./app.ts";
@@ -24,7 +25,7 @@ import {
   untilEnded,
   upload,
 } from "./fill-steps.ts";
-import { shownId } from "./job-steps.ts";
+import { send, shownId, toldData } from "./job-steps.ts";
 import { ANSWER, DRAFT, WHY } from "./question-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -281,6 +282,47 @@ void test(
       await checkPicture(cards.nth(1), say, await formSize(app));
       assert.equal(await cards.first().getByRole("img").count(), 0);
       assert.equal(keptPictures(app.userData).length, 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+const readNew = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ newMessages: Schema.Array(Schema.String) })),
+);
+
+// The tab stays the person's once the form is ready (ARCHITECTURE §4.3), so their message starts
+// no turn by itself: Hand back shows, and the fill turn it starts reads the message.
+void test(
+  "a message after the form is ready shows Hand back, and the fill turn it starts reads the message",
+  LIMIT,
+  async () => {
+    const note = "Please write Rana as my preferred name too.";
+    const again = { calls: [read, handoff("ready_to_submit", "I read your note. Read the form.")] };
+    const app = await appWith("ready-message", "en", turnsIn("en", FORM, [READY_TURN, again]));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toFill(page, say, FORM);
+      const ready = page.locator("article").filter({ hasText: say("ready.filled") });
+      await shown(ready, { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      const handBack = page.getByRole("button", { name: say("browser.handBack") });
+      assert.equal(await handBack.count(), 0);
+      await send(page, say, note);
+      await shown(handBack, { timeout: STEP_MS });
+      // The form waits on the agent again, so Review the form is no longer the main action.
+      const review = ready.getByRole("button", { name: say("ready.review") });
+      assert.equal(await review.evaluate((button) => button.matches(".bg-accent")), false);
+      await page.screenshot({ path: join(shots, "en-light-message.png") });
+      await handBack.click();
+      await shown(ready.nth(1), { timeout: STEP_MS });
+      const fills = toldData(app.userData).slice(-2);
+      assert.deepEqual(
+        fills.map((data) => readNew(data).newMessages),
+        [[], [note]],
+      );
     } finally {
       await app.close();
     }

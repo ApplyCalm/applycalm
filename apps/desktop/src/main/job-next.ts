@@ -67,6 +67,12 @@ async function fill(
     await fill(next, application, link, next.runIfIdle);
 }
 
+/** Whether `application` keeps its `made` pack or email draft. */
+const keeps = (application: number, made: "pack" | "emailDraft") =>
+  Effect.map(runsOf(application), (runs) =>
+    runs.some((run) => run.events.some((event) => event.kind === made)),
+  );
+
 /** Notes an incomplete pack/email turn so Try again appears if the agent finished without saving. */
 const noteIncomplete = (application: number) =>
   Effect.gen(function* () {
@@ -76,14 +82,26 @@ const noteIncomplete = (application: number) =>
     yield* append(last.id, [{ kind: "ended", reason: "stopped", at }]);
   });
 
+/**
+ * Runs the pack or email turn the scope builds with `run`. One that ends well and is due again
+ * with its work kept runs once more, as the person wrote while it worked. One that kept nothing is
+ * noted as stopped, so Try again shows.
+ */
 async function runDeliverable(
   next: NextTurns,
   run: NextTurns["runTurn"],
-  deliverable: { readonly expected: "pack" | "email"; readonly scope: TurnScope },
+  deliverable: { readonly expected: "pack" | "email"; readonly scope: () => Promise<TurnScope> },
 ): Promise<void> {
-  if (!(await run(deliverable.scope))) return;
-  const { application } = deliverable.scope;
+  const scope = await deliverable.scope();
+  if (!(await run(scope))) return;
+  const { application } = scope;
   if ((await next.workspace(dueTurn(application))) !== deliverable.expected) return;
+  const made = deliverable.expected === "pack" ? "pack" : "emailDraft";
+  // Due again with the work kept: the person wrote while the turn worked, so a turn reads it.
+  if (await next.workspace(keeps(application, made))) {
+    await runDeliverable(next, next.runIfIdle, deliverable);
+    return;
+  }
   await next.workspace(noteIncomplete(application));
   next.changed(application);
 }
@@ -91,8 +109,9 @@ async function runDeliverable(
 /**
  * The turn due once the route is settled, run by `run`: the fit turn, or, with no CV, the note
  * that says so, or tailoring, or filling. A fit turn that ends well goes on to tailoring when the
- * person chose a CV while it worked, and a fill turn to filling when the person answered its
- * questions while it ended. No other turn starts itself again.
+ * person chose a CV while it worked, a fill turn to filling when the person answered its
+ * questions while it ended, and a pack or email turn to another when the person wrote while it
+ * worked. No other turn starts itself again.
  */
 async function fitAfter(
   next: NextTurns,
@@ -110,12 +129,12 @@ async function fitAfter(
   if (due === "pack")
     await runDeliverable(next, run, {
       expected: "pack",
-      scope: await packTurnScope(next, application, link),
+      scope: () => packTurnScope(next, application, link),
     });
   if (due === "email")
     await runDeliverable(next, run, {
       expected: "email",
-      scope: await emailTurnScope(next, application, link),
+      scope: () => emailTurnScope(next, application, link),
     });
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handBack, handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
 import { dueTurn } from "../src/fit.ts";
+import { keepMessage, startsOnMessage, toldMessages } from "../src/messages.ts";
 import { endRun, RunEnded, startRun } from "../src/runs.ts";
 import { moveApplication } from "../src/tracking.ts";
 import {
@@ -80,6 +81,26 @@ void test("a handoff ready to submit makes the application ready, and no turn is
       { kind: "handoff", ...ready, at: iso(NOW + MINUTE) },
     ]);
     assert.deepEqual(await status(folder), [{ status: "ready" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+  }));
+
+// Gap review of 2026-12-13, finding 1: a message after a form ready to submit was never read.
+void test("a message after a form ready to submit makes the fill due again, which reads it after Hand back", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
+    await atTime(folder, NOW + MINUTE, handOff(fill, ready));
+    await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    const asked = "Did you put my phone number in?";
+    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, asked));
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+    // The tab is the person's until their Hand back, so the message starts nothing (ARCHITECTURE §4.3).
+    assert.equal(await inStore(folder, startsOnMessage(application)), false);
+    assert.deepEqual((await inStore(folder, toldMessages(application))).newMessages, [asked]);
+    const next = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 4 * MINUTE, handOff(next, ready));
     assert.equal(await inStore(folder, dueTurn(application)), "none");
   }));
 
