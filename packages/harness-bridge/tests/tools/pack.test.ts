@@ -1,11 +1,11 @@
 // ac_pack_prepare and ac_email_draft over MCP (ARCHITECTURE §3.6, PRD Journey C):
 // neither tool server exposes any browser tool.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { addApplication, recordJob } from "@applycalm/core/applications";
+import { addApplication, applicationFolder, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { addEntry } from "@applycalm/core/profile";
@@ -50,7 +50,7 @@ const CallResult = Schema.Struct({
   structuredContent: Schema.optionalKey(Schema.Unknown),
 });
 
-async function setupFolder(kind: "board_only" | "email") {
+async function setupFolder(kind: "board_only" | "email", approved = true) {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, `${kind}-tools-`));
   const application = await store(
@@ -88,7 +88,7 @@ async function setupFolder(kind: "board_only" | "email") {
   );
   await store(folder, chooseCv(application, cv));
   await store(folder, keepTailoring(firstRun, []));
-  await store(folder, approveTailoring(application, [], "resume.pdf"));
+  if (approved) await store(folder, approveTailoring(application, [], "resume.pdf"));
   await store(folder, endRun(firstRun, "ended"));
   const run = await store(folder, startRun(application, "codex"));
   return { folder, application, run };
@@ -184,49 +184,89 @@ void test("startEmailTools exposes only profile and ac_email_draft, rejects bad 
 
 const PACK = { answers: [], note: "Upload resume.pdf on the board." };
 const DRAFT = { to: "careers@cedarloom.example", subject: "Application", body: "Hello" };
-const Refused = Schema.Struct({
-  isError: Schema.Literal(true),
+const Answer = Schema.Struct({
+  isError: Schema.Boolean,
   content: Schema.Array(Schema.Struct({ text: Schema.String })),
 });
+type Prepared = Awaited<ReturnType<typeof setupFolder>>;
 
-/** The words the tool `name`, on a server for a `kind` run, refuses `args` with a second time. */
-async function refusalTo(kind: "board_only" | "email", name: string, args: object) {
-  const { folder, run } = await setupFolder(kind);
-  const start = name === "ac_pack_prepare" ? startPackTools : startEmailTools;
-  const server = await start({ folder, run });
+/** Calls of one tool on a server for a `kind` run, `times` over, once `before` changed the workspace. */
+interface Calls {
+  readonly kind: "board_only" | "email";
+  readonly tool: "ac_pack_prepare" | "ac_email_draft";
+  readonly times: number;
+  readonly approved?: boolean;
+  readonly before?: (prepared: Prepared) => Promise<unknown>;
+}
+
+/** What the tool answered each of `calls`, the first first: "done" for work done, or its words. */
+async function answersTo(calls: Calls): Promise<string[]> {
+  const prepared = await setupFolder(calls.kind, calls.approved);
+  await calls.before?.(prepared);
+  const pack = calls.tool === "ac_pack_prepare";
+  const args = pack ? PACK : DRAFT;
+  const server = await (pack ? startPackTools : startEmailTools)(prepared);
   try {
     const client = await connect(server);
-    const first = await client.call("tools/call", { name, arguments: args });
-    if (first.result === undefined) return "";
-    const second = await client.call("tools/call", { name, arguments: args });
-    const reply = Schema.decodeUnknownSync(Refused)(second.result);
-    return reply.content.map(({ text }) => text).join("");
+    const answers: string[] = [];
+    for (let time = 0; time < calls.times; time += 1) {
+      const reply = await client.call("tools/call", { name: calls.tool, arguments: args });
+      const { isError, content } = Schema.decodeUnknownSync(Answer)(reply.result);
+      answers.push(isError ? content.map(({ text }) => text).join("") : "done");
+    }
+    return answers;
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
+    rmSync(prepared.folder, { recursive: true, force: true });
   }
 }
 
 const said = (message: string) => JSON.stringify({ message });
+// What the MCP server says for a defect, which keeps the error from the agent.
+const DIED = "Tool execution failed due to an internal server error.";
 
-void test("a second pack or draft, or one on the other route, is refused in words the agent reads", async () => {
-  assert.equal(
-    await refusalTo("board_only", "ac_pack_prepare", PACK),
-    said("An application pack is already saved for this role."),
-  );
-  assert.equal(
-    await refusalTo("email", "ac_email_draft", DRAFT),
-    said("An email draft is already saved for this role."),
-  );
-  assert.equal(
-    await refusalTo("email", "ac_pack_prepare", PACK),
-    said("This application is routed as email, not board_only."),
-  );
-  assert.equal(
-    await refusalTo("board_only", "ac_email_draft", DRAFT),
-    said("This application is routed as board_only, not email."),
-  );
-});
+/** Plants a link where the tool would write `file`. */
+const linkAt =
+  (file: string) =>
+  async ({ folder, application }: Prepared) => {
+    const dir = await store(folder, applicationFolder(application));
+    assert.ok(dir !== null);
+    symlinkSync(join(folder, "elsewhere.json"), resolve(folder, dir, file));
+  };
+const ended = ({ folder, run }: Prepared) => store(folder, endRun(run, "ended"));
+
+const TOOLS = [
+  {
+    tool: "ac_pack_prepare",
+    kind: "board_only",
+    other: "email",
+    file: "pack.json",
+    saved: "An application pack is already saved for this role.",
+    route: "This application is routed as email, not board_only.",
+    unapproved: "Approve the tailored CV before preparing the application pack.",
+    unsafe: "Could not verify a safe folder for the application pack.",
+  },
+  {
+    tool: "ac_email_draft",
+    kind: "email",
+    other: "board_only",
+    file: "email.json",
+    saved: "An email draft is already saved for this role.",
+    route: "This application is routed as board_only, not email.",
+    unapproved: "Approve the tailored CV before drafting the email.",
+    unsafe: "Could not verify a safe folder for the email draft.",
+  },
+] as const;
+
+for (const { tool, kind, other, file, ...words } of TOOLS)
+  void test(`${tool} answers each refusal in its words, and a run that ended as a defect`, async () => {
+    const once = { kind, tool, times: 1 };
+    assert.deepEqual(await answersTo({ ...once, times: 2 }), ["done", said(words.saved)]);
+    assert.deepEqual(await answersTo({ ...once, kind: other }), [said(words.route)]);
+    assert.deepEqual(await answersTo({ ...once, approved: false }), [said(words.unapproved)]);
+    assert.deepEqual(await answersTo({ ...once, before: linkAt(file) }), [said(words.unsafe)]);
+    assert.deepEqual(await answersTo({ ...once, before: ended }), [DIED]);
+  });
 
 void test("packTurn and emailTurn pass structured JSON data and name their tool", async () => {
   const pack = await packTurn({
