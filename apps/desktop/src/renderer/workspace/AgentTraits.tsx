@@ -121,7 +121,7 @@ export function EffortColumn({ row, onPick }: EffortColumnProps) {
 }
 
 const SEGMENT =
-  "flex h-6 max-w-full min-w-0 cursor-default items-center gap-1 rounded-chip px-2 text-small text-ink-muted outline-none data-highlighted:text-ink data-checked:bg-accent-soft data-checked:text-accent-ink";
+  "flex h-6 max-w-full min-w-0 items-center gap-1 rounded-chip px-2 text-small text-ink-muted outline-none data-highlighted:text-ink data-checked:bg-accent-soft data-checked:text-accent-ink";
 
 /**
  * Standard and the speeds the picked model offers, side by side in the picker's foot. They are

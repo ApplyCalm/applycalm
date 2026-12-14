@@ -134,3 +134,25 @@ body {
   letter-spacing: 0;
   line-height: 1.6;
 }
+
+/* Every control a person presses shows the hand, as T3 Code's do (DESIGN.md, standing rules). It
+   sits in the base layer, so a control's own cursor, as a pane edge's, still wins. */
+@layer base {
+  :where(
+    a,
+    button,
+    summary,
+    [role="button"],
+    [role="link"],
+    [role="menuitem"],
+    [role="menuitemradio"],
+    [role="menuitemcheckbox"],
+    [role="tab"],
+    [role="radio"],
+    [role="checkbox"],
+    [role="switch"],
+    [role="option"]
+  ):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
+}

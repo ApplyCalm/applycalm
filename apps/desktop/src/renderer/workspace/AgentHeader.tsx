@@ -58,7 +58,7 @@ export function StatusMenu({ status, onMove }: StatusMenuProps) {
                     key={choice}
                     value={choice}
                     closeOnClick
-                    className="flex h-8 cursor-default items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken"
+                    className="flex h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken"
                   >
                     <Icon icon={statusMark(choice).icon} className={statusMark(choice).tone} />
                     <span className="flex-1">{statusWord(t, choice)}</span>
