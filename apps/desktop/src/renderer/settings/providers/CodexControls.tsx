@@ -6,7 +6,7 @@ import { Button, FOCUS, Icon, TextField } from "@applycalm/ui";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 
 export const ITEM_CLASS =
-  "flex h-8 cursor-default items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken";
+  "flex h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken";
 
 /** One item of a picker. A name Codex gives, such as a model's, reads left to right. */
 export interface Choice {

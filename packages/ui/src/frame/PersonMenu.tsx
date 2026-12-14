@@ -26,7 +26,7 @@ function Choice({ value, children }: { readonly value: string; readonly children
   return (
     <Menu.RadioItem
       value={value}
-      className="flex h-8 cursor-default items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken"
+      className="flex h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken"
     >
       <span className="size-4 shrink-0">
         <Menu.RadioItemIndicator>
