@@ -57,7 +57,7 @@ void test("a message to an application that does not exist is not kept", () =>
     assert.deepEqual(await failure(folder, messagesOf(7)), new ApplicationNotFound({ id: 7 }));
   }));
 
-void test("a message is new to the next turn only, the first that starts after it was sent", () =>
+void test("a message is new to the next turn only, which reads it once at work", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(job("kestrel/frontend")));
     await atTime(folder, NOW + MINUTE, keepMessage(application, LEAD));
@@ -66,13 +66,20 @@ void test("a message is new to the next turn only, the first that starts after i
       messages: [LEAD],
       newMessages: [LEAD],
     });
-    await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    // A turn reads its messages once its run is at work, so that run makes none old yet.
+    const first = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    assert.deepEqual(await inStore(folder, toldMessages(application)), {
+      messages: [LEAD],
+      newMessages: [LEAD],
+    });
+    await atTime(folder, NOW + 2 * MINUTE, endRun(first, "ended"));
     await atTime(folder, NOW + 3 * MINUTE, keepMessage(application, ARABIC));
     assert.deepEqual(await inStore(folder, toldMessages(application)), {
       messages: [LEAD, ARABIC],
       newMessages: [ARABIC],
     });
-    await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    const second = await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 4 * MINUTE, endRun(second, "ended"));
     assert.deepEqual(await inStore(folder, toldMessages(application)), {
       messages: [LEAD, ARABIC],
       newMessages: [],
@@ -107,7 +114,8 @@ void test("a search reads no message, so one sent before the page was found is n
       messages: [WORDS, LEAD],
       newMessages: [LEAD],
     });
-    await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    const read = await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 4 * MINUTE, endRun(read, "ended"));
     assert.deepEqual(await inStore(folder, toldMessages(application)), {
       messages: [WORDS, LEAD],
       newMessages: [],

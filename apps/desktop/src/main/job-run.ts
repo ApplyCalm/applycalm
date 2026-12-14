@@ -29,7 +29,7 @@ import { type StartResult, startJob, startSent } from "./job-start.ts";
 import { readerManager } from "./job-readers.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
 import { type Driven, type Made, type Runs, tookControl, turnWork } from "./job-tools.ts";
-import { type StoppedBy, turnEnd } from "./job-turn-end.ts";
+import { type StoppedBy, stoppedFor, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { turnEnds } from "./turn-ends.ts";
 import { agentUsed, type ProviderAsk, type RunAgent, setupOf } from "./run-agent.ts";
@@ -89,8 +89,9 @@ export interface TurnScope {
   readonly application: number;
   readonly link: string;
   /**
-   * What the agent is told, or how to read it once the turn is at work, when reading it may take
-   * seconds: the turn keeps its place among the others meanwhile, and Stop ends the reading.
+   * What the agent is told, or how to read it once the turn is at work: what the person wrote, so
+   * a message kept while the turn waited to start is in it, or what may take seconds to read. The
+   * turn keeps its place among the others meanwhile, and Stop ends the reading.
    */
   readonly turn: TurnWords | ((signal: AbortSignal) => Promise<TurnWords>);
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
@@ -207,7 +208,8 @@ async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
   const { workspace, changed } = options;
   // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
   const others = [...working].filter(([application]) => application !== scope.application);
-  for (const [, fiber] of others) runs.stoppedBy.set(fiber, "otherApplication");
+  for (const [, fiber] of others)
+    runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "otherApplication"));
   await Promise.all([...working.values()].map((fiber) => runs.ends.stop(fiber)));
   // Read once: a pick made while the turn works waits for the next turn, as in T3 Code.
   const agent = options.agentOf(await workspace(agentChoiceOf(scope.application)));

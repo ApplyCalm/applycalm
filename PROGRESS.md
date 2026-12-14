@@ -251,4 +251,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 A stopped turn says why (gap 6).
+- 2026-12-14 A turn reads its messages at work (council).

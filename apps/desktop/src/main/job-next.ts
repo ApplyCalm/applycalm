@@ -40,6 +40,14 @@ export interface NextTurns {
 export const messagesTo = (next: Pick<NextTurns, "workspace">, application: number) =>
   next.workspace(toldMessages(application));
 
+/**
+ * The job turn on `link`, which reads the person's messages once its run is at work, so one kept
+ * while it waited to start is in it (council on #215).
+ */
+export const jobTurnOf =
+  (next: Pick<NextTurns, "workspace">, application: number, link: string) => async () =>
+    jobTurn(link, await messagesTo(next, application));
+
 /** Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. */
 async function tailor(
   next: NextTurns,
@@ -142,8 +150,9 @@ async function fitAfter(
     });
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
-  // The fit turn comes after the site is confirmed, so it reads the person's pictures too.
-  const turn = fitTurn(job, await next.workspace(toldAfterSite(next.folder, application)));
+  // The fit turn comes after the site is confirmed, so it reads the person's pictures too, at work.
+  const turn = async () =>
+    fitTurn(job, await next.workspace(toldAfterSite(next.folder, application)));
   const tools = (made: TurnTools) =>
     startFitTools(
       { folder: next.folder, run: made.run },
@@ -164,9 +173,8 @@ async function drainQueuedJobTurns(
   const parsed = addressToOpen(link.trim());
   if (parsed === undefined) return;
   while ((await next.workspace(dueTurn(application))) === "job") {
-    const told = await messagesTo(next, application);
-    if (told.newMessages.length === 0) return;
-    const turn = jobTurn(parsed.href, told);
+    if ((await messagesTo(next, application)).newMessages.length === 0) return;
+    const turn = jobTurnOf(next, application, parsed.href);
     if (!(await next.runIfIdle({ application, link: parsed.href, turn }))) return;
   }
   await fitAfter(next, application, parsed.href, next.runIfIdle);
@@ -218,7 +226,7 @@ async function searched(next: NextTurns, application: number): Promise<string | 
 export async function searchThenJob(next: NextTurns, application: number): Promise<void> {
   const link = await searched(next, application);
   if (link === undefined) return;
-  const turn = jobTurn(link, await messagesTo(next, application));
+  const turn = jobTurnOf(next, application, link);
   // The app starts this turn itself, so it never stops one the person started since.
   await turnThenFit(next, { application, link, turn }, next.runIfIdle);
 }
@@ -239,7 +247,7 @@ export async function goOn(
   if (due === "job") {
     const parsed = addressToOpen(link.trim());
     if (parsed === undefined) return;
-    const turn = jobTurn(parsed.href, await messagesTo(next, application));
+    const turn = jobTurnOf(next, application, parsed.href);
     await turnThenFit(next, { application, link: parsed.href, turn });
   } else await fitAfter(next, application, link, next.runTurn);
 }

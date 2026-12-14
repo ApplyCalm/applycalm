@@ -58,7 +58,8 @@ export const messagesOf = (application: number) =>
 /**
  * What the next turn of `application` reads: every message, the first first, and the new ones,
  * sent since its latest turn that did not end early started, which no turn has answered yet: a
- * stopped or failed turn gives no reply (PROGRESS, Questions 21 and 68). A
+ * stopped or failed turn gives no reply (PROGRESS, Questions 21 and 68). A turn reads them once
+ * its run is at work, so a run still at work is the reader's own and counts as no turn. A
  * search reads the starting words alone (ARCHITECTURE §5), so the runs up to the one that found
  * the page count as no turn, and after them every message but the starting words is new.
  */
@@ -69,7 +70,8 @@ export const toldMessages = (application: number) =>
     const found = runs.findLastIndex((run) =>
       run.events.some((event) => event.kind === "step" && event.step === "foundJob"),
     );
-    const since = runs.slice(found + 1).findLast((run) => !endedEarly(run))?.startedAt ?? null;
+    const answered = (run: (typeof runs)[number]) => run.state !== "working" && !endedEarly(run);
+    const since = runs.slice(found + 1).findLast(answered)?.startedAt ?? null;
     const words = found < 0 ? 0 : 1;
     const isNew = ({ sentAt }: Message, index: number) =>
       since === null ? index >= words : sentAt > since;

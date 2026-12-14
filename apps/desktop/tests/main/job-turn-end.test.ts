@@ -5,7 +5,7 @@ import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { Effect, Fiber } from "effect";
 import { CodexHomeChanged } from "../../src/main/codex-accounts.ts";
-import { turnEnd } from "../../src/main/job-turn-end.ts";
+import { stoppedFor, turnEnd } from "../../src/main/job-turn-end.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ended = (turn: Effect.Effect<string, unknown>) => Effect.runPromiseExit(turn);
@@ -87,4 +87,13 @@ void test("an error of the app's own is not a reason, and rises", async () => {
   const own = new Error("the app's own mistake");
   assert.throws(() => turnEnd(Effect.runSyncExit(Effect.fail(own))), own);
   assert.throws(() => turnEnd(Effect.runSyncExit(Effect.die(own))), own);
+});
+
+void test("a start on another application keeps who stopped a turn first, and a direct stop names itself", () => {
+  // One the person stopped, took over, or the posting watch ended keeps that reason.
+  for (const had of ["byPerson", "tookControl", "postingClosed"] as const)
+    assert.equal(stoppedFor(had, "otherApplication"), had);
+  assert.equal(stoppedFor(undefined, "otherApplication"), "otherApplication");
+  assert.equal(stoppedFor("otherApplication", "byPerson"), "byPerson");
+  assert.equal(stoppedFor(undefined, "tookControl"), "tookControl");
 });

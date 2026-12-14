@@ -24,8 +24,9 @@ const approvedFile = (application: number) =>
   });
 
 /**
- * What a turn after Approve CV tells, read before its run starts, which makes each message old, and
- * the pack or draft `keptOf` finds kept, as a message after it starts the turn again.
+ * What a turn after Approve CV tells, read before its run starts: the job, the approved CV, and the
+ * pack or draft `keptOf` finds kept, as a message after it starts the turn again. What the person
+ * wrote, the turn reads once at work.
  */
 const approvedData = <K>(
   folder: string,
@@ -35,9 +36,8 @@ const approvedData = <K>(
   Effect.gen(function* () {
     const job = yield* recordedJob(folder, application);
     const cv = yield* approvedFile(application);
-    const told = yield* toldAfterSite(folder, application);
     const events = (yield* runsOf(application)).flatMap((run) => run.events);
-    return { job, cv, kept: keptOf(events), ...told };
+    return { job, cv, kept: keptOf(events) };
   });
 
 /** The pack kept for the application, or null. */
@@ -56,7 +56,7 @@ const keptDraft = (events: readonly RunEvent[]) => {
 
 /**
  * The prepared-pack turn for a job-board-only application (PRD, Journey C1). It reads the saved
- * answers once it is at work, as the reader may take seconds on their questions.
+ * answers and what the person wrote once it is at work, as the reader may take seconds.
  */
 export async function packTurnScope(
   next: NextTurns,
@@ -68,9 +68,10 @@ export async function packTurnScope(
     startPackTools({ folder: next.folder, run }, () => next.changed(application));
   const savedNow = async () =>
     (await next.workspace(listSavedAnswers)).map(({ question, answer }) => ({ question, answer }));
+  const told = () => next.workspace(toldAfterSite(next.folder, application));
   // An answer the person removed or changed while the reader read is not told.
   const turn = async (signal: AbortSignal) =>
-    packTurn({ ...data, savedAnswers: await savedNow() }, signal, savedNow);
+    packTurn({ ...data, ...(await told()), savedAnswers: await savedNow() }, signal, savedNow);
   return { application, link, turn, tools };
 }
 
@@ -83,7 +84,8 @@ export async function emailTurnScope(
   const data = await next.workspace(approvedData(next.folder, application, keptDraft));
   const tools = ({ run }: TurnTools) =>
     startEmailTools({ folder: next.folder, run }, () => next.changed(application));
-  return { application, link, turn: emailTurn(data), tools };
+  const told = () => next.workspace(toldAfterSite(next.folder, application));
+  return { application, link, turn: async () => emailTurn({ ...data, ...(await told()) }), tools };
 }
 
 /** Result of opening a saved email draft in the user's mail app. */

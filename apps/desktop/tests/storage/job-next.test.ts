@@ -89,13 +89,14 @@ async function named(folder: string, listed: readonly string[]) {
       await workspace(endRun(run, note === undefined ? "ended" : "failed", note));
       return note === undefined;
     },
-    // The turn after a search is the app's own, so it starts only when no turn is at work.
-    runIfIdle: (scope) => {
-      if ("search" in scope) return Promise.resolve(false);
+    // The turn after a search is the app's own, so it starts only when no turn is at work. It
+    // reads its words once at work.
+    runIfIdle: async (scope) => {
+      if ("search" in scope) return false;
       const { turn } = scope;
-      assert.ok(typeof turn !== "function");
-      ran.push(`${scope.link} ${turn.task.slice(turn.task.lastIndexOf("\n") + 1)}`);
-      return Promise.resolve(false);
+      const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
+      ran.push(`${scope.link} ${task.slice(task.lastIndexOf("\n") + 1)}`);
+      return false;
     },
   };
   return { application, next, ran };

@@ -15,10 +15,10 @@ import { turnThenFit } from "../../src/main/job-next.ts";
 import type { AnyScope } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 
-/** The task of a turn whose words are read before it starts, as every job turn's are. */
-function taskOf({ turn }: AnyScope): string {
-  assert.ok(typeof turn !== "function");
-  return turn.task;
+/** The task of a turn, whose words a follow-up job turn reads once its run is at work. */
+async function taskOf({ turn }: AnyScope): Promise<string> {
+  const words = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
+  return words.task;
 }
 
 async function inFolder<A>(body: (folder: string) => Promise<A>): Promise<A> {
@@ -47,10 +47,11 @@ void test("multiple messages queued across consecutive job turns each trigger a 
       );
       const link = "https://orchard-lane.example/jobs/1";
       const tasks: string[] = [];
-      const executeTurn = async (task: string) => {
-        tasks.push(task);
+      // As the app does, the run starts, then the turn reads what it tells.
+      const executeTurn = async (scope: AnyScope) => {
         await tick();
         const runId = await workspace(startRun(id, "codex"));
+        tasks.push(await taskOf(scope));
         await tick();
         if (tasks.length === 1) await workspace(keepMessage(id, "First queued note"));
         if (tasks.length === 2) await workspace(keepMessage(id, "Second queued note"));
@@ -64,8 +65,8 @@ void test("multiple messages queued across consecutive job turns each trigger a 
           folder,
           changed: () => undefined,
           playbooks: [],
-          runTurn: (scope) => executeTurn(taskOf(scope)),
-          runIfIdle: (scope) => executeTurn(taskOf(scope)),
+          runTurn: executeTurn,
+          runIfIdle: executeTurn,
         },
         {
           application: id,

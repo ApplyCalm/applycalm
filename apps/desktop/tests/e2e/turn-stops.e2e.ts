@@ -1,12 +1,15 @@
 // A turn that a newer one stops, in the real app (gap review of 2026-12-13, finding 23): one
 // application is worked on at a time, so a turn the person starts on another application stops
 // the one at work, and that turn's feed says so. Two messages sent at once to one application
-// start one turn, and the second stops nothing (council on #212).
+// start one turn, and the second stops nothing (council on #212). A turn reads the messages once
+// it is at work, so one kept while it waited to start is in it (council on #215).
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -19,7 +22,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { endings, firstTurnCalls, send, shownId } from "./job-steps.ts";
+import { endings, firstTurnCalls, send, shownId, toldData, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -45,11 +48,31 @@ const LINK = forms.pageUrl("employer");
 const OTHER = forms.pageUrl("greenhouse");
 // Every turn opens its job, then works until something stops it.
 const WAITS = { calls: firstTurnCalls(LINK).slice(0, 1), waits: true };
-const TWO = ["Lead with the map work, please.", "And keep the cover note short."];
+const TWO = ["Lead with the map work, please.", "And keep the cover note short."] as const;
 
 /** The Stop of the turn at work in the application the page shows. */
 const stopOf = (page: Page, say: Say) =>
   page.getByRole("button", { name: say("composer.stop"), exact: true });
+
+/**
+ * Resolves once `ready` holds, with no fixed wait, and fails past a step's time, so the test
+ * still closes the app.
+ */
+async function until(ready: () => boolean, what: string): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  while (!ready()) {
+    if (Date.now() > deadline) throw new Error(`Never came: ${what}`);
+    await setImmediate();
+  }
+}
+
+/** Sends `text` to application `application` as its message box does, whichever page shows. */
+const sendTo = (page: Page, application: string, text: string) =>
+  page.evaluate((message) => window.applycalm.sendJobMessage(message), { application, text });
+
+const readNew = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ newMessages: Schema.Array(Schema.String) })),
+);
 
 /** Starts a second application from the sidebar's New application, and waits for its turn. */
 async function startOther(page: Page, say: Say, first: string): Promise<void> {
@@ -125,6 +148,43 @@ void test(
         ends.filter((end) => end !== "ended: byPerson" && end !== "working"),
         [],
       );
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, a message kept while its turn waits for another application's turn to stop is in that turn",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("turn-stops-late");
+    // The other application's turn says when its stop began, and ends once the test lets it.
+    const asked = join(userData, "other-stop-asked");
+    const ends = join(userData, "other-stops");
+    const other = { ...WAITS, stopAsked: asked, stopsWhen: ends };
+    const script = { turns: [WAITS, other, WAITS] };
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(script)}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await stopOf(page, say).click({ timeout: STEP_MS });
+      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      const first = shownId(page);
+      await startOther(page, say, first);
+      await sendTo(page, first, TWO[0]);
+      await until(() => existsSync(asked), "the stop of the other application's turn");
+      // The first message's turn waits for the other one to end, and the second message comes.
+      await sendTo(page, first, TWO[1]);
+      writeFileSync(ends, "");
+      await until(() => toldTasks(userData).length === 3, "the first application's new turn");
+      assert.deepEqual(readNew(toldData(userData).at(-1) ?? "").newMessages, TWO);
+      await page.locator(`nav a[href$='workspace/${first}']`).click();
+      await shown(stopOf(page, say), { timeout: STEP_MS });
+      assert.deepEqual(await endings(page), ["ended: byPerson", "working"]);
+      assert.equal(toldTasks(userData).length, 3);
     } finally {
       await app.close();
     }
