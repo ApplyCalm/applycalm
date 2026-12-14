@@ -9,7 +9,13 @@ export { Dot } from "./Dot.tsx";
 export { Icon } from "./Icon.tsx";
 export { SearchField } from "./SearchField.tsx";
 export { TextField } from "./TextField.tsx";
-export { type Dock, Frame, type SidebarNames, SidebarButton } from "./frame/Frame.tsx";
+export {
+  type Dock,
+  Frame,
+  type SidebarNames,
+  SidebarButton,
+  useHideSidebar,
+} from "./frame/Frame.tsx";
 export { PageHeader } from "./frame/PageHeader.tsx";
 export { PersonMenu } from "./frame/PersonMenu.tsx";
 export { type NavigationItem, NavigationList } from "./frame/NavigationList.tsx";

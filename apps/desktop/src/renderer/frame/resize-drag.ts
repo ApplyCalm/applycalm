@@ -16,8 +16,8 @@ export interface DragSession {
   readonly cancel: () => void;
 }
 
-/** Reads what a press on `handle` sizes, or none for a press to ignore. */
-export type DragStart = (handle: HTMLElement) => DragSession | undefined;
+/** Reads what a press sizes, from the handle it is on, or none for a press to ignore. */
+export type DragStart = (event: PointerEvent<HTMLElement>) => DragSession | undefined;
 
 interface Active {
   readonly session: DragSession;
@@ -97,9 +97,16 @@ function createDrag() {
     drag !== undefined && drag.pointerId === event.pointerId ? drag : undefined;
   const begin = (event: PointerEvent<HTMLElement>, start: DragStart) => {
     if (event.button !== 0 || drag !== undefined) return;
-    const session = start(event.currentTarget);
+    const session = start(event);
     if (session === undefined) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // As T3 Code's: a pointer that is not down, as a script's press has, cannot be held, so the
+      // press starts no drag and what its start changed goes back.
+      session.cancel();
+      return;
+    }
     event.preventDefault();
     drag = opened(event, session);
     addEventListener("blur", onBlur);

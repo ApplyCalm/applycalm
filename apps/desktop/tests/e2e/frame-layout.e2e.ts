@@ -22,6 +22,20 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import {
+  agent,
+  agentEdge,
+  boxOf,
+  dock,
+  drag,
+  edge,
+  hidden,
+  middle,
+  out,
+  restore,
+  wide,
+  widthOf,
+} from "./frame-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -30,6 +44,7 @@ after(async () => {
   await forms.close();
 });
 const TITLE = "Job Application for Support Engineer at Orchard Lane";
+const pageArea = (page: Page) => page.locator("[data-part=browser] [data-part=page]");
 // Pictures of each new state, for the designer's read (rule 30).
 const shots = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -42,55 +57,6 @@ const shots = join(
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 const picture = (page: Page, name: string) => page.screenshot({ path: join(shots, `${name}.png`) });
-
-const dock = (page: Page) => page.locator("[data-part=sidebar-dock]");
-const edge = (page: Page) => page.locator("[data-part=sidebar-edge]");
-const restore = (page: Page) => page.locator("[data-part=sidebar-restore]");
-const agent = (page: Page) => page.locator("[data-part=agent]");
-const agentEdge = (page: Page) => page.locator("[data-part=agent-edge]");
-const pageArea = (page: Page) => page.locator("[data-part=browser] [data-part=page]");
-
-async function boxOf(locator: Locator): Promise<{ x: number; y: number; w: number; h: number }> {
-  const box = await locator.boundingBox();
-  if (box === null) throw new Error("The part is not on the page");
-  return { x: box.x, y: box.y, w: box.width, h: box.height };
-}
-
-const widthOf = async (locator: Locator): Promise<number> => Math.round((await boxOf(locator)).w);
-
-/** Waits until the part is this wide, then reviews the page as a designer would. */
-const wide = (page: Page, part: string, width: number): Promise<void> =>
-  shownWhen(
-    page,
-    ({ selector, want }) => {
-      const found = document.querySelector(String(selector));
-      return found !== null && Math.round(found.getBoundingClientRect().width) === want;
-    },
-    { selector: `[data-part=${part}]`, want: width },
-  );
-
-/** The middle of a part, where a person takes hold of it. */
-async function middle(locator: Locator): Promise<{ x: number; y: number }> {
-  const box = await boxOf(locator);
-  return { x: box.x + box.w / 2, y: box.y + box.h / 2 };
-}
-
-/** Drags from `from` by `by` across the page, in steps, as a hand does. */
-async function drag(page: Page, from: { x: number; y: number }, by: number): Promise<void> {
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x + by, from.y, { steps: 8 });
-  await page.mouse.up();
-}
-
-/** Outward, for an end edge: to the right, and to the left in Arabic. */
-const out = (language: Language, by: number): number => (language === "ar" ? -by : by);
-
-const hidden = (page: Page) =>
-  shownWhen(page, () => {
-    const part = document.querySelector("[data-part=sidebar-dock]");
-    return part !== null && part.getBoundingClientRect().width === 0 && part.hasAttribute("inert");
-  });
 
 const start = (name: string, language: Language, folder = freshFolder(name)) =>
   startApp(folder, { language, appearance: "light" });
@@ -135,7 +101,7 @@ async function restoreHandle(app: RunningApp, language: Language): Promise<void>
     const handle = document.querySelector("[data-part=sidebar-restore] button");
     return handle !== null && getComputedStyle(handle).opacity === "1";
   });
-  // The handle's line keeps clear of the pane's words beside it.
+  // The handle and its line keep clear of the pane's words beside it, so a press on them is theirs.
   const gap = await page.evaluate(() => {
     const handle = document.querySelector("[data-part=sidebar-restore] button");
     const words = document.querySelector("#add-job");
@@ -143,10 +109,13 @@ async function restoreHandle(app: RunningApp, language: Language): Promise<void>
     const line = Number.parseFloat(getComputedStyle(handle, "::before").width);
     const box = handle.getBoundingClientRect();
     const text = words.getBoundingClientRect();
-    const rtl = getComputedStyle(handle).direction === "rtl";
-    return rtl ? box.right - line - text.right : text.left - (box.left + line);
+    return getComputedStyle(handle).direction === "rtl"
+      ? { line: box.right - line - text.right, box: box.left - text.right }
+      : { line: text.left - (box.left + line), box: text.left - box.right };
   });
-  assert.ok(gap !== undefined && gap >= 4, `The handle's line is ${String(gap)} px from the words`);
+  assert.ok(gap !== undefined, "The handle or the words are not on the page");
+  assert.ok(gap.line >= 4, `The handle's line is ${String(gap.line)} px from the words`);
+  assert.ok(gap.box >= 0, `The handle reaches ${String(-gap.box)} px over the words`);
   await picture(page, `${language}-restore-near`);
   await restore(page).locator("button").click();
   await wide(page, "sidebar-dock", 248);
@@ -212,6 +181,8 @@ async function agentDrag(app: RunningApp, language: Language): Promise<void> {
   await openForm(app, messagesOf(language));
   await tabFits(app);
   assert.equal(await widthOf(agent(page)), 400);
+  // T3 Code's right panel handle: 4 px inside the pane's edge, 8 for a touch pointer.
+  assert.equal(await widthOf(agentEdge(page)), 4);
   const from = await middle(agentEdge(page));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -230,11 +201,87 @@ async function agentDrag(app: RunningApp, language: Language): Promise<void> {
   await tabFits(app);
 }
 
+/** Presses on the agent pane's edge and drags it `by`, until the tab stands down under its picture. */
+async function holdAgentEdge(page: Page, by: number): Promise<{ x: number; y: number }> {
+  const from = await middle(agentEdge(page));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by, from.y, { steps: 4 });
+  await shown(page.locator("[data-part=still]"));
+  return { x: from.x + by, y: from.y };
+}
+
+/**
+ * A drag the window's blur ends puts the width back, and the tab comes back from under its picture.
+ * One whose release the page never heard, as over the page's native view, ends where the pointer
+ * came back to the page with no button down.
+ */
+async function dragEndsUnreleased(app: RunningApp, language: Language): Promise<void> {
+  const { page } = app;
+  await holdAgentEdge(page, out(language, -60));
+  await page.evaluate(() => dispatchEvent(new Event("blur")));
+  await page.mouse.up();
+  await shown(page.locator("[data-part=still]"), { state: "detached" });
+  assert.equal(await widthOf(agent(page)), 520);
+  await tabFits(app);
+  await page.evaluate(() => {
+    addEventListener(
+      "pointerdown",
+      (event: PointerEvent) => {
+        document.body.dataset["pointer"] = String(event.pointerId);
+      },
+      { once: true, capture: true },
+    );
+  });
+  const back = await holdAgentEdge(page, out(language, -40));
+  await page.evaluate((x) => {
+    const pointerId = Number(document.body.dataset["pointer"]);
+    delete document.body.dataset["pointer"];
+    const handle = document.querySelector("[data-part=agent-edge]");
+    handle?.dispatchEvent(
+      new PointerEvent("pointermove", { bubbles: true, pointerId, buttons: 0, clientX: x }),
+    );
+  }, back.x);
+  await page.mouse.up();
+  await wide(page, "agent", 480);
+  await shown(page.locator("[data-part=still]"), { state: "detached" });
+  await tabFits(app);
+}
+
+/** Presses on `handle`, drags it `by`, and sees the tab stand down under its picture meanwhile. */
+async function dragOverStill(app: RunningApp, handle: Locator, by: number): Promise<void> {
+  const { page } = app;
+  const from = await middle(handle);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by, from.y, { steps: 4 });
+  await shown(page.locator("[data-part=still]"));
+  await page.mouse.up();
+  await shown(page.locator("[data-part=still]"), { state: "detached" });
+  await tabFits(app);
+}
+
+/**
+ * The sidebar's handles stand the tab down too: a drag from either can cross the page, whose
+ * native view would keep the pointer from the app.
+ */
+async function sidebarDragsOverStill(app: RunningApp, language: Language): Promise<void> {
+  const { page } = app;
+  await dragOverStill(app, edge(page), out(language, 40));
+  await wide(page, "sidebar-dock", 288);
+  await page.keyboard.press("ControlOrMeta+b");
+  await hidden(page);
+  await dragOverStill(app, restore(page).locator("button"), out(language, 260));
+  await wide(page, "sidebar-dock", 260);
+}
+
 for (const language of ["en", "ar"] as const) {
   void test(`the agent pane drags and the tab follows, in ${language}`, LIMIT, async () => {
     const app = await start(`frame-agent-${language}`, language);
     try {
       await agentDrag(app, language);
+      await dragEndsUnreleased(app, language);
+      await sidebarDragsOverStill(app, language);
     } finally {
       await app.close();
     }
