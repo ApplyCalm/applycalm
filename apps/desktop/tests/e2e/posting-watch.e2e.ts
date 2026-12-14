@@ -95,7 +95,11 @@ void test(
       forms.closePosting(posting);
       await openAgain(page);
       await untilSettled(page);
-      assert.equal(await tailor.count(), 0, "the fit card still offers Tailor and fill");
+      assert.equal(
+        await page.getByRole("button", { name: say("fit.tailor") }).count(),
+        0,
+        "the page still offers Tailor and fill",
+      );
       assert.equal(
         await feed.getByRole("button", { name: say("fit.skip") }).count(),
         0,

@@ -66,11 +66,16 @@ export function PictureStrip({ pictures, onRemove }: StripProps) {
   const { t } = useTranslation();
   if (pictures.length === 0) return null;
   return (
-    <ul aria-label={t("composer.pictures")} className="flex flex-wrap gap-2">
+    // One row that scrolls sideways, as T3 Code's strip does for its snap-shots: a full message
+    // never takes the feed, where a card holds the step's one action.
+    <ul
+      aria-label={t("composer.pictures")}
+      className="flex snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]"
+    >
       {pictures.map(({ key, name, address }) => (
         <li
           key={key}
-          className="relative size-16 overflow-hidden rounded-control border border-line bg-surface"
+          className="relative size-16 shrink-0 snap-start overflow-hidden rounded-control border border-line bg-surface"
         >
           <img src={address} alt={name} className="size-full object-cover" />
           <IconButton

@@ -288,7 +288,6 @@ void test(
       await page
         .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
-        .last()
         .click();
       await untilKind(page, "handoff");
       await heldCard(page, say);
