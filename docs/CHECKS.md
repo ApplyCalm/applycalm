@@ -157,6 +157,7 @@ Each line is a fault that fails the pass:
 - A card inside a card.
 - A part past the edge of its panel. A part that floats, such as a menu, may lie over it.
 - A corner off the scale 0, 4, 6, 10 and 14 px, at any of the four corners and by both radii of each, or a space between rows or columns off the 2 px steps.
+- A button, a link, a choice in a menu or a list, a tab, a box, a circle or a switch that shows a cursor other than the hand under the pointer, unless it is switched off or it resizes, as a pane's edge does. The review reads the tag and the role a part is given. A label is left out, as most name a field, and so is a native box, circle or list, which the app does not draw.
 
 The accessibility scanner, the pictures and the other measures stay in the measured pass. Claude chose these on 2026-12-04 (PROGRESS.md, Questions 36).
 

@@ -4,6 +4,7 @@ import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { drawnWhole, freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
 import {
+  plantArrowButtons,
   plantEndlessFonts,
   plantFieldOnPage,
   plantHiddenPart,
@@ -50,6 +51,29 @@ void test("a wait fails on a flaw in the app's own page, and not on a site's", L
     await app.close();
   }
 });
+
+void test(
+  "a wait fails on a button without the hand, and not on one switched off",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("shown-cursor"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await shown(app.page.locator("[data-screen]"));
+      await app.page.evaluate(plantArrowButtons);
+      await assert.rejects(shown(app.page.locator("#arrows")), (error: unknown) => {
+        const message = error instanceof Error ? error.message : "";
+        assert.match(message, /"Orchard Lane" shows the default cursor/);
+        assert.doesNotMatch(message, /"Kestrel Maps" shows/);
+        return true;
+      });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "a filled button off its column is off it with the pointer on it too",

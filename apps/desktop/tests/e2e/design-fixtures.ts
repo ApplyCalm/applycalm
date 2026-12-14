@@ -28,6 +28,8 @@ export const block = (parent: number, x: number, y: number, more: Partial<Drawn>
   gap: 0,
   columnGap: 0,
   control: "",
+  pressable: false,
+  cursor: "auto",
   current: false,
   lit: false,
   hoverFill: CLEAR,

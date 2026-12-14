@@ -74,6 +74,19 @@ export function plantEndlessFonts(): void {
   Object.defineProperty(document.fonts, "ready", { value: new Promise(() => undefined) });
 }
 
+/** Two buttons that show the arrow under the pointer, the second switched off. */
+export function plantArrowButtons(): void {
+  const row = document.createElement("div");
+  row.id = "arrows";
+  for (const [at, words] of ["Orchard Lane", "Kestrel Maps"].entries()) {
+    const button = row.appendChild(document.createElement("button"));
+    button.textContent = words;
+    button.style.cursor = "default";
+    button.disabled = at === 1;
+  }
+  (document.querySelector("[data-part=agent]") ?? document.body).prepend(row);
+}
+
 /** Two lines, and under them a filled button whose fill starts 8 px before them and its label with them. */
 export function plantFilledButton(): void {
   const column = document.createElement("div");

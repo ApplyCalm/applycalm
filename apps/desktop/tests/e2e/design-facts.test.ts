@@ -23,6 +23,7 @@ const seen = (more: Partial<Seen> = {}, style: Record<string, string> = {}): See
   box: { x: 16, y: 40, width: 200, height: 24 },
   pieces: [],
   tabbable: false,
+  disabled: false,
   current: false,
   lit: false,
   hoverFill: "rgba(0, 0, 0, 0)",
@@ -231,6 +232,22 @@ void test("fields, buttons and plain blocks are told apart by tag, role and tab 
     seen(),
   ]).map((one) => one.control);
   assert.deepEqual(controls, ["field", "field", "button", "button", "button", ""]);
+});
+
+void test("buttons, links and the choices of a menu are pressed, unless switched off, and labels are not", () => {
+  const pressed = drawnFrom([
+    seen({ tag: "button" }),
+    seen({ tag: "a" }),
+    seen({ role: "menuitemradio" }),
+    seen({ role: "option" }),
+    seen({ tag: "button", disabled: true }),
+    seen({ tag: "label" }),
+    seen({ tabbable: true }),
+    seen({ tag: "input" }),
+  ]).map((one) => one.pressable);
+  assert.deepEqual(pressed, [true, true, true, true, false, false, false, false]);
+  const [shown] = drawnFrom([seen({ tag: "button" }, { cursor: "pointer" })]);
+  assert.equal(shown?.cursor, "pointer");
 });
 
 void test("a block that hides what spills clips, and one placed out of the flow floats", () => {
