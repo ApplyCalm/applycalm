@@ -235,11 +235,17 @@ const isRefused = Schema.is(
     content: Schema.Array(Schema.Struct({ text: Schema.String })),
   }),
 );
-/** The words of each call of `tool` the app on `userData` refused, the first first. */
-const refusals = (userData: string, tool: string) =>
-  heard(userData, tool).flatMap((reply) =>
-    isRefused(reply) ? [reply.content.map(({ text }) => text).join("")] : [],
-  );
+const isDone = Schema.is(Schema.Struct({ isError: Schema.Literal(false) }));
+/**
+ * What the app on `userData` answered each call of `tool`, the first first: "done" for a call
+ * that did its work, a refusal's words, or the whole reply.
+ */
+const answers = (userData: string, tool: string) =>
+  heard(userData, tool).map((reply) => {
+    if (isDone(reply)) return "done";
+    if (isRefused(reply)) return reply.content.map(({ text }) => text).join("");
+    return JSON.stringify(reply);
+  });
 const said = (message: string) => JSON.stringify({ message });
 const readNew = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -280,7 +286,8 @@ void test("a message after the pack is kept starts a turn that reads it, and a s
     await noteRead(page, userData, "pack");
     assert.deepEqual(lastTold(userData).keptPack, PACK_CALL.arguments);
     // The turn tried a second pack, and the app refused it in words and kept the first.
-    assert.deepEqual(refusals(userData, "ac_pack_prepare"), [
+    assert.deepEqual(answers(userData, "ac_pack_prepare"), [
+      "done",
       said("An application pack is already saved for this role."),
     ]);
     assert.equal(await page.locator('[data-part="pack-card"]').count(), 1);
@@ -313,7 +320,8 @@ void test("a message sent while the email turn works makes another turn read it 
     writeFileSync(cue, "");
     await noteRead(page, userData, "email draft");
     assert.deepEqual(lastTold(userData).keptDraft, EMAIL_CALL.arguments);
-    assert.deepEqual(refusals(userData, "ac_email_draft"), [
+    assert.deepEqual(answers(userData, "ac_email_draft"), [
+      "done",
       said("An email draft is already saved for this role."),
     ]);
     const draft = readFileSync(join(applicationFolder(userData), "email.json"), "utf8");
