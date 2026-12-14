@@ -141,7 +141,7 @@ The working screen is the Workspace. There the person, over and over:
 
 ### Panes
 
-At the usual window size, 1280 by 800, the Workspace has three panes side by side, from the start edge. In Arabic the order mirrors, so the sidebar is on the right.
+The window opens at the size and place it had when the app last closed, and maximized if it was, as T3 Code's does. The first time, or when that place lies off every screen, it opens at the usual size, 1280 by 800. At the usual window size, the Workspace has three panes side by side, from the start edge. In Arabic the order mirrors, so the sidebar is on the right.
 
 | Pane       | What it holds                                                                                         | Width                                                                              |
 | :--------- | :---------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- |
@@ -155,7 +155,7 @@ At the smallest window size, 960 by 640:
 
 - The sidebar is hidden. The sidebar button at the start of the page header shows it over the panes, and it hides again when the person picks an item.
 - The agent pane is 360 px and the browser takes the other 600.
-- The window cannot be made narrower than 960 or shorter than 640.
+- The window cannot be made so small that its page is narrower than 960 or shorter than 640. The system's title bar lies above the page.
 
 ### A row of the Applications list
 
