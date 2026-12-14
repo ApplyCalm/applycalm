@@ -218,7 +218,21 @@ const EMAIL_CALL = {
 };
 // Made-up data only (AGENTS.md, rule 8).
 const NOTE = "Mention my portfolio at rana-haddad.example, please.";
-const REPLY_TURN = { calls: [], says: "Your portfolio goes in the note when you apply." };
+const REPLY = "Your portfolio goes in the note when you apply.";
+/** A turn that answers the note in words, and tries `call` again, which the app refuses. */
+const replyTurn = (call: { readonly name: string; readonly arguments: object }) => ({
+  calls: [call],
+  says: REPLY,
+});
+const SECOND_PACK = { ...PACK_CALL, arguments: { answers: [], note: "Add rana-haddad.example." } };
+const SECOND_EMAIL = {
+  ...EMAIL_CALL,
+  arguments: { ...EMAIL_CALL.arguments, subject: "Frontend Engineer, with a portfolio" },
+};
+const isRefused = Schema.is(Schema.Struct({ isError: Schema.Literal(true) }));
+/** Whether each call of `tool` the app on `userData` answered was refused, the first first. */
+const refusedCalls = (userData: string, tool: string) =>
+  heard(userData, tool).map((reply) => isRefused(reply));
 const readNew = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({
@@ -236,7 +250,7 @@ const lastTold = (userData: string) => readNew(toldData(userData).at(-1) ?? "");
  * and that the turns before it ended well, not as stopped.
  */
 async function noteRead(page: Page, userData: string, made: string): Promise<void> {
-  await shown(page.getByText(REPLY_TURN.says, { exact: true }), { timeout: STEP_MS });
+  await shown(page.getByText(REPLY, { exact: true }), { timeout: STEP_MS });
   await untilEnded(page, "ended");
   assert.deepEqual(lastTold(userData).newMessages, [NOTE]);
   assert.match(
@@ -246,9 +260,9 @@ async function noteRead(page: Page, userData: string, made: string): Promise<voi
   assert.deepEqual((await endings(page)).slice(-2), ["ended", "ended"]);
 }
 
-void test("a message after the pack is kept starts a turn that reads it, and it saves no second pack", async () => {
+void test("a message after the pack is kept starts a turn that reads it, and a second pack it tries is refused", async () => {
   const say = messagesOf("en");
-  const turns = [...routeTurns("board_only", PACK_CALL), REPLY_TURN];
+  const turns = [...routeTurns("board_only", PACK_CALL), replyTurn(SECOND_PACK)];
   const { page, userData, close } = await appWith("pack-message", "en", turns);
   try {
     await approveAfterFit(page, say);
@@ -257,8 +271,12 @@ void test("a message after the pack is kept starts a turn that reads it, and it 
     await send(page, say, NOTE);
     await noteRead(page, userData, "pack");
     assert.deepEqual(lastTold(userData).keptPack, PACK_CALL.arguments);
-    assert.equal(heard(userData, "ac_pack_prepare").length, 1);
+    // The turn tried a second pack, and the app refused it and kept the first.
+    assert.deepEqual(refusedCalls(userData, "ac_pack_prepare"), [false, true]);
     assert.equal(await page.locator('[data-part="pack-card"]').count(), 1);
+    const pack = readFileSync(join(applicationFolder(userData), "pack.json"), "utf8");
+    assert.ok(pack.includes(PACK_CALL.arguments.note), pack);
+    assert.ok(!pack.includes(SECOND_PACK.arguments.note), pack);
   } finally {
     await close();
   }
@@ -271,7 +289,7 @@ void test("a message sent while the email turn works makes another turn read it 
   const turns = [
     ...routeTurns("email", EMAIL_CALL).slice(0, -1),
     { calls: [EMAIL_CALL], endsWhen: cue },
-    REPLY_TURN,
+    replyTurn(SECOND_EMAIL),
   ];
   const { page, userData, close } = await appWith("pack-email-working", "en", turns);
   try {
@@ -285,7 +303,10 @@ void test("a message sent while the email turn works makes another turn read it 
     writeFileSync(cue, "");
     await noteRead(page, userData, "email draft");
     assert.deepEqual(lastTold(userData).keptDraft, EMAIL_CALL.arguments);
-    assert.equal(heard(userData, "ac_email_draft").length, 1);
+    assert.deepEqual(refusedCalls(userData, "ac_email_draft"), [false, true]);
+    const draft = readFileSync(join(applicationFolder(userData), "email.json"), "utf8");
+    assert.ok(draft.includes(EMAIL_CALL.arguments.subject), draft);
+    assert.ok(!draft.includes(SECOND_EMAIL.arguments.subject), draft);
   } finally {
     await close();
   }

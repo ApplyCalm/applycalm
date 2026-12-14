@@ -240,8 +240,16 @@ for (const route of ROUTES)
       assert.equal(await atTime(folder, NOW + 12_000, dueTurn(application)), route.turn);
       assert.equal(await atTime(folder, NOW + 12_000, startsOnMessage(application)), true);
       // The turn that starts after the message reads it, so none is due once it started.
-      await atTime(folder, NOW + 13_000, startRun(application, "codex"));
+      const reply = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
       assert.equal(await atTime(folder, NOW + 14_000, dueTurn(application)), "none");
+      // A second pack or draft that turn tries is refused, as already kept.
+      const second = await failure(
+        folder,
+        route.kind === "board_only"
+          ? Effect.asVoid(preparePack(folder, reply, PACK))
+          : Effect.asVoid(keepEmailDraft(folder, reply, DRAFT)),
+      );
+      assert.ok(second instanceof AlreadyPrepared, String(second));
     }));
 
 for (const route of ROUTES)
