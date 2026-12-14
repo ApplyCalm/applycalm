@@ -48,7 +48,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
       {item.said === undefined ? null : (
         <div className="border-s-2 border-line-strong ps-3 text-small">
           <p className="text-ink-muted">{t("run.ended.codexSaid")}</p>
-          <ContentText>{item.said}</ContentText>
+          <ContentText className="wrap-anywhere whitespace-pre-wrap">{item.said}</ContentText>
         </div>
       )}
       {/* The person who took control goes on with Hand back, beside the driving mark. */}

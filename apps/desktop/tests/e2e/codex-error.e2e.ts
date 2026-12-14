@@ -76,4 +76,41 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+// Codex's details can hold a request id with no space in it, and more than one line.
+const LONG = `Codex could not reach the model.\nRequest made-up-${"a1b2c3d4".repeat(40)}`;
+
+void test(
+  "Codex's words wrap inside the feed and keep their lines, however long a word",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("codex-error-long");
+    const calls = firstTurnCalls(FORM);
+    const turns = [{ calls: calls.slice(0, 1), failsWith: LONG }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "dark" });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const said = page.getByText("Codex could not reach the model.");
+      await shown(said, { timeout: STEP_MS });
+      // The feed clips what runs past it, so the design review sees no spill: measure it here.
+      const inside = await said.evaluate((one) => {
+        let feed = one.parentElement;
+        while (feed !== null && getComputedStyle(feed).overflowX === "visible")
+          feed = feed.parentElement;
+        const words = one.getBoundingClientRect();
+        const edges = feed?.getBoundingClientRect();
+        return edges !== undefined && words.left >= edges.left && words.right <= edges.right;
+      });
+      assert.ok(inside, "Codex's words run past the edge of the feed");
+      const lines = await said.evaluate((one) => (one instanceof HTMLElement ? one.innerText : ""));
+      assert.match(lines, /^Codex could not reach the model\.\nRequest made-up-/);
+      await page.screenshot({ path: join(shots, "ar-long.png") });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);
