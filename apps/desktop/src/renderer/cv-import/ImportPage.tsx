@@ -13,6 +13,7 @@ import { readSave } from "./live.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
 import { NothingFound, ProviderQuestion, RunRefused, StepFailed } from "./RunNotice.tsx";
+import { TrainingNote } from "../workspace/TrainingNote.tsx";
 import { BEFORE_RUN, FIELD, type ImportActions, type ImportView, startingFields } from "./view.ts";
 
 interface ImportPageProps {
@@ -68,13 +69,15 @@ function StepBody({ view, actions, editing, fields }: StepProps) {
         problems={fields.problems}
       />
     );
-  const ready = view.step !== "reading";
-  const files = <ReadingFiles files={view.files} ready={ready} actions={actions} />;
-  if (view.step === "ready" || view.step === "reading") return files;
+  if (view.step === "reading") return <ReadingFiles files={view.files} actions={actions} />;
+  // The note stands above the files, so a long list cannot push it out of sight.
   return (
     <div className="flex flex-col gap-6">
-      <RunNotice view={view} actions={actions} />
-      {files}
+      {view.step === "ready" ? null : <RunNotice view={view} actions={actions} />}
+      <TrainingNote
+        open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
+      />
+      <ReadingFiles files={view.files} ready actions={actions} />
     </div>
   );
 }

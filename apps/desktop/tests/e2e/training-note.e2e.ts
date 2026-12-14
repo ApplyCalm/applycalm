@@ -1,13 +1,14 @@
 // Before the first run, the app says that a personal ChatGPT plan may train on what Codex sends,
 // and links to ChatGPT's data controls (PRD, principle 4), on a new application and on the CV
 // import, in English and in Arabic. The link opens the person's own browser, so it is never pressed.
+import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
-import { dropFile } from "./cv-drop.ts";
+import { dropFile, dropFiles } from "./cv-drop.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -55,5 +56,45 @@ for (const language of ["en", "ar"] as const)
         }
       },
     );
+
+// The note stands above the files, so ten of them on the smallest window cannot push it out of
+// sight while Find entries waits in the header (council on #213).
+void test("on the smallest window, ten CVs leave the training note in sight", LIMIT, async () => {
+  const say = messagesOf("en");
+  const app = await startApp(freshFolder("training-ten"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    await app.page
+      .locator("[data-part=sidebar]")
+      .getByRole("link", { name: say("frame.cv") })
+      .click();
+    await app.page.getByRole("button", { name: say("cvs.add") }).click();
+    await shown(app.page.locator('[data-screen="cv/import"]'), { timeout: STEP_MS });
+    await setPageSize(app.page, { width: 960, height: 640 });
+    await dropFiles(
+      app.page,
+      Array.from({ length: 10 }, (_, at) => `lina-${String(at + 1)}.pdf`),
+    );
+    await shown(app.page.getByText(say("import.read"), { exact: true }).nth(9), {
+      timeout: STEP_MS,
+    });
+    await shown(app.page.getByRole("button", { name: say("import.find") }), { timeout: STEP_MS });
+    const note = app.page
+      .locator('[data-screen="cv/import"]')
+      .getByText(say("training.note"), { exact: true });
+    await shown(note, { timeout: STEP_MS });
+    const inSight = await note.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return top !== null && element.contains(top);
+    });
+    assert.equal(inSight, true);
+    await app.page.screenshot({ path: join(shots, "en-light-ten.png") });
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);
