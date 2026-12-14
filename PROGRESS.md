@@ -250,4 +250,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 Review the form shows only its own form, and each ready card its own picture (council).
+- 2026-12-14 A ready form on a site the person has not confirmed keeps no picture (council test).
