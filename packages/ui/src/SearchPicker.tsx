@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Check } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactElement, type ReactNode, useCallback } from "react";
 import { FOCUS } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
 import { useInertBehind } from "./inert-behind.ts";
@@ -18,6 +18,9 @@ export interface PickerChoice {
   readonly mark?: ReactNode;
 }
 
+/** Asks to open or close the list, with the event that closed it, as a press or a key. */
+type OpenChange = (open: boolean, details?: { readonly event: Event }) => void;
+
 /** A group of choices with one current choice, such as the language. */
 export interface PickerGroup {
   readonly label?: string | undefined;
@@ -32,7 +35,12 @@ interface SearchPickerProps {
   readonly label: string;
   /** The look of the trigger, which shows `trigger`. */
   readonly triggerClass: string;
-  readonly trigger: ReactNode;
+  readonly trigger?: ReactNode;
+  /** Draws the trigger as this element, such as an icon button, in place of `trigger`. */
+  readonly render?: ReactElement | undefined;
+  /** Whether the list is open, when its caller opens it, as once a picture it lies over is ready. */
+  readonly open?: boolean | undefined;
+  readonly onOpenChange?: OpenChange | undefined;
   readonly disabled?: boolean | undefined;
   readonly groups: readonly PickerGroup[];
   readonly words: PickerWords;
@@ -92,6 +100,7 @@ interface TriggerProps {
 function Trigger({ props, onLetter }: TriggerProps) {
   return (
     <Combobox.Trigger
+      render={props.render}
       data-part={props.part}
       aria-label={props.label}
       className={`${props.triggerClass} ${FOCUS}`}
@@ -110,17 +119,30 @@ function Trigger({ props, onLetter }: TriggerProps) {
 
 interface PopupProps {
   readonly props: SearchPickerProps;
-  readonly takeTyped: () => string;
+  readonly search: Pick<ReturnType<typeof useSearch>, "takeTyped" | "catchTyped">;
 }
 
-function Popup({ props, takeTyped }: PopupProps) {
+function Popup({ props, search }: PopupProps) {
   const { hold, release } = useInertBehind();
+  const { catchTyped } = search;
+  // One ref for the popup's life, so the page behind does not turn live and inert at each render.
+  const attach = useCallback(
+    (shown: HTMLDivElement | null) => {
+      const letGo = hold(shown);
+      const stopCatching = catchTyped();
+      return () => {
+        stopCatching();
+        letGo?.();
+      };
+    },
+    [hold, catchTyped],
+  );
   return (
     // On the body, not inside the window that opened it, so the window is inert behind it too.
     <Combobox.Portal container={document.body}>
       <Combobox.Positioner side={props.side} align={props.align} className="z-30">
         <Combobox.Popup
-          ref={hold}
+          ref={attach}
           data-part="picker"
           aria-label={props.label}
           // The page behind is inert, so Tab keeps to the search box, the list's one stop, as a
@@ -135,7 +157,7 @@ function Popup({ props, takeTyped }: PopupProps) {
           }}
           className={`${props.popupClass} flex max-h-96 flex-col rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none`}
         >
-          <SearchBox words={props.words} takeTyped={takeTyped} />
+          <SearchBox words={props.words} takeTyped={search.takeTyped} />
           <Combobox.Empty className="px-2 py-2 text-small text-ink-muted empty:hidden">
             {props.words.none}
           </Combobox.Empty>
@@ -160,24 +182,55 @@ function Popup({ props, takeTyped }: PopupProps) {
 }
 
 /**
+ * Whether the list is open, by its own search or by its caller. A list its caller opens takes the
+ * letters typed on its button while it waits, and the page's once it draws.
+ */
+function useOpen(props: SearchPickerProps) {
+  const search = useSearch();
+  const setOpen: OpenChange = (next, details) => {
+    search.setOpen(next);
+    props.onOpenChange?.(next, details);
+  };
+  return {
+    search,
+    open: props.open ?? search.open,
+    setOpen,
+    // A list opened by a press starts with no letters, though an earlier wait kept some.
+    onOpenChange: (next: boolean, details: { readonly event: Event }) => {
+      if (next) search.takeTyped();
+      setOpen(next, details);
+    },
+    onLetter: (letter: string) => {
+      if (props.open === undefined) {
+        search.openWith(letter);
+        return;
+      }
+      search.keepTyped(letter);
+      props.onOpenChange?.(true);
+    },
+  };
+}
+
+/**
  * A button that opens a list to pick from, with a search box over the list, as T3 Code's branch
- * and model pickers are. Each group keeps one current choice; a pick closes the list.
+ * and model pickers are. Each group keeps one current choice; a pick closes the list, by the press
+ * or the key that picked.
  */
 export function SearchPicker(props: SearchPickerProps) {
-  const search = useSearch();
+  const { search, open, setOpen, onOpenChange, onLetter } = useOpen(props);
   const { contains } = Combobox.useFilter();
   const groups = itemGroups(props.groups);
   const chosen = groups.flatMap((group) =>
     group.items.filter((item) => props.groups[item.group]?.selected === item.value),
   );
-  const pick = (item: Item | undefined) => {
+  const pick = (item: Item | undefined, details: { readonly event: Event }) => {
     if (item !== undefined) props.groups[item.group]?.onPick(item.value);
-    search.setOpen(false);
+    setOpen(false, details);
   };
   const shared = {
     items: groups,
-    open: search.open,
-    onOpenChange: search.setOpen,
+    open,
+    onOpenChange,
     inputValue: search.query,
     onInputValueChange: search.setQuery,
     autoHighlight: true,
@@ -193,8 +246,8 @@ export function SearchPicker(props: SearchPickerProps) {
   };
   const body = (
     <>
-      <Trigger props={props} onLetter={search.openWith} />
-      <Popup props={props} takeTyped={search.takeTyped} />
+      <Trigger props={props} onLetter={onLetter} />
+      <Popup props={props} search={search} />
     </>
   );
   // With more than one group, each keeps its own choice, so the list holds several at once.
@@ -203,8 +256,11 @@ export function SearchPicker(props: SearchPickerProps) {
       {...shared}
       multiple
       value={chosen}
-      onValueChange={(next: Item[]) =>
-        pick(next.find((item) => !chosen.some((was) => was.key === item.key)))
+      onValueChange={(next: Item[], details) =>
+        pick(
+          next.find((item) => !chosen.some((was) => was.key === item.key)),
+          details,
+        )
       }
     >
       {body}
@@ -213,8 +269,8 @@ export function SearchPicker(props: SearchPickerProps) {
     <Combobox.Root
       {...shared}
       value={chosen[0] ?? null}
-      onValueChange={(next: Item | null) =>
-        pick(chosen.some((was) => was.key === next?.key) ? undefined : (next ?? undefined))
+      onValueChange={(next: Item | null, details) =>
+        pick(chosen.some((was) => was.key === next?.key) ? undefined : (next ?? undefined), details)
       }
     >
       {body}

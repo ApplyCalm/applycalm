@@ -208,7 +208,7 @@ void test(
       await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
       assert.equal(heard(userData, "ac_browser_snapshot").length, 1);
       await shown(page.getByText(say("browser.noPage")));
-      const more = page.getByRole("button", { name: say("browser.more"), exact: true });
+      const more = page.getByRole("combobox", { name: say("browser.more"), exact: true });
       assert.equal(await more.isDisabled(), true);
       await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
       await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
