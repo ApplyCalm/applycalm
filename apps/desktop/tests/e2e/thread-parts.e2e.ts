@@ -306,6 +306,13 @@ for (const language of ["en", "ar"] as const)
         assert.ok(open.lines > 1, `${open.lines} lines`);
         assert.equal(open.cut, false);
         await page.screenshot({ path: join(shots, `${language}-step-open.png`) });
+        // The open words are there to select, so they show the text cursor and the step the hand.
+        const cursors = await Promise.all(
+          [saved.locator("bdi"), opens].map((one) =>
+            one.evaluate((element) => getComputedStyle(element).cursor),
+          ),
+        );
+        assert.deepEqual(cursors, ["text", "pointer"]);
         // A press on the open detail is the person's, to select its words, as on T3 Code's
         // opened output. The council found a double press closed the step (2026-12-09).
         await saved.locator("bdi").click();

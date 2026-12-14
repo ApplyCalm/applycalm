@@ -34,7 +34,9 @@ export function CheckboxField({
           <Icon icon={Check} />
         </Checkbox.Indicator>
       </Checkbox.Root>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className="cursor-pointer">
+        {label}
+      </label>
     </span>
   );
 }

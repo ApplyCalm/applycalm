@@ -75,7 +75,7 @@ function Step({ row, live, open, onToggle }: StepProps) {
           <bdi
             ref={detail}
             onClick={open ? keepOpen : undefined}
-            className={`min-w-0 text-ink-muted ${open ? "break-words whitespace-pre-wrap select-text" : "truncate"}`}
+            className={`min-w-0 text-ink-muted ${open ? "cursor-text break-words whitespace-pre-wrap select-text" : "truncate"}`}
           >
             {row.detail}
           </bdi>
