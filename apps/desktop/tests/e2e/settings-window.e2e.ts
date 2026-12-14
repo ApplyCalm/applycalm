@@ -249,37 +249,41 @@ void test(
   },
 );
 
-void test(
-  "a profile save that ends under Settings leaves the form, as one that ends before it opens",
-  LIMIT,
-  async () => {
-    const say = messagesOf("en");
-    const app = await startApp(freshFolder("settings-window-save"), ENGLISH);
-    try {
-      const { page } = app;
-      await page.evaluate(() => {
-        location.hash = "profile/contact";
+for (const language of LANGUAGES)
+  void test(
+    `in ${language}, a profile save that ends under Settings leaves the form, as one before it`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const app = await startApp(freshFolder(`settings-window-save-${language}`), {
+        language,
+        appearance: "light",
       });
-      const save = page.getByRole("button", { name: say("contact.save") });
-      await shown(save);
-      // Made-up data only (AGENTS.md, rule 8).
-      await page.getByLabel(say("contact.name")).fill("Rana Example");
-      await page.getByLabel(say("profile.email")).fill("rana@example.com");
-      await page.getByLabel(say("profile.languages")).fill("Arabic, native");
-      await saveUnderSettings(save);
-      // The save's end draws My profile behind the window, which stays open over it.
-      const profile = page.locator('[data-screen="profile"]').getByText("Rana Example");
-      await shown(profile, { timeout: STEP_MS });
-      const settings = windowOf(page, say);
-      await shown(settings.locator("[data-section=general]"));
-      await settings.getByRole("button", { name: say("settings.close") }).click();
-      await shownAt(page, /#profile$/);
-      await shown(profile);
-    } finally {
-      await app.close();
-    }
-  },
-);
+      try {
+        const { page } = app;
+        await page.evaluate(() => {
+          location.hash = "profile/contact";
+        });
+        const save = page.getByRole("button", { name: say("contact.save") });
+        await shown(save);
+        // Made-up data only (AGENTS.md, rule 8).
+        await page.getByLabel(say("contact.name")).fill("Rana Example");
+        await page.getByLabel(say("profile.email")).fill("rana@example.com");
+        await page.getByLabel(say("profile.languages")).fill("Arabic, native");
+        await saveUnderSettings(save);
+        // The save's end draws My profile behind the window, which stays open over it.
+        const profile = page.locator('[data-screen="profile"]').getByText("Rana Example");
+        await shown(profile, { timeout: STEP_MS });
+        const settings = windowOf(page, say);
+        await shown(settings.locator("[data-section=general]"));
+        await settings.getByRole("button", { name: say("settings.close") }).click();
+        await shownAt(page, /#profile$/);
+        await shown(profile);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 /** Saves one made-up answer in the store of `userData`, before the app opens it. */
 async function answerSavedBefore(userData: string): Promise<void> {
@@ -296,34 +300,39 @@ async function answerSavedBefore(userData: string): Promise<void> {
   await Effect.runPromise(Effect.provide(saving, storageLayer(folder)));
 }
 
-void test("an answer's save that ends under Settings leaves its form too", LIMIT, async () => {
-  const say = messagesOf("en");
-  const folder = freshFolder("settings-window-answer");
-  await answerSavedBefore(folder);
-  const app = await startApp(folder, ENGLISH);
-  try {
-    const { page } = app;
-    const [saved] = await page.evaluate(() => window.applycalm.listSavedAnswers());
-    if (saved === undefined) throw new Error("The answer was not saved before the app opened");
-    await page.evaluate((id) => {
-      location.hash = `answers/${id}`;
-    }, saved.id);
-    const answer = page.getByRole("textbox", { name: say("answers.answer") });
-    await shown(answer);
-    await answer.fill("From 1 February.");
-    await saveUnderSettings(page.getByRole("button", { name: say("answers.save") }));
-    // The save's end draws the list behind the window, which stays open over it.
-    const listed = page.locator("main ul > li").getByText("From 1 February.", { exact: true });
-    await shown(listed, { timeout: STEP_MS });
-    const settings = windowOf(page, say);
-    await shown(settings.locator("[data-section=general]"));
-    await settings.getByRole("button", { name: say("settings.close") }).click();
-    await shownAt(page, /#answers$/);
-    await shown(listed);
-  } finally {
-    await app.close();
-  }
-});
+for (const language of LANGUAGES)
+  void test(
+    `in ${language}, an answer's save that ends under Settings leaves its form too`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const folder = freshFolder(`settings-window-answer-${language}`);
+      await answerSavedBefore(folder);
+      const app = await startApp(folder, { language, appearance: "light" });
+      try {
+        const { page } = app;
+        const [saved] = await page.evaluate(() => window.applycalm.listSavedAnswers());
+        if (saved === undefined) throw new Error("The answer was not saved before the app opened");
+        await page.evaluate((id) => {
+          location.hash = `answers/${id}`;
+        }, saved.id);
+        const answer = page.getByRole("textbox", { name: say("answers.answer") });
+        await shown(answer);
+        await answer.fill("From 1 February.");
+        await saveUnderSettings(page.getByRole("button", { name: say("answers.save") }));
+        // The save's end draws the list behind the window, which stays open over it.
+        const listed = page.locator("main ul > li").getByText("From 1 February.", { exact: true });
+        await shown(listed, { timeout: STEP_MS });
+        const settings = windowOf(page, say);
+        await shown(settings.locator("[data-section=general]"));
+        await settings.getByRole("button", { name: say("settings.close") }).click();
+        await shownAt(page, /#answers$/);
+        await shown(listed);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("a choice in Providers that could not be saved says so there", LIMIT, async () => {
   const say = messagesOf("en");
