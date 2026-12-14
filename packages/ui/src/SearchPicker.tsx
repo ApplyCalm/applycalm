@@ -95,9 +95,10 @@ interface TriggerProps {
   readonly props: SearchPickerProps;
   /** Opens the list with a letter typed on the closed button as its search. */
   readonly onLetter: (letter: string) => void;
+  readonly onEscape: () => void;
 }
 
-function Trigger({ props, onLetter }: TriggerProps) {
+function Trigger({ props, onLetter, onEscape }: TriggerProps) {
   return (
     <Combobox.Trigger
       render={props.render}
@@ -106,6 +107,7 @@ function Trigger({ props, onLetter }: TriggerProps) {
       className={`${props.triggerClass} ${FOCUS}`}
       // Base UI would pick the first choice the letter starts, unseen, so the letter searches.
       onKeyDown={(event) => {
+        if (event.key === "Escape") onEscape();
         if (!typesLetter(event)) return;
         event.preventBaseUIHandler();
         event.preventDefault();
@@ -195,11 +197,6 @@ function useOpen(props: SearchPickerProps) {
     search,
     open: props.open ?? search.open,
     setOpen,
-    // A list opened by a press starts with no letters, though an earlier wait kept some.
-    onOpenChange: (next: boolean, details: { readonly event: Event }) => {
-      if (next) search.takeTyped();
-      setOpen(next, details);
-    },
     onLetter: (letter: string) => {
       if (props.open === undefined) {
         search.openWith(letter);
@@ -207,6 +204,10 @@ function useOpen(props: SearchPickerProps) {
       }
       search.keepTyped(letter);
       props.onOpenChange?.(true);
+    },
+    // Escape on the button before its caller opens the list drops the ask, and the letters kept.
+    onEscape: () => {
+      if (props.open === false) setOpen(false);
     },
   };
 }
@@ -217,7 +218,7 @@ function useOpen(props: SearchPickerProps) {
  * or the key that picked.
  */
 export function SearchPicker(props: SearchPickerProps) {
-  const { search, open, setOpen, onOpenChange, onLetter } = useOpen(props);
+  const { search, open, setOpen, onLetter, onEscape } = useOpen(props);
   const { contains } = Combobox.useFilter();
   const groups = itemGroups(props.groups);
   const chosen = groups.flatMap((group) =>
@@ -230,7 +231,7 @@ export function SearchPicker(props: SearchPickerProps) {
   const shared = {
     items: groups,
     open,
-    onOpenChange,
+    onOpenChange: setOpen,
     inputValue: search.query,
     onInputValueChange: search.setQuery,
     autoHighlight: true,
@@ -246,7 +247,7 @@ export function SearchPicker(props: SearchPickerProps) {
   };
   const body = (
     <>
-      <Trigger props={props} onLetter={onLetter} />
+      <Trigger props={props} onLetter={onLetter} onEscape={onEscape} />
       <Popup props={props} search={search} />
     </>
   );

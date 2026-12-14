@@ -22,6 +22,7 @@ import {
   openTold,
   still,
   told,
+  typeOnMore,
   watchMenu,
 } from "./more-steps.ts";
 import { holdFrames, inert, searchOf } from "./picker-steps.ts";
@@ -94,6 +95,43 @@ for (const [language, words, appearance] of LOOKS) {
         await app.page.keyboard.press("Enter");
         await shown(told(app, "light"));
         await shown(menuOf(app), { state: "detached" });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const [language, words] of [
+  ["en", EN],
+  ["ar", AR],
+] as const) {
+  void test(
+    `a letter typed on More before its picture comes stays through a press, and Escape drops it (${language})`,
+    LIMIT,
+    async () => {
+      const app = await startApp(freshFolder(`more-wait-${language}`), {
+        language,
+        appearance: "light",
+      });
+      try {
+        await openTold(app, words, TOLD);
+        const [first = "", second = ""] = words.typed;
+        // A press opens the list a frame after it. A letter typed in that frame, while the
+        // picture is taken, stays in the search.
+        const box = await moreOf(app, words).boundingBox();
+        if (box === null) throw new Error("More is not drawn");
+        await app.page.evaluate(holdFrames);
+        await app.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await app.page.evaluate(typeOnMore, { keys: [first], frames: true });
+        assert.equal(await (await searchOf(app.page, words.say)).inputValue(), first);
+        await app.page.keyboard.press("Escape");
+        await shown(menuOf(app), { state: "detached" });
+        // Escape before the picture comes drops the letter, and no menu opens for it.
+        await moreOf(app, words).focus();
+        await app.page.evaluate(typeOnMore, { keys: [first, "Escape"], frames: false });
+        await pressLetter(app.page, second);
+        assert.equal(await (await searchOf(app.page, words.say)).inputValue(), second);
       } finally {
         await app.close();
       }
