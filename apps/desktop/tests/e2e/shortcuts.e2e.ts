@@ -177,7 +177,8 @@ for (const language of ["en", "ar"] as const satisfies readonly Language[])
   );
 
 const pickerOf = (page: Page) => page.locator("[data-part=agent-picker]");
-const efforts = (page: Page) => page.locator("[role=menu] [data-part=agent-efforts]");
+const popupOf = (page: Page) => page.locator("[data-part=agent-popup]");
+const efforts = (page: Page) => page.locator("[data-part=agent-popup] [data-part=agent-efforts]");
 
 /** Whether the focus is on the reasoning level the agent has picked. */
 const onPickedLevel = (page: Page) =>
@@ -185,13 +186,13 @@ const onPickedLevel = (page: Page) =>
     page,
     () =>
       document.activeElement?.matches(
-        "[role=menu] [data-part=agent-efforts] [role=menuitemradio][aria-checked=true]",
+        "[data-part=agent-popup] [data-part=agent-efforts] [role=radio][aria-checked=true]",
       ) === true,
   );
 
 /** mod+Shift+M opens and closes the picker, and a key held down does not flap it. */
 async function toggleKeys(page: Page): Promise<void> {
-  const menu = page.getByRole("menu");
+  const menu = popupOf(page);
   await page.keyboard.press("ControlOrMeta+Shift+m");
   await shown(menu);
   await page.keyboard.press("ControlOrMeta+Shift+m");
@@ -216,7 +217,7 @@ async function toggleKeys(page: Page): Promise<void> {
  * wait comes once Enter has picked the item the keys reached, so the highlight is on a chosen item.
  */
 async function effortKeys(page: Page, say: Say): Promise<void> {
-  const menu = page.getByRole("menu");
+  const menu = popupOf(page);
   await page.keyboard.press("ControlOrMeta+Shift+e");
   await shown(efforts(page));
   await onPickedLevel(page);
@@ -224,15 +225,17 @@ async function effortKeys(page: Page, say: Say): Promise<void> {
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await shown(pickerOf(page).getByText(say("settings.providers.effort.xhigh")));
-  // Home reaches the first account. The chord then brings the focus back to the level.
-  await page.keyboard.press("Home");
+  // Shift and Tab go back to the search, where Enter picks the account its words find. The chord
+  // then brings the focus back to the level.
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type(say("composer.ownCodex"));
   await page.keyboard.press("Enter");
   await shown(pickerOf(page).getByText(say("composer.ownCodex")));
   await page.keyboard.press("ControlOrMeta+Shift+e");
   await onPickedLevel(page);
   await shown(menu);
   await shown(
-    efforts(page).getByRole("menuitemradio", {
+    efforts(page).getByRole("radio", {
       name: say("settings.providers.effort.xhigh"),
       checked: true,
     }),
@@ -250,7 +253,7 @@ async function anotherMenu(page: Page): Promise<void> {
   await page.keyboard.press("ControlOrMeta+Shift+e");
   await drawn(page);
   assert.equal(await pickerOf(page).getAttribute("aria-expanded"), "false");
-  assert.equal(await page.locator("[role=menu], [data-part=picker]").count(), 1);
+  assert.equal(await page.locator("[data-part=agent-popup], [data-part=picker]").count(), 1);
   await shown(person);
   await page.keyboard.press("Escape");
   await shown(person, { state: "hidden" });
@@ -294,7 +297,7 @@ const answerModels = (page: Page, detail: "models" | "failed") =>
 /** Waits until the open menu has finished opening, as the picker's onOpenChangeComplete does. */
 async function settled(page: Page): Promise<void> {
   await shownWhen(page, () => {
-    const menu = document.querySelector("[role=menu]");
+    const menu = document.querySelector("[data-part=agent-popup]");
     return (
       menu !== null &&
       !menu.hasAttribute("data-starting-style") &&
@@ -322,7 +325,7 @@ const levelsFocused = (page: Page) =>
 
 /** mod+Shift+E waits for the levels through a read that failed before and is read again. */
 async function afterFailedRead(page: Page, say: Say): Promise<void> {
-  const menu = page.getByRole("menu");
+  const menu = popupOf(page);
   await openScreen(page, LATER);
   await page.keyboard.press("ControlOrMeta+Shift+m");
   await shown(menu.getByText(say("composer.checkingModels")));
@@ -338,7 +341,7 @@ async function afterFailedRead(page: Page, say: Say): Promise<void> {
 
 /** mod+Shift+M closing the picker drops the wait, so opening it again leaves the focus be. */
 async function closedWhileReading(page: Page, say: Say): Promise<void> {
-  const menu = page.getByRole("menu");
+  const menu = popupOf(page);
   await openScreen(page, LATER);
   await page.keyboard.press("ControlOrMeta+Shift+e");
   await shown(menu.getByText(say("composer.checkingModels")));
@@ -355,7 +358,7 @@ async function closedWhileReading(page: Page, say: Say): Promise<void> {
 
 /** A pick of another account drops the wait, so its levels do not take the focus. */
 async function pickedWhileWaiting(page: Page, say: Say): Promise<void> {
-  const menu = page.getByRole("menu");
+  const menu = popupOf(page);
   const [, side] = ACCOUNTS;
   assert.ok(side !== undefined);
   await openScreen(page, LATER);
@@ -366,8 +369,8 @@ async function pickedWhileWaiting(page: Page, say: Say): Promise<void> {
   await page.keyboard.press("ControlOrMeta+Shift+e");
   await drawn(page);
   await watchLevels(page);
-  await menu.getByRole("menuitemradio", { name: side.name, exact: true }).click();
-  await shown(efforts(page).getByRole("menuitemradio").first());
+  await menu.getByRole("option", { name: side.name, exact: true }).click();
+  await shown(efforts(page).getByRole("radio").first());
   await settled(page);
   assert.equal(await levelsFocused(page), false);
 }

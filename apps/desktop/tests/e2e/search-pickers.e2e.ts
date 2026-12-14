@@ -4,49 +4,14 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts search-pickers
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Locator, Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { STATUSES } from "../../src/renderer/workspace/words.ts";
 import { freshFolder, LIMIT, openScreen, shown, shownWhen, startApp, watchFront } from "./app.ts";
 import { pressLetter } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { holdFrames, inert, searchOf } from "./picker-steps.ts";
 
 const neverInFront = watchFront();
-
-/** The open dropdown's search box, once it shows, and whether it has the keys. */
-async function searchOf(page: Page, say: Say): Promise<Locator> {
-  const search = page.getByRole("combobox", { name: say("picker.search") });
-  await shown(search);
-  assert.equal(await search.evaluate((field) => field === document.activeElement), true);
-  return search;
-}
-
-/** Holds the page's animation frames until a "frames-go" event, then runs them. */
-function holdFrames(): void {
-  const held = new Map<number, FrameRequestCallback>();
-  const frame = window.requestAnimationFrame.bind(window);
-  const cancel = window.cancelAnimationFrame.bind(window);
-  // Below zero, so a held frame's number is never one Chromium gave.
-  let last = 0;
-  window.requestAnimationFrame = (callback) => {
-    last -= 1;
-    held.set(last, callback);
-    return last;
-  };
-  window.cancelAnimationFrame = (id) => {
-    if (!held.delete(id)) cancel(id);
-  };
-  addEventListener(
-    "frames-go",
-    () => {
-      Object.assign(window, { requestAnimationFrame: frame, cancelAnimationFrame: cancel });
-      for (const callback of held.values()) frame(callback);
-    },
-    { once: true },
-  );
-}
-
-/** Whether `part` lies in an inert part of the page. */
-const inert = (part: Locator) => part.evaluate((element) => element.closest("[inert]") !== null);
 
 /** The words of the choices the open dropdown shows. */
 const choicesOf = (page: Page) => page.getByRole("option").allInnerTexts();

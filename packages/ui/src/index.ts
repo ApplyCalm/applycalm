@@ -8,12 +8,9 @@ export { CutText } from "./CutText.tsx";
 export { Dot } from "./Dot.tsx";
 export { Icon } from "./Icon.tsx";
 export { SearchField } from "./SearchField.tsx";
-export {
-  type PickerChoice,
-  type PickerGroup,
-  type PickerWords,
-  SearchPicker,
-} from "./SearchPicker.tsx";
+export { useInertBehind } from "./inert-behind.ts";
+export { type PickerWords, SearchBox, typesLetter, useSearch } from "./picker-search.tsx";
+export { type PickerChoice, type PickerGroup, SearchPicker } from "./SearchPicker.tsx";
 export { TextField } from "./TextField.tsx";
 export {
   type Dock,

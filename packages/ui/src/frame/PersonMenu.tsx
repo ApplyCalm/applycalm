@@ -1,6 +1,7 @@
 import { ChevronsUpDown, UserRound } from "lucide-react";
 import { Icon } from "../Icon.tsx";
-import { type PickerGroup, type PickerWords, SearchPicker } from "../SearchPicker.tsx";
+import type { PickerWords } from "../picker-search.tsx";
+import { type PickerGroup, SearchPicker } from "../SearchPicker.tsx";
 
 interface PersonMenuProps {
   /** The first letter of the person's name, or undefined before they have a profile. */
