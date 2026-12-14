@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Check, Search } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { FOCUS } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
 import { useInertBehind } from "./inert-behind.ts";
@@ -92,6 +92,30 @@ function Choice({ item }: { readonly item: Item }) {
  * Types `letters` at the end of `field` as keys would. Base UI lights the first choice a search
  * finds only for an input that names its kind, and React reads it through the input's setter.
  */
+/** Whether a key types a letter into the search, rather than moving or choosing. */
+function typesLetter(key: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">): boolean {
+  if (key.ctrlKey || key.metaKey || key.altKey) return false;
+  return key.key.length === 1 && key.key !== " ";
+}
+
+const nothing = (): void => undefined;
+
+/**
+ * Adds the page's letters to `typed` until the returned function is called. Base UI gives the
+ * search box the keys a frame after the list draws, and until then the page behind is inert and
+ * the keys sit on the body.
+ */
+function catchLetters(typed: { current: string }): () => void {
+  const onKey = (event: KeyboardEvent) => {
+    if (!typesLetter(event) || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    typed.current += event.key;
+  };
+  document.addEventListener("keydown", onKey, true);
+  return () => document.removeEventListener("keydown", onKey, true);
+}
+
 function typeInto(field: HTMLInputElement, letters: string): void {
   if (!Reflect.set(HTMLInputElement.prototype, "value", field.value + letters, field))
     throw new Error("The search box took no letters");
@@ -141,8 +165,7 @@ function Trigger({ props, onLetter }: TriggerProps) {
       className={`${props.triggerClass} ${FOCUS}`}
       // Base UI would pick the first choice the letter starts, unseen, so the letter searches.
       onKeyDown={(event) => {
-        const letter = event.key.length === 1 && event.key !== " ";
-        if (!letter || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (!typesLetter(event)) return;
         event.preventBaseUIHandler();
         event.preventDefault();
         onLetter(event.key);
@@ -212,11 +235,14 @@ function useSearch() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const typed = useRef("");
+  const stop = useRef(nothing);
+  useEffect(() => () => stop.current(), []);
   return {
     open,
     query,
     setQuery,
     takeTyped: () => {
+      stop.current();
       const letters = typed.current;
       typed.current = "";
       return letters;
@@ -224,11 +250,14 @@ function useSearch() {
     setOpen: (next: boolean) => {
       setOpen(next);
       if (next) return;
+      stop.current();
       typed.current = "";
       setQuery("");
     },
     openWith: (letter: string) => {
       typed.current += letter;
+      stop.current();
+      stop.current = catchLetters(typed);
       setOpen(true);
     },
   };
