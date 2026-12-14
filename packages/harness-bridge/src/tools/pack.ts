@@ -1,6 +1,13 @@
 // The tool that builds a prepared pack for a job-board-only application (ARCHITECTURE §3.6, PRD
 // Journey C1). A change here is the owner's to read line by line (AGENTS.md, rule 28).
-import { PackInput, preparePack } from "@applycalm/core/pack";
+import {
+  AlreadyPrepared,
+  CvNotApproved,
+  PackInput,
+  preparePack,
+  UnsafePath,
+  WrongRoute,
+} from "@applycalm/core/pack";
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
@@ -23,6 +30,19 @@ export const PackToolkit = Toolkit.make(PackTool);
 
 const fail = (message: string) => Effect.fail({ message });
 
+/** A refusal the agent can act on, in words for it. Anything else, such as an ended run, dies. */
+const refusal = (error: unknown) => {
+  if (error instanceof WrongRoute)
+    return fail(`This application is routed as ${error.actual ?? "unrouted"}, not board_only.`);
+  if (error instanceof CvNotApproved)
+    return fail("Approve the tailored CV before preparing the application pack.");
+  if (error instanceof AlreadyPrepared)
+    return fail("An application pack is already saved for this role.");
+  if (error instanceof UnsafePath)
+    return fail("Could not verify a safe folder for the application pack.");
+  return Effect.die(error);
+};
+
 /** The handler for run `run` in workspace `folder`, writing `pack.json` and appending its event. */
 export const packHandlers = (folder: string, run: number) =>
   PackToolkit.toLayer(
@@ -33,15 +53,7 @@ export const packHandlers = (folder: string, run: number) =>
           preparePack(folder, run, input).pipe(
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.map(({ file }) => ({ prepared: true as const, file })),
-            Effect.catchTags({
-              WrongRoute: ({ actual }) =>
-                fail(`This application is routed as ${actual ?? "unrouted"}, not board_only.`),
-              CvNotApproved: () =>
-                fail("Approve the tailored CV before preparing the application pack."),
-              AlreadyPrepared: () => fail("An application pack is already saved for this role."),
-              UnsafePath: () => fail("Could not verify a safe folder for the application pack."),
-            }),
-            Effect.orDie,
+            Effect.catch(refusal),
           ),
       };
     }),

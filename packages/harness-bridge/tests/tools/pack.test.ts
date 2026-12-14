@@ -182,6 +182,52 @@ void test("startEmailTools exposes only profile and ac_email_draft, rejects bad 
   }
 });
 
+const PACK = { answers: [], note: "Upload resume.pdf on the board." };
+const DRAFT = { to: "careers@cedarloom.example", subject: "Application", body: "Hello" };
+const Refused = Schema.Struct({
+  isError: Schema.Literal(true),
+  content: Schema.Array(Schema.Struct({ text: Schema.String })),
+});
+
+/** The words the tool `name`, on a server for a `kind` run, refuses `args` with a second time. */
+async function refusalTo(kind: "board_only" | "email", name: string, args: object) {
+  const { folder, run } = await setupFolder(kind);
+  const start = name === "ac_pack_prepare" ? startPackTools : startEmailTools;
+  const server = await start({ folder, run });
+  try {
+    const client = await connect(server);
+    const first = await client.call("tools/call", { name, arguments: args });
+    if (first.result === undefined) return "";
+    const second = await client.call("tools/call", { name, arguments: args });
+    const reply = Schema.decodeUnknownSync(Refused)(second.result);
+    return reply.content.map(({ text }) => text).join("");
+  } finally {
+    await server.stop();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+const said = (message: string) => JSON.stringify({ message });
+
+void test("a second pack or draft, or one on the other route, is refused in words the agent reads", async () => {
+  assert.equal(
+    await refusalTo("board_only", "ac_pack_prepare", PACK),
+    said("An application pack is already saved for this role."),
+  );
+  assert.equal(
+    await refusalTo("email", "ac_email_draft", DRAFT),
+    said("An email draft is already saved for this role."),
+  );
+  assert.equal(
+    await refusalTo("email", "ac_pack_prepare", PACK),
+    said("This application is routed as email, not board_only."),
+  );
+  assert.equal(
+    await refusalTo("board_only", "ac_email_draft", DRAFT),
+    said("This application is routed as board_only, not email."),
+  );
+});
+
 void test("packTurn and emailTurn pass structured JSON data and name their tool", async () => {
   const pack = await packTurn({
     job: JOB,

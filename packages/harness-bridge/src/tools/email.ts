@@ -1,7 +1,14 @@
 // The tool that saves a drafted application email for an email route (ARCHITECTURE §3.6, PRD
 // Journey C2). ApplyCalm never sends email itself; the person opens the draft in their own mail
 // app. A change here is the owner's to read line by line (AGENTS.md, rule 28).
-import { EmailDraftInput, keepEmailDraft } from "@applycalm/core/pack";
+import {
+  AlreadyPrepared,
+  CvNotApproved,
+  EmailDraftInput,
+  keepEmailDraft,
+  UnsafePath,
+  WrongRoute,
+} from "@applycalm/core/pack";
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
@@ -24,6 +31,19 @@ export const EmailToolkit = Toolkit.make(EmailTool);
 
 const fail = (message: string) => Effect.fail({ message });
 
+/** A refusal the agent can act on, in words for it. Anything else, such as an ended run, dies. */
+const refusal = (error: unknown) => {
+  if (error instanceof WrongRoute)
+    return fail(`This application is routed as ${error.actual ?? "unrouted"}, not email.`);
+  if (error instanceof CvNotApproved)
+    return fail("Approve the tailored CV before drafting the email.");
+  if (error instanceof AlreadyPrepared)
+    return fail("An email draft is already saved for this role.");
+  if (error instanceof UnsafePath)
+    return fail("Could not verify a safe folder for the email draft.");
+  return Effect.die(error);
+};
+
 /** The handler for run `run` in workspace `folder`, writing `email.json` and appending its event. */
 export const emailHandlers = (folder: string, run: number) =>
   EmailToolkit.toLayer(
@@ -34,14 +54,7 @@ export const emailHandlers = (folder: string, run: number) =>
           keepEmailDraft(folder, run, input).pipe(
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.map(({ file }) => ({ drafted: true as const, file })),
-            Effect.catchTags({
-              WrongRoute: ({ actual }) =>
-                fail(`This application is routed as ${actual ?? "unrouted"}, not email.`),
-              CvNotApproved: () => fail("Approve the tailored CV before drafting the email."),
-              AlreadyPrepared: () => fail("An email draft is already saved for this role."),
-              UnsafePath: () => fail("Could not verify a safe folder for the email draft."),
-            }),
-            Effect.orDie,
+            Effect.catch(refusal),
           ),
       };
     }),
