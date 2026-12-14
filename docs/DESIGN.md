@@ -58,7 +58,7 @@ Do these seven steps in order, before any screen of the product is built. They a
 - Every page meets WCAG 2.2 AA. Text has a contrast of at least 4.5 to 1. Icons and the borders of controls have at least 3 to 1.
 - An icon that points flips in Arabic. A code, a number and an email keep their own direction.
 - Arabic text is written as Arabic, not as English in Arabic words.
-- Every control a person presses shows the hand cursor under the pointer, as T3 Code's do: a button, a link, a choice in a menu or a list, a tab, a box, a circle and a switch. A control that is switched off shows the arrow, and an edge that resizes a pane shows the way it drags. The owner asked for this on 2026-12-14.
+- Every control a person presses shows the hand cursor under the pointer, as T3 Code's do: a button, a link, a choice in a menu or a list, a tab, a box and the words that tick it, a circle and a switch. A control that is switched off shows the arrow, words a person selects show the text cursor, and an edge that resizes a pane shows the way it drags. The owner asked for this on 2026-12-14.
 
 ## What generic looks like
 
