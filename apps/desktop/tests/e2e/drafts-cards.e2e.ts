@@ -191,7 +191,6 @@ void test(
       await page
         .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
-        .last()
         .click();
       await shown(page.getByText(say("cv.dropped"), { exact: true }), { timeout: STEP_MS });
       const approved = (await runsShown(page))

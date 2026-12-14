@@ -12,7 +12,7 @@ import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { count } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard, toldData, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -237,6 +237,41 @@ for (const language of ["en", "ar"] as const) {
         await holds(page, say, 20);
         await refusal(page, say("composer.refused.count", { max: count(20, language) }));
         assert.equal(await field(page, say).inputValue(), `${WORDS[language]} 2`);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `in ${language}, a full message at the smallest window leaves the fit card's Tailor and fill in reach`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`composer-pictures-small-${language}`, language, TURNS);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await setPageSize(page, { width: 960, height: 640 });
+        await toFit(page, say);
+        const form = await drawnPng(page, "Why do you want this job?");
+        await pick(
+          page,
+          Array.from({ length: 20 }, (_, at) => png(`form-${at + 1}.png`, form)),
+        );
+        await holds(page, say, 20);
+        await field(page, say).fill(Array.from({ length: 20 }, () => WORDS[language]).join("\n"));
+        // The card holds the step's one action (DESIGN.md), so the box never takes the whole feed.
+        const feed = page.locator("[data-part=feed]");
+        const tailor = feed.getByRole("button", { name: say("fit.tailor") });
+        await tailor.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
+        const inReach = await tailor.evaluate((button) => {
+          const room = button.closest("[data-part=feed]")?.getBoundingClientRect();
+          const own = button.getBoundingClientRect();
+          return room !== undefined && own.top >= room.top && own.bottom <= room.bottom;
+        });
+        assert.equal(inReach, true, "the box leaves no room in the feed for Tailor and fill");
+        // The design review reads the page at this size, which a screenshot would undo.
+        await shown(tailor);
       } finally {
         await app.close();
       }

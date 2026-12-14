@@ -85,10 +85,7 @@ export async function toFill(
   await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
   await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
   const feed = page.locator("[data-part=feed]");
-  await feed
-    .getByRole("button", { name: say("workspace.approveCv") })
-    .last()
-    .click();
+  await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
   await untilKind(page, until);
 }
 

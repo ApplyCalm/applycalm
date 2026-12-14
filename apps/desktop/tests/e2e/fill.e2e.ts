@@ -278,7 +278,6 @@ void test(
       await page
         .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
-        .last()
         .click();
       const ready = page.locator("article").filter({ hasText: say("ready.filled") });
       await shown(ready, { timeout: STEP_MS });

@@ -1,6 +1,6 @@
-// The changes the person keeps on the tailored CV's card that waits, and their Approve CV, which the
-// card and the header share. A drawing has none, so its switches keep their own state. They are
-// kept per application in the page (kept.ts), so the person finds them as they left them.
+// The changes the person keeps on the tailored CV's card that waits, and the card's Approve CV. A
+// drawing has none, so its switches keep their own state. They are kept per application in the
+// page (kept.ts), so the person finds them as they left them.
 import { createContext, useContext, useMemo } from "react";
 import { keptStore, useKept } from "./kept.ts";
 

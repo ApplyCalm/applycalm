@@ -250,11 +250,7 @@ for (const language of ["en", "ar"] as const) {
         );
         await removal.click();
         await shown(card.locator("del", { hasText: LUMEN[language].line }));
-        await page
-          .locator("[data-part=feed]")
-          .getByRole("button", { name: say("workspace.approveCv") })
-          .last()
-          .click();
+        await card.getByRole("button", { name: say("workspace.approveCv") }).click();
         await shown(card.getByText(say("cv.kept"), { exact: true }).first(), { timeout: STEP_MS });
         const text = await readBack(applicationFolder(app.userData), language);
         assertInOrder(text, ["Rana Example", LUMEN[language].title, added]);
@@ -319,11 +315,7 @@ for (const language of ["en", "ar"] as const) {
         await shown(card.getByText(edited, { exact: true }), { timeout: STEP_MS });
         assert.equal(await card.getByRole("switch").count(), 2);
         assert.equal(await decorationOf(card.getByText(edited, { exact: true })), "none");
-        await page
-          .locator("[data-part=feed]")
-          .getByRole("button", { name: say("workspace.approveCv") })
-          .last()
-          .click();
+        await card.getByRole("button", { name: say("workspace.approveCv") }).click();
         await shown(card.getByText(say("cv.kept"), { exact: true }).first(), { timeout: STEP_MS });
         const text = await readBack(applicationFolder(app.userData), language);
         assertInOrder(text, ["Rana Example", summary, rewritten, edited]);
@@ -387,7 +379,6 @@ void test(
       await page
         .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
-        .last()
         .click();
       await untilKind(page, "filled");
       await untilEnded(page, "ended");
