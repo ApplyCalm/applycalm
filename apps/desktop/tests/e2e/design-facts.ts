@@ -116,6 +116,10 @@ export interface PageTools {
   readonly set: (state: "rest" | "hover" | "page") => void;
   /** The boxes of the first text `element` holds itself, one for each direction it runs in. */
   readonly pieces: (element: Element) => Seen["pieces"];
+  /** Whether `element` is a label whose press ticks a box or picks a circle. */
+  readonly ticks: (element: Element) => boolean;
+  /** Whether `element` is switched off, or is the label of a box or a circle switched off. */
+  readonly off: (element: Element) => boolean;
 }
 
 /** What `seen` reads: the styles a designer looks at, with the tools it uses in the page. */
@@ -174,7 +178,16 @@ export function pageTools(): PageTools {
     range.selectNodeContents(text);
     return [...range.getClientRects()].map(({ x, y, width, height }) => ({ x, y, width, height }));
   };
-  return { set, pieces };
+  const choice = '[type="checkbox"], [type="radio"]';
+  const box = (element: Element) =>
+    element instanceof HTMLLabelElement && element.control?.matches(choice)
+      ? element.control
+      : null;
+  const ticks = (element: Element) => box(element) !== null;
+  const off = (element: Element) =>
+    element.matches(':disabled, [aria-disabled="true"], [data-disabled]') ||
+    (box(element)?.matches(":disabled") ?? false);
+  return { set, pieces, ticks, off };
 }
 
 /**
@@ -224,10 +237,8 @@ export function seen({ properties, tools }: Look): Seen[] {
         box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
         pieces: tools.pieces(element),
         tabbable: element.hasAttribute("tabindex"),
-        disabled: element.matches(':disabled, [aria-disabled="true"], [data-disabled]'),
-        ticks:
-          element instanceof HTMLLabelElement &&
-          (element.control?.matches('[type="checkbox"], [type="radio"]') ?? false),
+        disabled: tools.off(element),
+        ticks: tools.ticks(element),
         current: [element, ...element.children].some((one) => one.matches(current)),
         lit: [element, ...element.children].some((one) => one.matches(lit)),
         style: values,

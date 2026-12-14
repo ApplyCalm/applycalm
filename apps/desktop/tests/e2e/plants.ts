@@ -75,9 +75,9 @@ export function plantEndlessFonts(): void {
 }
 
 /**
- * Buttons and a box's label, each with the cursor it shows under the pointer: the arrow, the arrow
- * switched off, the hand switched off, the hand only at rest, the hand only under the pointer, and
- * the arrow on the words that tick a box.
+ * Buttons and boxes' labels, each with the cursor it shows under the pointer: the arrow, the arrow
+ * switched off, the hand switched off, the hand only at rest, the hand only under the pointer, the
+ * arrow on the words that tick a box, and the arrow and the hand on the words of a box switched off.
  */
 export function plantArrowButtons(): void {
   const row = document.createElement("div");
@@ -104,14 +104,22 @@ export function plantArrowButtons(): void {
     button.disabled = off;
     button.className = name;
   }
-  const box = row.appendChild(document.createElement("input"));
-  box.type = "checkbox";
-  box.id = "planted-box";
-  box.hidden = true;
-  const label = row.appendChild(document.createElement("label"));
-  label.htmlFor = box.id;
-  label.textContent = "Fern Hollow";
-  label.style.cursor = "default";
+  const boxes = [
+    ["Fern Hollow", "default", false],
+    ["Aspen Way", "default", true],
+    ["Cedar Close", "pointer", true],
+  ] as const;
+  for (const [at, [words, cursor, off]] of boxes.entries()) {
+    const box = row.appendChild(document.createElement("input"));
+    box.type = "checkbox";
+    box.id = `planted-box-${at}`;
+    box.hidden = true;
+    box.disabled = off;
+    const label = row.appendChild(document.createElement("label"));
+    label.htmlFor = box.id;
+    label.textContent = words;
+    label.style.cursor = cursor;
+  }
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(row);
 }
 
