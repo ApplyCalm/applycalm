@@ -181,6 +181,15 @@ async function again(services: JobServices, id: number): Promise<void> {
 }
 
 /**
+ * The turn the person's word made due, as `again` starts it, unless a turn of the application is
+ * at work as it would start, so two words sent at once start one turn (council on #212).
+ */
+async function againUnlessAtWork(services: JobServices, id: number): Promise<void> {
+  const { application } = await services.workspace(storedJob(id));
+  void services.runs.goOnUnlessAtWork(id, application.sourceUrl);
+}
+
+/**
  * The person's Hand back: their presses in the tab before it count no more, and every form still
  * held is dropped (ARCHITECTURE §4.4). The application is in progress again, and the fill goes on.
  */
@@ -203,7 +212,7 @@ async function handedBack(services: JobServices, id: number): Promise<void> {
 async function afterMessage(services: JobServices, id: number): Promise<void> {
   services.changed(id);
   if (services.runs.working(id)) return;
-  if (await services.workspace(startsOnMessage(id))) await again(services, id);
+  if (await services.workspace(startsOnMessage(id))) await againUnlessAtWork(services, id);
 }
 
 /**
@@ -214,7 +223,7 @@ async function messaged(services: JobServices, { application, text }: AgentMessa
   const id = Number(application);
   const starts = await services.workspace(keepMessageStarts(id, text));
   services.changed(id);
-  if (starts && !services.runs.working(id)) void again(services, id);
+  if (starts && !services.runs.working(id)) void againUnlessAtWork(services, id);
 }
 
 function serveMessages(window: BrowserWindow, services: JobServices): void {
@@ -257,7 +266,7 @@ async function answeredQuestion(
   } finally {
     services.changed(id);
   }
-  if (!services.runs.working(id)) await again(services, id);
+  if (!services.runs.working(id)) await againUnlessAtWork(services, id);
 }
 
 /**
@@ -384,7 +393,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     } finally {
       services.changed(Number(application));
     }
-    if (!runs.working(Number(application))) await again(services, Number(application));
+    if (!runs.working(Number(application))) await againUnlessAtWork(services, Number(application));
   });
   handle(window, CHANNELS.takeControl, ApplicationIdSchema, (id) => runs.takeControl(Number(id)));
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) => handedBack(services, Number(id)));

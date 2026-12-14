@@ -125,6 +125,11 @@ export interface JobRuns {
   readonly send: (sent: string) => Promise<StartResult>;
   /** Runs the turn the application is due, as Try again does (job-next.ts). */
   readonly goOn: (application: number, link: string | null) => Promise<void>;
+  /**
+   * Runs the turn the application is due, as `goOn` does, unless a turn of it is at work as the
+   * turn would start: two messages or answers sent at once start one turn, and the next reads both.
+   */
+  readonly goOnUnlessAtWork: (application: number, link: string | null) => Promise<void>;
   /** Runs a first or look-again turn, then the fit turn when it is due. */
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /** The person's Stop: the turn at work ends, and the run keeps that the person stopped it. */
@@ -200,6 +205,9 @@ function stopDriving(runs: Runs, application: number, driven: Driven | undefined
 async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
   const { options, working } = runs;
   const { workspace, changed } = options;
+  // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
+  const others = [...working].filter(([application]) => application !== scope.application);
+  for (const [, fiber] of others) runs.stoppedBy.set(fiber, "otherApplication");
   await Promise.all([...working.values()].map((fiber) => runs.ends.stop(fiber)));
   // Read once: a pick made while the turn works waits for the next turn, as in T3 Code.
   const agent = options.agentOf(await workspace(agentChoiceOf(scope.application)));
@@ -396,6 +404,29 @@ async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> {
   await Promise.allSettled(runs.quitting.turns);
 }
 
+/**
+ * The turns of `runs`, each started once every start queued in `starting` before it has run: when
+ * asked, when no turn works, or when no turn of its own application works. Each is asked in the
+ * queue, as the turn would start, so a turn started since counts.
+ */
+function nextTurnsOf(runs: Runs, starting: OneAtATime) {
+  const { options, working } = runs;
+  const queued = (scope: AnyScope, when: () => boolean) => queuedTurn(runs, starting, scope, when);
+  const next: NextTurns = {
+    workspace: options.workspace,
+    folder: options.folder,
+    changed: options.changed,
+    playbooks: options.playbooks,
+    runTurn: (scope) => queued(scope, () => true),
+    runIfIdle: (scope) => queued(scope, () => working.size === 0),
+  };
+  const unlessAtWork: NextTurns = {
+    ...next,
+    runTurn: (scope) => queued(scope, () => !working.has(scope.application)),
+  };
+  return { next, unlessAtWork };
+}
+
 /** The runs of every application, one turn at a time, since the app has one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
   const { workspace, changed } = options;
@@ -412,15 +443,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     quitting: { now: false, turns: new Set() },
   };
   const starting = oneAtATime();
-  const queued = (scope: AnyScope, when: () => boolean) => queuedTurn(runs, starting, scope, when);
-  const next: NextTurns = {
-    workspace,
-    folder: options.folder,
-    changed,
-    playbooks: options.playbooks,
-    runTurn: (scope) => queued(scope, () => true),
-    runIfIdle: (scope) => queued(scope, () => working.size === 0),
-  };
+  const { next, unlessAtWork } = nextTurnsOf(runs, starting);
   const kept = async (application: number, change: Parameters<Workspace>[0]) => {
     await workspace(change);
     changed(application);
@@ -429,6 +452,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     start: (sent, roleTitle) => startJob(next, sent, roleTitle),
     send: (sent) => startSent(next, sent),
     goOn: (application, link) => goOn(next, application, link),
+    goOnUnlessAtWork: (application, link) => goOn(unlessAtWork, application, link),
     turnThenFit: (scope) => turnThenFit(next, scope),
     stop: (application) => stopTurn(runs, application, "byPerson"),
     leaveWork: (application, move, latest) =>

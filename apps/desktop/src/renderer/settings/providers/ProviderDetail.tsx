@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { Download, ExternalLink } from "lucide-react";
 import type { MouseEvent, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
@@ -134,7 +135,7 @@ export function RunsRow({ id }: { readonly id: ProviderId }) {
 }
 
 /** What the status row says about a provider ApplyCalm only finds. */
-export function foundWords(t: ReturnType<typeof useTranslation>["t"], provider: ProviderOverview) {
+export function foundWords(t: TFunction, provider: ProviderOverview) {
   if (provider.state === "found") return t("settings.providers.state.found");
   if (provider.state === "error") return t("settings.providers.state.error");
   return provider.desktopApp

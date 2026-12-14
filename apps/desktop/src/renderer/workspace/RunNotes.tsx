@@ -25,11 +25,12 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     byPerson: t("run.ended.byPerson"),
     noCv: t("run.ended.noCv"),
     tookControl: t("run.ended.tookControl"),
+    otherApplication: t("run.ended.otherApplication"),
     noPage: t("run.ended.noPage"),
     noResults: t("run.ended.noResults"),
   };
-  // The person's own Stop or Take control is no fault, so its mark is quiet.
-  const byPerson = item.reason === "byPerson" || item.reason === "tookControl";
+  // The person's own Stop, Take control or work on another application is no fault: a quiet mark.
+  const byPerson = ["byPerson", "tookControl", "otherApplication"].includes(item.reason);
   const mark = item.reason === "tookControl" ? Hand : byPerson ? Square : CircleAlert;
   const actions = useRunActions();
   return (
