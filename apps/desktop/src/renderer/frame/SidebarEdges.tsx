@@ -127,7 +127,7 @@ export function RestoreHandle({ layout }: { readonly layout: SidebarLayout }) {
       <button
         type="button"
         tabIndex={-1}
-        className={`absolute inset-0 cursor-col-resize touch-none before:absolute before:inset-y-0 before:start-0 before:w-1/2 before:rounded-chip before:bg-line-strong ${near ? "" : "opacity-0"}`}
+        className={`absolute inset-0 cursor-col-resize touch-none before:absolute before:inset-y-0 before:start-0 before:w-1 before:rounded-chip before:bg-line-strong ${near ? "" : "opacity-0"}`}
         onClick={() => {
           if (dragged.current.moved) dragged.current.moved = false;
           else layout.setOpen(true);

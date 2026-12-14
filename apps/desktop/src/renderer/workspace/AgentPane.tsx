@@ -85,7 +85,7 @@ export function AgentPane({ children }: { readonly children: ReactNode }) {
         aria-valuemin={AGENT.min}
         aria-valuemax={agentMax(row)}
         title={t("frame.resizeAgent")}
-        className={`absolute inset-y-0 end-0 z-10 w-2 cursor-col-resize touch-none ${LINE}`}
+        className={`absolute inset-y-0 end-0 z-10 w-1 cursor-col-resize touch-none any-pointer-coarse:w-2 ${LINE}`}
         {...drag}
       />
     </div>

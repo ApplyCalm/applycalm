@@ -21,17 +21,23 @@ function useFrame(): FrameState {
 /** The button at the start of the page header that shows the sidebar while it is hidden. */
 export function SidebarButton() {
   const frame = useFrame();
+  // As tall as a title's line, with the button centred over it, so a header keeps its height
+  // whether the button shows or not.
   return (
-    <IconButton
-      data-part="sidebar-button"
-      icon={PanelLeft}
-      pointing
-      name={frame.names.show}
-      title={frame.names.showHint}
-      aria-expanded={frame.shown}
-      onClick={frame.toggle}
-      className={`-ms-2 ${frame.shown ? "wide:hidden" : ""}`}
-    />
+    <span
+      className={`flex h-[1lh] shrink-0 items-center text-title leading-snug ${frame.shown ? "wide:hidden" : ""}`}
+    >
+      <IconButton
+        data-part="sidebar-button"
+        icon={PanelLeft}
+        pointing
+        name={frame.names.show}
+        title={frame.names.showHint}
+        aria-expanded={frame.shown}
+        onClick={frame.toggle}
+        className="-ms-2"
+      />
+    </span>
   );
 }
 
