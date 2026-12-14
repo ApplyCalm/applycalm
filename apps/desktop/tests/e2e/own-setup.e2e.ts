@@ -21,7 +21,7 @@ for (const language of ["en", "ar"] as const) {
     const running = await appWith(`own-setup-${language}`, language, [{ calls: [] }]);
     try {
       const { page } = running;
-      await openSettings(page);
+      await openSettings(page, "advanced");
       const advanced = page.locator('[data-part="advanced-settings"]');
       await shown(advanced);
 

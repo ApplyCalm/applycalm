@@ -29,8 +29,10 @@ void test("the app opens on a new application, with an address to type into", LI
     assert.equal(await app.page.locator("h1").textContent(), "New application");
     assert.equal(await app.page.getByText("Nothing in progress").count(), 1);
     await app.page.getByRole("link", { name: "Settings" }).click();
-    await shown(app.page.getByRole("radiogroup", { name: "Language" }));
-    assert.equal(await app.page.locator("h1").textContent(), "Settings");
+    // Settings opens over the page, on its first section, as T3 Code's does.
+    const settings = app.page.getByRole("dialog", { name: "Settings" });
+    await shown(settings.getByRole("heading", { name: "Providers" }));
+    assert.equal(await app.page.locator("h1").textContent(), "New application");
   } finally {
     await app.close();
   }
@@ -137,7 +139,7 @@ void test("the tab keeps its page while the person visits Settings", LIMIT, asyn
   try {
     await openForm(app);
     await app.page.evaluate(() => {
-      location.hash = "settings";
+      location.hash = "settings/general";
     });
     await shown(app.page.getByRole("radiogroup", { name: "Language" }));
     await app.page.evaluate(() => {

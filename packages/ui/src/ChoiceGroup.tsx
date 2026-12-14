@@ -14,6 +14,8 @@ interface ChoiceGroupProps<V extends string> {
   readonly choices: readonly Choice<V>[];
   readonly value: V;
   readonly onChange: (value: V) => void;
+  /** In a settings row, whose title shows its name, the name is only read aloud. */
+  readonly hideLabel?: boolean;
 }
 
 /** A row of named choices with one current, all visible at once (DESIGN.md, rule 24). */
@@ -22,11 +24,15 @@ export function ChoiceGroup<V extends string>({
   choices,
   value,
   onChange,
+  hideLabel = false,
 }: ChoiceGroupProps<V>) {
   const labelId = useId();
   return (
     <div className="flex flex-col gap-2">
-      <span id={labelId} className="text-small font-medium text-ink-muted">
+      <span
+        id={labelId}
+        className={hideLabel ? "sr-only" : "text-small font-medium text-ink-muted"}
+      >
         {label}
       </span>
       <RadioGroup<V>

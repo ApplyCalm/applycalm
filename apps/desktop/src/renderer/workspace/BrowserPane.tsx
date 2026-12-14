@@ -11,10 +11,11 @@ import {
   RotateCw,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { use, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Application, Tab } from "../preview/model.ts";
 import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { CoveredContext } from "../frame/covered.ts";
 import { WebPage } from "./WebPage.tsx";
 
 interface TabsProps {
@@ -127,9 +128,10 @@ function AddressField() {
 /** A tab with no page on show. The app draws it, since the native view opens only with a page. */
 export function NoPage({ text }: { readonly text?: string }) {
   const { t } = useTranslation();
+  const covered = use(CoveredContext);
   return (
     <div
-      data-part="page"
+      data-part={covered ? undefined : "page"}
       className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-paper text-ink-muted"
     >
       <Icon icon={Globe} />

@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Schema } from "effect";
 import { type Browser, type CDPSession, chromium, type Page } from "playwright-core";
+import type { Section } from "../../src/renderer/settings/sections.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
@@ -446,8 +447,8 @@ export async function startDevApp(
   }
 }
 
-/** Opens the Settings page, which a person reaches from the frame's navigation. */
-export async function openSettings(page: Page): Promise<void> {
-  await page.goto("applycalm://app/index.html#settings");
-  await shown(page.getByRole("radiogroup").first(), { timeout: STEP_MS });
+/** Opens a section of the Settings window, which a person reaches from the frame's navigation. */
+export async function openSettings(page: Page, section: Section): Promise<void> {
+  await page.goto(`applycalm://app/index.html#settings/${section}`);
+  await shown(page.locator(`[data-section=${section}]`), { timeout: STEP_MS });
 }

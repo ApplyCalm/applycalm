@@ -122,7 +122,7 @@ async function addDialog(page: Page, say: Say, label: string): Promise<void> {
     .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
     .fill(WORK?.name ?? "");
   await dialog.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
-  await shown(page.getByRole("dialog"), { state: "hidden" });
+  await shown(dialog, { state: "hidden" });
 }
 
 /** The person's own Codex, with Work running applications: the list, the Use row, Add account. */

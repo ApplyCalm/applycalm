@@ -4,16 +4,19 @@
     "language": {
       "label": "Language",
       "en": "English",
-      "ar": "العربية"
+      "ar": "العربية",
+      "description": "The language of ApplyCalm's own screens."
     },
     "appearance": {
       "label": "Appearance",
       "light": "Light",
       "dark": "Dark",
-      "system": "Follow the system"
+      "system": "Follow the system",
+      "description": "How ApplyCalm's screens look."
     },
     "browserLook": {
-      "label": "Pages in the browser"
+      "label": "Pages in the browser",
+      "description": "A site that has a light and a dark look shows the one you pick."
     },
     "saveFailed": "Your choice was not saved. Try again.",
     "setAside": "Your settings could not be read, so they were reset. The old file is kept here:",
@@ -162,7 +165,8 @@
       "none": "No employer sites confirmed yet.",
       "loadFailed": "Confirmed sites could not be read.",
       "revoke": "Remove",
-      "revokeFailed": "Could not remove this site. Try again."
+      "revokeFailed": "Could not remove this site. Try again.",
+      "description": "Sites you confirmed as the employer's own, before your details were typed there."
     },
     "data": {
       "title": "Workspace data",
@@ -171,7 +175,12 @@
       "exportFailed": "Export failed. Choose a folder outside the workspace and try again.",
       "copyDiagnostics": "Copy diagnostics",
       "copied": "Diagnostics copied.",
-      "copyFailed": "Could not copy diagnostics. Try again."
+      "copyFailed": "Could not copy diagnostics. Try again.",
+      "nav": "Your data",
+      "exportTitle": "A copy of your workspace",
+      "exportDescription": "Saved in a folder you choose, outside the workspace.",
+      "diagnosticsTitle": "Diagnostics",
+      "diagnosticsDescription": "Copies the versions of ApplyCalm, Electron, Node and Codex, and your operating system, for a problem report."
     },
     "advanced": {
       "title": "Advanced",
@@ -182,7 +191,19 @@
       "warning": "If you turn this on, a hidden instruction on a job page could reach your files, shell, or other tools outside ApplyCalm's browser, and your CV or profile data could reach your configured tools, MCP servers, or notify scripts.",
       "keeps": "ApplyCalm's action guard and site confirmation still apply inside ApplyCalm's browser.",
       "confirm": "Turn on own setup",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "section": "How Codex runs",
+      "row": "Your own setup"
+    },
+    "sections": "Settings sections",
+    "close": "Close",
+    "general": {
+      "title": "General",
+      "section": "Language and appearance"
+    },
+    "browser": {
+      "title": "Browser",
+      "section": "Browsing"
     }
   },
   "menu": {

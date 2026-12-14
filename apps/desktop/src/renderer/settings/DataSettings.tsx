@@ -1,0 +1,98 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@applycalm/ui";
+import { SettingsRow } from "./providers/SettingsRow.tsx";
+import { SettingsSection } from "./SettingsSection.tsx";
+
+type Trouble = "export" | "copy";
+
+function DataFeedback({
+  exported,
+  copied,
+  trouble,
+}: {
+  readonly exported: string | undefined;
+  readonly copied: boolean;
+  readonly trouble: Trouble | undefined;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {exported === undefined ? null : (
+        <p role="status" className="flex flex-wrap gap-1 px-4 text-small text-ink-muted">
+          {t("settings.data.exported")}
+          <bdi dir="ltr">{exported}</bdi>
+        </p>
+      )}
+      {copied ? (
+        <p role="status" className="px-4 text-small text-ink-muted">
+          {t("settings.data.copied")}
+        </p>
+      ) : null}
+      {trouble === undefined ? null : (
+        <p role="alert" className="px-4 text-small text-danger">
+          {trouble === "export" ? t("settings.data.exportFailed") : t("settings.data.copyFailed")}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Settings' Your data: a copy of the workspace, and the diagnostics for a problem report. */
+export function DataSettings() {
+  const { t } = useTranslation();
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState<string | undefined>(undefined);
+  const [copied, setCopied] = useState(false);
+  const [trouble, setTrouble] = useState<Trouble | undefined>(undefined);
+  const onExport = async () => {
+    setTrouble(undefined);
+    setExported(undefined);
+    setExporting(true);
+    try {
+      const result = await window.applycalm.exportWorkspace();
+      if (result.kind === "exported") setExported(result.folder);
+    } catch {
+      setTrouble("export");
+    } finally {
+      setExporting(false);
+    }
+  };
+  const onCopy = async () => {
+    setTrouble(undefined);
+    setCopied(false);
+    try {
+      await window.applycalm.copyDiagnostics();
+      setCopied(true);
+    } catch {
+      setTrouble("copy");
+    }
+  };
+  return (
+    <SettingsSection
+      title={t("settings.data.title")}
+      after={<DataFeedback exported={exported} copied={copied} trouble={trouble} />}
+    >
+      <SettingsRow
+        heading="h3"
+        title={t("settings.data.exportTitle")}
+        description={t("settings.data.exportDescription")}
+        control={
+          <Button size="small" disabled={exporting} onClick={() => void onExport()}>
+            {t("settings.data.export")}
+          </Button>
+        }
+      />
+      <SettingsRow
+        heading="h3"
+        title={t("settings.data.diagnosticsTitle")}
+        description={t("settings.data.diagnosticsDescription")}
+        control={
+          <Button size="small" onClick={() => void onCopy()}>
+            {t("settings.data.copyDiagnostics")}
+          </Button>
+        }
+      />
+    </SettingsSection>
+  );
+}

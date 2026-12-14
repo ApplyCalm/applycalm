@@ -51,7 +51,7 @@ void test("an error nothing catches is logged and shown, and the app goes on", L
   try {
     const { page } = app;
     assert.equal(await notice(page).count(), 0);
-    await openAt(page, "settings");
+    await openAt(page, "settings/general");
     const once = await noticeText(page, log);
     assert.ok(once.startsWith("ApplyCalm ran into an error and kept running"), once);
     const [first] = timesIn(log);

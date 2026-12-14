@@ -83,6 +83,7 @@ export const withShortcut = (t: TFunction, name: string, chord: Chord): string =
   });
 
 // A menu or a dialog has the keys while it is open, wherever the focus is, so a shortcut waits
-// until it closes.
-const POPUP = "[role=menu], [role=listbox], [role=dialog], [role=alertdialog]";
+// until it closes. A page drawn as a window, as Settings, keeps the app's keys, as in T3 Code.
+const POPUP =
+  "[role=menu], [role=listbox], [role=dialog]:not([data-page-window]), [role=alertdialog]";
 export const popupOpen = (): boolean => document.querySelector(POPUP) !== null;

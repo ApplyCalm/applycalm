@@ -9,7 +9,7 @@ import {
   Settings,
   UserRound,
 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect } from "react";
+import { type ReactNode, use, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { NextStep } from "../applications/NextStep.tsx";
@@ -24,6 +24,7 @@ import {
   withShortcut,
 } from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { CoveredContext } from "./covered.ts";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { useFrameData } from "./frame-data.ts";
 import { useRowDrop } from "./use-row-drop.ts";
@@ -124,6 +125,8 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const { t } = useTranslation();
   const language = useLanguage();
   const { workingOn, base, now, errors } = useFrameData();
+  // Under the Settings window, the window shows the notice where it can be read and dismissed.
+  const covered = use(CoveredContext);
   const openNew = useCallback(() => {
     location.hash = `${base}workspace/new`;
   }, [base]);
@@ -165,7 +168,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       screen={screen}
       sidebar={sidebar}
       showSidebar={t("frame.showSidebar")}
-      notice={errors === undefined ? undefined : <ErrorNotice {...errors} />}
+      notice={errors === undefined || covered ? undefined : <ErrorNotice {...errors} />}
     >
       {children}
     </Frame>

@@ -221,7 +221,7 @@ Before the person has an application or a profile, the app opens on the Workspac
 
 - "Working on" keeps its heading with no count, and one muted line under it: "Nothing in progress".
 - The person menu shows a person icon in place of the initial and "You" in place of the name. It still holds the language and the appearance.
-- Settings is a page of the frame, with the page header and three choices: the language, the appearance and "Pages in the browser". The third offers Light, Dark and "Same as the app", in the order of the appearance above it. A choice there goes to every tab at once and is the look the first tab starts in, and More's Appearance then changes one tab. A press on the choice already made changes nothing, so a tab keeps a look of its own until the choice changes. The owner has not seen this third choice; Claude added it on 2026-12-09 (Questions 68).
+- Settings opens as a window over the page, as The frame says, on Providers. Its General section holds the language and the appearance, and its Browser section holds "Pages in the browser" and the employer sites the person confirmed. "Pages in the browser" offers Light, Dark and "Same as the app", in the order of the appearance. A choice there goes to every tab at once and is the look the first tab starts in, and More's Appearance then changes one tab. A press on the choice already made changes nothing, so a tab keeps a look of its own until the choice changes. Claude added this choice on 2026-12-09 (Questions 68), and the owner approved its pictures in the window on 2026-12-14.
 - A destination whose real screen is not built yet stays in the navigation and opens a page in the frame that says "This page is not built yet."
 
 ### The record of an application
@@ -342,6 +342,8 @@ Every page sits in the same frame:
 - **Working on:** under the navigation, the applications in progress, as rows.
 - **The person's menu:** at the bottom of the sidebar, the person's initial and first name. It opens a menu that holds the language (English, العربية) and the appearance (Light, Dark, Follow the system), each showing the current choice.
 - **Page header:** the sidebar button, the page's title, and at the end the page's one main action, such as "Add job" on Applications. A form's Save sits under its last field instead, at the start edge, as the owner chose on 2026-12-01.
+
+Settings is the one screen drawn another way, as T3 Code draws it: a window over the page that opened it, at most 1280 by 960 px, with the sheet's corners and shadow. The page behind fades and blurs, and Close, Escape or a press beside the window goes back to it. The window's list of sections sits at its start edge, as the sidebar does, and the section's name and Close sit in a bar beside it. An error nothing caught shows above that bar. The owner chose this on 2026-12-14 (Question 81) and approved its pictures the same day.
 
 ### The two moments and the signature
 

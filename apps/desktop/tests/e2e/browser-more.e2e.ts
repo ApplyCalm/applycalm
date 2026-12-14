@@ -290,7 +290,7 @@ void test("with no page drawn, More opens with no picture under it", LIMIT, asyn
 
 /** Chooses `look` for the pages of the browser in Settings, and comes back to the Workspace. */
 async function chooseInSettings(app: RunningApp, look: string): Promise<void> {
-  await openSettings(app.page);
+  await openSettings(app.page, "browser");
   const choice = app.page
     .getByRole("radiogroup", { name: "Pages in the browser" })
     .getByRole("radio", { name: look, exact: true });

@@ -1,7 +1,9 @@
 import { Paperclip } from "lucide-react";
+import { use } from "react";
 import { useTranslation } from "react-i18next";
 import type { Field, WebPage as Page } from "../preview/model.ts";
 import { Icon } from "@applycalm/ui";
+import { CoveredContext } from "../frame/covered.ts";
 
 function FieldView({ field }: { readonly field: Field }) {
   const box = "mt-1 rounded-control border border-line-strong bg-surface px-3 text-body";
@@ -32,9 +34,10 @@ function FieldView({ field }: { readonly field: Field }) {
  */
 export function WebPage({ page }: { readonly page: Page }) {
   const { t } = useTranslation();
+  const covered = use(CoveredContext);
   return (
     <div
-      data-part="page"
+      data-part={covered ? undefined : "page"}
       data-site=""
       role="region"
       aria-label={t("browser.page")}
