@@ -60,7 +60,7 @@ No menu on the title, no rename, no delete of an application, no undo. No "Edit 
 
 ### The frame
 
-No command palette, about 90 keyboard shortcuts missing, no right-click menu, no toasts, no desktop notifications. The sidebar holds links and "Working on", and T3 Code's sidebar is the list of threads with search, pins and sections. The sidebar and the agent pane cannot be resized or hidden. The window forgets its size and place, and the menu has no Settings item.
+No command palette, about 90 keyboard shortcuts missing, no right-click menu, no toasts, no desktop notifications. The sidebar holds links and "Working on", and T3 Code's sidebar is the list of threads with search, pins and sections. The window forgets its size and place, and the menu has no Settings item.
 
 ### The browser
 

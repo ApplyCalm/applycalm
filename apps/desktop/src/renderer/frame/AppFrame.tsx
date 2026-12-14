@@ -1,4 +1,4 @@
-import { Frame, type NavigationItem, PersonMenu, Sidebar } from "@applycalm/ui";
+import { type Dock, Frame, type NavigationItem, PersonMenu, Sidebar } from "@applycalm/ui";
 import { Schema } from "effect";
 import type { TFunction } from "i18next";
 import {
@@ -9,7 +9,7 @@ import {
   Settings,
   UserRound,
 } from "lucide-react";
-import { type ReactNode, use, useCallback, useEffect } from "react";
+import { type ReactNode, use, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { NextStep } from "../applications/NextStep.tsx";
@@ -21,12 +21,17 @@ import {
   NEW_APPLICATION,
   onMac,
   popupOverApp,
+  pressedChord,
+  SIDEBAR_TOGGLE,
   withShortcut,
 } from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { CoveredContext } from "./covered.ts";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { useFrameData } from "./frame-data.ts";
+import { PaneDragContext } from "./pane-drag.ts";
+import { useSidebarLayout } from "./pane-store.ts";
+import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
 import { useRowDrop } from "./use-row-drop.ts";
 
 export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
@@ -110,6 +115,35 @@ function useNewApplicationKeys(open: () => void): void {
   }, [open]);
 }
 
+/** T3 Code's mod+B: it shows or hides the sidebar, unless a menu or a dialog keeps the keys. */
+const isToggle = (event: KeyboardEvent): boolean =>
+  !heldOrComposing(event) && pressedChord(event, onMac(), SIDEBAR_TOGGLE) && !popupOverApp();
+
+/** The sidebar's buttons' names, each with the shortcut its hover shows. */
+function useSidebarNames() {
+  const { t } = useTranslation();
+  const show = t("frame.showSidebar");
+  const hide = t("frame.hideSidebar");
+  return {
+    show,
+    showHint: withShortcut(t, show, SIDEBAR_TOGGLE),
+    hide,
+    hideHint: withShortcut(t, hide, SIDEBAR_TOGGLE),
+  };
+}
+
+/** The sidebar beside the panes, with the handles that size it and bring it back. */
+function useDock(): Dock {
+  const layout = useSidebarLayout();
+  return {
+    width: layout.width,
+    open: layout.open,
+    onOpen: layout.setOpen,
+    edge: <SidebarEdge layout={layout} />,
+    restore: <RestoreHandle layout={layout} />,
+  };
+}
+
 interface AppFrameProps {
   /** The preview route, so a test can wait for the page it opened. */
   readonly screen: string;
@@ -163,14 +197,19 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       onPick={onPick}
     />
   );
+  const dock = useDock();
+  const names = useSidebarNames();
+  const [dragging, setDragging] = useState(false);
   return (
     <Frame
       screen={screen}
       sidebar={sidebar}
-      showSidebar={t("frame.showSidebar")}
+      names={names}
+      dock={dock}
+      isToggle={isToggle}
       notice={errors === undefined || covered ? undefined : <ErrorNotice {...errors} />}
     >
-      {children}
+      <PaneDragContext value={{ dragging, setDragging }}>{children}</PaneDragContext>
     </Frame>
   );
 }

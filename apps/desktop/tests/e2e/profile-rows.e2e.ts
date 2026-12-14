@@ -31,7 +31,7 @@ async function addStudyAndCertification(page: Page, say: Say): Promise<void> {
   await page.getByRole("link", { name: say("profile.addStudy") }).click();
   await page.getByLabel(say("study.what")).fill("BSc in Computing");
   await page.getByLabel(say("study.where")).fill("Northgate College");
-  await page.getByLabel(say("job.to")).fill("٢٠١٩");
+  await page.getByLabel(say("job.to"), { exact: true }).fill("٢٠١٩");
   await page.getByRole("button", { name: say("study.save") }).click();
   const study = profile(page).locator('[data-entry="BSc in Computing"]');
   await shown(study, { timeout: STEP_MS });

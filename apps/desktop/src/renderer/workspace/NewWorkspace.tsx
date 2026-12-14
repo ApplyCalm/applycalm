@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
 import { SENT_MAX, sentJob } from "../../shared/sent-job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { AgentPane } from "./AgentPane.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
@@ -71,10 +72,7 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
   }, [address]);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
-      <div
-        data-part="agent"
-        className="flex w-agent-narrow shrink-0 flex-col border-e border-line wide:w-agent"
-      >
+      <AgentPane>
         <header className="flex items-start gap-2 border-b border-line px-4 pt-3 pb-4">
           <SidebarButton />
           <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
@@ -94,7 +92,7 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
               }
             : {})}
         />
-      </div>
+      </AgentPane>
       {live ? <LiveBrowserPane /> : <NewBrowserPane />}
     </AppFrame>
   );

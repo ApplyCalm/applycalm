@@ -1,0 +1,150 @@
+// T3 Code's useResizeDrag (apps/web/src/hooks/useResizeDrag.ts): a pointer drag along one end edge,
+// held by pointer capture, that sizes once a frame and ends on release, blur or lost capture.
+import { type PointerEvent, useState } from "react";
+import { outward } from "./pane-widths.ts";
+
+/** What one drag sizes, read when the pointer goes down and held to its end. */
+export interface DragSession {
+  readonly width: number;
+  readonly min: number;
+  readonly max: number;
+  /** Each frame: the width within the bounds, and the one the pointer asks for. */
+  readonly resize: (width: number, raw: number) => void;
+  /** On release. `moved` says the pointer went further than a click's tremble. */
+  readonly finish: (width: number, raw: number, moved: boolean) => void;
+  /** The drag ended with no release, as on a blur: what it changed goes back. */
+  readonly cancel: () => void;
+}
+
+/** Reads what a press on `handle` sizes, or none for a press to ignore. */
+export type DragStart = (handle: HTMLElement) => DragSession | undefined;
+
+interface Active {
+  readonly session: DragSession;
+  readonly target: HTMLElement;
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly rtl: boolean;
+  x: number;
+  width: number;
+  raw: number;
+  moved: boolean;
+  frame: number | undefined;
+}
+
+/** A click's tremble, under which a press is no drag. */
+const TREMBLE = 2;
+
+function flush(active: Active): void {
+  const { session } = active;
+  active.raw = session.width + outward(active.startX, active.x, active.rtl);
+  active.width = Math.max(session.min, Math.min(session.max, active.raw));
+  session.resize(active.width, active.raw);
+}
+
+function opened(event: PointerEvent<HTMLElement>, session: DragSession): Active {
+  const target = event.currentTarget;
+  return {
+    session,
+    target,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    rtl: getComputedStyle(target).direction === "rtl",
+    x: event.clientX,
+    width: session.width,
+    raw: session.width,
+    moved: false,
+    frame: undefined,
+  };
+}
+
+function closed(active: Active, released: boolean): void {
+  if (active.frame !== undefined) cancelAnimationFrame(active.frame);
+  if (active.target.hasPointerCapture(active.pointerId)) {
+    active.target.releasePointerCapture(active.pointerId);
+  }
+  document.body.style.removeProperty("cursor");
+  document.body.style.removeProperty("user-select");
+  if (!released) {
+    active.session.cancel();
+    return;
+  }
+  flush(active);
+  active.session.finish(active.width, active.raw, active.moved);
+}
+
+export interface DragHandlers {
+  readonly ref: (node: HTMLElement | null) => (() => void) | undefined;
+  readonly onPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  readonly onPointerMove: (event: PointerEvent<HTMLElement>) => void;
+  readonly onPointerUp: (event: PointerEvent<HTMLElement>) => void;
+  readonly onPointerCancel: (event: PointerEvent<HTMLElement>) => void;
+  readonly onLostPointerCapture: (event: PointerEvent<HTMLElement>) => void;
+}
+
+function createDrag() {
+  let drag: Active | undefined;
+  const end = (released: boolean) => {
+    const active = drag;
+    if (active === undefined) return;
+    // Cleared first: letting go of the capture can send lostpointercapture at once.
+    drag = undefined;
+    removeEventListener("blur", onBlur);
+    closed(active, released);
+  };
+  const onBlur = () => end(false);
+  const ours = (event: PointerEvent<HTMLElement>) =>
+    drag !== undefined && drag.pointerId === event.pointerId ? drag : undefined;
+  const begin = (event: PointerEvent<HTMLElement>, start: DragStart) => {
+    if (event.button !== 0 || drag !== undefined) return;
+    const session = start(event.currentTarget);
+    if (session === undefined) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    drag = opened(event, session);
+    addEventListener("blur", onBlur);
+    document.body.style.setProperty("cursor", "col-resize");
+    document.body.style.setProperty("user-select", "none");
+  };
+  const move = (event: PointerEvent<HTMLElement>) => {
+    const active = ours(event);
+    if (active === undefined) return;
+    active.x = event.clientX;
+    // A release the page never heard, as over another view: the buttons are already up.
+    if (event.buttons === 0) {
+      end(true);
+      return;
+    }
+    if (Math.abs(active.x - active.startX) > TREMBLE) active.moved = true;
+    active.frame ??= requestAnimationFrame(() => {
+      active.frame = undefined;
+      flush(active);
+    });
+  };
+  const release = (event: PointerEvent<HTMLElement>) => {
+    const active = ours(event);
+    if (active === undefined) return;
+    active.x = event.clientX;
+    end(true);
+  };
+  const lose = (event: PointerEvent<HTMLElement>) => {
+    if (ours(event) !== undefined) end(false);
+  };
+  // A handle taken off the page mid-drag hears no lostpointercapture, so its going ends the drag.
+  const ref = (node: HTMLElement | null) => (node === null ? undefined : () => end(false));
+  return { begin, move, release, lose, ref };
+}
+
+/** A drag of an end edge, sized by what `start` reads when the pointer goes down. */
+export function useResizeDrag(start: DragStart): DragHandlers {
+  // Made once, so a render in the middle of a drag keeps it.
+  const [drag] = useState(createDrag);
+  return {
+    ref: drag.ref,
+    onPointerDown: (event) => drag.begin(event, start),
+    onPointerMove: drag.move,
+    onPointerUp: drag.release,
+    onPointerCancel: drag.lose,
+    onLostPointerCapture: drag.lose,
+  };
+}

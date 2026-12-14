@@ -2,6 +2,7 @@ import { SquarePen } from "lucide-react";
 import { type DOMAttributes, type DragEvent, type ReactNode, useId } from "react";
 import { IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
+import { HideSidebarButton } from "./Frame.tsx";
 import { ITEM, type Navigation, NavigationList } from "./NavigationList.tsx";
 
 /** One application in progress, as the sidebar lists it under Working on. */
@@ -141,11 +142,12 @@ export function Sidebar(props: SidebarProps) {
   return (
     <div
       data-part="sidebar"
-      className="flex h-full w-sidebar flex-col border-e border-line bg-sunken text-ink"
+      className="flex h-full w-full flex-col border-e border-line bg-sunken text-ink"
     >
       <div data-part="brand" className="flex h-12 shrink-0 items-center gap-2 px-4">
         <span aria-hidden="true" className="brand-mark size-5 shrink-0" />
-        <span className="text-heading font-medium">{product}</span>
+        <span className="min-w-0 flex-1 text-heading font-medium">{product}</span>
+        <HideSidebarButton />
       </div>
       <NavigationList navigation={navigation} onPick={onPick} />
       <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />

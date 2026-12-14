@@ -27,6 +27,8 @@ const NEW_APPLICATION_TOO: Chord = { letter: "o", shift: true };
 export const AGENT_PICKER: Chord = { letter: "m", shift: true };
 /** T3 Code's `mod+shift+e`, which opens the picker at its reasoning levels. */
 export const EFFORT: Chord = { letter: "e", shift: true };
+/** T3 Code's `mod+b`, which shows or hides the sidebar. */
+export const SIDEBAR_TOGGLE: Chord = { letter: "b", shift: false };
 
 /** Whether a key press is the chord, with Cmd as `mod` on a Mac and Ctrl elsewhere. */
 export function pressedChord(press: KeyPress, mac: boolean, chord: Chord): boolean {

@@ -6,8 +6,10 @@ import { Schema } from "effect";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
 import { CoveredContext } from "../frame/covered.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
+import { PaneDragContext } from "../frame/pane-drag.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
+import { useDragStill } from "./drag-still.ts";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
 import { canSavePage } from "./save-page.ts";
 
@@ -27,15 +29,16 @@ function useTabState(onTrouble: () => void): TabState | undefined {
 }
 
 /**
- * Keeps the native view over `area`, and hides it when the area leaves the page, and while the
- * More menu keeps it away: under the open menu, and for the hold after a press closed it.
+ * Keeps the native view over `area`, and hides it when the area leaves the page, while the More
+ * menu keeps it away, under the open menu and for the hold after a press closed it, and while a
+ * pane's edge is dragged.
  */
 function usePlacement(
   area: RefObject<HTMLDivElement | null>,
-  more: More,
+  stand: Pick<More, "away" | "onPlaced">,
   onTrouble: () => void,
 ): void {
-  const { away, onPlaced } = more;
+  const { away, onPlaced } = stand;
   const covered = use(CoveredContext);
   useEffect(() => {
     if (away || covered) return undefined;
@@ -134,20 +137,18 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
 const hasPlace = (state: TabState | undefined, trouble: boolean): boolean =>
   !trouble && state !== undefined && state.failed === undefined;
 
-interface PageAreaProps {
+interface PageAreaProps extends PlacedProps {
   readonly state: TabState | undefined;
   readonly trouble: boolean;
-  readonly more: More;
-  readonly onTrouble: () => void;
 }
 
 /** The page area: the native view's place once a page is open, or what the app says instead. */
-function PageArea({ state, trouble, more, onTrouble }: PageAreaProps) {
+function PageArea({ state, trouble, ...placed }: PageAreaProps) {
   const { t } = useTranslation();
   if (trouble) return <NoPage text={t("browser.trouble")} />;
   if (state === undefined) return <NoPage />;
   if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
-  return <Placed more={more} onTrouble={onTrouble} />;
+  return <Placed {...placed} />;
 }
 
 interface PlacedProps {
@@ -157,21 +158,39 @@ interface PlacedProps {
 
 /**
  * The place the native view covers. The view hides when this leaves the page. Under the view lies
- * the still picture of the page, which shows from the More menu's opening until the view is back.
+ * the still picture of the page, which shows from the More menu's opening until the view is back,
+ * and while a pane's edge is dragged.
  */
 function Placed({ more, onTrouble }: PlacedProps) {
   const area = useRef<HTMLDivElement>(null);
-  usePlacement(area, more, onTrouble);
+  const dragStill = useDragStill(use(PaneDragContext)?.dragging === true, onTrouble);
+  const { onPlaced: menuPlaced } = more;
+  const { onPlaced: dragPlaced } = dragStill;
+  const onPlaced = useCallback(() => {
+    menuPlaced();
+    dragPlaced();
+  }, [menuPlaced, dragPlaced]);
+  usePlacement(area, { away: more.away || dragStill.away, onPlaced }, onTrouble);
   // Under a window the view hides, so the area is no longer the place a page shows.
   const covered = use(CoveredContext);
   return (
     <div
       ref={area}
       data-part={covered ? undefined : "page"}
-      className="relative min-h-0 flex-1 bg-paper"
+      className="relative min-h-0 flex-1 overflow-hidden bg-paper"
     >
       {more.still === undefined ? null : (
         <img alt="" data-part="still" src={more.still} className="absolute inset-0 size-full" />
+      )}
+      {/* Drawn at the size it was taken, so a drag uncovers or hides its edge and never squashes it. */}
+      {dragStill.still === undefined ? null : (
+        <img
+          alt=""
+          data-part="still"
+          src={dragStill.still.src}
+          className="absolute start-0 top-0 max-w-none"
+          style={{ width: dragStill.still.width, height: dragStill.still.height }}
+        />
       )}
     </div>
   );

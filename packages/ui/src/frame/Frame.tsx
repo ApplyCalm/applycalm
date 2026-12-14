@@ -1,30 +1,72 @@
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, PanelLeftClose } from "lucide-react";
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
 import { IconButton } from "../Button.tsx";
 
 interface FrameState {
+  /** The sidebar shows: beside the panes in a wide window, over them in a narrow one. */
   readonly shown: boolean;
+  /** Shows the sidebar, or hides it, as T3 Code's toggle does. */
   readonly toggle: () => void;
-  readonly showSidebar: string;
+  readonly names: SidebarNames;
 }
 
 const FrameContext = createContext<FrameState | undefined>(undefined);
 
-/** The button at the start of the page header that shows the sidebar over the panes. */
-export function SidebarButton() {
+function useFrame(): FrameState {
   const frame = use(FrameContext);
-  if (frame === undefined) throw new Error("SidebarButton sits outside a Frame");
+  if (frame === undefined) throw new Error("A sidebar button sits outside a Frame");
+  return frame;
+}
+
+/** The button at the start of the page header that shows the sidebar while it is hidden. */
+export function SidebarButton() {
+  const frame = useFrame();
   return (
     <IconButton
       data-part="sidebar-button"
       icon={PanelLeft}
       pointing
-      name={frame.showSidebar}
+      name={frame.names.show}
+      title={frame.names.showHint}
       aria-expanded={frame.shown}
       onClick={frame.toggle}
-      className="-ms-2 wide:hidden"
+      className={`-ms-2 ${frame.shown ? "wide:hidden" : ""}`}
     />
   );
+}
+
+/** The button at the end of the sidebar's first row that hides it, as T3 Code's toggle does. */
+export function HideSidebarButton() {
+  const frame = useFrame();
+  return (
+    <IconButton
+      icon={PanelLeftClose}
+      pointing
+      name={frame.names.hide}
+      title={frame.names.hideHint}
+      onClick={frame.toggle}
+      className="-me-2"
+    />
+  );
+}
+
+/** The words of the sidebar's buttons, each with its shortcut for the hover. */
+export interface SidebarNames {
+  readonly show: string;
+  readonly showHint: string;
+  readonly hide: string;
+  readonly hideHint: string;
+}
+
+/** The sidebar beside the panes in a wide window, which the person sizes and hides. */
+export interface Dock {
+  readonly width: number;
+  readonly open: boolean;
+  readonly onOpen: (open: boolean) => void;
+  /** The handle on the sidebar's end edge, shown while it is open. */
+  readonly edge: ReactNode;
+  /** The handle at the window's start edge, shown while it is hidden. */
+  readonly restore: ReactNode;
 }
 
 interface FrameProps {
@@ -32,42 +74,92 @@ interface FrameProps {
   readonly screen: string;
   /** The sidebar. Shown over the panes, it is given the call that hides it again. */
   readonly sidebar: (onPick?: () => void) => ReactNode;
-  /** The name of the button that shows the sidebar. */
-  readonly showSidebar: string;
+  readonly names: SidebarNames;
+  readonly dock: Dock;
+  /** Whether a key press is the shortcut that shows or hides the sidebar. */
+  readonly isToggle: (event: KeyboardEvent) => boolean;
   /** What the whole app tells the person, above every pane. */
   readonly notice?: ReactNode;
   readonly children: ReactNode;
 }
 
-/**
- * The frame every page sits in (DESIGN.md, The frame). Under the wide breakpoint the sidebar
- * hides, and its button shows it over the agent pane, never over the browser's page.
- */
-export function Frame({ screen, sidebar, showSidebar, notice, children }: FrameProps) {
-  const [shown, setShown] = useState(false);
+/** Shows the sidebar over the panes, and hides it on Escape, with the focus moved into it. */
+function useOverlay(shown: boolean, hide: () => void) {
   const overlay = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!shown) return undefined;
     // The sidebar comes before the page in reading order, so the focus moves into it.
     overlay.current?.querySelector("a")?.focus();
-    const hide = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setShown(false);
+    const press = (event: KeyboardEvent) => {
+      if (event.key === "Escape") hide();
     };
-    addEventListener("keydown", hide);
-    return () => removeEventListener("keydown", hide);
-  }, [shown]);
-  const frame = { shown, toggle: () => setShown(!shown), showSidebar };
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  }, [shown, hide]);
+  return overlay;
+}
+
+/** Listens for the shortcut, as T3 Code's mod+B, until the frame leaves the page. */
+function useToggleKey(isToggle: (event: KeyboardEvent) => boolean, toggle: () => void) {
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (!isToggle(event)) return;
+      event.preventDefault();
+      toggle();
+    };
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  }, [isToggle, toggle]);
+}
+
+/**
+ * The frame every page sits in (DESIGN.md, The frame). In a wide window the sidebar stands beside
+ * the panes, sized by its edge and hidden by its button, as T3 Code's is. In a narrow one it hides,
+ * and its button shows it over the agent pane, never over the browser's page.
+ */
+export function Frame({ screen, sidebar, names, dock, isToggle, notice, children }: FrameProps) {
+  const [over, setOver] = useState(false);
+  const docked = useRef<HTMLDivElement>(null);
+  const hideOverlay = useStable(() => setOver(false));
+  const overlay = useOverlay(over, hideOverlay);
+  // A hidden part takes no focus, so the focus moves to the button that brings it back.
+  const hideDock = () => {
+    const holding = docked.current?.contains(document.activeElement) === true;
+    dock.onOpen(false);
+    if (holding) requestAnimationFrame(() => focusShowButton());
+  };
+  const toggle = useStable(() => {
+    if (docked.current !== null && getComputedStyle(docked.current).display !== "none") {
+      if (dock.open) hideDock();
+      else dock.onOpen(true);
+    } else setOver((now) => !now);
+  });
+  useToggleKey(isToggle, toggle);
+  const frame = { shown: over || dock.open, toggle, names };
   return (
     <FrameContext value={frame}>
       <div data-screen={screen} className="flex h-screen overflow-hidden bg-surface text-ink">
-        <div className="hidden shrink-0 wide:flex">{sidebar()}</div>
-        {shown ? (
+        <div ref={docked} data-part="sidebar-frame" className="relative hidden shrink-0 wide:flex">
+          <div
+            data-part="sidebar-dock"
+            inert={!dock.open}
+            className="flex overflow-hidden"
+            style={{ width: dock.open ? dock.width : 0 }}
+          >
+            <div data-part="sidebar-holder" className="flex shrink-0" style={{ width: dock.width }}>
+              {sidebar()}
+            </div>
+          </div>
+          {dock.open ? dock.edge : null}
+        </div>
+        {dock.open ? null : <div className="hidden wide:contents">{dock.restore}</div>}
+        {over ? (
           <div
             data-overlay=""
-            className="fixed inset-y-0 start-0 z-20 flex shadow-menu wide:hidden"
+            className="fixed inset-y-0 start-0 z-20 flex w-sidebar shadow-menu wide:hidden"
             ref={overlay}
           >
-            {sidebar(() => setShown(false))}
+            {sidebar(() => setOver(false))}
           </div>
         ) : null}
         <main className="flex min-w-0 flex-1 flex-col">
@@ -77,4 +169,18 @@ export function Frame({ screen, sidebar, showSidebar, notice, children }: FrameP
       </div>
     </FrameContext>
   );
+}
+
+function focusShowButton(): void {
+  document.querySelector<HTMLElement>("[data-part=sidebar-button]")?.focus();
+}
+
+/** A call that keeps its identity across renders and always runs the latest `run`. */
+function useStable(run: () => void): () => void {
+  const latest = useRef(run);
+  useEffect(() => {
+    latest.current = run;
+  });
+  const [stable] = useState(() => () => latest.current());
+  return stable;
 }

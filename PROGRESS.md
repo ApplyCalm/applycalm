@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now: the Settings window (Question 81, PR 202) answered every review; it merges after CI; then the order in [the gap review](./docs/t3/review-2026-12-13.md). Then these go up, each in a pull request: the last two commits of `fit-after-site` (Question 72, rule 28), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security scan's findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before the security findings (Questions 63, 64).
+Now: panes that resize and hide as T3 Code's, on `frame-layout`; then [the gap review](./docs/t3/review-2026-12-13.md)'s order. Then these go up, each in a pull request: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security scan's findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before the security findings (Questions 63, 64).
 
 ## Next
 
@@ -185,7 +185,7 @@ Now: the Settings window (Question 81, PR 202) answered every review; it merges 
 171. Say so when the message box cannot read a dropped picture, as one moved after its drop: today it shows no word, and the pictures after it in that drop are not added (council of `t3-sidebar-drop`, older than 138).
 172. Done.
 173. Done.
-174. Fit the browser pane's tab strip and bar to the window's 400 px minimum width, where the design review finds them past their edges (`fill-stays-on-site`).
+174. Hold the window to 960 by 640 or more, as DESIGN.md says, and keep its size between runs. At today's 400 px the browser's tab strip and bar go past their edges (`fill-stays-on-site`).
 175. Done.
 176. Done.
 177. Find why `held.e2e.ts` hung 120 s on its first test once on 2026-12-10 and then passed (`person-fields`).
@@ -220,6 +220,7 @@ Now: the Settings window (Question 81, PR 202) answered every review; it merges 
 206. Give Settings T3 Code's search, restore of the defaults and reset of one row, and draw dialogs over a faded, blurred app (Question 81).
 207. Place the browser's view again when the page reloads (PR 202).
 208. Keep a running sign-in or install shown when Settings opens again (PR 202).
+209. Let mod+B and mod+N work while the tab's page has the focus.
 
 ## Questions
 
@@ -246,4 +247,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 Settings opens as a window over the app, as T3 Code's (owner, Question 81).
+- 2026-12-14 The panes resize and the sidebar hides, as T3 Code's (owner).

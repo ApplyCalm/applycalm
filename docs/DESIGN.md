@@ -142,11 +142,13 @@ The working screen is the Workspace. There the person, over and over:
 
 At the usual window size, 1280 by 800, the Workspace has three panes side by side, from the start edge. In Arabic the order mirrors, so the sidebar is on the right.
 
-| Pane       | What it holds                                                                                         | Width                                              |
-| :--------- | :---------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
-| Sidebar    | The frame's navigation, then "Working on": the applications in progress, as in T3 Code's thread list  | 248 px                                             |
-| Agent pane | The open application: its header, the activity feed with its cards, and the message box at the bottom | 400 px. The person can drag it between 360 and 520 |
-| Browser    | The application's tabs, the toolbar with the driving mark, and the page                               | The rest, 632 px                                   |
+| Pane       | What it holds                                                                                         | Width                                                                              |
+| :--------- | :---------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- |
+| Sidebar    | The frame's navigation, then "Working on": the applications in progress, as in T3 Code's thread list  | 248 px. The person can drag it from 208 to what the other two panes leave          |
+| Agent pane | The open application: its header, the activity feed with its cards, and the message box at the bottom | 400 px, and 360 in a window under 1200. The person can drag it between 360 and 520 |
+| Browser    | The application's tabs, the toolbar with the driving mark, and the page                               | The rest, 632 px, and never under 480                                              |
+
+The sidebar and the agent pane resize and the sidebar hides as T3 Code's do, as the owner asked on 2026-12-14. Each pane's end edge takes a drag and shows a `line-strong` line under the pointer, and the width follows the pointer. A double-click on the sidebar's edge sets it back to 248. Let go of the sidebar's edge under 52 px, a quarter of its minimum, and the sidebar hides with the width it had. It shows again from the sidebar button in the page header, mod+B (Cmd+B on a Mac, Ctrl+B elsewhere), or the handle at the window's start edge. The handle fades in as the pointer comes near: a click shows the sidebar, and a drag of 48 px or more shows it at the dragged width. The button at the end of the sidebar's first row and mod+B hide it. A restart finds both widths and the hidden or shown sidebar as the person left them. While the agent pane's edge is dragged, the tab stands down under a picture of its page, drawn at the size it was taken, as under the More menu, and comes back at its new size when the drag ends. The browser's 480 px and the sidebar's 208 px are Claude's choices on 2026-12-14 (Questions 68).
 
 At the smallest window size, 960 by 640:
 
@@ -337,11 +339,11 @@ Every large dark area has its red, green and blue within 5 of each other. The ac
 
 Every page sits in the same frame:
 
-- **Product name:** at the top of the sidebar, the Folded Folio mark and "ApplyCalm".
+- **Product name:** at the top of the sidebar, the Folded Folio mark and "ApplyCalm", and at the row's end the button that hides the sidebar, with the `PanelLeftClose` icon.
 - **Navigation:** the six destinations, each with its icon and label. The current one has the `accent-soft` fill and `accent-ink` text, and no other item does.
 - **Working on:** under the navigation, the applications in progress, as rows.
 - **The person's menu:** at the bottom of the sidebar, the person's initial and first name. It opens a menu that holds the language (English, العربية) and the appearance (Light, Dark, Follow the system), each showing the current choice.
-- **Page header:** the sidebar button, the page's title, and at the end the page's one main action, such as "Add job" on Applications. A form's Save sits under its last field instead, at the start edge, as the owner chose on 2026-12-01.
+- **Page header:** the sidebar button while the sidebar is hidden, the page's title, and at the end the page's one main action, such as "Add job" on Applications. A form's Save sits under its last field instead, at the start edge, as the owner chose on 2026-12-01.
 
 Settings is the one screen drawn another way, as T3 Code draws it: a window over the page that opened it, at most 1280 by 960 px, with the sheet's corners and shadow. The page behind fades and blurs, and Close, Escape or a press beside the window goes back to it. The window's list of sections sits at its start edge, as the sidebar does, and the section's name and Close sit in a bar beside it. An error nothing caught shows above that bar. The owner chose this on 2026-12-14 (Question 81) and approved its pictures the same day.
 
