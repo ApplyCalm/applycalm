@@ -202,7 +202,12 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
           sites={sites}
           data={<DataSettings actions={MADE_UP_DATA} />}
           advanced={
-            <AdvancedSettings state={unsaved(state)} warning={route.endsWith("/warning")} />
+            // Each address draws its own first state, as a visit to it alone does.
+            <AdvancedSettings
+              key={route}
+              state={unsaved(state)}
+              warning={route.endsWith("/warning")}
+            />
           }
         />
       </SettingsWindow>

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { CodexAccount } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -53,7 +54,7 @@ function useNow(ticking: boolean): Date {
   return now;
 }
 
-const actionsFor = (application: string): RunActions => ({
+const actionsFor = (application: string, address: PageAddress): RunActions => ({
   answerSite: (domain, confirmed) => {
     void window.applycalm.answerSite({ application, domain, confirmed });
   },
@@ -75,7 +76,7 @@ const actionsFor = (application: string): RunActions => ({
   answerChoice: (number, choice, save) =>
     window.applycalm.answerQuestion({ application, number, choice, save }),
   move: (status) => {
-    void moved(application, status);
+    void moved(application, status, address);
   },
   sendHeldForm: (form) => {
     void window.applycalm.sendHeldForm({ application, form });
@@ -108,9 +109,9 @@ function sent(application: string, text: string, pictures: readonly DraftPicture
  * Keeps the person's move. An application moved out of work opens its record (Questions 16),
  * unless a later move of theirs stood in its place.
  */
-async function moved(application: string, status: Status): Promise<void> {
+async function moved(application: string, status: Status, address: PageAddress): Promise<void> {
   const kept = await window.applycalm.moveApplication({ application, status });
-  if (kept && !atWork(status)) location.hash = `#applications/${application}`;
+  if (kept && !atWork(status)) address.go(`#applications/${application}`);
 }
 
 /** Whether the message box holds a message the main process takes (Questions 19). */
@@ -184,7 +185,8 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const { t } = useTranslation();
   const view = useJob(id);
   const now = useNow(view?.working === true);
-  const actions = useMemo(() => actionsFor(id), [id]);
+  const address = useContext(PageAddressContext);
+  const actions = useMemo(() => actionsFor(id, address), [id, address]);
   const pick = useFitPickOf(id);
   const language = useLanguage();
   const offered = useMemo(() => offeredBy(view), [view]);
