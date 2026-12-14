@@ -37,6 +37,17 @@ export async function send(page: Page, say: Say, text: string): Promise<void> {
   await page.getByRole("button", { name: say("composer.send") }).click();
 }
 
+/** Presses one letter as a keyboard of the language sends it, since Playwright knows only US keys. */
+export async function pressLetter(page: Page, letter: string): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: letter, text: letter });
+    await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: letter });
+  } finally {
+    await session.detach();
+  }
+}
+
 /** Waits for the site card that asks about the address of `form`. */
 export async function siteCard(page: Page, say: Say, form: string) {
   const card = page.locator("article").filter({ hasText: say("site.question") });

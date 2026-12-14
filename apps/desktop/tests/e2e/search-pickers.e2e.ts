@@ -7,6 +7,7 @@ import { test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { STATUSES } from "../../src/renderer/workspace/words.ts";
 import { freshFolder, LIMIT, openScreen, shown, shownWhen, startApp, watchFront } from "./app.ts";
+import { pressLetter } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -17,17 +18,6 @@ async function searchOf(page: Page, say: Say): Promise<Locator> {
   await shown(search);
   assert.equal(await search.evaluate((field) => field === document.activeElement), true);
   return search;
-}
-
-/** Presses one letter as a keyboard of the language sends it, since Playwright knows only US keys. */
-async function pressLetter(page: Page, letter: string): Promise<void> {
-  const session = await page.context().newCDPSession(page);
-  try {
-    await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: letter, text: letter });
-    await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: letter });
-  } finally {
-    await session.detach();
-  }
 }
 
 /** Whether `part` lies in an inert part of the page. */
@@ -232,13 +222,25 @@ for (const language of ["en", "ar"] as const) {
       try {
         const { page } = app;
         await openScreen(page, "workspace/tallbird");
-        // The second key comes as the list draws, while the button still has the keys and the
-        // search box has yet to take them. Two keys sent through CDP found the box focused.
+        // The second key comes once the list has drawn and the page behind it is inert, before the
+        // search box takes the keys, and goes where the keys are then. Keys sent through CDP came
+        // after the box had them.
         const two = say("status.applied").slice(0, 2);
-        await page.locator("[data-part=agent] [data-part=status]").evaluate((button, letters) => {
-          for (const key of letters)
-            button.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
-        }, two);
+        const went = await page
+          .locator("[data-part=agent] [data-part=status]")
+          .evaluate(async (button, letters) => {
+            const places: string[] = [];
+            button.focus();
+            for (const key of letters) {
+              const keys = document.activeElement ?? document.body;
+              places.push(`${keys.tagName}${keys.closest("[inert]") === null ? "" : " inert"}`);
+              keys.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+              for (let turn = 0; turn < 50 && button.closest("[inert]") === null; turn += 1)
+                await Promise.resolve();
+            }
+            return places;
+          }, two);
+        assert.deepEqual(went, ["BUTTON", "BUTTON inert"]);
         assert.equal(await (await searchOf(page, say)).inputValue(), two);
       } finally {
         await app.close();
