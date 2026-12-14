@@ -158,6 +158,38 @@ void test("a press the page cannot hold, as a script's, starts no drag", LIMIT, 
   }),
 );
 
+void test(
+  "a sidebar dragged as the window narrows keeps to the narrower window's limit",
+  LIMIT,
+  () =>
+    inApp("frame-edges-sidebar-bound", async ({ page }) => {
+      const from = await middle(edge(page));
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      // 248 and 180 more, within the 440 a window of 1280 leaves the sidebar.
+      await page.mouse.move(from.x + 180, from.y, { steps: 4 });
+      await wide(page, "sidebar-dock", 428);
+      // A window of 1220 leaves it 380, beside an agent pane of 360 and a browser of 480.
+      await setPageSize(page, { width: 1220, height: await page.evaluate(() => innerHeight) });
+      await wide(page, "sidebar-dock", 380);
+      await page.mouse.move(from.x + 300, from.y, { steps: 4 });
+      await page.mouse.up();
+      await shownWhen(page, () => localStorage.getItem("applycalm.sidebar.width") === "380");
+    }),
+);
+
+/** Whether the sidebar shows this wide and the browser keeps its 480 beside the agent pane. */
+const roomBeside = (page: Page, sidebar: number) =>
+  shownWhen(
+    page,
+    ({ want }) => {
+      const dockBox = document.querySelector("[data-part=sidebar-dock]")?.getBoundingClientRect();
+      const browserBox = document.querySelector("[data-part=browser]")?.getBoundingClientRect();
+      return Math.round(dockBox?.width ?? 0) === want && (browserBox?.width ?? 0) >= 480;
+    },
+    { want: sidebar },
+  );
+
 void test("mod+B in the middle of the agent pane's drag leaves the browser its room", LIMIT, () =>
   inApp("frame-edges-agent-bound", async ({ page }) => {
     // A sidebar of 400 leaves the agent pane 400 at most, beside a browser of 480.
@@ -170,6 +202,8 @@ void test("mod+B in the middle of the agent pane's drag leaves the browser its r
     await page.mouse.down();
     await page.mouse.move(from.x + 120, from.y, { steps: 4 });
     await page.keyboard.press("ControlOrMeta+b");
+    // The pane gives the browser its room as the sidebar shows, before the pointer moves again.
+    await roomBeside(page, 400);
     await page.mouse.move(from.x + 160, from.y, { steps: 4 });
     await page.mouse.up();
     await wide(page, "sidebar-dock", 400);

@@ -47,9 +47,12 @@ export const dragEnded = (state: StillState): StillState =>
  */
 export const placedBack = (state: StillState): StillState => (state.away ? state : NO_STILL);
 
-/** The picture to draw, which is none once the tab shows another page than the picture's. */
-export const stillFor = (state: StillState, tab: string): Still | undefined =>
-  state.still?.tab === tab ? state.still : undefined;
+/**
+ * The state while the tab shows `tab`. A picture of a page since left is dropped, and the view
+ * comes back with it, as with no picture to show the view stays and follows the drag.
+ */
+export const onPage = (state: StillState, tab: string): StillState =>
+  state.still === undefined || state.still.tab === tab ? state : NO_STILL;
 
 export interface DragStill extends StillState {
   /** The view lies over the page again, so the picture under it is dropped. */
@@ -67,8 +70,8 @@ export function useDragStill(dragging: boolean, tab: string, onTrouble: () => vo
   useEffect(() => {
     shows.current = tab;
   }, [tab]);
-  if (state.still !== undefined && state.still.tab !== tab)
-    setState({ ...state, still: undefined });
+  const shown = onPage(state, tab);
+  if (shown !== state) setState(shown);
   useEffect(() => {
     if (!dragging) return undefined;
     let going = true;
@@ -87,5 +90,5 @@ export function useDragStill(dragging: boolean, tab: string, onTrouble: () => vo
     };
   }, [dragging, onTrouble]);
   const onPlaced = useCallback(() => setState(placedBack), []);
-  return { still: stillFor(state, tab), away: state.away, onPlaced };
+  return { still: shown.still, away: shown.away, onPlaced };
 }

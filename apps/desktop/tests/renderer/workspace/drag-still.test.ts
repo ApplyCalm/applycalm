@@ -5,8 +5,8 @@ import { test } from "node:test";
 import {
   dragEnded,
   NO_STILL,
+  onPage,
   placedBack,
-  stillFor,
   taken,
 } from "../../../src/renderer/workspace/drag-still.ts";
 
@@ -29,8 +29,16 @@ void test("once the drag ends, the view's placement drops the picture", () => {
 
 void test("a picture of a page the tab has since left is not drawn", () => {
   const held = taken(STILL);
-  assert.equal(stillFor(held, TAB), STILL);
-  assert.equal(stillFor(held, "1 https://jobs.example/orchard-lane/thanks"), undefined);
-  assert.equal(stillFor(held, "2 https://jobs.example/orchard-lane/apply"), undefined);
-  assert.equal(stillFor(NO_STILL, TAB), undefined);
+  assert.equal(onPage(held, TAB).still, STILL);
+  assert.equal(onPage(held, "1 https://jobs.example/orchard-lane/thanks").still, undefined);
+  assert.equal(onPage(held, "2 https://jobs.example/orchard-lane/apply").still, undefined);
+  assert.equal(onPage(NO_STILL, TAB).still, undefined);
+});
+
+void test("with the picture gone, the view comes back over the page the tab shows", () => {
+  const held = taken(STILL);
+  assert.equal(onPage(held, TAB), held);
+  // Left away with no picture, the page area would stay blank to the drag's end.
+  assert.equal(onPage(held, "1 https://jobs.example/orchard-lane/thanks"), NO_STILL);
+  assert.equal(onPage(NO_STILL, TAB), NO_STILL);
 });
