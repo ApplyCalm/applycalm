@@ -803,6 +803,7 @@
       "homeChanged": "This account's Codex folder changed after you added it, so Codex did not start. Remove the account in Settings, add it again and pick it for this application, then press Try again.",
       "stopped": "Codex stopped before it finished. What the agent saved is kept. Press Try again to go on.",
       "byPerson": "You stopped the agent. What it saved is kept. Press Try again to go on.",
+      "otherApplication": "You set the agent to work on another application, so it stopped here. What it saved is kept. Press Try again to go on.",
       "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again.",
       "tookControl": "You took control, so the agent stopped. Press Hand back when you want it to go on filling.",
       "noPage": "The search found no posting for this job. Press Try again to search once more, or start a new application with the job's link.",

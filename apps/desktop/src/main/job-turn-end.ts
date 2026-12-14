@@ -36,10 +36,11 @@ function failedWith(error: unknown): TurnEnd {
 }
 
 /**
- * Who stopped a turn: the person's Stop, their Take control of the tab it filled in, or the
- * posting watch, which found the job's posting closed (ARCHITECTURE §6.3).
+ * Who stopped a turn: the person's Stop, their Take control of the tab it filled in, a turn they
+ * started on another application, as one is worked on at a time (PRD §2), or the posting watch,
+ * which found the job's posting closed (ARCHITECTURE §6.3).
  */
-export type StoppedBy = "byPerson" | "tookControl" | "postingClosed";
+export type StoppedBy = "byPerson" | "tookControl" | "otherApplication" | "postingClosed";
 
 /**
  * The run's end for the turn that ended as `exit`, with Codex's word for how, such as completed.

@@ -56,6 +56,7 @@ export const RunEndReason = Schema.Literals([
   "stopped",
   "byPerson",
   "tookControl",
+  "otherApplication",
   "postingClosed",
   "noPage",
   "noResults",
