@@ -6,8 +6,10 @@
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { DATABASE_FILE } from "@applycalm/core/storage";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -18,9 +20,10 @@ import {
   setPageSize,
   shown,
   startApp,
+  STEP_MS,
   watchFront,
 } from "./app.ts";
-import { firstTurnCalls, siteCard } from "./job-steps.ts";
+import { firstTurnCalls, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -171,6 +174,73 @@ for (const language of ["en", "ar"] as const) {
       }
     },
   );
+
+  void test(
+    `in ${language}, a message the app could not keep comes back to the box, with a line that says so`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`composer-unsent-${language}`);
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        const box = boxOf(page, say);
+        await shown(box);
+        // The link that starts the application is not kept either, and comes back.
+        await unsent(page, say, userData, LINK);
+        await box.press("Enter");
+        await siteCard(page, say, FORM);
+        await unsent(page, say, userData, LINE);
+        await page.screenshot({ path: join(shots, `${language}-light-unsent.png`) });
+        const sent = page.locator('[data-from="person"]');
+        assert.equal(await sent.getByText(LINE, { exact: true }).count(), 0);
+        // Sent again once the store is free, the message is kept and the line goes.
+        await box.press("Enter");
+        await shown(sent.getByText(LINE, { exact: true }), { timeout: STEP_MS });
+        assert.equal(await box.inputValue(), "");
+        assert.equal(await page.getByText(say("composer.notSent")).count(), 0);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+/** Reads the application the page shows until no turn of it works. */
+async function untilIdle(page: Page): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  const idle = async (): Promise<void> => {
+    const view = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
+    if (!view.working) return;
+    if (Date.now() > deadline) throw new Error("A turn of the application still worked");
+    await idle();
+  };
+  await idle();
+}
+
+/**
+ * Sends `text` while another connection holds the store's write lock, so the app's own write fails
+ * once its wait for the lock runs out, as a full disk would fail it. The words come back to the box
+ * with a line that says they were not sent.
+ */
+async function unsent(page: Page, say: Say, userData: string, text: string): Promise<void> {
+  const box = boxOf(page, say);
+  // No write of the app's own is under way when the lock is taken, and one that was would be
+  // waited for, as the app's own writes wait.
+  if (shownId(page) !== "") await untilIdle(page);
+  const store = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
+  store.exec("PRAGMA busy_timeout = 5000");
+  store.exec("BEGIN IMMEDIATE");
+  try {
+    await box.fill(text);
+    await box.press("Enter");
+    await shown(page.getByRole("alert").getByText(say("composer.notSent")), { timeout: STEP_MS });
+  } finally {
+    store.exec("ROLLBACK");
+    store.close();
+  }
+  assert.equal(await box.inputValue(), text);
 }
 
 /** Scrolls the feed back from its end, as a person who reads an earlier entry does. */

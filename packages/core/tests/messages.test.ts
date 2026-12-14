@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { addApplication, ApplicationNotFound, listApplications } from "../src/applications.ts";
 import {
   keepMessage,
+  keepMessageStarts,
   messagesOf,
   startFromWords,
   startsOnMessage,
@@ -129,4 +130,30 @@ void test("a message starts a search only when the application never began one",
     await atTime(folder, NOW, endRun(again, "ended"));
     // With the link kept, the first turn is due, and a message starts it.
     assert.equal(await starts(), true);
+  }));
+
+void test("a message is kept with whether it starts the turn due, in one write", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, startFromWords(WORDS));
+    // The search never began, so the message starts it.
+    assert.equal(await atTime(folder, NOW + MINUTE, keepMessageStarts(application, LEAD)), true);
+    const searched = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(
+      folder,
+      NOW + MINUTE,
+      endRun(searched, "failed", { kind: "ended", reason: "noPage" }),
+    );
+    assert.equal(
+      await atTime(folder, NOW + 2 * MINUTE, keepMessageStarts(application, ARABIC)),
+      false,
+    );
+    const kept = await inStore(folder, messagesOf(application));
+    assert.deepEqual(
+      kept.map(({ text }) => text),
+      [WORDS, LEAD, ARABIC],
+    );
+    assert.deepEqual(
+      await failure(folder, keepMessageStarts(7, LEAD)),
+      new ApplicationNotFound({ id: 7 }),
+    );
   }));

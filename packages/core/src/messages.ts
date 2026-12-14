@@ -90,3 +90,17 @@ export const startsOnMessage = (application: number) =>
     if (turn !== "search") return messageStarts(turn);
     return (yield* runsOf(application)).length === 0;
   });
+
+/**
+ * Keeps the person's message and says whether it starts the turn `application` is due, in one
+ * transaction: when either fails, no message is kept, so the box can give the words back unsent.
+ */
+export const keepMessageStarts = (application: number, text: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const keeping = Effect.gen(function* () {
+      yield* keepMessage(application, text);
+      return yield* startsOnMessage(application);
+    });
+    return yield* sql.withTransaction(keeping);
+  });

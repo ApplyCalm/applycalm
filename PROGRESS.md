@@ -251,4 +251,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 Pack and email tools refuse in words (council).
+- 2026-12-14 A message not kept comes back to the box (gap 3).

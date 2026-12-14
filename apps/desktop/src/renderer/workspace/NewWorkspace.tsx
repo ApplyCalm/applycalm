@@ -86,8 +86,10 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
             ? {
                 // The box sends its words trimmed, so the spaces around them count for nothing.
                 canSend: (text: string) => sentJob(text.trim()).kind !== "none",
-                onSend: (text: string) => {
-                  void starter.current?.send(text);
+                // A start that fails gives the words back to the box, with its line.
+                onSend: async (text: string) => {
+                  await starter.current?.send(text);
+                  return undefined;
                 },
               }
             : {})}

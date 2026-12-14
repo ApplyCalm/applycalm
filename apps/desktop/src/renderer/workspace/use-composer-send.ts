@@ -35,9 +35,9 @@ export function useComposerSend({ send, draft, setText }: Box) {
       const refusal = await answer;
       if (refusal !== undefined) back(refusal);
     } catch (error) {
-      // The draft comes back with no line, and the failure rises to the page's console, as every
-      // failed call of the page does (PROGRESS, Next 156).
-      back();
+      // The draft comes back with a line that says it was not sent, and the failure rises to the
+      // page's console, as every failed call of the page does (PROGRESS, Next 156).
+      back({ reason: "notSent" });
       throw error;
     } finally {
       going.current = false;

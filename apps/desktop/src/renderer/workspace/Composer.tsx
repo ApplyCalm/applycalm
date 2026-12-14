@@ -109,7 +109,7 @@ export function Composer(props: ComposerProps) {
       {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
           that holds more than its field and buttons as a panel, whose field needs its own edge. */}
       <PictureStrip pictures={draft.pictures} onRemove={remove} />
-      {takes ? <RefusedNote refused={draft.refused} /> : null}
+      <RefusedNote refused={draft.refused} />
       <form
         onSubmit={(event) => {
           event.preventDefault();
