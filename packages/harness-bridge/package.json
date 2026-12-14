@@ -12,6 +12,7 @@
     "./codex/process": "./src/codex/process.ts",
     "./codex/session": "./src/codex/session.ts",
     "./codex/traits": "./src/codex/traits.ts",
+    "./codex/turn-failure": "./src/codex/turn-failure.ts",
     "./fake-harness": "./src/fake-harness.ts",
     "./harness": "./src/harness.ts",
     "./playbooks": "./src/playbooks.ts",

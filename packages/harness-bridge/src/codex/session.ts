@@ -34,6 +34,7 @@ import {
 import type { HarnessTurn, TurnPicture } from "../harness.ts";
 import { startCodex } from "./process.ts";
 import { modelTraits, type TurnChoice } from "./traits.ts";
+import { CodexTurnFailed, lastError, wordsOfError } from "./turn-failure.ts";
 
 /** A thread that only searches, before ApplyCalm has read the person's own Codex setup. */
 export interface SearchRequest extends Omit<SearchThread, "setup"> {
@@ -201,7 +202,11 @@ export const startSearchCodex = (codex: SearchCodex) =>
 
 const TurnStarted = Schema.Struct({ turn: Schema.Struct({ id: Schema.String }) });
 const TurnCompleted = Schema.Struct({
-  turn: Schema.Struct({ id: Schema.String, status: Schema.String }),
+  turn: Schema.Struct({
+    id: Schema.String,
+    status: Schema.String,
+    error: Schema.optionalKey(Schema.Unknown),
+  }),
 });
 const ItemCompleted = Schema.Struct({ turnId: Schema.String, item: Schema.Unknown });
 const isAgentMessage = Schema.is(Schema.Struct({ type: Schema.Literal("agentMessage") }));
@@ -306,6 +311,8 @@ export const turnParamsFor = (
 /**
  * Sends one turn on the thread, and answers how the turn ended. Each answer the agent gives in
  * the turn goes to `said` as it completes, and the addresses each web search lists go to `found`.
+ * A turn Codex ends as failed fails with `CodexTurnFailed` when Codex said why: the last error it
+ * did not try again, as T3 Code prefers it, else the turn's own.
  */
 export const runTurn = (
   client: CodexClient,
@@ -317,15 +324,20 @@ export const runTurn = (
     Effect.gen(function* () {
       const events = yield* client.subscribe;
       const started = yield* client.request("turn/start", params, TurnStarted);
+      let failure: string | undefined;
       const ended = Effect.gen(function* () {
         const event = yield* nextEvent(client, events);
         if (event.method === "item/completed") {
           yield* tell(event.params, started.turn.id, said, found);
           return undefined;
         }
+        if (event.method === "error") failure = lastError(event.params, started.turn.id) ?? failure;
         if (event.method !== "turn/completed") return undefined;
         const { turn } = yield* Schema.decodeUnknownEffect(TurnCompleted)(event.params);
-        return turn.id === started.turn.id ? turn.status : undefined;
+        if (turn.id !== started.turn.id) return undefined;
+        const why = turn.status === "failed" ? (failure ?? wordsOfError(turn.error)) : undefined;
+        if (why !== undefined) return yield* new CodexTurnFailed({ message: why });
+        return turn.status;
       });
       return yield* Effect.repeat(ended, { until: (status) => status !== undefined });
     }),

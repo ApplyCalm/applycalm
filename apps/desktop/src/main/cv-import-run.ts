@@ -11,6 +11,7 @@ import {
 } from "@applycalm/harness-bridge/codex/lockdown";
 import { CodexNotFound, CodexSignedOut, NoModel } from "@applycalm/harness-bridge/codex/probe";
 import { CatalogUnread } from "@applycalm/harness-bridge/codex/session";
+import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { type ImportFileText, importTurn } from "@applycalm/harness-bridge/tools/import-task";
@@ -39,6 +40,7 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
   [CodexHomeChanged, "homeChanged"],
   [CodexGone, "stopped"],
   [CodexRefused, "stopped"],
+  [CodexTurnFailed, "stopped"],
   [CatalogUnread, "stopped"],
   [ModelNotInCatalog, "stopped"],
   [NoModel, "stopped"],
