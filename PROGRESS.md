@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now: a search in every dropdown (owner, 2026-12-14): the review's reading, then the pickers; then [the gap review](./docs/t3/review-2026-12-13.md)'s order. Then, each in a pull request: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
+Now: a search in every dropdown (owner, 2026-12-14): the pickers, then the agent picker and the browser's menu; then [the gap review](./docs/t3/review-2026-12-13.md)'s order. Then, each in a pull request: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
 
 ## Next
 
@@ -180,7 +180,7 @@ Now: a search in every dropdown (owner, 2026-12-14): the review's reading, then 
 166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install words on an added account's page.
 168. End a Windows install's every program on Cancel: `child.kill()` ends PowerShell alone.
-169. Ask the owner whether the design review counts a menu item the keys light as lit, as it counts a row with files over it (`t3-sidebar-drop`): today the item is off the line (138).
+169. Done (Question 68).
 170. Fade the Working on list's edge as T3 Code's `scrollFade` does, as its scrollbar is hidden (138).
 171. Say so when the message box cannot read a dropped picture, as one moved after its drop: today it shows no word, and the pictures after it in that drop are not added (council of `t3-sidebar-drop`, older than 138).
 172. Done.
