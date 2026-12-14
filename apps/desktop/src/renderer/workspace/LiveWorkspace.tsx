@@ -21,7 +21,7 @@ import { applicationOf } from "./live-job.ts";
 import type { DraftPicture } from "./picture-draft.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Application, Status } from "../preview/model.ts";
-import { type FitPick, FitPickContext, type RunActions, RunActionsContext } from "./run-actions.ts";
+import { type RunActions, RunActionsContext } from "./run-actions.ts";
 
 /**
  * Application `id` and its runs, read again each time the main process says its feed changed. As it
@@ -136,18 +136,6 @@ function controlOf(application: Application | undefined, id: string): Control | 
   return undefined;
 }
 
-/** The CV picked on application `id`'s fit card, which the card and the header share. */
-function useFitPickOf(id: string): FitPick {
-  const [picked, setPicked] = useState<{ readonly application: string; readonly cv: string }>();
-  return useMemo(
-    () => ({
-      picked: picked?.application === id ? picked.cv : undefined,
-      pick: (cv) => setPicked({ application: id, cv }),
-    }),
-    [id, picked],
-  );
-}
-
 const NO_ACCOUNTS: readonly CodexAccount[] = [];
 
 /** The agent that runs application `id`'s next turn, which the main process keeps. */
@@ -191,7 +179,6 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const now = useNow(view?.working === true);
   const address = useContext(PageAddressContext);
   const actions = useMemo(() => actionsFor(id, address), [id, address]);
-  const pick = useFitPickOf(id);
   const language = useLanguage();
   const offered = useMemo(() => offeredBy(view), [view]);
   const keep = useCvKeepOf(id, offered);
@@ -199,46 +186,42 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const application = view === undefined ? undefined : applicationOf(view, words, now);
   return (
     <RunActionsContext value={actions}>
-      <FitPickContext value={pick}>
-        <CvKeepContext value={keep}>
-          <DraftOwnerContext value={id}>
-            <AppFrame screen={route} current="workspace" openId={id} state={state}>
-              <AgentPane>
-                {application === undefined ? (
-                  <div className="flex-1" />
-                ) : (
-                  <>
-                    <AgentHeader application={application} />
-                    <Feed key={id} application={application} />
-                  </>
-                )}
-                <Composer
-                  working={view?.working === true}
-                  off={view === undefined}
-                  canSend={sendable}
-                  max={MESSAGE_MAX}
-                  run={runOf(view)}
-                  onSend={(text, pictures) => sent(id, text, pictures)}
-                  attach={view?.takesPictures === true ? "on" : "early"}
-                  dropsOf={view === undefined ? undefined : id}
-                  onStop={() => window.applycalm.stopJob(id)}
-                  tools={
-                    view === undefined ? null : (
-                      <LiveAgentPicker id={id} view={view} state={state} />
-                    )
-                  }
-                />
-              </AgentPane>
-              <LiveBrowserPane
-                agent={application?.agentDriving === true}
-                reads={application?.agentReads === true}
-                busy={view?.working === true}
-                control={controlOf(application, id)}
+      <CvKeepContext value={keep}>
+        <DraftOwnerContext value={id}>
+          <AppFrame screen={route} current="workspace" openId={id} state={state}>
+            <AgentPane>
+              {application === undefined ? (
+                <div className="flex-1" />
+              ) : (
+                <>
+                  <AgentHeader application={application} />
+                  <Feed key={id} application={application} />
+                </>
+              )}
+              <Composer
+                working={view?.working === true}
+                off={view === undefined}
+                canSend={sendable}
+                max={MESSAGE_MAX}
+                run={runOf(view)}
+                onSend={(text, pictures) => sent(id, text, pictures)}
+                attach={view?.takesPictures === true ? "on" : "early"}
+                dropsOf={view === undefined ? undefined : id}
+                onStop={() => window.applycalm.stopJob(id)}
+                tools={
+                  view === undefined ? null : <LiveAgentPicker id={id} view={view} state={state} />
+                }
               />
-            </AppFrame>
-          </DraftOwnerContext>
-        </CvKeepContext>
-      </FitPickContext>
+            </AgentPane>
+            <LiveBrowserPane
+              agent={application?.agentDriving === true}
+              reads={application?.agentReads === true}
+              busy={view?.working === true}
+              control={controlOf(application, id)}
+            />
+          </AppFrame>
+        </DraftOwnerContext>
+      </CvKeepContext>
     </RunActionsContext>
   );
 }

@@ -1,5 +1,5 @@
 // What the live run's buttons do. The preview's drawings give none, so their buttons do nothing.
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext } from "react";
 import type { OpenEmailResult } from "../../shared/job.ts";
 import type { Status } from "../preview/model.ts";
 
@@ -42,21 +42,3 @@ export interface RunActions {
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);
 
 export const useRunActions = () => useContext(RunActionsContext);
-
-/** The CV picked on the fit card that waits, which the header's Tailor and fill sends too. */
-export interface FitPick {
-  readonly picked: string | undefined;
-  readonly pick: (cv: string) => void;
-}
-
-export const FitPickContext = createContext<FitPick | undefined>(undefined);
-
-/**
- * The CV picked on the fit card, the proposed one at first. The live Workspace shares it with the
- * header, so both Tailor and fill buttons send the same CV; a drawing keeps its own.
- */
-export function useFitPick(proposed: string): readonly [string, (cv: string) => void] {
-  const shared = useContext(FitPickContext);
-  const [own, setOwn] = useState(proposed);
-  return shared === undefined ? [own, setOwn] : [shared.picked ?? proposed, shared.pick];
-}

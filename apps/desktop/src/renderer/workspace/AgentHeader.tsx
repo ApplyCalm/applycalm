@@ -1,13 +1,12 @@
-import { ChevronDown, FileCheck, FilePen, MessageCircleQuestion } from "lucide-react";
+import { ChevronDown, MessageCircleQuestion } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Application, Status } from "../preview/model.ts";
 import { Button, Dot, Icon, SearchPicker, SidebarButton } from "@applycalm/ui";
 import { pickerWords } from "../picker-words.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { PostingMark } from "../applications/PostingMark.tsx";
-import { useCvKeep } from "./cv-keep.ts";
 import { Facts } from "./Facts.tsx";
-import { useFitPick, useRunActions } from "./run-actions.ts";
+import { useRunActions } from "./run-actions.ts";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
 
 interface StatusMenuProps {
@@ -51,50 +50,17 @@ export function StatusMenu({ status, onMove }: StatusMenuProps) {
   );
 }
 
-/** Tailor and fill while the fit card waits, with the CV picked on the card. */
-function TailorAction({ application }: { readonly application: Application }) {
-  const { t } = useTranslation();
-  const actions = useRunActions();
-  const card = application.feed.findLast((item) => item.kind === "fit");
-  const [chosen] = useFitPick(card?.kind === "fit" ? card.cv : "");
-  return (
-    <Button
-      kind="main"
-      icon={FilePen}
-      onClick={actions === undefined ? undefined : () => actions.chooseCv(chosen)}
-    >
-      {t("fit.tailor")}
-    </Button>
-  );
-}
-
-/** Approve CV while the tailored CV waits, with the changes kept on its card. */
-function ApproveAction() {
-  const { t } = useTranslation();
-  const live = useCvKeep();
-  return (
-    <Button kind="main" icon={FileCheck} onClick={live?.approve} disabled={live?.saving === true}>
-      {t("workspace.approveCv")}
-    </Button>
-  );
-}
-
 /**
- * The one main action the application's state asks for, or none while the agent works, or once
- * the posting closed before the person applied. A ready form's main action is Review the form on
- * its card, so Mark as applied waits here as a plain button for after Submit.
+ * The header's action for the state the application is in, or none. A step that waits on a card
+ * is taken on that card only, as T3 Code keeps a pending approval's buttons on its timeline row.
+ * Mark as applied waits here as a plain button while the form waits for the person's Submit.
  */
 function MainAction({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
   const actions = useRunActions();
-  // The employer's site is confirmed in its card only, beside the address it names, and a form
-  // the agent handed over goes on in the browser, with Hand back beside the driving mark.
-  const elsewhere = application.waiting === "site" || application.waiting === "form";
-  if (application.waiting === undefined || elsewhere || closedBeforeApplying(application))
-    return null;
+  if (closedBeforeApplying(application)) return null;
   if (application.waiting === "ready")
     return <Button onClick={() => actions?.move("applied")}>{t("workspace.markApplied")}</Button>;
-  if (application.waiting === "cvChanges") return <ApproveAction />;
   if (application.waiting === "question")
     return (
       <Button
@@ -109,7 +75,7 @@ function MainAction({ application }: { readonly application: Application }) {
         {t("workspace.goToQuestion")}
       </Button>
     );
-  return <TailorAction application={application} />;
+  return null;
 }
 
 /** The company and the employer's site under the role, each once the agent has found it. */

@@ -33,7 +33,7 @@ import {
 import { useAnswerDraft } from "./answer-draft.ts";
 import { pressOnce } from "./choice-press.ts";
 import { FormPicture } from "./FormPicture.tsx";
-import { useFitPick, useRunActions } from "./run-actions.ts";
+import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
 import { cvLanguageName } from "./words.ts";
 
@@ -249,7 +249,7 @@ function FitButtons({ chosen }: { readonly chosen: string }) {
 export function FitCard({ item }: { readonly item: Item<"fit"> }) {
   const { t } = useTranslation();
   const skipped = item.skipped === true;
-  const [chosen, choose] = useFitPick(item.cv);
+  const [chosen, choose] = useState(item.cv);
   return (
     <article className={CARD}>
       <h2 className={HEADING}>{t("fit.title")}</h2>

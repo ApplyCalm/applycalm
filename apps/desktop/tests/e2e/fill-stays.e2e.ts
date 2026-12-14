@@ -93,8 +93,9 @@ void test(
       await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
       await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
       await page
-        .locator("header")
+        .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
+        .last()
         .click();
       await untilKind(page, "handoff");
       await shown(page.getByText(LEFT));
@@ -128,8 +129,9 @@ void test(
       await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
       await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
       await page
-        .locator("header")
+        .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
+        .last()
         .click();
       await untilKind(page, "handoff");
       // The first turn's move and the fill turn's three: the job link on the board's host, its
@@ -173,8 +175,9 @@ void test(
       await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
       await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
       await page
-        .locator("header")
+        .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
+        .last()
         .click();
       await untilKind(page, "handoff");
       await shown(page.getByText(LEFT));

@@ -87,21 +87,15 @@ void test(
       const { page } = app;
       await importCvs(page);
       await toFitCard(page, say, { link: posting, form: FORM });
-      const header = page.locator("[data-part=agent] header");
-      const tailor = header.getByRole("button", { name: say("fit.tailor") });
+      const feed = page.locator("[data-part=feed]");
+      const tailor = feed.getByRole("button", { name: say("fit.tailor") });
       await shown(tailor, { timeout: STEP_MS });
       await untilIdle(page);
       const waiting = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
       forms.closePosting(posting);
       await openAgain(page);
       await untilSettled(page);
-      assert.equal(await tailor.count(), 0, "the header still offers Tailor and fill");
-      const feed = page.locator("[data-part=feed]");
-      assert.equal(
-        await feed.getByRole("button", { name: say("fit.tailor") }).count(),
-        0,
-        "the fit card still offers Tailor and fill",
-      );
+      assert.equal(await tailor.count(), 0, "the fit card still offers Tailor and fill");
       assert.equal(
         await feed.getByRole("button", { name: say("fit.skip") }).count(),
         0,

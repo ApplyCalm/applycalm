@@ -84,8 +84,11 @@ export async function toFill(
   const fit = await toFitCard(page, say, { link: form, form });
   await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
   await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-  const header = page.locator("header");
-  await header.getByRole("button", { name: say("workspace.approveCv") }).click();
+  const feed = page.locator("[data-part=feed]");
+  await feed
+    .getByRole("button", { name: say("workspace.approveCv") })
+    .last()
+    .click();
   await untilKind(page, until);
 }
 
