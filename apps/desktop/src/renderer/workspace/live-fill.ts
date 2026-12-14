@@ -46,18 +46,22 @@ function counts(events: readonly FeedEvent[]) {
   };
 }
 
-/** Where the app kept its picture of the form at `handoff`, once it has one. */
+/**
+ * Where the app kept its picture of the form at `handoff`, once it has one: its run, and how many
+ * handoffs came before it there, which a held form's note that goes cannot move.
+ */
 function keptPicture(handoff: Handoff, view: JobView) {
   const run = view.runs.find((one) => one.events.includes(handoff));
   if (run === undefined) return {};
-  const at = { run: run.id, event: run.events.indexOf(handoff) };
-  const kept = view.formPictures.some((one) => one.run === at.run && one.event === at.event);
+  const handoffs = run.events.filter((one) => one.kind === "handoff");
+  const at = { run: run.id, handoff: handoffs.indexOf(handoff) };
+  const kept = view.formPictures.some((one) => one.run === at.run && one.handoff === at.handoff);
   return kept ? { picture: at } : {};
 }
 
 /**
  * What a handoff adds to the feed: the agent's words, and the ready card when the form is ready to
- * submit with the CV attached. The card shows the form as it was at the handoff, from the events
+ * submit, with the CV attached when the form takes one. The card shows the form as it was at the handoff, from the events
  * up to it and the picture the app kept then, so a later fill leaves it as it was.
  */
 export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
@@ -66,9 +70,15 @@ export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
   const all = eventsOf(view);
   const before = all.slice(0, all.indexOf(event) + 1);
   const attached = before.findLast((found) => found.kind === "attached");
-  if (event.reason !== "ready_to_submit" || attached?.kind !== "attached") return [words];
-  const picture = keptPicture(event, view);
-  const ready: FeedItem = { kind: "ready", at, ...counts(before), file: attached.file, ...picture };
+  if (event.reason !== "ready_to_submit") return [words];
+  const file = attached?.kind === "attached" ? { file: attached.file } : {};
+  const ready: FeedItem = {
+    kind: "ready",
+    at,
+    ...counts(before),
+    ...file,
+    ...keptPicture(event, view),
+  };
   return [words, ready];
 }
 
@@ -94,4 +104,17 @@ export function drivingOf(view: JobView): Driving {
     ...(formReady ? { waiting: "ready" as const } : {}),
     ...(idle && handed !== undefined ? { waiting: "form" as const } : {}),
   };
+}
+
+/**
+ * `application` with its last ready card marked as the one the form waits on, while it waits as
+ * ready, so the screen holds one main action (council on #209).
+ */
+export function withReadyWaiting(application: Application): Application {
+  if (application.waiting !== "ready") return application;
+  const last = application.feed.findLastIndex((item) => item.kind === "ready");
+  const feed = application.feed.map((item, index) =>
+    index === last && item.kind === "ready" ? { ...item, waits: true as const } : item,
+  );
+  return { ...application, feed };
 }

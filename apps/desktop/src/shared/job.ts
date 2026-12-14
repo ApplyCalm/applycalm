@@ -380,8 +380,11 @@ export const JobViewSchema = Schema.Struct({
   ),
   /** Whether a message may hold a picture now: the job, its route and its site are ready. */
   takesPictures: Schema.Boolean,
-  /** Where each picture the app kept of a form handed over as ready is: its run and event. */
-  formPictures: Schema.Array(Schema.Struct({ run: Schema.Int, event: Schema.Int })),
+  /**
+   * Where each picture the app kept of a form handed over as ready is: its run, and how many
+   * handoffs came before it in the run.
+   */
+  formPictures: Schema.Array(Schema.Struct({ run: Schema.Int, handoff: Schema.Int })),
   /** The ids of the forms its tabs hold, or Send it let go and that have not reached their site. */
   heldOpen: Schema.Array(Schema.String),
   /** The agent its next turn runs with: the person's pick, or Settings' while there is none. */

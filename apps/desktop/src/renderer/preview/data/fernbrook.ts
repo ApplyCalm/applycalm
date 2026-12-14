@@ -211,6 +211,7 @@ export const fernbrook: Application = {
       fromSaved: 2,
       answered: 1,
       file: FILE,
+      waits: true,
     },
   ],
 };

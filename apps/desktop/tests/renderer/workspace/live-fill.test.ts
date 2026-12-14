@@ -50,7 +50,7 @@ void test("a form ready to submit shows the agent's words and the ready card, an
   const kept = view([run(events)], {
     fillDue: false,
     status: "ready",
-    formPictures: [{ run: 1, event: 7 }],
+    formPictures: [{ run: 1, handoff: 0 }],
   });
   const shown = applicationOf(kept, WORDS, NOW);
   assert.deepEqual([shown.waiting, shown.handBack, shown.status], ["ready", undefined, "ready"]);
@@ -65,8 +65,9 @@ void test("a form ready to submit shows the agent's words and the ready card, an
       fromSaved: 0,
       answered: 0,
       file: "resume.pdf",
-      // The picture the app kept of the form, at the handoff, the eighth of run 1's events.
-      picture: { run: 1, event: 7 },
+      // The picture the app kept of the form at run 1's first handoff, which the form waits on.
+      picture: { run: 1, handoff: 0 },
+      waits: true,
     },
   ]);
 });
@@ -80,7 +81,7 @@ void test("a ready card shows the form as it was at its handoff, not as a later 
     run([...FILLING, handoff("ready_to_submit", READY)], "ended", 4),
     run(later, "ended", 5),
   ];
-  const shown = applicationOf(view(runs, { formPictures: [{ run: 4, event: 6 }] }), WORDS, NOW);
+  const shown = applicationOf(view(runs, { formPictures: [{ run: 4, handoff: 0 }] }), WORDS, NOW);
   assert.deepEqual(
     shown.feed.filter((item) => item.kind === "ready"),
     [
@@ -92,10 +93,59 @@ void test("a ready card shows the form as it was at its handoff, not as a later 
         fromSaved: 0,
         answered: 0,
         file: "resume.pdf",
-        picture: { run: 4, event: 6 },
+        picture: { run: 4, handoff: 0 },
       },
     ],
   );
+});
+
+// Found by the council on #209: a held form's notes go when another form takes their line, which
+// moves the events after them, and one run may hand the form over twice.
+void test("each ready handoff of a run keeps its own picture, named by the handoffs before it", () => {
+  const held: FeedEvent = { kind: "held", form: "f1", site: "kestrel.example", at: at(14) };
+  const second: FeedEvent = {
+    kind: "handoff",
+    reason: "ready_to_submit",
+    message: READY,
+    at: at(34),
+  };
+  const events = [
+    ...FILLING,
+    held,
+    handoff("ready_to_submit", READY),
+    filled("Salary", 32),
+    second,
+  ];
+  const kept = view([run(events)], {
+    fillDue: false,
+    status: "ready",
+    formPictures: [
+      { run: 1, handoff: 1 },
+      { run: 1, handoff: 0 },
+    ],
+  });
+  const ready = applicationOf(kept, WORDS, NOW).feed.filter((item) => item.kind === "ready");
+  assert.deepEqual(
+    ready.map((item) => item.kind === "ready" && [item.picture, item.waits]),
+    [
+      [{ run: 1, handoff: 0 }, undefined],
+      [{ run: 1, handoff: 1 }, true],
+    ],
+  );
+});
+
+void test("a form ready to submit with no CV to attach still shows the ready card, naming no CV", () => {
+  const events = [filled("First name", 3), filled("Email", 5), handoff("ready_to_submit", READY)];
+  const shown = applicationOf(view([run(events)], { fillDue: false, status: "ready" }), WORDS, NOW);
+  assert.deepEqual(shown.feed.at(-1), {
+    kind: "ready",
+    at: new Date(at(30)),
+    filled: 2,
+    fromProfile: 2,
+    fromSaved: 0,
+    answered: 0,
+    waits: true,
+  });
 });
 
 void test("after its handoff the person drives the tab, though the turn may still be ending", () => {

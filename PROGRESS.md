@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now: [the gap review](./docs/t3/review-2026-12-13.md)'s order, item 1: Review the form and the ready card's picture of the form. Then, each in its own PR: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
+Now: [the gap review](./docs/t3/review-2026-12-13.md)'s order, item 1, the council's fixes on PR 209. Then, each in its own PR: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
 
 ## Next
 
@@ -223,6 +223,7 @@ Now: [the gap review](./docs/t3/review-2026-12-13.md)'s order, item 1: Review th
 209. Let mod+B and mod+N work while the tab's page has the focus.
 210. Start the message box's and search field's placeholder at the start edge in Arabic.
 211. Keep Settings inert behind a Dialog nested in it; try لا on a closed picker on a real Arabic keyboard; find why Escape in a list's first frame left the page inert, frames held (PR 206).
+212. Send Review the form's press once: a held Enter repeats it into the form (rule 28; PR 209).
 
 ## Questions
 
@@ -249,4 +250,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 The ready card shows the form as the agent handed it over, kept where no upload takes it (gap 7).
+- 2026-12-14 Review the form shows only its own form, and each ready card its own picture (council).

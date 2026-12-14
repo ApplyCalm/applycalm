@@ -495,7 +495,8 @@
     "answered": "Answered today",
     "attached": "CV attached",
     "review": "Review the form",
-    "picture": "The filled form"
+    "picture": "The filled form",
+    "notOpen": "This form is no longer open in the browser."
   },
   "pack": {
     "heading": "Prepared application pack",

@@ -163,9 +163,12 @@ export type FeedItem =
       readonly fromProfile: number;
       readonly fromSaved: number;
       readonly answered: number;
-      readonly file: string;
-      /** Where the app keeps its picture of the form as it was handed over: the run and its handoff. */
-      readonly picture?: { readonly run: number; readonly event: number };
+      /** The CV attached to the form, when it takes one. */
+      readonly file?: string;
+      /** Where the app kept its picture of the form as it was handed over: the run and its handoff. */
+      readonly picture?: { readonly run: number; readonly handoff: number };
+      /** The form waits on this card, so its Review the form is the main action. */
+      readonly waits?: true;
     }
   /** ApplyCalm found the posting closed before the person applied, and the agent stopped. */
   | { readonly kind: "closed"; readonly at: Date }

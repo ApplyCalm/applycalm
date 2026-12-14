@@ -20,7 +20,8 @@
     "./guard/act": "./src/guard/act.ts",
     "./guard/navigate": "./src/guard/navigate.ts",
     "./guard/public": "./src/guard/public.ts",
-    "./guard/sensitive": "./src/guard/sensitive.ts"
+    "./guard/sensitive": "./src/guard/sensitive.ts",
+    "./guard/site": "./src/guard/site.ts"
   },
   "dependencies": {
     "effect": "4.1.7",

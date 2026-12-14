@@ -7,7 +7,7 @@ import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
 import { listed } from "../format.ts";
 import type { Application, CvSection, FeedItem, Local, StepRow } from "../preview/model.ts";
-import { drivingOf, handoffNotes, type Rows, withFilled } from "./live-fill.ts";
+import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
 import { tookOverLine } from "./live-agent.ts";
 import { heldLine } from "./live-held.ts";
 import { answeredCard, questionCard, questionWaits } from "./live-questions.ts";
@@ -359,7 +359,7 @@ const ranWithOwnSetup = (view: JobView): boolean =>
  */
 export function applicationOf(view: JobView, words: FeedWords, now: Date): Application {
   const { application } = view;
-  return {
+  return withReadyWaiting({
     id: application.id,
     role: application.role ?? words.newApplication,
     company: application.company ?? "",
@@ -379,5 +379,5 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date): Appli
       : { postingClosed: date(application.postingClosedAt) }),
     tabs: [],
     feed: feedOf(view, words.language, now),
-  };
+  });
 }
