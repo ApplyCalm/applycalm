@@ -142,6 +142,7 @@ const bridge: ApplyCalmBridge = {
     parseProviderInstallResult(await ipcRenderer.invoke(CHANNELS.installProvider, id)),
   cancelProviderInstall: (id) => done(CHANNELS.cancelProviderInstall, id),
   openProviderGuide: (id) => done(CHANNELS.openProviderGuide, id),
+  openDataControls: () => done(CHANNELS.openDataControls),
   signInCodex: async (account) =>
     parseCodexSignInResult(await ipcRenderer.invoke(CHANNELS.signInCodex, account)),
   cancelCodexSignIn: () => done(CHANNELS.cancelCodexSignIn),

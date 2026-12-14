@@ -57,6 +57,13 @@ function claudeDesktopClis(roots: SearchRoots): readonly string[] {
   );
 }
 
+/**
+ * ChatGPT's data controls, where a person on a personal plan turns off training on what Codex
+ * sends (ARCHITECTURE §3.5, PRD principle 4).
+ */
+export const CODEX_DATA_CONTROLS =
+  "https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt";
+
 export const PROVIDERS: Readonly<Record<ProviderId, ProviderEntry>> = {
   // The Codex app became ChatGPT.app, which carries the codex CLI and its app server.
   codex: {

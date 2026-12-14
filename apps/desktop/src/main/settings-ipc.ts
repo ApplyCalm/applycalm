@@ -24,7 +24,7 @@ import {
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
-import { PROVIDERS } from "./provider-catalog.ts";
+import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -176,6 +176,9 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
   handle(window, CHANNELS.cancelProviderInstall, ProviderIdSchema, (id) => installs.cancel(id));
   handle(window, CHANNELS.openProviderGuide, ProviderIdSchema, async (id) => {
     await shell.openExternal(PROVIDERS[id].guide);
+  });
+  handle(window, CHANNELS.openDataControls, Schema.Undefined, async () => {
+    await shell.openExternal(CODEX_DATA_CONTROLS);
   });
 }
 
