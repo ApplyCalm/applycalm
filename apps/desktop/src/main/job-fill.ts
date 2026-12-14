@@ -24,8 +24,9 @@ import type { TurnScope } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 
 /**
- * What the fill turn of `application` reads: the job, the form's address, the approved CV and the
- * person's answers on its question cards, and what the person wrote to the agent.
+ * What the fill turn of `application` reads before it starts: the job, the form's address, the
+ * approved CV and the person's answers on its question cards. What the person wrote to the agent,
+ * it reads once at work.
  */
 const fillData = (folder: string, application: number) =>
   Effect.gen(function* () {
@@ -35,9 +36,8 @@ const fillData = (folder: string, application: number) =>
     if (approved?.kind !== "tailorApproved")
       return yield* Effect.die(new Error(`Application ${application} has no CV to send.`));
     const answers = yield* givenAnswers(application);
-    const told = yield* toldAfterSite(folder, application);
     const { form } = yield* fillSite(application);
-    return { job, form, cv: approved.file, answers, ...told };
+    return { job, form, cv: approved.file, answers };
   });
 
 /** The fill turn's site, in one read: the cards the person confirmed, and the form it starts on. */
@@ -160,10 +160,12 @@ export async function fillingTurn(
   link: string,
 ): Promise<TurnScope> {
   const data = await next.workspace(fillData(next.folder, application));
+  // Read once at work, so a message kept while the turn waited to start is in it.
+  const told = () => next.workspace(toldAfterSite(next.folder, application));
   return {
     application,
     link,
-    turn: fillTurn(data),
+    turn: async () => fillTurn({ ...data, ...(await told()) }),
     fillSite: () => next.workspace(fillSite(application)),
     tools: async ({ run, browser, drive, page }) => {
       const owner = drive();

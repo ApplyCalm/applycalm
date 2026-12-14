@@ -4,9 +4,8 @@
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { addApplication } from "@applycalm/core/applications";
 import { startFromWords } from "@applycalm/core/messages";
-import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { sentJob } from "../shared/sent-job.ts";
-import { type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
+import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
 
 /** What a link the person sent started (ARCHITECTURE §5). */
 export type StartResult =
@@ -41,9 +40,8 @@ export async function startJob(
       status: "in_progress",
     }),
   );
-  // A new application has no message from the person yet.
-  const told = { messages: [], newMessages: [] };
-  void turnThenFit(next, { application, link, turn: jobTurn(link, told) });
+  // A message the person sends before the turn is at work is in it.
+  void turnThenFit(next, { application, link, turn: jobTurnOf(next, application, link) });
   return { kind: "started", application };
 }
 

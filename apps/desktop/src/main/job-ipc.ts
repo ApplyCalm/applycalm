@@ -281,7 +281,8 @@ async function answer(services: JobServices, { application, ...given }: SiteAnsw
   if (given.confirmed) {
     if (!services.runs.working(id)) void services.runs.goOn(id, link);
   } else if (asked !== undefined) {
-    const turn = lookAgainTurn(link, asked, await messagesTo(services, id));
+    // Read once at work, so a message kept while the turn waited to start is in it.
+    const turn = async () => lookAgainTurn(link, asked, await messagesTo(services, id));
     void services.runs.turnThenFit({ application: id, link, turn });
   }
 }

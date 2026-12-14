@@ -1,7 +1,7 @@
 // The harness a CV import runs: the person's own Codex (ARCHITECTURE §3.4), or in a test build the
 // fake harness the end-to-end tests name, so a test never starts a real model (ENGINEERING §2.2).
 import { existsSync } from "node:fs";
-import { appendFile, readFile } from "node:fs/promises";
+import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -23,8 +23,8 @@ const Calls = Schema.Array(FakeCallSchema);
  * the words it `says`, then the end of the turn, a wait until
  * it is stopped, or a wait until the file `endsWhen` names exists, which the test makes when the
  * turn is to end. The turn ends with Codex's word `ended`, completed unless it names another.
- * A turn that is stopped ends once the file `stopsWhen` names exists, as Codex takes a while to
- * exit.
+ * A turn that is stopped makes the file `stopAsked` names, so the test knows the stop began, and
+ * ends once the file `stopsWhen` names exists, as Codex takes a while to exit.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
@@ -33,6 +33,7 @@ const FakeTurnSchema = Schema.Struct({
   waits: Schema.optionalKey(Schema.Boolean),
   endsWhen: Schema.optionalKey(Schema.String),
   stopsWhen: Schema.optionalKey(Schema.String),
+  stopAsked: Schema.optionalKey(Schema.String),
   ended: Schema.optionalKey(Schema.String),
 });
 export type FakeTurn = typeof FakeTurnSchema.Type;
@@ -248,13 +249,16 @@ export function importHarness(
   const nextFake = (fakes: readonly [FakeTurn, ...FakeTurn[]]) => {
     const turn = fakes[Math.min(made, fakes.length - 1)] ?? fakes[0];
     made += 1;
-    const { calls, endsWhen, stopsWhen, ...end } = turn;
+    const { calls, endsWhen, stopsWhen, stopAsked, ...end } = turn;
     const cue =
       endsWhen === undefined
         ? {}
         : { released: (signal: AbortSignal) => fileAppears(endsWhen, signal) };
-    const hold =
-      stopsWhen === undefined ? {} : { halted: () => fileOrQuit(stopsWhen, callbacks.quitting) };
+    const halted = async () => {
+      if (stopAsked !== undefined) await writeFile(stopAsked, "");
+      if (stopsWhen !== undefined) await fileOrQuit(stopsWhen, callbacks.quitting);
+    };
+    const hold = stopsWhen === undefined && stopAsked === undefined ? {} : { halted };
     return fakeHarness(calls, { ...end, ...cue, ...hold }, callbacks.told, callbacks.heard);
   };
   return (confirmed, ownSetup = false, picked) => {

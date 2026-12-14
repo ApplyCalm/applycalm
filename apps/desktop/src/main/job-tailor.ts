@@ -14,8 +14,8 @@ import type { TurnScope, TurnTools } from "./job-run.ts";
 import type { NextTurns } from "./job-next.ts";
 
 /**
- * What the tailoring turn of `application` reads: the job, the chosen CV, its entries and what the
- * person wrote to the agent, with the pictures they attached.
+ * What the tailoring turn of `application` reads before it starts: the job, the chosen CV and its
+ * entries. What the person wrote, with the pictures they attached, it reads once at work.
  */
 const tailoringData = (folder: string, application: number) =>
   Effect.gen(function* () {
@@ -24,8 +24,7 @@ const tailoringData = (folder: string, application: number) =>
     const cv = (yield* listCvs).find((found) => found.id === tailoring.cv);
     if (cv === undefined) return yield* Effect.die(new Error(`No CV ${tailoring.cv} to tailor.`));
     const citable = (yield* listEntries).filter((entry) => tailoring.citable.includes(entry.id));
-    const told = yield* toldAfterSite(folder, application);
-    return { tailoring, job, cv, citable, told };
+    return { tailoring, job, cv, citable };
   });
 
 /** A tailoring turn, and what keeps its changes once it ended. */
@@ -44,7 +43,7 @@ export async function tailoringTurn(
   application: number,
   link: string,
 ): Promise<Tailoring> {
-  const { tailoring, job, cv, citable, told } = await next.workspace(
+  const { tailoring, job, cv, citable } = await next.workspace(
     tailoringData(next.folder, application),
   );
   const shown = { language: cv.language, title: cv.title, ...tailoring.tailorable };
@@ -67,8 +66,8 @@ export async function tailoringTurn(
     await next.workspace(keepTailoring(turn.run, bound(tailoring.tailorable, patches)));
     next.changed(application);
   };
-  return {
-    scope: { application, link, turn: tailorTurn(job, shown, citable, told), tools },
-    keep,
-  };
+  // Read once at work, so a message kept while the turn waited to start is in it.
+  const told = () => next.workspace(toldAfterSite(next.folder, application));
+  const words = async () => tailorTurn(job, shown, citable, await told());
+  return { scope: { application, link, turn: words, tools }, keep };
 }
