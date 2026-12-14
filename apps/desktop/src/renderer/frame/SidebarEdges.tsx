@@ -2,12 +2,12 @@
 // the end edge drags the width and hides the sidebar when let go past its minimum, and the handle
 // at the window's start edge brings it back on a click, or at the width a drag gives it.
 import { useHideSidebar } from "@applycalm/ui";
-import { use, useRef, useState } from "react";
+import { type RefObject, use, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type PaneDrag, PaneDragContext } from "./pane-drag.ts";
 import type { SidebarLayout } from "./pane-store.ts";
 import { hidesOnRelease, restoresOnRelease, SIDEBAR } from "./pane-widths.ts";
-import { type DragSession, useResizeDrag } from "./resize-drag.ts";
+import { type Bounds, type DragSession, useResizeDrag } from "./resize-drag.ts";
 
 interface Parts {
   readonly dock: HTMLElement;
@@ -37,9 +37,28 @@ function usePaneDrag(): PaneDrag {
   return paneDrag;
 }
 
+/**
+ * The layout as the last render left it. A drag outlives the render it began in, and a window
+ * that narrows meanwhile lowers the width a drag that sizes nothing goes back to.
+ */
+function useLive(layout: SidebarLayout): RefObject<SidebarLayout> {
+  const live = useRef(layout);
+  useLayoutEffect(() => {
+    live.current = layout;
+  });
+  return live;
+}
+
+/** Gives a drag under way the window's bounds whenever they change, as T3 Code's sidebar does. */
+function useBounds(refresh: (bounds: Bounds) => void, min: number, max: number): void {
+  useLayoutEffect(() => {
+    refresh({ min, max });
+  }, [refresh, min, max]);
+}
+
 interface EdgeSizing {
   readonly parts: Parts;
-  readonly layout: SidebarLayout;
+  readonly layout: RefObject<SidebarLayout>;
   /** Hides the sidebar as its button does, giving the focus it held to the button that shows it. */
   readonly hide: () => void;
   readonly setDragging: (dragging: boolean) => void;
@@ -47,28 +66,28 @@ interface EdgeSizing {
 
 /** The edge's drag: the width follows, and a width under a quarter of the minimum hides it. */
 function edgeDrag({ parts, layout, hide, setDragging }: EdgeSizing): DragSession {
-  const from = layout.width;
+  const back = () => draw(parts, layout.current.width, layout.current.width);
   // A drag can cross the page, whose native view would keep the pointer, so the tab stands down.
   setDragging(true);
   return {
-    width: from,
-    min: layout.min,
-    max: layout.max,
+    width: layout.current.width,
+    min: layout.current.min,
+    max: layout.current.max,
     resize: (width, raw) => draw(parts, hidesOnRelease(raw) ? 0 : width, width),
     finish: (width, raw, moved) => {
       setDragging(false);
-      if (!moved) draw(parts, from, from);
+      if (!moved) back();
       else if (hidesOnRelease(raw)) {
         // It hides keeping the width it had, as the person left it before this drag.
-        draw(parts, 0, from);
+        draw(parts, 0, layout.current.width);
         hide();
       } else {
-        layout.keep(width);
+        layout.current.keep(width);
       }
     },
     cancel: () => {
       setDragging(false);
-      draw(parts, from, from);
+      back();
     },
   };
 }
@@ -81,10 +100,12 @@ export function SidebarEdge({ layout }: { readonly layout: SidebarLayout }) {
   const { t } = useTranslation();
   const hide = useHideSidebar();
   const { setDragging } = usePaneDrag();
-  const drag = useResizeDrag((event) => {
+  const live = useLive(layout);
+  const { refresh, ...drag } = useResizeDrag((event) => {
     const parts = partsOf(event.currentTarget);
-    return parts === undefined ? undefined : edgeDrag({ parts, layout, hide, setDragging });
+    return parts === undefined ? undefined : edgeDrag({ parts, layout: live, hide, setDragging });
   });
+  useBounds(refresh, layout.min, layout.max);
   return (
     <div
       data-part="sidebar-edge"
@@ -107,7 +128,7 @@ const shownAt = (width: number) => Math.max(SIDEBAR.min, width);
 
 interface RestoreSizing {
   readonly parts: Parts;
-  readonly layout: SidebarLayout;
+  readonly layout: RefObject<SidebarLayout>;
   readonly dragged: { moved: boolean };
   readonly setDragging: (dragging: boolean) => void;
 }
@@ -117,12 +138,12 @@ function restoreDrag({ parts, layout, dragged, setDragging }: RestoreSizing): Dr
   setDragging(true);
   const back = () => {
     setDragging(false);
-    draw(parts, 0, layout.width);
+    draw(parts, 0, layout.current.width);
   };
   return {
     width: 0,
     min: 0,
-    max: layout.max,
+    max: layout.current.max,
     resize: (width) => draw(parts, restoresOnRelease(width) ? shownAt(width) : 0, shownAt(width)),
     finish: (width, raw, moved) => {
       dragged.moved = moved;
@@ -132,8 +153,8 @@ function restoreDrag({ parts, layout, dragged, setDragging }: RestoreSizing): Dr
       }
       setDragging(false);
       draw(parts, shownAt(width), shownAt(width));
-      layout.keep(shownAt(width));
-      layout.setOpen(true);
+      layout.current.keep(shownAt(width));
+      layout.current.setOpen(true);
     },
     cancel: back,
   };
@@ -145,13 +166,15 @@ export function RestoreHandle({ layout }: { readonly layout: SidebarLayout }) {
   const [near, setNear] = useState(false);
   // A press that dragged is no click, so the click that ends it does not show the sidebar again.
   const dragged = useRef({ moved: false });
-  const drag = useResizeDrag((event) => {
+  const live = useLive(layout);
+  const { refresh, ...drag } = useResizeDrag((event) => {
     // As T3 Code's: only a mouse drags it, as only a mouse brings it into sight.
     if (event.pointerType !== "mouse") return undefined;
     const parts = partsOf(event.currentTarget);
     if (parts === undefined) return undefined;
-    return restoreDrag({ parts, layout, dragged: dragged.current, setDragging });
+    return restoreDrag({ parts, layout: live, dragged: dragged.current, setDragging });
   });
+  useBounds(refresh, 0, layout.max);
   // The header's button and mod+B name it to a screen reader, so this one is for the pointer.
   return (
     <div

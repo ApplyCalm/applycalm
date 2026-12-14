@@ -242,9 +242,10 @@ async function dragEndsUnreleased(app: RunningApp, language: Language): Promise<
       new PointerEvent("pointermove", { bubbles: true, pointerId, buttons: 0, clientX: x }),
     );
   }, back.x);
-  await page.mouse.up();
-  await wide(page, "agent", 480);
+  // Ended by that move alone: the tab is back before the hand lets go.
   await shown(page.locator("[data-part=still]"), { state: "detached" });
+  await wide(page, "agent", 480);
+  await page.mouse.up();
   await tabFits(app);
 }
 

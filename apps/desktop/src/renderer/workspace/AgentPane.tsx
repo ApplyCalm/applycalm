@@ -28,17 +28,15 @@ function useRow(): readonly [number, (pane: HTMLDivElement | null) => (() => voi
 
 interface Sizing {
   readonly pane: HTMLElement;
-  /** The row the pane shares with the browser, read at each frame. */
-  readonly row: HTMLElement;
+  /** The widest the row leaves the pane as the drag starts. */
+  readonly max: number;
   /** The width React drew last, which a drag that sized nothing goes back to. */
   readonly drawn: () => number;
   readonly keep: (width: number) => void;
   readonly setDragging: (dragging: boolean) => void;
 }
 
-function paneDrag({ pane, row, drawn, keep, setDragging }: Sizing): DragSession {
-  // mod+B can show the sidebar in the middle of a drag, so the row's room is read at each frame.
-  const fit = (width: number) => Math.min(width, agentMax(row.clientWidth));
+function paneDrag({ pane, max, drawn, keep, setDragging }: Sizing): DragSession {
   const draw = (width: number) => pane.style.setProperty("width", `${width}px`);
   const back = () => {
     setDragging(false);
@@ -48,16 +46,16 @@ function paneDrag({ pane, row, drawn, keep, setDragging }: Sizing): DragSession 
   return {
     width: drawn(),
     min: AGENT.min,
-    max: AGENT.max,
-    resize: (width) => draw(fit(width)),
+    max,
+    resize: draw,
     finish: (width, _raw, moved) => {
       if (!moved) {
         back();
         return;
       }
       setDragging(false);
-      draw(fit(width));
-      keep(fit(width));
+      draw(width);
+      keep(width);
     },
     cancel: back,
   };
@@ -75,19 +73,18 @@ export function AgentPane({ children }: { readonly children: ReactNode }) {
   useLayoutEffect(() => {
     drawn.current = width;
   }, [width]);
-  const drag = useResizeDrag((event) => {
+  const max = agentMax(row);
+  const { refresh, ...drag } = useResizeDrag((event) => {
     const pane = event.currentTarget.parentElement;
-    const parent = pane?.parentElement;
-    if (pane === null || parent === null || parent === undefined) return undefined;
+    if (pane === null) return undefined;
     const { setDragging } = paneDragging;
-    return paneDrag({
-      pane,
-      row: parent,
-      drawn: () => drawn.current,
-      keep: layout.keep,
-      setDragging,
-    });
+    return paneDrag({ pane, max, drawn: () => drawn.current, keep: layout.keep, setDragging });
   });
+  // mod+B can show the sidebar in the middle of a drag, and the window can narrow, so the bound
+  // follows the row the browser shares, as T3 Code's right panel follows its own.
+  useLayoutEffect(() => {
+    refresh({ min: AGENT.min, max });
+  }, [refresh, max]);
   return (
     <div
       ref={watchRow}
@@ -103,7 +100,7 @@ export function AgentPane({ children }: { readonly children: ReactNode }) {
         aria-label={t("frame.resizeAgent")}
         aria-valuenow={width}
         aria-valuemin={AGENT.min}
-        aria-valuemax={agentMax(row)}
+        aria-valuemax={max}
         title={t("frame.resizeAgent")}
         className={`absolute inset-y-0 end-0 z-10 w-1 cursor-col-resize touch-none any-pointer-coarse:w-2 ${LINE}`}
         {...drag}

@@ -3,11 +3,15 @@
 import { type PointerEvent, useState } from "react";
 import { outward } from "./pane-widths.ts";
 
-/** What one drag sizes, read when the pointer goes down and held to its end. */
-export interface DragSession {
-  readonly width: number;
+/** How far a drag may size, which can change in the middle of one. */
+export interface Bounds {
   readonly min: number;
   readonly max: number;
+}
+
+/** What one drag sizes, read when the pointer goes down, its bounds as they are then. */
+export interface DragSession extends Bounds {
+  readonly width: number;
   /** Each frame: the width within the bounds, and the one the pointer asks for. */
   readonly resize: (width: number, raw: number) => void;
   /** On release. `moved` says the pointer went further than a click's tremble. */
@@ -25,6 +29,7 @@ interface Active {
   readonly pointerId: number;
   readonly startX: number;
   readonly rtl: boolean;
+  bounds: Bounds;
   x: number;
   width: number;
   raw: number;
@@ -36,9 +41,9 @@ interface Active {
 const TREMBLE = 2;
 
 function flush(active: Active): void {
-  const { session } = active;
+  const { session, bounds } = active;
   active.raw = session.width + outward(active.startX, active.x, active.rtl);
-  active.width = Math.max(session.min, Math.min(session.max, active.raw));
+  active.width = Math.max(bounds.min, Math.min(bounds.max, active.raw));
   session.resize(active.width, active.raw);
 }
 
@@ -50,6 +55,7 @@ function opened(event: PointerEvent<HTMLElement>, session: DragSession): Active 
     pointerId: event.pointerId,
     startX: event.clientX,
     rtl: getComputedStyle(target).direction === "rtl",
+    bounds: { min: session.min, max: session.max },
     x: event.clientX,
     width: session.width,
     raw: session.width,
@@ -82,6 +88,22 @@ export interface DragHandlers {
   readonly onLostPointerCapture: (event: PointerEvent<HTMLElement>) => void;
 }
 
+/** Holds the pointer for the drag, or lets the press go when the page cannot hold it. */
+function held(event: PointerEvent<HTMLElement>, session: DragSession): boolean {
+  try {
+    event.currentTarget.setPointerCapture(event.pointerId);
+  } catch {
+    // As T3 Code's: a pointer that is not down, as a script's press has, cannot be held, so the
+    // press starts no drag and what its start changed goes back.
+    session.cancel();
+    return false;
+  }
+  event.preventDefault();
+  document.body.style.setProperty("cursor", "col-resize");
+  document.body.style.setProperty("user-select", "none");
+  return true;
+}
+
 function createDrag() {
   let drag: Active | undefined;
   const end = (released: boolean) => {
@@ -98,20 +120,16 @@ function createDrag() {
   const begin = (event: PointerEvent<HTMLElement>, start: DragStart) => {
     if (event.button !== 0 || drag !== undefined) return;
     const session = start(event);
-    if (session === undefined) return;
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // As T3 Code's: a pointer that is not down, as a script's press has, cannot be held, so the
-      // press starts no drag and what its start changed goes back.
-      session.cancel();
-      return;
-    }
-    event.preventDefault();
+    if (session === undefined || !held(event, session)) return;
     drag = opened(event, session);
     addEventListener("blur", onBlur);
-    document.body.style.setProperty("cursor", "col-resize");
-    document.body.style.setProperty("user-select", "none");
+  };
+  // As T3 Code's: the bounds can change mid-drag, as when the sidebar shows or the window narrows,
+  // and the render that carries them redraws the pane, so the pointer's width is drawn again.
+  const refresh = (bounds: Bounds) => {
+    if (drag === undefined) return;
+    drag.bounds = bounds;
+    flush(drag);
   };
   const move = (event: PointerEvent<HTMLElement>) => {
     const active = ours(event);
@@ -139,11 +157,16 @@ function createDrag() {
   };
   // A handle taken off the page mid-drag hears no lostpointercapture, so its going ends the drag.
   const ref = (node: HTMLElement | null) => (node === null ? undefined : () => end(false));
-  return { begin, move, release, lose, ref };
+  return { begin, move, release, lose, ref, refresh };
+}
+
+export interface ResizeDrag extends DragHandlers {
+  /** Gives the drag under way new bounds and draws it within them. */
+  readonly refresh: (bounds: Bounds) => void;
 }
 
 /** A drag of an end edge, sized by what `start` reads when the pointer goes down. */
-export function useResizeDrag(start: DragStart): DragHandlers {
+export function useResizeDrag(start: DragStart): ResizeDrag {
   // Made once, so a render in the middle of a drag keeps it.
   const [drag] = useState(createDrag);
   return {
@@ -153,5 +176,6 @@ export function useResizeDrag(start: DragStart): DragHandlers {
     onPointerUp: drag.release,
     onPointerCancel: drag.lose,
     onLostPointerCapture: drag.lose,
+    refresh: drag.refresh,
   };
 }
