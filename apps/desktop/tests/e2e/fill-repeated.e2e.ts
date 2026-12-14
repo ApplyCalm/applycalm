@@ -26,7 +26,8 @@ const FILL_TURN = {
     type("School", "Lantern Institute", 1),
     tick("Yes"),
     tick("Yes", 1),
-    upload("Resume/CV", "resume.pdf"),
+    // The folder's file named the long way, as the agent may: the card still names the CV.
+    upload("Resume/CV", "./resume.pdf"),
     handoff("ready_to_submit", READY),
   ],
 };

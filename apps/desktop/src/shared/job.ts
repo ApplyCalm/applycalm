@@ -196,7 +196,7 @@ export const FeedEventSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("filled"),
     field: Schema.String,
-    /** The named groups around the field, and how many fields of its kind came before it. */
+    /** The named groups around the field, and how many fields of both came before it. */
     groups: Schema.optionalKey(Schema.Array(Schema.String)),
     nth: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
     from: Schema.Literals(["answered", "saved", "profile", "other"]),

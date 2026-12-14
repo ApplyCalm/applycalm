@@ -16,6 +16,7 @@ import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFillTools } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
+import { normalize } from "node:path";
 import { Effect } from "effect";
 import { type Place, placeOf } from "./filled-place.ts";
 import type { NextTurns } from "./job-next.ts";
@@ -54,7 +55,9 @@ function keptOf(run: number, action: Act, place: Place) {
   if (action.kind === "select") return keepFilled(run, { ...place, value: action.option });
   if (action.kind === "check" && action.checked)
     return keepFilled(run, { ...place, value: place.field });
-  if (action.kind === "upload") return keepAttached(run, { field: place.field, file: action.path });
+  // Kept as the browser read the file, so ./resume.pdf is the resume.pdf the person approved.
+  if (action.kind === "upload")
+    return keepAttached(run, { field: place.field, file: normalize(action.path) });
   return undefined;
 }
 

@@ -175,7 +175,7 @@ export const RunEvent = Schema.Union([
   }),
   /**
    * A field the agent filled, by the name the page gives it, the named groups around it, the
-   * outermost first, and how many fields of its role, name and groups came before it on the page,
+   * outermost first, and how many fields of its name and groups came before it on the page,
    * when any did. Its value's source is kept when it matched one (fill.ts).
    */
   Schema.Struct({
