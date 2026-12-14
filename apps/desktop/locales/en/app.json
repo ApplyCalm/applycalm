@@ -590,7 +590,8 @@
   },
   "training": {
     "note": "On a personal ChatGPT plan (Free, Plus or Pro), OpenAI may train its models on what Codex sends, unless you turn that off.",
-    "link": "ChatGPT data controls"
+    "link": "ChatGPT data controls",
+    "openFailed": "Could not open ChatGPT's data controls."
   },
   "browser": {
     "label": "Browser",

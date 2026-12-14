@@ -35,7 +35,7 @@ function Way({ icon, text }: { readonly icon: LucideIcon; readonly text: string 
  * Where the feed will be: the ways to add a job, what the agent does first, and what a personal
  * ChatGPT plan may do with what Codex sends.
  */
-function AddJob() {
+function AddJob({ live }: { readonly live: boolean }) {
   const { t } = useTranslation();
   return (
     <section
@@ -51,7 +51,7 @@ function AddJob() {
         <Way icon={BookmarkPlus} text={t("start.browse")} />
       </ul>
       <p className="text-small text-ink-muted">{t("start.next")}</p>
-      <TrainingNote />
+      <TrainingNote open={live ? () => window.applycalm.openDataControls() : undefined} />
     </section>
   );
 }
@@ -82,7 +82,7 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
           <SidebarButton />
           <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
         </header>
-        <AddJob />
+        <AddJob live={live} />
         <Composer
           working={false}
           placeholder={t("start.ask")}

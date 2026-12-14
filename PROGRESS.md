@@ -251,4 +251,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 The e2e helpers read only finished lines.
+- 2026-12-14 The training note stays in sight (council).

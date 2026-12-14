@@ -590,7 +590,8 @@
   },
   "training": {
     "note": "في خطة ChatGPT الشخصية (Free أو Plus أو Pro)، قد تدرّب OpenAI نماذجها على ما يرسله Codex، ما لم توقف ذلك.",
-    "link": "عناصر التحكم في البيانات في ChatGPT"
+    "link": "عناصر التحكم في البيانات في ChatGPT",
+    "openFailed": "تعذّر فتح عناصر التحكم في البيانات في ChatGPT."
   },
   "browser": {
     "label": "المتصفح",
