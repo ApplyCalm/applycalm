@@ -63,7 +63,7 @@ for (const language of ["en", "ar"] as const) {
         await page.screenshot({ path: join(shots, `${language}-run.png`) });
         // The picker's models column says why it lists none.
         await page.locator("[data-part=agent-picker]").click();
-        const models = page.locator("[role=menu] [data-part=agent-models]");
+        const models = page.locator("[data-part=agent-popup] [data-part=agent-models]");
         await shown(models.getByText(say("composer.homeChanged")), { timeout: STEP_MS });
         await page.screenshot({ path: join(shots, `${language}-picker.png`) });
         await page.keyboard.press("Escape");

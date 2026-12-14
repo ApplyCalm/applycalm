@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now: searchable dropdowns (owner, 2026-12-14): merge PR 206, the agent picker, the browser's menu; then [the gap review](./docs/t3/review-2026-12-13.md)'s order. Then, each in its own PR: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
+Now: searchable dropdowns (owner, 2026-12-14): the browser's menu; then [the gap review](./docs/t3/review-2026-12-13.md)'s order. Then, each in its own PR: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
 
 ## Next
 
@@ -175,7 +175,7 @@ Now: searchable dropdowns (owner, 2026-12-14): merge PR 206, the agent picker, t
 161. Say "You stopped" once: a stopped run's line and the note after it both say it.
 162. Find whether a press that opens a run's fold in a feed on its end takes the pressed line out of view, as a long message's button did before the follower's `keep` (135).
 163. Find why a tab set to Dark was told light and then dark in three runs of `job-run.e2e.ts` on 2026-12-09, alone and among other files, and not in six more, where `docs/t3/README.md` says no page hears the reader's scheme. The relay is the owner's to read (ARCHITECTURE §4.5).
-164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook three times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s). Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
+164. Find why `probeCodexOverview reports missing…` (`codex-settings.test.ts`, 20 s) ran out in the commit hook four times at loads of 7 to 65, and once at 4 with `codexHarness launches the probe…` (`harness.test.ts`, 10 s). Both stand-ins start through `#!/usr/bin/env bun`. Each passed alone in under 3 s and in the checks around it.
 165. Keep a short account's name whole on the feed's line for a change of agent: at 360 px in Arabic "Work" reads "Wo…", which saves no room (135).
 166. Keep Providers whole when a saved Codex path or model changes: rebuilt, it loses another provider's install and a sign-in begun outside Settings. After a reset that failed to save, emptying Codex's settings moves the focus to its heading.
 167. Hold Codex's Sign in while another account signs in, as Change account is, and start a sign-in only once the one it ended has stopped. Refuse an added account's folder that is the person's own Codex home. Show install words on an added account's page.
@@ -249,4 +249,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 The status, the person's menu and Codex's settings pick from a searchable list, as T3 Code's pickers do (owner, Question 82).
+- 2026-12-14 The agent picker searches its accounts and models, and its keys move as T3 Code's model picker's do (owner).

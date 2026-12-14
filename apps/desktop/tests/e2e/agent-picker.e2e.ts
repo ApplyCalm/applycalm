@@ -56,7 +56,7 @@ rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
 const pickerOf = (page: Page) => page.locator("[data-part=agent-picker]");
-const menuOf = (page: Page) => page.getByRole("menu");
+const menuOf = (page: Page) => page.locator("[data-part=agent-popup]");
 const lineOf = (page: Page) => page.locator("[data-part=agent-changed]");
 
 /** Opens the picker, and waits for its menu with the group named `group`. */
@@ -80,7 +80,7 @@ const edgesOf = (page: Page, selector: string) =>
 /** Whether the picker's open menu lies inside the agent pane, and whether it reaches the browser. */
 async function menuPlace(page: Page): Promise<{ inPane: boolean; overBrowser: boolean }> {
   const [menu, pane, browser] = await Promise.all([
-    edgesOf(page, "[role=menu]"),
+    edgesOf(page, "[data-part=agent-popup]"),
     edgesOf(page, "[data-part=agent]"),
     edgesOf(page, "[data-part=browser]"),
   ]);
@@ -94,17 +94,17 @@ async function menuPlace(page: Page): Promise<{ inPane: boolean; overBrowser: bo
 const menuOverBox = (page: Page) =>
   pickerOf(page).evaluate((button) => {
     const box = button.closest("form")?.getBoundingClientRect();
-    const menu = document.querySelector("[role=menu]")?.getBoundingClientRect();
+    const menu = document.querySelector("[data-part=agent-popup]")?.getBoundingClientRect();
     if (box === undefined || menu === undefined) throw new Error("No message box or no menu");
     return { asWide: Math.abs(menu.width - box.width) < 1, over: menu.bottom <= box.top };
   });
 
 const speedOf = (page: Page, say: Say) =>
-  menuOf(page).getByRole("group", { name: say("composer.speed"), exact: true });
+  menuOf(page).getByRole("radiogroup", { name: say("composer.speed"), exact: true });
 
 /** The edges of the one part of the picker's menu named `part`. */
 const boxOf = (page: Page, part: string) =>
-  page.locator(`[role=menu] [data-part=${part}]`).evaluate((found) => {
+  page.locator(`[data-part=agent-popup] [data-part=${part}]`).evaluate((found) => {
     const { left, right, top, bottom } = found.getBoundingClientRect();
     return { left, right, top, bottom };
   });
@@ -127,7 +127,7 @@ async function columns(page: Page): Promise<{ beside: boolean; speedUnder: boole
 /** The words of the menu's items that are cut short. */
 const cutItems = (page: Page) =>
   menuOf(page)
-    .locator("[role=menuitemradio] .truncate")
+    .locator(":is([role=option], [role=radio]) .truncate")
     .evaluateAll((labels) =>
       labels
         .filter((label) => label.scrollWidth > label.clientWidth)
@@ -137,7 +137,7 @@ const cutItems = (page: Page) =>
 /** The cut words of the menu's items whose first letter is cut away. A cut name keeps its start. */
 const cutAtStart = (page: Page) =>
   menuOf(page)
-    .locator("[role=menuitemradio] .truncate")
+    .locator(":is([role=option], [role=radio]) .truncate")
     .evaluateAll((labels) =>
       labels
         .filter((label) => {
@@ -157,7 +157,7 @@ const cutAtStart = (page: Page) =>
 /** The menu's choices whose words, were they cut, no hover would tell whole. Every choice cuts. */
 const untoldItems = (page: Page) =>
   menuOf(page)
-    .locator("[role=menuitemradio]")
+    .locator(":is([role=option], [role=radio])")
     .evaluateAll((items) =>
       items
         .filter((item) => {
@@ -169,49 +169,53 @@ const untoldItems = (page: Page) =>
 
 /** The speeds whose part runs past the row of speeds, or the row's past the menu. */
 const speedsOutside = (page: Page) =>
-  page.locator("[role=menu] [data-part=agent-speed]").evaluate((row) => {
-    const menu = row.closest("[role=menu]")?.getBoundingClientRect();
+  page.locator("[data-part=agent-popup] [data-part=agent-speed]").evaluate((row) => {
+    const menu = row.closest("[data-part=agent-popup]")?.getBoundingClientRect();
     if (menu === undefined) throw new Error("The speeds stand outside a menu");
     const outside = (box: DOMRect) => box.left < menu.left || box.right > menu.right;
-    return [row, ...row.querySelectorAll("[role=menuitemradio]")]
+    return [row, ...row.querySelectorAll("[role=radio]")]
       .filter((part) => outside(part.getBoundingClientRect()))
       .map((part) => part.textContent);
   });
 
-/** The menu's keys: Up and Down go through every choice, the speed's too, and Enter picks. */
+/**
+ * The keys of the levels and speeds, as T3 Code's: Tab and Shift with Tab move between the speeds
+ * and back to the picked level, Down moves through the levels, and Enter picks.
+ */
 async function pickByKeys(page: Page, say: Say): Promise<void> {
   const fastOn = pickerOf(page).getByText(say("composer.fastOn"), { exact: true });
-  // The turn starts on Fast, so Standard is picked first, and End then has Fast to pick.
+  // The turn starts on Fast, so Standard is picked first, and Tab then has Fast to pick.
   await speedOf(page, say)
-    .getByRole("menuitemradio", { name: say("settings.providers.speed.standard") })
+    .getByRole("radio", { name: say("settings.providers.speed.standard") })
     .click();
   await shown(fastOn, { state: "hidden" });
   assert.equal(await pickerOf(page).locator("svg.lucide-zap").count(), 0);
-  await page.keyboard.press("End");
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await shown(fastOn);
   assert.equal(await pickerOf(page).locator("svg.lucide-zap").count(), 1);
-  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Enter");
   await shown(fastOn, { state: "hidden" });
-  await page.keyboard.press("ArrowUp");
+  // Back on the picked level, Low, Down goes on to the last.
+  await page.keyboard.press("Shift+Tab");
+  for (let level = 0; level < 4; level += 1) await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await shown(pickerOf(page).getByText(say("settings.providers.effort.max")));
 }
 
 /** A model that offers no reasoning level and no speed says so, and shows no speed to pick. */
 async function pickBare(page: Page, say: Say, name: string): Promise<void> {
-  await menuOf(page).getByRole("menuitemradio", { name: BARE }).click();
-  // The line is an item of the menu, so the keys reach it and a screen reader hears it.
-  const efforts = page.locator("[role=menu] [data-part=agent-efforts]");
-  await shown(efforts.getByRole("menuitem", { name: say("composer.noEffort") }));
+  await menuOf(page).getByRole("option", { name: BARE }).click();
+  const efforts = page.locator("[data-part=agent-popup] [data-part=agent-efforts]");
+  await shown(efforts.getByText(say("composer.noEffort"), { exact: true }));
   await shown(speedOf(page, say), { state: "hidden" });
   await page.screenshot({ path: join(shots, `${name}-menu-bare.png`) });
 }
 
 /** A speed is offered whatever the levels are, and a name wider than the menu is cut inside it. */
 async function pickSlow(page: Page, say: Say, name: string): Promise<void> {
-  await menuOf(page).getByRole("menuitemradio", { name: SLOW }).click();
+  await menuOf(page).getByRole("option", { name: SLOW }).click();
   await shown(menuOf(page).getByText(say("composer.noEffort")));
   await shown(speedOf(page, say));
   assert.deepEqual(await speedsOutside(page), []);
@@ -223,9 +227,9 @@ async function pickSlow(page: Page, say: Say, name: string): Promise<void> {
 
 /** A cut model name keeps its start beside the note that it is Codex's own, and beside its mark. */
 async function pickWide(page: Page, say: Say, name: string): Promise<void> {
-  await menuOf(page).getByRole("menuitemradio", { name: LONG_ACCOUNT.name }).click();
+  await menuOf(page).getByRole("option", { name: LONG_ACCOUNT.name }).click();
   const own = `${WIDE} ${say("composer.ownModel")}`;
-  const wide = menuOf(page).getByRole("menuitemradio", { name: own, exact: true });
+  const wide = menuOf(page).getByRole("option", { name: own, exact: true });
   await shown(wide);
   assert.deepEqual(await cutAtStart(page), []);
   await page.screenshot({ path: join(shots, `${name}-menu-wide.png`) });
@@ -257,15 +261,15 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   assert.deepEqual(await cutAtStart(page), []);
   assert.deepEqual(await untoldItems(page), []);
   // The first row is short, and Codex's own model is told by its row in the list.
-  const models = page.locator("[role=menu] [data-part=agent-models]");
+  const models = page.locator("[data-part=agent-popup] [data-part=agent-models]");
   await shown(
-    models.getByRole("menuitemradio", {
+    models.getByRole("option", {
       name: say("settings.providers.modelDefault"),
       exact: true,
     }),
   );
   await shown(
-    models.getByRole("menuitemradio", {
+    models.getByRole("option", {
       name: `GPT-6.2-Sol ${say("composer.ownModel")}`,
       exact: true,
     }),
@@ -273,14 +277,14 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await page.screenshot({ path: join(shots, `${name}-menu.png`) });
   // The person's own Codex takes its own model, and keeps the reasoning and speed picked.
   await menuOf(page)
-    .getByRole("menuitemradio", { name: say("composer.ownCodex") })
+    .getByRole("option", { name: say("composer.ownCodex") })
     .click();
   const own = pickerOf(page).getByText(say("composer.ownCodex"));
   await shown(own);
   assert.equal(await pickerOf(page).getByText("gpt-6.2-astra").count(), 0);
   await shown(pickerOf(page).getByText(say("settings.providers.effort.high")));
   await menuOf(page)
-    .getByRole("menuitemradio", { name: say("settings.providers.effort.low") })
+    .getByRole("radio", { name: say("settings.providers.effort.low") })
     .click();
   await shown(pickerOf(page).getByText(say("settings.providers.effort.low")));
   await pickByKeys(page, say);
@@ -357,7 +361,7 @@ for (const language of ["en", "ar"] as const) {
         const reasoning = menuOf(page).getByText(say("composer.reasoning"), { exact: true });
         assert.equal(await reasoning.count(), 0);
         await page.screenshot({ path: join(shots, `live-${language}-menu.png`) });
-        await menuOf(page).getByRole("menuitemradio", { name: WORK.name }).click();
+        await menuOf(page).getByRole("option", { name: WORK.name }).click();
         await shown(pickerOf(page).getByText(WORK.name, { exact: true }));
         await closePicker(page);
         // The turn at work keeps the agent it started with.

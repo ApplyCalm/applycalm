@@ -1,11 +1,12 @@
 // The agent picker's reasoning column and its speed, laid out as T3 Code's model picker lays out
-// its effort column and its footer (ComposerModelEffort.tsx).
-import { Menu } from "@base-ui/react/menu";
+// its effort column and its footer (ComposerModelEffort.tsx): rows that are radio buttons, with one
+// stop for Tab, and Up, Down and a letter that move through them.
 import { Check, Zap } from "lucide-react";
+import { type KeyboardEvent, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon } from "@applycalm/ui";
+import { Icon, typesLetter } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
-import { type Choice, ITEM_CLASS } from "../settings/providers/CodexControls.tsx";
+import type { Choice } from "../settings/providers/CodexControls.tsx";
 import type { EffortRow, SpeedRow } from "../settings/providers/codex-traits.ts";
 import { useEffortChoices, useSpeedChoices } from "../settings/providers/TraitPickers.tsx";
 import { isFast } from "./agent-pick.ts";
@@ -16,11 +17,9 @@ export type PickPart = (change: Partial<Agent>) => void;
 /** A group's heading, as tall as an item, so the items of both columns stand on shared lines. */
 export const HEADING = "flex h-8 items-center px-2 text-small text-ink-muted";
 
-const picked =
-  (onPick: (value: string) => void) =>
-  (value: unknown): void => {
-    if (typeof value === "string") onPick(value);
-  };
+/** An item of the picker: a line of its own, lit under the pointer and the keys. */
+export const ROW =
+  "flex h-8 w-full items-center gap-2 rounded-control px-2 text-start text-body outline-none";
 
 /** A choice of the picker. A name the person typed, as an account's, reads in its own direction. */
 export interface PickChoice extends Choice {
@@ -36,7 +35,7 @@ interface WordsProps {
  * A choice's words on one line. Cut short, they are told whole, as the agent's name is. A name
  * from Codex or from the person is cut in its own direction, so in Arabic too it keeps its start.
  */
-function Words({ choice, grow = false }: WordsProps) {
+export function Words({ choice, grow = false }: WordsProps) {
   const own = choice.fromCodex === true ? "ltr" : choice.typed === true ? "auto" : undefined;
   return (
     <span className={grow ? "flex min-w-0 flex-1" : "flex min-w-0"}>
@@ -54,41 +53,85 @@ function Words({ choice, grow = false }: WordsProps) {
 }
 
 /** A choice's quiet note shows until the choice is picked, when its mark takes the note's place. */
-export function PickItem({
+export function Note({
   choice,
-  selected,
+  picked,
 }: {
   readonly choice: PickChoice;
-  readonly selected: boolean;
+  readonly picked: boolean;
 }) {
+  if (choice.note === undefined) return null;
+  return <span className={picked ? "sr-only" : "text-small text-ink-muted"}>{choice.note}</span>;
+}
+
+/**
+ * Up and Down move to the row before or after, and a letter to the next row whose name starts
+ * with it, as T3 Code's `moveBetweenRows`. Enter and Space pick, as on any button.
+ */
+function moveBetweenRows(event: KeyboardEvent<HTMLElement>): void {
+  const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
+  if (!arrow && (!typesLetter(event) || event.nativeEvent.isComposing)) return;
+  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=radio]")];
+  const index = rows.findIndex((row) => row === document.activeElement);
+  const letter = event.key.toLowerCase();
+  const next = arrow
+    ? rows[Math.min(rows.length - 1, Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1)))]
+    : [...rows.slice(index + 1), ...rows.slice(0, index + 1)].find((row) =>
+        row.querySelector("[title]")?.getAttribute("title")?.toLowerCase().startsWith(letter),
+      );
+  if (next === undefined) return;
+  event.preventDefault();
+  event.stopPropagation();
+  next.focus();
+  next.scrollIntoView({ block: "nearest" });
+}
+
+interface LevelProps {
+  readonly choice: PickChoice;
+  readonly picked: boolean;
+  /** The column's one stop for Tab: the picked level, else the first when none is picked. */
+  readonly tabStop: boolean;
+  readonly onPick: () => void;
+}
+
+function Level({ choice, picked, tabStop, onPick }: LevelProps) {
   return (
-    <Menu.RadioItem value={choice.value} closeOnClick={false} className={ITEM_CLASS}>
+    <button
+      type="button"
+      role="radio"
+      aria-checked={picked}
+      tabIndex={tabStop ? 0 : -1}
+      onClick={onPick}
+      className={`${ROW} hover:bg-sunken focus-visible:bg-sunken`}
+    >
       <Words grow choice={choice} />
-      {choice.note === undefined ? null : (
-        <span className={selected ? "sr-only" : "text-small text-ink-muted"}>{choice.note}</span>
-      )}
-      <Menu.RadioItemIndicator>
-        <Icon icon={Check} />
-      </Menu.RadioItemIndicator>
-    </Menu.RadioItem>
+      <Note choice={choice} picked={picked} />
+      {picked ? <Icon icon={Check} /> : null}
+    </button>
   );
 }
 
-/** Words in a list's place. An item of the menu, so the keys reach it and a reader hears it. */
-export const StatusItem = ({ words }: { readonly words: string }) => (
-  <Menu.Item disabled className={`${ITEM_CLASS} text-small text-ink-muted`}>
-    {words}
-  </Menu.Item>
-);
+interface LevelsProps {
+  readonly row: EffortRow;
+  readonly label: string;
+  readonly onPick: PickPart;
+}
 
-function EffortLevels({ row, onPick }: { readonly row: EffortRow; readonly onPick: PickPart }) {
+function EffortLevels({ row, label, onPick }: LevelsProps) {
   const choices = useEffortChoices(row);
+  const shown = choices.some((choice) => choice.value === row.selected);
   return (
-    <Menu.RadioGroup value={row.selected} onValueChange={picked((effort) => onPick({ effort }))}>
-      {choices.map((choice) => (
-        <PickItem key={choice.value} choice={choice} selected={choice.value === row.selected} />
+    <div role="radiogroup" aria-labelledby={label} onKeyDownCapture={moveBetweenRows}>
+      {choices.map((choice, index) => (
+        <Level
+          key={choice.value}
+          choice={choice}
+          picked={choice.value === row.selected}
+          tabStop={shown ? choice.value === row.selected : index === 0}
+          onPick={() => onPick({ effort: choice.value })}
+        />
       ))}
-    </Menu.RadioGroup>
+    </div>
   );
 }
 
@@ -104,29 +147,53 @@ interface EffortColumnProps {
  */
 export function EffortColumn({ row, onPick }: EffortColumnProps) {
   const { t } = useTranslation();
+  const label = useId();
   if (row === undefined) return null;
   return (
-    <Menu.Group
+    <div
       data-part="agent-efforts"
-      className="min-h-0 w-36 shrink-0 overflow-y-auto border-s border-line p-1"
+      className="flex min-h-0 w-36 shrink-0 flex-col border-s border-line p-1"
     >
-      <Menu.GroupLabel className={HEADING}>{t("composer.reasoning")}</Menu.GroupLabel>
-      {row === null ? (
-        <StatusItem words={t("composer.noEffort")} />
-      ) : (
-        <EffortLevels row={row} onPick={onPick} />
-      )}
-    </Menu.Group>
+      {/* As tall as the search box beside it, so their rules run along one line. */}
+      <p
+        id={label}
+        className="mx-2 mb-1 flex h-9 shrink-0 items-center border-b border-line-strong text-small text-ink-muted"
+      >
+        {t("composer.reasoning")}
+      </p>
+      <div className="min-h-0 overflow-y-auto">
+        {row === null ? (
+          <p className="flex h-8 items-center px-2 text-small text-ink-muted">
+            {t("composer.noEffort")}
+          </p>
+        ) : (
+          <EffortLevels row={row} label={label} onPick={onPick} />
+        )}
+      </div>
+    </div>
   );
 }
 
-const SEGMENT =
-  "flex h-6 max-w-full min-w-0 items-center gap-1 rounded-chip px-2 text-small text-ink-muted outline-none data-highlighted:text-ink data-checked:bg-accent-soft data-checked:text-accent-ink";
-
 /**
- * Standard and the speeds the picked model offers, side by side in the picker's foot. They are
- * items of the menu, not the shared choice group, so the menu's keys reach them.
+ * Keeps Tab in the picker, as a list keeps it in its search box, since the page behind is inert.
+ * Base UI traps it only in a popover with a close button, and T3 Code's picker has none.
  */
+export function wrapTab(event: KeyboardEvent<HTMLElement>): void {
+  if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+  const stops = [
+    ...event.currentTarget.querySelectorAll<HTMLElement>("input, button, [tabindex]"),
+  ].filter(
+    (stop) => stop.tabIndex >= 0 && !stop.matches(":disabled") && stop.getClientRects().length > 0,
+  );
+  const [first, last] = [stops[0], stops.at(-1)];
+  if (event.target !== (event.shiftKey ? first : last)) return;
+  event.preventDefault();
+  (event.shiftKey ? last : first)?.focus();
+}
+
+const SEGMENT = `flex h-6 max-w-full min-w-0 items-center gap-1 rounded-chip px-2 text-start text-small text-ink-muted outline-none hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-checked:bg-accent-soft aria-checked:text-accent-ink`;
+
+/** Standard and the speeds the picked model offers, side by side in the picker's foot. */
 export function SpeedSegments({
   row,
   onPick,
@@ -137,24 +204,25 @@ export function SpeedSegments({
   const { t } = useTranslation();
   const choices = useSpeedChoices(row);
   return (
-    <Menu.RadioGroup
+    <div
+      role="radiogroup"
       data-part="agent-speed"
       aria-label={t("composer.speed")}
-      value={row.selected}
-      onValueChange={picked((serviceTier) => onPick({ serviceTier }))}
       className="flex w-fit max-w-full flex-wrap gap-1"
     >
       {choices.map((choice) => (
-        <Menu.RadioItem
+        <button
           key={choice.value}
-          value={choice.value}
-          closeOnClick={false}
+          type="button"
+          role="radio"
+          aria-checked={choice.value === row.selected}
+          onClick={() => onPick({ serviceTier: choice.value })}
           className={SEGMENT}
         >
           {isFast(choice.value) ? <Icon icon={Zap} /> : null}
           <Words choice={choice} />
-        </Menu.RadioItem>
+        </button>
       ))}
-    </Menu.RadioGroup>
+    </div>
   );
 }
