@@ -352,9 +352,11 @@ void test("in Arabic the status menu opens in line with the feed's column", LIMI
     await openScreen(page, "workspace/saffron");
     await shown(page.locator("[data-part=rail]"));
     await page.locator("[data-part=status]").click();
-    await shown(page.getByRole("menu"));
+    await shown(page.locator("[data-part=picker]"));
     const starts = await page.evaluate(() => ({
-      menu: Math.round(document.querySelector("[role=menu]")?.getBoundingClientRect().right ?? -1),
+      menu: Math.round(
+        document.querySelector("[data-part=picker]")?.getBoundingClientRect().right ?? -1,
+      ),
       column: Math.round(
         document.querySelector("[data-part=feed] > ol > li")?.getBoundingClientRect().right ?? -2,
       ),

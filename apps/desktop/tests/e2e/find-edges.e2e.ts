@@ -219,7 +219,7 @@ void test(
 void test("the shortcut waits while a menu is open, wherever the focus is", LIMIT, async () => {
   await withFind("find-menu-focus", "workspace/tallbird", async (page) => {
     await page.locator("[data-part=agent] [data-part=status]").click();
-    await shown(page.getByRole("menuitemradio").first());
+    await shown(page.getByRole("option").first());
     // The press comes from outside the menu, as from a part that kept the focus.
     const taken = await page.evaluate(() => {
       const mac = navigator.platform.startsWith("Mac");

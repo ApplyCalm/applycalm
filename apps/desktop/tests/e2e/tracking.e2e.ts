@@ -36,7 +36,7 @@ async function recordOf(page: Page) {
 /** Moves the application `where` shows to `status` with its "Move to" menu. */
 async function moveTo(page: Page, where: string, say: Say, status: string) {
   await page.locator(`${where} [data-part="status"]`).click();
-  await page.getByRole("menuitemradio", { name: say(`status.${status}`) }).click();
+  await page.getByRole("option", { name: say(`status.${status}`) }).click();
 }
 
 /** Presses the record's Show the CV, and waits until its sheet is drawn or says it failed. */
@@ -125,10 +125,9 @@ for (const language of ["en", "ar"] as const) {
         await header.getByRole("button", { name: say("workspace.markApplied") }).click();
         const record = await recordOf(page);
         await shown(record.getByRole("heading", { name: JOB.role }));
-        assert.equal(
-          await record.locator('[data-part="status"]').textContent(),
-          `${say("workspace.status")}${say("status.applied")}`,
-        );
+        // The status names itself, and its words are the status it holds.
+        const status = record.getByRole("combobox", { name: say("workspace.status") });
+        assert.equal(await status.textContent(), say("status.applied"));
         const version = say("facts.cvVersion", { cv: isolated("Support"), version: figure(1) });
         await shown(record.getByText(version, { exact: true }).first());
         await shown(record.getByText("resume.pdf", { exact: true }));

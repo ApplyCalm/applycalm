@@ -66,6 +66,7 @@ export function EffortPicker({ row, onPick, disabled }: PickerProps<EffortRow>) 
   return (
     <ChoicePicker
       part="codex-effort-picker"
+      label={t("settings.providers.reasoningRow")}
       choices={choices}
       selected={row.selected}
       {...(row.selected === null ? { shown: unset } : {})}
@@ -77,10 +78,12 @@ export function EffortPicker({ row, onPick, disabled }: PickerProps<EffortRow>) 
 
 /** Standard, or a faster speed the model offers. */
 export function SpeedPicker({ row, onPick, disabled }: PickerProps<SpeedRow>) {
+  const { t } = useTranslation();
   const choices = useSpeedChoices(row);
   return (
     <ChoicePicker
       part="codex-speed-picker"
+      label={t("settings.providers.speedRow")}
       choices={choices}
       selected={row.selected}
       onPick={onPick}

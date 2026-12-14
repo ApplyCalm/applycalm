@@ -249,7 +249,7 @@ void test(
       const id = shownId(app.page);
       // A handoff leaves the application at work but not ready, so Move to, not Mark as applied.
       await app.page.locator('header [data-part="status"]').click();
-      await app.page.getByRole("menuitemradio", { name: say("status.archived") }).click();
+      await app.page.getByRole("option", { name: say("status.archived") }).click();
       assert.deepEqual(await untilHeldEnded(app.page, id), ["unsent"]);
       assert.equal(sent(), before);
     } finally {
@@ -276,7 +276,7 @@ void test(
       await siteCard(page, say, other);
       const archived = shownId(page);
       await page.locator('header [data-part="status"]').click();
-      await page.getByRole("menuitemradio", { name: say("status.archived") }).click();
+      await page.getByRole("option", { name: say("status.archived") }).click();
       const record = page.locator('section[data-part="record"]');
       await shown(record, { timeout: STEP_MS });
       await page.evaluate(() => {
@@ -296,7 +296,7 @@ void test(
         location.hash = `#applications/${application}`;
       }, archived);
       await record.locator('[data-part="status"]').click({ timeout: STEP_MS });
-      await page.getByRole("menuitemradio", { name: say("status.interview") }).click();
+      await page.getByRole("option", { name: say("status.interview") }).click();
       const moved = say("record.moved", { status: say("status.interview") });
       await shown(record.getByText(moved, { exact: true }), { timeout: STEP_MS });
       await openAgain(page, holding);

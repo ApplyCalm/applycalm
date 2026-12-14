@@ -524,6 +524,10 @@
     "next": "Next match",
     "close": "Close find"
   },
+  "picker": {
+    "search": "Search",
+    "none": "No matches"
+  },
   "rail": {
     "goTo": "Go to: {{text}}",
     "previous": "Previous turn",

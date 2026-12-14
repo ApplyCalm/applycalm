@@ -1,15 +1,8 @@
-import { Menu } from "@base-ui/react/menu";
-import {
-  Check,
-  ChevronDown,
-  CircleCheck,
-  FileCheck,
-  FilePen,
-  MessageCircleQuestion,
-} from "lucide-react";
+import { ChevronDown, CircleCheck, FileCheck, FilePen, MessageCircleQuestion } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Application, Status } from "../preview/model.ts";
-import { Button, Dot, FOCUS, Icon, SidebarButton } from "@applycalm/ui";
+import { Button, Dot, Icon, SearchPicker, SidebarButton } from "@applycalm/ui";
+import { pickerWords } from "../picker-words.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { PostingMark } from "../applications/PostingMark.tsx";
 import { useCvKeep } from "./cv-keep.ts";
@@ -27,52 +20,34 @@ interface StatusMenuProps {
 export function StatusMenu({ status, onMove }: StatusMenuProps) {
   const { t } = useTranslation();
   const mark = statusMark(status);
+  const choices = STATUSES.map((choice) => ({
+    value: choice,
+    label: statusWord(t, choice),
+    mark: <Icon icon={statusMark(choice).icon} className={statusMark(choice).tone} />,
+  }));
+  const move = (value: string) => {
+    const chosen = STATUSES.find((choice) => choice === value);
+    if (chosen !== undefined) onMove?.(chosen);
+  };
   return (
-    <Menu.Root>
-      <Menu.Trigger
-        data-part="status"
-        className={`-ms-2 inline-flex h-9 items-center gap-1.5 rounded-control px-2 text-body hover:bg-sunken ${FOCUS}`}
-      >
-        <span className="sr-only">{t("workspace.status")}</span>
-        <Icon icon={mark.icon} className={mark.tone} />
-        {statusWord(t, status)}
-        <Icon icon={ChevronDown} className="text-ink-muted" />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner side="bottom" align="start" className="z-30">
-          {/* In line with the header's words, so that its rows stand clear of the turn rail. */}
-          <Menu.Popup className="ms-2 mt-1 min-w-48 rounded-card border border-line bg-raised p-1 text-ink shadow-menu outline-none">
-            <Menu.Group>
-              <Menu.GroupLabel className="px-2 pt-2 pb-1 text-small text-ink-muted">
-                {t("workspace.moveTo")}
-              </Menu.GroupLabel>
-              <Menu.RadioGroup
-                value={status}
-                onValueChange={(value: unknown) => {
-                  const chosen = STATUSES.find((choice) => choice === value);
-                  if (chosen !== undefined) onMove?.(chosen);
-                }}
-              >
-                {STATUSES.map((choice) => (
-                  <Menu.RadioItem
-                    key={choice}
-                    value={choice}
-                    closeOnClick
-                    className="flex h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken"
-                  >
-                    <Icon icon={statusMark(choice).icon} className={statusMark(choice).tone} />
-                    <span className="flex-1">{statusWord(t, choice)}</span>
-                    <Menu.RadioItemIndicator>
-                      <Icon icon={Check} />
-                    </Menu.RadioItemIndicator>
-                  </Menu.RadioItem>
-                ))}
-              </Menu.RadioGroup>
-            </Menu.Group>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+    <SearchPicker
+      part="status"
+      label={t("workspace.status")}
+      triggerClass="-ms-2 inline-flex h-9 items-center gap-1.5 rounded-control px-2 text-body hover:bg-sunken"
+      trigger={
+        <>
+          <Icon icon={mark.icon} className={mark.tone} />
+          {statusWord(t, status)}
+          <Icon icon={ChevronDown} className="text-ink-muted" />
+        </>
+      }
+      groups={[{ label: t("workspace.moveTo"), choices, selected: status, onPick: move }]}
+      words={pickerWords(t)}
+      side="bottom"
+      align="start"
+      // In line with the header's words, so that its rows stand clear of the turn rail.
+      popupClass="ms-2 mt-1 min-w-48"
+    />
   );
 }
 

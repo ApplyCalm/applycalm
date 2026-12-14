@@ -8,6 +8,12 @@ export { CutText } from "./CutText.tsx";
 export { Dot } from "./Dot.tsx";
 export { Icon } from "./Icon.tsx";
 export { SearchField } from "./SearchField.tsx";
+export {
+  type PickerChoice,
+  type PickerGroup,
+  type PickerWords,
+  SearchPicker,
+} from "./SearchPicker.tsx";
 export { TextField } from "./TextField.tsx";
 export {
   type Dock,
