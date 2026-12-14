@@ -103,12 +103,16 @@ export async function follows(page: Page, earlier: string, later: string): Promi
 
 const readTask = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.String));
 
+/**
+ * The lines the app has finished writing to `file`. It appends each line with its end, so what
+ * follows the last end is a line it is still writing.
+ */
+const writtenLines = (file: string): string[] =>
+  readFileSync(file, "utf8").split("\n").slice(0, -1);
+
 /** Each task the fake harness was given in the app on `userData`, the first first. */
 export const toldTasks = (userData: string): string[] =>
-  readFileSync(fakeTasksFile(userData), "utf8")
-    .trimEnd()
-    .split("\n")
-    .map((line) => readTask(line));
+  writtenLines(fakeTasksFile(userData)).map((line) => readTask(line));
 
 /** The data of each task the fake harness was given in the app on `userData`, as JSON, the first first. */
 export const toldData = (userData: string): string[] =>
@@ -128,9 +132,7 @@ const readReply = Schema.decodeUnknownSync(
  * `userData`, the first first: the call's result, or undefined when the server refused the call.
  */
 export const heard = (userData: string, tool: string): unknown[] =>
-  readFileSync(fakeRepliesFile(userData), "utf8")
-    .trimEnd()
-    .split("\n")
+  writtenLines(fakeRepliesFile(userData))
     .map((line) => readReply(line))
     .filter((reply) => reply.tool === tool)
     .map((reply) => reply.reply.result);
