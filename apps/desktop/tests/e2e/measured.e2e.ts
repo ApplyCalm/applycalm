@@ -160,6 +160,22 @@ function plantChoices(): void {
   }
 }
 
+/** Two choices in one group of a list that takes several, and two current pages in one rail. */
+function plantCrowdedChoices(): void {
+  const choices = document.body.appendChild(document.createElement("div"));
+  Object.assign(choices, { role: "listbox", ariaMultiSelectable: "true", ariaLabel: "Wren list" });
+  const group = choices.appendChild(document.createElement("div"));
+  Object.assign(group, { role: "group", ariaLabel: "Wren group" });
+  const rail = document.body.appendChild(document.createElement("nav"));
+  Object.assign(rail, { ariaMultiSelectable: "true", ariaLabel: "Heron rail" });
+  for (const words of ["Orchard Lane", "Wrenfield"]) {
+    const choice = group.appendChild(document.createElement("div"));
+    Object.assign(choice, { role: "option", ariaSelected: "true", textContent: words });
+    const page = rail.appendChild(document.createElement("a"));
+    Object.assign(page, { href: "#", ariaCurrent: "page", textContent: words });
+  }
+}
+
 function plantFaults(): void {
   const pane = document.querySelector("[data-part=agent]") ?? document.body;
   const add = (tag: string, text: string) => {
@@ -226,6 +242,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
     await openScreen(app.page, "workspace");
     await app.page.evaluate(plantFaults);
     await app.page.evaluate(plantChoices);
+    await app.page.evaluate(plantCrowdedChoices);
     await app.page.evaluate(plantFaintFields);
     await app.page.evaluate(() => fetch("./missing.js").then(() => undefined));
     for (const name of layeredFields)
@@ -245,6 +262,8 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
       /^Starts at the far edge: bdi "بند عربي"/,
       /sits over|Over the product's name" sits/,
       /^More than one current entry/,
+      /^More than one current entry in Wren group$/,
+      /^More than one current entry in Heron rail$/,
       /has a contrast of/,
       /^Icons in 2 sizes: 14, 16 px/,
       /^Two fields labelled "Email"/,

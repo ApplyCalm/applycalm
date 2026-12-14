@@ -138,7 +138,7 @@ Each line is a fault that fails the pass:
 - Text under 12 px, or body text under 13 px.
 - More than one first-level heading, or a skipped heading level.
 - An icon-only control with no name. Two fields in one form with the same label.
-- More than one current entry in a menu, a tab row or a list that takes one choice. A list that lets several be chosen, as the person's menu with a choice in each group, may hold several.
+- More than one current entry in a navigation, a menu, a tab row, a list that takes one choice, or one group of a list that lets several be chosen. Such a list, as the person's menu with a choice in each group, may hold several across its groups. A navigation or a menu that says several may be chosen is still weighed, since ARIA gives neither that state.
 - Any finding of the accessibility scanner. The scanner skips an inert part, so the colours of the page behind an open dropdown are read a second time with the page made live for that reading (owner, Question 82).
 - A console error, or a request that fails.
 - On an Arabic page, an element that is not mirrored from its place on the English page, or a pointing icon that is not flipped. A marked part is mirrored when its start edge sits as far from the page's start as in English, within 1 px. A part at its row's end says so with `data-part-edge="end"` and is compared by its end edge, since its start edge follows the width of its words (owner, 2026-12-08).

@@ -120,11 +120,15 @@ export function structure(): Structure {
   const headings = [...document.querySelectorAll("h1, h2, h3, h4, h5, h6")]
     .filter((heading) => heading.checkVisibility())
     .map((heading) => Number(heading.tagName.slice(1)));
-  // A list that lets several be chosen, as the person's menu with a choice in each group, holds
-  // several current entries by design, whatever element draws it.
+  // A list that lets several be chosen, as the person's menu, holds several current entries by
+  // design, whatever element draws it, and one in each of its groups. A navigation or a menu that
+  // claims several is still weighed, since ARIA gives neither that state.
+  const several = "[role=listbox][aria-multiselectable=true]";
   const groups = [
-    ...document.querySelectorAll("nav, ul, [role=tablist], [role=menu], [role=listbox]"),
-  ].filter((group) => !group.matches("[aria-multiselectable=true]"));
+    ...document.querySelectorAll(
+      `nav, ul, [role=tablist], [role=menu], [role=listbox], ${several} [role=group]`,
+    ),
+  ].filter((group) => !group.matches(several));
   const current = "[aria-current]:not([aria-current=false]), [aria-selected=true]";
   const crowded = groups
     .filter((group) => group.checkVisibility() && group.querySelectorAll(current).length > 1)
