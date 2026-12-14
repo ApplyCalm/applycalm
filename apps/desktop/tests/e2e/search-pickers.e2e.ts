@@ -261,11 +261,12 @@ for (const language of ["en", "ar"] as const) {
         await pressLetter(page, two.charAt(1));
         await page.evaluate(() => dispatchEvent(new Event("frames-go")));
         await shownWhen(page, () => document.activeElement?.getAttribute("role") === "combobox");
-        assert.equal(
-          await (await searchOf(page, say)).inputValue(),
-          two,
-          `the keys were on ${keys}`,
-        );
+        const search = await searchOf(page, say);
+        assert.equal(await search.inputValue(), two, `the keys were on ${keys}`);
+        // Once the box has the letters, the page lets the keys reach it.
+        const third = say("status.interview").charAt(0);
+        await pressLetter(page, third);
+        assert.equal(await search.inputValue(), two + third);
       } finally {
         await app.close();
       }
