@@ -1,16 +1,8 @@
-import { type LucideIcon, SquarePen } from "lucide-react";
+import { SquarePen } from "lucide-react";
 import { type DOMAttributes, type DragEvent, type ReactNode, useId } from "react";
-import { FOCUS, IconButton } from "../Button.tsx";
+import { IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
-import { Icon } from "../Icon.tsx";
-
-/** One destination of the navigation, with its name in the person's language. */
-export interface NavigationItem {
-  readonly id: string;
-  readonly icon: LucideIcon;
-  readonly href: string;
-  readonly name: string;
-}
+import { ITEM, type Navigation, NavigationList } from "./NavigationList.tsx";
 
 /** One application in progress, as the sidebar lists it under Working on. */
 interface WorkingRow {
@@ -38,11 +30,7 @@ interface RowDrop {
 
 interface SidebarProps {
   readonly product: string;
-  readonly navigation: {
-    readonly name: string;
-    readonly items: readonly NavigationItem[];
-    readonly current: string;
-  };
+  readonly navigation: Navigation;
   readonly workingOn: {
     readonly title: string;
     readonly count: string;
@@ -66,32 +54,9 @@ interface SidebarProps {
   readonly onPick?: (() => void) | undefined;
 }
 
-const ITEM = `flex items-center gap-2 rounded-control px-2 ${FOCUS}`;
 // A row's hairline is its bottom border: clear it on the open row and on the row above it.
 const NO_LINE_BY_OPEN_ROW =
   "[&:has(>[aria-current=page])]:border-transparent [&:has(+li>[aria-current=page])]:border-transparent";
-
-function Destinations({ navigation, onPick }: Pick<SidebarProps, "navigation" | "onPick">) {
-  return (
-    <nav aria-label={navigation.name} className="px-2">
-      <ul className="flex flex-col gap-0.5">
-        {navigation.items.map((item) => (
-          <li key={item.id}>
-            <a
-              href={item.href}
-              onClick={onPick}
-              aria-current={item.id === navigation.current ? "page" : undefined}
-              className={`${ITEM} h-8 text-body text-ink hover:bg-line aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-ink`}
-            >
-              <Icon icon={item.icon} />
-              {item.name}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
 
 function Row({ row }: { readonly row: WorkingRow }) {
   return (
@@ -182,7 +147,7 @@ export function Sidebar(props: SidebarProps) {
         <span aria-hidden="true" className="brand-mark size-5 shrink-0" />
         <span className="text-heading font-medium">{product}</span>
       </div>
-      <Destinations navigation={navigation} onPick={onPick} />
+      <NavigationList navigation={navigation} onPick={onPick} />
       <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
       <div className="border-t border-line p-2">{person}</div>
     </div>

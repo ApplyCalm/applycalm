@@ -1,9 +1,10 @@
 import { ArrowLeft, ArrowRight, BookmarkPlus, RotateCw } from "lucide-react";
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, use, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, FOCUS, IconButton } from "@applycalm/ui";
 import { Schema } from "effect";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
+import { CoveredContext } from "../frame/covered.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
@@ -34,8 +35,9 @@ function usePlacement(
   onTrouble: () => void,
 ): void {
   const { away, onPlaced } = more;
+  const covered = use(CoveredContext);
   useEffect(() => {
-    if (away) return undefined;
+    if (away || covered) return undefined;
     const element = area.current;
     if (element === null) throw new Error("The page area is not on the page");
     const place = () => {
@@ -58,7 +60,7 @@ function usePlacement(
       removeEventListener("resize", place);
       window.applycalm.placeBrowser(null).catch(onTrouble);
     };
-  }, [area, away, onPlaced, onTrouble]);
+  }, [area, away, covered, onPlaced, onTrouble]);
 }
 
 interface AddressProps {
@@ -159,8 +161,14 @@ interface PlacedProps {
 function Placed({ more, onTrouble }: PlacedProps) {
   const area = useRef<HTMLDivElement>(null);
   usePlacement(area, more, onTrouble);
+  // Under a window the view hides, so the area is no longer the place a page shows.
+  const covered = use(CoveredContext);
   return (
-    <div ref={area} data-part="page" className="relative min-h-0 flex-1 bg-paper">
+    <div
+      ref={area}
+      data-part={covered ? undefined : "page"}
+      className="relative min-h-0 flex-1 bg-paper"
+    >
       {more.still === undefined ? null : (
         <img alt="" data-part="still" src={more.still} className="absolute inset-0 size-full" />
       )}

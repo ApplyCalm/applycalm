@@ -8,13 +8,17 @@ import { ImportPage } from "../cv-import/ImportPage.tsx";
 import type { ImportView } from "../cv-import/view.ts";
 import { Cvs } from "../cvs/Cvs.tsx";
 import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
+import { CoveredContext } from "../frame/covered.ts";
 import { NO_SAVES, ProfilePages } from "../profile/ProfilePages.tsx";
 import type { Listed, Profile as ProfileData } from "./model.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewWorkspace } from "../workspace/NewWorkspace.tsx";
 import { Workspace } from "../workspace/Workspace.tsx";
 import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data.ts";
-import { SettingsPage } from "../settings/SettingsPage.tsx";
+import { Sites } from "../settings/BrowserSettings.tsx";
+import { sectionInRoute } from "../settings/sections.ts";
+import { SettingsContent } from "../settings/SettingsContent.tsx";
+import { SettingsWindow } from "../settings/SettingsWindow.tsx";
 import { PreviewProviders } from "./PreviewProviders.tsx";
 import {
   EDITED_ENTRY,
@@ -31,6 +35,7 @@ import { previewCvsView } from "./data/cvs-view.ts";
 import { APPLICATIONS, NOW, PERSON, SETTLED, WORKING_ON } from "./data/index.ts";
 import { findKept } from "./data/others.ts";
 import { EMPTY_PROFILE, PROFILE } from "./data/profile.ts";
+import { SITES } from "./data/sites.ts";
 
 interface PreviewProps {
   readonly route: string;
@@ -152,6 +157,40 @@ function PreviewApplications({ route, path, state }: MadeUpProps) {
   );
 }
 
+const keep = (): void => undefined;
+
+/**
+ * Settings on made-up data, over the page of a new application. A first run's has no provider
+ * set up and no confirmed site.
+ */
+function PreviewSettings({ route, state, first }: PreviewProps & { readonly first: boolean }) {
+  const behind = first ? "first" : "workspace/new";
+  const section = sectionInRoute(route);
+  const sites = <Sites view={{ sites: first ? [] : SITES }} onRevoke={keep} revokeFailed={false} />;
+  return (
+    <>
+      <CoveredContext value>
+        <NewWorkspace route={behind} state={state} />
+      </CoveredContext>
+      <SettingsWindow
+        route={route}
+        section={section}
+        setAside={undefined}
+        onClose={() => {
+          location.hash = `#preview/${behind}`;
+        }}
+      >
+        <SettingsContent
+          section={section}
+          state={state}
+          providers={<PreviewProviders route={route} first={first} />}
+          sites={sites}
+        />
+      </SettingsWindow>
+    </>
+  );
+}
+
 function MadeUpPage({ route, path, state }: MadeUpProps) {
   const [page, id, part] = path;
   if (page === "cv" && id === "import") {
@@ -172,20 +211,14 @@ function MadeUpPage({ route, path, state }: MadeUpProps) {
   if (page === "profile") return <ProfilePage route={route} state={state} profile={PROFILE} />;
   if (page === "answers") return <PreviewAnswers route={route} path={path} state={state} />;
   if (page === "cv") return <PreviewCvs route={route} id={id} state={state} />;
-  if (page === "settings") {
-    const providers = <PreviewProviders route={route} first={false} />;
-    return <SettingsPage route={route} state={state} setAside={undefined} providers={providers} />;
-  }
+  if (page === "settings") return <PreviewSettings route={route} state={state} first={false} />;
   return <NotDrawn route={route} current="workspace" state={state} />;
 }
 
 /** A first run: no application and no profile yet. */
 function FirstRun({ route, state }: PreviewProps) {
   const id = route.split("/")[1];
-  if (id === "settings") {
-    const providers = <PreviewProviders route={route} first />;
-    return <SettingsPage route={route} state={state} setAside={undefined} providers={providers} />;
-  }
+  if (id === "settings") return <PreviewSettings route={route} state={state} first />;
   if (id === "profile") return <ProfilePage route={route} state={state} profile={EMPTY_PROFILE} />;
   if (id === "cv") return <PreviewCvs route={route} id="empty" state={state} />;
   if (id === "applications")

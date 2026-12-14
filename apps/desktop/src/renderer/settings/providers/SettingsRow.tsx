@@ -1,20 +1,23 @@
 import { type ReactNode, useId } from "react";
 
 interface SettingsRowProps {
-  readonly title: string;
+  readonly title: ReactNode;
   readonly description?: ReactNode;
   /** The row's buttons or picker, at the end of the row, or under the words when it is narrow. */
   readonly control?: ReactNode;
   /** A field or a line that needs the row's whole width, under its words. */
   readonly children?: ReactNode;
   readonly part?: string;
+  /** Its title's level: a row of a section's group is under the section's own heading. */
+  readonly heading?: "h3" | "h4";
 }
 
 /**
  * One setting: its name and what it does at the start, its control at the end, as T3 Code's rows.
  * Under 32 rem the control drops under the words.
  */
-export function SettingsRow({ title, description, control, children, part }: SettingsRowProps) {
+export function SettingsRow(props: SettingsRowProps) {
+  const { title, description, control, children, part, heading: Title = "h4" } = props;
   const heading = useId();
   return (
     <div
@@ -25,9 +28,9 @@ export function SettingsRow({ title, description, control, children, part }: Set
     >
       <div className="flex flex-col gap-3 @min-[32rem]/row:grid @min-[32rem]/row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/row:items-center @min-[32rem]/row:gap-8">
         <div className="flex min-w-0 flex-col gap-1">
-          <h4 id={heading} className="text-body font-medium text-ink">
+          <Title id={heading} className="text-body font-medium text-ink">
             {title}
-          </h4>
+          </Title>
           {description === undefined ? null : (
             <div className="text-small text-ink-muted">{description}</div>
           )}

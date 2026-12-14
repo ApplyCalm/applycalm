@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
+import type { Section } from "../../src/renderer/settings/sections.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import {
   freshFolder,
@@ -20,11 +21,15 @@ import {
 } from "./app.ts";
 import { CALLS } from "./bridge-calls.ts";
 
-/** Starts the app and opens its Settings page, closing the app when that fails. */
-async function startOnSettings(userData: string, settings?: Settings): Promise<RunningApp> {
+/** Starts the app and opens a section of Settings, General at first, closing the app on failure. */
+async function startOnSettings(
+  userData: string,
+  settings?: Settings,
+  section: Section = "general",
+): Promise<RunningApp> {
   const app = await startApp(userData, settings);
   try {
-    await openSettings(app.page);
+    await openSettings(app.page, section);
   } catch (error) {
     await app.close();
     throw error;
@@ -67,7 +72,7 @@ void test(
 );
 
 void test("the browser's pages start on the app's own look, of three", LIMIT, async () => {
-  const app = await startOnSettings(freshFolder("browser-look-names"), ENGLISH);
+  const app = await startOnSettings(freshFolder("browser-look-names"), ENGLISH, "browser");
   try {
     const names = await radios(app.page, "Pages in the browser").allInnerTexts();
     assert.deepEqual(names, ["Light", "Dark", "Same as the app"]);
@@ -130,7 +135,7 @@ void test("two choices made before the first is saved are both kept", LIMIT, asy
   try {
     // Both clicks land in one task, so the second comes before the first save returns.
     await app.page.evaluate(() => {
-      // The Dark of the second group, the app's appearance: the browser's pages have one too.
+      // The Dark of the second group, the app's appearance.
       const appearance = document.querySelectorAll("[role=radiogroup]")[1];
       for (const radio of document.querySelectorAll<HTMLElement>("[role=radio]")) {
         const dark = radio.textContent === "Dark" && appearance?.contains(radio) === true;
@@ -267,6 +272,7 @@ void test("the page can load its own address again", LIMIT, async () => {
 const LIVE_SETTINGS_CASES = [
   [
     "en",
+    ["Settings sections", "Providers", "Your data"],
     "Copy diagnostics",
     "Diagnostics copied.",
     "Confirmed employer sites",
@@ -277,6 +283,7 @@ const LIVE_SETTINGS_CASES = [
   ],
   [
     "ar",
+    ["أقسام الإعدادات", "المزوّدون", "بياناتك"],
     "نسخ معلومات التشخيص",
     "نُسخت معلومات التشخيص.",
     "مواقع أصحاب العمل المؤكَّدة",
@@ -293,6 +300,7 @@ void test(
   async () => {
     for (const [
       language,
+      [sections, providers, data],
       copyLabel,
       copiedText,
       sitesHeading,
@@ -302,9 +310,12 @@ void test(
       resetLabel,
     ] of LIVE_SETTINGS_CASES) {
       const folder = freshFolder(`settings-live-${language}`);
-      const app = await startOnSettings(folder, { language, appearance: "light" });
+      const app = await startOnSettings(folder, { language, appearance: "light" }, "browser");
+      const section = (name: string) =>
+        app.page.getByRole("navigation", { name: sections }).getByRole("link", { name });
       try {
         await shown(app.page.getByRole("heading", { name: sitesHeading }));
+        await section(providers).click();
         await shown(app.page.getByRole("button", { name: testLabel }));
         await app.page.getByRole("textbox", { name: pathLabel }).fill("/nonexistent/made-up/codex");
         await app.page.getByRole("button", { name: saveLabel }).click();
@@ -317,6 +328,7 @@ void test(
           codexPath: "/nonexistent/made-up/codex",
         });
         await resetButton.click();
+        await section(data).click();
         const copyButton = app.page.getByRole("button", { name: copyLabel });
         await shown(copyButton);
         await copyButton.click();

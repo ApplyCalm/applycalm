@@ -1,0 +1,49 @@
+import type { LucideIcon } from "lucide-react";
+import { FOCUS } from "../Button.tsx";
+import { Icon } from "../Icon.tsx";
+
+/** One destination of the navigation, with its name in the person's language. */
+export interface NavigationItem {
+  readonly id: string;
+  readonly icon: LucideIcon;
+  readonly href: string;
+  readonly name: string;
+}
+
+export interface Navigation {
+  readonly name: string;
+  readonly items: readonly NavigationItem[];
+  /** The id of the item whose page shows. */
+  readonly current: string;
+}
+
+export const ITEM = `flex items-center gap-2 rounded-control px-2 ${FOCUS}`;
+
+interface NavigationListProps {
+  readonly navigation: Navigation;
+  /** Called when the person picks an item, so the sidebar shown over the panes can hide. */
+  readonly onPick?: (() => void) | undefined;
+}
+
+/** A list of places to go, one of them current, as T3 Code's sidebar and its Settings list. */
+export function NavigationList({ navigation, onPick }: NavigationListProps) {
+  return (
+    <nav aria-label={navigation.name} className="px-2">
+      <ul className="flex flex-col gap-0.5">
+        {navigation.items.map((item) => (
+          <li key={item.id}>
+            <a
+              href={item.href}
+              onClick={onPick}
+              aria-current={item.id === navigation.current ? "page" : undefined}
+              className={`${ITEM} h-8 text-body text-ink hover:bg-line aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-ink`}
+            >
+              <Icon icon={item.icon} />
+              {item.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

@@ -1,7 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { Icon, IconButton } from "@applycalm/ui";
 import type { ProviderId } from "../../../shared/providers.ts";
 import { useFrameData } from "../../frame/frame-data.ts";
 import { type ProviderStatus, providerName, STATUS_MARKS, statusWord } from "./provider-words.ts";
@@ -16,6 +16,9 @@ export interface ProviderRow {
 
 /** The row's own key: the account's id, or the provider's. */
 export const rowKey = (row: ProviderRow) => row.account?.id ?? row.id;
+
+// The rows run to the card's edge, which clips a ring drawn outside them.
+const RING = "outline-accent focus-visible:outline-2 focus-visible:-outline-offset-2";
 
 export function StatusLine({ status }: { readonly status: ProviderStatus }) {
   const { t } = useTranslation();
@@ -53,7 +56,7 @@ function Row({ row, selected }: { readonly row: ProviderRow; readonly selected: 
     <a
       href={`${base}settings/${place}`}
       aria-current={selected ? "true" : undefined}
-      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-line ${FOCUS}`}
+      className={`flex h-14 items-center gap-3 px-4 hover:bg-sunken aria-[current=true]:bg-line ${RING}`}
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-3">
@@ -92,7 +95,7 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
       data-part="providers"
       className="@container/providers flex w-full max-w-4xl flex-col gap-3"
     >
-      <div className="flex min-h-8 items-center justify-between gap-4">
+      <div className="flex min-h-8 items-center justify-between gap-4 px-4">
         <h2 id={heading} className="text-heading font-medium text-ink">
           {t("settings.providers.title")}
         </h2>
@@ -109,7 +112,7 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
       <div className="flex flex-col overflow-hidden rounded-card border border-line bg-raised @min-[48rem]/providers:flex-row">
         <ul
           aria-label={t("settings.providers.listLabel")}
-          className="flex shrink-0 flex-col gap-0.5 border-b border-line p-2 @min-[48rem]/providers:w-64 @min-[48rem]/providers:border-e @min-[48rem]/providers:border-b-0"
+          className="flex shrink-0 flex-col divide-y divide-line border-b border-line @min-[48rem]/providers:w-64 @min-[48rem]/providers:border-e @min-[48rem]/providers:border-b-0"
         >
           {props.rows.map((row) => (
             <li key={rowKey(row)}>

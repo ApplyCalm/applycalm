@@ -50,8 +50,9 @@ for (const language of ["en", "ar"] as const) {
         );
         await openScreen(app.page, "first/answers");
         await shown(app.page.getByText(words.noAnswers, { exact: true }));
-        await openScreen(app.page, "first/settings");
-        assert.equal(await app.page.locator("h1").textContent(), words.settings);
+        // Settings opens as a window over the first run's page, and General holds the language.
+        await openScreen(app.page, "first/settings/general");
+        await shown(app.page.getByRole("dialog", { name: words.settings }));
         assert.equal(await app.page.getByRole("radiogroup", { name: words.language }).count(), 1);
       } finally {
         await app.close();

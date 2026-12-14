@@ -5,15 +5,19 @@ import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
+import { CoveredContext } from "./frame/covered.ts";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { useErrors } from "./frame/use-errors.ts";
 import { usePerson } from "./frame/use-person.ts";
 import { useWorkingOn } from "./frame/use-working-on.ts";
 import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
-import { SettingsPage } from "./settings/SettingsPage.tsx";
+import { LiveSites } from "./settings/BrowserSettings.tsx";
 import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
 import { providerInRoute } from "./settings/providers/provider-route.ts";
+import { isSettings, sectionInRoute } from "./settings/sections.ts";
+import { SettingsContent } from "./settings/SettingsContent.tsx";
+import { SettingsWindow } from "./settings/SettingsWindow.tsx";
 import { type SettingsState, useSettings } from "./use-settings.ts";
 import { LiveWorkspace } from "./workspace/LiveWorkspace.tsx";
 import { NewWorkspace } from "./workspace/NewWorkspace.tsx";
@@ -39,16 +43,32 @@ interface PageProps {
   readonly setAside: string | undefined;
 }
 
+/** Settings over the page that opened it, which Close goes back to. */
+function LiveSettings({ route, state, setAside, back }: PageProps & { readonly back: string }) {
+  const { id, rest } = providerInRoute(route);
+  const account = id === "codex" ? rest[0] : undefined;
+  const section = sectionInRoute(route);
+  return (
+    <SettingsWindow
+      route={route}
+      section={section}
+      setAside={setAside}
+      onClose={() => {
+        location.hash = back;
+      }}
+    >
+      <SettingsContent
+        section={section}
+        state={state}
+        providers={<LiveProviders state={state} selected={id} selectedAccount={account} />}
+        sites={<LiveSites />}
+      />
+    </SettingsWindow>
+  );
+}
+
 /** The app's own pages. It opens on a new application (DESIGN.md). */
-function AppPage({ route, state, setAside }: PageProps) {
-  if (route === "settings" || route.startsWith("settings/")) {
-    const { id, rest } = providerInRoute(route);
-    const account = id === "codex" ? rest[0] : undefined;
-    const providers = <LiveProviders state={state} selected={id} selectedAccount={account} />;
-    return (
-      <SettingsPage route={route} state={state} setAside={setAside} providers={providers} live />
-    );
-  }
+function AppPage({ route, state }: Omit<PageProps, "setAside">) {
   if (route === "cv/import") return <ImportScreen route={route} state={state} />;
   if (route === "applications" || route.startsWith("applications/"))
     return <ApplicationsScreen route={route} state={state} />;
@@ -85,13 +105,21 @@ function LiveFrame({ children }: { readonly children: ReactNode }) {
 export function Root({ initial, setAside }: RootProps) {
   const state = useSettings(initial);
   const [route, setRoute] = useState(currentRoute);
+  // The page Settings opened over, which stays drawn behind it.
+  const [behind, setBehind] = useState(() => (isSettings(currentRoute()) ? "" : currentRoute()));
   useEffect(() => {
-    const follow = () => setRoute(currentRoute());
+    const follow = () => {
+      const next = currentRoute();
+      setRoute(next);
+      if (!isSettings(next)) setBehind(next);
+    };
     addEventListener("hashchange", follow);
     return () => removeEventListener("hashchange", follow);
   }, []);
+  const settings = isSettings(route);
+  const page = settings ? behind : route;
   // Files dropped on a row wait for the page they open, and go once the page shows another.
-  useEffect(() => forgetDroppedBut(openedIn(route)), [route]);
+  useEffect(() => forgetDroppedBut(openedIn(page)), [page]);
   const preview = `#${route}`.startsWith(PREVIEW);
   return (
     <DirectionProvider direction={directionOf(state.settings.language)}>
@@ -99,7 +127,12 @@ export function Root({ initial, setAside }: RootProps) {
         <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
       ) : (
         <LiveFrame>
-          <AppPage route={route} state={state} setAside={setAside} />
+          <CoveredContext value={settings}>
+            <AppPage route={page} state={state} />
+          </CoveredContext>
+          {settings ? (
+            <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
+          ) : null}
         </LiveFrame>
       )}
     </DirectionProvider>
