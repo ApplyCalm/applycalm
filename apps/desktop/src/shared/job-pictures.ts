@@ -58,13 +58,13 @@ export const PictureAskSchema = Schema.Struct({
 export type PictureAsk = typeof PictureAskSchema.Type;
 
 /**
- * The picture of the form a fill run handed over as ready to submit, by the run and the place of
- * its handoff in the run's events, as the ready card names it.
+ * The picture of the form a fill run handed over as ready to submit, by the run and how many
+ * handoffs came before it there, as the ready card names it.
  */
 export const FormPictureAskSchema = Schema.Struct({
   application: ApplicationIdSchema,
   run: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
-  event: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  handoff: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 });
 export type FormPictureAsk = typeof FormPictureAskSchema.Type;
 

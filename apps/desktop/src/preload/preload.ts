@@ -55,7 +55,7 @@ const bridge: ApplyCalmBridge = {
   closeTab: (index) => done(CHANNELS.closeTab, index),
   setTabLook: (look) => done(CHANNELS.setTabLook, look),
   pictureTab: async () => parsePicture(await ipcRenderer.invoke(CHANNELS.pictureTab)) ?? undefined,
-  reviewForm: () => done(CHANNELS.reviewForm),
+  reviewForm: (application) => answeredTrue(CHANNELS.reviewForm, application),
   onTabState: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseTabState(raw));
     ipcRenderer.on(CHANNELS.tabState, receive);

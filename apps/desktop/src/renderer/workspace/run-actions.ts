@@ -19,8 +19,11 @@ export interface RunActions {
   readonly answerChoice: (number: number, choice: "yes" | "no", save: boolean) => Promise<void>;
   /** The person's Mark as applied or "Move to". */
   readonly move: (status: Status) => void;
-  /** Review the form on the ready card: the form's tab comes on show and takes the keys. */
-  readonly reviewForm: () => void;
+  /**
+   * Review the form on the ready card: the form's tab comes on show and takes the keys. Gives
+   * false when the first tab holds no form of this application, as after the app started again.
+   */
+  readonly reviewForm: () => Promise<boolean>;
   /** Send it on the line of the form `form` the guard held (ARCHITECTURE §4.4). */
   readonly sendHeldForm: (form: string) => void;
   /** Reveals the saved tailored CV file in the system file manager. */
@@ -29,8 +32,8 @@ export interface RunActions {
   readonly openEmailDraft?: () => Promise<OpenEmailResult>;
   /** Picture `id` of a message, as an address the feed draws, or null when its file is gone. */
   readonly picture?: (id: number) => Promise<string | null>;
-  /** The picture of the form run `run` handed over at its event `event`, or null while none is kept. */
-  readonly formPicture?: (run: number, event: number) => Promise<string | null>;
+  /** The picture of the form run `run` handed over at its handoff `handoff`, or null when none is kept. */
+  readonly formPicture?: (run: number, handoff: number) => Promise<string | null>;
 }
 
 export const RunActionsContext = createContext<RunActions | undefined>(undefined);

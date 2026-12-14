@@ -534,7 +534,7 @@ Stored in Electron's app data folder, beside `settings.json`, as the owner chose
 ├── attachments/
 │   └── 12/                          # The pictures of application 12, outside its folder, so the upload tool takes none
 │       ├── 1.png                    # A picture the person attached to a message, named by its id
-│       └── form-3-7.png             # The form as fill run 3 handed it over at its event 7, for the ready card
+│       └── form-3-1.png             # The form as fill run 3 handed it over at its second handoff, for the ready card
 └── applications/
     └── 2026-11-30-example-co-role/
         ├── job.md                   # Archived job description, after the company and role as JSON, as the owner chose on 2026-12-02
@@ -543,7 +543,7 @@ Stored in Electron's app data folder, beside `settings.json`, as the owner chose
         └── answers.json             # Every answer entered
 ```
 
-When a fill run hands the form over as ready to submit, the app takes a picture of the form's tab, the summary's screenshot of [PRD](./PRD.md) Journey B step 8. It keeps it beside the message pictures, and for the same reason: it may show what the person typed, and the upload tool takes no file from there. Only the person reads the file. A picture taken after the tab left the form, or closed, is not kept. The job view lists the pictures kept, and the ready card asks for its own through `job:form-picture`, by the run and the handoff's place in its events. It is given a data address, never a path. Claude added it on 2026-12-14 (PROGRESS, Questions 68).
+When a fill run hands the form over as ready to submit, the app takes a picture of the form's tab, the summary's screenshot of [PRD](./PRD.md) Journey B step 8. It keeps it beside the message pictures, and for the same reason: it may show what the person typed, and the upload tool takes no file from there. Only the person reads the file. The picture is taken first, so it shows the form as it was handed over. One taken after the tab left the form, or closed, or of a page off the sites the person confirmed, is not kept. It is written to a `.part` file and then renamed, so no listing finds half a picture. The job view lists the pictures kept, and the ready card asks for its own through `job:form-picture`, by the run and how many handoffs came before its own in the run, a count that holds when a held form's notes leave the run. It is given a data address, never a path. Review the form shows the first tab only while a turn of this application has it, and otherwise the card says the form is no longer open. Claude added it on 2026-12-14 (PROGRESS, Questions 68).
 
 ### 6.2 Tables
 

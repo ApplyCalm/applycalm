@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRunActions } from "./run-actions.ts";
 
-/** Where the picture is kept: the fill run, and its handoff's place in the run's events. */
+/** Where the picture is kept: the fill run, and how many handoffs came before its own in the run. */
 export interface FormPictureAt {
   readonly run: number;
-  readonly event: number;
+  readonly handoff: number;
 }
 
 interface Shown {
@@ -21,20 +21,20 @@ function useKept(at: FormPictureAt | undefined): string | undefined {
   const ask = useRunActions()?.formPicture;
   const [shown, setShown] = useState<Shown>();
   const run = at?.run;
-  const event = at?.event;
-  const key = `${run}-${event}`;
+  const handoff = at?.handoff;
+  const key = `${run}-${handoff}`;
   useEffect(() => {
-    if (ask === undefined || run === undefined || event === undefined) return undefined;
+    if (ask === undefined || run === undefined || handoff === undefined) return undefined;
     let live = true;
     const read = async () => {
-      const address = await ask(run, event);
+      const address = await ask(run, handoff);
       if (live && address !== null) setShown({ key, address });
     };
     void read();
     return () => {
       live = false;
     };
-  }, [ask, run, event, key]);
+  }, [ask, run, handoff, key]);
   return shown?.key === key ? shown.address : undefined;
 }
 

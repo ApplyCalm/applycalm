@@ -382,6 +382,8 @@ export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const actions = useRunActions();
+  const [notOpen, setNotOpen] = useState(false);
+  const review = () => void actions?.reviewForm().then((shown) => setNotOpen(!shown));
   const facts = [
     { key: "filled", name: t("ready.filled"), value: count(item.filled, language) },
     { key: "profile", name: t("ready.fromProfile"), value: count(item.fromProfile, language) },
@@ -405,14 +407,29 @@ export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
               </Fragment>
             ))}
           </dl>
-          <p className="mt-3 text-small text-ink-muted">{t("ready.attached")}</p>
-          <CutText text={item.file} className="block text-small" />
+          {item.file === undefined ? null : (
+            <>
+              <p className="mt-3 text-small text-ink-muted">{t("ready.attached")}</p>
+              <CutText text={item.file} className="block text-small" />
+            </>
+          )}
         </div>
         <FormPicture at={item.picture} />
       </div>
-      <Button kind="main" icon={ScanSearch} className="mt-4" onClick={actions?.reviewForm}>
+      {/* Only the card of the form that waits now leads: an older one is a record of the run. */}
+      <Button
+        kind={item.waits ? "main" : "quiet"}
+        icon={ScanSearch}
+        className="mt-4"
+        onClick={review}
+      >
         {t("ready.review")}
       </Button>
+      {notOpen ? (
+        <p role="status" className="mt-2 text-small text-ink-muted">
+          {t("ready.notOpen")}
+        </p>
+      ) : null}
     </article>
   );
 }

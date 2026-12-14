@@ -79,16 +79,14 @@ const actionsFor = (application: string, address: PageAddress): RunActions => ({
   move: (status) => {
     void moved(application, status, address);
   },
-  reviewForm: () => {
-    void window.applycalm.reviewForm();
-  },
+  reviewForm: () => window.applycalm.reviewForm(application),
   sendHeldForm: (form) => {
     void window.applycalm.sendHeldForm({ application, form });
   },
   showCvFile: () => window.applycalm.showCvFile(application),
   openEmailDraft: () => window.applycalm.openEmailDraft(application),
   picture: (id) => window.applycalm.jobPicture({ application, picture: id }),
-  formPicture: (run, event) => window.applycalm.formPicture({ application, run, event }),
+  formPicture: (run, handoff) => window.applycalm.formPicture({ application, run, handoff }),
 });
 
 /**

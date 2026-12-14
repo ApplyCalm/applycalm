@@ -66,9 +66,9 @@ export async function pictureAddress(
 /** The picture of the form the page asked for as an address it draws, or null when none was kept. */
 export async function formPictureAddress(
   folder: string,
-  { application, run, event }: FormPictureAsk,
+  { application, run, handoff }: FormPictureAsk,
 ): Promise<string | null> {
-  const bytes = await formPictureBytes(folder, { application: Number(application), run, event });
+  const bytes = await formPictureBytes(folder, { application: Number(application), run, handoff });
   if (bytes === null) return null;
   return `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`;
 }

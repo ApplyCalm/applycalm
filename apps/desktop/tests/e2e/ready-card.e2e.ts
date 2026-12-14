@@ -9,7 +9,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { startFormServer } from "../forms/server.ts";
 import type { Locator, Page } from "playwright-core";
-import { LIMIT, shown, shownWhen, startApp, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, type RunningApp, shown, shownWhen, startApp, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import {
   browserBar,
@@ -17,6 +17,7 @@ import {
   read,
   tabPage,
   toFill,
+  together,
   turnsIn,
   type,
   untilEnded,
@@ -70,7 +71,7 @@ for (const language of ["en", "ar"] as const) {
         const ready = page.locator("article").filter({ hasText: say("ready.filled") });
         await shown(ready, { timeout: STEP_MS });
         await untilEnded(page, "ended");
-        await checkPicture(ready, say);
+        await checkPicture(ready, say, await formSize(app));
         // The person opened another page, so the form's tab is not on show.
         await tabPage(app, FORM).evaluate(() => window.open("/account") !== null);
         const onShow = (title: string) =>
@@ -79,6 +80,7 @@ for (const language of ["en", "ar"] as const) {
         const review = ready.getByRole("button", { name: say("ready.review") });
         await review.click();
         await shown(onShow("Job Application for Support Engineer at Orchard Lane"));
+        assert.equal(await ready.getByRole("status").count(), 0);
         assert.equal(await review.evaluate((button) => button.matches(".bg-accent")), true);
         const header = page.locator("header");
         await shown(header.getByRole("button", { name: say("workspace.markApplied") }));
@@ -102,16 +104,27 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
-/** The ready card's picture: a picture the page drew from the form's tab, not a drawing. */
-async function checkPicture(ready: Locator, say: Say): Promise<void> {
+/** The size in device pixels of the form's tab as it shows the form, which its picture has. */
+const formSize = (app: RunningApp) =>
+  tabPage(app, FORM).evaluate(() =>
+    [innerWidth, innerHeight].map((side) => Math.round(side * devicePixelRatio)).join("x"),
+  );
+
+/**
+ * The ready card's picture: one the page drew of the form's tab, at the tab's size, not a drawing
+ * or a picture of the app's own window. Gives the picture's address, to find it again.
+ */
+async function checkPicture(ready: Locator, say: Say, size: string): Promise<string> {
   const picture = ready.getByRole("img", { name: say("ready.picture") });
   await shown(picture, { timeout: STEP_MS });
   const drawn = await picture.evaluate(async (image) => {
-    if (!(image instanceof HTMLImageElement)) return "not a picture";
+    if (!(image instanceof HTMLImageElement)) return { src: "", size: "not a picture" };
     await image.decode();
-    return `${image.src.slice(0, 22)} ${image.naturalWidth > 0}`;
+    return { src: image.src, size: `${image.naturalWidth}x${image.naturalHeight}` };
   });
-  assert.equal(drawn, "data:image/png;base64, true");
+  assert.equal(drawn.src.slice(0, 22), "data:image/png;base64,");
+  assert.equal(drawn.size, size);
+  return drawn.src;
 }
 
 /** The PNG files in the folder of every application, any of which an upload may send. */
@@ -141,11 +154,14 @@ void test(
     const say = messagesOf("en");
     const card = (page: Page) => page.locator("article").filter({ hasText: say("ready.filled") });
     let id = "";
+    let size = "";
+    let kept = "";
     try {
       await toFill(app.page, say, FORM);
       await shown(card(app.page), { timeout: STEP_MS });
       await untilEnded(app.page, "ended");
-      await checkPicture(card(app.page), say);
+      size = await formSize(app);
+      kept = await checkPicture(card(app.page), say, size);
       id = shownId(app.page);
     } finally {
       await app.close();
@@ -154,9 +170,59 @@ void test(
     const again = await startApp(app.userData, { language: "en", appearance: "light" });
     try {
       await openAgain(again.page, id);
-      await checkPicture(card(again.page), say);
+      assert.equal(await checkPicture(card(again.page), say, size), kept);
+      // The person opens the form again by its address, so the tab shows a page no turn of this
+      // application has read since the app started again: the card does not call it this form.
+      const field = again.page.getByRole("textbox", { name: say("browser.address") });
+      await field.fill(FORM);
+      await field.press("Enter");
+      const form = "Job Application for Support Engineer at Orchard Lane";
+      await shown(browserBar(again.page).locator("[aria-current=true]", { hasText: form }));
+      await card(again.page)
+        .getByRole("button", { name: say("ready.review") })
+        .click();
+      await shown(
+        card(again.page)
+          .getByRole("status")
+          .filter({ hasText: say("ready.notOpen") }),
+      );
     } finally {
       await again.close();
+    }
+  },
+);
+
+void test(
+  "two forms handed over as ready at once each keep their own picture, and only the last one leads",
+  LIMIT,
+  async () => {
+    const both = {
+      calls: [
+        read,
+        type("First name *", "Rana"),
+        upload("Resume/CV *", "resume.pdf"),
+        together(
+          handoff("ready_to_submit", "I filled your name. Read the form."),
+          handoff("ready_to_submit", "I attached your CV as well. Read the form."),
+        ),
+      ],
+    };
+    const app = await appWith("ready-two", "en", turnsIn("en", FORM, [both]));
+    const say = messagesOf("en");
+    try {
+      await toFill(app.page, say, FORM);
+      const cards = app.page.locator("article").filter({ hasText: say("ready.filled") });
+      await shown(cards.nth(1), { timeout: STEP_MS });
+      await untilEnded(app.page, "ended");
+      const size = await formSize(app);
+      for (const index of [0, 1]) await checkPicture(cards.nth(index), say, size);
+      const reviews = cards.getByRole("button", { name: say("ready.review") });
+      const leads = await reviews.evaluateAll((buttons) =>
+        buttons.map((button) => button.matches(".bg-accent")),
+      );
+      assert.deepEqual(leads, [false, true]);
+    } finally {
+      await app.close();
     }
   },
 );

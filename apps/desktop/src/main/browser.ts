@@ -8,6 +8,7 @@ import {
   type PlaceDownload,
   type TabState,
 } from "@applycalm/browser-engine/tab";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { BrowserWindow, WebContents } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -20,6 +21,7 @@ import {
   TabIndexSchema,
   toWindowPixels,
 } from "../shared/browser.ts";
+import { ApplicationIdSchema } from "../shared/job.ts";
 import { handle } from "./ipc.ts";
 
 export interface BrowserOptions {
@@ -106,11 +108,13 @@ export function serveBrowser(window: BrowserWindow, served: BrowserOptions): Ser
   });
   // Review the form gives the keys to the page as T3 Code's preview takes them (Manager.ts). On
   // macOS Electron brings the window forward with them, so a window the person is not in keeps
-  // its place: their press in it would have brought it forward already.
-  handle(window, CHANNELS.reviewForm, Schema.Undefined, () => {
-    if (tab === undefined) return;
+  // its place. The first tab is shared, so it is shown only while a turn of this application has it.
+  handle(window, CHANNELS.reviewForm, ApplicationIdSchema, (application) => {
+    if (tab === undefined || tab.page.isDestroyed()) return false;
+    if (tabOwners.ownerOf(tab.page.id) !== Number(application)) return false;
     tab.show(0);
     if (window.isFocused() && !tab.page.isFocused()) tab.page.focus();
+    return true;
   });
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   // Nothing waits for the tellings: a tab whose renderer crashed is told when its next one comes.

@@ -141,5 +141,16 @@ void test("the ready card counts the fields filled from a saved answer and from 
     fromSaved: 1,
     answered: 1,
     file: "resume.pdf",
+    waits: true,
   });
+});
+
+// Found by the council on #209: a ready card's Review the form leads only while the form waits on
+// it, so a question asked after it leaves one main action on the screen.
+void test("a question asked after the form was ready leaves the ready card without the main action", () => {
+  const events = [filled("First name *", 3), attached, ready, asked(1, START, 50)];
+  const shown = applicationOf(view([run(events)], { fillDue: false }), WORDS, NOW);
+  assert.equal(shown.waiting, "question");
+  const card = shown.feed.find((item) => item.kind === "ready");
+  assert.equal(card?.kind === "ready" && card.waits, undefined);
 });
