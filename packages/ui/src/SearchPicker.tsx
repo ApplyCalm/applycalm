@@ -105,12 +105,26 @@ function SearchBox({ words }: { readonly words: PickerWords }) {
   );
 }
 
-function Trigger({ props }: { readonly props: SearchPickerProps }) {
+interface TriggerProps {
+  readonly props: SearchPickerProps;
+  /** Opens the list with a letter typed on the closed button as its search. */
+  readonly onLetter: (letter: string) => void;
+}
+
+function Trigger({ props, onLetter }: TriggerProps) {
   return (
     <Combobox.Trigger
       data-part={props.part}
       aria-label={props.label}
       className={`${props.triggerClass} ${FOCUS}`}
+      // Base UI would pick the first choice the letter starts, unseen, so the letter searches.
+      onKeyDown={(event) => {
+        const letter = event.key.length === 1 && event.key !== " ";
+        if (!letter || event.ctrlKey || event.metaKey || event.altKey) return;
+        event.preventBaseUIHandler();
+        event.preventDefault();
+        onLetter(event.key);
+      }}
     >
       {props.trigger}
     </Combobox.Trigger>
@@ -120,11 +134,13 @@ function Trigger({ props }: { readonly props: SearchPickerProps }) {
 function Popup({ props }: { readonly props: SearchPickerProps }) {
   const { hold, release } = useInertBehind();
   return (
-    <Combobox.Portal>
+    // On the body, not inside the window that opened it, so the window is inert behind it too.
+    <Combobox.Portal container={document.body}>
       <Combobox.Positioner side={props.side} align={props.align} className="z-30">
         <Combobox.Popup
           ref={hold}
           data-part="picker"
+          aria-label={props.label}
           // Runs on every close, before the focus goes back to the trigger, as the dialogs do.
           finalFocus={() => {
             release();
@@ -156,13 +172,31 @@ function Popup({ props }: { readonly props: SearchPickerProps }) {
   );
 }
 
+/** Whether the list is open and what its search holds. The search empties as the list closes. */
+function useSearch() {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  return {
+    open,
+    query,
+    setQuery,
+    setOpen: (next: boolean) => {
+      setOpen(next);
+      if (!next) setQuery("");
+    },
+    openWith: (letter: string) => {
+      setQuery(letter);
+      setOpen(true);
+    },
+  };
+}
+
 /**
  * A button that opens a list to pick from, with a search box over the list, as T3 Code's branch
  * and model pickers are. Each group keeps one current choice; a pick closes the list.
  */
 export function SearchPicker(props: SearchPickerProps) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const search = useSearch();
   const { contains } = Combobox.useFilter();
   const groups = itemGroups(props.groups);
   const chosen = groups.flatMap((group) =>
@@ -170,20 +204,18 @@ export function SearchPicker(props: SearchPickerProps) {
   );
   const pick = (item: Item | undefined) => {
     if (item !== undefined) props.groups[item.group]?.onPick(item.value);
-    setOpen(false);
+    search.setOpen(false);
   };
   const shared = {
     items: groups,
-    open,
-    onOpenChange: (next: boolean) => {
-      setOpen(next);
-      if (!next) setQuery("");
-    },
-    inputValue: query,
-    onInputValueChange: setQuery,
+    open: search.open,
+    onOpenChange: search.setOpen,
+    inputValue: search.query,
+    onInputValueChange: search.setQuery,
     autoHighlight: true,
-    // The page waits behind the list and is inert, as behind a dialog (Question 82).
-    modal: true,
+    // The page waits behind the list, inert as behind a dialog (Question 82), by the popup's own
+    // hold. Base UI's modal list would add a hidden button named in English.
+    modal: false,
     disabled: props.disabled,
     isItemEqualToValue: (item: Item, value: Item) => item.key === value.key,
     itemToStringLabel: (item: Item) => item.label,
@@ -193,7 +225,7 @@ export function SearchPicker(props: SearchPickerProps) {
   };
   const body = (
     <>
-      <Trigger props={props} />
+      <Trigger props={props} onLetter={search.openWith} />
       <Popup props={props} />
     </>
   );

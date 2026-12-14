@@ -19,6 +19,17 @@ async function searchOf(page: Page, say: Say): Promise<Locator> {
   return search;
 }
 
+/** Presses one letter as a keyboard of the language sends it, since Playwright knows only US keys. */
+async function pressLetter(page: Page, letter: string): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: letter, text: letter });
+    await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: letter });
+  } finally {
+    await session.detach();
+  }
+}
+
 /** The words of the choices the open dropdown shows. */
 const choicesOf = (page: Page) => page.getByRole("option").allInnerTexts();
 
@@ -35,6 +46,9 @@ for (const language of ["en", "ar"] as const) {
       const trigger = page.locator("[data-part=agent] [data-part=status]");
       await trigger.click();
       const search = await searchOf(page, say);
+      // The list takes its button's name, and no word in it is Base UI's English.
+      await shown(page.getByRole("dialog", { name: say("workspace.status") }));
+      assert.equal(await page.locator("[aria-label=Dismiss]").count(), 0);
       assert.equal((await choicesOf(page)).length, STATUSES.length);
       // The empty box runs the page's way, so its words start beside the search icon.
       const direction = () => search.evaluate((field) => getComputedStyle(field).direction);
@@ -63,6 +77,55 @@ for (const language of ["en", "ar"] as const) {
       await page.mouse.click(where.x + where.width / 2, where.y + where.height / 2);
       await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
       assert.equal(await box.evaluate((part) => part.contains(document.activeElement)), false);
+    } finally {
+      await app.close();
+    }
+  });
+
+  void test(`in ${language}, a key typed on the closed status menu searches`, LIMIT, async () => {
+    const app = await startApp(freshFolder(`search-typed-${language}`), {
+      language,
+      appearance: "light",
+    });
+    const say = messagesOf(language);
+    try {
+      const { page } = app;
+      await openScreen(page, "workspace/tallbird");
+      const trigger = page.locator("[data-part=agent] [data-part=status]");
+      await trigger.focus();
+      // The first letter of Applied would pick it, and stop the turn, if the menu took it so.
+      const first = say("status.applied").charAt(0);
+      await pressLetter(page, first);
+      const search = await searchOf(page, say);
+      assert.equal(await search.inputValue(), first);
+      await page.keyboard.press("Escape");
+      await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
+      assert.equal(await trigger.textContent(), say("status.needsYou"));
+    } finally {
+      await app.close();
+    }
+  });
+
+  void test(`in ${language}, Settings waits behind a list opened in it`, LIMIT, async () => {
+    const app = await startApp(freshFolder(`search-settings-${language}`), {
+      language,
+      appearance: "light",
+    });
+    const say = messagesOf(language);
+    try {
+      const { page } = app;
+      await openScreen(page, "settings");
+      const where = await page.getByRole("button", { name: say("settings.close") }).boundingBox();
+      assert.ok(where !== null);
+      await page.locator("[data-part=codex-effort-picker]").click();
+      await searchOf(page, say);
+      const settings = page.locator("[data-page-window]");
+      assert.equal(await settings.evaluate((window) => window.closest("[inert]") !== null), true);
+      // A press on Settings' Close only closes the list, as a press beside a dialog would.
+      await page.mouse.click(where.x + where.width / 2, where.y + where.height / 2);
+      await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
+      assert.match(page.url(), /#preview\/settings$/);
+      assert.equal(await settings.evaluate((window) => window.closest("[inert]") === null), true);
     } finally {
       await app.close();
     }
