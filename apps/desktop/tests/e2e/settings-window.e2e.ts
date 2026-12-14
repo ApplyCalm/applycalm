@@ -169,9 +169,21 @@ void test("the preview's Advanced draws its warning when its address names it", 
   const say = messagesOf("en");
   const app = await startApp(freshFolder("settings-window-warning"), ENGLISH);
   try {
-    await openScreen(app.page, "settings/advanced/warning");
-    const warning = app.page.locator("[data-part=own-setup-warning]");
-    await shown(warning.getByRole("button", { name: say("settings.advanced.confirm") }));
+    const { page } = app;
+    await openScreen(page, "settings/advanced/warning");
+    const warning = page.locator("[data-part=own-setup-warning]");
+    const confirm = warning.getByRole("button", { name: say("settings.advanced.confirm") });
+    await shown(confirm);
+    // A move between the two addresses, as a hash, draws each as it opens alone.
+    await page.evaluate(() => {
+      location.hash = "preview/settings/advanced";
+    });
+    await shown(page.getByRole("button", { name: say("settings.advanced.turnOn") }));
+    await shown(warning, { state: "hidden" });
+    await page.evaluate(() => {
+      location.hash = "preview/settings/advanced/warning";
+    });
+    await shown(confirm);
   } finally {
     await app.close();
   }
@@ -255,11 +267,14 @@ void test(
       await page.getByLabel(say("profile.email")).fill("rana@example.com");
       await page.getByLabel(say("profile.languages")).fill("Arabic, native");
       await saveUnderSettings(save);
+      // The save's end draws My profile behind the window, which stays open over it.
+      const profile = page.locator('[data-screen="profile"]').getByText("Rana Example");
+      await shown(profile, { timeout: STEP_MS });
       const settings = windowOf(page, say);
       await shown(settings.locator("[data-section=general]"));
       await settings.getByRole("button", { name: say("settings.close") }).click();
       await shownAt(page, /#profile$/);
-      await shown(page.locator('[data-screen="profile"]').getByText("Rana Example"));
+      await shown(profile);
     } finally {
       await app.close();
     }
@@ -297,11 +312,14 @@ void test("an answer's save that ends under Settings leaves its form too", LIMIT
     await shown(answer);
     await answer.fill("From 1 February.");
     await saveUnderSettings(page.getByRole("button", { name: say("answers.save") }));
+    // The save's end draws the list behind the window, which stays open over it.
+    const listed = page.locator("main ul > li").getByText("From 1 February.", { exact: true });
+    await shown(listed, { timeout: STEP_MS });
     const settings = windowOf(page, say);
     await shown(settings.locator("[data-section=general]"));
     await settings.getByRole("button", { name: say("settings.close") }).click();
     await shownAt(page, /#answers$/);
-    await shown(page.locator("main ul > li").getByText("From 1 February.", { exact: true }));
+    await shown(listed);
   } finally {
     await app.close();
   }

@@ -1,6 +1,7 @@
-// A job started just before Settings opens over the page: a link sent from a new application, or
-// a tab saved as a job. The page stays drawn under Settings, so the application the job opens is
-// the page that Close goes back to. In English, as the language changes nothing here.
+// Work that ends just after Settings opens over the page: a link sent from a new application, a
+// tab saved as a job, a CV import's Save, and a move out of work and back. The page stays drawn
+// under Settings, so the page the work opens is the page that Close goes back to. In English, as
+// the language changes nothing here.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts settings-under
 import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
@@ -17,7 +18,9 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { firstTurnCalls, JOB, siteCard } from "./job-steps.ts";
+import { dropFiles } from "./cv-drop.ts";
+import { appWith, IMPORT_TURN } from "./fit-steps.ts";
+import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -29,15 +32,15 @@ const EMPLOYER_LINK = forms.pageUrl("employer");
 const FORM_LINK = forms.pageUrl("greenhouse");
 const say = messagesOf("en");
 
-/** Presses `button` and opens Settings in the same task, so the job's answer comes under it. */
-const pressUnderSettings = (button: Locator) =>
-  button.evaluate((element) => {
-    if (!(element instanceof HTMLButtonElement)) throw new Error("The control is not a button");
+/** Presses `control` and opens Settings in the same task, so the work's end comes under it. */
+const pressUnderSettings = (control: Locator) =>
+  control.evaluate((element) => {
+    if (!(element instanceof HTMLElement)) throw new Error("The control is not an element");
     element.click();
     location.hash = "settings/general";
   });
 
-/** Closes the Settings window, once it shows. */
+/** Closes the Settings window, which must still show over the page. */
 async function closeSettings(page: Page): Promise<void> {
   const settings = page.getByRole("dialog", { name: say("frame.settings"), exact: true });
   await shown(settings.locator("[data-section=general]"));
@@ -62,6 +65,7 @@ void test(
       await shown(box);
       await box.fill(EMPLOYER_LINK);
       await pressUnderSettings(page.getByRole("button", { name: say("composer.send") }));
+      await siteCard(page, say, FORM_LINK);
       await closeSettings(page);
       await shownAt(page, /#workspace\/\d+$/, { timeout: STEP_MS });
       await siteCard(page, say, FORM_LINK);
@@ -94,9 +98,72 @@ void test(
         { label: say("browser.saveJob") },
       );
       await pressUnderSettings(page.getByRole("button", { name: say("browser.saveJob") }));
+      // The page behind the window is inert, which hides it from a search by role.
+      const role = page.getByRole("heading", { name: JOB.role, includeHidden: true });
+      await shown(role, { timeout: STEP_MS });
       await closeSettings(page);
       await shownAt(page, /#workspace\/\d+$/, { timeout: STEP_MS });
-      await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+      await shown(role, { timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a CV import saved as Settings opens opens My profile when Settings closes",
+  LIMIT,
+  async () => {
+    const app = await appWith("settings-under-import", "en", [IMPORT_TURN]);
+    try {
+      const { page } = app;
+      await page
+        .locator("[data-part=sidebar]")
+        .getByRole("link", { name: say("frame.cv") })
+        .click();
+      await page.getByRole("button", { name: say("cvs.add") }).click();
+      await shown(page.locator('[data-screen="cv/import"]'), { timeout: STEP_MS });
+      // Both files the turn's CVs name, in one drop, each read before Find.
+      await dropFiles(page, ["maps.pdf", "support.pdf"]);
+      const read = page.getByText(say("import.read"), { exact: true });
+      await shown(read.nth(1), { timeout: STEP_MS });
+      await page.getByRole("button", { name: say("import.find") }).click();
+      await shown(page.getByText(say("import.found"), { exact: true }), { timeout: STEP_MS });
+      await pressUnderSettings(page.getByRole("button", { name: say("import.save") }));
+      const profile = page.locator('[data-screen="profile"]');
+      await shown(profile, { timeout: STEP_MS });
+      await closeSettings(page);
+      await shownAt(page, /#profile$/);
+      await shown(profile);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a move out of work, and one back, made as Settings opens open their pages when it closes",
+  LIMIT,
+  async () => {
+    const app = await startWithJob("settings-under-move");
+    try {
+      const { page } = app;
+      await send(page, say, EMPLOYER_LINK);
+      await siteCard(page, say, FORM_LINK);
+      const id = shownId(page);
+      await page.locator('header [data-part="status"]').click();
+      await pressUnderSettings(page.getByRole("menuitemradio", { name: say("status.archived") }));
+      const record = page.locator('section[data-part="record"]');
+      await shown(record, { timeout: STEP_MS });
+      await closeSettings(page);
+      await shownAt(page, new RegExp(`#applications/${id}$`), { timeout: STEP_MS });
+      await record.locator('[data-part="status"]').click();
+      await pressUnderSettings(page.getByRole("menuitemradio", { name: say("status.inProgress") }));
+      const workspace = page.locator(`[data-screen="workspace/${id}"]`);
+      await shown(workspace, { timeout: STEP_MS });
+      await closeSettings(page);
+      await shownAt(page, new RegExp(`#workspace/${id}$`), { timeout: STEP_MS });
+      await shown(workspace);
     } finally {
       await app.close();
     }

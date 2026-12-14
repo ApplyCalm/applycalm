@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import { SEARCH_QUERY_MAX, type ThreadState } from "../../shared/threads.ts";
+import { PageAddressContext } from "../frame/page-address.ts";
 import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Applications, type ApplicationsControls } from "./Applications.tsx";
@@ -171,12 +172,13 @@ export function ApplicationsScreen({
   );
   const record = rows?.record?.application.id === selectedId ? rows?.record : undefined;
   const controls = useThreadControls(selectedId, rows, opened);
+  const address = useContext(PageAddressContext);
   const move = async (status: Status) => {
     const moving = selectedId;
     if (moving === undefined) return;
     const leads = moves.begin();
     const kept = await window.applycalm.moveApplication({ application: moving, status });
-    if (kept && leads() && atWork(status)) location.hash = `#workspace/${moving}`;
+    if (kept && leads() && atWork(status)) address.go(`#workspace/${moving}`);
   };
   return (
     <Applications

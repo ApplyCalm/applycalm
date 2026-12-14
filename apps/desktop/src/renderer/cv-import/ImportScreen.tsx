@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { CvFileRow } from "../../shared/import.ts";
 import type { FindResult, ImportSave } from "../../shared/import-review.ts";
+import { PageAddressContext } from "../frame/page-address.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { ImportPage } from "./ImportPage.tsx";
 import { droppedFile, filesOf, viewOf } from "./live.ts";
@@ -83,6 +84,7 @@ export function ImportScreen({
   readonly route: string;
   readonly state: SettingsState;
 }) {
+  const address = useContext(PageAddressContext);
   const [rows, setRows] = useState<readonly CvFileRow[]>([]);
   const [phase, setPhase] = useState<Phase>({ kind: "files" });
   const open = useVisit(setPhase);
@@ -112,7 +114,7 @@ export function ImportScreen({
     const result = await window.applycalm.saveCvImport(input);
     if (result.kind !== "saved") throw new Error(`The import's Save was ${result.kind}`);
     // A Save that ends after the person left the page takes them nowhere.
-    if (open.current && location.hash === `#${route}`) location.hash = "profile";
+    if (open.current && address.current() === `#${route}`) address.go("#profile");
   };
 
   const actions: ImportActions = {
