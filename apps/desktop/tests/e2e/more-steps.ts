@@ -111,6 +111,24 @@ export const watchMenu = (limit: number): { readonly over: Promise<boolean> } =>
 });
 
 /**
+ * Types `keys` on More, which has the focus, all in one task of the app's page, so no picture can
+ * come between them. With `frames`, the frames a test held then run, in the same task.
+ */
+export const typeOnMore = ({
+  keys,
+  frames,
+}: {
+  readonly keys: readonly string[];
+  readonly frames: boolean;
+}): void => {
+  const more = document.activeElement;
+  if (more?.getAttribute("data-part") !== "more") throw new Error("More does not have the focus");
+  for (const key of keys)
+    more.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  if (frames) dispatchEvent(new CustomEvent("frames-go", { detail: "now" }));
+};
+
+/**
  * Waits in the app's page until the focus has left More for the page itself, as Chromium moves it
  * off a part that turned inert. It reads by a timer, as a test may hold the animation frames.
  */

@@ -13,7 +13,10 @@ export async function searchOf(page: Page, say: Say): Promise<Locator> {
   return search;
 }
 
-/** Holds the page's animation frames until a "frames-go" event, then runs them. */
+/**
+ * Holds the page's animation frames until a "frames-go" event, then runs them at the next frame,
+ * or at once, in the event's own task, when its detail is "now".
+ */
 export function holdFrames(): void {
   const held = new Map<number, FrameRequestCallback>();
   const frame = window.requestAnimationFrame.bind(window);
@@ -31,9 +34,13 @@ export function holdFrames(): void {
   };
   addEventListener(
     "frames-go",
-    () => {
+    (event) => {
       Object.assign(window, { requestAnimationFrame: frame, cancelAnimationFrame: cancel });
-      for (const callback of held.values()) frame(callback);
+      const now = event instanceof CustomEvent && event.detail === "now";
+      for (const callback of held.values()) {
+        if (now) callback(performance.now());
+        else frame(callback);
+      }
     },
     { once: true },
   );
