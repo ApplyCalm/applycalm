@@ -18,12 +18,15 @@ export interface Seen {
   readonly tabbable: boolean;
   /** Whether it is switched off, so a press does nothing. */
   readonly disabled: boolean;
+  /** Whether it is a label whose press ticks a box or picks a circle. */
+  readonly ticks: boolean;
   readonly current: boolean;
   /** Whether it, or a child of its own, is chosen or has files dragged over it. */
   readonly lit: boolean;
-  /** Its fill and its shadow with the page's rules for the pointer on. */
+  /** Its fill, its shadow and its cursor with the page's rules for the pointer on. */
   readonly hoverFill: string;
   readonly hoverShadow: string;
+  readonly hoverCursor: string;
   /** The computed styles a designer looks at, by property name, as it is at rest. */
   readonly style: Readonly<Record<string, string>>;
 }
@@ -60,8 +63,10 @@ export interface Drawn {
   readonly gap: number;
   readonly columnGap: number;
   readonly control: "" | "button" | "field";
-  /** Whether a person presses it, as a button, a link or a choice of a menu, and it is not off. */
+  /** Whether a person presses it, as a button, a link, a choice of a menu or a box's label, and it is on. */
   readonly pressable: boolean;
+  /** Whether it is one a person presses, but switched off. */
+  readonly off: boolean;
   /** The cursor it shows under the pointer. */
   readonly cursor: string;
   /** Whether it, or a child of its own, is the one chosen, as the open row of a list. */
@@ -93,7 +98,6 @@ export const LOOKED_AT = [
   "align-self",
   "background-color",
   "box-shadow",
-  "cursor",
   ...CORNERS.map((corner) => `border-${corner}-radius`),
   "row-gap",
   "column-gap",
@@ -178,7 +182,7 @@ export function pageTools(): PageTools {
  * reads of it at rest and its fill and shadow under the pointer. The page paints none of it.
  */
 export function seen({ properties, tools }: Look): Seen[] {
-  const all: Omit<Seen, "hoverFill" | "hoverShadow">[] = [];
+  const all: Omit<Seen, "hoverFill" | "hoverShadow" | "hoverCursor">[] = [];
   const indexOf = new Map<Element, number>();
   const current =
     '[aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-checked="true"], [data-checked]';
@@ -221,6 +225,9 @@ export function seen({ properties, tools }: Look): Seen[] {
         pieces: tools.pieces(element),
         tabbable: element.hasAttribute("tabindex"),
         disabled: element.matches(':disabled, [aria-disabled="true"], [data-disabled]'),
+        ticks:
+          element instanceof HTMLLabelElement &&
+          (element.control?.matches('[type="checkbox"], [type="radio"]') ?? false),
         current: [element, ...element.children].some((one) => one.matches(current)),
         lit: [element, ...element.children].some((one) => one.matches(lit)),
         style: values,
@@ -229,8 +236,10 @@ export function seen({ properties, tools }: Look): Seen[] {
     tools.set("hover");
     const elements = [...indexOf.keys()];
     return all.map((one, at) => {
-      const style = getComputedStyle(elements[at] ?? document.body);
-      return { ...one, hoverFill: style.backgroundColor, hoverShadow: style.boxShadow };
+      const { backgroundColor, boxShadow, cursor } = getComputedStyle(
+        elements[at] ?? document.body,
+      );
+      return { ...one, hoverFill: backgroundColor, hoverShadow: boxShadow, hoverCursor: cursor };
     });
   } finally {
     tools.set("page");
@@ -241,8 +250,8 @@ const FIELD = /^(input|textarea|select)$/;
 const FIELD_ROLE = /^(textbox|combobox)$/;
 const BUTTON = /^(button|a|label|summary)$/;
 const BUTTON_ROLE = /^(button|link|menuitem|menuitemradio|tab|radio|checkbox|switch|option)$/;
-// What a person presses, by tag or role. A label stays out, as most name a field, and a field
-// shows the text cursor.
+// What a person presses, by tag or role. A label is pressed only when it ticks a box, as most name
+// a field, and a field shows the text cursor.
 const PRESSED = /^(a|button|summary)$/;
 const PRESSED_ROLE =
   /^(button|link|menuitem|menuitemradio|menuitemcheckbox|tab|radio|checkbox|switch|option)$/;
@@ -325,6 +334,7 @@ export function drawnFrom(all: readonly Seen[]): Drawn[] {
 
 function drawnOf(one: Seen, parent: Seen | undefined): Drawn {
   const control = controlOf(one);
+  const pressed = one.ticks || PRESSED.test(one.tag) || PRESSED_ROLE.test(one.role);
   // A corner rounder one way than the other has two radii, as "6px 7px".
   const corners = CORNERS.flatMap((corner) =>
     (one.style[`border-${corner}-radius`] ?? "").split(" ").map(px),
@@ -353,8 +363,9 @@ function drawnOf(one: Seen, parent: Seen | undefined): Drawn {
     gap: px(one.style["row-gap"]),
     columnGap: px(one.style["column-gap"]),
     control,
-    pressable: !one.disabled && (PRESSED.test(one.tag) || PRESSED_ROLE.test(one.role)),
-    cursor: one.style["cursor"] ?? "",
+    pressable: pressed && !one.disabled,
+    off: pressed && one.disabled,
+    cursor: one.hoverCursor,
     current: one.current,
     lit: one.lit,
     hoverFill: one.hoverFill,

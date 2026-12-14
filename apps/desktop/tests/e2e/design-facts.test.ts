@@ -24,10 +24,12 @@ const seen = (more: Partial<Seen> = {}, style: Record<string, string> = {}): See
   pieces: [],
   tabbable: false,
   disabled: false,
+  ticks: false,
   current: false,
   lit: false,
   hoverFill: "rgba(0, 0, 0, 0)",
   hoverShadow: "none",
+  hoverCursor: "auto",
   ...more,
   style: {
     display: "block",
@@ -234,19 +236,31 @@ void test("fields, buttons and plain blocks are told apart by tag, role and tab 
   assert.deepEqual(controls, ["field", "field", "button", "button", "button", ""]);
 });
 
-void test("buttons, links and the choices of a menu are pressed, unless switched off, and labels are not", () => {
-  const pressed = drawnFrom([
+void test("buttons, links, the choices of a menu and a box's label are pressed, unless switched off", () => {
+  const read = drawnFrom([
     seen({ tag: "button" }),
     seen({ tag: "a" }),
     seen({ role: "menuitemradio" }),
     seen({ role: "option" }),
+    seen({ tag: "label", ticks: true }),
     seen({ tag: "button", disabled: true }),
+    seen({ role: "menuitem", disabled: true }),
     seen({ tag: "label" }),
     seen({ tabbable: true }),
     seen({ tag: "input" }),
-  ]).map((one) => one.pressable);
-  assert.deepEqual(pressed, [true, true, true, true, false, false, false, false]);
-  const [shown] = drawnFrom([seen({ tag: "button" }, { cursor: "pointer" })]);
+  ]);
+  assert.deepEqual(
+    read.map((one) => one.pressable),
+    [true, true, true, true, true, false, false, false, false, false],
+  );
+  assert.deepEqual(
+    read.map((one) => one.off),
+    [false, false, false, false, false, true, true, false, false, false],
+  );
+});
+
+void test("the cursor is the one under the pointer, not the one at rest", () => {
+  const [shown] = drawnFrom([seen({ tag: "button", hoverCursor: "pointer" })]);
   assert.equal(shown?.cursor, "pointer");
 });
 

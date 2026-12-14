@@ -29,6 +29,7 @@ export const block = (parent: number, x: number, y: number, more: Partial<Drawn>
   columnGap: 0,
   control: "",
   pressable: false,
+  off: false,
   cursor: "auto",
   current: false,
   lit: false,

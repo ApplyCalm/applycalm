@@ -326,13 +326,23 @@ export function scaleFaults(all: readonly Drawn[]): string[] {
 /** A handle that resizes shows the way it drags, as T3 Code's do. */
 const DRAGS = /resize$/;
 
-/** A control a person presses that does not show the hand under the pointer. */
+/** The arrow, or the sign that says no, on a control that is switched off. */
+const STILL = /^(default|not-allowed)$/;
+
+/**
+ * A control a person presses that does not show the hand under the pointer, and one switched off
+ * that shows anything but the arrow: the hand, or the text cursor over its words.
+ */
 export function cursorFaults(all: readonly Drawn[]): string[] {
-  return all.flatMap((one) =>
-    one.pressable && one.cursor !== "pointer" && !DRAGS.test(one.cursor)
-      ? [`${one.name} shows the ${one.cursor} cursor, where a control shows the hand`]
-      : [],
-  );
+  return all.flatMap((one) => {
+    if (one.pressable && one.cursor !== "pointer" && !DRAGS.test(one.cursor))
+      return [`${one.name} shows the ${one.cursor} cursor, where a control shows the hand`];
+    if (one.off && !STILL.test(one.cursor))
+      return [
+        `${one.name} is switched off and shows the ${one.cursor} cursor, where it shows the arrow`,
+      ];
+    return [];
+  });
 }
 
 /** Every flaw a designer would flag on the page `all` was read from. */
