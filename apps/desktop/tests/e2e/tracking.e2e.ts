@@ -14,7 +14,7 @@ import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { SUMMARY, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
-import { JOB, send, shownId } from "./job-steps.ts";
+import { JOB, pressLetter, send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
 
@@ -205,56 +205,66 @@ void test(
 /** Whether the open list holds its first choice, which Enter picks. */
 const lit = () => document.querySelector("[role=option]")?.hasAttribute("data-highlighted");
 
-void test(
-  "a letter typed on the closed Move to searches, moves nothing, and Enter moves to its first find",
-  LIMIT,
-  async () => {
-    const turns = [
-      {
-        calls: [{ name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } }],
-        waits: true,
-      },
-    ];
-    const app = await appWith("tracking-typed", "en", turns);
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await send(page, say, LINK);
-      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
-      await shown(stop, { timeout: STEP_MS });
-      const [before] = await page.evaluate(() => window.applycalm.listApplications());
-      const status = page.locator('header [data-part="status"]');
-      const search = page.getByRole("combobox", { name: say("picker.search") });
-      const typed = async () => {
-        await status.focus();
-        await page.keyboard.press("a");
-        await shown(search);
-        assert.equal(await search.inputValue(), "a");
-      };
-      await typed();
-      await page.keyboard.press("Escape");
-      await shown(page.getByRole("listbox"), { state: "detached" });
-      const [kept] = await page.evaluate(() => window.applycalm.listApplications());
-      assert.equal(kept?.status, before?.status);
-      await shown(stop);
-      await typed();
-      const first = (await page.getByRole("option").first().innerText()).trim();
-      const found = STATUSES.find((key) => say(`status.${key}`) === first);
-      assert.ok(found !== undefined && found !== before?.status);
-      await shownWhen(page, lit);
-      await page.keyboard.press("Enter");
-      const deadline = Date.now() + STEP_MS;
-      const moved = async (): Promise<void> => {
-        const [now] = await page.evaluate(() => window.applycalm.listApplications());
-        if (now?.status === found) return;
-        if (Date.now() > deadline) throw new Error(`The application did not move to ${found}`);
-        await moved();
-      };
-      await moved();
-    } finally {
-      await app.close();
-    }
+/** A turn that waits with the job's page open, so Move to stops it or leaves it. */
+const WAITING = [
+  {
+    calls: [{ name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } }],
+    waits: true,
   },
-);
+];
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a letter typed on the closed Move to searches, moves nothing, and Enter moves to its first find`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`tracking-typed-${language}`, language, WAITING);
+      const say = messagesOf(language);
+      // The first status whose words hold the letter, as the search finds it, is not the first of
+      // all, so a list that did not narrow would put another first.
+      const letter = say("status.ready").charAt(0);
+      const found = STATUSES.find((key) =>
+        say(`status.${key}`).toLocaleLowerCase().includes(letter.toLocaleLowerCase()),
+      );
+      try {
+        const { page } = app;
+        await send(page, say, LINK);
+        const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+        await shown(stop, { timeout: STEP_MS });
+        const [before] = await page.evaluate(() => window.applycalm.listApplications());
+        assert.ok(found !== undefined && found !== STATUSES[0] && found !== before?.status);
+        const status = page.locator('header [data-part="status"]');
+        const search = page.getByRole("combobox", { name: say("picker.search") });
+        const typed = async () => {
+          await status.focus();
+          await pressLetter(page, letter);
+          await shown(search);
+          assert.equal(await search.inputValue(), letter);
+        };
+        await typed();
+        await page.keyboard.press("Escape");
+        await shown(page.getByRole("listbox"), { state: "detached" });
+        const [kept] = await page.evaluate(() => window.applycalm.listApplications());
+        assert.equal(kept?.status, before?.status);
+        await shown(stop);
+        await typed();
+        const first = (await page.getByRole("option").first().innerText()).trim();
+        assert.equal(first, say(`status.${found}`));
+        await shownWhen(page, lit);
+        await page.keyboard.press("Enter");
+        const deadline = Date.now() + STEP_MS;
+        const moved = async (): Promise<void> => {
+          const [now] = await page.evaluate(() => window.applycalm.listApplications());
+          if (now?.status === found) return;
+          if (Date.now() > deadline) throw new Error(`The application did not move to ${found}`);
+          await moved();
+        };
+        await moved();
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);
