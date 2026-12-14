@@ -20,7 +20,12 @@ import type {
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
-import type { PictureAsk, PicturedMessage, PicturesAnswer } from "./job-pictures.ts";
+import type {
+  FormPictureAsk,
+  PictureAsk,
+  PicturedMessage,
+  PicturesAnswer,
+} from "./job-pictures.ts";
 import type {
   CertificationInput,
   ContactInput,
@@ -130,6 +135,7 @@ export const CHANNELS = {
   sendJobMessage: "job:message",
   sendJobPictures: "job:message-pictures",
   jobPicture: "job:picture",
+  formPicture: "job:form-picture",
   moveApplication: "applications:move",
   getRecord: "applications:record",
   checkPosting: "applications:check-posting",
@@ -265,6 +271,8 @@ export interface ApplyCalmBridge {
   readonly sendJobPictures: (message: PicturedMessage) => Promise<PicturesAnswer>;
   /** One picture of an application's feed, as an address the page draws, or null when it is gone. */
   readonly jobPicture: (ask: PictureAsk) => Promise<string | null>;
+  /** The picture of the form as it was handed over as ready, as an address the page draws, or null. */
+  readonly formPicture: (ask: FormPictureAsk) => Promise<string | null>;
   /**
    * The person's Mark as applied or "Move to". A move out of work stops the agent's turn first,
    * so its end cannot change the status the person chose. Gives whether the move was kept, as a

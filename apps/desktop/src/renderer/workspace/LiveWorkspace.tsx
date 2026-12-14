@@ -88,6 +88,7 @@ const actionsFor = (application: string, address: PageAddress): RunActions => ({
   showCvFile: () => window.applycalm.showCvFile(application),
   openEmailDraft: () => window.applycalm.openEmailDraft(application),
   picture: (id) => window.applycalm.jobPicture({ application, picture: id }),
+  formPicture: (run, event) => window.applycalm.formPicture({ application, run, event }),
 });
 
 /**

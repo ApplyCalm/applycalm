@@ -112,7 +112,7 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
     made.owner = driven;
     return owner;
   };
-  return scope.tools({ run, browser, drive, helpers });
+  return scope.tools({ run, browser, drive, helpers, page: options.tab });
 }
 
 /** A search turn at work: its scope and the folder made for it. */

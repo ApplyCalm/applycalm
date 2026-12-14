@@ -533,15 +533,17 @@ Stored in Electron's app data folder, beside `settings.json`, as the owner chose
 │   └── clean-classic.html
 ├── attachments/
 │   └── 12/                          # The pictures of application 12, outside its folder, so the upload tool takes none
-│       └── 1.png                    # A picture the person attached to a message, named by its id
+│       ├── 1.png                    # A picture the person attached to a message, named by its id
+│       └── form-3-7.png             # The form as fill run 3 handed it over at its event 7, for the ready card
 └── applications/
     └── 2026-11-30-example-co-role/
         ├── job.md                   # Archived job description, after the company and role as JSON, as the owner chose on 2026-12-02
         ├── resume.json              # The chosen CV, tailored
         ├── resume.pdf               # The PDF that was uploaded
-        ├── answers.json             # Every answer entered
-        └── pre-submit.png           # Screenshot before the user submitted
+        └── answers.json             # Every answer entered
 ```
+
+When a fill run hands the form over as ready to submit, the app takes a picture of the form's tab, the summary's screenshot of [PRD](./PRD.md) Journey B step 8. It keeps it beside the message pictures, and for the same reason: it may show what the person typed, and the upload tool takes no file from there. Only the person reads the file. A picture taken after the tab left the form, or closed, is not kept. The job view lists the pictures kept, and the ready card asks for its own through `job:form-picture`, by the run and the handoff's place in its events. It is given a data address, never a path. Claude added it on 2026-12-14 (PROGRESS, Questions 68).
 
 ### 6.2 Tables
 

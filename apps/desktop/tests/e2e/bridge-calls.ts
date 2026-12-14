@@ -38,6 +38,7 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   goBack: true,
   goForward: true,
   handBack: true,
+  formPicture: true,
   installProvider: true,
   jobPicture: true,
   listApplications: true,

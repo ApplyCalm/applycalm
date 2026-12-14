@@ -74,6 +74,8 @@ export interface TurnTools {
    * profile, so only a turn with no browser takes it: the fit turn (Questions 61).
    */
   readonly helpers: () => HelperRunner;
+  /** The application's first tab, the form's, for what the turn keeps of it. */
+  readonly page: () => WebContents;
 }
 
 /** What a turn tells the agent. */

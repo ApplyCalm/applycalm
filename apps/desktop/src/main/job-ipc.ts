@@ -4,6 +4,7 @@ import { type AgentChoice, agentChoiceOf, changeAgent } from "@applycalm/core/ag
 import { ApplicationNotFound, AT_WORK, listApplications } from "@applycalm/core/applications";
 import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { handBack } from "@applycalm/core/fill";
+import { keptFormPictures } from "@applycalm/core/form-pictures";
 import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
 import { keepMessage, startsOnMessage } from "@applycalm/core/messages";
@@ -35,7 +36,11 @@ import {
   SiteAnswerSchema,
   type StartJobResult,
 } from "../shared/job.ts";
-import { PictureAskSchema, PicturedMessageSchema } from "../shared/job-pictures.ts";
+import {
+  FormPictureAskSchema,
+  PictureAskSchema,
+  PicturedMessageSchema,
+} from "../shared/job-pictures.ts";
 import { givenAnswer } from "./answer-words.ts";
 import { type Move, MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
@@ -46,7 +51,7 @@ import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
 import { messagesTo } from "./job-next.ts";
 import { openEmailDraft } from "./job-pack.ts";
-import { keptThen, pictureAddress } from "./job-pictures.ts";
+import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
 import type { JobRuns } from "./job-run.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { PostingWatch } from "./posting-watch.ts";
@@ -106,7 +111,8 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
   const { account, model, effort, serviceTier } = services.agentOf(stored.picked);
   return {
     application: listedOf(stored.application),
-    runs: stored.runs.map(({ state, startedAt, endedAt, events }) => ({
+    runs: stored.runs.map(({ id: run, state, startedAt, endedAt, events }) => ({
+      id: run,
       state,
       startedAt,
       endedAt,
@@ -125,6 +131,7 @@ async function jobView(services: JobServices, id: number): Promise<JobView> {
     fillDue: stored.due === "fill",
     messages: stored.messages,
     takesPictures: stored.takesPictures,
+    formPictures: await keptFormPictures(files.folder, id),
     heldOpen: held.open(id),
     agent: { account, model, effort, serviceTier },
   };
@@ -218,6 +225,9 @@ function serveMessages(window: BrowserWindow, services: JobServices): void {
   // A picture goes to the app's own page alone, and only one of the application it names.
   handle(window, CHANNELS.jobPicture, PictureAskSchema, (ask) =>
     pictureAddress(services.workspace, services.files.folder, ask),
+  );
+  handle(window, CHANNELS.formPicture, FormPictureAskSchema, (ask) =>
+    formPictureAddress(services.files.folder, ask),
   );
 }
 

@@ -47,7 +47,12 @@ void test("a form ready to submit shows the agent's words and the ready card, an
     filled("Why Kestrel?", 20, "other"),
     handoff("ready_to_submit", READY),
   ];
-  const shown = applicationOf(view([run(events)], { fillDue: false, status: "ready" }), WORDS, NOW);
+  const kept = view([run(events)], {
+    fillDue: false,
+    status: "ready",
+    formPictures: [{ run: 1, event: 7 }],
+  });
+  const shown = applicationOf(kept, WORDS, NOW);
   assert.deepEqual([shown.waiting, shown.handBack, shown.status], ["ready", undefined, "ready"]);
   assert.deepEqual(shown.feed.slice(-2), [
     { kind: "agent", at: new Date(at(30)), text: { en: READY, ar: READY } },
@@ -60,6 +65,8 @@ void test("a form ready to submit shows the agent's words and the ready card, an
       fromSaved: 0,
       answered: 0,
       file: "resume.pdf",
+      // The picture the app kept of the form, at the handoff, the eighth of run 1's events.
+      picture: { run: 1, event: 7 },
     },
   ]);
 });
@@ -69,8 +76,11 @@ void test("a ready card shows the form as it was at its handoff, not as a later 
     { kind: "attached", field: "Resume/CV", file: "resume-2.pdf", at: at(42) },
     filled("Salary", 44, "answered"),
   ];
-  const runs = [run([...FILLING, handoff("ready_to_submit", READY)]), run(later)];
-  const shown = applicationOf(view(runs), WORDS, NOW);
+  const runs = [
+    run([...FILLING, handoff("ready_to_submit", READY)], "ended", 4),
+    run(later, "ended", 5),
+  ];
+  const shown = applicationOf(view(runs, { formPictures: [{ run: 4, event: 6 }] }), WORDS, NOW);
   assert.deepEqual(
     shown.feed.filter((item) => item.kind === "ready"),
     [
@@ -82,6 +92,7 @@ void test("a ready card shows the form as it was at its handoff, not as a later 
         fromSaved: 0,
         answered: 0,
         file: "resume.pdf",
+        picture: { run: 4, event: 6 },
       },
     ],
   );

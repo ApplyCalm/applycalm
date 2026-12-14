@@ -79,7 +79,7 @@ const fileOf = (dir: string, id: number, kind: PictureKind) => join(dir, `${id}.
  * folder, any file of which the upload tool may put in a form of a confirmed site (ARCHITECTURE
  * §4): whether a picture may go there is the owner's to say.
  */
-const folderOf = (workspace: string, application: number) =>
+export const folderOf = (workspace: string, application: number) =>
   join(workspace, "attachments", String(application));
 
 /** Whether a message of `application` may hold a picture, and a turn of it be told one. */
@@ -146,7 +146,7 @@ export const keepPictures = (
 const Row = Schema.Struct({ id: Schema.Int, name: Schema.String, kind: PictureKind });
 
 /** The bytes of `file`, or null when it is gone. Any other failure to read it rises. */
-async function fileBytes(file: string): Promise<Uint8Array | null> {
+export async function fileBytes(file: string): Promise<Uint8Array | null> {
   try {
     return new Uint8Array(await readFile(file));
   } catch (error) {

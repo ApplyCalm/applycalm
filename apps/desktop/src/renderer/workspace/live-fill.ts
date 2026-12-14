@@ -46,10 +46,19 @@ function counts(events: readonly FeedEvent[]) {
   };
 }
 
+/** Where the app kept its picture of the form at `handoff`, once it has one. */
+function keptPicture(handoff: Handoff, view: JobView) {
+  const run = view.runs.find((one) => one.events.includes(handoff));
+  if (run === undefined) return {};
+  const at = { run: run.id, event: run.events.indexOf(handoff) };
+  const kept = view.formPictures.some((one) => one.run === at.run && one.event === at.event);
+  return kept ? { picture: at } : {};
+}
+
 /**
  * What a handoff adds to the feed: the agent's words, and the ready card when the form is ready to
  * submit with the CV attached. The card shows the form as it was at the handoff, from the events
- * up to it, so a later fill leaves it as it was.
+ * up to it and the picture the app kept then, so a later fill leaves it as it was.
  */
 export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
   const at = new Date(event.at);
@@ -58,7 +67,8 @@ export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
   const before = all.slice(0, all.indexOf(event) + 1);
   const attached = before.findLast((found) => found.kind === "attached");
   if (event.reason !== "ready_to_submit" || attached?.kind !== "attached") return [words];
-  const ready: FeedItem = { kind: "ready", at, ...counts(before), file: attached.file };
+  const picture = keptPicture(event, view);
+  const ready: FeedItem = { kind: "ready", at, ...counts(before), file: attached.file, ...picture };
   return [words, ready];
 }
 

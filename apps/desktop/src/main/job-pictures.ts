@@ -2,8 +2,14 @@
 // pictures is kept or refused whole, and the page is given a picture of its own application to
 // draw in the feed. Neither names a file's path (PROGRESS, Questions 68).
 import { keepPictures, shownPicture } from "@applycalm/core/attachments";
+import { formPictureBytes } from "@applycalm/core/form-pictures";
 import { Effect } from "effect";
-import type { PictureAsk, PicturedMessage, PicturesAnswer } from "../shared/job-pictures.ts";
+import type {
+  FormPictureAsk,
+  PictureAsk,
+  PicturedMessage,
+  PicturesAnswer,
+} from "../shared/job-pictures.ts";
 import type { Workspace } from "./workspace.ts";
 
 /**
@@ -55,4 +61,14 @@ export async function pictureAddress(
   const shown = await workspace(shownPicture(folder, Number(application), picture));
   if (shown === null) return null;
   return `data:image/${shown.kind};base64,${Buffer.from(shown.bytes).toString("base64")}`;
+}
+
+/** The picture of the form the page asked for as an address it draws, or null when none was kept. */
+export async function formPictureAddress(
+  folder: string,
+  { application, run, event }: FormPictureAsk,
+): Promise<string | null> {
+  const bytes = await formPictureBytes(folder, { application: Number(application), run, event });
+  if (bytes === null) return null;
+  return `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`;
 }

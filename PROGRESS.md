@@ -249,4 +249,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 Review the form is the ready form's main action, and brings its tab back on show; Mark as applied waits plain (gap 9).
+- 2026-12-14 The ready card shows the form as the agent handed it over, kept where no upload takes it (gap 7).
