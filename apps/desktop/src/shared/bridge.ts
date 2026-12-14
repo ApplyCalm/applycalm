@@ -86,6 +86,7 @@ export const CHANNELS = {
   closeTab: "browser:close-tab",
   setTabLook: "browser:set-look",
   pictureTab: "browser:picture",
+  reviewForm: "browser:review-form",
   tabState: "browser:state",
   getTabState: "browser:get-state",
   getProfile: "profile:get",
@@ -170,6 +171,8 @@ export interface ApplyCalmBridge {
    * stays in the page's memory, and only until the live page is back over it.
    */
   readonly pictureTab: () => Promise<string | undefined>;
+  /** Shows the first tab, the form the agent filled, and moves the keys into its page. */
+  readonly reviewForm: () => Promise<void>;
   /** Calls `listener` with each change of the tab, and returns the way to stop. */
   readonly onTabState: (listener: (state: TabState) => void) => () => void;
   /** The tab's state now, or undefined before its first page. */

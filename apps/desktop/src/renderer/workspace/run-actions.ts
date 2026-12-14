@@ -19,6 +19,8 @@ export interface RunActions {
   readonly answerChoice: (number: number, choice: "yes" | "no", save: boolean) => Promise<void>;
   /** The person's Mark as applied or "Move to". */
   readonly move: (status: Status) => void;
+  /** Review the form on the ready card: the form's tab comes on show and takes the keys. */
+  readonly reviewForm: () => void;
   /** Send it on the line of the form `form` the guard held (ARCHITECTURE §4.4). */
   readonly sendHeldForm: (form: string) => void;
   /** Reveals the saved tailored CV file in the system file manager. */
