@@ -121,9 +121,10 @@ export function structure(): Structure {
     .filter((heading) => heading.checkVisibility())
     .map((heading) => Number(heading.tagName.slice(1)));
   // A list that lets several be chosen, as the person's menu with a choice in each group, holds
-  // several current entries by design.
-  const lists = "[role=listbox]:not([aria-multiselectable=true])";
-  const groups = [...document.querySelectorAll(`nav, ul, [role=tablist], [role=menu], ${lists}`)];
+  // several current entries by design, whatever element draws it.
+  const groups = [
+    ...document.querySelectorAll("nav, ul, [role=tablist], [role=menu], [role=listbox]"),
+  ].filter((group) => !group.matches("[aria-multiselectable=true]"));
   const current = "[aria-current]:not([aria-current=false]), [aria-selected=true]";
   const crowded = groups
     .filter((group) => group.checkVisibility() && group.querySelectorAll(current).length > 1)

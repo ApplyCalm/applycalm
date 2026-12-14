@@ -141,15 +141,22 @@ void test(
 
 /** A list that keeps a choice in each of its groups holds several at once, as the person's menu does. */
 function plantChoices(): void {
-  const choices = document.body.appendChild(document.createElement("div"));
-  choices.setAttribute("role", "listbox");
-  choices.setAttribute("aria-multiselectable", "true");
-  choices.setAttribute("aria-label", "Kestrel choices");
-  for (const words of ["Orchard Lane", "Wrenfield"]) {
-    const choice = choices.appendChild(document.createElement("div"));
-    choice.setAttribute("role", "option");
-    choice.setAttribute("aria-selected", "true");
-    choice.textContent = words;
+  // The same list drawn as a list element still lets several be chosen.
+  const kinds = [
+    ["div", "Kestrel choices"],
+    ["ul", "Kestrel choices as a list"],
+  ] as const;
+  for (const [tag, label] of kinds) {
+    const choices = document.body.appendChild(document.createElement(tag));
+    choices.setAttribute("role", "listbox");
+    choices.setAttribute("aria-multiselectable", "true");
+    choices.setAttribute("aria-label", label);
+    for (const words of ["Orchard Lane", "Wrenfield"]) {
+      const choice = choices.appendChild(document.createElement(tag === "ul" ? "li" : "div"));
+      choice.setAttribute("role", "option");
+      choice.setAttribute("aria-selected", "true");
+      choice.textContent = words;
+    }
   }
 }
 
