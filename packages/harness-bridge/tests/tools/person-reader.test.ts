@@ -119,6 +119,7 @@ void test("packTurn reads its saved questions in a thread of its own, so the app
     job: { company: "Cedar Loom", role: "Frontend Engineer", description: "Apply on the board." },
     cv: "resume.pdf",
     savedAnswers: [{ question: parted("o"), answer: "Kept the books." }],
+    kept: false,
     messages: [],
     newMessages: [],
     pictures: [],

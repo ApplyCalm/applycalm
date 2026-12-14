@@ -8,12 +8,13 @@ import { addApplication } from "@applycalm/core/applications";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, importCvs, importTurn } from "./fit-steps.ts";
-import { endings, toldData, untilKind } from "./job-steps.ts";
+import { untilEnded } from "./fill-steps.ts";
+import { endings, heard, send, toldData, toldTasks, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -198,6 +199,83 @@ void test("Stop while the pack turn reads the saved questions ends its run, and 
     assert.ok(readdirSync(root).every((dir) => !existsSync(join(root, dir, "pack.json"))));
     assert.equal(await page.locator('[data-part="pack-card"]').count(), 0);
     assert.ok(toldData(userData).every((data) => !data.includes('"savedAnswers"')));
+  } finally {
+    await close();
+  }
+});
+
+const PACK_CALL = {
+  name: "ac_pack_prepare",
+  arguments: { answers: [], note: "Upload resume.pdf on the job board." },
+};
+const EMAIL_CALL = {
+  name: "ac_email_draft",
+  arguments: {
+    to: "careers@cedarloom.example",
+    subject: "Application: Frontend Engineer",
+    body: "Hello Cedar Loom team,\n\nPlease find my tailored CV attached.",
+  },
+};
+// Made-up data only (AGENTS.md, rule 8).
+const NOTE = "Mention my portfolio at rana-haddad.example, please.";
+const REPLY_TURN = { calls: [], says: "Your portfolio goes in the note when you apply." };
+const readNew = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ newMessages: Schema.Array(Schema.String) })),
+);
+
+/**
+ * That the last turn the app on `userData` started read `NOTE` as new, was told its `made` is kept,
+ * and that the turns before it ended well, not as stopped.
+ */
+async function noteRead(page: Page, userData: string, made: string): Promise<void> {
+  await shown(page.getByText(REPLY_TURN.says, { exact: true }), { timeout: STEP_MS });
+  await untilEnded(page, "ended");
+  assert.deepEqual(readNew(toldData(userData).at(-1) ?? "").newMessages, [NOTE]);
+  assert.match(
+    toldTasks(userData).at(-1) ?? "",
+    new RegExp(`The ${made} for this job is already kept`),
+  );
+  assert.deepEqual((await endings(page)).slice(-2), ["ended", "ended"]);
+}
+
+void test("a message after the pack is kept starts a turn that reads it, and it saves no second pack", async () => {
+  const say = messagesOf("en");
+  const turns = [...routeTurns("board_only", PACK_CALL), REPLY_TURN];
+  const { page, userData, close } = await appWith("pack-message", "en", turns);
+  try {
+    await approveAfterFit(page, say);
+    await shown(page.locator('[data-part="pack-card"]'), { timeout: STEP_MS });
+    await untilEnded(page, "ended");
+    await send(page, say, NOTE);
+    await noteRead(page, userData, "pack");
+    assert.equal(heard(userData, "ac_pack_prepare").length, 1);
+    assert.equal(await page.locator('[data-part="pack-card"]').count(), 1);
+  } finally {
+    await close();
+  }
+});
+
+void test("a message sent while the email turn works makes another turn read it once that one ends", async () => {
+  const say = messagesOf("en");
+  // The email turn ends only once the test makes this file, after the person's message.
+  const cue = join(freshFolder("pack-cue"), "email-ends");
+  const turns = [
+    ...routeTurns("email", EMAIL_CALL).slice(0, -1),
+    { calls: [EMAIL_CALL], endsWhen: cue },
+    REPLY_TURN,
+  ];
+  const { page, userData, close } = await appWith("pack-email-working", "en", turns);
+  try {
+    await approveAfterFit(page, say);
+    await untilKind(page, "emailDraft");
+    await page.getByRole("textbox", { name: say("composer.label") }).fill(NOTE);
+    await page.getByRole("button", { name: say("composer.queue") }).click();
+    await shown(page.locator('[data-from="person"]').getByText(NOTE, { exact: true }), {
+      timeout: STEP_MS,
+    });
+    writeFileSync(cue, "");
+    await noteRead(page, userData, "email draft");
+    assert.equal(heard(userData, "ac_email_draft").length, 1);
   } finally {
     await close();
   }

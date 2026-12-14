@@ -231,24 +231,32 @@ const PACK_COMPACT_PROMPT =
 export interface PackData extends ToldAfterSite {
   readonly job: JobRecord;
   readonly cv: string;
+  /** The pack is kept already, so this turn answers a message the person wrote after it. */
+  readonly kept: boolean;
   readonly savedAnswers: readonly { readonly question: string; readonly answer: string }[];
 }
 
 type Told = PackData["savedAnswers"];
+
+/** The ask of a turn the person's message started after its pack or draft was kept. */
+const keptAlready = (made: string, tool: string) =>
+  `The ${made} for this job is already kept, and ${tool} refuses another. Answer the person's new messages about it, then end your turn.`;
 
 /**
  * The turn after Approve CV on a job-board-only route (PRD, Journey C1). `now` reads the saved
  * answers again after the reader's read, and only those read and still saved as read are told.
  */
 export async function packTurn(
-  { pictures, savedAnswers, ...data }: PackData,
+  { pictures, savedAnswers, kept, ...data }: PackData,
   signal?: AbortSignal,
   now?: () => Promise<Told>,
 ) {
   const read = await savedForAgent(savedAnswers, signal);
   const handed = now === undefined ? read : stillSaved(read, await now());
   const turn = askedWith({ ...data, savedAnswers: handed }, pictures, [
-    "Prepare the application pack for this job-board role.",
+    kept
+      ? keptAlready("pack", "ac_pack_prepare")
+      : "Prepare the application pack for this job-board role.",
   ]);
   return { prompt: PACK_PROMPT, compactPrompt: PACK_COMPACT_PROMPT, ...turn };
 }
@@ -271,10 +279,15 @@ const EMAIL_COMPACT_PROMPT =
 export interface EmailData extends ToldAfterSite {
   readonly job: JobRecord;
   readonly cv: string;
+  /** The draft is kept already, so this turn answers a message the person wrote after it. */
+  readonly kept: boolean;
 }
 
 /** The turn after Approve CV on an email route (PRD, Journey C2). */
-export function emailTurn({ pictures, ...data }: EmailData) {
-  const turn = askedWith(data, pictures, ["Draft the application email for this job."]);
+export function emailTurn({ pictures, kept, ...data }: EmailData) {
+  const ask = kept
+    ? keptAlready("email draft", "ac_email_draft")
+    : "Draft the application email for this job.";
+  const turn = askedWith(data, pictures, [ask]);
   return { prompt: EMAIL_PROMPT, compactPrompt: EMAIL_COMPACT_PROMPT, ...turn };
 }

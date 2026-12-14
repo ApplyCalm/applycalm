@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now: [the gap review](./docs/t3/review-2026-12-13.md)'s order, item 1, the council's fixes on PR 209. Then, each in its own PR: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
+Now: [the gap review](./docs/t3/review-2026-12-13.md)'s items 2 to 10, in order. Then, each in its own PR: the last two commits of `fit-after-site` (rule 28), the later commits of `person-fields`, `person-values`, `ask-sensitive` and `site-origin`, and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before them (Questions 63, 64).
 
 ## Next
 
@@ -208,7 +208,7 @@ Now: [the gap review](./docs/t3/review-2026-12-13.md)'s order, item 1, the counc
 194. Show Try again on a run an error of the app's own ended, as a question read the worker could not finish does (the worker's second council).
 195. Bind a site card's Yes or No to the ask it showed (rule 28; CodeRabbit on PR 195).
 196. Let Hand back go on from a later step of the confirmed form at another address (CodeRabbit on PR 195).
-197. Read a turn's messages as its run starts, so one sent between is new (the worker's third council).
+197. 125, raised again by the worker's third council.
 198. End only the stopped read in the question reader's queue: today the worker ends, and every other read starts again on a new one (rule 28; PR 196).
 199. Hold the question reader in the tests of a changed answer by a wait in the worker, not by a read's time: shipped code (rule 28), as rule 19 gives the reader no stand-in (PR 196).
 200. Done.
@@ -221,9 +221,10 @@ Now: [the gap review](./docs/t3/review-2026-12-13.md)'s order, item 1, the counc
 207. Place the browser's view again when the page reloads (PR 202).
 208. Keep a running sign-in or install shown when Settings opens again (PR 202).
 209. Let mod+B and mod+N work while the tab's page has the focus.
-210. Start the message box's and search field's placeholder at the start edge in Arabic.
+210. 105, for the search field's placeholder too.
 211. Keep Settings inert behind a Dialog nested in it; try لا on a closed picker on a real Arabic keyboard; find why Escape in a list's first frame left the page inert, frames held (PR 206).
 212. Send Review the form's press once: a held Enter repeats it into the form (rule 28; PR 209).
+213. Let a turn revise a kept pack or email draft: each tool refuses a second save.
 
 ## Questions
 
@@ -250,4 +251,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 A ready form on a site the person has not confirmed keeps no picture (council test).
+- 2026-12-14 A message after a ready form, a kept pack or a kept email draft is read by a turn (gap 1).
