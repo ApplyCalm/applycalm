@@ -53,7 +53,7 @@ void test("a wait fails on a flaw in the app's own page, and not on a site's", L
 });
 
 void test(
-  "a wait fails on a button without the hand, and not on one switched off",
+  "a wait fails on a control without the hand under the pointer, or one switched off with it",
   LIMIT,
   async () => {
     const app = await startApp(freshFolder("shown-cursor"), {
@@ -66,7 +66,11 @@ void test(
       await assert.rejects(shown(app.page.locator("#arrows")), (error: unknown) => {
         const message = error instanceof Error ? error.message : "";
         assert.match(message, /"Orchard Lane" shows the default cursor/);
-        assert.doesNotMatch(message, /"Kestrel Maps" shows/);
+        assert.match(message, /"Linden Yard" is switched off and shows the pointer cursor/);
+        assert.match(message, /"Willow Court" shows the default cursor/);
+        assert.match(message, /label "Fern Hollow" shows the default cursor/);
+        assert.doesNotMatch(message, /"Kestrel Maps"/);
+        assert.doesNotMatch(message, /"Birch Row"/);
         return true;
       });
     } finally {

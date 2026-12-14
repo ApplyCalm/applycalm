@@ -74,16 +74,44 @@ export function plantEndlessFonts(): void {
   Object.defineProperty(document.fonts, "ready", { value: new Promise(() => undefined) });
 }
 
-/** Two buttons that show the arrow under the pointer, the second switched off. */
+/**
+ * Buttons and a box's label, each with the cursor it shows under the pointer: the arrow, the arrow
+ * switched off, the hand switched off, the hand only at rest, the hand only under the pointer, and
+ * the arrow on the words that tick a box.
+ */
 export function plantArrowButtons(): void {
   const row = document.createElement("div");
   row.id = "arrows";
-  for (const [at, words] of ["Orchard Lane", "Kestrel Maps"].entries()) {
+  // The page's own first sheet takes rules its policy would refuse in a new style element.
+  const sheet = document.styleSheets[0];
+  for (const rule of [
+    "#arrows .rest:hover { cursor: default }",
+    "#arrows .over { cursor: default }",
+    "#arrows .over:hover { cursor: pointer }",
+  ])
+    sheet?.insertRule(rule, sheet.cssRules.length);
+  const kinds = [
+    ["Orchard Lane", "default", false, ""],
+    ["Kestrel Maps", "default", true, ""],
+    ["Linden Yard", "pointer", true, ""],
+    ["Willow Court", "", false, "rest"],
+    ["Birch Row", "", false, "over"],
+  ] as const;
+  for (const [words, cursor, off, name] of kinds) {
     const button = row.appendChild(document.createElement("button"));
     button.textContent = words;
-    button.style.cursor = "default";
-    button.disabled = at === 1;
+    button.style.cursor = cursor;
+    button.disabled = off;
+    button.className = name;
   }
+  const box = row.appendChild(document.createElement("input"));
+  box.type = "checkbox";
+  box.id = "planted-box";
+  box.hidden = true;
+  const label = row.appendChild(document.createElement("label"));
+  label.htmlFor = box.id;
+  label.textContent = "Fern Hollow";
+  label.style.cursor = "default";
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(row);
 }
 
@@ -182,12 +210,13 @@ export function plantHiddenPart(): void {
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(list);
 }
 
-/** Two choices of one group, each a round radio with a clear edge inside its label. */
+/** Two choices of one group, each a round radio with a clear edge inside its label, which shows the hand. */
 export function plantRadios(): void {
   const group = document.createElement("div");
   group.id = "radios";
   for (const words of ["Orchard Lane", "Kestrel Maps"]) {
     const label = group.appendChild(document.createElement("label"));
+    label.style.cursor = "pointer";
     const radio = label.appendChild(document.createElement("input"));
     radio.type = "radio";
     radio.name = "planted";
