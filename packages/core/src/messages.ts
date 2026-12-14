@@ -1,7 +1,7 @@
 // What the person wrote to the agent in an application's message box (docs/T3_FEATURES.md §3).
 // The feed shows each one, and every later turn of the application reads them all. Claude chose
 // this while the owner was away (PROGRESS, Questions 19).
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, statusOf } from "./applications.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
@@ -102,5 +102,9 @@ export const keepMessageStarts = (application: number, text: string) =>
       yield* keepMessage(application, text);
       return yield* startsOnMessage(application);
     });
-    return yield* sql.withTransaction(keeping);
+    // No other fiber runs from its start to its end, as one let in could write on another
+    // connection while this one holds the store (keepPictures).
+    return yield* sql
+      .withTransaction(keeping)
+      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
   });

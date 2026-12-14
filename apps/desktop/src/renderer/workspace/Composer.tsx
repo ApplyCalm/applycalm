@@ -78,6 +78,17 @@ function usePictures({ attach, dropsOf }: Pick<ComposerProps, "attach" | "dropsO
   };
 }
 
+/** The line that says the last message was not kept, over the box its words came back to. */
+function UnsentNote({ unsent }: { readonly unsent: boolean }) {
+  const { t } = useTranslation();
+  // The region is there before its words, so a screen reader says them when they come.
+  return (
+    <p role="alert" data-part="not-sent" className={unsent ? "text-small text-danger" : "sr-only"}>
+      {unsent ? t("composer.notSent") : null}
+    </p>
+  );
+}
+
 interface Held {
   readonly text: string;
   readonly busy: boolean;
@@ -102,14 +113,15 @@ export function Composer(props: ComposerProps) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const { draft, takes, remove, over, drop, onPaste, asks } = usePictures(props);
-  const { busy, submit } = useComposerSend({ send: onSend, draft, setText });
+  const { busy, unsent, submit } = useComposerSend({ send: onSend, draft, setText });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
   return (
     <div {...drop} className="mx-4 mb-3 flex flex-col gap-2">
       {/* The pictures stand over the box, not in it as T3 Code's do: the design review reads a box
           that holds more than its field and buttons as a panel, whose field needs its own edge. */}
       <PictureStrip pictures={draft.pictures} onRemove={remove} />
-      <RefusedNote refused={draft.refused} />
+      {takes ? <RefusedNote refused={draft.refused} /> : null}
+      <UnsentNote unsent={unsent} />
       <form
         onSubmit={(event) => {
           event.preventDefault();

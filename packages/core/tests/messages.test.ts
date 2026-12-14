@@ -2,6 +2,8 @@
 // which every later turn of the application reads.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { addApplication, ApplicationNotFound, listApplications } from "../src/applications.ts";
 import {
   keepMessage,
@@ -12,6 +14,7 @@ import {
   toldMessages,
 } from "../src/messages.ts";
 import { endRun, keepFound, startRun } from "../src/runs.ts";
+import { keptAlongside } from "./alongside.ts";
 import { atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
@@ -155,5 +158,37 @@ void test("a message is kept with whether it starts the turn due, in one write",
     assert.deepEqual(
       await failure(folder, keepMessageStarts(7, LEAD)),
       new ApplicationNotFound({ id: 7 }),
+    );
+  }));
+
+void test("a message is not kept when whether it starts a turn cannot be read", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, startFromWords(WORDS));
+    const searched = await atTime(folder, NOW, startRun(application, "codex"));
+    // A run whose events no longer read, as a damaged file would leave it.
+    const damage = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE agent_runs SET events_json = ${"{"} WHERE id = ${searched}`;
+    });
+    await inStore(folder, damage);
+    await assert.rejects(atTime(folder, NOW + MINUTE, keepMessageStarts(application, LEAD)));
+    const kept = await inStore(folder, messagesOf(application));
+    assert.deepEqual(
+      kept.map(({ text }) => text),
+      [WORDS],
+    );
+  }));
+
+void test("a message and whether it starts a turn hold the store for no turn, though the fiber may yield", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, startFromWords(WORDS));
+    const keeping = keepMessageStarts(application, LEAD);
+    const { kept, loop, fiber } = await keptAlongside(folder, application, keeping);
+    assert.deepEqual([...loop.failed, ...fiber.failed], []);
+    assert.ok(kept && loop.writes > 0 && fiber.writes > 0);
+    const texts = await inStore(folder, messagesOf(application));
+    assert.deepEqual(
+      texts.map(({ text }) => text),
+      [WORDS, LEAD],
     );
   }));

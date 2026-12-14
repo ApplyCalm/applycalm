@@ -25,6 +25,7 @@ import {
 } from "./app.ts";
 import { firstTurnCalls, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { drawnPng, pick as pickFiles, png } from "./picture-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -189,9 +190,15 @@ for (const language of ["en", "ar"] as const) {
         await shown(box);
         // The link that starts the application is not kept either, and comes back.
         await unsent(page, say, userData, LINK);
+        // A start that was not kept leaves no application behind.
+        assert.deepEqual(await page.evaluate(() => window.applycalm.listApplications()), []);
         await box.press("Enter");
         await siteCard(page, say, FORM);
         await unsent(page, say, userData, LINE);
+        // A picture tried after it leaves the line, which goes only with the next send.
+        await pickFiles(page, [png("form.png", await drawnPng(page, "Made-up form"))]);
+        await shown(page.getByRole("alert").getByText(say("composer.refused.early")));
+        await shown(page.getByRole("alert").getByText(say("composer.notSent")));
         await page.screenshot({ path: join(shots, `${language}-light-unsent.png`) });
         const sent = page.locator('[data-from="person"]');
         assert.equal(await sent.getByText(LINE, { exact: true }).count(), 0);
