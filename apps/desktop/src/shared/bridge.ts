@@ -68,6 +68,7 @@ export const CHANNELS = {
   installProvider: "settings:provider-install",
   cancelProviderInstall: "settings:provider-install-cancel",
   openProviderGuide: "settings:provider-guide",
+  openDataControls: "settings:data-controls",
   signInCodex: "settings:codex-sign-in",
   cancelCodexSignIn: "settings:codex-sign-in-cancel",
   codexSignInPage: "settings:codex-sign-in-page",
@@ -311,6 +312,8 @@ export interface ApplyCalmBridge {
   readonly cancelProviderInstall: (id: ProviderId) => Promise<void>;
   /** Opens the vendor's install guide for provider `id` in the person's browser. */
   readonly openProviderGuide: (id: ProviderId) => Promise<void>;
+  /** Opens ChatGPT's data controls, where training on what Codex sends is turned off. */
+  readonly openDataControls: () => Promise<void>;
   /** Starts Codex's own sign-in in `account`'s home, in the person's browser, and waits for it. */
   readonly signInCodex: (account: CodexAccountRef) => Promise<CodexSignInResult>;
   /** Cancels an active Codex sign-in flow. */

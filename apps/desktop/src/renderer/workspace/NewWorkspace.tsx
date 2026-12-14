@@ -11,6 +11,7 @@ import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
+import { TrainingNote } from "./TrainingNote.tsx";
 import { isNewWorkspaceHash, linkStarter, type LinkStarter } from "./new-start.ts";
 
 interface NewWorkspaceProps {
@@ -30,7 +31,10 @@ function Way({ icon, text }: { readonly icon: LucideIcon; readonly text: string 
   );
 }
 
-/** Where the feed will be: the ways to add a job, and what the agent does first. */
+/**
+ * Where the feed will be: the ways to add a job, what the agent does first, and what a personal
+ * ChatGPT plan may do with what Codex sends.
+ */
 function AddJob() {
   const { t } = useTranslation();
   return (
@@ -47,6 +51,7 @@ function AddJob() {
         <Way icon={BookmarkPlus} text={t("start.browse")} />
       </ul>
       <p className="text-small text-ink-muted">{t("start.next")}</p>
+      <TrainingNote />
     </section>
   );
 }

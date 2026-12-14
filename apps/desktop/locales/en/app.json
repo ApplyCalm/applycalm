@@ -588,6 +588,10 @@
     "next": "The agent then looks for the employer's own application page, and shows you its address before it types anything",
     "ask": "Paste a job link, or name a company and role"
   },
+  "training": {
+    "note": "On a personal ChatGPT plan (Free, Plus or Pro), OpenAI may train its models on what Codex sends, unless you turn that off.",
+    "link": "ChatGPT data controls"
+  },
   "browser": {
     "label": "Browser",
     "tabs": "Tabs",

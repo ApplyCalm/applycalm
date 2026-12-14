@@ -14,6 +14,7 @@ import { CV_FILE_BYTES_MAX, CV_FILES_MAX } from "../../shared/import.ts";
 import { count, kilobytes, megabytes } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { Button, CutText, Dot, Icon, IconButton } from "@applycalm/ui";
+import { TrainingNote } from "../workspace/TrainingNote.tsx";
 import type { ImportActions, ImportFile, ReadState } from "./view.ts";
 
 const DONE = { icon: Check, className: "text-success" };
@@ -158,7 +159,10 @@ export function ReadingFiles({ files, ready = false, actions }: ReadingFilesProp
       </ul>
       {ready ? (
         <div className="flex items-start gap-3">
-          <p className="flex-1 text-small text-ink-muted">{t("import.readyNote")}</p>
+          <div className="flex flex-1 flex-col gap-2">
+            <p className="text-small text-ink-muted">{t("import.readyNote")}</p>
+            <TrainingNote />
+          </div>
           <Button kind="quiet" icon={FilePlus} onClick={actions?.choose}>
             {t("import.addFiles")}
           </Button>
