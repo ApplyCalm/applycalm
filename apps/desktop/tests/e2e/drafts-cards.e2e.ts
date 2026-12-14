@@ -189,8 +189,9 @@ void test(
       await shown(skillsSwitch(page), { timeout: STEP_MS });
       assert.equal(await skillsSwitch(page).isChecked(), false);
       await page
-        .locator("header")
+        .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
+        .last()
         .click();
       await shown(page.getByText(say("cv.dropped"), { exact: true }), { timeout: STEP_MS });
       const approved = (await runsShown(page))

@@ -65,7 +65,7 @@ const TAILOR_TURN = { calls: [{ name: "ac_resume_propose_diff", arguments: { pat
 
 for (const language of ["en", "ar"] as const) {
   void test(
-    `in ${language}, the fit card proposes a CV after the person's yes, and the header's Tailor and fill keeps the one picked`,
+    `in ${language}, the fit card proposes a CV after the person's yes, and its Tailor and fill, the one main action, keeps the one picked`,
     LIMIT,
     async () => {
       const turns = [IMPORT_TURN, { calls: [...ASKS, ...CALLS] }, FIT_ASKS, TAILOR_TURN];
@@ -87,12 +87,15 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(answered(app.userData, "ac_resume_list"), [false, true]);
         assert.deepEqual(answered(app.userData, "ac_delegate"), [false]);
         assert.deepEqual(answered(app.userData, "ac_task_status"), [false, true]);
-        // The person picks Maps on the card, and the header's main action sends that one.
+        // The card's Tailor and fill is the step's one main action, and sends the CV picked on
+        // it. The header offers no second one while the card waits (gap review, finding 5).
+        const header = page.locator("header");
+        assert.equal(await header.getByRole("button", { name: say("fit.tailor") }).count(), 0);
+        assert.equal(await header.locator("button.bg-accent").count(), 0);
         await card.getByRole("radio", { name: /Maps/ }).click();
-        await page
-          .locator("header")
-          .getByRole("button", { name: say("fit.tailor") })
-          .click();
+        const tailor = card.getByRole("button", { name: say("fit.tailor") });
+        assert.equal(await tailor.evaluate((button) => button.matches(".bg-accent")), true);
+        await tailor.click();
         await shown(card.getByText(say("fit.chosen"), { exact: true }), { timeout: STEP_MS });
         await shown(card.locator("[data-cv]").getByText("Maps"));
         // The choice starts the tailoring turn, which ends before the app closes.

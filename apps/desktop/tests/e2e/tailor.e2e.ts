@@ -101,7 +101,7 @@ void test(
     const say = messagesOf("en");
     try {
       const { page } = app;
-      await toCvCard(page, say, WRITTEN.en.summary);
+      const card = await toCvCard(page, say, WRITTEN.en.summary);
       await untilKind(page, "tailor");
       const events = (await runsShown(page)).flatMap((run) => run.events);
       const tailored = events.find((event) => event.kind === "tailor");
@@ -111,7 +111,7 @@ void test(
       ]);
       const [application] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(application?.status, "needsYou");
-      await shown(page.locator("header").getByRole("button", { name: say("workspace.approveCv") }));
+      await shown(card.getByRole("button", { name: say("workspace.approveCv") }));
     } finally {
       await app.close();
     }
@@ -188,10 +188,15 @@ for (const language of ["en", "ar"] as const) {
           await decorationOf(card.getByText("TypeScript · WebGL", { exact: true })),
           "none",
         );
-        await page
-          .locator("header")
-          .getByRole("button", { name: say("workspace.approveCv") })
-          .click();
+        // Approve CV on the card is the step's one main action: the header offers no second one
+        // while the changes wait (gap review, finding 5).
+        const header = page.locator("header");
+        const inHeader = header.getByRole("button", { name: say("workspace.approveCv") });
+        assert.equal(await inHeader.count(), 0);
+        assert.equal(await header.locator("button.bg-accent").count(), 0);
+        const approve = card.getByRole("button", { name: say("workspace.approveCv") });
+        assert.equal(await approve.evaluate((button) => button.matches(".bg-accent")), true);
+        await approve.click();
         await shown(card.getByText(say("cv.dropped"), { exact: true }), { timeout: STEP_MS });
         const folder = applicationFolder(app.userData);
         const text = await readBack(folder, language);
@@ -246,8 +251,9 @@ for (const language of ["en", "ar"] as const) {
         await removal.click();
         await shown(card.locator("del", { hasText: LUMEN[language].line }));
         await page
-          .locator("header")
+          .locator("[data-part=feed]")
           .getByRole("button", { name: say("workspace.approveCv") })
+          .last()
           .click();
         await shown(card.getByText(say("cv.kept"), { exact: true }).first(), { timeout: STEP_MS });
         const text = await readBack(applicationFolder(app.userData), language);
@@ -314,8 +320,9 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(await card.getByRole("switch").count(), 2);
         assert.equal(await decorationOf(card.getByText(edited, { exact: true })), "none");
         await page
-          .locator("header")
+          .locator("[data-part=feed]")
           .getByRole("button", { name: say("workspace.approveCv") })
+          .last()
           .click();
         await shown(card.getByText(say("cv.kept"), { exact: true }).first(), { timeout: STEP_MS });
         const text = await readBack(applicationFolder(app.userData), language);
@@ -378,8 +385,9 @@ void test(
       await page.getByRole("button", { name: say("run.tryAgain") }).click();
       // No turn is due while the changes wait, so the person's Approve CV starts the next one.
       await page
-        .locator("header")
+        .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
+        .last()
         .click();
       await untilKind(page, "filled");
       await untilEnded(page, "ended");

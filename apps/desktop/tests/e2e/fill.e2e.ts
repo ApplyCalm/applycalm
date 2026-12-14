@@ -276,8 +276,9 @@ void test(
       await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
       await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
       await page
-        .locator("header")
+        .locator("[data-part=feed]")
         .getByRole("button", { name: say("workspace.approveCv") })
+        .last()
         .click();
       const ready = page.locator("article").filter({ hasText: say("ready.filled") });
       await shown(ready, { timeout: STEP_MS });

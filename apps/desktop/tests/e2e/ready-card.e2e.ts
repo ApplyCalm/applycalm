@@ -269,8 +269,11 @@ void test(
       const fit = await toFitCard(page, say, { link: BOARD.href, form: FORM });
       await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
       await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-      const header = page.locator("header");
-      await header.getByRole("button", { name: say("workspace.approveCv") }).click();
+      const feed = page.locator("[data-part=feed]");
+      await feed
+        .getByRole("button", { name: say("workspace.approveCv") })
+        .last()
+        .click();
       const cards = page.locator("article").filter({ hasText: say("ready.filled") });
       await shown(cards.first(), { timeout: STEP_MS });
       await untilEnded(page, "ended");
