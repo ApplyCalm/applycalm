@@ -180,6 +180,21 @@ void test("a CV attached before the person approved the CV again names no CV on 
   });
 });
 
+// Found by the council on #214: a file put in the CV's field after it takes the CV's place there.
+void test("a CV the agent then replaced in its field with another file names no CV on the ready card", () => {
+  const letter: FeedEvent = {
+    kind: "attached",
+    field: "Resume/CV",
+    file: "letter.pdf",
+    at: at(10),
+  };
+  const events = [attached, letter, handoff("ready_to_submit", READY)];
+  const runs = [run([approval], "ended", 1), run(events, "ended", 2)];
+  const shown = applicationOf(view(runs, { fillDue: false, status: "ready" }), WORDS, NOW);
+  const ready = shown.feed.at(-1);
+  assert.equal(ready?.kind === "ready" && ready.file, undefined);
+});
+
 void test("a form ready to submit with no CV to attach still shows the ready card, naming no CV", () => {
   const events = [filled("First name", 3), filled("Email", 5), handoff("ready_to_submit", READY)];
   const shown = applicationOf(view([run(events)], { fillDue: false, status: "ready" }), WORDS, NOW);

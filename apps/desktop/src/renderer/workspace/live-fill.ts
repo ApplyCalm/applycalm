@@ -64,15 +64,17 @@ function keptPicture(handoff: Handoff, view: JobView) {
 
 /**
  * The CV the form holds at the end of `events`: the file the person's last Approve CV saved, once
- * the agent attached it after that. Another file attached, as a letter, is no CV.
+ * the agent attached it after that and put no other file in its field since. A letter attached in
+ * a field of its own is no CV.
  */
 function heldCv(events: readonly FeedEvent[]) {
   const last = events.findLastIndex((event) => event.kind === "tailorApproved");
   const approval = events[last];
   if (approval?.kind !== "tailorApproved") return {};
-  const after = events.slice(last);
-  const held = after.some((event) => event.kind === "attached" && event.file === approval.file);
-  return held ? { file: approval.file } : {};
+  const held = new Map<string, string>();
+  for (const event of events.slice(last))
+    if (event.kind === "attached") held.set(event.field, event.file);
+  return [...held.values()].includes(approval.file) ? { file: approval.file } : {};
 }
 
 /**

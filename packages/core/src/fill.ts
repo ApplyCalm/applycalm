@@ -61,7 +61,7 @@ interface Filled {
   readonly field: string;
   readonly value: string;
   readonly groups?: readonly string[];
-  /** How many fields of its role, name and groups came before it on the page. */
+  /** How many fields of its name and groups came before it on the page. */
   readonly nth?: number;
 }
 

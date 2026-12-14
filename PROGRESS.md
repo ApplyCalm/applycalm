@@ -251,4 +251,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 The ready card counts each field (gap 5).
+- 2026-12-14 The ready card's CV and counts hold (council).

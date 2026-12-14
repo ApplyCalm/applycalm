@@ -3,14 +3,16 @@
 // card (gap review of 2026-12-13, finding 16).
 import { elementLinesOf, type Seen } from "@applycalm/browser-engine/elements";
 
-/** A field by its name, the named groups around it, and how many fields of its kind came before it. */
+/** A field by its name, the named groups around it, and how many fields of both came before it. */
 export interface Place {
   readonly field: string;
   readonly groups?: readonly string[];
   readonly nth?: number;
 }
 
-const kindOf = (seen: Seen) => JSON.stringify([seen.role, seen.name, seen.groups ?? []]);
+// Not by role: the ready card tells fields apart by name and groups, so a list and a box both
+// named School are two fields there.
+const kindOf = (seen: Seen) => JSON.stringify([seen.name, seen.groups ?? []]);
 
 /** The field `ref` names in read `tree`, or a field with no name when the read shows no such ref. */
 export function placeOf(tree: string, ref: string): Place {

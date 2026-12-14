@@ -29,6 +29,18 @@ void test("a field acted on is kept by its name, the groups around it, and the f
   assert.deepEqual(placeOf(TREE, "e11"), { field: "Email" });
 });
 
+// Found by the council on #214: the card tells fields apart by their names and groups alone, so
+// a list and a box of one name must not both be the first of their kind.
+void test("fields of one name and groups are counted apart whatever their roles", () => {
+  const tree = [
+    `- group "Education":`,
+    `  - textbox "School" [ref=e3]`,
+    `  - combobox "School" [ref=e4]`,
+  ].join("\n");
+  assert.deepEqual(placeOf(tree, "e3"), { field: "School", groups: ["Education"] });
+  assert.deepEqual(placeOf(tree, "e4"), { field: "School", groups: ["Education"], nth: 1 });
+});
+
 void test("a ref the read does not show names a field with no name", () => {
   assert.deepEqual(placeOf(TREE, "e40"), { field: "" });
   assert.deepEqual(placeOf("", "e3"), { field: "" });
