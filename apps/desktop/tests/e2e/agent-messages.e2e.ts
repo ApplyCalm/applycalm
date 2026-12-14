@@ -224,12 +224,13 @@ void test("in ar, the agent's words in English read left to right", LIMIT, async
 });
 
 void test(
-  "in en, a message is new only to the first turn that reads it, so a later turn does not answer it again",
+  "in en, a message stays new until a turn that reads it ends well, and a later turn is not told it again",
   LIMIT,
   async () => {
     const userData = freshFolder("agent-messages-new");
-    // Every turn opens the job, then works until it is stopped.
-    const turns = [{ calls: CALLS.slice(0, 1), waits: true }];
+    // Two turns open the job, then work until they are stopped; the turns after them end well.
+    const stopped = { calls: CALLS.slice(0, 1), waits: true };
+    const turns = [stopped, stopped, { calls: CALLS.slice(0, 1) }];
     writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
     const app = await startApp(userData, { language: "en", appearance: "light" });
     const say = messagesOf("en");
@@ -242,22 +243,36 @@ void test(
       await message(page, say, MESSAGE.en);
       await stop.click({ timeout: STEP_MS });
       await shown(page.getByText(say("run.ended.byPerson")).nth(1), { timeout: STEP_MS });
+      // A stopped turn gives no answer, so Try again's turn is told the message as new.
       await page
         .getByRole("button", { name: say("run.tryAgain") })
         .last()
         .click();
-      await shown(stop, { timeout: STEP_MS });
-      assert.equal((await runsShown(page)).length, 3);
+      await untilRuns(page, 3);
+      const later = "Keep the cover note short, please.";
+      await message(page, say, later);
+      await untilRuns(page, 4);
       assert.deepEqual(
         toldData(userData).map((data) => readNew(data).newMessages),
-        [[], [MESSAGE.en], []],
+        [[], [MESSAGE.en], [MESSAGE.en], [later]],
       );
-      await stop.click();
-      await shown(page.getByText(say("run.ended.byPerson")).nth(2), { timeout: STEP_MS });
     } finally {
       await app.close();
     }
   },
 );
+
+/** Reads the application the page shows until it holds `count` runs and the last one ended. */
+async function untilRuns(page: Page, count: number): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  const ended = async (): Promise<void> => {
+    const runs = await runsShown(page);
+    if (runs.length === count && runs.at(-1)?.state === "ended") return;
+    if (Date.now() > deadline)
+      throw new Error(`The application held no ${count} ended runs in time`);
+    await ended();
+  };
+  await ended();
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

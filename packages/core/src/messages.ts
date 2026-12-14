@@ -5,7 +5,7 @@ import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, statusOf } from "./applications.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
-import { runsOf } from "./runs.ts";
+import { endedEarly, runsOf } from "./runs.ts";
 
 export const Message = Schema.Struct({ text: Schema.String, sentAt: Schema.String });
 export type Message = typeof Message.Type;
@@ -57,7 +57,8 @@ export const messagesOf = (application: number) =>
 
 /**
  * What the next turn of `application` reads: every message, the first first, and the new ones,
- * sent since its latest turn started, which no turn has read yet (PROGRESS, Questions 21). A
+ * sent since its latest turn that did not end early started, which no turn has answered yet: a
+ * stopped or failed turn gives no reply (PROGRESS, Questions 21 and 68). A
  * search reads the starting words alone (ARCHITECTURE §5), so the runs up to the one that found
  * the page count as no turn, and after them every message but the starting words is new.
  */
@@ -68,7 +69,7 @@ export const toldMessages = (application: number) =>
     const found = runs.findLastIndex((run) =>
       run.events.some((event) => event.kind === "step" && event.step === "foundJob"),
     );
-    const since = runs.slice(found + 1).at(-1)?.startedAt ?? null;
+    const since = runs.slice(found + 1).findLast((run) => !endedEarly(run))?.startedAt ?? null;
     const words = found < 0 ? 0 : 1;
     const isNew = ({ sentAt }: Message, index: number) =>
       since === null ? index >= words : sentAt > since;

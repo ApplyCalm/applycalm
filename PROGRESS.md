@@ -251,4 +251,4 @@ Questions 74 to 76 are asked on `person-fields`, `ask-sensitive` and `site-origi
 
 ## Log
 
-- 2026-12-14 A turn reads a message sent after a ready form, a kept pack or a kept draft (gap 1).
+- 2026-12-14 A stopped turn leaves a message new, and a message alone starts no fill (council).

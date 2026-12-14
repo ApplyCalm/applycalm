@@ -321,7 +321,7 @@ const readKept = Schema.decodeUnknownSync(
 /** The kept pack and draft in the data `task` ends with. */
 const keptIn = (task: string) => readKept(task.slice(task.lastIndexOf("\n") + 1));
 
-void test("a pack or email turn after its pack or draft was kept is told it, answers the latest messages, and saves none", async () => {
+void test("a pack or email turn after its pack or draft was kept is told it, answers the new messages, and saves none", async () => {
   const told = { messages: ["Shorten it."], newMessages: ["Shorten it."], pictures: [] };
   const keptPack = { answers: [{ question: "Why us?", answer: "Maps." }], note: "Attach it." };
   const keptDraft = { to: "jobs@cedarloom.example", subject: "Application", body: "Hello." };
@@ -335,11 +335,11 @@ void test("a pack or email turn after its pack or draft was kept is told it, ans
   const email = emailTurn({ job: JOB, cv: "resume.pdf", kept: keptDraft, ...told });
   assert.equal(
     pack.task.split("\n")[0],
-    "The pack for this job is already kept, as keptPack in the data, and ac_pack_prepare refuses another. Answer the person's latest messages about it, then end your turn.",
+    "The pack for this job is already kept, as keptPack in the data, and ac_pack_prepare refuses another. Answer the person's new messages about it, then end your turn.",
   );
   assert.equal(
     email.task.split("\n")[0],
-    "The email draft for this job is already kept, as keptDraft in the data, and ac_email_draft refuses another. Answer the person's latest messages about it, then end your turn.",
+    "The email draft for this job is already kept, as keptDraft in the data, and ac_email_draft refuses another. Answer the person's new messages about it, then end your turn.",
   );
   assert.deepEqual(keptIn(pack.task).keptPack, keptPack);
   assert.deepEqual(keptIn(email.task).keptDraft, keptDraft);

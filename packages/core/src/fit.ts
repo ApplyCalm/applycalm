@@ -9,7 +9,6 @@ import { applicationFolder, AT_WORK, JobFit, JobRecord, statusOf } from "./appli
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { listEntries } from "./profile.ts";
-import type { RunEvent } from "./run-events.ts";
 import {
   append,
   atWork,
@@ -19,7 +18,9 @@ import {
   keepMove,
   noAskWaiting,
   RunNotFound,
+  endedEarly,
   runsOf,
+  type StoredRun,
   waitingAsk,
 } from "./runs.ts";
 
@@ -269,38 +270,33 @@ const due = (turn: DueTurn) => turn;
 export const messageStarts = (turn: DueTurn): boolean =>
   turn !== "none" && turn !== "fill" && turn !== "search";
 
-/** Whether `run` ended before its work was done: it failed, or keeps a note of why it ended. */
-const endedEarly = (run: { readonly state: string; readonly events: readonly RunEvent[] }) =>
-  run.state === "failed" ||
-  run.events.some((event) => event.kind === "ended" || event.kind === "provider");
-
-/**
- * Whether the person wrote to `application` after the run that started at `since`, its last one
- * that did not end early, so no turn has read it yet. Such a message makes a turn that kept its
- * form, pack or draft due again, also after a turn that read it was stopped or failed.
- */
-const unreadMessage = (application: number, since: string | undefined) =>
+/** When the person last wrote to `application`, or null when they never did. */
+const latestMessage = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const [row] = yield* sql<{ latest: string | null }>`
       SELECT MAX(sent_at) AS latest FROM messages WHERE application_id = ${application}
     `;
-    const latest = row?.latest ?? null;
-    return latest !== null && (since === undefined || latest > since);
+    return row?.latest ?? null;
   });
 
 /**
  * After Approve CV: filling, while no question waits on the person, until the agent hands over a
- * form ready to submit with no answer or unread message of the person's after it (questions.ts).
+ * form ready to submit with no answer of the person's after it (questions.ts), in a run that
+ * started after the person's `latest` message, so it read that message. Until then the form
+ * waits on a turn, also while one works or after one was stopped.
  */
-const fillDue = (events: readonly RunEvent[], unread: boolean): DueTurn => {
+const fillDue = (runs: readonly StoredRun[], latest: string | null): DueTurn => {
+  const events = runs.flatMap((run) => run.events);
   const asked = events.filter((event) => event.kind === "question").length;
   const answered = events.filter((event) => event.kind === "answer").length;
   if (answered < asked) return "none";
   const handoff = events.findLastIndex((event) => event.kind === "handoff");
   const last = events[handoff];
   const ready = last?.kind === "handoff" && last.reason === "ready_to_submit";
-  return ready && handoff > events.findLastIndex((event) => event.kind === "answer") && !unread
+  const handedIn = runs.find((run) => last !== undefined && run.events.includes(last));
+  const read = latest === null || (handedIn !== undefined && handedIn.startedAt > latest);
+  return ready && handoff > events.findLastIndex((event) => event.kind === "answer") && read
     ? "none"
     : "fill";
 };
@@ -309,14 +305,15 @@ const fillDue = (events: readonly RunEvent[], unread: boolean): DueTurn => {
  * After a CV was proposed: tailoring once the person chose one, until its changes are kept, then
  * filling once the person approved them.
  */
-const tailorDue = (events: readonly RunEvent[], unread: boolean): DueTurn => {
+const tailorDue = (runs: readonly StoredRun[]): DueTurn => {
+  const events = runs.flatMap((run) => run.events);
   const answer = events.findLast((event) => event.kind === "cvChoice" || event.kind === "skip");
   if (answer?.kind !== "cvChoice") return "none";
   const tailored = events.findLast(
     (event) => event.kind === "tailor" || event.kind === "tailorApproved",
   );
   if (tailored === undefined) return "tailor";
-  return tailored.kind === "tailor" ? "none" : fillDue(events, unread);
+  return tailored.kind === "tailor" ? "none" : "fill";
 };
 
 /** The stored route of `application`, or null before one is proposed. */
@@ -329,11 +326,21 @@ const routeOf = (application: number) =>
     return row?.route ?? null;
   });
 
-/** After Approve CV, each route has its own next turn: fill, pack, or email. */
-const postApproveDue = (route: string | null, events: readonly RunEvent[], unread: boolean) => {
+/**
+ * After Approve CV, each route has its own next turn: fill, pack, or email. A pack or draft is
+ * kept until the person writes after the start of the last run that did not end early, which no
+ * turn then read, so its turn reads the message.
+ */
+const postApproveDue = (
+  route: string | null,
+  runs: readonly StoredRun[],
+  latest: string | null,
+): DueTurn => {
+  const reader = runs.findLast((run) => !endedEarly(run));
+  const unread = latest !== null && (reader === undefined || latest > reader.startedAt);
   const kept = (kind: "pack" | "emailDraft") =>
-    !unread && events.some((event) => event.kind === kind);
-  if (route === "employer_site") return fillDue(events, unread);
+    !unread && runs.some((run) => run.events.some((event) => event.kind === kind));
+  if (route === "employer_site") return fillDue(runs, latest);
   if (route === "board_only") return kept("pack") ? "none" : "pack";
   if (route === "email") return kept("emailDraft") ? "none" : "email";
   return "none";
@@ -374,26 +381,35 @@ const startedFromWords = (application: number) =>
  * confirmed, then the fit turn, and after the person's Tailor and fill the tailoring turn, until
  * its changes are kept. After Approve CV, on the employer's site only, the fill turn (Questions 14).
  * None is due while the person has a card to answer, once they moved the application out of work
- * (tracking.ts), or once its posting closed before they applied (postings.ts).
+ * (tracking.ts), or once its posting closed before they applied (postings.ts). When `heed` is
+ * false, the person's messages make no turn due.
  */
-export const dueTurn = (application: number) =>
+const dueOf = (application: number, heed: boolean) =>
   Effect.gen(function* () {
     if (!AT_WORK.includes(yield* statusOf(application))) return due("none");
     if (yield* closedBeforeApplying(application)) return due("none");
     if (yield* startedFromWords(application)) return due("search");
     const runs = yield* runsOf(application);
-    const events = runs.flatMap((run) => run.events);
-    if (events.some((event) => event.kind === "fit")) {
-      const reading = runs.findLast((run) => !endedEarly(run));
-      const unread = yield* unreadMessage(application, reading?.startedAt);
-      const turn = tailorDue(events, unread);
-      const route = yield* routeOf(application);
-      return due(turn === "fill" ? postApproveDue(route, events, unread) : turn);
+    if (runs.some((run) => run.events.some((event) => event.kind === "fit"))) {
+      const turn = tailorDue(runs);
+      if (turn !== "fill") return due(turn);
+      const latest = heed ? yield* latestMessage(application) : null;
+      return due(postApproveDue(yield* routeOf(application), runs, latest));
     }
     if ((yield* waitingAsk(application)) !== undefined) return due("none");
     if (!(yield* readyForCv(application))) return due("job");
     return due((yield* listCvs).length === 0 ? "noCv" : "fit");
   });
+
+/** The turn `application` is due (`dueOf`). */
+export const dueTurn = (application: number) => dueOf(application, true);
+
+/**
+ * The turn `application` is due by the person's answers and choices alone, as if they wrote no
+ * message. A fill goes on by itself only so, since after a message the tab stays the person's
+ * until their Hand back (ARCHITECTURE §4.3).
+ */
+export const dueByAnswers = (application: number) => dueOf(application, false);
 
 /** job.md's first lines: the job as data (applications.ts). */
 const JobHead = Schema.fromJsonString(

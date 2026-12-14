@@ -26,6 +26,11 @@ export const StoredRun = Schema.Struct({
 });
 export type StoredRun = typeof StoredRun.Type;
 
+/** Whether `run` ended before its work was done: it failed, or keeps a note of why it ended. */
+export const endedEarly = (run: Pick<StoredRun, "state" | "events">): boolean =>
+  run.state === "failed" ||
+  run.events.some((event) => event.kind === "ended" || event.kind === "provider");
+
 const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
 /**
  * Whether `text` is a web page's address with no user name or password, which would make its host
