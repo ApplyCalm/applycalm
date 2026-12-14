@@ -1,8 +1,10 @@
-import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { boxes } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
 import { AttachButton, PictureStrip, RefusedNote } from "./ComposerPictures.tsx";
 import { COMPOSER_FIELD, enterDoes, offReasonOf, sendStateOf, writtenIn } from "./composer-send.ts";
+import { useDraftKey, useKept } from "./kept.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
 import { type PictureDraft, usePictureDraft } from "./use-picture-draft.ts";
 import { usePictureIntake } from "./use-picture-intake.ts";
@@ -13,6 +15,7 @@ import { usePictureIntake } from "./use-picture-intake.ts";
  * agent works and the box is empty, the button reads Stop. A line under the box says that what is
  * written goes to the AI provider (owner, 2026-12-07). With `attach`, the box takes pictures by
  * its paperclip, a paste and a drop, and shows them over the field until they go with the message.
+ * What it holds and has not sent stays its application's when the person opens another (kept.ts).
  */
 interface ComposerProps {
   readonly working: boolean;
@@ -58,9 +61,12 @@ const FIELD =
   "field-sizing-content max-h-52 min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
 
 /** The box's pictures: the draft, how pictures reach it, and the words the empty field shows. */
-function usePictures({ attach, dropsOf }: Pick<ComposerProps, "attach" | "dropsOf">) {
+function usePictures(
+  { attach, dropsOf }: Pick<ComposerProps, "attach" | "dropsOf">,
+  draftKey: string,
+) {
   const { t } = useTranslation();
-  const draft = usePictureDraft(attach === "early");
+  const draft = usePictureDraft(attach === "early", draftKey);
   const takes = attach !== undefined;
   const intake = usePictureIntake(draft, takes ? dropsOf : undefined);
   return {
@@ -111,9 +117,10 @@ function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
 export function Composer(props: ComposerProps) {
   const { working, placeholder, onSend, onStop, tools, run, max } = props;
   const { t } = useTranslation();
-  const [text, setText] = useState("");
-  const { draft, takes, remove, over, drop, onPaste, asks } = usePictures(props);
-  const { busy, unsent, submit } = useComposerSend({ send: onSend, draft, setText });
+  const key = useDraftKey();
+  const [{ text, unsent }, change] = useKept(boxes, key);
+  const { draft, takes, remove, over, drop, onPaste, asks } = usePictures(props, key);
+  const { busy, submit } = useComposerSend({ send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
   return (
     <div {...drop} className="mx-4 mb-3 flex flex-col gap-2">
@@ -139,7 +146,7 @@ export function Composer(props: ComposerProps) {
           aria-describedby="composer-note"
           placeholder={asks ?? placeholder ?? t("composer.placeholder")}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
           onKeyDown={sendOnEnter}
           onPaste={onPaste}
           className={FIELD}

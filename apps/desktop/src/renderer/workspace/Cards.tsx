@@ -30,6 +30,7 @@ import {
   Icon,
   TextField,
 } from "@applycalm/ui";
+import { useAnswerDraft } from "./answer-draft.ts";
 import { pressOnce } from "./choice-press.ts";
 import { FormPicture } from "./FormPicture.tsx";
 import { useFitPick, useRunActions } from "./run-actions.ts";
@@ -292,17 +293,18 @@ function Answered({ item }: { readonly item: Item<"question"> }) {
 
 /**
  * The person's answer, the agent's draft at first, and whether to save it for later applications,
- * which a question about this job only does not offer. The header's Go to question finds it.
+ * which a question about this job only does not offer. The header's Go to question finds it. Both
+ * stay as the person left them when they open another application and come back.
  */
 function AnswerForm({ item }: { readonly item: Item<"question"> }) {
   const { t } = useTranslation();
   const actions = useRunActions();
-  const [text, setText] = useState(item.draft);
-  const [save, setSave] = useState(false);
   const { number } = item;
+  const { text, save, write, tick, sent } = useAnswerDraft(number, item.draft);
   const send = () => {
-    if (actions !== undefined && number !== undefined)
-      actions.answerQuestion(number, text.trim(), save);
+    if (actions === undefined || number === undefined) return;
+    // The draft goes once the answer is kept: one not kept stays, as the field still shows it.
+    void actions.answerQuestion(number, text.trim(), save).then(sent);
   };
   return (
     <form
@@ -315,14 +317,14 @@ function AnswerForm({ item }: { readonly item: Item<"question"> }) {
     >
       <TextField
         label={t("question.answer")}
-        defaultValue={item.draft}
+        defaultValue={text}
         multiline
         rows={5}
-        onChange={setText}
+        onChange={write}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         {item.saveable === false ? null : (
-          <CheckboxField label={t("question.save")} onCheckedChange={setSave} />
+          <CheckboxField label={t("question.save")} defaultChecked={save} onCheckedChange={tick} />
         )}
         <Button type="submit" kind="main" icon={Send} pointing disabled={text.trim() === ""}>
           {t("question.send")}

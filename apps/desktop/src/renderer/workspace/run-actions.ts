@@ -13,8 +13,11 @@ export interface RunActions {
   readonly chooseCv: (cv: string) => void;
   /** Skip on the fit card. */
   readonly skip: () => void;
-  /** The person's answer on question card `number`, saved for later applications when asked. */
-  readonly answerQuestion: (number: number, text: string, save: boolean) => void;
+  /**
+   * The person's answer on question card `number`, saved for later applications when asked. It
+   * fails when the answer was not kept.
+   */
+  readonly answerQuestion: (number: number, text: string, save: boolean) => Promise<void>;
   /** The person's Yes or No on held question card `number` (Question 79). */
   readonly answerChoice: (number: number, choice: "yes" | "no", save: boolean) => Promise<void>;
   /** The person's Mark as applied or "Move to". */
