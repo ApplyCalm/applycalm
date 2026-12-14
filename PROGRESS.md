@@ -237,7 +237,7 @@ Each waits for the owner. An answered one is in [owner-answers](./docs/log/owner
 Questions 1, 2 and 5 to 67 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
-69. May the design review count a filled rule 1 px tall as ink (`design-facts.ts`, a judge path)? It skips every part under 2 px, so the divider for a change of agent stands 16 px in from each side, where T3 Code's rules run to the timeline's edges (Question 68). With the owner's yes, the review learns the 1 px rule in a commit of its own, and the divider gets T3 Code's rules back.
+69. May the design review count a filled rule 1 px tall as ink (`design-facts.ts`, a judge path), so the divider for a change of agent gets T3 Code's rules back? See the divider in owner-answers.
 70. May the agent picker's button show the provider's logo, as T3 Code's? A vendor's mark is outside the one icon set (rule 25), so it shows none.
 71. May a person sign Codex in with an API key from Settings, as T3 Code's "Sign-in method"? ApplyCalm would then keep a second credential.
 
