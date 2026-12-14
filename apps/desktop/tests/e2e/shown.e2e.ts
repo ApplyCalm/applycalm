@@ -12,6 +12,7 @@ import {
   plantFilledButton,
   plantLateFade,
   plantHoverTiles,
+  plantLists,
   plantLitRow,
   plantOffLine,
   plantRadios,
@@ -197,6 +198,26 @@ void test("a part on the page itself is judged against the page's own ground", L
   }
 });
 
+void test(
+  "a button that opens a list is shown by its words, and a field that does by its edge",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("shown-lists"), { language: "en", appearance: "light" });
+    try {
+      await shown(app.page.locator("[data-screen]"));
+      await app.page.evaluate(plantLists);
+      await assert.rejects(shown(app.page.locator("#lists")), (error: unknown) => {
+        const message = error instanceof Error ? error.message : "";
+        assert.match(message, /input "Marlow"'s edge shows at 1\.\d\d to 1/);
+        assert.doesNotMatch(message, /"Wrenfield"/);
+        return true;
+      });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("a preview screen that does not show is not drawn", LIMIT, async () => {
   const app = await startApp(freshFolder("shown-hidden"), { language: "en", appearance: "light" });
   try {
@@ -248,17 +269,20 @@ void test("a wait whose page still moves past the wait's limit fails at once", L
 });
 
 void test(
-  "a fill on a row that files are dragged over is a highlight, and the same fill at rest is an edge",
+  "a fill on a row that files are dragged over or the keys light is a highlight, and the same fill at rest is an edge",
   LIMIT,
   async () => {
     const app = await startApp(freshFolder("shown-lit"), { language: "en", appearance: "light" });
     try {
       await shown(app.page.locator("[data-screen]"));
-      await app.page.evaluate(plantLitRow, false);
+      await app.page.evaluate(plantLitRow, "" as const);
       await assert.rejects(shown(app.page.locator("#unlit")), /off one line/);
       await app.page.locator("#unlit").evaluate((planted) => planted.remove());
-      await app.page.evaluate(plantLitRow, true);
-      await shown(app.page.locator("#lit"));
+      for (const mark of ["over", "highlighted"] as const) {
+        await app.page.evaluate(plantLitRow, mark);
+        await shown(app.page.locator(`#lit-${mark}`));
+        await app.page.locator(`#lit-${mark}`).evaluate((planted) => planted.remove());
+      }
     } finally {
       await app.close();
     }

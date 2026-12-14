@@ -199,8 +199,9 @@ export function seen({ properties, tools }: Look): Seen[] {
   const indexOf = new Map<Element, number>();
   const current =
     '[aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-checked="true"], [data-checked]';
-  // A part that files are dragged over lights up as a chosen one does, and is no chosen row.
-  const lit = `${current}, [data-over]`;
+  // A part that files are dragged over, or a choice the keys light, lights up as a chosen one
+  // does, and is no chosen row.
+  const lit = `${current}, [data-over], [data-highlighted]`;
   tools.set("rest");
   try {
     for (const element of [document.body, ...document.body.querySelectorAll("*")]) {
@@ -311,7 +312,8 @@ function borderOf(style: Seen["style"], side: (typeof SIDES)[number]): number {
 }
 
 function controlOf(one: Seen): Drawn["control"] {
-  if (FIELD.test(one.tag) || FIELD_ROLE.test(one.role)) return "field";
+  // A button that opens a list, as a picker's does, takes the role of a field, but its words show it.
+  if (FIELD.test(one.tag) || (one.tag !== "button" && FIELD_ROLE.test(one.role))) return "field";
   return BUTTON.test(one.tag) || one.tabbable || BUTTON_ROLE.test(one.role) ? "button" : "";
 }
 
