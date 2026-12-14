@@ -82,8 +82,12 @@ export const withShortcut = (t: TFunction, name: string, chord: Chord): string =
     shortcut: chordLabel(chord, onMac(), { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") }),
   });
 
-// A menu or a dialog has the keys while it is open, wherever the focus is, so a shortcut waits
-// until it closes. A page drawn as a window, as Settings, keeps the app's keys, as in T3 Code.
-const POPUP =
-  "[role=menu], [role=listbox], [role=dialog]:not([data-page-window]), [role=alertdialog]";
+// A menu or a dialog has the keys while it is open, wherever the focus is, so a page's shortcut
+// waits until it closes. Settings, drawn as a window over the page, counts as one.
+const POPUP = "[role=menu], [role=listbox], [role=dialog], [role=alertdialog]";
 export const popupOpen = (): boolean => document.querySelector(POPUP) !== null;
+
+// The app's own shortcuts still work over Settings: T3 Code's skip its `[data-app-modal]`.
+const OVER_APP =
+  "[role=menu], [role=listbox], [role=dialog]:not([data-page-window]), [role=alertdialog]";
+export const popupOverApp = (): boolean => document.querySelector(OVER_APP) !== null;

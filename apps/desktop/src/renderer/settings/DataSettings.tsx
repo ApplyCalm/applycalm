@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
+import type { ApplyCalmBridge } from "../../shared/bridge.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
 type Trouble = "export" | "copy";
+
+/** What the section's buttons do: the main process's, or the preview's made-up ones. */
+export type DataActions = Pick<ApplyCalmBridge, "exportWorkspace" | "copyDiagnostics">;
 
 function DataFeedback({
   exported,
@@ -39,7 +43,7 @@ function DataFeedback({
 }
 
 /** Settings' Your data: a copy of the workspace, and the diagnostics for a problem report. */
-export function DataSettings() {
+export function DataSettings({ actions }: { readonly actions: DataActions }) {
   const { t } = useTranslation();
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState<string | undefined>(undefined);
@@ -50,7 +54,7 @@ export function DataSettings() {
     setExported(undefined);
     setExporting(true);
     try {
-      const result = await window.applycalm.exportWorkspace();
+      const result = await actions.exportWorkspace();
       if (result.kind === "exported") setExported(result.folder);
     } catch {
       setTrouble("export");
@@ -62,7 +66,7 @@ export function DataSettings() {
     setTrouble(undefined);
     setCopied(false);
     try {
-      await window.applycalm.copyDiagnostics();
+      await actions.copyDiagnostics();
       setCopied(true);
     } catch {
       setTrouble("copy");

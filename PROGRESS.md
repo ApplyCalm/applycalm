@@ -2,13 +2,13 @@
 
 ## Now
 
-Phase 1 step 1 has started, as the owner chose on 2026-12-01, while three Phase 0 items wait for the owner (Next 1); the others are answered in the [roadmap](./docs/ROADMAP.md) and `spikes/`. The owner's choices are in the specs, `approved-dependencies.txt` and DESIGN.md; the measured pass fails on a picture unlike those in `docs/design/approved/`. Claude Code here lists no `pstack:unslop`, so an agent in it follows `.agents/skills/pstack-unslop/SKILL.md`.
+Phase 1 has started (owner, 2026-12-01). Three Phase 0 items wait for the owner (Next 1); the others are answered in the [roadmap](./docs/ROADMAP.md) and `spikes/`. The owner's choices are in the specs, `approved-dependencies.txt` and DESIGN.md; the measured pass fails on a picture unlike those in `docs/design/approved/`. Claude Code here lists no `pstack:unslop`, so an agent in it follows `.agents/skills/pstack-unslop/SKILL.md`.
 
 What `main` holds is in `docs/log/`.
 
-Claude's choices from 2026-12-02, and the owner's answers of 2026-12-07, are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. What the owner reads line by line (rule 28), and the pictures that wait for the owner, are in [owner-read](./docs/log/owner-read.md).
+Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now: the council reads the Settings window (Question 81), which then goes up, then the order in [the gap review](./docs/t3/review-2026-12-13.md). Then these go up, each in a pull request: the last two commits of `fit-after-site` (Question 72, rule 28), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security scan's findings come before Next 121, promises first (130). The scan of the latest T3 Code (Questions 63) is in [docs/t3](./docs/t3/README.md). 96 of its Phase 1 rows are owed, all before the security findings (Questions 64).
+Now: the Settings window (Question 81, PR 202) waits for its second council round, then merges; then the order in [the gap review](./docs/t3/review-2026-12-13.md). Then these go up, each in a pull request: the last two commits of `fit-after-site` (Question 72, rule 28), the later commits of `person-fields` (Question 74), `person-values`, `ask-sensitive` (Question 75) and `site-origin` (Question 76), and the sibling stack, `act-found-fields`, `drawn-check` and `label-control`, which reuses Next 178 to 182. The security scan's findings come before Next 121, promises first (130). 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md)) are owed before the security findings (Questions 63, 64).
 
 ## Next
 
@@ -217,7 +217,9 @@ Now: the council reads the Settings window (Question 81), which then goes up, th
 203. Test the guard's judge of IANA's registries apart from this computer's interfaces, so the public-address tests pass on a computer with an interface on a public network (rule 28; CodeRabbit on PR 197).
 204. Find why a page under a Dark look once heard light before dark, in a full e2e run at a load near 70 (`job-run`, Electron 45.6.1).
 205. Check that the versions in `docs/decisions/0001-stack.md` match `bun.lock` (CodeRabbit on PR 176).
-206. Give the Settings window T3 Code's search, restore of the defaults and reset of one row, and draw the other dialogs over a faded, blurred app as it does (Question 81).
+206. Give Settings T3 Code's search, restore of the defaults and reset of one row, and draw dialogs over a faded, blurred app (Question 81).
+207. Place the browser's view again when the page reloads (PR 202).
+208. Keep a running sign-in or install shown when Settings opens again (PR 202).
 
 ## Questions
 

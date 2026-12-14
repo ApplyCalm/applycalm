@@ -1,10 +1,11 @@
 import { BookmarkPlus, Building2, Link } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
 import { SENT_MAX, sentJob } from "../../shared/sent-job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { PageAddressContext } from "../frame/page-address.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
@@ -53,19 +54,21 @@ function AddJob() {
 export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) {
   const { t } = useTranslation();
   const starter = useRef<LinkStarter | undefined>(undefined);
+  // Under Settings the job opens behind it, so Close goes back to the application.
+  const address = use(PageAddressContext);
   useEffect(() => {
     const current = linkStarter({
       start: (sent) => window.applycalm.startJob(sent),
       open: (application) => {
-        location.hash = `workspace/${application}`;
+        address.go(`#workspace/${application}`);
       },
-      stillHere: () => isNewWorkspaceHash(location.hash),
+      stillHere: () => isNewWorkspaceHash(address.current()),
     });
     starter.current = current;
     return () => {
       current.leave();
     };
-  }, []);
+  }, [address]);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
       <div
