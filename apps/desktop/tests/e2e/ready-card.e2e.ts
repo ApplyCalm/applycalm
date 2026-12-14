@@ -10,11 +10,12 @@ import { fileURLToPath } from "node:url";
 import { startFormServer } from "../forms/server.ts";
 import type { Locator, Page } from "playwright-core";
 import { LIMIT, type RunningApp, shown, shownWhen, startApp, STEP_MS, watchFront } from "./app.ts";
-import { appWith } from "./fit-steps.ts";
+import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import {
   browserBar,
   handoff,
   read,
+  SUMMARY,
   tabPage,
   toFill,
   together,
@@ -24,6 +25,7 @@ import {
   upload,
 } from "./fill-steps.ts";
 import { shownId } from "./job-steps.ts";
+import { ANSWER, DRAFT, WHY } from "./question-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -221,6 +223,64 @@ void test(
         buttons.map((button) => button.matches(".bg-accent")),
       );
       assert.deepEqual(leads, [false, true]);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// The job link on localhost, a board's host the person does not confirm, and the agent's ways to
+// it and to the form the person confirmed.
+const BOARD = new URL(FORM);
+BOARD.hostname = "localhost";
+const toJob = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
+const toForm = { name: "ac_browser_navigate", arguments: { target: { kind: "confirmed-form" } } };
+
+/** The form pictures the app kept, of every application. */
+const keptPictures = (userData: string) =>
+  readdirSync(join(userData, "workspace", "attachments"), {
+    recursive: true,
+    encoding: "utf8",
+  }).filter((name) => /form-\d+-\d+\.png$/u.test(name));
+
+void test(
+  "a form handed over as ready on a site the person has not confirmed keeps no picture",
+  LIMIT,
+  async () => {
+    // The first turn asks, then hands over from the board's page. The answer starts the second,
+    // which hands the confirmed form over, so its picture comes after the first's was judged.
+    const offSite = {
+      calls: [
+        toForm,
+        read,
+        type("First name *", "Rana"),
+        { name: "ac_ask_user", arguments: { question: WHY, draft: DRAFT } },
+        toJob,
+        handoff("ready_to_submit", "Read it."),
+      ],
+    };
+    const onSite = { calls: [toForm, read, handoff("ready_to_submit", "Read the form.")] };
+    const app = await appWith("ready-off-site", "en", turnsIn("en", FORM, [offSite, onSite]));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      const fit = await toFitCard(page, say, { link: BOARD.href, form: FORM });
+      await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+      const header = page.locator("header");
+      await header.getByRole("button", { name: say("workspace.approveCv") }).click();
+      const cards = page.locator("article").filter({ hasText: say("ready.filled") });
+      await shown(cards.first(), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      const question = page.locator("article").filter({ hasText: say("question.title") });
+      await question.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
+      await question.getByRole("button", { name: say("question.send") }).click();
+      await shown(cards.nth(1), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      await checkPicture(cards.nth(1), say, await formSize(app));
+      assert.equal(await cards.first().getByRole("img").count(), 0);
+      assert.equal(keptPictures(app.userData).length, 1);
     } finally {
       await app.close();
     }
