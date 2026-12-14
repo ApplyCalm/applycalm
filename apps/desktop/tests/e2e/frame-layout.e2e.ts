@@ -100,6 +100,8 @@ async function sidebarEdge(app: RunningApp, language: Language, say: Say): Promi
   const { page } = app;
   await shown(dock(page));
   assert.equal(await widthOf(dock(page)), 248);
+  const header = agent(page).locator("header").first();
+  const headerHeight = (await boxOf(header)).h;
   await drag(page, await middle(edge(page)), out(language, 100));
   await wide(page, "sidebar-dock", 348);
   await picture(page, `${language}-sidebar-348`);
@@ -112,6 +114,8 @@ async function sidebarEdge(app: RunningApp, language: Language, say: Say): Promi
   await picture(page, `${language}-hidden`);
   const button = page.locator("[data-part=sidebar-button]");
   await shown(button);
+  // The button that shows the sidebar takes the place it left, and moves nothing under it.
+  assert.equal((await boxOf(header)).h, headerHeight);
   assert.equal(await button.getAttribute("aria-label"), say("frame.showSidebar"));
   await button.click();
   await wide(page, "sidebar-dock", 248);
@@ -131,6 +135,18 @@ async function restoreHandle(app: RunningApp, language: Language): Promise<void>
     const handle = document.querySelector("[data-part=sidebar-restore] button");
     return handle !== null && getComputedStyle(handle).opacity === "1";
   });
+  // The handle's line keeps clear of the pane's words beside it.
+  const gap = await page.evaluate(() => {
+    const handle = document.querySelector("[data-part=sidebar-restore] button");
+    const words = document.querySelector("#add-job");
+    if (handle === null || words === null) return undefined;
+    const line = Number.parseFloat(getComputedStyle(handle, "::before").width);
+    const box = handle.getBoundingClientRect();
+    const text = words.getBoundingClientRect();
+    const rtl = getComputedStyle(handle).direction === "rtl";
+    return rtl ? box.right - line - text.right : text.left - (box.left + line);
+  });
+  assert.ok(gap !== undefined && gap >= 4, `The handle's line is ${String(gap)} px from the words`);
   await picture(page, `${language}-restore-near`);
   await restore(page).locator("button").click();
   await wide(page, "sidebar-dock", 248);

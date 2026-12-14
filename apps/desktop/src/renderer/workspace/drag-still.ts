@@ -24,35 +24,51 @@ async function pictured(): Promise<Still | undefined> {
   return { src: image.src, width: image.naturalWidth / scale, height: image.naturalHeight / scale };
 }
 
-export interface DragStill {
+/** The picture, and whether the view stands down for it: while the drag goes on and it is there. */
+export interface StillState {
   readonly still: Still | undefined;
-  /** The view stands down while the drag goes on and its picture is there. */
   readonly away: boolean;
+}
+
+export const NO_STILL: StillState = { still: undefined, away: false };
+
+/** The drag's picture came, so the view stands down under it. */
+export const taken = (still: Still): StillState => ({ still, away: true });
+
+/** The drag ended, so the view comes back, and the picture stays under it until it is placed. */
+export const dragEnded = (state: StillState): StillState =>
+  state.still === undefined ? NO_STILL : { still: state.still, away: false };
+
+/**
+ * The view was placed over the page. A placement sent before the picture came can answer while
+ * the view stands down, and drops nothing, as the More menu's does (more-menu.ts).
+ */
+export const placedBack = (state: StillState): StillState => (state.away ? state : NO_STILL);
+
+export interface DragStill extends StillState {
   /** The view lies over the page again, so the picture under it is dropped. */
   readonly onPlaced: () => void;
 }
 
 /** Used where the view lies over the page, so there is a page to picture. */
 export function useDragStill(dragging: boolean, onTrouble: () => void): DragStill {
-  const [still, setStill] = useState<Still>();
-  const [away, setAway] = useState(false);
+  const [state, setState] = useState(NO_STILL);
   useEffect(() => {
     if (!dragging) return undefined;
     let going = true;
     const take = async () => {
-      const taken = await pictured();
+      const picture = await pictured();
       // With no picture to show, the view stays and follows the drag.
-      if (!going || taken === undefined) return;
-      setStill(taken);
-      setAway(true);
+      if (!going || picture === undefined) return;
+      setState(taken(picture));
     };
     // A picture that failed shows as the browser's trouble, as one for the More menu does.
     take().catch(onTrouble);
     return () => {
       going = false;
-      setAway(false);
+      setState(dragEnded);
     };
   }, [dragging, onTrouble]);
-  const onPlaced = useCallback(() => setStill(undefined), []);
-  return { still, away, onPlaced };
+  const onPlaced = useCallback(() => setState(placedBack), []);
+  return { ...state, onPlaced };
 }
