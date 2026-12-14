@@ -3,6 +3,7 @@
 // under Settings, so the page the work opens is the page that Close goes back to. In English and
 // Arabic.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts settings-under
+import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
@@ -153,6 +154,9 @@ inBoth(
     await pressUnderSettings(page.getByRole("option", { name: say("status.archived") }));
     const record = page.locator('section[data-part="record"]');
     await shown(record, { timeout: STEP_MS });
+    // The page waits behind Settings, also once the list the move was made in has gone.
+    await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
+    assert.equal(await record.evaluate((part) => part.closest("[inert]") !== null), true);
     await closeSettings(page, say);
     await shownAt(page, new RegExp(`#applications/${id}$`), { timeout: STEP_MS });
     await record.locator('[data-part="status"]').click();
