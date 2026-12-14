@@ -17,27 +17,27 @@ interface SettingsContentProps {
   readonly advanced: ReactNode;
 }
 
-/** The section that shows, when it is not Providers. */
-function OtherSection({ section, state, sites, data, advanced }: SettingsContentProps) {
-  if (section === "general") return <GeneralSettings state={state} />;
-  if (section === "browser") return <BrowserSettings state={state} sites={sites} />;
-  if (section === "data") return data;
-  if (section === "advanced") return advanced;
-  return null;
-}
-
-/** The content of the Settings section that shows. */
+/** The content of every Settings section, of which only the section in the address shows. */
 export function SettingsContent(props: SettingsContentProps) {
-  const providers = props.section === "providers";
-  // Providers stays, hidden, under the other sections, so a sign-in or an install it runs keeps
-  // its controls when it shows again. A choice it could not save says so, as each section's does.
+  const { section, state } = props;
+  // Each section stays, hidden, under the one that shows, as all did on the one Settings page: a
+  // sign-in, an install, a Remove that failed or an export keeps its controls and its word.
+  const part = (name: Section, content: ReactNode) => (
+    <div className={name === section ? "contents" : "hidden"}>{content}</div>
+  );
   return (
     <>
-      <div className={providers ? "flex flex-col gap-3" : "hidden"}>
-        {props.providers}
-        <SaveFailed state={props.state} />
-      </div>
-      <OtherSection {...props} />
+      {part(
+        "providers",
+        <div className="flex flex-col gap-3">
+          {props.providers}
+          <SaveFailed state={state} />
+        </div>,
+      )}
+      {part("general", <GeneralSettings state={state} />)}
+      {part("browser", <BrowserSettings state={state} sites={props.sites} />)}
+      {part("data", props.data)}
+      {part("advanced", props.advanced)}
     </>
   );
 }
