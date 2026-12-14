@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedEvent } from "../../../src/shared/job.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
-import { attached, at, filled, NOW, run, view, WORDS } from "./fill-view.ts";
+import { approval, attached, at, filled, NOW, run, view, WORDS } from "./fill-view.ts";
 
 const FILLING: readonly FeedEvent[] = [
   filled("First name", 3),
@@ -47,7 +47,7 @@ void test("a form ready to submit shows the agent's words and the ready card, an
     filled("Why Kestrel?", 20, "other"),
     handoff("ready_to_submit", READY),
   ];
-  const kept = view([run(events)], {
+  const kept = view([run([approval], "ended", 0), run(events)], {
     fillDue: false,
     status: "ready",
     formPictures: [{ run: 1, handoff: 0 }],
@@ -78,6 +78,7 @@ void test("a ready card shows the form as it was at its handoff, not as a later 
     filled("Salary", 44, "answered"),
   ];
   const runs = [
+    run([approval], "ended", 3),
     run([...FILLING, handoff("ready_to_submit", READY)], "ended", 4),
     run(later, "ended", 5),
   ];
@@ -132,6 +133,51 @@ void test("each ready handoff of a run keeps its own picture, named by the hando
       [{ run: 1, handoff: 1 }, true],
     ],
   );
+});
+
+// Found by the gap review of 2026-12-13 (finding 16): fields of one name were one field on the
+// card, and the card named whichever file the agent attached last.
+void test("the ready card counts fields of one name apart, and names the approved CV the form holds", () => {
+  const events: readonly FeedEvent[] = [
+    { ...filled("School", 3), groups: ["Education"] },
+    { ...filled("School", 4), groups: ["Education"], nth: 1 },
+    { ...filled("Yes", 5, "saved"), groups: ["Do you need a visa to work in the UK?"] },
+    { ...filled("Yes", 6, "other"), groups: ["Are you over 18?"] },
+    attached,
+    { kind: "attached", field: "Cover letter", file: "letter.pdf", at: at(10) },
+    handoff("ready_to_submit", READY),
+  ];
+  const runs = [run([approval], "ended", 1), run(events, "ended", 2)];
+  const shown = applicationOf(view(runs, { fillDue: false, status: "ready" }), WORDS, NOW);
+  assert.deepEqual(shown.feed.at(-1), {
+    kind: "ready",
+    at: new Date(at(30)),
+    filled: 4,
+    fromProfile: 2,
+    fromSaved: 1,
+    answered: 0,
+    file: "resume.pdf",
+    waits: true,
+  });
+});
+
+void test("a CV attached before the person approved the CV again names no CV on the ready card", () => {
+  const runs = [
+    run([approval], "ended", 1),
+    run([attached, filled("Email", 12)], "ended", 2),
+    run([{ ...approval, at: at(20) }], "ended", 3),
+    run([filled("Phone", 22), handoff("ready_to_submit", READY)], "ended", 4),
+  ];
+  const shown = applicationOf(view(runs, { fillDue: false, status: "ready" }), WORDS, NOW);
+  assert.deepEqual(shown.feed.at(-1), {
+    kind: "ready",
+    at: new Date(at(30)),
+    filled: 2,
+    fromProfile: 2,
+    fromSaved: 0,
+    answered: 0,
+    waits: true,
+  });
 });
 
 void test("a form ready to submit with no CV to attach still shows the ready card, naming no CV", () => {

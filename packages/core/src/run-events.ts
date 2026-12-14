@@ -174,12 +174,15 @@ export const RunEvent = Schema.Union([
     ...at,
   }),
   /**
-   * A field the agent filled, by the name the page gives it, and where its value came from when it
-   * matched one (fill.ts).
+   * A field the agent filled, by the name the page gives it, the named groups around it, the
+   * outermost first, and how many fields of its role, name and groups came before it on the page,
+   * when any did. Its value's source is kept when it matched one (fill.ts).
    */
   Schema.Struct({
     kind: Schema.Literal("filled"),
     field: Schema.String,
+    groups: Schema.optionalKey(Schema.Array(Schema.String)),
+    nth: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
     from: FilledFrom,
     ...at,
   }),

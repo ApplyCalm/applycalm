@@ -23,6 +23,9 @@ import {
 } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
+// Made-up data only (AGENTS.md, rule 8).
+const VISA = "Do you need a visa to work in the UK?";
+
 void test("after Approve CV on the site the person confirmed the fill turn is due, and on a job board the pack turn", () =>
   inFolder(async (folder) => {
     const onSite = await approved(folder);
@@ -50,6 +53,38 @@ void test("a fill turn keeps each field the agent filled, from the profile only 
       { kind: "filled", field: "Current company", from: "profile", at },
       { kind: "filled", field: "Why Kestrel Maps?", from: "other", at },
       { kind: "attached", field: "Resume", file: "resume.pdf", at },
+    ]);
+  }));
+
+// Found by the gap review of 2026-12-13 (finding 15): a value alone named any saved answer that
+// held it, so a Yes for one question counted as the saved Yes of another.
+void test("a field takes a saved answer's credit only when its name or a group around it asks that answer's question", () =>
+  inFolder(async (folder) => {
+    const first = await approved(folder);
+    const asked = await atTime(folder, NOW, startRun(first, "codex"));
+    await atTime(folder, NOW, askQuestion(asked, { question: VISA }));
+    await atTime(folder, NOW, answerQuestion(first, { number: 1, text: "Yes", save: true }));
+    const second = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(second, "codex"));
+    const fields = [
+      { field: "Yes", groups: ["Are you over 18?"], value: "Yes" },
+      { field: "Yes", groups: ["Your details", `${VISA} *`], value: "Yes" },
+      { field: "Do you need a visa to work in the UK (required)", value: " yes " },
+      // The second field of one name in one group, such as a second school.
+      { field: "School", groups: ["Education"], nth: 1, value: "Yes" },
+    ];
+    for (const filled of fields) await atTime(folder, NOW + MINUTE, keepFilled(fill, filled));
+    const at = iso(NOW + MINUTE);
+    assert.deepEqual(await lastEvents(folder, second, 4), [
+      { kind: "filled", field: "Yes", groups: ["Are you over 18?"], from: "other", at },
+      { kind: "filled", field: "Yes", groups: ["Your details", `${VISA} *`], from: "saved", at },
+      {
+        kind: "filled",
+        field: "Do you need a visa to work in the UK (required)",
+        from: "saved",
+        at,
+      },
+      { kind: "filled", field: "School", groups: ["Education"], nth: 1, from: "other", at },
     ]);
   }));
 

@@ -2,7 +2,6 @@
 // employer's site the person confirmed, in the tab it drives until the person takes it or the
 // agent hands it over (ARCHITECTURE §4.3), and stops before Submit. The run keeps each field
 // ApplyCalm saw the agent fill and each file it attached (Questions 14).
-import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { pictureOf } from "@applycalm/browser-engine/look";
@@ -18,6 +17,7 @@ import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFillTools } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { Effect } from "effect";
+import { type Place, placeOf } from "./filled-place.ts";
 import type { NextTurns } from "./job-next.ts";
 import type { TurnScope } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -49,11 +49,12 @@ const fillSite = (application: number) =>
   });
 
 /** What an act the agent made filled, as the run keeps it, if it filled anything. */
-function keptOf(run: number, action: Act, field: string) {
-  if (action.kind === "type") return keepFilled(run, { field, value: action.text });
-  if (action.kind === "select") return keepFilled(run, { field, value: action.option });
-  if (action.kind === "check" && action.checked) return keepFilled(run, { field, value: field });
-  if (action.kind === "upload") return keepAttached(run, { field, file: action.path });
+function keptOf(run: number, action: Act, place: Place) {
+  if (action.kind === "type") return keepFilled(run, { ...place, value: action.text });
+  if (action.kind === "select") return keepFilled(run, { ...place, value: action.option });
+  if (action.kind === "check" && action.checked)
+    return keepFilled(run, { ...place, value: place.field });
+  if (action.kind === "upload") return keepAttached(run, { field: place.field, file: action.path });
   return undefined;
 }
 
@@ -75,7 +76,7 @@ interface FillIds {
  * The tab's tools of fill run `run`, as the agent drives the tab for `owner`. Reads, acts and
  * moves stop once the tab is the person's, as after the agent's handoff, so the agent reads nothing
  * the person types there (owner, after Claude's review of #115). Each act that filled a field is
- * kept, under the name the agent's latest read gave the field.
+ * kept, under the name and the place the agent's latest read gave the field.
  */
 function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwner): BrowserRun {
   const { application, run } = ids;
@@ -117,10 +118,10 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: TabOwne
       owner.toPerson();
       next.changed(application);
     }
-    const field = "ref" in action ? (elementsOf(tree).get(action.ref)?.name ?? "") : "";
+    const place = "ref" in action ? placeOf(tree, action.ref) : { field: "" };
     // An act whose page then tried to send its form went in all the same, so it is kept.
     const went = "acted" in result || "pagePosted" in result;
-    const kept = went ? keptOf(run, action, field) : undefined;
+    const kept = went ? keptOf(run, action, place) : undefined;
     if (kept !== undefined) {
       await next.workspace(kept);
       next.changed(application);

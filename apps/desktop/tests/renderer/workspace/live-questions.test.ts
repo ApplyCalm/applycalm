@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedEvent } from "../../../src/shared/job.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
-import { at, attached, filled, NOW, run, view, WORDS } from "./fill-view.ts";
+import { approval, at, attached, filled, NOW, run, view, WORDS } from "./fill-view.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const WHY = "Why do you want to work at Kestrel Maps?";
@@ -124,7 +124,7 @@ void test("a question asked with a handoff ready to submit waits as a question, 
 });
 
 void test("the ready card counts the fields filled from a saved answer and from the person's answers", () => {
-  const first = run([asked(1, WHY, 20), answer(1, ANSWER, 30)]);
+  const first = run([approval, asked(1, WHY, 20), answer(1, ANSWER, 30)]);
   const events = [
     filled("First name *", 3),
     filled("When could you start?", 4, "saved"),
