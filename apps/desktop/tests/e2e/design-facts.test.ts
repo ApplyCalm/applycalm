@@ -228,12 +228,24 @@ void test("fields, buttons and plain blocks are told apart by tag, role and tab 
   const controls = drawnFrom([
     seen({ tag: "input" }),
     seen({ role: "combobox" }),
+    seen({ tag: "input", role: "combobox" }),
+    // A button that opens a list, as a picker's does, is pressed and shown by its words.
+    seen({ tag: "button", role: "combobox" }),
     seen({ tag: "a" }),
     seen({ tabbable: true }),
     seen({ role: "switch" }),
     seen(),
   ]).map((one) => one.control);
-  assert.deepEqual(controls, ["field", "field", "button", "button", "button", ""]);
+  assert.deepEqual(controls, [
+    "field",
+    "field",
+    "field",
+    "button",
+    "button",
+    "button",
+    "button",
+    "",
+  ]);
 });
 
 void test("buttons, links, the choices of a menu and a box's label are pressed, unless switched off", () => {

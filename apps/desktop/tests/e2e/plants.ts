@@ -15,11 +15,12 @@ export function plantOffLine(): void {
 
 /**
  * A heading over a list whose first row is filled 8 px before its words, which start on the
- * heading's line, as a row of the sidebar is while files are dragged over it when `over`.
+ * heading's line, as a row of the sidebar is while files are dragged over it, and a choice of a
+ * picker is while the keys light it, when `mark` names that.
  */
-export function plantLitRow(over: boolean): void {
+export function plantLitRow(mark: "" | "over" | "highlighted"): void {
   const column = document.createElement("div");
-  column.id = over ? "lit" : "unlit";
+  column.id = mark === "" ? "unlit" : `lit-${mark}`;
   column.style.paddingInline = "16px";
   column.appendChild(document.createElement("p")).textContent = "Working on";
   const list = column.appendChild(document.createElement("ul"));
@@ -36,7 +37,7 @@ export function plantLitRow(over: boolean): void {
   const first = list.querySelector("a");
   if (first === null) throw new Error("The planted list has no row");
   first.style.backgroundColor = "rgb(229, 229, 229)";
-  if (over) first.dataset["over"] = "";
+  if (mark !== "") first.dataset[mark] = "";
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(column);
 }
 
@@ -138,6 +139,25 @@ export function plantFilledButton(): void {
   button.style.cssText =
     "display: block; margin-inline-start: -8px; padding: 4px 8px; border: 0; text-align: start; background: rgb(43, 74, 120); color: white";
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(column);
+}
+
+/**
+ * Two parts on a light panel that open a list: a button with no edge, which its words show, and a
+ * field whose edge is too faint to find it by.
+ */
+export function plantLists(): void {
+  const panel = document.body.appendChild(document.createElement("div"));
+  panel.id = "lists";
+  panel.style.cssText = "background: rgb(255, 255, 255); padding: 8px; display: flex; gap: 8px";
+  const button = panel.appendChild(document.createElement("button"));
+  button.setAttribute("role", "combobox");
+  button.setAttribute("aria-expanded", "false");
+  button.textContent = "Wrenfield";
+  button.style.cssText = "border: none; background: transparent; cursor: pointer";
+  const field = panel.appendChild(document.createElement("input"));
+  field.setAttribute("role", "combobox");
+  field.setAttribute("aria-label", "Marlow");
+  field.style.cssText = "border: 1px solid rgb(240, 240, 240); background: transparent";
 }
 
 /** A preview screen kept in the page but not shown. */
