@@ -13,6 +13,7 @@ import type { Application } from "../preview/model.ts";
 import type { SettingsState } from "../use-settings.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import { AgentHeader } from "./AgentHeader.tsx";
+import { AgentPane } from "./AgentPane.tsx";
 import { AgentPicker } from "./AgentPicker.tsx";
 import { BrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
@@ -76,10 +77,7 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
   return (
     <FrameDataContext value={{ ...frame, workingOn }}>
       <AppFrame screen={route} current="workspace" openId={application.id} state={state}>
-        <div
-          data-part="agent"
-          className="flex w-agent-narrow shrink-0 flex-col border-e border-line wide:w-agent"
-        >
+        <AgentPane>
           <AgentHeader application={application} />
           <Feed key={application.id} application={application} />
           <Composer
@@ -88,7 +86,7 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
               ? { tools: <PreviewPicker readCatalog={later ? laterCatalog : pickerCatalog} /> }
               : {})}
           />
-        </div>
+        </AgentPane>
         {/* Each drawn state of the run starts its pane afresh, with its own driver. */}
         <BrowserPane key={`${application.id}/${variant ?? ""}`} application={application} />
       </AppFrame>

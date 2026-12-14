@@ -41,11 +41,9 @@
   --text-body: 14px;
   --text-heading: 16px;
   --text-title: 20px;
-  /* The widths of the panes (DESIGN.md, Panes). */
+  /* The sidebar's width where nobody drags it: the Settings window and the overlay (DESIGN.md, Panes). */
   --spacing-sidebar: 248px;
-  --spacing-agent: 400px;
-  --spacing-agent-narrow: 360px;
-  /* The list beside an open record, as wide as the agent pane beside the browser. */
+  /* The list beside an open record, as wide as the agent pane's starting width beside the browser. */
   --spacing-list: 400px;
   --spacing-list-narrow: 360px;
   /* Under this width the sidebar hides, and its button shows it over the panes. */

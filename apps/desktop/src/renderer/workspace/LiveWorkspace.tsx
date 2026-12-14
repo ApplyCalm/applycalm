@@ -9,6 +9,7 @@ import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { readCodex } from "../settings/providers/use-codex-accounts.ts";
+import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { AgentPicker } from "./AgentPicker.tsx";
 import { Composer } from "./Composer.tsx";
@@ -198,10 +199,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
       <FitPickContext value={pick}>
         <CvKeepContext value={keep}>
           <AppFrame screen={route} current="workspace" openId={id} state={state}>
-            <div
-              data-part="agent"
-              className="flex w-agent-narrow shrink-0 flex-col border-e border-line wide:w-agent"
-            >
+            <AgentPane>
               {application === undefined ? (
                 <div className="flex-1" />
               ) : (
@@ -224,7 +222,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   view === undefined ? null : <LiveAgentPicker id={id} view={view} state={state} />
                 }
               />
-            </div>
+            </AgentPane>
             <LiveBrowserPane
               agent={application?.agentDriving === true}
               reads={application?.agentReads === true}
