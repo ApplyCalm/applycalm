@@ -375,7 +375,7 @@ void slowTest(
   "packTurn reads the shortest saved questions first, so an answer saved before slower ones is handed on",
   async () => {
     const start = { question: "Earliest start date", answer: "From 1 March" };
-    // About 18 s of reading, so some are left unread on a computer three times as fast.
+    // About 25 s of reading, so some are left unread on a computer three times as fast.
     const slow = "abcdefghijklmnopqrstuvwxyz0123456789".split("").map((mark) => ({
       question: parted(mark),
       answer: "Kept the books.",

@@ -11,13 +11,6 @@ export const fitted = (line: (at: number) => string, length: number) =>
 const lines = (count: number, line: (at: number) => string) =>
   Array.from({ length: count }, (_, at) => line(at)).join("\n");
 
-/** "number" with the letters that bit `at` sets in capitals, as each form is read on its own. */
-export const casesOf = (at: number) =>
-  "number"
-    .split("")
-    .map((letter, place) => ((at >> place) & 1 ? letter.toUpperCase() : letter))
-    .join("");
-
 export const ROLES = [
   "Tell us about each role you held (title, team size, tools used). [part 1]",
   "Include: dates (from - to), the employer (name, city) and what changed [numbers welcome].",

@@ -287,9 +287,16 @@ export const PERSON_QUESTIONS = [
   "هل لديك حساب بنكي (\nمطلوب). الرقم",
 ];
 
-// Made-up questions that name no field only the person fills, though a word names a bank, a code
-// or a number.
+// Made-up questions that name no field only the person fills, though a word names a number.
 export const ORDINARY_QUESTIONS = [
+  "Portfolio section (\nmandatory) Tool name",
+  "Office (optional): Number of staff",
+  "Team (if any)\nNumber",
+];
+
+// Made-up questions that name a bank or a SWIFT code in passing, words the guard reads alone as a
+// field only the person fills, so ac_ask_user refuses them (Questions 75 and 84).
+export const NAMED_IN_PASSING = [
   "Office: S. Bank",
   "Office - S. Bank",
   "Office / S. Bank",
@@ -300,13 +307,21 @@ export const ORDINARY_QUESTIONS = [
   "العنوان: ش. البنك",
   "العنوان - ش. البنك",
   "المرجع: د. البنك",
-  "Portfolio section (\nmandatory) Tool name",
-  "Office (optional): Number of staff",
-  "Team (if any)\nNumber",
 ];
 
-// Made-up questions whether the person holds a bank account or a passport, which ask nothing more.
+// Made-up questions whether the person holds a passport, whose words name no field only the
+// person fills, and which ask nothing more.
 export const HELD_QUESTIONS = [
+  "Do you hold a passport issued in the EU?",
+  "Do you have a passport valid for six months?",
+  "Do you have a valid UK passport?",
+  "هل لديك جواز سفر ساري المفعول؟",
+];
+
+// Made-up questions whether the person holds a thing whose words name a field only the person
+// fills, as a bank account does, which ac_ask_user refuses whether or not they ask more
+// (Question 83).
+export const HELD_NAMING = [
   "Do you have a bank account in the UK?",
   "Do you have a bank account or not?",
   "هل لديك حساب بنكي؟",
@@ -330,9 +345,6 @@ export const HELD_QUESTIONS = [
   "1. Do you have a bank account in the UK?",
   "\u27A1\uFE0F Do you have a bank account in the UK?",
   "Do you have a bank account with Kestrel Bank?",
-  "Do you hold a passport issued in the EU?",
-  "Do you have a passport valid for six months?",
-  "Do you have a valid UK passport?",
   "Do you have a passport number?",
   "Do you have a US bank account?",
   "Do you have a debit card?",
@@ -366,42 +378,63 @@ export const HELD_QUESTIONS = [
   "هل لديك حساب بنكي في بنك رقمي؟",
   "هل لديك حساب بنكي لدى بنك رقمي؟",
   "هل لديك حساب بنكي في مصرف رقمي؟",
-  "هل لديك جواز سفر ساري المفعول؟",
 ];
 
-// Made-up drafts of a work history, whose labels name no field only the person fills.
+// Made-up drafts of a work history, whose words name no field only the person fills.
 export const WORK_HISTORY = [
   "Employer: Kestrel Travel\nTitle: Engineer\nStart date: 2030-02\nEnd date: 2032-05",
   "Project: Atlas\nRole: Lead\nNumber of users: 4,000",
   "1. Employer: Kestrel Travel\n2. Title: Engineer\n• Start date: 2030-02\n• Driver's licence: Yes",
+];
+
+// Made-up drafts of a work history whose words name such a field, a bank or a SWIFT code alone or
+// an account and its number apart, which ac_ask_user refuses (Questions 84 and 85).
+export const NAMING_HISTORY = [
   "Managed the client's account.\nNumber: 12",
   "Office: S. Bank\nRole: Engineer",
   "Focus: Q1 Swift code migration\nNotes: done",
   "العنوان: ش. البنك\nالدور: مهندس",
 ];
 
-/** A character of a run of Chinese ones, each a name of its own the read has not read. */
-const hanOf = (at: number) => String.fromCodePoint(0x4e00 + at);
-const HAN_LINES = Array.from({ length: 25 }, (_, line) =>
-  Array.from({ length: 12 }, (_none, at) => `${hanOf(line * 12 + at)}:`).join(""),
-);
-const HAN_NAMES = Array.from({ length: 300 }, (_, at) => `(${hanOf(at)})`).join("");
-const DEEP = `(${"\uFDFA".repeat(220)}${"(".repeat(1117)}${HAN_NAMES}${")".repeat(1118)}:`;
-/** A draft whose brackets hold names read before, inside a line that takes long to unbracket. */
-export const UNBRACKETED = {
-  question: "a",
-  draft: [...HAN_LINES, ...Array.from({ length: 8 }, () => "a"), DEEP].join("\n"),
-};
+/**
+ * `word` with each letter in capitals where `mask` holds its place, so each mask spells a name the
+ * read has not read.
+ */
+const caseOf = (word: string, mask: number) =>
+  word
+    .split("")
+    .map((letter, at) => ((mask >> at) & 1 ? letter.toUpperCase() : letter.toLowerCase()))
+    .join("");
+
+const SHORT = ["Day", "Year", "Month", "Date", "Name", "Answer"];
+/**
+ * 140 short names, each in a case of its own and before a word of its own, whose full stop the
+ * read reads with the word and without, about 1,400 characters in all.
+ */
+const shortNames = (from: number) =>
+  Array.from({ length: 140 }, (_, at) => {
+    const word = from + at;
+    return `${caseOf(SHORT[word % 6] ?? "", Math.floor(word / 6) + 1)} w${word.toString(36)}.`;
+  }).join(" ");
+/**
+ * A made-up draft whose short names, each read with every other run of its words, take the
+ * reader past its 100,000 reads of the guard, which it refuses in about 1 s of its work on the
+ * owner's computer (Question 86).
+ */
+export const PAST_READS = { question: "a", draft: shortNames(0) };
+/** A made-up question of 1,000 characters of the same, which passes the 100,000 reads alone. */
+export const PAST_READS_QUESTION = shortNames(0).slice(0, 1000);
 
 const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code"];
 /**
- * A made-up question of 899 characters, nine lines of parts named with `mark` in brackets, which
- * ac_ask_user asks and which takes about half a second to read on the owner's computer.
+ * A made-up question of 899 characters, nine lines of parts named with `mark` in brackets and each
+ * line's names in a case of their own, which ac_ask_user asks and which takes about 0.7 s, and
+ * some 57,000 of the guard's reads, to read on the owner's computer.
  */
 export const parted = (mark: string): string =>
   Array.from({ length: 9 }, (_, line) =>
     Array.from(
       { length: 8 },
-      (_none, at) => `${PARTS[(line * 8 + at) % 8] ?? ""}(${mark}x${line}y${at})`,
+      (_none, at) => `${caseOf(PARTS[(line * 8 + at) % 8] ?? "", line + 1)}(${mark}x${line}y${at})`,
     ).join(":"),
   ).join("\n");

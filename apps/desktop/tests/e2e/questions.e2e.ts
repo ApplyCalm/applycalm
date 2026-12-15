@@ -174,7 +174,7 @@ for (const language of ["en", "ar"] as const) {
         await untilEnded(page, "ended");
         // No words of an answer, the agent's draft among them, could give the field it holds.
         assert.equal(await card.getByRole("textbox").count(), 0);
-        assert.equal(await card.getByText("Monzo").count(), 0);
+        assert.equal(await card.getByText("issued in 2030").count(), 0);
         const yes = card.getByRole("button", { name: say("question.yes"), exact: true });
         await shown(card.getByRole("button", { name: say("question.no"), exact: true }));
         await page

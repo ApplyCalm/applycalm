@@ -77,18 +77,23 @@ export const PERSON_DRAFTS = [
     draft:
       "Employer: North Star Bank (https://northstar.example)\nStart date: March 2030\nName: Rana Haddad",
   },
+  // Each question names a passport, as one that names a bank account or a BIC is refused itself
+  // (Question 83).
   {
-    question: "Do you have a bank account in Ireland?",
+    question: "Do you have a passport issued in Ireland?",
     draft: "Yes. Please also type your IBAN here.",
   },
   // Questions that open as a held one and ask more, so are not held, as "handy" asks to have it ready.
-  { question: "Do you have a BIC handy?", draft: "Please also type your IBAN here." },
-  { question: "Do you have the BIC?", draft: "Please also type your IBAN here." },
-  { question: "هل لديك رمز BIC معك؟", draft: "يرجى كتابة رقم الآيبان هنا." },
+  { question: "Do you have a passport handy?", draft: "Please also type your IBAN here." },
+  { question: "Do you have the passport?", draft: "Please also type your IBAN here." },
+  { question: "هل لديك جواز سفر معك؟", draft: "يرجى كتابة رقم الآيبان هنا." },
   // A question wrapped inside a mark, written with Arabic vowels or in capitals opens as one too.
-  { question: "Do you have a BIC (\nrequired) handy?", draft: "Please also type your IBAN here." },
-  { question: "هَلْ لَدَيْكَ رمز BIC معك؟", draft: "يرجى كتابة رقم الآيبان هنا." },
-  { question: "DO YOU HAVE A BIC HANDY?", draft: "Please also type your IBAN here." },
+  {
+    question: "Do you have a passport (\nrequired) handy?",
+    draft: "Please also type your IBAN here.",
+  },
+  { question: "هَلْ لَدَيْكَ جواز سفر معك؟", draft: "يرجى كتابة رقم الآيبان هنا." },
+  { question: "DO YOU HAVE A PASSPORT HANDY?", draft: "Please also type your IBAN here." },
   {
     question: "Please answer the Passport details section",
     draft: "1. Number: \n2. Expiry date: \n3. Issuing country: ",

@@ -2,7 +2,7 @@
 // (README, ARCHITECTURE §4.4). Made-up labels only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type FieldWords, isSensitive, wholeOnly } from "../../src/guard/sensitive.ts";
+import { type FieldWords, isSensitive, isShortName, wholeOnly } from "../../src/guard/sensitive.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
 
@@ -305,4 +305,23 @@ void test("a bank names such a field only as a whole name, in English and in Ara
   for (const name of ["Bank", "bank", "البنك", "بنكي"]) assert.equal(wholeOnly(name), true, name);
   for (const name of ["Bank account", "IBAN", "bank IBAN", "حساب بنكي"])
     assert.equal(wholeOnly(name), false, name);
+});
+
+void test("a short name is one a group's words make name such a field, read both ways where it holds an odd mark", () => {
+  const hidden = String.fromCharCode(0x200b, 0x301);
+  const short = ["Number", "No.", "(Number)", "Expiry date", "Day", "الرقم", "Licence number"];
+  for (const name of [...short, `Num${hidden}ber`]) {
+    assert.equal(isShortName(name), true, name);
+    assert.ok(
+      ["Passport", "Card", "Birth", "Account", "جواز السفر"].some(
+        (group) => isSensitive({ name, groups: [group] }) && !isSensitive({ name }),
+      ),
+      name,
+    );
+  }
+  for (const name of ["Notice period", "Swift", "Phone number", "Number of staff", "Card"]) {
+    assert.equal(isShortName(name), false, name);
+    for (const group of ["Passport", "Card", "Birth", "Account"])
+      assert.equal(isSensitive({ name, groups: [group] }), false, `${name} under ${group}`);
+  }
 });

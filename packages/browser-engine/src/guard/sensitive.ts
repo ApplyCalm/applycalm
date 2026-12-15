@@ -430,16 +430,21 @@ const namesNoOtherNumber = ({ plain }: Words): boolean => !OTHER_NUMBER.test(pla
 const namesDocument = ({ plain }: Words): boolean =>
   bothForms(plain).some((form) => DOCUMENT.test(form));
 
+/** The forms of `own` read as a short name: as written, unbracketed, and with a bracket left open read as none. */
+function shortForms(own: readonly Words[]): Words[] {
+  // A bracket may hide what names the field, as "(optional)" does, or say it, as "(passport)" does,
+  // and one left open may stand before it, as in "Licence (no.".
+  const open = own.filter(({ plain }) => leavesOpen(plain)).map(openAsNone);
+  return [...own, ...own.map(bare), ...open].map(lessRuns);
+}
+
 /**
  * Whether a short name of `own`, read with a group of `groups`, names the field. A number's name
  * counts beside a name of its own that names a document and no number, as "Passport" does beside
  * the placeholder "Number", but not "Number of countries your passport lets you visit".
  */
 function shortNameAsks(own: readonly Words[], groups: readonly Words[]): boolean {
-  // A bracket may hide what names the field, as "(optional)" does, or say it, as "(passport)" does,
-  // and one left open may stand before it, as in "Licence (no.".
-  const open = own.filter(({ plain }) => leavesOpen(plain)).map(openAsNone);
-  const names = [...own, ...own.map(bare), ...open].map(lessRuns);
+  const names = shortForms(own);
   const around = groups.flatMap((group) => [
     group,
     bare(group),
@@ -511,6 +516,17 @@ const marksApart = (text: string): string =>
     .replaceAll(BEFORE_MARK, (_: string, latin: string | undefined) =>
       latin === undefined ? "\u034F" : `${latin} `,
     );
+
+/**
+ * Whether the guard reads `name` as a short name, which names such a field only with a group's
+ * words, as "Number" does under "Card", read both ways where it holds an odd mark (`isSensitive`).
+ */
+export function isShortName(name: string): boolean {
+  const forms = ODD_MARKS.test(name) ? [name, marksApart(name)] : [name];
+  return shortForms(forms.map(wordsOf)).some(
+    ({ plain }) => SHORT_NAME.test(plain) || NUMBER_NAME.test(plain),
+  );
+}
 
 /**
  * Whether `field` asks for a government ID, a date of birth, bank details or a password: by its
