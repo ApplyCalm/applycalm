@@ -101,6 +101,11 @@ export interface TurnScope {
    * job link, the form the person confirmed and pages on the sites they confirmed (ARCHITECTURE §4.4).
    */
   readonly fillSite?: () => Promise<Filling>;
+  /**
+   * Runs locked down whatever the person's own setup says: a first or look-again turn, which opens
+   * pages the person has not confirmed (Question 72).
+   */
+  readonly locked?: true;
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */
@@ -221,8 +226,10 @@ async function begin(runs: Runs, scope: AnyScope): Promise<Begun> {
   try {
     await workspace(addRunEvent(run, agentUsed(agent)));
     // Snapshot ownSetup once per run so the recorded badge and launched Codex mode always match.
-    // A search turn is locked for everyone, so it never carries the mark (owner, 2026-12-08).
-    const useOwnSetup = !("search" in scope) && options.ownSetup?.() === true;
+    // A search turn and a first turn are locked for everyone, so neither carries the mark (owner,
+    // 2026-12-08, and Question 72).
+    const locked = "search" in scope || scope.locked === true;
+    const useOwnSetup = !locked && options.ownSetup?.() === true;
     if (useOwnSetup) await workspace(addRunEvent(run, { kind: "ownSetup" }));
     const cwd = await mkdtemp(join(options.runs, "job-"));
     made.cwd = cwd;
