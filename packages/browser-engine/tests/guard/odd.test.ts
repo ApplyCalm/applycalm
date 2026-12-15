@@ -7,6 +7,7 @@ import type { FieldWords } from "../../src/guard/sensitive.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
 const list = { role: "combobox", tag: "select" };
+const wrote = (written: readonly string[] | "unread") => ({ name: "Start date", written });
 
 /** The names of the fields of `fields` left to the agent. */
 const agents = (fields: readonly FieldWords[]) =>
@@ -40,6 +41,12 @@ void test("an unseen character before the first word or after the last is not, a
     ]),
     ["\u200FFirst name", "First name:\u200F", "الاسم الأول\u200F", "\u2709\uFE0F Email", "Notes"],
   );
+});
+
+void test("an unseen character that Unicode also calls a letter, as the Hangul filler, is no word's edge", () => {
+  const names = ["City\u3164", "\u3164City", "\u3164", "City\u115F"];
+  assert.deepEqual(agents(names.map((name) => named(name))), names);
+  assert.deepEqual(agents([named("Start\u3164date")]), []);
 });
 
 void test("a mark after an unseen character is the person's wherever it stands", () => {
@@ -133,4 +140,14 @@ void test("Arabic marks, digits and signs among Arabic words or apart from a Lat
     "City; \u0661",
   ];
   assert.deepEqual(agents(names.map((name) => named(name))), names);
+});
+
+void test("the words a page wrote for a field count as its name, and words the guard could not read are the person's", () => {
+  assert.equal(isPersonsField(wrote(["Start\uFEFFdate"])), true);
+  assert.equal(isPersonsField(wrote(["IB\u200BAN"])), true);
+  assert.equal(isPersonsField(wrote(["Card", "Hold\u00ADer name"])), true);
+  assert.equal(isPersonsField(wrote([`${"Tell us more. ".repeat(70)}Start\u2060date`])), true);
+  assert.equal(isPersonsField(wrote("unread")), true);
+  assert.equal(isPersonsField(wrote(["Start date", "\u200F", "Pick a day"])), false);
+  assert.equal(isPersonsField(wrote([])), false);
 });

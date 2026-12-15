@@ -2,7 +2,11 @@
 <!-- A made-up form whose words hold odd characters (Question 74): a start date whose two words a
      word joiner holds together, an IBAN with an Arabic digit inside it, a notice period's box in a
      group whose name holds a zero-width non-joiner, and a note whose placeholder holds a
-     zero-width space, which the read drops from the name it gives the field. A first name, and a
+     zero-width space, which the read drops from the name it gives the field. The read also turns a
+     start time's byte order mark into a space, and a start day's, which the page wrote in an
+     element of its own, leaves out a label past 900 characters whose last words hold a word
+     joiner, drops a contact group's zero-width space, and turns into a space the byte order mark of
+     a notice list's option. A first name, and a
      city with a mark of direction after its word, as an Arabic page may write one, are the agent's.
      The characters are written as references, so that none hides in this file. -->
 <html lang="en">
@@ -18,14 +22,35 @@
       <input id="start" name="start" />
       <label for="iban">IB&#x0661;AN</label>
       <input id="iban" name="iban" />
+      <label for="time">Start&#xFEFF;time</label>
+      <input id="time" name="time" />
+      <label for="day">Start<b>&#xFEFF;</b>day</label>
+      <input id="day" name="day" />
+      <label for="notice">Notice</label>
+      <select id="notice" name="notice">
+        <option value="">Choose</option>
+        <option value="2">Two weeks</option>
+        <option value="1">One&#xFEFF;month</option>
+      </select>
+      <label for="long" id="long-label"></label>
+      <input id="long" name="long" />
       <fieldset>
         <legend>Notice&#x200C;period</legend>
         <label><input type="checkbox" name="month" /> One month</label>
+      </fieldset>
+      <fieldset>
+        <legend>Contact&#x200B;hours</legend>
+        <label><input type="checkbox" name="mornings" /> Mornings</label>
       </fieldset>
       <input name="note" placeholder="Any&#x200B;thing else" />
       <label for="city">City&#x200F;</label>
       <input id="city" name="city" />
       <button type="submit">Send application</button>
     </form>
+    <script>
+      // A label longer than the 900 characters a read names a field by, ending in a word joiner.
+      document.getElementById("long-label").textContent =
+        "Tell us more. ".repeat(70) + "Start" + String.fromCharCode(0x2060) + "date";
+    </script>
   </body>
 </html>

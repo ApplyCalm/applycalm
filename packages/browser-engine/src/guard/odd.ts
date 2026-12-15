@@ -20,7 +20,8 @@ const BESIDE_LATIN = new RegExp(
   String.raw`\p{sc=Latin}${MARK}*${ARABIC}|${ARABIC}${MARK}*\p{sc=Latin}`,
   "u",
 );
-const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+// A letter or digit a reader sees: the Hangul fillers are letters Unicode also ignores by default.
+const WORD_CHARACTER = /(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{N}]/u;
 
 /** `text` from its first letter or digit to its last, where a character is inside or between words. */
 function amongWords(text: string): string {
@@ -43,9 +44,19 @@ const oddIn = (text: string): boolean =>
  */
 const holdsOdd = (text: string): boolean => oddIn(text) || oddIn(text.normalize("NFKC"));
 
-/** Whether a name, the placeholder or a group's name of `field` holds an odd character. */
-const oddWords = ({ name, placeholder, groups = [] }: FieldWords): boolean =>
-  [name, placeholder ?? "", ...groups].some(holdsOdd);
+/** A field's words, with the words its page wrote for it when the guard read them there. */
+export interface OddWords extends FieldWords {
+  /**
+   * The words the page wrote for the field, its labels and its groups, before Playwright's read
+   * runs their spaces together, drops U+200B and U+00AD, and leaves out a name past 900
+   * characters, or `unread` when the page kept them from the guard.
+   */
+  readonly written?: readonly string[] | "unread";
+}
+
+/** Whether a name, the placeholder, a group's name or the words the page wrote for `field` hold an odd character, or the page kept those words from the guard. */
+const oddWords = ({ name, placeholder, groups = [], written = [] }: OddWords): boolean =>
+  written === "unread" || [name, placeholder ?? "", ...groups, ...written].some(holdsOdd);
 
 /** Whether only the person fills `field`: its words hold an odd character, or the guard reads them as such a field's. */
-export const isPersonsField = (field: FieldWords): boolean => oddWords(field) || isSensitive(field);
+export const isPersonsField = (field: OddWords): boolean => oddWords(field) || isSensitive(field);

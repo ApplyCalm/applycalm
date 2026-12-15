@@ -7,7 +7,7 @@ import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { browserBar, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import { browserBar, choose, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { heard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -27,16 +27,13 @@ const FILL_YOURS = "I filled your first name and city. Please fill the rest, the
 const READY = "Every field is filled. Read the form, then press Send.";
 const REFUSAL =
   "ApplyCalm puts nothing in a field for a government ID, a date of birth, bank details or a password: only the person fills it. Go on with the other fields. When questions are still to ask, ask them all and end your turn. When none is, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
-const TICK = {
+/** Ticks the box the latest read names `name`. */
+const tick = (name: string) => ({
   name: "ac_browser_act",
   arguments: {
-    action: {
-      kind: "check",
-      ref: { refOf: { role: "checkbox", name: "One month" } },
-      checked: true,
-    },
+    action: { kind: "check", ref: { refOf: { role: "checkbox", name } }, checked: true },
   },
-};
+});
 const TURNS = [
   {
     calls: [
@@ -44,7 +41,14 @@ const TURNS = [
       type("First name", "Rana"),
       type(START, "June"),
       type(IBAN, "ZZ00TEST"),
-      TICK,
+      // The read gives the start time's and the start day's byte order marks, and the notice
+      // list's option's, as a space, and the long label no name.
+      type("Start time", "Nine"),
+      type("Start day", "Monday"),
+      choose("Notice", "Two weeks"),
+      type("", "More"),
+      tick("One month"),
+      tick("Mornings"),
       type("Anything else", "Nothing"),
       type(CITY, "Leeds"),
       handoff("sensitive_field", FILL_YOURS),
@@ -72,9 +76,12 @@ const treeOf = (reply: unknown) => Schema.decodeUnknownSync(Read)(reply).structu
 const THEIR_START = "first of July";
 const THEIR_IBAN = "ZZ77ORCHARD0001";
 const THEIR_NOTE = "Made-up note 4417";
+const THEIR_TIME = "half past eight";
+const THEIR_MORE = "Made-up detail 9902";
+const THEIR_DAY = "Made-up day 3318";
 
 void test(
-  "the agent puts nothing in a field whose words hold a word joiner, an Arabic digit inside a Latin word, a group's zero-width non-joiner or a placeholder's zero-width space, it fills a first name and a city with a mark of direction after it, and what the person then puts in those fields stays out of its read",
+  "the agent puts nothing in a field whose words hold a word joiner, an Arabic digit inside a Latin word, a group's zero-width non-joiner or a placeholder's zero-width space, nor in one whose label's byte order mark, in its own element or not, a word joiner past 900 characters, a group's zero-width space or an option's byte order mark the read loses, it fills a first name and a city with a mark of direction after it, and what the person then puts in those fields stays out of its read",
   LIMIT,
   async () => {
     const app = await appWith("fill-odd-fields", "en", turnsIn("en", FORM, TURNS));
@@ -85,35 +92,47 @@ void test(
       await shown(page.getByText(FILL_YOURS));
       const tab = tabPage(app, FORM);
       const values = await tab.evaluate(() => [
-        ...["first", "start", "iban", "note", "city"].map(
+        ...["first", "start", "iban", "time", "day", "notice", "long", "note", "city"].map(
           (name) => document.querySelector<HTMLInputElement>(`[name=${name}]`)?.value,
         ),
-        document.querySelector<HTMLInputElement>("[name=month]")?.checked,
+        ...["month", "mornings"].map(
+          (name) => document.querySelector<HTMLInputElement>(`[name=${name}]`)?.checked,
+        ),
       ]);
-      assert.deepEqual(values, ["Rana", "", "", "", "Leeds", false]);
+      assert.deepEqual(values, ["Rana", "", "", "", "", "", "", "", "Leeds", false, false]);
       assert.deepEqual(heard(app.userData, "ac_browser_act").map(outcomeOf), [
         "acted",
-        REFUSAL,
-        REFUSAL,
-        REFUSAL,
-        REFUSAL,
+        ...Array.from({ length: 9 }, () => REFUSAL),
         "acted",
       ]);
       await tab.locator("[name=start]").fill(THEIR_START);
       await tab.locator("[name=iban]").fill(THEIR_IBAN);
       await tab.locator("[name=note]").fill(THEIR_NOTE);
+      await tab.locator("[name=time]").fill(THEIR_TIME);
+      await tab.locator("[name=long]").fill(THEIR_MORE);
+      await tab.locator("[name=day]").fill(THEIR_DAY);
+      await tab.locator("[name=notice]").selectOption("1");
+      await tab.locator("[name=mornings]").check();
       await tab.locator("[name=month]").check();
       await browserBar(page)
         .getByRole("button", { name: say("browser.handBack") })
         .click();
       await shown(page.getByText(READY), { timeout: STEP_MS });
       const tree = treeOf(heard(app.userData, "ac_browser_snapshot").at(-1));
-      for (const value of [THEIR_START, THEIR_IBAN, THEIR_NOTE])
+      for (const value of [THEIR_START, THEIR_IBAN, THEIR_NOTE, THEIR_TIME, THEIR_MORE, THEIR_DAY])
         assert.ok(!tree.includes(value), value);
       assert.match(tree, /textbox "Start\u2060date" \[ref=e\d+\]: \[hidden\]$/m);
       assert.match(tree, /textbox "IB\u0661AN" \[ref=e\d+\]: \[hidden\]$/m);
       assert.match(tree, /textbox "City\u200F" \[ref=e\d+\]: Leeds$/m);
       assert.match(tree, /textbox "First name" \[ref=e\d+\]: Rana$/m);
+      assert.match(tree, /textbox "Start time" \[ref=e\d+\]: \[hidden\]$/m);
+      assert.match(tree, /textbox \[ref=e\d+\]: \[hidden\]$/m);
+      assert.match(tree, /textbox "Start day" \[ref=e\d+\]: \[hidden\]$/m);
+      // The option the person chose, whose byte order mark the read gives as a space.
+      assert.match(tree, /combobox "Notice" \[ref=e\d+\]/);
+      assert.doesNotMatch(tree, /\[selected\]/);
+      assert.match(tree, /checkbox "Mornings".*\[ref=e\d+\]/);
+      assert.doesNotMatch(tree, /checkbox "Mornings".*\[checked\]/);
       // The box the person ticked, under the group whose name holds the zero-width non-joiner.
       assert.match(tree, /checkbox "One month".*\[ref=e\d+\]/);
       assert.doesNotMatch(tree, /checkbox "One month".*\[checked\]/);

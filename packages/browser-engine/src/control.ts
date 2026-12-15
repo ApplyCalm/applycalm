@@ -3,6 +3,7 @@
 import type { ElementHandle } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import type { Element as Control } from "./guard/act.ts";
+import { writtenOf } from "./written.ts";
 
 /**
  * The parts of an element the engine reads on the page. The engine compiles without the page's
@@ -129,7 +130,8 @@ function onPage(node: ControlNode): OnPage {
 
 /**
  * What the guard reads of an element: the read's role, name and groups, and its tag, type,
- * autocomplete, placeholder and form, and whether Playwright acts on another element for it.
+ * autocomplete, placeholder and form, whether Playwright acts on another element for it, and the
+ * words the page wrote for it.
  */
 export async function controlOf(element: ElementHandle, seen: Seen): Promise<Control> {
   const { tag, inForm, actsElsewhere } = await element.evaluate(onPage);
@@ -137,12 +139,14 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
   const type = await element.getAttribute("type");
   const autocomplete = await element.getAttribute("autocomplete");
   const placeholder = await element.getAttribute("placeholder");
+  const written = await writtenOf(element, seen.role);
   return {
     ...seen,
     ...(listed ? { inList: true } : {}),
     tag,
     inForm,
     actsElsewhere,
+    written,
     ...(type === null ? {} : { type }),
     ...(autocomplete === null ? {} : { autocomplete }),
     ...(placeholder === null ? {} : { placeholder }),

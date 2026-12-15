@@ -244,7 +244,8 @@ Now, each in its own PR: Next 215 (`odd-characters`), 216 and 217 (Questions 74,
 230. Refuse an arrow key on a radio whose group holds one of a field only the person fills (PR 228 council; rule 28).
 231. Tell apart questions in the same words, as two roles' Start date.
 232. Fix the guard's `handoff` comment (rule 28); let a read wait for a frame's frames (`site-origin`).
-233. Read an Arabic digit or sign in a field's words as the guard reads a Latin one: the Arabic vowels it drops run from U+064B to U+0670 and take in U+0660 to U+066D (Next 215; rule 28).
+233. Read an Arabic digit or sign in a field's words as a Latin one: the vowels the guard drops, U+064B to U+0670, take in U+0660 to U+066D (rule 28).
+234. Read a name past 900 characters, a page-built list's options as written, and an input with no ref named a button (PR 230; rule 28).
 
 ## Questions
 

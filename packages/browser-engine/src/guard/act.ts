@@ -28,6 +28,8 @@ export interface Element {
    * fill on a label goes to its control, or cannot be followed on the page.
    */
   readonly actsElsewhere?: boolean;
+  /** The words the page wrote for it and its groups, or `unread` when the page kept them back. */
+  readonly written?: readonly string[] | "unread";
 }
 
 /** The part of a playbook the guard reads (ATS_PLAYBOOKS.md). */
