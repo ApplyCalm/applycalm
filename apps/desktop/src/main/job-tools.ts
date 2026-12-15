@@ -99,12 +99,6 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
     made.helpers = runner;
     return runner;
   };
-  const { browser, helpers } = oneReach(openPages, startHelpers);
-  if (scope.tools === undefined) {
-    return startRunTools({ folder: options.folder, application, run }, await browser(), () =>
-      options.changed(application),
-    );
-  }
   const drive = () => {
     const owner = agentDrives(options.tab(), () => {
       void tookControl(runs, application, driven);
@@ -114,7 +108,13 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
     made.owner = driven;
     return owner;
   };
-  return scope.tools({ run, browser, drive, helpers, page: options.tab });
+  const reach = oneReach({ browser: openPages, drive, helpers: startHelpers, page: options.tab });
+  if (scope.tools === undefined) {
+    return startRunTools({ folder: options.folder, application, run }, await reach.browser(), () =>
+      options.changed(application),
+    );
+  }
+  return scope.tools({ run, ...reach });
 }
 
 /** A search turn at work: its scope and the folder made for it. */
