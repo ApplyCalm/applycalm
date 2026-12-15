@@ -59,10 +59,26 @@ const FIT_ASKS = { calls: [...ASKS, ...FIT_TURN.calls] };
 /** Whether each call of `tool` the fake harness made was answered, the first first. */
 const answered = (userData: string, tool: string) =>
   heard(userData, tool).map((answer) => answer !== undefined);
-/** What ac_delegate and ac_task_status answer: whether they failed, and a helper's status. */
+/** What a tool answers: whether it failed, its words, and a helper's task and status. */
 const Answer = Schema.Struct({
   isError: Schema.Boolean,
-  structuredContent: Schema.optionalKey(Schema.Struct({ status: Schema.String })),
+  content: Schema.Array(Schema.Struct({ text: Schema.String })),
+  structuredContent: Schema.optionalKey(
+    Schema.Struct({
+      taskId: Schema.optionalKey(Schema.Number),
+      status: Schema.optionalKey(Schema.String),
+    }),
+  ),
+});
+/** The answer to the call of `tool` at `at`, the first first. */
+const answerOf = (userData: string, tool: string, at: number) =>
+  Schema.decodeUnknownSync(Answer)(heard(userData, tool)[at]);
+/** A tool's refusal, whose words the server sends as the failure's message. */
+const Refused = Schema.Struct({
+  isError: Schema.Literal(true),
+  content: Schema.Tuple([
+    Schema.Struct({ text: Schema.fromJsonString(Schema.Struct({ message: Schema.String })) }),
+  ]),
 });
 /** The tailoring turn Tailor and fill starts, which finds nothing to change. */
 const TAILOR_TURN = { calls: [{ name: "ac_resume_propose_diff", arguments: { patches: [] } }] };
@@ -92,13 +108,20 @@ for (const language of ["en", "ar"] as const) {
         }
         assert.deepEqual(answered(app.userData, "ac_task_status"), [false, true]);
         assert.deepEqual(answered(app.userData, "ac_resume_list"), [false, true, true]);
-        // The fit turn's helper starts. Task 1 is no helper of the fit turn's, so ac_task_status
-        // answers that it found none.
-        const [, delegated] = heard(app.userData, "ac_delegate");
-        const started = Schema.decodeUnknownSync(Answer)(delegated);
-        assert.deepEqual(started, { isError: false, structuredContent: { status: "working" } });
+        for (const tool of ["ac_profile_get", "ac_experience_search", "ac_resume_list"]) {
+          assert.equal(answerOf(app.userData, tool, 1).isError, false, tool);
+        }
+        // The fit turn's helper starts as a task of its own. Task 1 is none of the fit turn's, so
+        // ac_task_status answers that it found no such helper.
+        const started = answerOf(app.userData, "ac_delegate", 1);
+        assert.equal(started.isError, false);
+        assert.equal(started.structuredContent?.status, "working");
+        assert.notEqual(started.structuredContent?.taskId, 1);
         const [, status] = heard(app.userData, "ac_task_status");
-        assert.deepEqual(Schema.decodeUnknownSync(Answer)(status), { isError: true });
+        assert.equal(
+          Schema.decodeUnknownSync(Refused)(status).content[0].text.message,
+          "No helper task with that id belongs to this run.",
+        );
         // The card's Tailor and fill is the step's one main action, and sends the CV picked on
         // it. The header offers no second one while the card waits (gap review, finding 5).
         const header = page.locator("header");
