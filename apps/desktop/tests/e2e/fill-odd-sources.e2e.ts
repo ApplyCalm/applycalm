@@ -63,8 +63,18 @@ const TURN = {
 
 const LISTED = "I left those fields to you. Please fill them, then Hand back.";
 // The names the read gives fields named through a slider's value text, its role in capitals or
-// not, a text box holding a style, a data list, a summary and a drawing's title, each holding a byte order mark.
-const EMBEDDED = ["Score Lo w", "Level Hi gh", "Nick name", "Han dle", "Enter", "Spot"];
+// not, a button whose role names a text box second, an input of a text box's role that is a tick
+// box, a text box holding a style, a data list, a summary and a drawing's title, each holding a byte order mark.
+const EMBEDDED = [
+  "Score Lo w",
+  "Level Hi gh",
+  "Rou te",
+  "Ga te",
+  "Nick name",
+  "Han dle",
+  "Enter",
+  "Spot",
+];
 const LISTS_TURN = {
   calls: [
     read,
@@ -131,7 +141,7 @@ void test(
 );
 
 void test(
-  "the read shows no choice of a list the page draws whose group, option, or option under a plain group holds a byte order mark, nor whether a radio inside a drawn list under such a group or a box the pointer cannot reach inside a drawn text box is ticked, and shows the choice of a drawn list whose words are plain or whose options, one Latin and one an Arabic digit, stand side by side, and the agent chooses nothing in a list whose group has an aria-label and whose other option holds one, and puts nothing in a field named through a slider's value text, its role in capitals or not, a text box holding a style, a data list, a summary or a drawing's title, each holding one",
+  "the read shows no choice of a list the page draws whose group, option, or option under a plain group or an element with an aria-label holds a byte order mark, nor whether a radio inside a drawn list under such a group or a box the pointer cannot reach inside a drawn text box is ticked, and shows the choice of a drawn list whose words are plain or whose options, one Latin and one an Arabic digit, stand side by side, and the agent chooses nothing in a list whose group has an aria-label and whose other option holds one, and puts nothing in a field named through a slider's value text, its role in capitals or not, a button whose role names a text box second, an input of a text box's role that is a tick box, a text box holding a style, a data list, a summary or a drawing's title, each holding one",
   LIMIT,
   async () => {
     const app = await appWith("fill-odd-sources", "en", turnsIn("en", FORM, [LISTS_TURN]));
@@ -146,7 +156,7 @@ void test(
       // A list the page draws holds the choices of its options and of their groups (Question 74).
       const tree = Schema.decodeUnknownSync(Read)(heard(app.userData, "ac_browser_snapshot")[0])
         .structuredContent.tree;
-      for (const option of ["Monthly", "Pass port number", "Wee kly"])
+      for (const option of ["Monthly", "Pass port number", "Wee kly", "Daily"])
         assert.doesNotMatch(tree, new RegExp(`option "${option}" \\[selected\\]`));
       assert.doesNotMatch(tree, /radio "Savings".*\[checked\]/);
       // A box inside a text box is a field of its own, so with no ref its tick is hidden (Question 90).
