@@ -3,7 +3,7 @@
 // tested in values.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fieldsOf, fromRead, hiddenIn, keyOf, valueNamesOf } from "../src/values.ts";
+import { fieldsOf, fromRead, hiddenIn, keyOf, valueNamesOf, withHolders } from "../src/values.ts";
 
 const refsOf = (tree: string) => fieldsOf(tree).map((field) => field.ref);
 
@@ -164,4 +164,70 @@ void test("a ref found theirs counts while it names an element of the same role 
   const [town] = fieldsOf('- textbox "Town" [ref=e6]: Leeds');
   assert.ok(town !== undefined);
   assert.deepEqual(fromRead(town, found), { ask: "e6" });
+});
+
+void test("a choice inside a text box is a field of its own, which the page is asked about by its ref or is theirs with none, as only a list's options are its choices (Question 74)", () => {
+  const tree = [
+    '- textbox "Details" [ref=e1]:',
+    '  - checkbox "Bank ing" [checked] [ref=e2]',
+    '  - checkbox "Sav ings" [checked]',
+  ].join("\n");
+  const fields = fieldsOf(tree);
+  assert.deepEqual(
+    fields.map((field) => [field.seen.role, fromRead(field, new Map())]),
+    [
+      ["textbox", { ask: "e1" }],
+      ["checkbox", { ask: "e2" }],
+      ["checkbox", true],
+    ],
+  );
+});
+
+void test("a choice whose nearest field is a text box inside a list is a field of its own, as only the options a list holds nearest are its choices (Questions 90 and 91)", () => {
+  const tree = [
+    '- combobox "Place" [ref=e1]:',
+    '  - textbox "Area" [ref=e2]:',
+    '    - checkbox "Local" [checked]',
+    '  - listbox "Kind" [ref=e3]:',
+    '    - option "Town" [selected]',
+  ].join("\n");
+  const fields = fieldsOf(tree);
+  assert.deepEqual(
+    fields.map((field) => [field.seen.role, fromRead(field, new Map())]),
+    [
+      ["combobox", { ask: "e1" }],
+      ["textbox", { ask: "e2" }],
+      ["checkbox", true],
+      ["listbox", { ask: "e3" }],
+    ],
+  );
+});
+
+void test("a choice inside a frame inside a list is a field of its own, as the list's page holds none of the frame's options (Questions 90 and 91)", () => {
+  const tree = [
+    '- combobox "Details" [ref=e1]:',
+    "  - iframe [ref=e2]:",
+    '    - radio "Chase" [checked]',
+  ].join("\n");
+  assert.deepEqual(
+    fieldsOf(tree).map((field) => [field.seen.role, fromRead(field, new Map())]),
+    [
+      ["combobox", { ask: "e1" }],
+      ["radio", true],
+    ],
+  );
+});
+
+void test("a field that takes a value around a choice of the person's is theirs too, as its value may tell that choice (Question 74)", () => {
+  const tree = [
+    '- textbox "Extras" [ref=e1]:',
+    '  - checkbox "Sav ings" [checked]',
+    "  - paragraph: Ref 2468",
+    '- textbox "Notes" [ref=e2]: Plain',
+  ].join("\n");
+  const fields = fieldsOf(tree);
+  const theirs = fields.filter((field) => fromRead(field, new Map()) === true);
+  const hidden = hiddenIn(tree, withHolders(fields, theirs));
+  assert.doesNotMatch(hidden, /Ref 2468/);
+  assert.match(hidden, /textbox "Notes" \[ref=e2\]: Plain/);
 });

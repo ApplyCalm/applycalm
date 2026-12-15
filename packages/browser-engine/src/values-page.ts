@@ -14,6 +14,7 @@ import {
   keyOf,
   possibleInputsOf,
   valueNamesOf,
+  withHolders,
 } from "./values.ts";
 
 // The tags whose value Playwright writes as their text, whatever role the page gives them.
@@ -211,17 +212,18 @@ export async function hideValues(
     ...possibleInputsOf(tree, page.roles, found.theirs),
     ...valueNamesOf(tree, page.values, page.roles),
   ];
-  const theirs: Field[] = [];
+  const marked: Field[] = [];
   const guarded: Field[] = [];
   for (let start = 0; start < fields.length; start += BATCH) {
     const batch = fields.slice(start, start + BATCH);
     const persons = await Promise.all(batch.map((field) => isPersons(tab, field, found.theirs)));
     if (persons.includes(undefined)) return undefined;
-    theirs.push(
+    marked.push(
       ...batch.filter((_, index) => persons[index] === true || persons[index] === "guard"),
     );
     guarded.push(...batch.filter((_, index) => persons[index] === "guard"));
   }
+  const theirs = withHolders(fields, marked);
   const unchosen = await unchosenOf(tab, theirs);
   if (unchosen === undefined) return undefined;
   for (const { ref, seen } of theirs) if (ref !== undefined) found.theirs.set(ref, keyOf(seen));

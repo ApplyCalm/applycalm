@@ -120,8 +120,7 @@ const readTexts = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 
 /** The methods every step of the walk shares, with its count of reads. */
 function kitOnPage(): Kit {
-  const texts: string[] = [];
-  const state = { unread: false, budget: 100_000, texts };
+  const state: Kit["state"] = { unread: false, budget: 100_000, texts: [] };
   // A form's field named as a property hides the form's own, so each is read from the prototype.
   const find = (kind: string, name: string, needed = true): unknown => {
     const made: unknown = Reflect.get(globalThis, kind);
@@ -162,19 +161,23 @@ function kitOnPage(): Kit {
   const keep = (words: unknown): void => {
     if (typeof words !== "string") return;
     charge(words.length);
-    if (words !== "") texts.push(words);
+    if (words !== "") state.texts.push(words);
   };
-  // Ids split as Playwright's name splits them and as its read's tree does, in the element's root.
+  // Ids split as Playwright's name splits them and as its read's tree does, in the element's root,
+  // and from a shadow root in its document too, where the read's tree finds what aria-owns names.
   const idRefs = (element: unknown, name: string): unknown[] => {
     const ids = call("Element", "getAttribute", element, name);
     if (typeof ids !== "string") return [];
     charge(ids.length);
     const root = call("Node", "getRootNode", element);
-    const type = call("Node", "nodeType", root);
-    const kind = type === 9 ? "Document" : type === 11 ? "DocumentFragment" : undefined;
-    if (state.unread || kind === undefined) return [];
+    // A root that is neither a document nor a fragment is one the walk cannot read.
+    const kind = call("Node", "nodeType", root) === 11 ? "DocumentFragment" : "Document";
     const each = new Set([...ids.split(/[\t\n\f\r ]+/), ...ids.split(/\s+/)]);
-    return [...each].filter((id) => id !== "").map((id) => call(kind, "getElementById", root, id));
+    const scopes = kind === "Document" ? [] : [call("Node", "ownerDocument", element)];
+    const byId = (id: string) => scopes.map((doc) => call("Document", "getElementById", doc, id));
+    return [...each].flatMap((id) =>
+      id === "" ? [] : [call(kind, "getElementById", root, id), ...byId(id)],
+    );
   };
   const labelledBy = (element: unknown): unknown[] => [
     ...listOf(apply(find("Element", "ariaLabelledByElements", false), element, [])),
@@ -239,6 +242,10 @@ function namingOnPage(
     seen.add(element);
     charge(1);
     for (const name of asked.tags.said) keep(call("Element", "getAttribute", element, name));
+    // A button input is named by its value, a field's own or a group's around it.
+    const input = html(element) === "input" ? call("HTMLInputElement", "type", element) : "";
+    if (["button", "submit", "reset"].includes(String(input)))
+      keep(call("HTMLInputElement", "value", element));
     for (const target of labelledBy(element)) roots.push([target, false]);
     const kind = labelled.get(html(element));
     const labels = kind === undefined ? [] : listOf(call(kind, "labels", element));
@@ -270,11 +277,14 @@ function namingOnPage(
 /** The words of an element's CSS `content` and its pseudo-elements', as Playwright reads them. */
 function cssOnPage(_: unknown, kit: Kit): Css {
   return (element, pseudo) => {
+    // The window holds the method itself, not its prototype. A page that hides it, or gives back
+    // something not a style, keeps a style sheet's words from the guard, so the field is unread.
     const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
-    const style =
+    const style: unknown =
       typeof computed === "function"
         ? Reflect.apply(computed, globalThis, [element, pseudo])
         : undefined;
+    kit.state.unread ||= typeof style !== "object" || style === null;
     const value = (name: string): string =>
       String(kit.call("CSSStyleDeclaration", "getPropertyValue", style, name));
     const content = value("content");

@@ -281,3 +281,8 @@ void test("an Arabic vowel written apart from a letter is the person's beside a 
   ];
   assert.deepEqual(agents(names.map((name) => named(name))), []);
 });
+
+void test("an Arabic vowel written apart from a letter is the person's beside a sign NFKC writes with Latin letters", () => {
+  const names = ["\u2116\uFE76", "\u2100\uFE76", "S\u33CC\uFE76", "Card\u2122\uFE76 name"];
+  assert.deepEqual(agents(names.map((name) => named(name))), []);
+});
