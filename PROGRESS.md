@@ -255,4 +255,4 @@ Questions 1, 2, 4 to 67 and 69 to 78 are answered.
 
 ## Log
 
-- 2026-12-15 Reviews of pull request 228: the list walk reads the page's prototypes, and a list's placeholder frees only its own choice.
+- 2026-12-15 Council round 2 on pull request 228: a root another window made, and a form posing as a list, no longer fool the checks.

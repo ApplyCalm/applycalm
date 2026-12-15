@@ -41,8 +41,9 @@
     </div>
     <label><input type="checkbox" name="german" /> German</label>
     <!-- Lists the page hides while their boxes show, so the read leaves the lists out: one whose
-         role is a list of words, one around a box in a shadow root, one a box is slotted into, and
-         one around a form whose field outside it hides the form's parent. -->
+         role is a list of words, one around a box in a shadow root, one a box is slotted into, one
+         around a form whose field outside it hides the form's parent, and one around a shadow root
+         made in a frame and moved into this page. -->
     <div role="custom LISTBOX" aria-label="Spoken at work" style="visibility: hidden">
       <label style="visibility: visible"><input type="checkbox" name="italian" /> Italian</label>
     </div>
@@ -55,6 +56,13 @@
       </form>
     </div>
     <output name="parentElement" form="finnish-form" style="visibility: hidden"></output>
+    <div
+      id="norwegian-list"
+      role="listbox"
+      aria-label="Taught at work"
+      style="visibility: hidden"
+    ></div>
+    <iframe id="norwegian-frame" style="display: none"></iframe>
     <div id="swedish-host">
       <label style="visibility: visible"><input type="checkbox" name="swedish" /> Swedish</label>
     </div>
@@ -63,6 +71,14 @@
         '<label><input type="checkbox" name="dutch" /> Dutch</label>';
       document.querySelector("#swedish-host").attachShadow({ mode: "open" }).innerHTML =
         '<div role="listbox" aria-label="Written at work" style="visibility: hidden"><slot></slot></div>';
+      // The frame's own code holds the root, so the root stays an object of the frame's window.
+      const made = document.querySelector("#norwegian-frame").contentDocument;
+      const norwegian = made.body.appendChild(made.createElement("div"));
+      norwegian.style.visibility = "visible";
+      window.norwegianRoot = norwegian.attachShadow({ mode: "open" });
+      window.norwegianRoot.innerHTML =
+        '<label><input type="checkbox" name="norwegian" /> Norwegian</label>';
+      document.querySelector("#norwegian-list").append(norwegian);
     </script>
     <script>
       // The page ticks an option of its list on a click, as a list it draws of its own parts does.

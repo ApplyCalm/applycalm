@@ -3,8 +3,9 @@
      (README): a password field named by a label that holds only it, which the page gives the role
      of a text box and a button turns into a button that keeps its value, a password field the
      person clears, and a bank's list named by a label that holds it, whose prompt and whose "No
-     bank account" both have an empty value, and a password field the page fills and turns into a
-     button before any read. A city is the agent's. -->
+     bank account" both have an empty value, a password field the page fills and turns into a
+     button before any read, and a list drawn as a form whose field outside it hides the form's
+     chosen options. A city is the agent's. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -42,6 +43,14 @@
       />
       <button>Send</button>
     </form>
+    <form id="trust" role="listbox" aria-label="Savings account Cedar Trust">
+      <div role="option" aria-selected="true">Cedar Trust</div>
+      <div role="option" aria-selected="false">Aspen Bank</div>
+    </form>
+    <select name="selectedOptions" form="trust" style="visibility: hidden">
+      <option value="">Cedar Trust</option>
+      <option value="aspen" selected>Aspen Bank</option>
+    </select>
     <script>
       // As a saved password the page fills in and hides behind a button would.
       const spare = document.querySelector("[name=spare]");

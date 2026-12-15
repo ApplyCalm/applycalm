@@ -388,13 +388,14 @@ void test(
     // A tick on an option of a list the page draws, or on a box in one, chooses in it too, even
     // when the option is an <option>, when the page moves the box into the list after the read, and
     // when it hides the list, whose role is a list of words, which holds the box across a shadow
-    // root or a slot, or around a form whose field hides the form's parent.
+    // root or a slot, around a form whose field hides the form's parent, or around a shadow root
+    // another window made.
     const ticked = ["optionTicked", "boxInList", "realOption", "movedBox", "tokenList"];
-    const hidden = ["shadowBox", "slottedBox", "hiddenParent"];
+    const hidden = ["shadowBox", "slottedBox", "hiddenParent", "otherWindow"];
     for (const name of [...ticked, ...hidden]) assert.deepEqual(consent[name], listed, name);
     assert.doesNotMatch(
       text(consent["tree"]),
-      /(?:option "(?:Arabic|French)"|checkbox "(?:English|German|Italian|Dutch|Swedish|Finnish)") \[checked/,
+      /(?:option "(?:Arabic|French)"|checkbox "(?:English|German|Italian|Dutch|Swedish|Finnish|Norwegian)") \[checked/,
     );
     // A fill Playwright would pass from the box the agent named to a label's control is refused,
     // as is one it would focus on the editable around it, from a text area made with a prefix or
