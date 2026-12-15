@@ -255,4 +255,4 @@ Questions 1, 2, 4 to 67 and 69 to 78 are answered.
 
 ## Log
 
-- 2026-12-15 Council on pull request 228: a tick in a list the page hides, behind a shadow root or a slot, or with a role of several words, is refused.
+- 2026-12-15 Reviews of pull request 228: the list walk reads the page's prototypes, and a list's placeholder frees only its own choice.

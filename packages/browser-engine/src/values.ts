@@ -214,7 +214,7 @@ function textOf(written: string): string {
 
 /**
  * What `line`, under the field of the person's named `own` that takes a value, shows of it. A
- * choice in `unchosen` is one a list of the page's says is no choice yet.
+ * choice in `unchosen` is one that field, a list of the page's, says is no choice yet.
  */
 function secretsOf(line: string, own: string, unchosen: ReadonlySet<string>): string[] {
   const parts = partsOf(line);
@@ -271,13 +271,13 @@ function cutNames(tree: string, theirs: readonly Field[], secrets: readonly stri
 /**
  * `tree` with the values and choices of `theirs` hidden, every element kept. A name that holds
  * what the person put in a field of theirs ends in [hidden] where that starts, and a field of theirs
- * named by its value reads a hidden value, as a filled one does. A chosen option in `unchosen` is
- * one the page's list says is no choice yet, as its first "Day" is.
+ * named by its value reads a hidden value, as a filled one does. `unchosen` holds, by a list's
+ * ref, the chosen options that list says are no choice yet, as its first "Day" is.
  */
 export function hiddenIn(
   tree: string,
   theirs: readonly Field[],
-  unchosen: ReadonlySet<string> = new Set(),
+  unchosen: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): string {
   const lines = tree.split("\n");
   const hide: (Hide | undefined)[] = lines.map(() => undefined);
@@ -285,13 +285,15 @@ export function hiddenIn(
     if (field.holds === "choice") hide.fill("choice", field.index, field.end);
   for (const field of theirs)
     if (field.holds === "value") hide.fill("value", field.index, field.end);
-  // The name of the nearest field of theirs that takes a value around each line.
-  const owners: (string | undefined)[] = lines.map(() => undefined);
+  // The nearest field of theirs that takes a value around each line.
+  const owners: (Field | undefined)[] = lines.map(() => undefined);
   for (const field of theirs)
-    if (field.holds === "value") owners.fill(field.seen.name, field.index, field.end);
+    if (field.holds === "value") owners.fill(field, field.index, field.end);
   const secrets = lines.flatMap((line, index) => {
-    const own = owners[index];
-    return own === undefined ? [] : secretsOf(line, own, unchosen);
+    const owner = owners[index];
+    if (owner === undefined) return [];
+    const none = owner.ref === undefined ? undefined : unchosen.get(owner.ref);
+    return secretsOf(line, owner.seen.name, none ?? new Set());
   });
   for (const field of theirs) if (field.named === true) secrets.push(field.seen.name);
   const names = cutNames(

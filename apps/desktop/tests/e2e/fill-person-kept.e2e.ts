@@ -24,6 +24,7 @@ const treeOf = (reply: unknown) => Schema.decodeUnknownSync(Read)(reply).structu
 const KEYS = forms.pageUrl("person-values-kept");
 const KEY = "birch-417";
 const WORD = "harbor-22-quill";
+const SPARE = "elm-93-sorrel";
 const FILL_KEYS =
   "I filled your city. Please fill your key, your password and your bank account, then Hand back.";
 const LOCK = "Please lock your key and clear your password, then Hand back.";
@@ -58,7 +59,10 @@ void test(
       const [filled, locked] = heard(app.userData, "ac_browser_snapshot").map(treeOf).slice(-2);
       assert.ok(filled !== undefined && locked !== undefined);
       for (const tree of [filled, locked])
-        for (const value of [KEY, WORD]) assert.ok(!tree.includes(value), `${value} in\n${tree}`);
+        for (const value of [KEY, WORD, SPARE])
+          assert.ok(!tree.includes(value), `${value} in\n${tree}`);
+      // A password field the page made a button before the first read still hides its value.
+      assert.match(filled, /group "Spare key" \[ref=e\d+\]: \[hidden\]$/m);
       assert.match(filled, /textbox "Password"(?: \[active\])? \[ref=e\d+\]: \[hidden\]$/m);
       // The bank's list holds a real choice whose value is empty, as its prompt's is.
       assert.match(filled, /combobox "Bank account \[hidden\]" \[ref=e\d+\]:$/m);

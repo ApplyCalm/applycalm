@@ -3,7 +3,8 @@
      (README): a password field named by a label that holds only it, which the page gives the role
      of a text box and a button turns into a button that keeps its value, a password field the
      person clears, and a bank's list named by a label that holds it, whose prompt and whose "No
-     bank account" both have an empty value. A city is the agent's. -->
+     bank account" both have an empty value, and a password field the page fills and turns into a
+     button before any read. A city is the agent's. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -32,9 +33,20 @@
           <option value="">No bank account</option>
         </select></label
       >
+      <input
+        name="spare"
+        type="password"
+        role="group"
+        aria-label="Spare key"
+        placeholder="Password"
+      />
       <button>Send</button>
     </form>
     <script>
+      // As a saved password the page fills in and hides behind a button would.
+      const spare = document.querySelector("[name=spare]");
+      spare.value = "elm-93-sorrel";
+      spare.type = "button";
       document.getElementById("lock").addEventListener("click", () => {
         document.querySelector("[name=key]").type = "button";
       });

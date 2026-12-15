@@ -20,15 +20,18 @@ import {
 const INPUTS = new Set(["INPUT", "TEXTAREA"]);
 // The types of an input the person types no value into, whose value is no field's of theirs.
 const UNTYPED = ["checkbox", "radio", "file", "submit", "button", "reset", "image", "hidden"];
+// The types of an input whose value Playwright does not write as its text, whatever role the page
+// gives it (Playwright 1.65). A password field the page made a button still shows its value.
+const VALUELESS = ["checkbox", "radio", "file"];
 
 /** What a page says of its fields, parsed, since the page's own code answers. */
 const readFrame = Schema.decodeUnknownSync(
   Schema.Struct({
     roles: Schema.Array(Schema.String),
     values: Schema.Array(Schema.String),
-    unchosen: Schema.Array(Schema.String),
   }),
 );
+const readTexts = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 const readHolds = Schema.decodeUnknownSync(Schema.Boolean);
 
 /** What a frame shows of the element a ref names, which may be no input. */
@@ -90,18 +93,22 @@ async function isPersons(
   return isSensitive(lookup.value) ? "guard" : theirs;
 }
 
-/** What a frame shows of an input, a text area or a list of options. */
+/** What a frame shows of an input or a text area. */
 interface FieldNode {
-  readonly tagName: string;
   readonly type?: string;
   readonly value?: string;
+  readonly getAttribute: (name: string) => string | null;
+}
+
+/** What a frame shows of the chosen options of the element a ref names, which may be no list. */
+interface ListNode {
+  readonly nodeName: string;
   readonly selectedOptions?: ArrayLike<{
     readonly index: number;
     readonly value: string;
     readonly label: string;
     readonly textContent: string | null;
   }>;
-  readonly getAttribute: (name: string) => string | null;
 }
 
 /** What the page says of its fields that a read does not. */
@@ -110,12 +117,6 @@ interface PageFields {
   readonly roles: ReadonlySet<string>;
   /** What is in those inputs and text areas, as Playwright writes a name. */
   readonly values: ReadonlySet<string>;
-  /**
-   * The text of each list's chosen first option whose value is empty, the page's word for no
-   * choice, as HTML's placeholder option is. A later one, or one the page greys out, may be the
-   * person's choice.
-   */
-  readonly unchosen: ReadonlySet<string>;
 }
 
 /** `text` with its spaces run together, as Playwright writes a name (Playwright 1.65). */
@@ -129,25 +130,21 @@ const asName = (text: string) =>
 const named = (texts: readonly string[]) =>
   new Set(texts.map(asName).filter((text) => text !== ""));
 
-/** What every frame of `tab` says of its inputs, text areas and lists, in one call per frame. */
+/** What every frame of `tab` says of its inputs and text areas, in one call per frame. */
 async function pageFieldsOf(tab: Page): Promise<PageFields> {
+  const kinds = { untyped: UNTYPED, valueless: VALUELESS };
   const frames = await Promise.all(
     tab.frames().map((frame) =>
       frame
-        .locator("input, textarea, select")
-        .evaluateAll((nodes: FieldNode[], untyped: string[]) => {
-          const typed = nodes.filter(
-            (node) => node.tagName !== "SELECT" && !untyped.includes(node.type ?? ""),
-          );
-          const chosen = nodes.flatMap((node) => Array.from(node.selectedOptions ?? []));
+        .locator("input, textarea")
+        .evaluateAll((nodes: FieldNode[], { untyped, valueless }: typeof kinds) => {
+          const shown = nodes.filter((node) => !valueless.includes(node.type ?? ""));
+          const typed = nodes.filter((node) => !untyped.includes(node.type ?? ""));
           return {
-            roles: typed.map((node) => node.getAttribute("role") ?? ""),
+            roles: shown.map((node) => node.getAttribute("role") ?? ""),
             values: typed.map((node) => node.value ?? ""),
-            unchosen: chosen
-              .filter((option) => option.index === 0 && option.value === "")
-              .flatMap((option) => [option.label, option.textContent ?? ""]),
           };
-        }, UNTYPED)
+        }, kinds)
         .then(readFrame),
     ),
   );
@@ -158,8 +155,40 @@ async function pageFieldsOf(tab: Page): Promise<PageFields> {
         .filter((role) => role !== ""),
     ),
     values: named(frames.flatMap((frame) => frame.values)),
-    unchosen: named(frames.flatMap((frame) => frame.unchosen)),
   };
+}
+
+/**
+ * By its ref, the text of the chosen first option whose value is empty of each field of `theirs`
+ * that takes a value, the list's own word for no choice, as HTML's placeholder option is, or
+ * nothing when one went. A later one, or one the page greys out, may be the person's choice.
+ */
+async function unchosenOf(
+  tab: Page,
+  theirs: readonly Field[],
+): Promise<Map<string, ReadonlySet<string>> | undefined> {
+  const refs = [
+    ...new Set(
+      theirs.flatMap(({ ref, holds }) => (ref !== undefined && holds === "value" ? [ref] : [])),
+    ),
+  ];
+  const lookups = await Promise.all(
+    refs.map((ref) =>
+      withElement(tab, ref, (element) =>
+        element.evaluate((node: ListNode) =>
+          Array.from(node.selectedOptions ?? [])
+            .filter((option) => option.index === 0 && option.value === "")
+            .flatMap((option) => [option.label, option.textContent ?? ""]),
+        ),
+      ),
+    ),
+  );
+  const unchosen = new Map<string, ReadonlySet<string>>();
+  for (const [index, lookup] of lookups.entries()) {
+    if (lookup.gone) return undefined;
+    unchosen.set(refs[index] ?? "", named(readTexts(lookup.value)));
+  }
+  return unchosen;
 }
 
 /**
@@ -189,7 +218,9 @@ export async function hideValues(
     );
     guarded.push(...batch.filter((_, index) => persons[index] === "guard"));
   }
+  const unchosen = await unchosenOf(tab, theirs);
+  if (unchosen === undefined) return undefined;
   for (const { ref, seen } of theirs) if (ref !== undefined) found.theirs.set(ref, keyOf(seen));
   for (const { ref, seen } of guarded) if (ref !== undefined) found.guarded.set(ref, keyOf(seen));
-  return hiddenIn(tree, theirs, page.unchosen);
+  return hiddenIn(tree, theirs, unchosen);
 }
