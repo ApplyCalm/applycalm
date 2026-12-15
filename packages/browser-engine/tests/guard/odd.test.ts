@@ -30,23 +30,59 @@ void test("an unseen character inside a word or between two is the person's, in 
   );
 });
 
-void test("an unseen character before the first word or after the last is not, as a page's mark of direction", () => {
+void test("a mark of direction before the first word or after the last is not, as a page writes one", () => {
   assert.deepEqual(
     agents([
       named("\u200FFirst name"),
       named("First name:\u200F"),
       named("الاسم الأول\u200F"),
-      named("\u2709\uFE0F Email"),
+      named("\u2067\u202BCity\u202C\u2069"),
       named("Notes", { placeholder: "\u200EAnything else?" }),
     ]),
-    ["\u200FFirst name", "First name:\u200F", "الاسم الأول\u200F", "\u2709\uFE0F Email", "Notes"],
+    [
+      "\u200FFirst name",
+      "First name:\u200F",
+      "الاسم الأول\u200F",
+      "\u2067\u202BCity\u202C\u2069",
+      "Notes",
+    ],
   );
 });
 
-void test("an unseen character that Unicode also calls a letter, as the Hangul filler, is no word's edge", () => {
-  const names = ["City\u3164", "\u3164City", "\u3164", "City\u115F"];
-  assert.deepEqual(agents(names.map((name) => named(name))), names);
-  assert.deepEqual(agents([named("Start\u3164date")]), []);
+void test("any other unseen character is the person's wherever it stands, as one after Bank or Passport", () => {
+  assert.deepEqual(
+    agents([
+      named("Passport\u206A#"),
+      named("Number\u206A", { groups: ["Passport"] }),
+      named("Bank\uFE0F", list),
+      named("\u2709\uFE0FBank", list),
+      named("\u2709\uFE0F Email"),
+      named("\u034FCity"),
+      named("City\u200B"),
+      named("Notes", { placeholder: "Anything else?\u2060" }),
+    ]),
+    [],
+  );
+});
+
+void test("a Hangul filler is the person's wherever it stands, as Unicode ignores it though it calls it a letter", () => {
+  const names = ["City\u3164", "\u3164City", "\u3164", "City\u115F", "Start\u3164date"];
+  assert.deepEqual(agents([...names.map((name) => named(name)), named("Bank\u3164", list)]), []);
+});
+
+void test("a control character is the person's, but a tab or a line's end, which a label's text holds", () => {
+  const controls = [
+    "Pass\u007Fword",
+    "Pass\u0008word",
+    "Pass\u0090word",
+    "Bank\u0085",
+    "Bank\u001F",
+    "City\u000B",
+  ];
+  assert.deepEqual(agents(controls.map((name) => named(name))), []);
+  const spaces = ["First\tname", "First name\n", "First\r\nname", "First\fname"];
+  assert.deepEqual(agents(spaces.map((name) => named(name))), spaces);
+  assert.equal(isPersonsField(wrote(["\n  Start date\n  ", "Pick a day\t"])), false);
 });
 
 void test("a mark after an unseen character is the person's wherever it stands", () => {
