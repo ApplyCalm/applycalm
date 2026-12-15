@@ -197,6 +197,7 @@ function ownersOnPage(node: unknown, kit: Kit): Map<string, unknown[]> {
       const ids = kit.call("Element", "getAttribute", element, "aria-owns");
       if (typeof ids !== "string") continue;
       kit.charge(ids.length);
+      if (kit.state.unread) return owners;
       // Each id once, its owner added in place, so a list that repeats one id costs its length.
       for (const id of new Set(ids.split(/\s+/))) {
         const each = owners.get(id) ?? [];
@@ -334,16 +335,25 @@ function innerOnPage(_: unknown, kit: Kit): Inner {
       typeof value === "string" ? value : undefined,
     ].filter((each) => each !== undefined);
     // A text box of the page's own inside a name stands by all its text, a style's or a script's
-    // too, as Playwright reads it.
+    // too, as Playwright reads it. Playwright reads a role in small letters.
     const role = call("Element", "getAttribute", node, "role");
-    const roles = typeof role === "string" ? role.split(/\s+/) : [];
+    const roles = typeof role === "string" ? role.toLowerCase().split(/\s+/) : [];
     const box = roles.includes("textbox") || roles.includes("searchbox");
     if (box && !valued && node !== place.field) return [call("Node", "textContent", node)];
-    // A field, a list, a meter, or an element of a role the page gives, may stand in a name by its
-    // value or what it holds before its aria-label, so the walk reads all of them.
+    // A field, a list, its group or option, a meter, or an element of a role the page gives, may
+    // stand in a name by its value or what it holds before its aria-label, so the walk reads all.
     const holds =
       whole ||
-      ["input", "textarea", "select", "datalist", "meter", "progress"].includes(kind) ||
+      [
+        "input",
+        "textarea",
+        "select",
+        "datalist",
+        "optgroup",
+        "option",
+        "meter",
+        "progress",
+      ].includes(kind) ||
       role !== null;
     const first = words[0];
     if (!holds && first !== undefined) return [first];
@@ -388,10 +398,10 @@ function stepOnPage(
     const kind = html(node);
     const role = call("Element", "getAttribute", node, "role");
     if (typeof role === "string") charge(role.length);
+    const roles = typeof role === "string" ? role.toLowerCase().split(/\s+/) : [];
     const input = kind === "input" ? String(call("HTMLInputElement", "type", node)) : "";
     const range =
-      (typeof role === "string" &&
-        role.split(/\s+/).some((token) => tags.ranges.some((each) => each === token))) ||
+      roles.some((token) => tags.ranges.some((each) => each === token)) ||
       ["meter", "progress"].includes(kind) ||
       ["range", "number"].includes(input);
     const names = node !== place.field && range ? [...tags.said, ...tags.valued] : tags.said;
@@ -405,7 +415,9 @@ function stepOnPage(
     const [first, last] = [before, after].map(({ words, block }) =>
       block && words !== "" ? ` ${words} ` : words,
     );
-    const gap = own.block || name === "BR" ? " " : "";
+    // Playwright names each option apart, so options side by side make no word together.
+    const option = kind === "option" || roles.includes("option");
+    const gap = own.block || name === "BR" || option ? " " : "";
     const stands = inner(node, kind, place);
     for (const words of stands) if (typeof words === "string") charge(words.length);
     return [gap, first, own.words, ...stands, last, gap];

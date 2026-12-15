@@ -137,24 +137,25 @@ export function fieldsOf(tree: string): Field[] {
   const fields: Field[] = [];
   // The fields that take a value whose lines are open, each with the choices found inside it.
   let open: { readonly end: number; readonly choices: Seen[] }[] = [];
-  // The index past the lines of the outermost list, so a choice on a line before it is one of the
-  // list's options. A choice inside a text box, or a chosen row, cell, tab or button, is a field of
-  // its own, which the page is asked about by its ref.
-  let outer = 0;
+  // Each element that takes a value whose lines are open, so a choice whose nearest one is a list
+  // is one of the list's options. A choice inside a text box, or a chosen row, cell, tab or button,
+  // is a field of its own, which the page is asked about by its ref.
+  let holders: { readonly end: number; readonly list: boolean }[] = [];
   for (const element of elementLinesOf(tree)) {
     const { index, seen } = element;
     open = open.filter((field) => field.end > index);
+    holders = holders.filter((holder) => holder.end > index);
     if (isChoice(seen.role) && chosenIn(lines[index] ?? ""))
       for (const field of open) field.choices.push(seen);
-    const holds = holdsOf(seen.role, index < outer);
+    const holds = holdsOf(seen.role, holders.at(-1)?.list === true);
     const end = ends[index] ?? lines.length;
+    if (VALUE_ROLES.has(seen.role)) holders.push({ end, list: LISTS.has(seen.role) });
     // A choice is one on its own line, so a row around a chosen day is none.
     const [counts, last] = holds === "value" ? [values, end] : [chosen, index + 1];
     if (holds === undefined || (counts[last] ?? 0) === (counts[index] ?? 0)) continue;
     const choices: Seen[] = [];
     fields.push({ ...element, end, holds, choices });
     if (holds === "value") open.push({ end, choices });
-    if (holds === "value" && index >= outer && LISTS.has(seen.role)) outer = end;
   }
   return fields;
 }

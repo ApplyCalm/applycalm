@@ -245,7 +245,7 @@ Now, each its own PR: Next 215 (`odd-characters`; Questions 74, 90 to 92), 216 (
 231. Tell apart questions in the same words, as two roles' Start date.
 232. Fix the guard's `handoff` comment (rule 28); let a read wait for a frame's frames (`site-origin`).
 233. Read an Arabic digit or sign inside an Arabic word, as "كلمة١المرور", as two words (rule 28).
-234. Read a name past 900 characters, a page-built list's options as written, and an input with no ref named a button, and cap the placeholder the guard reads (PR 230; rule 28).
+234. Read a name past 900 characters and an input with no ref named a button, cap the placeholder read, and show a list's choice in a chosen row with no ref (PR 230; rule 28).
 
 ## Questions
 

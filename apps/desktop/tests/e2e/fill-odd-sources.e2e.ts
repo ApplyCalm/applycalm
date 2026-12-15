@@ -62,11 +62,16 @@ const TURN = {
 };
 
 const LISTED = "I left those fields to you. Please fill them, then Hand back.";
-// The names the read gives fields named through a slider's value text, a text box holding a
-// style, a data list, a summary and a drawing's title, each holding a byte order mark.
-const EMBEDDED = ["Score Lo w", "Nick name", "Han dle", "Enter", "Spot"];
+// The names the read gives fields named through a slider's value text, its role in capitals or
+// not, a text box holding a style, a data list, a summary and a drawing's title, each holding a byte order mark.
+const EMBEDDED = ["Score Lo w", "Level Hi gh", "Nick name", "Han dle", "Enter", "Spot"];
 const LISTS_TURN = {
-  calls: [read, ...EMBEDDED.map((name) => type(name, "Typed")), handoff("sensitive_field", LISTED)],
+  calls: [
+    read,
+    ...EMBEDDED.map((name) => type(name, "Typed")),
+    choose("Rota", "Early"),
+    handoff("sensitive_field", LISTED),
+  ],
 };
 
 const Refusal = Schema.fromJsonString(Schema.Struct({ message: Schema.String }));
@@ -126,7 +131,7 @@ void test(
 );
 
 void test(
-  "the read shows no choice of a list the page draws whose group, option, or option under a plain group holds a byte order mark, nor whether a radio inside a drawn list under such a group or a box the pointer cannot reach inside a drawn text box is ticked, and shows the choice of a drawn list whose words are plain, and the agent puts nothing in a field named through a slider's value text, a text box holding a style, a data list, a summary or a drawing's title, each holding one",
+  "the read shows no choice of a list the page draws whose group, option, or option under a plain group holds a byte order mark, nor whether a radio inside a drawn list under such a group or a box the pointer cannot reach inside a drawn text box is ticked, and shows the choice of a drawn list whose words are plain or whose options, one Latin and one an Arabic digit, stand side by side, and the agent chooses nothing in a list whose group has an aria-label and whose other option holds one, and puts nothing in a field named through a slider's value text, its role in capitals or not, a text box holding a style, a data list, a summary or a drawing's title, each holding one",
   LIMIT,
   async () => {
     const app = await appWith("fill-odd-sources", "en", turnsIn("en", FORM, [LISTS_TURN]));
@@ -134,10 +139,10 @@ void test(
       const { page } = app;
       await toFill(page, messagesOf("en"), FORM, "handoff");
       await shown(page.getByText(LISTED));
-      assert.deepEqual(
-        heard(app.userData, "ac_browser_act").map(outcomeOf),
-        EMBEDDED.map(() => REFUSAL),
-      );
+      assert.deepEqual(heard(app.userData, "ac_browser_act").map(outcomeOf), [
+        ...EMBEDDED.map(() => REFUSAL),
+        REFUSAL,
+      ]);
       // A list the page draws holds the choices of its options and of their groups (Question 74).
       const tree = Schema.decodeUnknownSync(Read)(heard(app.userData, "ac_browser_snapshot")[0])
         .structuredContent.tree;
@@ -147,6 +152,8 @@ void test(
       // A box inside a text box is a field of its own, so with no ref its tick is hidden (Question 90).
       assert.match(tree, /textbox "Extras" \[ref=e\d+\]:\n.*\n\s*- checkbox "Sav ings"$/m);
       assert.match(tree, /option "Blue" \[selected\]/);
+      // Options side by side are each named apart, so a Latin word and an Arabic digit meet in none.
+      assert.match(tree, /option "Teal" \[selected\]/);
     } finally {
       await app.close();
     }
