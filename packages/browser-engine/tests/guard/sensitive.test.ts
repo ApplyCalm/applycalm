@@ -2,7 +2,14 @@
 // (README, ARCHITECTURE §4.4). Made-up labels only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type FieldWords, isSensitive, isShortName, wholeOnly } from "../../src/guard/sensitive.ts";
+import {
+  type FieldWords,
+  isNumberName,
+  isSensitive,
+  isShortName,
+  namesADocument,
+  wholeOnly,
+} from "../../src/guard/sensitive.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
 
@@ -324,4 +331,26 @@ void test("a short name is one a group's words make name such a field, read both
     for (const group of ["Passport", "Card", "Birth", "Account"])
       assert.equal(isSensitive({ name, groups: [group] }), false, `${name} under ${group}`);
   }
+});
+
+void test("a number's name and a document's group are those the guard reads together, in either language", () => {
+  const numbers = ["No.", "#", "ID", "رقم", "الرقم", "Licence number", "(Number)"];
+  const documents = [
+    "Passport",
+    "جواز السفر",
+    "Driver's licence (UK)",
+    "الإقامة",
+    "Passport details",
+  ];
+  for (const name of numbers) {
+    assert.equal(isNumberName(name), true, name);
+    for (const group of documents) {
+      assert.equal(namesADocument(group), true, group);
+      assert.equal(isSensitive({ name, groups: [group] }), true, `${name} under ${group}`);
+    }
+  }
+  for (const name of ["Expiry date", "Day", "No", "Number of staff", "Passport"])
+    assert.equal(isNumberName(name), false, name);
+  for (const group of ["Card", "Employee ID card", "Account", "رخصة العمل", "Number"])
+    assert.equal(namesADocument(group), false, group);
 });

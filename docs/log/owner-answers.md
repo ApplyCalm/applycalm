@@ -594,6 +594,10 @@ The reader of Question 85 keeps the 10 s clock alone. Real long forms at the too
 
 Answer, on 2026-12-15: Count 100,000 reads, about four times the longest real form. A question and its draft past them are refused as too long on every computer, in about 1 s on the owner's, and the 10 s clock stays behind the count.
 
+PR 233's councils found questions whose odd characters read one way to the person and another to ApplyCalm, as an override before "NABI" shows the person "IBAN", and a control character inside "Password" hides the word. Reading the words with and without such characters cannot catch every shape. What should `ac_ask_user` do with a question or draft that holds an odd character, by the same test as Question 74? (Question 93)
+
+Answer, on 2026-12-15: Refuse it. `ac_ask_user` refuses any question or draft that holds an odd character, and the agent asks again in plain characters. The cost: an emoji's variation selector, as in "✉️", or an Arabic question with a mark of direction is refused too.
+
 Claude's choices under Question 68:
 
 - A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.

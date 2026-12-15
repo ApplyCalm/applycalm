@@ -54,14 +54,17 @@ export const QuestionToolkit = Toolkit.make(QaLookup, AskUser);
 const ASKED: { readonly asked: true } = { asked: true };
 
 const PERSON_ONLY =
-  "ApplyCalm asks no question whose words name a government ID, a date of birth, bank details or a password, even in passing or whether the person holds one: only the person fills those fields. A question that needs none of them may be asked again in words that name none, as 'Have you worked in financial services?' for 'Have you worked at a bank?'. Go on with the form's other fields. Ask every question still to ask, and end your turn when you asked any this turn. When you asked none, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
+  "ApplyCalm asks no question whose words name a government ID, a date of birth, bank details or a password, even in passing or whether the person holds one: only the person fills those fields. Ask a question that needs none of them again in other words that name none and still ask what the form asks, and leave one that only such words ask to the person. Go on with the form's other fields. Ask every question still to ask, and end your turn when you asked any this turn. When you asked none, call ac_handoff with sensitive_field, telling the person which fields are theirs, and end your turn.";
 const DRAFT_ONLY =
   "ApplyCalm shows no draft whose words name a government ID, a date of birth, bank details or a password, even in passing: only the person fills those fields. Ask this question again with a draft that leaves out those words, or with no draft. Ask every question still to ask, and end your turn when you asked any this turn.";
 const TOO_LONG =
   "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.";
+const ODD =
+  "ApplyCalm asks no question and shows no draft that holds a character no reader sees, such as a zero-width space, a mark of direction or a control, or an odd mark, such as an Arabic digit inside an English word: the person could read its words one way and ApplyCalm another. Ask this question again in plain characters. Ask every question still to ask, and end your turn when you asked any this turn.";
 const REFUSALS: Record<Refusal, string> = {
   question: PERSON_ONLY,
   draft: DRAFT_ONLY,
+  odd: ODD,
   long: TOO_LONG,
 };
 

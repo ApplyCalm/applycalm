@@ -5,6 +5,14 @@ import { test } from "node:test";
 import { askVerdict, personOnly } from "../../src/tools/person-only.ts";
 import { type FillRun, looked, saved, slowTest, withRun } from "./fill-run.ts";
 import {
+  countedDraft,
+  MIXED_NUMBERS,
+  ODD_ASKS,
+  PARTED_DRAFTS,
+  PARTED_QUESTIONS,
+  UNSEEN,
+} from "./person-drafts.ts";
+import {
   HELD_NAMING,
   HELD_QUESTIONS,
   NAMED_IN_PASSING,
@@ -56,7 +64,7 @@ void slowTest(
   "ac_qa_lookup reads the shortest saved questions first, so an answer saved after slower ones is found at once, and gives no answer whose question it has not read",
   () =>
     withFill(async ({ server, folder, other }) => {
-      // About 21 s of reading, so the first lookup leaves some unread on a computer three times as fast.
+      // About 27 s of reading, so the first lookup leaves some unread on a computer three times as fast.
       const slow = "abcdefghijklmnopqrstuvwxyz0123".split("").map(parted);
       for (const question of slow) await saved(folder, other, question, "Kept the books.");
       // The longest, so read last, and an answer given before ac_ask_user refused its question.
@@ -139,9 +147,20 @@ void test("a question and draft past 100,000 of the guard's reads are refused as
   const { user, system } = process.threadCpuUsage(since);
   // The count stops each in about 1 s here, far before its 60 s.
   assert.ok((user + system) / 1000 < 10_000, `${(user + system) / 1000} ms`);
-  // A question of 57,000 reads is read in full, and refused when its time runs out first.
+  // A question of 77,000 reads is read in full, and refused when its time runs out first.
   assert.equal(personOnly({ question: parted("count") }, 60_000), undefined);
   assert.equal(personOnly({ question: parted("count") }, 50), "long");
+});
+
+void test("a question and draft of exactly 100,000 of the guard's reads are read, one more is refused as long, and the reads for a card of Yes or No count too (Question 86)", () => {
+  const work = "Tell us about your work";
+  assert.deepEqual(askVerdict({ question: work, draft: countedDraft(977) }, 60_000), {
+    refusal: undefined,
+    yesNo: false,
+  });
+  assert.equal(personOnly({ question: work, draft: countedDraft(978) }, 60_000), "long");
+  const held = { question: "Do you have a passport?", draft: countedDraft(976) };
+  assert.equal(personOnly(held, 60_000), "long");
 });
 
 void test("a read given 0.1 s of a draft past its reads stops near them", () => {
@@ -233,6 +252,29 @@ void test("a question or draft whose words name a field only the person fills is
       { refusal: "draft", yesNo: false },
       draft,
     );
+});
+
+void test("a question or draft that holds an odd character is refused, and the agent asks again in plain characters (Question 93)", () => {
+  const asks = [
+    ...UNSEEN.flatMap((unseen) => [
+      { question: `Your Pass${unseen}word` },
+      { question: "Tell us", draft: `IB${unseen}AN: ` },
+    ]),
+    ...ODD_ASKS,
+  ];
+  for (const ask of asks)
+    assert.deepEqual(askVerdict(ask), { refusal: "odd", yesNo: false }, JSON.stringify(ask));
+});
+
+void test("a question or draft whose words name such a field once read without a bracket, in one form of each letter, parted at a sign, or with a number's name in one language and a document's in the other, is refused", () => {
+  for (const question of [...MIXED_NUMBERS, ...PARTED_QUESTIONS])
+    assert.deepEqual(askVerdict({ question }), { refusal: "question", yesNo: false }, question);
+  for (const { question, draft } of [
+    { question: "Passport details", draft: "رقم: " },
+    { question: "تفاصيل جواز السفر", draft: "Number: " },
+    ...PARTED_DRAFTS,
+  ])
+    assert.deepEqual(askVerdict({ question, draft }), { refusal: "draft", yesNo: false }, draft);
 });
 
 void test("a question read in full in its 10 s is refused as long when its time runs out first", () => {

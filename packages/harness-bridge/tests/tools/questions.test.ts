@@ -37,7 +37,7 @@ import {
   PERSON_QUESTIONS,
   WORK_HISTORY,
 } from "./person-shapes.ts";
-import { PERSON_DRAFTS } from "./person-drafts.ts";
+import { ODD_ASKS, PERSON_DRAFTS } from "./person-drafts.ts";
 import { CITIES, COUNCIL_FORMS, fitted, ROLES, STATUS_FORMS } from "./long-forms.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -131,7 +131,7 @@ void slowTest(
         // The agent asks a question that needs none of them again in other words (Question 84).
         assert.match(
           messageOf(result),
-          /^\{"message":"ApplyCalm asks no question whose words name a government ID, a date of birth, bank details or a password, even in passing or whether the person holds one: only the person fills those fields\. A question that needs none of them may be asked again in words that name none, as 'Have you worked in financial services\?' for 'Have you worked at a bank\?'\. /,
+          /^\{"message":"ApplyCalm asks no question whose words name a government ID, a date of birth, bank details or a password, even in passing or whether the person holds one: only the person fills those fields\. Ask a question that needs none of them again in other words that name none and still ask what the form asks, and leave one that only such words ask to the person\. /,
           question,
         );
         assert.match(
@@ -195,6 +195,24 @@ void test("a question whether the person holds a field only they fill is kept as
       ],
     );
     assert.equal(asked(), 5);
+  }));
+
+void test("a question or draft that holds an odd character is refused with no card, and the agent asks again in plain characters (Question 93)", () =>
+  withFill(async ({ server, folder, application, asked }) => {
+    for (const ask of ODD_ASKS) {
+      const result = await call(server, "ac_ask_user", ask);
+      assert.equal(result?.isError, true, ask.question);
+      assert.equal(
+        messageOf(result),
+        JSON.stringify({
+          message:
+            "ApplyCalm asks no question and shows no draft that holds a character no reader sees, such as a zero-width space, a mark of direction or a control, or an odd mark, such as an Arabic digit inside an English word: the person could read its words one way and ApplyCalm another. Ask this question again in plain characters. Ask every question still to ask, and end your turn when you asked any this turn.",
+        }),
+        ask.question,
+      );
+    }
+    assert.deepEqual(await kinds(folder, application), []);
+    assert.equal(asked(), 0);
   }));
 
 void test("a draft that asks for a government ID, a date of birth, bank details or a password, or leaves a line for one, is refused with no card, and the agent asks again without it", () =>

@@ -57,7 +57,7 @@ const latinOf = (text: string): string =>
  * "𝐈𝐁" reads "IB", or with its letters NFKC makes Latin written so. A pile is found first, as NFKC
  * takes a time that grows with a pile's square.
  */
-const holdsOdd = (text: string): boolean =>
+export const holdsOdd = (text: string): boolean =>
   oddIn(text) || oddIn(text.normalize("NFKC")) || oddIn(latinOf(text));
 
 /** A field's words, with the words its page wrote for it when the guard read them there. */
