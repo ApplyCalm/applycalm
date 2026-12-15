@@ -1,226 +1,93 @@
-// Whether a question of ac_ask_user, or its draft, asks for a field only the person fills, read
-// as the guard reads a field's words (ARCHITECTURE §3.6). A change here is the owner's to read line
-// by line (AGENTS.md, rule 28).
-import { type FieldWords, isSensitive, ODD_MARKS } from "@applycalm/browser-engine/guard/sensitive";
+// Whether a question of ac_ask_user, or its draft, holds words that name a field only the person
+// fills, read as the guard reads a field's name, whatever their brackets, marks or lines
+// (ARCHITECTURE §3.6; Questions 75 and 83 to 85). A change here is the owner's to read line by line
+// (AGENTS.md, rule 28).
+import { isSensitive, isShortName } from "@applycalm/browser-engine/guard/sensitive";
 import type { QuestionAsk } from "@applycalm/core/questions";
-import { heldOnly, holdsField, opensHeld, type Reader } from "./person-held.ts";
-import {
-  cleanLines,
-  formsOf,
-  type MarkedLine,
-  markOf,
-  partUnlisted,
-  statedOf,
-  textsOf,
-  unlisted,
-} from "./person-lines.ts";
+import { heldOnly, holdsField, type Reader } from "./person-held.ts";
+import { cleanLines } from "./person-lines.ts";
 
-/** Why a question is refused: it asks for such a field, its draft does, or it is too long to read. */
+/** Why a question is refused: its words name such a field, its draft's do, or it is too long to read. */
 export type Refusal = "question" | "draft" | "long";
 
-// "Passport details: Number" names a field under a group, as a form's label does: a colon, or a
-// dash or slash with a space each side, parts them where no bracket is open.
-const PARTING = /[([{)\]}]|\s*(?::|\s[-‐-―/]\s)\s*/gu;
-const OPENS = /^[([{]$/u;
-const CLOSES = /^[)\]}]$/u;
-const OPENER = new Map([
-  [")", "("],
-  ["]", "["],
-  ["}", "{"],
-]);
-const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/gu;
-const ENDING = /[\s?؟.!:;,،؛]+$/u;
-// An end mark of a heading, a parting dash or slash, or a quote or a space beside one, as each
-// of '"Card details?" .' and "Card details. -".
-const HEADING_MARK = /[\s?؟.!:;,،؛…\-‐-―⁃/"'`´‘’‚‛“”„‟«»‹›「」『』]/u;
-const BESIDE = /[\s"'`´‘’‚‛“”„‟«»‹›「」『』]/gu;
-/** `text` before the end marks, quotes and spaces at its end, and those end marks alone. */
-function endOf(text: string): readonly [string, string] {
-  // Read from the end one sign at a time, so a long run of marks takes one pass.
-  let at = text.length;
-  while (at > 0 && HEADING_MARK.test(text.charAt(at - 1))) at -= 1;
-  return [text.slice(0, at), text.slice(at).replaceAll(BESIDE, "")];
-}
-// How many words a heading has at most, as a long line asks or tells and names no group, and how
-// many a heading ended by a full stop has, as "Card details." does.
-const HEADING_WORDS = 6;
-const NAME_WORDS = 2;
-// How many lines back a line is read under, as a form's heading stands a few lines above.
-const BACK = 8;
+// How many words a name of such a field has at most, as the guard's longest, "name as it appears
+// printed on the credit card", has nine; and how many a short name and the words read with it
+// have, as "Expiry date" and "a / c".
+const NAME_WORDS = 12;
+const SHORT_WORDS = 3;
 
-/** Whether each bracket of `line` closes one of its own kind, as "[ ... )" does not. */
-function paired(line: string): boolean {
-  const open: string[] = [];
-  for (const [mark] of line.matchAll(/[([{)\]}]/gu))
-    if (OPENS.test(mark)) open.push(mark);
-    else if (open.pop() !== OPENER.get(mark)) return false;
-  return open.length === 0;
+// A space or a line's end parts two words, and so does a bracket, as "Number (passport)" holds
+// two. U+FEFF is no space here, so the guard reads a word it is inside of as one.
+const SPACE = /[\p{Z}\t\n\v\f\r\x85]+/u;
+const BRACKET = /[\p{Ps}\p{Pe}]/gu;
+// Quotes and end marks around a word name nothing, but a full stop may, as "No." names a number.
+const LEAD = /^["'`´‘’‚‛“”„‟«»‹›「」『』?؟!.,;:،؛…]+/u;
+const TAIL = /["'`´‘’‚‛“”„‟«»‹›「」『』?؟!.,;:،؛…]+$/u;
+// Every other sign parts words too, as "Passport.Number" holds two, with an apostrophe inside a
+// word kept, as in "driver's", and dropped, as in "bank's".
+const NOT_WORD = /[^\p{L}\p{N}\p{M}\p{Cf}'’]+/gu;
+const NOT_LETTER = /[^\p{L}\p{N}\p{M}\p{Cf}]+/gu;
+const APOSTROPHES = /^['’]+|['’]+$/gu;
+
+/** `word` without the quotes and end marks around it, and with a full stop where its end marks start with one. */
+function dotted(word: string): string {
+  const end = TAIL.exec(word)?.[0] ?? "";
+  const bare = word.slice(0, word.length - end.length).replace(LEAD, "");
+  return end.startsWith(".") && bare !== "" ? `${bare}.` : bare;
 }
 
-/** Where `line` parts, as the start and end of each parting mark, else with no bracket counted. */
-function cutsOf(line: string, brackets = true): (readonly [number, number])[] {
-  const counted = brackets && paired(line);
-  const cuts: (readonly [number, number])[] = [];
-  let depth = 0;
-  for (const found of line.matchAll(PARTING)) {
-    const [mark] = found;
-    if (OPENS.test(mark)) depth += 1;
-    else if (CLOSES.test(mark)) depth -= 1;
-    else if (!counted || depth === 0) cuts.push([found.index, found.index + mark.length]);
-  }
-  return cuts;
-}
-
-/** `text` with no bracket and what it holds, however deep. */
-function bareOf(text: string): string {
-  let bare = text;
-  while (BRACKETED.test(bare)) bare = bare.replaceAll(BRACKETED, " ");
-  return bare.replaceAll(/\s+/gu, " ").trim();
-}
-
-/** The text inside each bracket of `line`, innermost first, as "Passport details: Number" in "(Passport details: Number)". */
-function insidesOf(line: string): string[] {
-  const insides = new Set<string>();
-  let rest = line;
-  while (BRACKETED.test(rest))
-    rest = rest.replaceAll(BRACKETED, (found) => {
-      insides.add(found.slice(1, -1));
-      return " ";
-    });
-  return [...insides];
-}
-
-// A bracket or a quote at either end of a name, as in "(Number)" or "«الرقم»".
-const WRAPPED = /^[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]+|[\s([{)\]}"'`´‘’‚‛“”„‟«»‹›「」『』]+$/gu;
-// A quote at the start of a group, and at either end of one, as in '"Card details"'.
-const QUOTE_FIRST = /^\s*["'`´‘’‚‛“”„‟«»‹›「」『』]/u;
-const QUOTED = /^[\s"'`´‘’‚‛“”„‟«»‹›「」『』]+|[\s"'`´‘’‚‛“”„‟«»‹›「」『』]+$/gu;
-/** `name` with no end mark, and with no end mark but a dot, as "No" and "No." of "No.?". */
-function endsOf(name: string): [string, string] {
-  const end = ENDING.exec(name)?.[0] ?? "";
-  const short = name.slice(0, name.length - end.length);
-  return [short, end.startsWith(".") ? `${short}.` : short];
-}
+/** The words of `text` between its spaces, each as `each` gives it. */
+const split = (text: string, each: (word: string) => string): string[] =>
+  text
+    .split(SPACE)
+    .map(each)
+    .filter((word) => word !== "");
 
 /**
- * The names `text` gives: as written, unbracketed and unwrapped, each with no end mark but a dot,
- * and unwrapped again, as written and so, as '"Number."?' names "Number" and '"No.?"?' "No.".
+ * The words of `text`, parted at spaces and brackets, with a full stop kept and without, and
+ * parted at every sign, with apostrophes and without, each way once.
  */
-function namesOf(text: string): string[] {
-  return [
-    ...new Set(
-      [text, bareOf(text), text.replaceAll(WRAPPED, "")].flatMap((name) => {
-        const [short, dotted] = endsOf(name);
-        const unwrapped = short.replaceAll(WRAPPED, "");
-        return [name, short, dotted, unwrapped, ...endsOf(unwrapped)];
-      }),
-    ),
-  ].filter((name) => name !== "");
-}
-
-/** The lines before `at`, as far back as a heading stands. */
-const before = <Line>(lines: readonly Line[], at: number): Line[] =>
-  lines.slice(Math.max(0, at - BACK), at);
-
-/** The parts of `line` between its parting marks, as "Card" and "Visa" in "Card: Visa". */
-const segmentsOf = (line: string, cuts = cutsOf(line)): string[] =>
-  [0, ...cuts.map(([, to]) => to)].map((from, at) =>
-    line.slice(from, cuts[at]?.[0] ?? line.length),
-  );
-
-/** Where the first bracket of `line` that nothing closes opens, as in "Name: Rana (Passport no". */
-function openAt(line: string): number | undefined {
-  const opens: { readonly mark: string; readonly index: number }[] = [];
-  for (const { 0: mark, index } of line.matchAll(/[([{)\]}]/gu))
-    if (OPENS.test(mark)) opens.push({ mark, index });
-    else if (opens.at(-1)?.mark === OPENER.get(mark)) opens.pop();
-  return opens[0]?.index;
-}
-
-/**
- * Each part of `line` under the parts before it, as "Passport details: Number / Issuing country"
- * holds "Number" under "Passport details"; then the last part under all before it, all after the
- * first mark under the first part, and all inside a bracket that nothing closes under the rest.
- */
-function partsOf(line: string): (readonly [string, readonly string[]])[] {
-  const open = openAt(line);
-  const inside = open === undefined ? [] : [[line.slice(open + 1), [line.slice(0, open)]] as const];
-  const cuts = cutsOf(line);
-  const [first, last] = [cuts[0], cuts.at(-1)];
-  if (first === undefined || last === undefined) return [[line, []], ...inside];
-  const parts = segmentsOf(line, cuts);
-  const heads = markedHeadings(line, cuts);
-  const around = (at: number): string[] => [
-    ...before(parts, at),
-    ...before(heads, at).flat(),
-    ...parts.slice(at + 1, at + 1 + BACK),
+function wordsOf(text: string): string[][] {
+  const unbracketed = text.replaceAll(BRACKET, " ");
+  const ways = [
+    split(unbracketed, dotted),
+    split(unbracketed, (word) => word.replace(TAIL, "").replace(LEAD, "")),
+    split(text.replaceAll(NOT_WORD, " "), (word) => word.replaceAll(APOSTROPHES, "")),
+    split(text.replaceAll(NOT_LETTER, " "), (word) => word),
   ];
-  return [
-    ...parts.map((part, at) => [part, around(at)] as const),
-    [line.slice(last[1]), headsBefore(line, last)],
-    [line.slice(first[1]), headsBefore(line, first)],
-    ...inside,
-  ];
+  return [...new Map(ways.map((words) => [words.join(" "), words])).values()];
+}
+
+/** Each run of at most `most` of `words`, once. */
+function runsOf(words: readonly string[], most: number): string[] {
+  const runs = new Set<string>();
+  for (const [at] of words.entries())
+    for (let size = 1; size <= most && at + size <= words.length; size += 1)
+      runs.add(words.slice(at, at + size).join(" "));
+  return [...runs];
 }
 
 /**
- * The heading each part of `line` gives with the parting mark after it, where the part alone
- * gives none, as "Your card details." of "Your card details.: Visa" heads with its colon.
+ * Whether `words` name such a field: a run of them read as a field's name, or a short name read
+ * with any other run of them, before it or after it, as "Expiry date" with "card" in "Card
+ * details (required). Expiry date", however far apart (Question 85).
  */
-function markedHeadings(line: string, cuts = cutsOf(line)): string[][] {
-  return cuts.map(([from, to], at) => {
-    const start = cuts[at - 1]?.[1] ?? 0;
-    const alone = headingOf(line.slice(start, from));
-    return alone.length > 0 ? [] : headingOf(line.slice(start, to).trim());
-  });
-}
-const headsOf = (line: string): string[] => markedHeadings(line).flat();
-
-/** `line` before `cut`, and its heading with the cut's mark where it heads only so. */
-function headsBefore(line: string, [from, to]: readonly [number, number]): string[] {
-  const bare = line.slice(0, from);
-  return headingOf(bare).length > 0 ? [bare] : [bare, ...headingOf(line.slice(0, to).trim())];
+function namesField(words: readonly string[], sensitive: (name: string) => boolean): boolean {
+  if (runsOf(words, NAME_WORDS).some((run) => sensitive(run))) return true;
+  const others = runsOf(words, SHORT_WORDS);
+  return others
+    .filter((run) => isShortName(run))
+    .some((name) =>
+      others.some((other) => sensitive(`${other} ${name}`) || sensitive(`${name} ${other}`)),
+    );
 }
 
-/** A reader, a check of one field's words, and whether they read past their limit. */
-type Reading = {
-  readonly read: Reader;
-  readonly check: (field: FieldWords) => boolean;
-  readonly over: () => boolean;
-};
-
-// What one reading costs the guard: 300 for each text and each of its characters, and that again
-// for each bracket it holds, as the guard reads each bracket's words too, in the form NFKC gives
-// each sign, as the guard reads "⒜" as "(a)".
-const CALL = 15_000;
-const weightOf = (text: string): number => {
-  const read = text.normalize("NFKC");
-  return (300 + read.length) * (1 + (read.match(/[([{]/gu)?.length ?? 0));
-};
-// The guard reads all of a field's texts twice when one has such marks (sensitive.ts).
-const timesOf = (texts: readonly string[]): number =>
-  texts.some((text) => ODD_MARKS.test(text)) ? 2 : 1;
-// The most units one reading of the guard takes, so the time is read again between readings.
-const RUN_MOST = 2_000_000;
-
-/** `groups` in runs of at most RUN_MOST units by `costOf`, or of one group that costs more. */
-function runsOf(groups: readonly string[], costOf: (group: string) => number): string[][] {
-  const runs: string[][] = [];
-  let run: string[] = [];
-  let units = 0;
-  for (const group of groups) {
-    if (run.length > 0 && units + costOf(group) > RUN_MOST) {
-      runs.push(run);
-      [run, units] = [[], 0];
-    }
-    run.push(group);
-    units += costOf(group);
-  }
-  return run.length === 0 ? runs : [...runs, run];
-}
 // How long a question and its draft are read for, in the work of the thread that reads them
-// (person-read.ts), as the units above miss some ways the guard's work grows.
+// (person-read.ts).
 const READ_MS = 10_000;
+// How many names they are read as at most, about four times the longest real form, so a crafted
+// text is refused at once on any computer, before the clock (Question 86).
+const READ_MOST = 100_000;
 
 /** The milliseconds this thread worked since `since`. */
 function workedSince(since: NodeJS.CpuUsage): number {
@@ -228,236 +95,30 @@ function workedSince(since: NodeJS.CpuUsage): number {
   return (user + system) / 1000;
 }
 
-/** `group` as a heading without its end marks and quotes, when it has as few words as one. */
-function headingOf(group: string): string[] {
-  const [rest, marks] = endOf(group);
-  const unquoted = rest.replaceAll(QUOTED, "");
-  // A list's mark inside a quote is left out, as in '"1. Card details."', where linesOf kept it, and
-  // in a part after a mark a bullet, a number, or a marked letter before two words, as in
-  // "Info - 1. Card details." and "Info - A. Card details.", where "S. Bank" keeps its "S.".
-  const heading = QUOTE_FIRST.test(rest) ? unlisted(unquoted) : partUnlisted(unquoted);
-  const words = heading.split(/\s+/u).length;
-  // A full stop alone ends a sentence, so it ends a heading only of a name's few words; any other
-  // end, as "Card details?", "Your card details…" or "Your card details? (required).", heads.
-  return words > HEADING_WORDS || (words > NAME_WORDS && marks === ".") ? [] : [heading];
-}
-
 /**
- * A reader that reads a name under the groups it has not read it under, with and without their
- * brackets, in runs, as the guard reads each group of a field on its own (sensitive.ts,
- * `asksByWords`), each run with a group that has the guard read all twice when one has. Past
- * `limit` units, or `ms` of the thread's work, it reads every field as the person's, and `over`
- * says so.
+ * A reading of names as the guard reads them, each once, which past `ms` or its 100,000th name
+ * reads every name as the person's.
  */
-function readerOf(limit: number, ms: number): Reading {
-  const read = new Map<string, Set<string>>();
-  const kept = new Map<string, readonly string[]>();
-  const groupForms = (group: string): readonly string[] =>
-    kept.get(group) ??
-    kept
-      .set(group, [group, bareOf(group), group.replaceAll(QUOTED, ""), ...headingOf(group)])
-      .get(group) ?? [group];
-  const weights = new Map<string, number>();
-  const weighed = (text: string): number =>
-    weights.get(text) ?? weights.set(text, weightOf(text)).get(text) ?? 0;
+function readerOf(ms: number) {
   const since = process.threadCpuUsage();
-  let spent = 0;
-  const over = (): boolean => spent > limit || workedSince(since) > ms;
-  const reader: Reader = (name, groups) => {
-    const under = read.get(name) ?? new Set<string>();
-    read.set(name, under);
-    const fresh = [...new Set(["", ...groups.flatMap(groupForms)])];
-    const unread = fresh.filter((group) => !under.has(group));
-    // The time is read here too, as the work between two readings may be long, as a deep bracket's.
-    if (unread.length === 0) return over();
-    const own = weighed(name);
-    const twice = unread.find((group) => ODD_MARKS.test(group));
-    for (const run of runsOf(unread, (group) => weighed(group) + own)) {
-      const texts = twice === undefined || run.includes(twice) ? run : [...run, twice];
-      spent +=
-        timesOf([name, ...texts]) * texts.reduce((sum, group) => sum + weighed(group) + own, CALL);
-      if (over()) return true;
-      if (isSensitive({ name, groups: texts.filter((group) => group !== "") })) return true;
-    }
-    for (const group of unread) under.add(group);
-    return false;
+  const read = new Map<string, boolean>();
+  const over = (): boolean => read.size >= READ_MOST || workedSince(since) > ms;
+  const sensitive = (name: string): boolean => {
+    const known = read.get(name) ?? (over() || isSensitive({ name }));
+    read.set(name, known);
+    return known;
   };
-  const check = (field: FieldWords): boolean => {
-    spent += timesOf([field.name]) * (CALL + weighed(field.name));
-    return over() || isSensitive(field);
-  };
-  return { read: reader, check, over };
+  return { sensitive, over };
 }
 
-/** Whether the guard reads `line` as a field only the person fills: under `groups`, or by its parts. */
-function readsSensitive(line: string, groups: readonly string[], read: Reader): boolean {
-  const partAsks = ([part, above]: readonly [string, readonly string[]]): boolean =>
-    namesOf(part).some((name) => read(name, [...groups, ...above]));
-  if (namesOf(line).some((name) => read(name, groups)) || partsOf(line).some(partAsks)) return true;
-  const insides = insidesOf(line);
-  const under = insides.length === 0 ? groups : [...groups, bareOf(line)];
-  return insides.some((inside) => readsSensitive(inside, under, read));
-}
-
-// Every mark that parts a line, and every bracket whether or not it closes, as the words between
-// any two may name a field or its group: "Document (type: Passport)" names one above "Number: ".
-const PIECE = /[([{)\]}]|:|\s[-‐-―/]\s/u;
-/** The words of `line` between each two of its parting marks and brackets. */
-const piecesOf = (line: string): string[] =>
-  line
-    .split(PIECE)
-    .map((piece) => piece.trim())
-    .filter((piece) => piece !== "");
-
-/** Whether the guard reads any of `names` as such a field, under the other `pieces` of its line or `groups`. */
-const piecesAsk = (
-  names: readonly string[],
-  pieces: readonly string[],
-  groups: readonly string[],
-  read: Reader,
-): boolean =>
-  names.some((piece) =>
-    namesOf(piece).some((name) =>
-      read(name, [...pieces.filter((other) => other !== piece), ...groups]),
-    ),
-  );
-
-// A list's mark may name a field with its line's words, as "D. O. B." does, so the question is read
-// with its marks too, as a list's name and a field's, and each line that had one as a field's name.
-function marksAsk(lines: readonly MarkedLine[], { read, check }: Reading): boolean {
-  const marked = lines.filter(({ text, marked: line }) => line !== text);
-  if (marked.length === 0) return false;
-  const whole = textsOf(lines, true).join("\n");
-  return (
-    check({ role: "combobox", tag: "select", name: whole }) ||
-    read(whole, []) ||
-    marked.some(({ marked: line }) => read(line, []))
-  );
-}
-
-// The guard reads the question as the name of a list, and each line under the lines before it,
-// unless the question is held, as a field's name; and each piece of a line under the rest. A held
-// question's mark is read as a name alone, as "D. O. B." before "Do you have one?".
-function questionAsks(lines: readonly MarkedLine[], held: boolean, reading: Reading): boolean {
-  const { read, check } = reading;
-  const texts = textsOf(lines);
-  const text = texts.join("\n");
-  if (check({ role: "combobox", tag: "select", name: text })) return true;
-  const linesAsk = (line: string, at: number): boolean => {
-    const above = [
-      ...before(texts, at),
-      ...statedOf(before(lines, at)),
-      ...before(texts, at).flatMap(headsOf),
-    ];
-    const pieces = piecesOf(line);
-    return (
-      readsSensitive(line, above, read) ||
-      piecesAsk(pieces, pieces, [...above, ...above.flatMap(piecesOf)], read)
-    );
-  };
-  if (held) return lines.some((line) => markOf(line) !== "" && read(markOf(line), []));
-  return (
-    read(text, []) ||
-    texts.some(linesAsk) ||
-    lines.some(({ text: own, stated }, at) => stated !== own && linesAsk(stated, at)) ||
-    marksAsk(lines, reading)
-  );
-}
-
-/** The text before and after the last colon of `line`: where no bracket is open, or where one is. */
-const labelAt = (line: string, brackets: boolean): (readonly [string, string])[] => {
-  const colon = cutsOf(line, brackets).findLast(([from, to]) => line.slice(from, to).includes(":"));
-  return colon === undefined || colon[0] === 0
-    ? []
-    : [[line.slice(0, colon[0]), line.slice(colon[1])]];
-};
-// A label that ends in a number, as "Section 1", heads by the words after its colon too.
-const NUMBERED = /\p{Nd}$/u;
-// How much a question and its draft are read for, in units of the guard's work.
-const READ_LIMIT = 80_000_000;
 // Twice the tool's limits on a question and a draft, as one character can stand for many once
 // each letter takes its one form, as "ﷺ" stands for 18.
 const QUESTION_MOST = 2_000;
 const DRAFT_MOST = 8_000;
 const grown = (text: string, most: number): boolean => text.normalize("NFKC").length > most;
 
-/** A draft line's labels, its pieces, the pieces of its labels, and its headings for the lines below. */
-type Drafted = {
-  readonly labels: string[];
-  readonly pieces: string[];
-  readonly named: string[];
-  readonly headings: string[];
-};
-
-/**
- * A draft line's labels, the text before its last colon where no bracket is open and where one
- * is, as "Name: Rana (Passport number: )" holds both, and its headings for the lines below: its
- * first label, or all of a line with no colon, and each part of it, as "Card" of "Card: Visa:",
- * and each piece of the line, as "Passport" of "Document type: Passport".
- */
-function labelOf(line: string): Drafted {
-  const found = [...labelAt(line, true), ...labelAt(line, false)];
-  const [label, value] = found[0] ?? [line, ""];
-  const heading = NUMBERED.test(label.trim()) ? [label, value] : [label];
-  const pieces = piecesOf(line);
-  const own = heading.flatMap((text) => [text, ...segmentsOf(text)]);
-  // A label heads with its colon where alone it heads nothing, as "Payroll a / c.:" does.
-  const colon =
-    found[0] === undefined || headingOf(label).length > 0 ? [] : headingOf(`${label.trimEnd()}:`);
-  return {
-    labels: [...new Set(found.map(([text]) => text))],
-    pieces,
-    named: [...new Set(found.flatMap(([text]) => piecesOf(text)))],
-    // A part heads with the mark after it where it heads only so, as "Your card details.:" does.
-    headings: [...new Set([...own, ...colon, ...pieces, ...headsOf(line)])],
-  };
-}
-
-// Each label is read under the question, its last lines, the headings above it, as "Passport: UK"
-// heads "Number: ", and itself; each piece under the rest. A line is read with its list's mark too,
-// as "D. O. B.: " asks, and a line with no label heads with it, as "D. O. B." over "Day: ".
-function draftAsks(
-  lines: readonly MarkedLine[],
-  questioned: readonly MarkedLine[],
-  read: Reader,
-): boolean {
-  const question = textsOf(questioned);
-  const last = before(question, question.length);
-  const asked = [
-    ...new Set([
-      question.join("\n"),
-      ...last,
-      ...statedOf(before(questioned, questioned.length)),
-      ...last.flatMap(piecesOf),
-      ...last.flatMap(headsOf),
-    ]),
-  ];
-  const drafted = lines.map((line) => ({
-    own: labelOf(line.text),
-    kept: line.marked === line.text ? undefined : labelOf(line.marked),
-    // The line's parts with their marks head its own labels, as "البطاقة (if any): الرقم: " does.
-    said: line.stated === line.text ? [] : labelOf(line.stated).headings,
-    stated: statedOf([line]),
-  }));
-  const labelsAsk = ({ labels, pieces, named }: Drafted, groups: readonly string[]): boolean =>
-    labels.some((label) => readsSensitive(label, groups, read)) ||
-    piecesAsk(named, pieces, groups, read);
-  return drafted.some(({ own, kept, said }, at) => {
-    const heads = before(drafted, at).flatMap((line) => [
-      ...line.own.headings,
-      ...line.stated,
-      ...(line.own.labels.length === 0 ? (line.kept?.headings.slice(0, 1) ?? []) : []),
-    ]);
-    const groups = [...new Set([...asked, ...heads, ...said])];
-    if (labelsAsk(own, groups)) return true;
-    if (kept === undefined) return false;
-    if (own.labels.length === 0) return labelsAsk(kept, groups);
-    return kept.labels.some((label) => read(label, []));
-  });
-}
-
-// A held question may wrap inside a mark, as "Do you have a bank account (\nrequired) in the UK?",
-// and ends at a full stop after one, as "Do you have a bank account (required). Number" goes on.
+// A held question may wrap inside a mark, as "Do you have a passport (\nrequired) in the UK?",
+// and ends at a full stop after one, as "Do you have a passport (required). Number" goes on.
 const oneLine = (question: string, test: (line: string) => boolean): boolean =>
   [false, true].some((joined) => {
     const lines = cleanLines(question, joined, true);
@@ -472,29 +133,20 @@ export interface AskVerdict {
 
 const refused = (refusal: Refusal): AskVerdict => ({ refusal, yesNo: false });
 
-// The whole draft of a question that opens as a held one is read too, held or not, as "Please also
-// type your IBAN here." asks under "Do you have a BIC handy?". A held question, which asks whether
-// the person holds a field only they fill, takes only Yes or No, so no words of an answer give the
-// field (Question 79). "Do you have a portfolio?" holds no such field, and takes words.
-export function askVerdict({ question, draft }: QuestionAsk, ms = READ_MS): AskVerdict {
-  if (grown(question, QUESTION_MOST) || grown(draft ?? "", DRAFT_MOST)) return refused("long");
-  const reading = readerOf(READ_LIMIT, ms);
-  const { read, check, over } = reading;
-  const questions = formsOf(question);
-  const held = oneLine(question, (line) => heldOnly(line, read));
-  if (questions.some((lines) => questionAsks(lines, held, reading)))
-    return refused(over() ? "long" : "question");
-  const drafts = formsOf(draft ?? "");
-  const opens = oneLine(question, opensHeld);
-  const asks = drafts.some(
-    (lines) =>
-      questions.some((asked) => draftAsks(lines, asked, read)) ||
-      (opens &&
-        lines.length > 0 &&
-        [false, true].some((marked) => check({ name: textsOf(lines, marked).join("\n") }))),
-  );
-  if (asks) return refused(over() ? "long" : "draft");
-  const yesNo = held && oneLine(question, (line) => holdsField(line, read));
+// A draft is read with its question, as "Number: " answers "Passport details". A question whether
+// the person holds a thing whose words name no such field, as "Do you have a passport?", takes
+// only Yes or No, so no words of an answer give the field's number (Questions 79 and 83).
+export function askVerdict({ question, draft = "" }: QuestionAsk, ms = READ_MS): AskVerdict {
+  if (grown(question, QUESTION_MOST) || grown(draft, DRAFT_MOST)) return refused("long");
+  const { sensitive, over } = readerOf(ms);
+  const names = (text: string): boolean =>
+    wordsOf(text).some((words) => namesField(words, sensitive));
+  if (names(question)) return refused(over() ? "long" : "question");
+  if (draft !== "" && names(`${question}\n${draft}`)) return refused(over() ? "long" : "draft");
+  const read: Reader = (name, groups) => over() || isSensitive({ name, groups });
+  const yesNo =
+    oneLine(question, (line) => heldOnly(line, read)) &&
+    oneLine(question, (line) => holdsField(line, read));
   // A reader past its time reads every name as the person's, yesNo with them.
   if (over()) return refused("long");
   return { refusal: undefined, yesNo };
@@ -510,7 +162,7 @@ const savedAsked = new Map<string, boolean>();
 const SAVED_MS = 5_000;
 
 /**
- * `saved` without an answer whose question asks for a field only the person fills, as one saved
+ * `saved` without an answer whose question names a field only the person fills, as one saved
  * before ac_ask_user refused such a question, or under an older reading, may; and without each
  * whose question is still unread, shortest first, after 5 s of the thread's work, which a later
  * read reads first. The first question read has the 10 s ac_ask_user gives one, so each is read
@@ -533,7 +185,7 @@ export function forAgent<Saved extends { readonly question: string }>(
     const left = at === 0 ? READ_MS : SAVED_MS - workedSince(since);
     if (left <= 0) break;
     const refusal = personOnly({ question }, left);
-    // Only the clock cuts a read short; a question past the units is refused for good.
+    // Only the clock cuts a read short; a question its whole 10 s leave unread is refused for good.
     if (refusal === "long" && at > 0 && workedSince(since) >= SAVED_MS) break;
     savedAsked.set(question, refusal === undefined);
   }

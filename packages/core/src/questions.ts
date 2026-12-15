@@ -207,7 +207,7 @@ const waitingOne = (questions: readonly Question[], number: number) => {
 
 // A held question opens with "Do you have" or "هل لديك", after a list's mark at most, so a Yes or a
 // No takes the language of its first such opening: a form may mark an English question in Arabic,
-// as "Do you have a bank account (مطلوب)?", and an Arabic one may name its thing in English.
+// as "Do you have a passport (مطلوب)?", and an Arabic one may name its thing in English.
 const OPENING =
   /(?<!\p{L}\p{M}*)(?:(?:do|does|did|will|would|have) you|(ه[\p{M}ـ]*ل[\p{M}ـ]*))(?!\p{L})/iu;
 // Read as the bridge read it held, with one form of each letter and no invisible mark.

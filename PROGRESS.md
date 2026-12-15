@@ -8,7 +8,7 @@ What `main` holds is in `docs/log/`.
 
 Claude's choices and the owner's answers since 2026-12-02 are in [owner-answers](./docs/log/owner-answers.md); a later choice goes under Questions. [owner-read](./docs/log/owner-read.md) lists what the owner reads line by line (rule 28) and the pictures that wait.
 
-Now, one PR each: Next 215 (`odd-characters`, to merge; Questions 74, 90 to 92), 216 (75) and 217 (72). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
+Now, one PR each: Next 216 (`ask-naming`; Questions 75, 83 to 86), then 217 (72). The 96 Phase 1 rows of the T3 Code scan ([docs/t3](./docs/t3/README.md); Questions 63, 64), then the security findings, come before Next 121, promises first (130).
 
 ## Next
 
@@ -227,7 +227,7 @@ Now, one PR each: Next 215 (`odd-characters`, to merge; Questions 74, 90 to 92),
 213. Let a turn revise a kept pack or draft; say that a message to a ready form waits on Hand back; keep no pack or draft with no file (PR 211).
 214. Let the design review see what a scroller clips, and keep `setPageSize` past a screenshot; wrap long words in agent messages (PRs 222, 223).
 215. Done.
-216. Refuse every `ac_ask_user` question and draft that holds a word naming a field only the person fills, whatever its brackets or lines. It takes the place of the later commits of `ask-sensitive` (Question 75; rule 28).
+216. Done.
 217. Lock a run's first turn whatever **Run this AI with my own setup** says, as a search turn is (Question 72; rule 28).
 218. Let a fill go on after a refused link off the confirmed hosts: the agent is told the link is refused and keeps filling (Question 73).
 219. End the turn in the tools when the agent opens a page off the public web, and give a host that cannot be found to the agent as a dead link without ending the turn (Question 77; rule 28).
@@ -253,10 +253,10 @@ Each waits for the owner. An answer is in [owner-answers](./docs/log/owner-answe
 
 3. Register `applycalm.app` and `applycalm.dev` when the site exists. The owner reserves `applycalm` on npm now (2026-11-30).
 
-Questions 1, 2, 4 to 67, 69 to 78 and 90 to 92 are answered.
+Questions 1, 2, 4 to 67, 69 to 78, 83 to 86 and 90 to 92 are answered.
 
 68. On 2026-12-08 the owner said to go on without them, deciding by the recommendation, T3 Code and what works with the app. Claude's choices since are in [owner-answers](./docs/log/owner-answers.md) for the owner to keep or change.
 
 ## Log
 
-- 2026-12-15 Next 215: odd characters make a field the person's.
+- 2026-12-15 Next 216: `ac_ask_user` refuses any words that name a person's field, held or far apart, past 100,000 reads too.

@@ -578,6 +578,22 @@ Three blind council rounds on the odd-characters PR each found places where the 
 
 Answer, on 2026-12-15: One more round, then limits. Round 4 runs on the new head. What it confirms is fixed with a failing test first, anything left is written as a limit in ARCHITECTURE §4.4 with a Next item, and then the PR merges.
 
+Question 79 let `ac_ask_user` ask whether the person holds a field only they fill, as "Do you have a bank account in the UK?", with a card of Yes or No. Once a question naming such a field is refused (Question 75), is that one refused too? (Question 83)
+
+Answer, on 2026-12-15: Refuse it too. A question whose words name such a field is refused, whether or not it asks only if the person holds one. A question whether the person holds a thing whose words name no such field, as "Do you have a passport?", still takes only Yes or No.
+
+The guard reads "Bank" alone as a field only the person fills. Read so in a question or a draft, it refuses "Have you worked at a bank?" and a work history that names "Cedar Bank". Refuse those too? (Question 84)
+
+Answer, on 2026-12-15: Refuse them too. The agent asks again in other words, or with no draft.
+
+A short name, as Number, Date, Name or Code, names such a field only with another word, as "card … number" or "birth … date". How far apart may the two words stand in a question and its draft? (Question 85)
+
+Answer, on 2026-12-15: Anywhere. Each short name is read with every other run of words of the question and its draft, so no distance is left for a council to write past. It refuses ordinary drafts too, as "I built the card payments flow used by a number of shops", and the agent asks again in other words or with no draft.
+
+The reader of Question 85 keeps the 10 s clock alone. Real long forms at the tool's limits take 8,500 to 24,000 of the guard's reads, under 0.4 s on the owner's computer, and a crafted text inside the same limits takes 780,000 reads and 8.9 s, so a computer three times slower refuses what this one asks. Should the reader also refuse a question once it has made a fixed number of the guard's reads? (Question 86)
+
+Answer, on 2026-12-15: Count 100,000 reads, about four times the longest real form. A question and its draft past them are refused as too long on every computer, in about 1 s on the owner's, and the 10 s clock stays behind the count.
+
 Claude's choices under Question 68:
 
 - A tab's look is told to the tab's page alone, as T3 Code's `applyColorScheme` does it. A frame from another site follows the page that frames it, by Chromium's own rule, so the relay gives a frame no scheme of its own. Claude first built a look that told every frame, and removed it when a probe showed Chromium's rule.

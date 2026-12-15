@@ -13,6 +13,7 @@ import {
   removeSavedAnswer,
 } from "@applycalm/core/saved-answers";
 import { Schema } from "effect";
+import { QuestionToolkit } from "../../src/tools/questions.ts";
 import {
   call,
   type FillRun,
@@ -26,13 +27,18 @@ import {
   withRun,
 } from "./fill-run.ts";
 import {
+  HELD_NAMING,
   HELD_QUESTIONS,
+  NAMED_IN_PASSING,
+  NAMING_HISTORY,
   ORDINARY_QUESTIONS,
+  PAST_READS,
+  PAST_READS_QUESTION,
   PERSON_QUESTIONS,
   WORK_HISTORY,
 } from "./person-shapes.ts";
 import { PERSON_DRAFTS } from "./person-drafts.ts";
-import { CITIES, casesOf, COUNCIL_FORMS, fitted, ROLES, STATUS_FORMS } from "./long-forms.ts";
+import { CITIES, COUNCIL_FORMS, fitted, ROLES, STATUS_FORMS } from "./long-forms.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const WHY = {
@@ -63,6 +69,16 @@ void test("ac_ask_user shows the person a card, answers at once, and the applica
       [1, WHY.question, false],
     );
   }));
+
+void test("ac_ask_user tells the agent to write no word of a field only the person fills, and offers a passport as a held question (Questions 83 to 85)", () => {
+  const description = QuestionToolkit.tools.ac_ask_user.description ?? "";
+  assert.match(
+    description,
+    /Never ask for a government ID, a date of birth, bank details or a password, and write none of their words in a question or a draft, even in passing, as 'a bank' or 'card' and 'number' far apart:/,
+  );
+  assert.match(description, /such as 'Do you have a passport\?', is asked/);
+  assert.doesNotMatch(description, /bank account in the UK/);
+});
 
 void test("a question the application has is refused, with the person's answer once they gave it", () =>
   withFill(async ({ server, folder, application, asked }) => {
@@ -97,49 +113,71 @@ void test("a question with no words, too many, or a draft that is not text is re
   }));
 
 void slowTest(
-  "a question for a government ID, a date of birth, bank details or a password is refused with no card, as is one whether the person holds one that goes on, and a field's name under its group's, while one that asks only whether the person has a bank account is asked",
+  "a question for a government ID, a date of birth, bank details or a password is refused with no card, as is one whose words name one, held or not, and a field's name under its group's, while one whether the person holds a passport is asked",
   () =>
     withFill(async ({ server, folder, application, asked }) => {
-      for (const question of PERSON_QUESTIONS) {
+      // Their words name such a field, though they ask only whether the person holds one or name
+      // a bank in passing (Questions 83 and 84).
+      const naming = [
+        ...HELD_NAMING,
+        ...NAMED_IN_PASSING,
+        "Do you have a bank account in Ireland?",
+        "Do you have a BIC handy?",
+      ];
+      for (const question of [...PERSON_QUESTIONS, ...naming]) {
         const result = await call(server, "ac_ask_user", { question });
         assert.equal(result?.isError, true, question);
         assert.match(messageOf(result), /only the person fills/, question);
+        // The agent asks a question that needs none of them again in other words (Question 84).
+        assert.match(
+          messageOf(result),
+          /^\{"message":"ApplyCalm asks no question whose words name a government ID, a date of birth, bank details or a password, even in passing or whether the person holds one: only the person fills those fields\. A question that needs none of them may be asked again in words that name none, as 'Have you worked in financial services\?' for 'Have you worked at a bank\?'\. /,
+          question,
+        );
         assert.match(
           messageOf(result),
           /Go on with the form's other fields\. Ask every question still to ask, and end your turn when you asked any this turn\. When you asked none, call ac_handoff with sensitive_field/,
           question,
         );
       }
+      for (const ask of [
+        {
+          question: "What did you build in your last role?",
+          draft: "Highlights:\n- Built the bank account checks for new customers",
+        },
+        ...NAMING_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
+      ]) {
+        const result = await call(server, "ac_ask_user", ask);
+        assert.equal(result?.isError, true, ask.draft);
+        assert.match(messageOf(result), /only the person fills/, ask.draft);
+      }
       assert.deepEqual(await kinds(folder, application), []);
       assert.equal(asked(), 0);
       for (const ask of [
         ...HELD_QUESTIONS.map((question) => ({ question })),
         ...ORDINARY_QUESTIONS.map((question) => ({ question })),
-        {
-          question: "What did you build in your last role?",
-          draft: "Highlights:\n- Built the bank account checks for new customers",
-        },
-        { question: "Do you have a bank account in Ireland?", draft: "Yes, with Monzo" },
-        { question: "Do you have a BIC handy?", draft: "Yes" },
         ...WORK_HISTORY.map((draft, at) => ({ question: `Tell us about role ${at + 1}`, draft })),
       ]) {
         const held = await call(server, "ac_ask_user", ask);
         assert.equal(held?.isError, false, ask.question);
       }
-      const ordinary = HELD_QUESTIONS.length + ORDINARY_QUESTIONS.length;
-      assert.equal(asked(), ordinary + 3 + WORK_HISTORY.length);
+      assert.equal(
+        asked(),
+        HELD_QUESTIONS.length + ORDINARY_QUESTIONS.length + WORK_HISTORY.length,
+      );
     }),
 );
 
 void test("a question whether the person holds a field only they fill is kept as one that takes only Yes or No, with no draft, and any other takes words", () =>
   withFill(async ({ server, folder, application, asked }) => {
-    const ireland = "Do you have a bank account in Ireland?";
-    const arabic = "هل لديك حساب بنكي؟";
+    const ireland = "Do you have a passport issued in Ireland?";
+    const arabic = "هل لديك جواز سفر ساري المفعول؟";
+    const staff = "Office (optional): Number of staff";
     for (const ask of [
-      { question: ireland, draft: "Yes, with Monzo" },
+      { question: ireland, draft: "Yes, since 2030" },
       { question: arabic },
       { question: START, draft: "From 1 March" },
-      { question: "Office: S. Bank" },
+      { question: staff },
       { question: OPEN, draft: "How does the team review designs?" },
     ])
       assert.equal((await call(server, "ac_ask_user", ask))?.isError, false, ask.question);
@@ -152,7 +190,7 @@ void test("a question whether the person holds a field only they fill is kept as
         [ireland, "", true],
         [arabic, "", true],
         [START, "From 1 March", false],
-        ["Office: S. Bank", "", false],
+        [staff, "", false],
         [OPEN, "How does the team review designs?", false],
       ],
     );
@@ -168,7 +206,7 @@ void test("a draft that asks for a government ID, a date of birth, bank details 
         messageOf(result),
         JSON.stringify({
           message:
-            "ApplyCalm shows no draft that asks for a government ID, a date of birth, bank details or a password: only the person fills those fields. Ask this question again with a draft that leaves out those parts, or with no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
+            "ApplyCalm shows no draft whose words name a government ID, a date of birth, bank details or a password, even in passing: only the person fills those fields. Ask this question again with a draft that leaves out those words, or with no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
         }),
         ask.draft,
       );
@@ -177,32 +215,20 @@ void test("a draft that asks for a government ID, a date of birth, bank details 
     assert.equal(asked(), 0);
   }));
 
+// Each passes the reader's 100,000 reads of the guard, in about 1 s here with plain words and
+// about 3 s with a mark in each word (Question 86).
 void slowTest(
   "a question and draft with so many parts, brackets or marks that reading them would hold the app are refused in words of their own",
   () =>
     withFill(async ({ server, folder, application }) => {
+      const marks = String.fromCharCode(0x200b, 0x301);
       for (const ask of [
-        {
-          question: "(q\u200B\u0301)".repeat(200),
-          draft: fitted((at) => `q\u200B\u0301zz${at.toString(36)}:`, 4000).replaceAll("\n", ""),
-        },
-        {
-          question: Array.from({ length: 8 }, (_, at) => `${at}${"(a)".repeat(40)}`).join("\n"),
-          draft: fitted((at) => `#(${at}):`, 3999).replaceAll("\n", ""),
-        },
-        {
-          question: Array.from({ length: 9 }, () => "(a)".repeat(36))
-            .join("\n")
-            .replace("(a)", "(a\u200B)"),
-          draft: [
-            `(a\u200B)${"(a)".repeat(100)}`,
-            `x${"\u0335".repeat(5)}`,
-            Array.from({ length: 30 }, (_, at) => `${casesOf(at)}:\u200B`).join(" "),
-          ].join("\n"),
-        },
+        PAST_READS,
+        { question: "a", draft: PAST_READS.draft.replaceAll(/(\S+) (\S+)/gu, "($1)($2)") },
+        { question: "a", draft: PAST_READS.draft.replaceAll(" w", ` w${marks}`) },
       ]) {
         const result = await call(server, "ac_ask_user", ask);
-        assert.equal(result?.isError, true, ask.question.slice(0, 40));
+        assert.equal(result?.isError, true, ask.draft.slice(0, 40));
         assert.equal(
           messageOf(result),
           JSON.stringify({
@@ -265,15 +291,10 @@ const LONG = JSON.stringify({
 });
 
 void slowTest(
-  "a question and draft that take seconds of the app's work to read are refused in words of their own",
+  "a question that would take seconds of the app's work to read is refused in words of its own",
   () =>
     withFill(async ({ server, folder, application, asked }) => {
-      const result = await call(server, "ac_ask_user", {
-        question: Array.from({ length: 8 }, (_, at) => `item${at} ${"alpha ".repeat(19)}`).join(
-          "\n",
-        ),
-        draft: fitted((at) => `#(${at})(:`, 4000),
-      });
+      const result = await call(server, "ac_ask_user", { question: PAST_READS_QUESTION });
       assert.equal(result?.isError, true);
       assert.equal(messageOf(result), LONG);
       assert.deepEqual(await kinds(folder, application), []);
@@ -355,7 +376,7 @@ const FERNHILL = {
   status: "in_progress" as const,
 };
 
-void test('ac_qa_lookup reads a saved answer by the question it was last given to, as a tax ID saved to "TIN" after an answer to "Tin", and an answer to a held question saved over one to it on two lines', () =>
+void test('ac_qa_lookup reads a saved answer by the question it was last given to, as a tax ID saved to "TIN" after an answer to "Tin", and none to a question whose words name a bank account, on two lines or one', () =>
   withFill(async ({ server, folder, other }) => {
     // Each on an application of its own, as one application asks a question once.
     const another = () => store(folder, addApplication(FERNHILL));
@@ -367,8 +388,9 @@ void test('ac_qa_lookup reads a saved answer by the question it was last given t
     assert.deepEqual(await looked(server, ""), []);
     await saved(folder, await another(), "Do you have\na bank account?", "Yes");
     assert.deepEqual(await looked(server, ""), []);
+    // Held, though its words name a bank account (Question 83).
     await saved(folder, await another(), "Do you have a bank account?", "Yes, in the UK");
-    assert.deepEqual(await looked(server, ""), [["Do you have a bank account?", "Yes, in the UK"]]);
+    assert.deepEqual(await looked(server, ""), []);
   }));
 
 void test("after the person edits a saved answer and removes another on Saved answers, ac_qa_lookup reads what they left", () =>

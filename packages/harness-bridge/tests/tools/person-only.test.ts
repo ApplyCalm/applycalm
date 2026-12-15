@@ -5,10 +5,14 @@ import { test } from "node:test";
 import { askVerdict, personOnly } from "../../src/tools/person-only.ts";
 import { type FillRun, looked, saved, slowTest, withRun } from "./fill-run.ts";
 import {
+  HELD_NAMING,
   HELD_QUESTIONS,
+  NAMED_IN_PASSING,
+  NAMING_HISTORY,
   ORDINARY_QUESTIONS,
+  PAST_READS,
+  PAST_READS_QUESTION,
   parted,
-  UNBRACKETED,
   WORK_HISTORY,
 } from "./person-shapes.ts";
 
@@ -52,7 +56,7 @@ void slowTest(
   "ac_qa_lookup reads the shortest saved questions first, so an answer saved after slower ones is found at once, and gives no answer whose question it has not read",
   () =>
     withFill(async ({ server, folder, other }) => {
-      // About 15 s of reading, so the first lookup leaves some unread on a computer three times as fast.
+      // About 21 s of reading, so the first lookup leaves some unread on a computer three times as fast.
       const slow = "abcdefghijklmnopqrstuvwxyz0123".split("").map(parted);
       for (const question of slow) await saved(folder, other, question, "Kept the books.");
       // The longest, so read last, and an answer given before ac_ask_user refused its question.
@@ -91,44 +95,33 @@ void test("ac_qa_lookup leaves out each saved question too long to read and read
     assert.deepEqual(await looked(server, ""), [[start, "From 1 March"]]);
   }));
 
-void test("ac_qa_lookup leaves out a saved answer to a question whether the person holds a thing that goes on past it, and keeps one that asks no more", () =>
+void test("ac_qa_lookup leaves out a saved answer to a question whether the person holds a thing that goes on past it, or whose words name a field only they fill, and keeps one that asks no more", () =>
   withFill(async ({ server, folder, other }) => {
-    const held = "Do you have a bank account in the UK?";
+    const held = "Do you have a valid UK passport?";
     await saved(folder, other, "Do you have a bank account IBAN?", "XX00 0000 0000 0000");
     await saved(folder, other, "Do you have a bank account disclose your IBAN", "XX00 0000");
+    // Saved before Question 83, whose words name a bank account.
+    await saved(folder, other, "Do you have a bank account in the UK?", "Yes");
     await saved(folder, other, held, "Yes");
-    assert.deepEqual(await looked(server, "bank account"), [[held, "Yes"]]);
+    assert.deepEqual(await looked(server, "Do you have"), [[held, "Yes"]]);
   }));
 
-/** `letter` and `at` inside 45 brackets, as a part of a question that reaches the units fast. */
-const deep = (letter: string, at: number) => `${letter}${"(".repeat(45)}${at}${")".repeat(45)}`;
-
 void slowTest(
-  "ac_qa_lookup reads on past a saved question refused for its units within the 5 s",
+  "ac_qa_lookup reads on past a saved question refused for its reads within the 5 s",
   () =>
     withFill(async ({ server, folder, other }) => {
-      // Its deep brackets reach the units in a small part of the 5 s, so a slower computer reads
-      // on past it too; given 60 s, it is refused for its units alone.
-      const marks = String.fromCharCode(0xad, 0x301);
-      const units = [0, 1]
-        .map(
-          (at) =>
-            `${"a b c d e f g h"
-              .split(" ")
-              .map((letter) => deep(letter, at))
-              .join(":")}${marks}`,
-        )
-        .join("\n");
-      assert.equal(personOnly({ question: units }, 60_000), "long");
+      // It passes the 100,000 reads in about 1 s here, so a computer three times slower reads on
+      // past it too; given 60 s, it is refused for its reads alone (Question 86).
+      assert.equal(personOnly({ question: PAST_READS_QUESTION }, 60_000), "long");
       const notices = Array.from(
         { length: 40 },
         (_, at) => `tell us about the notice you must give ${at}`,
       );
       const start = `When could you start? ${notices.join(", ")}.`;
-      assert.ok(start.length > units.length);
-      // No other test reads "Relocation", so it is read first and the units question after it.
+      assert.ok(start.length > PAST_READS_QUESTION.length);
+      // No other test reads "Relocation", so it is read first and the long question after it.
       await saved(folder, other, "Relocation", "Yes, within the UK");
-      await saved(folder, other, units, "Made a sample report.");
+      await saved(folder, other, PAST_READS_QUESTION, "Made a sample report.");
       await saved(folder, other, start, "From 1 March");
       const found = await looked(server, "");
       assert.equal(found.length, 2);
@@ -139,31 +132,34 @@ void slowTest(
     }),
 );
 
-void slowTest("a read given 2 s of a draft that takes long to unbracket stops near them", () => {
+void test("a question and draft past 100,000 of the guard's reads are refused as long with any time left, and under them the clock refuses (Question 86)", () => {
   const since = process.threadCpuUsage();
-  assert.equal(personOnly(UNBRACKETED, 2_000), "long");
+  assert.equal(personOnly(PAST_READS, 60_000), "long");
+  assert.equal(personOnly({ question: PAST_READS_QUESTION }, 60_000), "long");
   const { user, system } = process.threadCpuUsage(since);
-  // The steps between the read's checks of the time are short.
-  assert.ok((user + system) / 1000 < 5_000, `${(user + system) / 1000} ms`);
+  // The count stops each in about 1 s here, far before its 60 s.
+  assert.ok((user + system) / 1000 < 10_000, `${(user + system) / 1000} ms`);
+  // A question of 57,000 reads is read in full, and refused when its time runs out first.
+  assert.equal(personOnly({ question: parted("count") }, 60_000), undefined);
+  assert.equal(personOnly({ question: parted("count") }, 50), "long");
+});
+
+void test("a read given 0.1 s of a draft past its reads stops near them", () => {
+  const since = process.threadCpuUsage();
+  assert.equal(personOnly(PAST_READS, 100), "long");
+  const { user, system } = process.threadCpuUsage(since);
+  // The steps between the read's checks of the time are short, and the count comes later.
+  assert.ok((user + system) / 1000 < 1_000, `${(user + system) / 1000} ms`);
 });
 
 void slowTest(
   "a question whether the person holds a field only they fill takes only Yes or No, and a refused or any other question does not",
   () => {
     // Words no list holds that still ask for the value, which only Yes or No keeps from the card.
-    const asking = [
-      "هل لديك حساب بنكي رقمك؟",
-      "هل لديك رقم جواز سفرك؟",
-      "Do you have a bank account with your details?",
-      "Do you have a bank card with MM YY?",
-      "هل لديك إقامة رقمك؟",
-      "هل لديك بطاقة رقمك؟",
-    ];
+    const asking = ["هل لديك إقامة رقمك؟", "هل لديك بطاقة رقمك؟"];
     // A thing before a place, and an Arabic thing, whose number stands before it, as "رقم رخصة".
     const placed = [
       "Do you have a BRP in the UK?",
-      "Do you have a BIC with your full details?",
-      "Do you have a swift code in the United Kingdom?",
       "Do you have an account in the UK?",
       "Do you have a card issued in the UK?",
       "Do you have an account with your details?",
@@ -177,8 +173,8 @@ void slowTest(
     for (const question of [...HELD_QUESTIONS, ...asking, ...placed])
       assert.deepEqual(askVerdict({ question }), { refusal: undefined, yesNo: true }, question);
     const drafted = {
-      question: "Do you have a bank account in Ireland?",
-      draft: "Yes, with Monzo",
+      question: "Do you have a passport issued in Ireland?",
+      draft: "Yes, since 2030",
     };
     assert.deepEqual(askVerdict(drafted), { refusal: undefined, yesNo: true });
     for (const ask of [
@@ -205,6 +201,39 @@ void slowTest(
     assert.deepEqual(askVerdict(passport), { refusal: "question", yesNo: false });
   },
 );
+
+void test("a question or draft whose words name a field only the person fills is refused, held or not, however far apart the words stand (Questions 83 to 85)", () => {
+  // Held questions whose words name a bank account, a card's date, a passport's number, a BIC or
+  // a SWIFT code, and words the guard reads alone as such a field's.
+  for (const question of [
+    ...HELD_NAMING,
+    "هل لديك حساب بنكي رقمك؟",
+    "هل لديك رقم جواز سفرك؟",
+    "Do you have a bank account with your details?",
+    "Do you have a bank card with MM YY?",
+    "Do you have a BIC with your full details?",
+    "Do you have a swift code in the United Kingdom?",
+    "Do you have a bank account in Ireland?",
+    ...NAMED_IN_PASSING,
+    "Have you worked at a bank?",
+    "Have you worked at a bank's partner?",
+    "Do you have a passport? What is your phone number?",
+    "Which of these do you write daily: Swift code, Kotlin or Dart?",
+  ])
+    assert.deepEqual(askVerdict({ question }), { refusal: "question", yesNo: false }, question);
+  for (const draft of [
+    ...NAMING_HISTORY,
+    "Analyst at Cedar Bank",
+    "I built the card payments flow used by a number of shops.",
+    "Ran the birth registration project for a council.\nDate: 2031",
+    "I led the team that built the login and password reset pages.",
+  ])
+    assert.deepEqual(
+      askVerdict({ question: "Tell us about your last role", draft }),
+      { refusal: "draft", yesNo: false },
+      draft,
+    );
+});
 
 void test("a question read in full in its 10 s is refused as long when its time runs out first", () => {
   const question = parted("z");

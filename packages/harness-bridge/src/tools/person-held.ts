@@ -1,6 +1,6 @@
 // Whether a question of ac_ask_user asks only whether the person holds a thing, as "Do you have a
-// bank account in the UK?" does, which ac_ask_user still asks (ARCHITECTURE §3.6). A change here is
-// the owner's to read line by line (AGENTS.md, rule 28).
+// passport?" does, which takes only Yes or No when its words name no field only the person fills
+// (ARCHITECTURE §3.6). A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { wholeOnly } from "@applycalm/browser-engine/guard/sensitive";
 
 /** Whether the guard reads a field with `name`, under any of `groups`, as the person's. */
@@ -28,10 +28,6 @@ const HELD = new RegExp(
   String.raw`^(?:${OPEN}((?: ${WORD}){1,8})(?: or not)?|${OPEN_ARABIC}((?: ${WORD}){1,8})(?: (?:أم|ام|أو|او) لا)?) ?[?؟]?$`,
   "iu",
 );
-const OPENS = new RegExp(String.raw`^(?:${OPEN}|${OPEN_ARABIC})(?![\p{L}\p{N}])`, "iu");
-
-/** Whether `line` opens as a question whether the person holds a thing, held or not. */
-export const opensHeld = (line: string): boolean => OPENS.test(line.replaceAll(ARABIC_MARKS, ""));
 
 // The thing held stands after a word such as "a", in at most four words that end in its name, as
 // "valid UK bank account" does, and then "number" at most. A place may follow, as "in the UK" or

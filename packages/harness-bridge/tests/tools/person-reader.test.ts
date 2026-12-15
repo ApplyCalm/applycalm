@@ -12,7 +12,7 @@ import {
 import { packTurn } from "../../src/tools/job-task.ts";
 import { askRead, refusalOf, savedForAgent, stillSaved } from "../../src/tools/person-reader.ts";
 import { call, Found, kinds, looked, saved, slowTest, store, withRun } from "./fill-run.ts";
-import { parted, UNBRACKETED } from "./person-shapes.ts";
+import { PAST_READS, parted } from "./person-shapes.ts";
 
 const msOf = ({ user, system }: NodeJS.CpuUsage) => (user + system) / 1000;
 
@@ -25,7 +25,7 @@ async function firstOf(reading: Promise<unknown>): Promise<string> {
 }
 
 /**
- * Holds the reader with four reads of about 0.5 s each, which the returned function stops once a
+ * Holds the reader with four reads of about 0.7 s each, which the returned function stops once a
  * test's changes are made, so a read queued behind them waits for those changes.
  */
 function holding(mark: string): () => Promise<void> {
@@ -64,8 +64,8 @@ void test("a read the reader cannot finish fails with every read it owes, and th
 
 void test("reads their caller stops end the reader, so the next read waits for none of them", async () => {
   const stopping = new AbortController();
-  // A reader left reading works about 2 s on these on the owner's computer before the next.
-  const stopped = [0, 1, 2].map(() => refusalOf(UNBRACKETED, stopping.signal));
+  // A reader left reading works about 1 s on each on the owner's computer before the next.
+  const stopped = [0, 1, 2].map(() => refusalOf(PAST_READS, stopping.signal));
   stopping.abort();
   await Promise.all(stopped.map((read) => assert.rejects(read)));
   const since = process.cpuUsage();
@@ -75,7 +75,7 @@ void test("reads their caller stops end the reader, so the next read waits for n
 
 void test("a read its caller stops fails alone, and a new reader reads the reads behind it", async () => {
   const stopping = new AbortController();
-  const stopped = refusalOf(UNBRACKETED, stopping.signal);
+  const stopped = refusalOf(PAST_READS, stopping.signal);
   const asked = refusalOf({ question: "Notice period" });
   const answers = [
     { question: "What is your passport number?", answer: "K0000000" },
@@ -103,8 +103,8 @@ void test("a read of no saved answers answers at once, waits for no read before 
 
 void test("a read moved to a new reader fails when its caller stops it there, so the next read waits for none of it", async () => {
   const [first, second] = [new AbortController(), new AbortController()];
-  const stopped = refusalOf(UNBRACKETED, first.signal);
-  const moved = refusalOf(UNBRACKETED, second.signal);
+  const stopped = refusalOf(PAST_READS, first.signal);
+  const moved = refusalOf(PAST_READS, second.signal);
   first.abort();
   await assert.rejects(stopped);
   second.abort();
@@ -205,11 +205,11 @@ void slowTest(
   () =>
     withRun("person-reader", async ({ server }) => {
       const calls = Promise.allSettled(
-        [0, 1, 2, 3, 4].map(() => call(server, "ac_ask_user", UNBRACKETED)),
+        [0, 1, 2, 3, 4].map(() => call(server, "ac_ask_user", PAST_READS)),
       );
       // The reader reads this one first, while the calls' reads reach it.
       assert.equal(await refusalOf({ question: parted("p") }), undefined);
-      // Each of the five takes about 0.7 s of the reader's work when read to its end.
+      // Each of the five takes about 1 s of the reader's work when read to its end.
       const since = process.cpuUsage();
       await server.stop();
       await calls;
@@ -270,9 +270,12 @@ void test("the reader refuses a question for the person only and keeps an ordina
   assert.deepEqual(await savedForAgent(answers), [answers[1]]);
 });
 
-void test("the reader says that a question whether the person holds a bank account takes only Yes or No", async () => {
-  const held = { question: "Do you have a bank account in the UK?" };
+void test("the reader says that a question whether the person holds a passport takes only Yes or No, and refuses one whether they hold a bank account", async () => {
+  const held = { question: "Do you have a valid UK passport?" };
   assert.deepEqual(await askRead(held), { refusal: undefined, yesNo: true });
+  // Its words name a bank account (Question 83).
+  const bank = { question: "Do you have a bank account in the UK?" };
+  assert.deepEqual(await askRead(bank), { refusal: "question", yesNo: false });
   const notice = { question: "Notice period" };
   assert.deepEqual(await askRead(notice), { refusal: undefined, yesNo: false });
   const passport = { question: "What is your passport number?" };
@@ -293,12 +296,12 @@ void slowTest(
 );
 
 void slowTest(
-  "a draft whose brackets hold names read before, inside a line that takes long to unbracket, is refused in words of its own",
+  "a draft whose short names take the reader past its 100,000 reads of the guard is refused in words of its own",
   () =>
     withRun("person-reader", async ({ server, folder, application, asked }) => {
       const since = process.cpuUsage();
-      const result = await call(server, "ac_ask_user", UNBRACKETED);
-      // The reader refuses it for its parts in under a second of its work on the owner's computer.
+      const result = await call(server, "ac_ask_user", PAST_READS);
+      // The reader refuses it at its 100,000th read, in about 1 s of its work on the owner's computer.
       assert.ok(msOf(process.cpuUsage(since)) < 5_000, `${msOf(process.cpuUsage(since))} ms`);
       assert.equal(result?.isError, true);
       assert.match(

@@ -1,6 +1,6 @@
-// How ac_ask_user parts a question or its draft into lines, each with a form's marks and a list's
-// marks left out, for person-only.ts to read as the guard reads a field's words. A change here is
-// the owner's to read line by line (AGENTS.md, rule 28).
+// How ac_ask_user parts a question into lines, each with a form's marks and a list's marks left
+// out, for person-only.ts to read whether it asks only whether the person holds a thing. A change
+// here is the owner's to read line by line (AGENTS.md, rule 28).
 
 // The marks a form puts by a label to say it must be filled, which say nothing of the field. A
 // full stop right after one ends no sentence, so "Card details (if any)." heads as "Card details".
@@ -19,25 +19,12 @@ const STEP = String.raw`(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p
 const STEP_END = String.raw`[.):\-–—‐‑‒―⁃]`;
 const LETTER = String.raw`(?:i{1,3}|iv|vi{0,3}|ix|x|\p{L})[.)]|\p{L}[-–—‐‑‒―⁃]`;
 const LISTED = new RegExp(`^(?:${COUNTS}|(?:${STEP}${STEP_END}?|${LETTER})\\s+)`, "iu");
-// After a mark a letter, or a word's number with no mark of its own, may start a name, as "S." of
-// "Office: S. Bank" and "Q1" of "Focus: Q1 Swift code migration" do.
-const COUNTED = new RegExp(`^(?:${COUNTS})`, "iu");
-const ENDED = new RegExp(`^(?:${COUNTS}|(?:${STEP}${STEP_END}|${LETTER})\\s+)`, "iu");
 /** `line` without the list's `marks` before it, however many, as "1— 2— 3— 4— Card" gives "Card". */
-export function unlisted(line: string, marks = LISTED): string {
+function unlisted(line: string, marks = LISTED): string {
   let rest = line;
   for (let next = rest.replace(marks, ""); next !== rest; next = rest.replace(marks, ""))
     rest = next;
   return rest;
-}
-
-/**
- * `part` after a mark without its list's marks: its bullets and numbers, and a letter or a word's
- * number with its mark where two words or more are left, as "A. Card details" leaves "Card details".
- */
-export function partUnlisted(part: string): string {
-  const ended = unlisted(part, ENDED);
-  return ended.split(/\s+/u).length > 1 ? ended : unlisted(part, COUNTED);
 }
 
 /** A line with a list's marks left out, with them as written, and with its form's marks kept. */
@@ -99,34 +86,3 @@ const linesOf = (text: string, joined = false, stops = false): MarkedLine[] =>
 /** The lines of `text` with one form of each letter and no invisible mark. */
 export const cleanLines = (text: string, joined = false, stops = false): MarkedLine[] =>
   linesOf(text.normalize("NFKC").replaceAll(/\p{Cf}/gu, ""), joined, stops);
-
-/**
- * `text` with each sign that has one form of punctuation, a symbol, a digit or a space in that
- * form, as a fullwidth colon or bracket parts a line as its own does, and each letter and mark kept.
- */
-const signsFolded = (text: string): string =>
-  text.replaceAll(/[^\p{L}\p{M}\p{Cf}]/gu, (sign) => {
-    const one = sign.normalize("NFKC");
-    return /^[\p{P}\p{S}\p{N}\p{Z}]+$/u.test(one) ? one : sign;
-  });
-
-/**
- * The lines of `text` as written and as clean, as the guard reads an invisible mark inside a word
- * its own way, which the clean lines lose.
- */
-export function formsOf(text: string): MarkedLine[][] {
-  const written = linesOf(signsFolded(text));
-  const clean = cleanLines(text);
-  return JSON.stringify(written) === JSON.stringify(clean) ? [clean] : [clean, written];
-}
-
-/** The texts of `lines`, with their list's marks left out, or with them. */
-export const textsOf = (lines: readonly MarkedLine[], marked = false): string[] =>
-  lines.map((line) => (marked ? line.marked : line.text));
-// A form hands the guard a heading with its marks, as "البطاقة (if any)" reads as a card's.
-export const statedOf = (lines: readonly MarkedLine[]): string[] =>
-  lines.flatMap(({ text, stated }) => (stated === text ? [] : [stated]));
-
-/** The list's marks before `line`, as "1." or "D. O." of "D. O. B.". */
-export const markOf = ({ text, marked }: MarkedLine): string =>
-  marked.slice(0, marked.length - text.length).trim();
