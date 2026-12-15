@@ -126,7 +126,7 @@ void test(
 );
 
 void test(
-  "the read shows no choice of a list the page draws whose group, option, or option under a plain group holds a byte order mark, nor whether a radio inside a drawn list under such a group is ticked, and shows the choice of a drawn list whose words are plain, and the agent puts nothing in a field named through a slider's value text, a text box holding a style, a data list, a summary or a drawing's title, each holding one",
+  "the read shows no choice of a list the page draws whose group, option, or option under a plain group holds a byte order mark, nor whether a radio inside a drawn list under such a group or a box the pointer cannot reach inside a drawn text box is ticked, and shows the choice of a drawn list whose words are plain, and the agent puts nothing in a field named through a slider's value text, a text box holding a style, a data list, a summary or a drawing's title, each holding one",
   LIMIT,
   async () => {
     const app = await appWith("fill-odd-sources", "en", turnsIn("en", FORM, [LISTS_TURN]));
@@ -144,6 +144,8 @@ void test(
       for (const option of ["Monthly", "Pass port number", "Wee kly"])
         assert.doesNotMatch(tree, new RegExp(`option "${option}" \\[selected\\]`));
       assert.doesNotMatch(tree, /radio "Savings".*\[checked\]/);
+      // A box inside a text box is a field of its own, so with no ref its tick is hidden (Question 90).
+      assert.match(tree, /textbox "Extras" \[ref=e\d+\]:\n.*\n\s*- checkbox "Sav ings"$/m);
       assert.match(tree, /option "Blue" \[selected\]/);
     } finally {
       await app.close();
