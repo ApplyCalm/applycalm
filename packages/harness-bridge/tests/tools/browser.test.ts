@@ -75,33 +75,25 @@ void test("an act given to the person names ac_handoff only to a turn that has i
   assert.doesNotMatch(actHandoff("button_needs_human", false), /ac_handoff/);
 });
 
-// A page off the public web ends the turn, so the agent neither opens a page again and again nor
-// reloads a form already filled, and it tells the person why, though the rule on last words says
-// to write none when no message asks anything (§4.4).
-void test("the words of a read or a move refused off the public web end the turn, open no other page and tell the person", () => {
-  assert.match(
+// The tools end the turn on a page off the public web, and the app tells the person why, so the
+// words ask nothing of the agent that it could read wrongly (Question 77). A move's lookup that
+// fails fails the move, so its refusal names no failed lookup.
+void test("the words of a read or a move refused off the public web say the turn has ended, and ask nothing of the agent", () => {
+  assert.equal(
     readRefusal("not_public"),
-    /Read it once more\. If that read gives no page either, for any reason, then whatever a step of your task or another answer says, open no page/,
+    "The page, or a frame of it, is on this computer or on the person's own network, or ApplyCalm could not check where its host is, so ApplyCalm does not read it, and it has ended your turn.",
   );
-  const move = moveRefusal("not_public");
-  assert.match(move, /Whatever a step of your task says, open no other page/);
-  for (const words of [readRefusal("not_public"), move]) {
-    assert.match(
-      words,
-      /and call no other tool: say so to the person in your last words, in one or two plain sentences in the person's language, even when no message asks you anything, and end your turn\.$/,
-    );
-    assert.doesNotMatch(words, /confirmed-form|job link|another page/);
-  }
-  // A move's lookup that fails fails the move, so its refusal names no failed lookup.
-  assert.match(readRefusal("not_public"), /could not be looked up just now/);
-  assert.doesNotMatch(move, /looked up/);
+  assert.equal(
+    moveRefusal("not_public"),
+    "That address, or the page it led to, is on this computer or on the person's own network, so ApplyCalm neither opens nor reads it for you, and it has ended your turn.",
+  );
   assert.match(
     BrowserToolkit.tools.ac_browser_navigate.description ?? "",
-    /on an address on this computer or the person's own network, or whose host could not be looked up/,
+    /on an address whose host could not be looked up, on an address on this computer or the person's own network, which ends your turn, and when the page in the tab asks to stay\.$/,
   );
   assert.match(
     BrowserToolkit.tools.ac_browser_snapshot.description ?? "",
-    /when the page, or a frame of it, is on this computer or on the person's own network, or its host could not be looked up, and when the tab shows no page because the host of its address could not be found, as a dead link's\.$/,
+    /when the page, or a frame of it, is on this computer or on the person's own network, or its host could not be looked up, which ends your turn, and when the tab shows no page because the host of its address could not be found, as a dead link's\.$/,
   );
 });
 

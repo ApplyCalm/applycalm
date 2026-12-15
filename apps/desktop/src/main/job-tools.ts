@@ -71,6 +71,18 @@ export async function tookControl(runs: Runs, application: number, driven: Drive
   await runs.ends.stop(fiber);
 }
 
+/**
+ * The turn of `application`, which `ended` tells is over, read or opened a page off the public
+ * web, so its tools end it (Question 77). A turn over or stopped another way already is left so.
+ * The stop is not awaited, as it ends the tool server whose call asks for it.
+ */
+function offTheWeb(runs: Runs, application: number, ended: AbortSignal): void {
+  const fiber = runs.working.get(application);
+  if (fiber === undefined || ended.aborted || runs.stoppedBy.has(fiber)) return;
+  runs.stoppedBy.set(fiber, "notPublic");
+  void runs.ends.stop(fiber);
+}
+
 /** The turn's own tools, or every tool of the run, on the application's tab. */
 async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServer> {
   const { options } = runs;
@@ -81,7 +93,8 @@ async function toolsOf(runs: Runs, scope: TurnRun, made: Made): Promise<ToolServ
   // its reads (§4.4).
   const openPages = async () => {
     dropForms();
-    return browserRun(options, await runs.readerFor(application), scope, mayDrive);
+    const offWeb = () => offTheWeb(runs, application, scope.ended);
+    return browserRun(options, await runs.readerFor(application), scope, { mayDrive, offWeb });
   };
   const startHelpers = () => {
     const runner = createHelperRunner({

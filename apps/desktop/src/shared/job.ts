@@ -254,6 +254,7 @@ export const FeedEventSchema = Schema.Union([
       "tookControl",
       "otherApplication",
       "postingClosed",
+      "notPublic",
       "noPage",
       "noResults",
     ]),

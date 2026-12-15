@@ -106,9 +106,27 @@ void test("an error of the app's own is not a reason, and rises", async () => {
   assert.throws(() => turnEnd(Effect.runSyncExit(Effect.die(own))), own);
 });
 
+// The tools end a turn whose page is off the public web, and the harness may finish or fail
+// before the stop reaches it, as a call that stop cut off fails (Question 77).
+void test("a turn the tools ended off the public web ends the run with that note, whatever its harness did after", async () => {
+  const offWeb = { state: "ended", note: { kind: "ended", reason: "notPublic" } };
+  const exits = [
+    await interrupted(),
+    await ended(Effect.succeed("completed")),
+    await ended(Effect.fail(new Error("socket hang up"))),
+  ];
+  assert.deepEqual(
+    exits.map((exit) => turnEnd(exit, "notPublic")),
+    [offWeb, offWeb, offWeb],
+  );
+  // An error of the app's own still rises.
+  const own = new Error("the app's own mistake");
+  assert.throws(() => turnEnd(Effect.runSyncExit(Effect.die(own)), "notPublic"), own);
+});
+
 void test("a start on another application keeps who stopped a turn first, and a direct stop names itself", () => {
-  // One the person stopped, took over, or the posting watch ended keeps that reason.
-  for (const had of ["byPerson", "tookControl", "postingClosed"] as const)
+  // One the person stopped, took over, the posting watch or the tools ended keeps that reason.
+  for (const had of ["byPerson", "tookControl", "postingClosed", "notPublic"] as const)
     assert.equal(stoppedFor(had, "otherApplication"), had);
   assert.equal(stoppedFor(undefined, "otherApplication"), "otherApplication");
   assert.equal(stoppedFor("otherApplication", "byPerson"), "byPerson");

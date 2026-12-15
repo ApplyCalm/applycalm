@@ -29,6 +29,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     noCv: t("run.ended.noCv"),
     tookControl: t("run.ended.tookControl"),
     otherApplication: t("run.ended.otherApplication"),
+    notPublic: t("run.ended.notPublic"),
     noPage: t("run.ended.noPage"),
     noResults: t("run.ended.noResults"),
   };
