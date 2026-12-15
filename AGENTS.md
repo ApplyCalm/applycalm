@@ -80,7 +80,7 @@ These rules apply from the first line of app code. `docs/CHECKS.md` lists the ch
 
 ### Before a merge
 
-31. **Run the council on every pull request that changes code.** Three reviewers from three vendors, Claude, a GPT model through Codex and Gemini through Antigravity, each run the bug brief and the security brief of [ENGINEERING §4](./docs/ENGINEERING.md) on its diff, alone and read-only. Confirm each finding with a failing test and fix it, or dismiss it in writing on the pull request. Run it again after a push that changes the guard, a tool definition, the lockdown or a check. The owner chose this on 2026-12-03. By eye.
+31. **Run the council on every pull request that changes code.** Three reviewers from three vendors, Claude, GPT Astra 6.3 through Codex at `xhigh` effort and Gemini Neon through Antigravity at `xhigh` thought level, each run the bug brief and the security brief of [ENGINEERING §4](./docs/ENGINEERING.md) on its diff, alone and read-only. Confirm each finding with a failing test and fix it, or dismiss it in writing on the pull request. Run it again after a push that changes the guard, a tool definition, the lockdown or a check. When CodeRabbit says its review limit is reached, do not wait for it: the council's review stands in its place. The owner chose this on 2026-12-03, and the models and CodeRabbit's limit on 2026-12-15. By eye.
 
 ### When you hand off
 
