@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, watchFront } from "./app.ts";
+import { checkBoard } from "./snapshot-board.ts";
 import { readInHost } from "./tab-host-run.ts";
 
 // The bundle ID of Electron's own app, which runs tab-host.ts.
@@ -305,6 +306,14 @@ void test(
       acted: ACTED,
       moved: { opened: { address: forms.pageUrl("links"), title: "Jobs at Orchard Lane" } },
     });
+  },
+);
+
+void test(
+  "the agent fills the board's form in its frame, and no act of its submits the form",
+  LIMIT,
+  () => {
+    checkBoard(snapshotResult().acted.board, forms);
   },
 );
 
